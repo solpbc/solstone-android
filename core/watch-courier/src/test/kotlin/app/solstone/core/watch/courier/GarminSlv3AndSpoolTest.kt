@@ -70,7 +70,8 @@ class GarminSlv3AndSpoolTest {
             300,
             referenceZoneId = java.time.ZoneId.of("America/Denver"),
         )
-        assertEquals("2026-11-27", clockMdt.day)
+        assertEquals("20261127", clockMdt.day)
+        assertTrue(clockMdt.day.matches(Regex("[0-9]{8}")))
         assertEquals("235800_300", clockMdt.segment)
         assertEquals("America/Denver", clockMdt.zoneId)
         assertTrue(clockMdt.zoneId in java.time.ZoneId.getAvailableZoneIds())
@@ -83,7 +84,7 @@ class GarminSlv3AndSpoolTest {
             300,
             referenceZoneId = java.time.ZoneId.of("America/New_York"),
         )
-        assertEquals("2026-11-27", clockMismatch.day)
+        assertEquals("20261127", clockMismatch.day)
         assertEquals("235800_300", clockMismatch.segment)
         assertEquals("Etc/GMT+7", clockMismatch.zoneId)
         assertTrue(clockMismatch.zoneId in java.time.ZoneId.getAvailableZoneIds())
@@ -96,7 +97,7 @@ class GarminSlv3AndSpoolTest {
             125,
             referenceZoneId = java.time.ZoneId.of("America/Denver"),
         )
-        assertEquals("2026-11-28", clockNepal.day)
+        assertEquals("20261128", clockNepal.day)
         assertEquals("124300_125", clockNepal.segment)
         assertEquals("+05:45", clockNepal.zoneId)
         assertEquals(20_700, clockNepal.utcOffsetSeconds)
@@ -150,7 +151,7 @@ class GarminSlv3AndSpoolTest {
 
             val bundle = committed.single()
             assertEquals("garmin-$devId-$segEpoch-1", bundle.header.bundleId)
-            assertEquals("2026-11-27", bundle.header.day)
+            assertEquals("20261127", bundle.header.day)
             assertEquals("235800_300", bundle.header.segment)
             assertEquals(1, bundle.files.size)
             assertEquals("audio.ogg", bundle.files[0].name)

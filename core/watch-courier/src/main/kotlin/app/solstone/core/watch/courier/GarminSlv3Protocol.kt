@@ -42,7 +42,7 @@ object GarminSlv3Protocol {
 
     const val BG_DOORBELL_DELAY_MS = 2_500L
 
-    private val DAY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    private val DAY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd")
     private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HHmmss")
 
     fun matchesSolstoneAppId(appId: String?): Boolean {
@@ -277,7 +277,7 @@ object GarminSlv3Protocol {
     }
 
     /**
-     * Stamps journal `day` (`YYYY-MM-DD`) and `segment` (`HHMMSS_LEN`) strictly from the watch's
+     * Stamps journal `day` (`YYYYMMDD`) and `segment` (`HHMMSS_LEN`) strictly from the watch's
      * recording clock and local UTC offset (never phone receipt time or phone timezone).
      *
      * Resolves an IANA `zoneId` accepted by `ObserverIngestClient` (`ZoneId.getAvailableZoneIds()`)
@@ -297,7 +297,7 @@ object GarminSlv3Protocol {
         val startInstant = Instant.ofEpochSecond(segEpochSec)
         val localStart = startInstant.atOffset(zoneOffset)
         val dur = durationSec.coerceIn(1, 3600)
-        val day = DAY_FMT.format(localStart)
+        val day = DAY_FMT.format(localStart.toLocalDate())
         val hhmmss = TIME_FMT.format(localStart)
         val startMs = segEpochSec * 1000L
         val availableZones = ZoneId.getAvailableZoneIds()

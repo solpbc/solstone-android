@@ -29,6 +29,8 @@ import java.io.File
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 sealed interface PublishBundleResult {
     data class Ack(val receipt: WatchBundleReceipt) : PublishBundleResult
@@ -62,6 +64,15 @@ class WatchCustodyPublisher(
     ): PublishBundleResult {
         val header = decoded.header
         val bundleSha = decoded.bundleSha256
+
+        if (!header.day.matches(DAY_PATTERN) ||
+            runCatching { LocalDate.parse(header.day, DateTimeFormatter.BASIC_ISO_DATE) }.isFailure
+        ) {
+            return PublishBundleResult.Rejected("Invalid recording day: ${header.day}")
+        }
+        if (!header.segment.matches(SEGMENT_PATTERN)) {
+            return PublishBundleResult.Rejected("Invalid recording key: ${header.segment}")
+        }
 
         // Fast-path duplicate check before disk staging
         val existing = dao.receiptByBundleId(header.bundleId)
@@ -201,5 +212,10 @@ class WatchCustodyPublisher(
         } finally {
             bundleStagingDir.toFile().deleteRecursively()
         }
+    }
+
+    private companion object {
+        val DAY_PATTERN = Regex("[0-9]{8}")
+        val SEGMENT_PATTERN = Regex("[0-9]{6}_[1-9][0-9]*")
     }
 }

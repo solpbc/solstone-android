@@ -4,10 +4,17 @@
 package app.solstone.platform.work
 
 import app.solstone.core.model.QueueState
+import app.solstone.core.observer.ObserverIngestClient
+import app.solstone.core.observer.SegmentReconciler
+import app.solstone.core.pl.HttpResponse
 import app.solstone.core.sources.WATCH_STREAM
+import app.solstone.core.watch.courier.CourierBundleHeader
+import app.solstone.core.watch.courier.CourierFilePayload
+import app.solstone.core.watch.courier.DecodedBundle
 import app.solstone.core.watch.courier.GarminSlabSpool
 import app.solstone.core.watch.courier.GarminSlv3Protocol
 import app.solstone.core.watch.courier.WatchCourierProtocol
+import app.solstone.platform.persistence.room.ConfirmedCopyFinisher
 import app.solstone.platform.persistence.room.EventRow
 import app.solstone.platform.persistence.room.SegmentDaoWithoutIntake
 import app.solstone.platform.persistence.room.SegmentFileRow
@@ -141,12 +148,12 @@ class GarminCustodyComposedProofTest {
             assertEquals(1, res2.segmentsCommitted)
             assertEquals(2, followUpCount)
 
-            // Verify oldest-first drain order across midnight boundary
+            // Verify oldest-first drain order across midnight boundary (strict YYYYMMDD)
             val drainOrder = dao.segmentsForDrain(WATCH_STREAM)
             assertEquals(2, drainOrder.size)
-            assertEquals("2026-11-27", drainOrder[0].day)
+            assertEquals("20261127", drainOrder[0].day)
             assertEquals("235800_300", drainOrder[0].segment)
-            assertEquals("2026-11-28", drainOrder[1].day)
+            assertEquals("20261128", drainOrder[1].day)
             assertEquals("000300_90", drainOrder[1].segment)
 
             // Held material is pairing-agnostic (homeInstanceId == null)
@@ -160,7 +167,7 @@ class GarminCustodyComposedProofTest {
             assertEquals("audio.ogg", files0[0].name)
             assertEquals("audio/ogg", files0[0].mediaType)
 
-            val spooledAudio0 = spoolDir.resolve("2026-11-27").resolve(WATCH_STREAM).resolve("235800_300").resolve("audio.ogg")
+            val spooledAudio0 = spoolDir.resolve("20261127").resolve(WATCH_STREAM).resolve("235800_300").resolve("audio.ogg")
             assertTrue(Files.isRegularFile(spooledAudio0))
             assertContentEquals(ogg1a + ogg1b, Files.readAllBytes(spooledAudio0))
 
@@ -169,6 +176,87 @@ class GarminCustodyComposedProofTest {
             assertEquals(2L, dupRes.ackSeq)
             assertEquals(0, dupRes.segmentsCommitted)
             assertEquals(2, dao.segments.size)
+
+            // Composed drain proof: SegmentReconciler + ObserverIngestClient must send strict YYYYMMDD
+            // on both GET /app/devices/ingest/segments/{day} and POST /app/devices/ingest.
+            val files1 = dao.filesBySegmentId(drainOrder[1].id)
+            val emptySegments = HttpResponse(200, emptyMap(), """{"protocol_version":3,"total":0,"items":[]}""".toByteArray())
+            val accept0 = HttpResponse(
+                200,
+                emptyMap(),
+                """{"status":"ok","segment":"235800_300","file_descriptors":[{"submitted":"audio.ogg","written":"audio.ogg","size":${files0[0].byteSize},"sha256":"${files0[0].sha256}","disposition":"written"}]}""".toByteArray(),
+            )
+            val accept1 = HttpResponse(
+                200,
+                emptyMap(),
+                """{"status":"ok","segment":"000300_90","file_descriptors":[{"submitted":"audio.ogg","written":"audio.ogg","size":${files1[0].byteSize},"sha256":"${files1[0].sha256}","disposition":"written"}]}""".toByteArray(),
+            )
+            val client = RecordingPlHttpClient(emptySegments, accept0, emptySegments, accept1)
+            val report = drainSegments(
+                store = RoomDrainStore(dao),
+                reconcile = SegmentReconciler(client)::diff,
+                ingest = { manifest, fileBytes ->
+                    ObserverIngestClient(client) { "garmin-boundary" }.ingest(
+                        manifest = manifest,
+                        openFile = fileBytes,
+                        host = "test-phone",
+                        platform = "android",
+                    )
+                },
+                openPayload = { segment, file -> openPayloadFor(spoolDir.toFile(), segment, file) },
+                readStoredZone = { segment -> readStoredZoneFor(spoolDir.toFile(), segment) },
+                now = { 2000L },
+                log = { _, _ -> },
+                finisher = ConfirmedCopyFinisher(spoolRoot = spoolDir, dao = dao),
+            )
+            assertEquals(SyncOutcome.SUCCESS, report.workOutcome)
+            assertTrue(report.cleanDrain)
+
+            val reconcilePaths = client.requests.filter { it.method == "GET" }.map { it.path }
+            assertEquals(
+                listOf(
+                    "/app/devices/ingest/segments/20261127?source=watch-audio",
+                    "/app/devices/ingest/segments/20261128?source=watch-audio",
+                ),
+                reconcilePaths,
+            )
+
+            val ingestBodies = client.requests.filter { it.method == "POST" }.map { it.body?.decodeToString().orEmpty() }
+            assertEquals(2, ingestBodies.size)
+            assertTrue(ingestBodies[0].contains("\"day\":\"20261127\""))
+            assertTrue(ingestBodies[0].contains("\"segment\":\"235800_300\""))
+            assertTrue(ingestBodies[0].contains("\"source\":\"watch-audio\""))
+            assertTrue(ingestBodies[0].contains("\"submitted\":\"audio.ogg\""))
+            assertTrue(ingestBodies[0].contains("Content-Type: audio/ogg"))
+            assertTrue(ingestBodies[0].contains("\"utc_offset_seconds\":-25200"))
+            assertTrue(ingestBodies[1].contains("\"day\":\"20261128\""))
+            assertTrue(ingestBodies[1].contains("\"segment\":\"000300_90\""))
+
+            // Guardrail: WatchCustodyPublisher.publishDecoded rejects hyphenated YYYY-MM-DD days
+            val badBundle = DecodedBundle(
+                header = CourierBundleHeader(
+                    protocolVersion = WatchCourierProtocol.PROTOCOL_VERSION,
+                    bundleId = "garmin-bad-day",
+                    day = "2026-11-27",
+                    segment = "235800_300",
+                    startEpochMs = seg1Epoch * 1000L,
+                    endEpochMs = (seg1Epoch + 300L) * 1000L,
+                    zoneId = "Etc/GMT+7",
+                    utcOffsetSeconds = -25_200,
+                    sealGeneration = 3L,
+                ),
+                bundleSha256 = "0".repeat(64),
+                files = listOf(
+                    CourierFilePayload(
+                        name = "audio.ogg",
+                        mediaType = "audio/ogg",
+                        sha256 = "0".repeat(64),
+                        byteSize = 4L,
+                        bytes = byteArrayOf(0x4F, 0x67, 0x67, 0x53),
+                    ),
+                ),
+            )
+            assertTrue(publisher.publishDecoded(badBundle) is PublishBundleResult.Rejected)
         } finally {
             root.toFile().deleteRecursively()
         }
