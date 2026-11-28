@@ -126,6 +126,12 @@ class GarminSlabSpool(
         readState(devDir).contiguousAckSeq
     }
 
+    private enum class SegmentCommitStatus {
+        COMMITTED,
+        SKIPPED,
+        FAILED,
+    }
+
     private fun advanceContiguousAndSeal(devDir: File, deviceId: Long, state: DeviceState): Pair<Long, Int> {
         // Index all currently staged slabs on disk by seq
         val slabIndex = HashMap<Long, Pair<File, GarminSlv3Protocol.Slv3Slab>>()
@@ -162,24 +168,28 @@ class GarminSlabSpool(
                     continue
                 }
                 if (oldSlabs.all { it.seq <= cursor }) {
-                    val ok = commitSegmentDir(devDir, oldDir, deviceId, maxSeq = cursor, forcedPartial = true)
-                    if (!ok) {
-                        orphanCommitFailed = true
-                        break
+                    when (commitSegmentDir(devDir, oldDir, deviceId, maxSeq = cursor, forcedPartial = true)) {
+                        SegmentCommitStatus.COMMITTED -> committed++
+                        SegmentCommitStatus.SKIPPED -> Unit
+                        SegmentCommitStatus.FAILED -> {
+                            orphanCommitFailed = true
+                            break
+                        }
                     }
-                    committed++
                 }
             }
             if (orphanCommitFailed) break
 
             if (slab.isSegEnd) {
                 // Segment closes on nextSeq: commit complete segment BEFORE advancing ACK past nextSeq!
-                val ok = commitSegmentDir(devDir, segDir, deviceId, maxSeq = nextSeq, forcedPartial = slab.isSegPartial)
-                if (!ok) {
-                    // Custody commit failed (e.g., transient storage error): do NOT ACK nextSeq so watch retries
-                    break
+                when (commitSegmentDir(devDir, segDir, deviceId, maxSeq = nextSeq, forcedPartial = slab.isSegPartial)) {
+                    SegmentCommitStatus.COMMITTED -> committed++
+                    SegmentCommitStatus.SKIPPED -> Unit
+                    SegmentCommitStatus.FAILED -> {
+                        // Custody commit failed (e.g., transient storage error): do NOT ACK nextSeq so watch retries
+                        break
+                    }
                 }
-                committed++
             }
             cursor = nextSeq
         }
@@ -198,10 +208,11 @@ class GarminSlabSpool(
                 continue
             }
             val highestInSeg = slabs.last().seq
-            if (!commitSegmentDir(devDir, segDir, deviceId, maxSeq = highestInSeg, forcedPartial = true)) {
-                return committed to false
+            when (commitSegmentDir(devDir, segDir, deviceId, maxSeq = highestInSeg, forcedPartial = true)) {
+                SegmentCommitStatus.COMMITTED -> committed++
+                SegmentCommitStatus.SKIPPED -> Unit
+                SegmentCommitStatus.FAILED -> return committed to false
             }
-            committed++
             if (highestInSeg > state.contiguousAckSeq) {
                 state.contiguousAckSeq = highestInSeg
             }
@@ -215,11 +226,11 @@ class GarminSlabSpool(
         deviceId: Long,
         maxSeq: Long,
         forcedPartial: Boolean,
-    ): Boolean {
+    ): SegmentCommitStatus {
         val slabs = loadSortedSlabs(segDir).filter { it.seq <= maxSeq }
         if (slabs.isEmpty()) {
             segDir.deleteRecursively()
-            return true
+            return SegmentCommitStatus.SKIPPED
         }
         // Verify contiguous seq run within this segment; if a gap exists, seal only contiguous prefix or mark partial
         var hasGap = false
@@ -232,6 +243,13 @@ class GarminSlabSpool(
 
         val first = slabs.first()
         val last = slabs.last()
+        if (!first.isSegStart) {
+            // Mid-segment tail received after a fresh phone install or data clear lacks the opening
+            // OggS OpusHead/OpusTags pages and is undecodable; acknowledge and drop cleanly so the
+            // next FLAG_SEG_START segment lands cleanly without a corrupt_input failure.
+            segDir.deleteRecursively()
+            return SegmentCommitStatus.SKIPPED
+        }
         val out = ByteArrayOutputStream(slabs.sumOf { it.payload.size })
         for (s in slabs) {
             out.write(s.payload)
@@ -239,7 +257,7 @@ class GarminSlabSpool(
         val audioBytes = out.toByteArray()
         if (audioBytes.isEmpty()) {
             segDir.deleteRecursively()
-            return true
+            return SegmentCommitStatus.SKIPPED
         }
 
         val isPartial = forcedPartial || hasGap || last.isSegPartial || !last.isSegEnd
@@ -284,9 +302,9 @@ class GarminSlabSpool(
         return when (commitBundle(decoded)) {
             CommitOutcome.Committed, CommitOutcome.Duplicate -> {
                 segDir.deleteRecursively()
-                true
+                SegmentCommitStatus.COMMITTED
             }
-            is CommitOutcome.Failed -> false
+            is CommitOutcome.Failed -> SegmentCommitStatus.FAILED
         }
     }
 

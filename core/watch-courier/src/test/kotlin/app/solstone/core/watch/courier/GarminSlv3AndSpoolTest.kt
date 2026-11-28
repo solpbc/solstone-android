@@ -293,4 +293,47 @@ class GarminSlv3AndSpoolTest {
         assertEquals(1, ackNoZone["v"])
         assertFalse(ackNoZone.containsKey("z"))
     }
+
+    @Test
+    fun midSegmentTailWithoutSegStartIsDiscardedCleanlyAfterFreshPhoneInstall() {
+        val dir = Files.createTempDirectory("garmin-spool-headless").toFile()
+        try {
+            val committed = mutableListOf<DecodedBundle>()
+            val spool = GarminSlabSpool(dir) { bundle ->
+                committed += bundle
+                GarminSlabSpool.CommitOutcome.Committed
+            }
+            val devId = 55L
+            val segEpoch1 = 1795850000L
+            val segEpoch2 = 1795850300L
+
+            // Fresh phone starts receiving mid-segment (no FLAG_SEG_START — opening OggS OpusHead was
+            // already acknowledged by a previous install). Spool acknowledges the tail so the watch
+            // advances, without committing an undecodable headless audio.ogg.
+            val tail0 = GarminSlv3Protocol.encodeSlv3(0, 4, 50L, segEpoch1, -420, 120_000L, byteArrayOf(1, 2, 3))
+            val tail1 = GarminSlv3Protocol.encodeSlv3(
+                GarminSlv3Protocol.FLAG_SEG_END or GarminSlv3Protocol.FLAG_ACK_REQ,
+                4, 51L, segEpoch1, -420, 300_000L, byteArrayOf(4, 5, 6),
+            )
+            assertEquals(50L, spool.onSlab(devId, tail0).ackSeq)
+            val tailDone = spool.onSlab(devId, tail1)
+            assertEquals(51L, tailDone.ackSeq)
+            assertTrue(tailDone.shouldAck)
+            assertEquals(0, tailDone.segmentsCommitted)
+            assertTrue(committed.isEmpty())
+
+            // Next segment begins cleanly with FLAG_SEG_START and commits normally.
+            val clean = GarminSlv3Protocol.encodeSlv3(
+                GarminSlv3Protocol.FLAG_SEG_START or GarminSlv3Protocol.FLAG_SEG_END or GarminSlv3Protocol.FLAG_ACK_REQ,
+                5, 52L, segEpoch2, -420, 300_000L, byteArrayOf(0x4F, 0x67, 0x67, 0x53),
+            )
+            val cleanRes = spool.onSlab(devId, clean)
+            assertEquals(52L, cleanRes.ackSeq)
+            assertEquals(1, cleanRes.segmentsCommitted)
+            assertEquals(1, committed.size)
+            assertContentEquals(byteArrayOf(0x4F, 0x67, 0x67, 0x53), committed[0].files[0].bytes)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
