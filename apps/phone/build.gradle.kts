@@ -158,6 +158,10 @@ android {
         buildConfig = true
     }
 
+    lint {
+        checkDependencies = true
+    }
+
     flavorDimensions += "mode"
     productFlavors {
         create("mock") {

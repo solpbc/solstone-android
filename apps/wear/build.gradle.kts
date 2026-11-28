@@ -62,6 +62,10 @@ android {
         jvmTarget = "17"
     }
 
+    lint {
+        checkDependencies = true
+    }
+
     testOptions {
         managedDevices {
             localDevices {

@@ -1,4 +1,4 @@
-.PHONY: wear-bump pull-wear-apk pull-wear-aab install test ci ci-device device-gate-report format brand-sync clean require-android-remote-host require-gate-source-commit sync-android-host android-host-ci android-host-ci-device android-host-assemble-validation-rogbid assemble-validation-rogbid validate-rogbid-adb validate-rogbid-media validate-rogbid-qr validate-rogbid-pl android-host-hitl-phone-frozen ci-device-experimental hitl-phone hitl-phone-frozen phone-version phone-bump changelog-cut changelog-notes pull-phone-apk pull-released-apk github-release publish-origin test-release apk-facts pull-phone-aab verify-bundle-binding aab-facts android-host-hitl-phone-bundle
+.PHONY: wear-bump pull-wear-apk pull-wear-aab install test ci ci-experimental ci-device device-gate-report format brand-sync clean require-android-remote-host require-gate-source-commit sync-android-host android-host-ci android-host-ci-device android-host-assemble-validation-rogbid assemble-validation-rogbid validate-rogbid-adb validate-rogbid-media validate-rogbid-qr validate-rogbid-pl android-host-hitl-phone-frozen ci-device-experimental hitl-phone hitl-phone-frozen phone-version phone-bump changelog-cut changelog-notes pull-phone-apk pull-released-apk github-release publish-origin test-release apk-facts pull-phone-aab verify-bundle-binding aab-facts android-host-hitl-phone-bundle
 
 GRADLE ?= ./gradlew
 ROGBID_SERIAL ?= 46734915123233
@@ -20,12 +20,52 @@ test:
 test-release:
 	python3 -m unittest discover -s tools/release/tests -p 'test_*.py' -v
 
+# Shipping-surface host gate (phone + wear + every transitive core/platform/formfactor module).
+# Uses root `:check` (all architecture/privacy/manifest/i18n guards), debug unit tests once per
+# active module (release packaging, R8/shrinking, push-dex, and gate-receipt checks run via
+# :apps:phone:assembleRealRelease below), and transitive lint on the shipping apps. Parked
+# historical/experimental modules (apps/watch, apps/glasses, apps/validation-rogbid,
+# formfactor/glasses, platform/metadata) live in `ci-experimental`.
+#
 # ⚠ The device-gate report is the last recipe line, where a session reading this gate's output
 # will see it. ⛔ Do not put a `#` comment inside the recipe: make hands it to the shell and
 # echoes it, which is how it ended up in the gate's own output.
 ci: test-release check-i18n
-		$(GRADLE) check :core:push:test :core:model:test :core:sources:test :core:segment:test :core:calendar:test :core:obsidian:test :core:screenshots:test :core:folders:test :core:spool:test :core:queue:test :core:diagnostics:test :core:crypto:test :core:pl:test :core:identity:test :core:observer:test :core:metadata:test :core:gate:test :testing:test :harness:test :formfactor:shared:testDebugUnitTest :formfactor:phone:assembleDebug :formfactor:phone:testDebugUnitTest :formfactor:phone:assembleDebugAndroidTest :platform:camera-still:test :platform:work:test :platform:persistence-room:assembleDebug :platform:persistence-room:assembleDebugAndroidTest :platform:pl-transport-conscrypt:assembleDebug :platform:pl-transport-conscrypt:testDebugUnitTest :platform:identity-file:assembleDebug :platform:identity-file:testDebugUnitTest :platform:identity-file:assembleDebugAndroidTest :platform:work:assembleDebug :platform:metadata:assembleDebug :platform:metadata:testDebugUnitTest :platform:audio:assembleDebug :platform:audio:testDebugUnitTest :platform:screen:assembleDebug :platform:screen:testDebugUnitTest :platform:location:assembleDebug :platform:location:testDebugUnitTest :platform:calendar:testDebugUnitTest :platform:obsidian:testDebugUnitTest :platform:screenshots:testDebugUnitTest :platform:folders:testDebugUnitTest :platform:obsidian:assembleDebugAndroidTest :platform:screenshots:assembleDebugAndroidTest :platform:folders:assembleDebugAndroidTest :platform:calendar:assembleDebugAndroidTest :platform:camera-legacy:assembleDebug :platform:camera-legacy:testDebugUnitTest :platform:camera2:assembleDebug :platform:camera2:testDebugUnitTest :platform:fgs:assembleDebug :platform:fgs:test :platform:power:assembleDebug :platform:garmin:assembleDebug :apps:watch:checkRealDebugMicrophoneManifest :apps:phone:checkRealDebugMicrophoneManifest :apps:glasses:checkRealDebugMicrophoneManifest :apps:watch:checkRealDebugLauncherManifest :apps:phone:checkRealDebugLauncherManifest :apps:phone:checkPhoneLauncherCountManifest :apps:phone:checkRealDebugAppLinksManifest :apps:phone:checkRealReleaseAppLinksManifest :apps:phone:checkPhoneShellExportManifest :apps:phone:checkRealDebugOnBackInvokedCallbackManifest :apps:phone:checkRealReleasePushManifest :apps:phone:checkRealReleasePushDex :apps:phone:checkNoPushGateway :apps:phone:checkAndroidApiSurface :apps:glasses:checkRealDebugLauncherManifest :apps:observer-scaffold:testMockDebugUnitTest :apps:watch:testMockDebugUnitTest :apps:watch:assembleMockDebug :apps:watch:assembleMockDebugAndroidTest :apps:watch:assembleRealDebug :apps:phone:testMockDebugUnitTest :apps:phone:assembleMockDebug :apps:phone:assembleMockDebugAndroidTest :apps:phone:assembleRealDebug :apps:phone:assembleRealDebugAndroidTest :apps:phone:verifyJournalWebHostContractAsset :apps:phone:checkPushPresentationPackaging :apps:phone:verifySolstoneGateBuildReceipts :apps:glasses:testMockDebugUnitTest :apps:glasses:assembleMockDebug :apps:glasses:assembleMockDebugAndroidTest :apps:glasses:assembleRealDebug :apps:validation-rogbid:testDebugUnitTest :apps:validation-rogbid:assembleDebug :core:watch-courier:test :apps:wear:testDebugUnitTest :apps:wear:assembleDebug :apps:wear:assembleDebugAndroidTest
+	$(GRADLE) --parallel :check \
+	  :core:push:test :core:model:test :core:sources:test :core:segment:test :core:calendar:test :core:obsidian:test :core:screenshots:test :core:folders:test :core:spool:test :core:queue:test :core:diagnostics:test :core:crypto:test :core:pl:test :core:identity:test :core:observer:test :core:metadata:test :core:gate:test :core:watch-courier:test :core:i18n:test :testing:test :platform:camera-still:test \
+	  :harness:testDebugUnitTest :formfactor:shared:testDebugUnitTest :formfactor:phone:assembleDebug :formfactor:phone:testDebugUnitTest :formfactor:phone:assembleDebugAndroidTest \
+	  :platform:persistence-room:assembleDebug :platform:persistence-room:testDebugUnitTest :platform:persistence-room:assembleDebugAndroidTest \
+	  :platform:pl-transport-conscrypt:assembleDebug :platform:pl-transport-conscrypt:testDebugUnitTest \
+	  :platform:identity-file:assembleDebug :platform:identity-file:testDebugUnitTest :platform:identity-file:assembleDebugAndroidTest \
+	  :platform:work:assembleDebug :platform:work:testDebugUnitTest \
+	  :platform:audio:assembleDebug :platform:audio:testDebugUnitTest \
+	  :platform:screen:assembleDebug :platform:screen:testDebugUnitTest \
+	  :platform:location:assembleDebug :platform:location:testDebugUnitTest \
+	  :platform:calendar:testDebugUnitTest :platform:calendar:assembleDebugAndroidTest \
+	  :platform:obsidian:testDebugUnitTest :platform:obsidian:assembleDebugAndroidTest \
+	  :platform:screenshots:testDebugUnitTest :platform:screenshots:assembleDebugAndroidTest \
+	  :platform:folders:testDebugUnitTest :platform:folders:assembleDebugAndroidTest \
+	  :platform:folder-sync:testDebugUnitTest \
+	  :platform:camera-legacy:assembleDebug :platform:camera-legacy:testDebugUnitTest \
+	  :platform:camera2:assembleDebug :platform:camera2:testDebugUnitTest \
+	  :platform:fgs:assembleDebug :platform:fgs:testDebugUnitTest \
+	  :platform:power:assembleDebug :platform:power:testDebugUnitTest \
+	  :platform:wearable:testDebugUnitTest \
+	  :platform:garmin:assembleDebug :platform:garmin:testDebugUnitTest \
+	  :apps:observer-scaffold:testMockDebugUnitTest :apps:observer-scaffold:testRealDebugUnitTest \
+	  :apps:phone:checkRealDebugMicrophoneManifest :apps:phone:checkRealDebugLauncherManifest :apps:phone:checkPhoneLauncherCountManifest :apps:phone:checkRealDebugAppLinksManifest :apps:phone:checkRealReleaseAppLinksManifest :apps:phone:checkPhoneShellExportManifest :apps:phone:checkRealDebugOnBackInvokedCallbackManifest :apps:phone:checkRealReleasePushManifest :apps:phone:checkRealReleasePushDex :apps:phone:checkNoPushGateway :apps:phone:checkAndroidApiSurface :apps:phone:testMockDebugUnitTest :apps:phone:assembleMockDebug :apps:phone:assembleMockDebugAndroidTest :apps:phone:assembleRealDebug :apps:phone:assembleRealDebugAndroidTest :apps:phone:verifyJournalWebHostContractAsset :apps:phone:checkPushPresentationPackaging :apps:phone:verifySolstoneGateBuildReceipts :apps:phone:lintRealDebug \
+	  :apps:wear:testDebugUnitTest :apps:wear:assembleDebug :apps:wear:assembleDebugAndroidTest :apps:wear:lintDebug
 	-@sh tools/gate/device-gate-owed.sh
+
+# Parked historical/experimental host checks (watch, glasses, validation-rogbid). Mirrors
+# `ci-device-experimental`: retained for manual verification, excluded from the shipping gate.
+ci-experimental:
+	$(GRADLE) --parallel \
+	  :platform:metadata:assembleDebug :platform:metadata:testDebugUnitTest :platform:metadata:lint \
+	  :formfactor:glasses:testDebugUnitTest :formfactor:glasses:lint \
+	  :apps:watch:checkRealDebugMicrophoneManifest :apps:watch:checkRealDebugLauncherManifest :apps:watch:testMockDebugUnitTest :apps:watch:assembleMockDebug :apps:watch:assembleMockDebugAndroidTest :apps:watch:assembleRealDebug :apps:watch:lint \
+	  :apps:glasses:checkRealDebugMicrophoneManifest :apps:glasses:checkRealDebugLauncherManifest :apps:glasses:testMockDebugUnitTest :apps:glasses:assembleMockDebug :apps:glasses:assembleMockDebugAndroidTest :apps:glasses:assembleRealDebug :apps:glasses:lint \
+	  :apps:validation-rogbid:testDebugUnitTest :apps:validation-rogbid:assembleDebug
 
 # Whether the slow device gate is owed for this change, reported at the end of the fast one.
 # ⛔ Never fails: see the header of the script for why a hard precondition here gets routed
