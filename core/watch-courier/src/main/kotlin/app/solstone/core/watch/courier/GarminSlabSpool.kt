@@ -84,7 +84,7 @@ class GarminSlabSpool(
         if (parsed.seq <= state.contiguousAckSeq) {
             return@synchronized SlabAction(
                 ackSeq = state.contiguousAckSeq,
-                shouldAck = parsed.isAckReq && state.contiguousAckSeq >= 0L,
+                shouldAck = (parsed.isAckReq || parsed.isBgOrigin) && state.contiguousAckSeq >= 0L,
                 isBgOrigin = parsed.isBgOrigin,
                 isMorePending = parsed.isMorePending,
                 watchProtoVer = parsed.protoVer,
@@ -111,7 +111,7 @@ class GarminSlabSpool(
 
         SlabAction(
             ackSeq = state.contiguousAckSeq,
-            shouldAck = parsed.isAckReq && state.contiguousAckSeq >= 0L,
+            shouldAck = (parsed.isAckReq || parsed.isBgOrigin) && state.contiguousAckSeq >= 0L,
             isBgOrigin = parsed.isBgOrigin,
             isMorePending = parsed.isMorePending,
             watchProtoVer = parsed.protoVer,

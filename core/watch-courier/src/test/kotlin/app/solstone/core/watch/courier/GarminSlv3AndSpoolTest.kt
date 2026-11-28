@@ -336,4 +336,34 @@ class GarminSlv3AndSpoolTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun bgOriginSlabsRequestDebouncedDoorbellAckEvenWithoutAckReqFlag() {
+        val dir = Files.createTempDirectory("garmin-spool-bg-doorbell").toFile()
+        try {
+            val spool = GarminSlabSpool(dir) { GarminSlabSpool.CommitOutcome.Committed }
+            val devId = 88L
+            val segEpoch = 1795850000L
+
+            // Background wake stopped after slab 0 before reaching the slice-end FLAG_ACK_REQ slab.
+            // Both initial arrival and duplicate re-send must request a debounced BG doorbell ACK.
+            val bgSlab0 = GarminSlv3Protocol.encodeSlv3(
+                GarminSlv3Protocol.FLAG_SEG_START or GarminSlv3Protocol.FLAG_BG_ORIGIN,
+                1, 0L, segEpoch, -420, 0L, byteArrayOf(0x4F, 0x67, 0x67, 0x53),
+            )
+            val first = spool.onSlab(devId, bgSlab0)
+            assertEquals(0L, first.ackSeq)
+            assertTrue(first.shouldAck)
+            assertTrue(first.isBgOrigin)
+            assertFalse(first.queueDrained)
+
+            val dup = spool.onSlab(devId, bgSlab0)
+            assertEquals(0L, dup.ackSeq)
+            assertTrue(dup.shouldAck)
+            assertTrue(dup.isBgOrigin)
+            assertFalse(dup.queueDrained)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
