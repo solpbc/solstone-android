@@ -281,6 +281,12 @@ class GarminSlv3AndSpoolTest {
         assertEquals(1, ackWithZone["v"])
         assertEquals(listOf(3974, -10498), ackWithZone["z"])
 
+        // Idle SLVS hello reply carries a=-1 alongside protocol version and sun-zone coordinates
+        val helloWithZone = GarminSlv3Protocol.buildAckPayload(-1L, denver)
+        assertEquals(-1, helloWithZone["a"])
+        assertEquals(1, helloWithZone["v"])
+        assertEquals(listOf(3974, -10498), helloWithZone["z"])
+
         val ackNoZone = GarminSlv3Protocol.buildAckPayload(42L, null)
         assertEquals(42, ackNoZone["a"])
         assertEquals(1, ackNoZone["v"])

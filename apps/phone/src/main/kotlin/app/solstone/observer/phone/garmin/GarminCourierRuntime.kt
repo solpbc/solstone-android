@@ -275,6 +275,13 @@ object GarminCourierRuntime {
                 storageFull = status.storageFull,
                 lastEndReason = status.lastEndReason,
             )
+            // When the watch queue is empty (strict half-duplex idle channel), reply with a
+            // version + sun-zone hello {"a": -1, "v": 1, "z": [lat100, lon100]} so opening the
+            // watch app auto-links both sides silently without a manual link tap.
+            if (status.pendingSlabs == 0) {
+                dispatchAckOrQueue(appCtx, device, app, -1L, false, completion)
+                return true
+            }
             return false
         }
 
