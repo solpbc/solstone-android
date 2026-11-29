@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.status.ready.to.review.pill" to PhoneMessage("m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e70696c6c", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s ready to review", "other" to "%1\$s ready to review"))),
     "android.status.syncing.journal" to PhoneMessage("m616e64726f69642e7374617475732e73796e63696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "syncing to your journal…"))),
     "android.status.unfinished.item.couldn.t.be" to PhoneMessage("m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "an unfinished item couldn't be checked"))),
     "android.status.waiting.confirm.journal.s.mark" to PhoneMessage("m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for you to confirm your journal's mark"))),

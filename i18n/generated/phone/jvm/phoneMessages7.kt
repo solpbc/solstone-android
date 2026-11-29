@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
+    "android.obsidian.vaultcouldntchecked" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7661756c74636f756c646e74636865636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the vault couldn't be checked. try again."))),
     "android.obsidian.vaultsnamecan" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7661756c74736e616d6563616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this vault's name can't be used. choose another vault."))),
     "android.obsidian.waitingjournalupdate" to PhoneMessage("m616e64726f69642e6f6273696469616e2e77616974696e676a6f75726e616c757064617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for a journal update"))),
     "android.obsidian.warningvault" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74", listOf(PhoneArgument("warningvault", "string", ""), PhoneArgument("warningdevice", "string", ""), PhoneArgument("date", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "a vault named \"%1\$s\" was last synced from %2\$s on %3\$s. continue from this phone too?"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
     "android.phone.try.now" to PhoneMessage("m616e64726f69642e70686f6e652e7472792e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try now"))),
     "android.phone.up" to PhoneMessage("m616e64726f69642e70686f6e652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "up"))),
     "android.phone.watch.start" to PhoneMessage("m616e64726f69642e70686f6e652e77617463682e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start on your watch"))),
-    "android.push.fallbackbody" to PhoneMessage("m616e64726f69642e707573682e66616c6c6261636b626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you have a new notification."))),
 )

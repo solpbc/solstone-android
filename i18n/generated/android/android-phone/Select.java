@@ -103,6 +103,7 @@ public final class Select {
             case "android.folders.error.storage.refused": return "m616e64726f69642e666f6c646572732e6572726f722e73746f726167652e72656675736564";
             case "android.folders.facet.active.help": return "m616e64726f69642e666f6c646572732e66616365742e6163746976652e68656c70";
             case "android.folders.facet.heading": return "m616e64726f69642e666f6c646572732e66616365742e68656164696e67";
+            case "android.folders.facet.journal.update": return "m616e64726f69642e666f6c646572732e66616365742e6a6f75726e616c2e757064617465";
             case "android.folders.facet.none": return "m616e64726f69642e666f6c646572732e66616365742e6e6f6e65";
             case "android.folders.facet.none.help": return "m616e64726f69642e666f6c646572732e66616365742e6e6f6e652e68656c70";
             case "android.folders.facet.offline": return "m616e64726f69642e666f6c646572732e66616365742e6f66666c696e65";

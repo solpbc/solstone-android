@@ -116,6 +116,7 @@
   <string name="m616e64726f69642e666f6c646572732e6572726f722e73746f726167652e72656675736564">"that storage app won't let the solstone app open this folder. choose a folder on this device."</string>
   <string name="m616e64726f69642e666f6c646572732e66616365742e6163746976652e68656c70">"new segments from this folder go into %1$s."</string>
   <string name="m616e64726f69642e666f6c646572732e66616365742e68656164696e67">"facet (optional)"</string>
+  <string name="m616e64726f69642e666f6c646572732e66616365742e6a6f75726e616c2e757064617465">"update your journal to choose a facet."</string>
   <string name="m616e64726f69642e666f6c646572732e66616365742e6e6f6e65">"none"</string>
   <string name="m616e64726f69642e666f6c646572732e66616365742e6e6f6e652e68656c70">"choose a facet to add it to every segment from this folder."</string>
   <string name="m616e64726f69642e666f6c646572732e66616365742e6f66666c696e65">"facets unavailable while your journal is offline."</string>

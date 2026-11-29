@@ -37,6 +37,7 @@ internal fun phoneMessages1(): Map<String, PhoneMessage> = mapOf(
     "android.folders.error.storage.refused" to PhoneMessage("m616e64726f69642e666f6c646572732e6572726f722e73746f726167652e72656675736564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "that storage app won't let the solstone app open this folder. choose a folder on this device."))),
     "android.folders.facet.active.help" to PhoneMessage("m616e64726f69642e666f6c646572732e66616365742e6163746976652e68656c70", listOf(PhoneArgument("facet", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "new segments from this folder go into %1\$s."))),
     "android.folders.facet.heading" to PhoneMessage("m616e64726f69642e666f6c646572732e66616365742e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "facet (optional)"))),
+    "android.folders.facet.journal.update" to PhoneMessage("m616e64726f69642e666f6c646572732e66616365742e6a6f75726e616c2e757064617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update your journal to choose a facet."))),
     "android.folders.facet.none.help" to PhoneMessage("m616e64726f69642e666f6c646572732e66616365742e6e6f6e652e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose a facet to add it to every segment from this folder."))),
     "android.folders.facet.none" to PhoneMessage("m616e64726f69642e666f6c646572732e66616365742e6e6f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "none"))),
     "android.folders.facet.offline" to PhoneMessage("m616e64726f69642e666f6c646572732e66616365742e6f66666c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "facets unavailable while your journal is offline."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages1(): Map<String, PhoneMessage> = mapOf(
     "android.folders.kind.screenshots" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots"))),
     "android.folders.kind.transcripts.desc" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e7472616e736372697074732e64657363", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "subtitles and saved transcripts."))),
     "android.folders.kind.transcripts" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e7472616e73637269707473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "transcripts"))),
-    "android.folders.kinds.edit.note" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e64732e656469742e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "changes to these kinds apply going forward. what's already in your journal stays."))),
 )

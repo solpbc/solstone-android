@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.source.manage.local.storage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage local storage"))),
     "android.source.managephonestorage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e61676570686f6e6573746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage phone storage"))),
     "android.source.materialstaysdevicesuntil" to PhoneMessage("m616e64726f69642e736f757263652e6d6174657269616c737461797364657669636573756e74696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "material stays on your devices until you connect a journal and confirm its mark."))),
     "android.source.not.paired" to PhoneMessage("m616e64726f69642e736f757263652e6e6f742e706169726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not paired"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.status.pairagainwaiting" to PhoneMessage("m616e64726f69642e7374617475732e70616972616761696e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "pair again · %1\$s waiting", "other" to "pair again · %1\$s waiting"))),
     "android.status.reading.version.last.known" to PhoneMessage("m616e64726f69642e7374617475732e72656164696e672e76657273696f6e2e6c6173742e6b6e6f776e", listOf(PhoneArgument("freshness", "string", ""), PhoneArgument("version", "string", "")), "freshness", "string", "current", setOf("last-known", "current"), mapOf("last-known" to mapOf("other" to "%2\$s (last known)"), "current" to mapOf("other" to "%2\$s"))),
     "android.status.ready.to.review.lead" to PhoneMessage("m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e6c656164", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s import ready to review", "other" to "%1\$s imports ready to review"))),
-    "android.status.ready.to.review.pill" to PhoneMessage("m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e70696c6c", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s ready to review", "other" to "%1\$s ready to review"))),
 )

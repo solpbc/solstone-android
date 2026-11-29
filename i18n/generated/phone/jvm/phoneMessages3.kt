@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
+    "android.gap.some.what.shared.yesterday.didn" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared yesterday didn't reach it."))),
     "android.gap.sunday" to PhoneMessage("m616e64726f69642e6761702e73756e646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sunday"))),
     "android.gap.there.s.gap.journal" to PhoneMessage("m616e64726f69642e6761702e74686572652e732e6761702e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "there's a gap in your journal"))),
     "android.gap.thursday" to PhoneMessage("m616e64726f69642e6761702e7468757273646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "thursday"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
     "android.import.removes.copy.device.so.won" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e736f2e776f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes the copy on this device, so it won't reach your journal."))),
     "android.import.review.detail.general" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e64657461696c2e67656e6572616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved in your journal. preview and confirm to start."))),
     "android.import.review.detail.hour" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e64657461696c2e686f7572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved in your journal. review within an hour before your journal removes the waiting copy."))),
-    "android.import.review.expired.detail" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the waiting copy in your journal expired. this device still holds the file."))),
 )

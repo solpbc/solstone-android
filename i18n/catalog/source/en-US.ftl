@@ -1853,6 +1853,7 @@ android.folders.facet.none.help = choose a facet to add it to every segment from
 android.folders.facet.setup.help = every segment from this folder goes into { $facet }.
 android.folders.facet.active.help = new segments from this folder go into { $facet }.
 android.folders.facet.unpaired = connect a journal to choose a facet.
+android.folders.facet.journal.update = update your journal to choose a facet.
 android.folders.facet.offline = facets unavailable while your journal is offline.
 android.folders.preview.heading = preview
 android.folders.preview.checking = checking this folder…

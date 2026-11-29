@@ -1703,6 +1703,18 @@
       "selector": null
     },
     {
+      "id": "android.folders.facet.journal.update",
+      "resource": "m616e64726f69642e666f6c646572732e66616365742e6a6f75726e616c2e757064617465",
+      "namespace": "android.folders.facet.journal",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.folders.facet.none",
       "resource": "m616e64726f69642e666f6c646572732e66616365742e6e6f6e65",
       "namespace": "android.folders.facet",

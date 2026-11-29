@@ -1,0 +1,16 @@
+{
+  "description": "folder setup facet section, when the connected journal is too old for folders",
+  "context": "folder setup facet section, when the connected journal is too old for folders",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "d87255ba88a0494773e7b14fca620dabf9f41e278ec12a8e906ed3e269c05b85",
+  "risk": "routine",
+  "auto_merge": true
+}

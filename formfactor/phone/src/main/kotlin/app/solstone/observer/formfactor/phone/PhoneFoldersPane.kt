@@ -781,7 +781,7 @@ internal fun folderFacetNote(
     !paired -> phoneText("android.folders.facet.unpaired")
     facets.isNotEmpty() -> null
     // A journal that answers but doesn't list folders is too old for them, not offline.
-    capability == false -> phoneText("android.folders.journal.update")
+    capability == false -> phoneText("android.folders.facet.journal.update")
     offline || facetsState == FacetsAvailability.UNAVAILABLE -> phoneText("android.folders.facet.offline")
     else -> null
 }

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
+    "android.folders.kinds.edit.note" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e64732e656469742e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "changes to these kinds apply going forward. what's already in your journal stays."))),
     "android.folders.kinds.heading" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e64732e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what comes in"))),
     "android.folders.kinds.validation" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose at least one kind to bring in."))),
     "android.folders.off.reason" to PhoneMessage("m616e64726f69642e666f6c646572732e6f66662e726561736f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this folder is off. what's already in your journal stays."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
     "android.gap.some.what.shared.since.yesterday" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared since yesterday didn't reach it."))),
     "android.gap.some.what.shared.today.didn" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared today didn't reach it."))),
     "android.gap.some.what.shared.weekdayname.day" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179", listOf(PhoneArgument("day", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared on %1\$s didn't reach it."))),
-    "android.gap.some.what.shared.yesterday.didn" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared yesterday didn't reach it."))),
 )

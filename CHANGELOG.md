@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- when your journal is too old for folders, choosing a facet for a folder now says it is waiting for a journal update, instead of saying your journal is offline.
+- when your journal is too old for folders, choosing a facet for a folder now asks you to update your journal first, instead of saying your journal is offline.
 
 ## [2.1.58] - 2026-11-28
 

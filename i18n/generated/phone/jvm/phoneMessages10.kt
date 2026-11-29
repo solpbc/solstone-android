@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.support.solstone.app" to PhoneMessage("m616e64726f69642e7368656c662e737570706f72742e736f6c73746f6e652e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "support.solstone.app"))),
     "android.shelf.unpair.device" to PhoneMessage("m616e64726f69642e7368656c662e756e706169722e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair this device?"))),
     "android.shelf.unpair" to PhoneMessage("m616e64726f69642e7368656c662e756e70616972", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair"))),
     "android.shelf.when.there.s.something.worth" to PhoneMessage("m616e64726f69642e7368656c662e7768656e2e74686572652e732e736f6d657468696e672e776f727468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "when there's something worth a look"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.source.lastcheck" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last check-in"))),
     "android.source.lastcheck2" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b32", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s at last check-in"))),
     "android.source.licenses" to PhoneMessage("m616e64726f69642e736f757263652e6c6963656e736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "licenses"))),
-    "android.source.manage.local.storage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage local storage"))),
 )

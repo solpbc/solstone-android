@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
+    "android.import.review.expired.detail" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the waiting copy in your journal expired. this device still holds the file."))),
     "android.import.review.expired.label" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e657870697265642e6c6162656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "expired"))),
     "android.import.review.in.journal.a11y" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c2e61313179", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "review %1\$s in your journal"))),
     "android.import.review.in.journal" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "review in your journal"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
     "android.intake.yesterday" to PhoneMessage("m616e64726f69642e696e74616b652e796573746572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "yesterday"))),
     "android.journal.close" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e636c6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "close"))),
     "android.journal.couldn.t.reach.journal.keep" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e72656163682e6a6f75726e616c2e6b656570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't reach your journal. keep the solstone app open and try again."))),
-    "android.journal.couldn.t.save.that.try" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e736176652e746861742e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save that. try again."))),
 )

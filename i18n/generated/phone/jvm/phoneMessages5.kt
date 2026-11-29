@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
+    "android.journal.couldn.t.save.that.try" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e736176652e746861742e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save that. try again."))),
     "android.journal.dismiss" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e6469736d697373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "dismiss"))),
     "android.journal.file.selection.isn.t.available" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "to add a file here, use the import tile, or share it to your journal."))),
     "android.journal.lost.connection.journal.keep.solstone" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e6c6f73742e636f6e6e656374696f6e2e6a6f75726e616c2e6b6565702e736f6c73746f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "lost the connection to your journal. keep the solstone app open and try again."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.migration.device.couldn.t.read.its" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e726561642e697473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device couldn't read its saved connection. anything waiting to send hasn't been removed."))),
     "android.migration.device.last.reached" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6465766963652e6c6173742e72656163686564", listOf(PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "last reached your journal %1\$s"))),
     "android.migration.device.no.longer.available" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6465766963652e6e6f2e6c6f6e6765722e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "device no longer available"))),
-    "android.migration.device.paired" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6465766963652e706169726564", listOf(PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "paired %1\$s"))),
 )

@@ -88,7 +88,7 @@ class PhoneFoldersStateTest {
             offline = false,
             capability = false,
         )
-        assertEquals(phoneText("android.folders.journal.update"), tooOld)
+        assertEquals(phoneText("android.folders.facet.journal.update"), tooOld)
 
         val unreachable = folderFacetNote(
             facets = emptyList(),
