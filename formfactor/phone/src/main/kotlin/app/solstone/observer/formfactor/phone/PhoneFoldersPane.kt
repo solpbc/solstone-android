@@ -429,6 +429,7 @@ internal fun PhoneFolderDetailPane(
                 facetsState = state.facetsState,
                 paired = state.paired,
                 offline = state.offline,
+                capability = state.capability,
                 isSetup = true,
                 onSelectFacet = { binding.onSetFacet(folder.id, it) },
             )
@@ -629,6 +630,7 @@ internal fun PhoneFolderDetailPane(
                 facetsState = state.facetsState,
                 paired = state.paired,
                 offline = state.offline,
+                capability = state.capability,
                 isSetup = false,
                 onSelectFacet = { binding.onSetFacet(folder.id, it) },
             )
@@ -768,6 +770,22 @@ private fun FolderKindsSection(
     }
 }
 
+/** What shows in place of the facet picker, or null when the picker shows. */
+internal fun folderFacetNote(
+    facets: List<FacetOption>,
+    facetsState: FacetsAvailability,
+    paired: Boolean,
+    offline: Boolean,
+    capability: Boolean?,
+): String? = when {
+    !paired -> phoneText("android.folders.facet.unpaired")
+    facets.isNotEmpty() -> null
+    // A journal that answers but doesn't list folders is too old for them, not offline.
+    capability == false -> phoneText("android.folders.journal.update")
+    offline || facetsState == FacetsAvailability.UNAVAILABLE -> phoneText("android.folders.facet.offline")
+    else -> null
+}
+
 @Composable
 private fun FolderFacetSection(
     folder: FolderSummary,
@@ -775,20 +793,14 @@ private fun FolderFacetSection(
     facetsState: FacetsAvailability,
     paired: Boolean,
     offline: Boolean,
+    capability: Boolean?,
     isSetup: Boolean,
     onSelectFacet: (FacetOption?) -> Unit,
 ) {
     PaneSectionTitle(phoneText("android.folders.facet.heading"))
-    if (!paired) {
-        PaneNote(phoneText("android.folders.facet.unpaired"))
-        return
-    }
-    if (offline && facets.isEmpty()) {
-        PaneNote(phoneText("android.folders.facet.offline"))
-        return
-    }
-    if (facets.isEmpty() && facetsState == FacetsAvailability.UNAVAILABLE) {
-        PaneNote(phoneText("android.folders.facet.offline"))
+    val note = folderFacetNote(facets, facetsState, paired, offline, capability)
+    if (note != null) {
+        PaneNote(note)
         return
     }
     PaneCard(Modifier.testTag("folderFacetCard")) {

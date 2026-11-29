@@ -3,11 +3,13 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.folders.FacetsAvailability
 import app.solstone.core.folders.FolderAttention
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderMode
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.model.SourceState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,6 +77,27 @@ class PhoneFoldersStateTest {
             ),
         )
         assertEquals(SourceState.NEEDS_ATTENTION, foldersTileState(attentionAndSettingUp))
+    }
+
+    @Test
+    fun aJournalThatAnswersWithoutListingFoldersNeedsAnUpdate() {
+        val tooOld = folderFacetNote(
+            facets = emptyList(),
+            facetsState = FacetsAvailability.UNAVAILABLE,
+            paired = true,
+            offline = false,
+            capability = false,
+        )
+        assertEquals(phoneText("android.folders.journal.update"), tooOld)
+
+        val unreachable = folderFacetNote(
+            facets = emptyList(),
+            facetsState = FacetsAvailability.UNAVAILABLE,
+            paired = true,
+            offline = false,
+            capability = null,
+        )
+        assertEquals(phoneText("android.folders.facet.offline"), unreachable)
     }
 
     @Test
