@@ -90,12 +90,15 @@ class JournalBrowserPairingOriginHostTest {
     fun aTakenPortStartsAFreshOrigin() {
         val store = MemoryOriginStore()
         val first = process(store)
-        val kept = URI(openAndClose(first))
+        openAndClose(first)
         die(first, store)
 
+        // Another app holds the kept port. The test takes a port of its own and points the kept
+        // origin at it, rather than freeing the kept port and racing other listeners to rebind it.
         ServerSocket().use { other ->
-            other.reuseAddress = true
-            other.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), kept.port))
+            other.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
+            store.record = store.record!!.copy(port = other.localPort)
+            val kept = URI("http://${store.record!!.token}.localhost:${other.localPort}/")
 
             val diag = mutableListOf<DiagEvent>()
             val keeper = process(store)
