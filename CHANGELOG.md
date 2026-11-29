@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.59] - 2026-11-29
+
 ### Fixed
 
 - when your journal is too old for folders, choosing a facet for a folder now asks you to update your journal first, instead of saying your journal is offline.
