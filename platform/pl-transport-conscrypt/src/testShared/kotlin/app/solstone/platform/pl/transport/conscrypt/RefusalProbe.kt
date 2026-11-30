@@ -3,9 +3,14 @@
 
 package app.solstone.platform.pl.transport.conscrypt
 
+import app.solstone.core.crypto.sha256
 import app.solstone.core.identity.ClientCredential
+import app.solstone.core.identity.ClientCredentialStore
+import app.solstone.core.identity.IdentityStore
+import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.ByteDuplex
 import app.solstone.core.pl.DirectEndpoint
+import app.solstone.core.pl.EndpointStore
 import app.solstone.core.pl.HandshakeFailure
 import app.solstone.core.pl.JournalRefusalException
 import app.solstone.core.pl.JournalVerdictListener
@@ -71,3 +76,58 @@ private fun classify(block: () -> Unit): DialResult =
     } catch (e: Throwable) {
         DialResult(handshakeFailureOf(e), journalRefusalIn(e)?.alertCode, e)
     }
+
+/** Build a v05 direct pair link pinned to [caDer] pointing at [ips] on [port]. */
+fun directPairLinkForTest(
+    port: Int,
+    caDer: ByteArray,
+    ips: List<ByteArray> = listOf(byteArrayOf(127, 0, 0, 1)),
+): String {
+    val bytes = ByteArray(37 + 4 * ips.size)
+    bytes[0] = 0x05
+    bytes[1] = 0x01
+    bytes[2] = ips.size.toByte()
+    bytes[3] = ((port shr 8) and 0xff).toByte()
+    bytes[4] = (port and 0xff).toByte()
+    ips.forEachIndexed { index, ip -> ip.copyInto(bytes, 5 + 4 * index) }
+    val nonceOffset = 5 + 4 * ips.size
+    for (i in 0 until 16) bytes[nonceOffset + i] = (0x20 + i).toByte()
+    sha256(caDer).copyInto(bytes, nonceOffset + 16, 0, 16)
+    return "https://go.solstone.app/p#${encodeTestCrockford(bytes)}"
+}
+
+private fun encodeTestCrockford(bytes: ByteArray): String {
+    val alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    val output = StringBuilder()
+    var buffer = 0
+    var bits = 0
+    bytes.forEach { raw ->
+        buffer = (buffer shl 8) or (raw.toInt() and 0xff)
+        bits += 8
+        while (bits >= 5) {
+            bits -= 5
+            output.append(alphabet[(buffer shr bits) and 31])
+            buffer = buffer and ((1 shl bits) - 1)
+        }
+    }
+    if (bits > 0) output.append(alphabet[(buffer shl (5 - bits)) and 31])
+    return output.toString()
+}
+
+object NoOpCredentialStore : ClientCredentialStore {
+    override fun save(credential: ClientCredential) = Unit
+    override fun load(): ClientCredential? = null
+    override fun clear() = Unit
+}
+
+object NoOpIdentityStore : IdentityStore {
+    override fun save(home: PairedHome) = Unit
+    override fun load(): PairedHome? = null
+    override fun clear() = Unit
+}
+
+object NoOpEndpointStore : EndpointStore {
+    override fun save(endpoint: DirectEndpoint) = Unit
+    override fun load(): DirectEndpoint? = null
+    override fun clear() = Unit
+}

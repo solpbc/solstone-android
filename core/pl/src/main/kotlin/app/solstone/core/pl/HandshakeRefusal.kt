@@ -182,6 +182,7 @@ fun refusalForAlert(alert: ReceivedTlsAlert): HandshakeFailure = when (alert.cod
 const val ALERT_CLOSE_NOTIFY: Int = 0
 const val ALERT_ACCESS_DENIED: Int = 49
 const val ALERT_CERTIFICATE_UNKNOWN: Int = 46
+const val ALERT_CERTIFICATE_REQUIRED: Int = 116
 
 internal fun causeChain(failure: Throwable): Sequence<Throwable> {
     val seen = HashSet<Throwable>()

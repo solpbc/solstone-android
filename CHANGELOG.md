@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - checks on chosen folders with photos finish faster: the solstone app now skips re-reading unchanged images across checks and restarts, and skips reading images altogether when screenshots, photos, and other files are all off.
 
+### Fixed
+
+- pairing directly with your journal after the pairing window has closed now tells you the window closed, instead of saying pairing didn't go through or that your journal couldn't be reached.
+
 ## [2.1.59] - 2026-11-29
 
 ### Fixed

@@ -4,15 +4,20 @@
 package app.solstone.platform.pl.transport.conscrypt
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.solstone.core.pl.ALERT_CERTIFICATE_REQUIRED
 import app.solstone.core.pl.HandshakeFailure
 import app.solstone.core.pl.JournalRefusalException
 import app.solstone.core.pl.JournalVerdictListener
+import app.solstone.core.pl.journalRefusalIn
 import java.security.Security
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,5 +106,99 @@ class ConscryptRefusalInstrumentedTest {
                 assertTrue("$path $ending", heard.heard.isEmpty())
             }
         }
+    }
+
+    // Falsified by leaving certificate_required (116) unclassified on Conscrypt direct pairing,
+    // or by letting the alert race with the first write lose the closed-window answer.
+    @Test
+    fun directPairingCertificateRequiredAfterClientFinishedIsCodeExpiredOnConscrypt() {
+        repeat(10) { runIndex ->
+            val server = ChosenAlertTlsServer(listOf(pki.serverDer, pki.caDer), pki.serverKeys).also { servers += it }
+            val done = server.serveOnce(ChosenAlertTlsServer.Ending.AlertAfterClientFinished(ALERT_CERTIFICATE_REQUIRED))
+            val link = directPairLinkForTest(
+                port = server.port,
+                caDer = pki.caDer,
+                ips = listOf(byteArrayOf(127, 0, 0, 1), byteArrayOf(127, 0, 0, 2)),
+            )
+            var thrown: Throwable? = null
+            try {
+                pairAndProbe(
+                    pairLink = link,
+                    deviceLabel = "test phone",
+                    credentialStore = NoOpCredentialStore,
+                    identityStore = NoOpIdentityStore,
+                    endpointStore = NoOpEndpointStore,
+                )
+                fail("run $runIndex: expected DirectPairCodeExpiredException")
+            } catch (t: Throwable) {
+                thrown = t
+            } finally {
+                ChosenAlertTlsServer.await(done) { "run $runIndex saw ${thrown?.stackTraceToString()}" }
+            }
+            assertTrue("run $runIndex saw $thrown", thrown is DirectPairCodeExpiredException)
+            assertEquals("run $runIndex", ALERT_CERTIFICATE_REQUIRED, journalRefusalIn(thrown!!)?.alertCode)
+        }
+    }
+
+    // Falsified by treating a pre-Finished 116, another alert, a clean close, a reset, or a
+    // wrong-CA peer's 116 as a closed pairing window on Conscrypt.
+    @Test
+    fun directPairingNonWindowClosedEndingsDoNotClassifyAsCodeExpiredOnConscrypt() {
+        val ordinaryEndings = listOf(
+            ChosenAlertTlsServer.Ending.AlertBeforeClientFinished(ALERT_CERTIFICATE_REQUIRED),
+            ChosenAlertTlsServer.Ending.AlertAfterClientFinished(49),
+            ChosenAlertTlsServer.Ending.AlertAfterClientFinished(80),
+            ChosenAlertTlsServer.Ending.CloseNotifyAfterHandshake,
+            ChosenAlertTlsServer.Ending.ResetAfterHandshake,
+        )
+        for (ending in ordinaryEndings) {
+            val server = ChosenAlertTlsServer(listOf(pki.serverDer, pki.caDer), pki.serverKeys).also { servers += it }
+            val done = server.serveOnce(ending)
+            val link = directPairLinkForTest(port = server.port, caDer = pki.caDer)
+            var thrown: Throwable? = null
+            try {
+                pairAndProbe(
+                    pairLink = link,
+                    deviceLabel = "test phone",
+                    credentialStore = NoOpCredentialStore,
+                    identityStore = NoOpIdentityStore,
+                    endpointStore = NoOpEndpointStore,
+                )
+                fail("$ending: expected failure")
+            } catch (t: Throwable) {
+                thrown = t
+            } finally {
+                ChosenAlertTlsServer.await(done) { "$ending saw ${thrown?.stackTraceToString()}" }
+            }
+            assertTrue("$ending saw $thrown", thrown is DirectPairEndpointException)
+            assertNull("$ending leaked refusal: $thrown", journalRefusalIn(thrown!!))
+            if (ending is ChosenAlertTlsServer.Ending.AlertAfterClientFinished) {
+                assertTrue("$ending cause was ${thrown.cause}", thrown.cause is SSLException)
+            }
+        }
+
+        val other = TestJournalPki.generate()
+        val wrongCaServer = ChosenAlertTlsServer(listOf(other.serverDer, other.caDer), other.serverKeys)
+            .also { servers += it }
+        val wrongCaDone = wrongCaServer.serveOnce(
+            ChosenAlertTlsServer.Ending.AlertAfterClientFinished(ALERT_CERTIFICATE_REQUIRED),
+        )
+        val wrongCaLink = directPairLinkForTest(port = wrongCaServer.port, caDer = pki.caDer)
+        var wrongCaThrown: Throwable? = null
+        try {
+            pairAndProbe(
+                pairLink = wrongCaLink,
+                deviceLabel = "test phone",
+                credentialStore = NoOpCredentialStore,
+                identityStore = NoOpIdentityStore,
+                endpointStore = NoOpEndpointStore,
+            )
+            fail("wrong CA peer: expected DirectPairNotVerifiedException")
+        } catch (t: Throwable) {
+            wrongCaThrown = t
+        } finally {
+            ChosenAlertTlsServer.await(wrongCaDone) { "wrong CA saw ${wrongCaThrown?.stackTraceToString()}" }
+        }
+        assertTrue("wrong CA saw $wrongCaThrown", wrongCaThrown is DirectPairNotVerifiedException)
     }
 }

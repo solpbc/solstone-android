@@ -4,7 +4,6 @@
 package app.solstone.platform.pl.transport.conscrypt
 
 import app.solstone.core.crypto.CaPinException
-import app.solstone.core.crypto.assertDirectCaPin
 import app.solstone.core.crypto.assertDirectPairIdentity
 import app.solstone.core.crypto.buildCsrPem
 import app.solstone.core.crypto.certificateFromPem
@@ -27,6 +26,7 @@ import app.solstone.core.identity.PairingPublisher
 import app.solstone.core.identity.PairingLease
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
+import app.solstone.core.pl.ALERT_CERTIFICATE_REQUIRED
 import app.solstone.core.pl.DialDecision
 import app.solstone.core.pl.DialOutcome
 import app.solstone.core.pl.DirectDialObserver
@@ -46,6 +46,7 @@ import app.solstone.core.pl.RelayAccessResponse
 import app.solstone.core.pl.SOCKET_TIMEOUT_MS
 import app.solstone.core.pl.classifyDialFailure
 import app.solstone.core.pl.classifyPairResponseStatus
+import app.solstone.core.pl.journalRefusalIn
 import app.solstone.core.pl.orderCandidatesBySubnet
 import app.solstone.core.pl.parseDirectPairLink
 import app.solstone.core.pl.parseRelayAccessMap
@@ -110,7 +111,8 @@ class DirectPairNotVerifiedException(
 class DirectPairCodeExpiredException(
     val endpointHost: String,
     val endpointPort: Int,
-) : IOException("direct pairing code expired at $endpointHost:$endpointPort")
+    cause: Throwable? = null,
+) : IOException("direct pairing code expired at $endpointHost:$endpointPort", cause)
 
 internal data class DirectPairMaterial(
     val privateKeyPem: String,
@@ -219,6 +221,21 @@ internal fun pairAndProbe(
                 session.request("POST", pairPath, pairHeaders, pairBody)
             }
         } catch (e: Exception) {
+            val refusal = journalRefusalIn(e)
+            if (refusal != null) {
+                if (refusal.alertCode == ALERT_CERTIFICATE_REQUIRED) {
+                    report(endpoint, DialOutcome.CONNECTED)
+                    throw DirectPairCodeExpiredException(endpoint.host, endpoint.port, refusal)
+                }
+                val raw = (refusal.cause as? Exception) ?: e
+                report(endpoint, classifyDialFailure(raw))
+                if (requestInvoked) {
+                    throw directPairFailure(endpoint, raw)
+                }
+                lastError = raw
+                lastEndpoint = endpoint
+                continue
+            }
             report(endpoint, classifyDialFailure(e))
             if (requestInvoked) {
                 throw directPairFailure(endpoint, e)
@@ -510,20 +527,29 @@ internal class CertlessSession(
     val peerLeafDer: ByteArray? = null,
 )
 
+/**
+ * The handshake checks the peer's certificate chain against the pairing link's CA pin before this
+ * client's Finished (`proto/session.md` § 7). Once it completes, the journal's pairing-window
+ * verdict is still to come, so the session reads through a [VerdictWindowDuplex] that surfaces a
+ * received fatal alert before the journal's first application byte.
+ */
 private fun openCertlessSession(endpoint: DirectEndpoint, caFingerprintPrefix: ByteArray): CertlessSession {
-    val socket = connectedSslSocket(certlessFactory(), endpoint.host, endpoint.port)
+    val check = DirectPairingPeerCheck(caFingerprintPrefix)
+    val socket = connectedSslSocket(directPairingFactory(check), endpoint.host, endpoint.port)
     try {
         configureSocket(socket)
-        socket.startHandshake()
         try {
-            assertDirectCaPin(
-                socket.session.peerCertificates.map { it.encoded },
-                caFingerprintPrefix,
-            )
-        } catch (e: CaPinException) {
-            throw SSLException(PAIR_TLS_CA_PIN_MISMATCH, e)
+            socket.startHandshake()
+        } catch (e: Exception) {
+            check.pinMismatch?.let { throw SSLException(PAIR_TLS_CA_PIN_MISMATCH, it) }
+            throw e
         }
-        return CertlessSession(MuxSession(SocketByteDuplex(socket)), true, socket.session.peerCertificates.first().encoded)
+        val leafDer = check.peerLeafDer
+        if (!check.verified || leafDer == null) {
+            throw SSLException(PAIR_TLS_CA_PIN_MISMATCH)
+        }
+        val duplex = VerdictWindowDuplex(SocketByteDuplex(socket), listener = null)
+        return CertlessSession(MuxSession(duplex), true, leafDer)
     } catch (e: Exception) {
         socket.close()
         throw e

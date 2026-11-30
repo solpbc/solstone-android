@@ -50,6 +50,14 @@ fun certlessFactory(): SSLSocketFactory {
     return certlessContext().socketFactory
 }
 
+// A fresh context per dial: no session cache, so no resumed session can skip the CA-pin check
+// inside the handshake, and [check] belongs to exactly one handshake.
+internal fun directPairingFactory(check: DirectPairingPeerCheck): SSLSocketFactory {
+    val context = newTlsContext()
+    context.init(null, arrayOf<TrustManager>(check), SecureRandom())
+    return context.socketFactory
+}
+
 fun authenticatedFactory(credential: ClientCredential): SSLSocketFactory {
     return authenticatedContext(credential, JournalPeerCheck(credential)).socketFactory
 }

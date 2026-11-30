@@ -637,6 +637,27 @@ class HarnessControllerTest {
     }
 
     @Test
+    fun classifiedDirectPairCodeExpiredFromAlertWithSocketCauseStillMapsWindowClosed410() {
+        val f = fixture(
+            pairProbe = PairProbe { _, _ ->
+                throw DirectPairCodeExpiredException(
+                    "10.0.0.2",
+                    7657,
+                    app.solstone.core.pl.JournalRefusalException(
+                        app.solstone.core.pl.HandshakeFailure.TLS_REFUSED,
+                        app.solstone.core.pl.ALERT_CERTIFICATE_REQUIRED,
+                        java.net.SocketException("Broken pipe"),
+                    ),
+                )
+            },
+        )
+
+        val outcome = f.controller.onScannedPairLinkClassified(validPairLink())
+
+        assertEquals(PairAttemptOutcome.WindowClosed(410), outcome)
+    }
+
+    @Test
     fun revokedAfterPairingMapsAuthRevokedAndPairedButUnreachable() {
         val endpoint = FakeEndpointStore(DirectEndpoint("10.0.0.2", 7657))
         val credentials = FakeCredentialStore(credential())
