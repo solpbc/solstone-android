@@ -116,7 +116,7 @@ internal fun JournalSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var retryGeneration by remember { mutableIntStateOf(0) }
-    val validatedPath = validJournalOpenPath(initialPath)
+    val validatedPath = validJournalOpenPath(initialPath) ?: validSocialJoinPath(initialPath)
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = sheetState,

@@ -17,6 +17,7 @@ private val journalLinkToken = Regex("[A-Za-z0-9_-]{1,512}(~[0-9]{6})?")
 
 internal fun phoneJournalLink(raw: String?): PhoneJournalLink {
     if (raw == null) return PhoneJournalLink.Other
+    phoneSocialJoinLink(raw)?.let { return it }
     val uri = try {
         URI(raw)
     } catch (_: Exception) {
