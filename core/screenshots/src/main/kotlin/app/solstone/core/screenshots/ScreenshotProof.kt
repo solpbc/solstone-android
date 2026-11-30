@@ -45,14 +45,18 @@ const val SCREENSHOT_HEAD_BYTES = 256 * 1024
 
 /**
  * True when the first bytes of a file already prove it is not a screenshot: not an image type the
- * journal keeps (a video, a HEIC photo), or tags that name a camera or another program. A folder of
- * photos is then never read whole on each check. A head that carries no tags yet rules nothing
- * out, so a file whose record sits later in it still gets a full read.
+ * journal keeps (a video, a HEIC photo), tags that name a camera or another program, or a JPEG
+ * whose scan reached start-of-scan, end-of-image, or malformed framing before carrying any EXIF
+ * tags. A folder of photos is then never read whole on each check. A head that stops before tags
+ * can be ruled out still gets a full read so a file whose record sits later in it is not missed.
  */
 fun headRulesOutScreenshot(head: ByteArray): Boolean {
     val kind = sniff(head) ?: return true
     val tags = when (kind) {
-        ShotKind.JPEG -> jpegTags(head)
+        ShotKind.JPEG -> {
+            val scan = jpegScan(head)
+            scan.tags ?: return scan.complete
+        }
         ShotKind.PNG -> pngTags(head)
         ShotKind.WEBP -> webpTags(head)
     } ?: return false
@@ -98,7 +102,11 @@ private fun sniff(bytes: ByteArray): ShotKind? = when {
     else -> null
 }
 
-private fun jpegTags(bytes: ByteArray): Tags? {
+private data class JpegScan(val tags: Tags?, val complete: Boolean)
+
+private fun jpegTags(bytes: ByteArray): Tags? = jpegScan(bytes).tags
+
+private fun jpegScan(bytes: ByteArray): JpegScan {
     var software: String? = null
     var make: String? = null
     var date: String? = null
@@ -106,16 +114,27 @@ private fun jpegTags(bytes: ByteArray): Tags? {
     var width = 0
     var height = 0
     var i = 2
+    var complete = false
     while (i + 4 <= bytes.size) {
-        if (bytes[i] != 0xFF.toByte()) break
+        if (bytes[i] != 0xFF.toByte()) {
+            complete = true
+            break
+        }
         while (i < bytes.size && bytes[i] == 0xFF.toByte()) i++
         if (i >= bytes.size) break
         val marker = bytes[i].toInt() and 0xFF
         i++
-        if (marker == 0xD9 || marker == 0xDA) break
+        if (marker == 0xD9 || marker == 0xDA) {
+            complete = true
+            break
+        }
         if (i + 2 > bytes.size) break
         val length = u16(bytes, i)
-        if (length < 2 || i + length > bytes.size) break
+        if (length < 2) {
+            complete = true
+            break
+        }
+        if (i + length > bytes.size) break
         val payload = i + 2
         if (marker == 0xE1) {
             val exif = app1Tiff(bytes, payload, i + length)
@@ -133,8 +152,8 @@ private fun jpegTags(bytes: ByteArray): Tags? {
         }
         i += length
     }
-    if (software == null && make == null) return null
-    return Tags(software, make, date, width, height, offset)
+    val tags = if (software == null && make == null) null else Tags(software, make, date, width, height, offset)
+    return JpegScan(tags, complete)
 }
 
 private fun pngTags(bytes: ByteArray): Tags? {

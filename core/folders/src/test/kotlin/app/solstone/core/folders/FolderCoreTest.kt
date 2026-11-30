@@ -24,7 +24,9 @@ private class TestClock(private var nowMs: Long, private val offsetS: Int = 0) :
     }
 }
 
-private class FakeFolderFs : FolderFileSystem {
+private class FakeFolderFs(
+    private val screenshotCache: FolderScreenshotCache? = null,
+) : FolderFileSystem {
     data class Entry(
         val relPath: String,
         val documentId: String?,
@@ -39,6 +41,14 @@ private class FakeFolderFs : FolderFileSystem {
     var unreadableCount: Long = 0L
     var deferredPartials: Long = 0L
     var walkComplete: Boolean = true
+    var screenshotProbeCount: Int = 0
+    val screenshotProbedPaths = ArrayList<String>()
+    val failScreenshotPaths = HashSet<String>()
+
+    fun resetScreenshotProbes() {
+        screenshotProbeCount = 0
+        screenshotProbedPaths.clear()
+    }
 
     fun put(
         treeUri: String,
@@ -83,8 +93,13 @@ private class FakeFolderFs : FolderFileSystem {
                     extension = extensionLower(e.relPath),
                     originUrl = e.originUrl,
                 ),
-                isScreenshot = e.isScreenshot,
             )
+        }
+        if (walkComplete && screenshotCache != null) {
+            val liveIds = files.mapNotNullTo(HashSet(files.size)) { it.documentId }
+            if (screenshotCache.retainForTree(treeUri, liveIds)) {
+                screenshotCache.flush()
+            }
         }
         return WalkOutcome.Ok(
             files = files,
@@ -92,6 +107,30 @@ private class FakeFolderFs : FolderFileSystem {
             deferredPartials = deferredPartials,
             complete = walkComplete,
         )
+    }
+
+    override fun isScreenshot(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        sizeBytes: Long,
+        modifiedMs: Long,
+    ): Boolean? {
+        if (documentId != null && screenshotCache != null) {
+            screenshotCache.lookup(treeUri, documentId, sizeBytes, modifiedMs)?.let { return it }
+        }
+        screenshotProbeCount++
+        screenshotProbedPaths.add(relPath)
+        if (relPath in failScreenshotPaths) return null
+        val verdict = trees[treeUri]?.get(relPath)?.isScreenshot ?: false
+        if (documentId != null && screenshotCache != null) {
+            screenshotCache.put(treeUri, documentId, sizeBytes, modifiedMs, verdict)
+        }
+        return verdict
+    }
+
+    override fun flushScreenshotCache() {
+        screenshotCache?.flush()
     }
 
     override fun readBytes(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): ByteArray? {
@@ -798,6 +837,227 @@ class FolderCoreTest {
         assertEquals(1L, est.estimate.alreadyInJournal)
         assertTrue(est.estimate.fromJournal)
         assertTrue(seenHeaders.all { (_, h) -> h["X-Solstone-Protocol-Version"] == "3" })
+    }
+
+    @Test
+    fun unchangedSecondWalkAndRelaunchPerformNoImageReadsAndChangedImageReadsOnce() {
+        val ledger = tempLedger()
+        val cacheFile = File(ledger.parentFile, "${ledger.name}.shots.tsv").apply { deleteOnExit() }
+        val tNow = 1_795_689_600_000L
+        val clock = TestClock(tNow + 60_000L, 0)
+        val tree = "content://tree/primary:Pictures"
+        val fs = FakeFolderFs(FolderScreenshotCache(cacheFile))
+        fs.put(tree, "shot.png", byteArrayOf(1, 2, 3, 4), tNow, docId = "doc:shot", isScreenshot = true)
+        fs.put(tree, "photo.jpg", byteArrayOf(5, 6, 7, 8), tNow, docId = "doc:photo", isScreenshot = false)
+        fs.put(tree, "note.md", "hi".toByteArray(), tNow, docId = "doc:note")
+
+        val engine = FolderEngine(ledger, fs, clock)
+        val id = (engine.beginSetup(tree, "Pictures", "Pictures", "primary:Pictures") as BeginSetupResult.Started).folderId
+        // Only screenshots enabled: photo.jpg resolves to IGNORE and stays untracked in ledger.files,
+        // so subsequent walks rely on the persisted screenshot cache to avoid re-reading photo.jpg.
+        assertTrue(engine.setKinds(id, FolderKinds(notes = false, documents = false, transcripts = false, screenshots = true, photos = false, other = false)))
+
+        val (preview1, _) = engine.previewFolderWithItems(id, FolderSpan.LAST_30_DAYS)!!
+        assertEquals(1L, preview1.screenshots)
+        assertEquals(0L, preview1.photos)
+        assertEquals(2, fs.screenshotProbeCount)
+
+        // Second preview and confirm over unchanged images perform zero screenshot reads.
+        fs.resetScreenshotProbes()
+        val (preview2, _) = engine.previewFolderWithItems(id, FolderSpan.LAST_30_DAYS)!!
+        assertEquals(preview1, preview2)
+        assertEquals(0, fs.screenshotProbeCount)
+
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+        assertEquals(0, fs.screenshotProbeCount)
+
+        // Steady-state scan performs zero reads, even for the ignored photo.jpg.
+        engine.scanAll()
+        assertEquals(0, fs.screenshotProbeCount)
+
+        // Simulated relaunch (new cache + new engine from disk) performs zero reads.
+        val fsAfterRelaunch = FakeFolderFs(FolderScreenshotCache(cacheFile))
+        fsAfterRelaunch.trees[tree] = fs.trees[tree]!!.toMutableMap()
+        val engineAfterRelaunch = FolderEngine(ledger, fsAfterRelaunch, clock)
+        engineAfterRelaunch.scanAll()
+        assertEquals(0, fsAfterRelaunch.screenshotProbeCount)
+
+        // Changing photo.jpg's bytes/mtime into a screenshot reads it exactly once and reclassifies it.
+        clock.advanceMs(10_000L)
+        fsAfterRelaunch.put(
+            tree,
+            "photo.jpg",
+            byteArrayOf(9, 10, 11, 12, 13),
+            clock.nowMs() - 5_000L,
+            docId = "doc:photo",
+            isScreenshot = true,
+        )
+        engineAfterRelaunch.scanAll()
+        assertEquals(1, fsAfterRelaunch.screenshotProbeCount)
+        assertEquals(listOf("photo.jpg"), fsAfterRelaunch.screenshotProbedPaths)
+        assertEquals(FileKind.SCREENSHOT, engineAfterRelaunch.folderById(id)!!.files["photo.jpg"]?.kind)
+
+        // Subsequent walk performs zero reads again.
+        fsAfterRelaunch.resetScreenshotProbes()
+        engineAfterRelaunch.scanAll()
+        assertEquals(0, fsAfterRelaunch.screenshotProbeCount)
+    }
+
+    @Test
+    fun skippedImageUnderNarrowSpanOrDisabledKindsRemainsUnknownAndClassifiesLikeFreshReadLater() {
+        val ledger = tempLedger()
+        val cacheFile = File(ledger.parentFile, "${ledger.name}.skip.tsv").apply { deleteOnExit() }
+        val tNow = 1_795_689_600_000L
+        val recentMs = tNow - 2L * DAY_MS
+        val olderMs = tNow - 45L * DAY_MS
+        val clock = TestClock(tNow, 0)
+        val tree = "content://tree/primary:Mix"
+        val fs = FakeFolderFs(FolderScreenshotCache(cacheFile))
+        fs.put(tree, "recent-shot.png", byteArrayOf(1, 2, 3, 4), recentMs, docId = "doc:recent-shot", isScreenshot = true)
+        fs.put(tree, "older-shot.png", byteArrayOf(2, 3, 4, 5), olderMs, docId = "doc:older-shot", isScreenshot = true)
+        fs.put(tree, "recent-photo.jpg", byteArrayOf(3, 4, 5, 6), recentMs, docId = "doc:recent-photo", isScreenshot = false)
+        fs.put(tree, "note.md", "note".toByteArray(), recentMs, docId = "doc:note")
+
+        val engine = FolderEngine(ledger, fs, clock)
+        val id = (engine.beginSetup(tree, "Mix", "Mix", "primary:Mix") as BeginSetupResult.Started).folderId
+
+        // 1. All image kinds AND other off: no image is probed and cache stays empty (unknown).
+        assertTrue(engine.setKinds(id, FolderKinds(notes = true, documents = false, transcripts = false, screenshots = false, photos = false, other = false)))
+        val (notesOnlyPreview, _) = engine.previewFolderWithItems(id, FolderSpan.LAST_30_DAYS)!!
+        assertEquals(1L, notesOnlyPreview.notes)
+        assertEquals(0L, notesOnlyPreview.screenshots)
+        assertEquals(0, fs.screenshotProbeCount)
+        assertEquals(0, FolderScreenshotCache(cacheFile).size())
+
+        // 2. Turn on details-only (`other = true`, screenshots/photos still false): classifyFile distinguishes
+        // SCREENSHOT vs PHOTO even for details-only, so recent images are probed while older-shot stays skipped.
+        assertTrue(engine.setKinds(id, FolderKinds(notes = true, documents = false, transcripts = false, screenshots = false, photos = false, other = true)))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+        assertEquals(setOf("recent-shot.png", "recent-photo.jpg"), fs.screenshotProbedPaths.toSet())
+        assertEquals(FileKind.SCREENSHOT, engine.folderById(id)!!.files["recent-shot.png"]?.kind)
+        assertEquals(DeliveryMode.METADATA_ONLY, engine.folderById(id)!!.files["recent-shot.png"]?.delivery)
+        assertEquals(FileKind.PHOTO, engine.folderById(id)!!.files["recent-photo.jpg"]?.kind)
+        assertEquals(DeliveryMode.METADATA_ONLY, engine.folderById(id)!!.files["recent-photo.jpg"]?.delivery)
+        // older-shot.png was excludedBeforeSpan and never probed; cache must still treat it as unknown.
+        assertNull(FolderScreenshotCache(cacheFile).lookup(tree, "doc:older-shot", 4L, olderMs))
+
+        // 3. Widen span to ALL ("bring in older files") with screenshots enabled: older-shot.png is probed once
+        // and classifies identically to a fresh read (FileKind.SCREENSHOT, DeliveryMode.CONTENT).
+        fs.resetScreenshotProbes()
+        assertTrue(engine.setKinds(id, FolderKinds(notes = true, documents = false, transcripts = false, screenshots = true, photos = true, other = true)))
+        val (widePreview, _) = engine.previewFolderWithItems(id, FolderSpan.ALL)!!
+        assertEquals(listOf("older-shot.png"), fs.screenshotProbedPaths)
+        assertEquals(2L, widePreview.screenshots)
+        assertEquals(1L, widePreview.photos)
+
+        // Compare against a completely fresh engine + uncached fs.
+        val freshFs = FakeFolderFs()
+        freshFs.trees[tree] = fs.trees[tree]!!.toMutableMap()
+        val freshEngine = FolderEngine(tempLedger(), freshFs, clock)
+        val freshId = (freshEngine.beginSetup(tree, "Mix", "Mix", "primary:Mix") as BeginSetupResult.Started).folderId
+        freshEngine.setKinds(freshId, FolderKinds(notes = true, documents = false, transcripts = false, screenshots = true, photos = true, other = true))
+        val (freshPreview, _) = freshEngine.previewFolderWithItems(freshId, FolderSpan.ALL)!!
+        assertEquals(freshPreview, widePreview)
+
+        // Confirm ALL queues older-shot.png as SCREENSHOT without re-reading it.
+        fs.resetScreenshotProbes()
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        assertEquals(0, fs.screenshotProbeCount)
+        assertEquals(FileKind.SCREENSHOT, engine.folderById(id)!!.files["older-shot.png"]?.kind)
+        assertEquals(DeliveryMode.CONTENT, engine.folderById(id)!!.files["older-shot.png"]?.delivery)
+    }
+
+    @Test
+    fun needsScreenshotCheckMatchesClassifyFileSensitivityAcrossAllKindCombinations() {
+        val supported = SupportedList()
+        val imageExts = supported.acceptedImageExtensions + supported.convertibleImageExtensions
+        for (ext in imageExts) {
+            for (s in listOf(false, true)) {
+                for (p in listOf(false, true)) {
+                    for (o in listOf(false, true)) {
+                        val kinds = FolderKinds(notes = true, documents = false, transcripts = false, screenshots = s, photos = p, other = o)
+                        val asShot = classifyFile(ext, 1024L, true, null, kinds, supported)
+                        val asPhoto = classifyFile(ext, 1024L, false, null, kinds, supported)
+                        if (!needsScreenshotCheck(ext, kinds, supported)) {
+                            assertEquals(DeliveryMode.IGNORE, asShot.second)
+                            assertEquals(DeliveryMode.IGNORE, asPhoto.second)
+                        }
+                    }
+                }
+            }
+        }
+        assertFalse(needsScreenshotCheck("md", FolderKinds(), supported))
+        assertFalse(needsScreenshotCheck("pdf", FolderKinds(), supported))
+        assertFalse(needsScreenshotCheck(null, FolderKinds(), supported))
+
+        // Overlapping dynamic SupportedList where an image extension also appears in noteExtensions:
+        // documents=true can promote noteExtensions to DOCUMENT, so screenshot check is still needed.
+        val overlapping = supported.copy(noteExtensions = supported.noteExtensions + "png")
+        assertTrue(
+            needsScreenshotCheck(
+                "png",
+                FolderKinds(notes = false, documents = true, transcripts = false, screenshots = false, photos = false, other = false),
+                overlapping,
+            ),
+        )
+    }
+
+    @Test
+    fun transientScreenshotProbeFailureLeavesFileUntrackedAndRetriesCleanly() {
+        val ledger = tempLedger()
+        val cacheFile = File(ledger.parentFile, "${ledger.name}.flaky.tsv").apply { deleteOnExit() }
+        val tNow = 1_795_689_600_000L
+        val clock = TestClock(tNow + 60_000L, 0)
+        val tree = "content://tree/primary:Flaky"
+        val fs = FakeFolderFs(FolderScreenshotCache(cacheFile))
+        fs.put(tree, "shot.png", byteArrayOf(1, 2, 3, 4), tNow, docId = "doc:shot", isScreenshot = true)
+        fs.failScreenshotPaths.add("shot.png")
+
+        val engine = FolderEngine(ledger, fs, clock)
+        val id = (engine.beginSetup(tree, "Flaky", "Flaky", "primary:Flaky") as BeginSetupResult.Started).folderId
+
+        // Preview reports unreadable rather than misclassifying the screenshot as a photo.
+        val (preview, _) = engine.previewFolderWithItems(id, FolderSpan.ALL)!!
+        assertEquals(0L, preview.screenshots)
+        assertEquals(0L, preview.photos)
+        assertEquals(1L, preview.unreadable)
+        assertEquals(0, FolderScreenshotCache(cacheFile).size())
+
+        // Confirm skips the unreadable screenshot (not recorded as PHOTO in files/pending) and sets cantRead.
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        assertNull(engine.folderById(id)!!.files["shot.png"])
+        assertTrue(engine.folderById(id)!!.pending.isEmpty())
+        assertEquals(1L, engine.folderById(id)!!.cantRead)
+
+        // Scan while still unreadable leaves it untracked and keeps cantRead = 1.
+        engine.scanAll()
+        assertNull(engine.folderById(id)!!.files["shot.png"])
+        assertEquals(1L, engine.folderById(id)!!.cantRead)
+
+        // Once readable, next scan probes it once and classifies it as SCREENSHOT + CONTENT.
+        fs.failScreenshotPaths.remove("shot.png")
+        fs.resetScreenshotProbes()
+        engine.scanAll()
+        assertEquals(1, fs.screenshotProbeCount)
+        assertEquals(0L, engine.folderById(id)!!.cantRead)
+        assertEquals(FileKind.SCREENSHOT, engine.folderById(id)!!.files["shot.png"]?.kind)
+        assertEquals(DeliveryMode.CONTENT, engine.folderById(id)!!.files["shot.png"]?.delivery)
+        assertEquals(1, engine.folderById(id)!!.pending.size)
+
+        // Modified image with transient probe failure preserves oldTracked and retries once readable.
+        clock.advanceMs(10_000L)
+        fs.put(tree, "shot.png", byteArrayOf(9, 8, 7, 6, 5), clock.nowMs() - 5_000L, docId = "doc:shot", isScreenshot = false)
+        fs.failScreenshotPaths.add("shot.png")
+        engine.scanAll()
+        assertEquals(1L, engine.folderById(id)!!.cantRead)
+        assertEquals(FileKind.SCREENSHOT, engine.folderById(id)!!.files["shot.png"]?.kind)
+        assertEquals(4L, engine.folderById(id)!!.files["shot.png"]?.sizeBytes)
+
+        fs.failScreenshotPaths.remove("shot.png")
+        engine.scanAll()
+        assertEquals(0L, engine.folderById(id)!!.cantRead)
+        assertEquals(FileKind.PHOTO, engine.folderById(id)!!.files["shot.png"]?.kind)
+        assertEquals(5L, engine.folderById(id)!!.files["shot.png"]?.sizeBytes)
     }
 }
 

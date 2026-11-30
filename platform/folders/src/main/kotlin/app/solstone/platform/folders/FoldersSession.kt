@@ -25,6 +25,7 @@ import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderIdentity
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderMode
+import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
 import app.solstone.core.folders.FolderUploadReply
@@ -125,10 +126,12 @@ class FoldersSession(
     private val clock: FolderClock = SystemFolderClock,
     ledgerFile: File = File(context.filesDir, "folders/ledger.json"),
     safFolder: SafFolder = SafFolder(context.contentResolver),
+    screenshotCacheFile: File = File(ledgerFile.parentFile ?: context.filesDir, "screenshot-cache.tsv"),
 ) {
     private val saf = safFolder
     private val activeSignal = AtomicReference<CancellationSignal?>(null)
-    private val fs = AndroidFolderFileSystem(saf) { activeSignal.get() }
+    private val screenshotCache = FolderScreenshotCache(screenshotCacheFile)
+    private val fs = AndroidFolderFileSystem(saf, screenshotCache) { activeSignal.get() }
     private val engine = FolderEngine(ledgerFile, fs, clock)
     private val networkExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "solstone-folders-net").apply { isDaemon = true }
@@ -298,7 +301,13 @@ class FoldersSession(
                 publishLocked()
                 return@submit
             }
+            val previousUri = engine.folderById(folderId)?.treeUri
             if (engine.regrantAccess(folderId, descriptor.treeUri, descriptor.displayName, descriptor.label)) {
+                if (previousUri != null && previousUri != descriptor.treeUri &&
+                    engine.folderRecords().none { it.treeUri == previousUri }
+                ) {
+                    fs.forgetTree(previousUri)
+                }
                 engine.scanAll(onlyFolderId = folderId)
                 if (engine.hasReadyDelivery(ownerStopped())) onQueued()
                 publishLocked()
@@ -423,6 +432,9 @@ class FoldersSession(
                 screenshotsIdentity()?.treeUri == removedUri
             if (!stillUsed) {
                 runCatching { saf.release(Uri.parse(removedUri)) }
+            }
+            if (engine.folderRecords().none { it.treeUri == removedUri }) {
+                fs.forgetTree(removedUri)
             }
             syncRegistryWishLocked()
             checks.scheduleBackground()

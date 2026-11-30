@@ -478,7 +478,6 @@ data class WalkedFile(
     val sizeBytes: Long,
     val modifiedMs: Long,
     val metadata: PlatformMetadata,
-    val isScreenshot: Boolean,
 )
 
 sealed class WalkOutcome {
@@ -503,6 +502,20 @@ sealed class FileExistence {
 /** Platform filesystem abstraction: SAF on Android, local files in JVM tests. */
 interface FolderFileSystem {
     fun walk(treeUri: String): WalkOutcome
+    /**
+     * Returns whether the image at `(treeUri, documentId)` is a screenshot, or `null` when the
+     * probe could not complete (for example a transient read error). `null` means unknown and
+     * must not be cached or treated as `false`.
+     */
+    fun isScreenshot(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        sizeBytes: Long,
+        modifiedMs: Long,
+    ): Boolean? = false
+
+    fun flushScreenshotCache() {}
     fun readBytes(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): ByteArray?
     fun sha256Hex(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): String?
     fun stat(treeUri: String, documentId: String?, relPath: String): PlatformMetadata?

@@ -11,6 +11,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import app.solstone.core.folders.FileExistence
 import app.solstone.core.folders.FolderFileSystem
+import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.PlatformMetadata
 import app.solstone.core.folders.WalkOutcome
 import app.solstone.core.folders.WalkedFile
@@ -23,7 +24,7 @@ import app.solstone.core.screenshots.SCREENSHOT_MAX_BYTES
 import app.solstone.core.screenshots.ShotRead
 import app.solstone.core.screenshots.classifyScreenshot
 import app.solstone.core.screenshots.headRulesOutScreenshot
-import app.solstone.platform.foldersync.FolderDocument
+import app.solstone.platform.foldersync.FolderFile
 import app.solstone.platform.foldersync.FolderRead
 import app.solstone.platform.foldersync.IncompleteFolderListing
 import app.solstone.platform.foldersync.SafFolder
@@ -38,18 +39,16 @@ data class TreeDescriptor(
     val canonicalPath: String?,
 )
 
-private val IMAGE_EXTENSIONS = setOf(
-    "png", "jpg", "jpeg", "webp", "heic", "heif", "tif", "tiff", "gif", "bmp",
-)
-
 /**
  * SAF-backed [FolderFileSystem] built directly on `:platform:folder-sync`'s [SafFolder].
  * Honors complete-or-refused directory walks, skips virtual cloud placeholders,
- * checks screenshot proof with `:core:screenshots`, and streams large files without
- * buffering 64 MiB into heap memory.
+ * checks screenshot proof on demand with `:core:screenshots` (backed by [FolderScreenshotCache]
+ * so unchanged images are not re-read across checks or relaunches), and streams large files
+ * without buffering 64 MiB into heap memory.
  */
 class AndroidFolderFileSystem(
     private val saf: SafFolder,
+    private val screenshotCache: FolderScreenshotCache = FolderScreenshotCache(null),
     private val currentSignal: () -> CancellationSignal? = { null },
 ) : FolderFileSystem {
 
@@ -97,11 +96,6 @@ class AndroidFolderFileSystem(
                         return@walk null
                     }
                     val ext = extensionLower(doc.name)
-                    val isShot = if (ext != null && ext in IMAGE_EXTENSIONS) {
-                        detectScreenshot(uri, doc, signal)
-                    } else {
-                        false
-                    }
                     WalkedFile(
                         relPath = relPath,
                         documentId = doc.file.documentId,
@@ -113,7 +107,6 @@ class AndroidFolderFileSystem(
                             extension = ext,
                             mimeType = doc.mimeType,
                         ),
-                        isScreenshot = isShot,
                     )
                 },
             )
@@ -127,32 +120,87 @@ class AndroidFolderFileSystem(
             return WalkOutcome.Unreadable
         }
 
+        val complete = unreadable == 0L
+        if (complete) {
+            val liveIds = files.mapNotNullTo(HashSet(files.size)) { it.documentId }
+            if (screenshotCache.retainForTree(treeUri, liveIds)) {
+                screenshotCache.flush()
+            }
+        }
+
         return WalkOutcome.Ok(
             files = files,
             unreadable = unreadable,
             deferredPartials = deferredPartials,
-            complete = unreadable == 0L,
+            complete = complete,
         )
     }
 
+    override fun isScreenshot(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        sizeBytes: Long,
+        modifiedMs: Long,
+    ): Boolean? {
+        val docId = documentId ?: return false
+        screenshotCache.lookup(treeUri, docId, sizeBytes, modifiedMs)?.let { return it }
+        val uri = runCatching { Uri.parse(treeUri) }.getOrNull() ?: return null
+        val signal = currentSignal() ?: CancellationSignal()
+        val verdict = detectScreenshot(uri, FolderFile(docId, sizeBytes, modifiedMs), signal) ?: return null
+        screenshotCache.put(treeUri, docId, sizeBytes, modifiedMs, verdict)
+        return verdict
+    }
+
+    override fun flushScreenshotCache() {
+        screenshotCache.flush()
+    }
+
+    fun forgetTree(treeUri: String) {
+        if (screenshotCache.forgetTree(treeUri)) {
+            screenshotCache.flush()
+        }
+    }
+
+    /**
+     * Probes image bytes to decide screenshot provenance. Returns `null` when the read did not
+     * complete (unstable file, transient provider error), so callers never cache an unknown answer.
+     */
     private fun detectScreenshot(
         tree: Uri,
-        doc: FolderDocument,
+        file: FolderFile,
         signal: CancellationSignal,
-    ): Boolean {
-        val headRead = saf.read(tree, doc.file, signal, cap = SCREENSHOT_HEAD_BYTES, head = SCREENSHOT_HEAD_BYTES)
+    ): Boolean? {
+        val size = file.size ?: return null
+        if (size < 3L) return false
+        val headRead = try {
+            saf.read(tree, file, signal, cap = SCREENSHOT_HEAD_BYTES, head = SCREENSHOT_HEAD_BYTES)
+        } catch (e: OperationCanceledException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
         return when (headRead) {
             is FolderRead.Stable -> classifyScreenshot(headRead.bytes) is ShotRead.Shot
             is FolderRead.TooLarge -> {
                 if (headRulesOutScreenshot(headRead.head)) return false
                 if (classifyScreenshot(headRead.head) is ShotRead.Shot) return true
-                val size = doc.file.size ?: return false
                 if (size > SCREENSHOT_MAX_BYTES) return false
                 // PNG tEXt/eXIf metadata can sit past the first 256 KB; read full file only when head did not rule it out.
-                val full = saf.read(tree, doc.file, signal, cap = SCREENSHOT_MAX_BYTES.toInt())
-                full is FolderRead.Stable && classifyScreenshot(full.bytes) is ShotRead.Shot
+                val full = try {
+                    saf.read(tree, file, signal, cap = SCREENSHOT_MAX_BYTES.toInt())
+                } catch (e: OperationCanceledException) {
+                    throw e
+                } catch (_: Exception) {
+                    return null
+                }
+                when (full) {
+                    is FolderRead.Stable -> classifyScreenshot(full.bytes) is ShotRead.Shot
+                    is FolderRead.TooLarge -> false
+                    FolderRead.Unavailable -> null
+                }
             }
-            FolderRead.Unavailable -> false
+            FolderRead.Unavailable -> null
         }
     }
 

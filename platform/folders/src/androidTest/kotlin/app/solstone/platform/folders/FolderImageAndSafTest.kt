@@ -3,21 +3,51 @@
 
 package app.solstone.platform.folders
 
+import android.content.ContentProvider
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.ProviderInfo
+import android.database.Cursor
+import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.solstone.core.folders.BeginSetupResult
+import app.solstone.core.folders.ConfirmResult
+import app.solstone.core.folders.DeliveryMode
 import app.solstone.core.folders.FileKind
+import app.solstone.core.folders.FolderClock
+import app.solstone.core.folders.FolderEngine
+import app.solstone.core.folders.FolderKinds
+import app.solstone.core.folders.FolderScreenshotCache
+import app.solstone.core.folders.FolderSpan
+import app.solstone.core.folders.WalkOutcome
+import app.solstone.core.screenshots.SCREENSHOT_HEAD_BYTES
+import app.solstone.platform.foldersync.SafFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.CRC32
 
 @RunWith(AndroidJUnit4::class)
 class FolderImageAndSafTest {
@@ -64,5 +94,350 @@ class FolderImageAndSafTest {
         val uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FWork")
         assertEquals("primary:Documents/Work", AndroidFolderFileSystem.canonicalPathFor(uri, "primary:Documents/Work"))
         assertEquals("Documents › Work", AndroidFolderFileSystem.friendlyLabelFor(uri, "primary:Documents/Work", "Work"))
+    }
+
+    @Test
+    fun screenshotCacheReusesVerdictsAcrossWalksAndRelaunchAndRereadsOnlyChangedImages() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-cache-test")
+        val tree = Uri.parse("content://app.solstone.test.folders.cache/tree/root")
+        val tNow = 1_795_837_800_000L
+        val recentMs = tNow - 2L * 86_400_000L
+        val olderMs = tNow - 45L * 86_400_000L
+
+        val provider = FakeDocumentsProvider(backingDir).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = tree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        provider.put("shot-recent", "shot-recent.png", "image/png", buildPng(30_000, "Android 16", trailing = false), recentMs)
+        provider.put("photo-recent", "photo-recent.jpg", "image/jpeg", buildJpegWithExif(300_000, "HDR+ 1.0", "samsung"), recentMs)
+        provider.put("shot-older-tail", "shot-older-tail.png", "image/png", buildPng(SCREENSHOT_HEAD_BYTES + 40_000, "Android 16", trailing = true), olderMs)
+        provider.put("photo-stripped", "photo-stripped.jpg", "image/jpeg", buildStrippedJpeg(300_000), recentMs)
+
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+        val ledger = File(temp.root, "ledger.json")
+        val cacheFile = File(temp.root, "screenshot-cache.tsv")
+        val clock = MutableClock(tNow)
+
+        val fs1 = AndroidFolderFileSystem(saf, FolderScreenshotCache(cacheFile))
+        val engine1 = FolderEngine(ledger, fs1, clock)
+
+        // Pure walk performs zero image reads.
+        val testWalk = fs1.walk(tree.toString())
+        assertTrue(testWalk is WalkOutcome.Ok)
+        assertEquals(0, provider.openCount.get())
+
+        val id = (engine1.beginSetup(tree.toString(), "Mix", "Mix", "primary:Mix") as BeginSetupResult.Started).folderId
+
+        // Disabled image kinds + other off: zero reads and nothing cached (stays unknown).
+        assertTrue(engine1.setKinds(id, FolderKinds(notes = true, documents = false, transcripts = false, screenshots = false, photos = false, other = false)))
+        engine1.previewFolderWithItems(id, FolderSpan.LAST_30_DAYS)
+        assertEquals(0, provider.openCount.get())
+        assertEquals(0, FolderScreenshotCache(cacheFile).size())
+
+        // Enable screenshots only (photos + other off): reads only the 3 recent images (1 open each;
+        // photo-stripped stops at 256 KB head; shot-older-tail is outside LAST_30_DAYS and stays unknown).
+        assertTrue(engine1.setKinds(id, FolderKinds(notes = false, documents = false, transcripts = false, screenshots = true, photos = false, other = false)))
+        val (preview30, _) = engine1.previewFolderWithItems(id, FolderSpan.LAST_30_DAYS)!!
+        assertEquals(1L, preview30.screenshots)
+        assertEquals(0L, preview30.photos)
+        assertEquals(3, provider.openCount.get())
+        assertNull(FolderScreenshotCache(cacheFile).lookup(tree.toString(), "shot-older-tail", provider.sizeOf("shot-older-tail"), olderMs))
+
+        // Second preview over unchanged images performs zero reads.
+        provider.openCount.set(0)
+        val (preview30Again, _) = engine1.previewFolderWithItems(id, FolderSpan.LAST_30_DAYS)!!
+        assertEquals(preview30, preview30Again)
+        assertEquals(0, provider.openCount.get())
+
+        // Confirm LAST_30_DAYS reads only the 1 screenshot once for sha256Hex (zero screenshot probes).
+        provider.openCount.set(0)
+        assertEquals(ConfirmResult.Ok, engine1.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+        assertEquals(1, provider.openCount.get())
+
+        // Steady-state scan performs zero reads, even though photo-recent and photo-stripped are ignored/untracked.
+        provider.openCount.set(0)
+        engine1.scanAll()
+        assertEquals(0, provider.openCount.get())
+
+        // Simulated relaunch (brand-new cache + fs + engine from disk) performs zero reads.
+        val fs2 = AndroidFolderFileSystem(saf, FolderScreenshotCache(cacheFile))
+        val engine2 = FolderEngine(ledger, fs2, clock)
+        provider.openCount.set(0)
+        engine2.scanAll()
+        assertEquals(0, provider.openCount.get())
+
+        // Widen span to ALL ("bring in older files"): reads ONLY the previously-skipped trailing-tEXt PNG
+        // (head + full = 2 opens) and classifies it as SCREENSHOT.
+        provider.openCount.set(0)
+        val (previewAll, _) = engine2.previewFolderWithItems(id, FolderSpan.ALL)!!
+        assertEquals(2L, previewAll.screenshots)
+        assertEquals(2, provider.openCount.get())
+
+        // Mutate photo-recent into a real Android screenshot with new size + mtime -> read once for screenshot
+        // classification (+ once for sha256Hex since screenshots are enabled), then 0 reads on next scan.
+        clock.now += 10_000L
+        provider.put("photo-recent", "photo-recent.jpg", "image/jpeg", buildPng(32_000, "Android 16", trailing = false), clock.now - 5_000L)
+        provider.openCount.set(0)
+        engine2.scanAll()
+        assertEquals(FileKind.SCREENSHOT, engine2.folderById(id)!!.files["photo-recent.jpg"]?.kind)
+        assertEquals(2, provider.openCount.get()) // 1 screenshot probe + 1 sha256Hex for newly accepted CONTENT
+
+        provider.openCount.set(0)
+        engine2.scanAll()
+        assertEquals(0, provider.openCount.get())
+
+        // Incomplete walk must NOT prune cache; complete walk after delete MUST prune deleted entry.
+        provider.errorListing = true
+        assertEquals(WalkOutcome.Unreadable, fs2.walk(tree.toString()))
+        assertEquals(4, FolderScreenshotCache(cacheFile).size())
+
+        provider.errorListing = false
+        provider.remove("photo-stripped")
+        assertTrue(fs2.walk(tree.toString()) is WalkOutcome.Ok)
+        assertEquals(3, FolderScreenshotCache(cacheFile).size())
+        assertNull(FolderScreenshotCache(cacheFile).lookup(tree.toString(), "photo-stripped", 300_000L, recentMs))
+    }
+
+    @Test
+    fun transientReadFailureIsNotCachedOrMisclassifiedAndRetriesOnNextScan() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-transient-test")
+        val tree = Uri.parse("content://app.solstone.test.folders.transient/tree/root")
+        val tNow = 1_795_837_800_000L
+        val recentMs = tNow - 60_000L
+
+        val provider = FakeDocumentsProvider(backingDir).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = tree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val shotBytes = buildPng(24_000, "Android 16", trailing = false)
+        provider.put("flaky-shot", "flaky-shot.png", "image/png", shotBytes, recentMs)
+        provider.failOpenIds.add("flaky-shot")
+
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+        val cacheFile = File(temp.root, "transient-cache.tsv")
+        val fs = AndroidFolderFileSystem(saf, FolderScreenshotCache(cacheFile))
+
+        // Direct probe returns null (unknown) and writes nothing to cache.
+        assertNull(fs.isScreenshot(tree.toString(), "flaky-shot", "flaky-shot.png", shotBytes.size.toLong(), recentMs))
+        fs.flushScreenshotCache()
+        assertEquals(0, FolderScreenshotCache(cacheFile).size())
+
+        // Engine under default FolderKinds() AND under (screenshots=true, photos=false, other=true)
+        // must NOT record flaky-shot as PHOTO or METADATA_ONLY while unreadable.
+        val engineDefault = FolderEngine(File(temp.root, "transient-default.json"), fs, MutableClock(tNow))
+        val idDefault = (engineDefault.beginSetup(tree.toString(), "D", "D", "primary:D") as BeginSetupResult.Started).folderId
+        val (previewFail, _) = engineDefault.previewFolderWithItems(idDefault, FolderSpan.ALL)!!
+        assertEquals(0L, previewFail.screenshots)
+        assertEquals(0L, previewFail.photos)
+        assertEquals(1L, previewFail.unreadable)
+        assertEquals(ConfirmResult.Ok, engineDefault.confirmFolder(idDefault, FolderSpan.ALL))
+        assertNull(engineDefault.folderById(idDefault)!!.files["flaky-shot.png"])
+        assertEquals(1L, engineDefault.folderById(idDefault)!!.cantRead)
+
+        val engineShotsAndOther = FolderEngine(File(temp.root, "transient-other.json"), fs, MutableClock(tNow))
+        val idOther = (engineShotsAndOther.beginSetup(tree.toString(), "O", "O", "primary:O") as BeginSetupResult.Started).folderId
+        engineShotsAndOther.setKinds(idOther, FolderKinds(notes = false, documents = false, transcripts = false, screenshots = true, photos = false, other = true))
+        assertEquals(ConfirmResult.Ok, engineShotsAndOther.confirmFolder(idOther, FolderSpan.ALL))
+        assertNull(engineShotsAndOther.folderById(idOther)!!.files["flaky-shot.png"])
+        assertTrue(engineShotsAndOther.folderById(idOther)!!.pending.isEmpty())
+        assertEquals(1L, engineShotsAndOther.folderById(idOther)!!.cantRead)
+        assertEquals(0, FolderScreenshotCache(cacheFile).size())
+
+        // Once readable, both engines classify it accurately as (SCREENSHOT, CONTENT) and cache true.
+        provider.failOpenIds.remove("flaky-shot")
+        engineDefault.scanAll()
+        assertEquals(FileKind.SCREENSHOT, engineDefault.folderById(idDefault)!!.files["flaky-shot.png"]?.kind)
+        assertEquals(DeliveryMode.CONTENT, engineDefault.folderById(idDefault)!!.files["flaky-shot.png"]?.delivery)
+        assertEquals(0L, engineDefault.folderById(idDefault)!!.cantRead)
+        assertEquals(true, FolderScreenshotCache(cacheFile).lookup(tree.toString(), "flaky-shot", shotBytes.size.toLong(), recentMs))
+
+        // Second engine reuses cached screenshot verdict (1 open only for sha256Hex, zero screenshot probes).
+        provider.openCount.set(0)
+        engineShotsAndOther.scanAll()
+        assertEquals(1, provider.openCount.get())
+        assertEquals(FileKind.SCREENSHOT, engineShotsAndOther.folderById(idOther)!!.files["flaky-shot.png"]?.kind)
+        assertEquals(DeliveryMode.CONTENT, engineShotsAndOther.folderById(idOther)!!.files["flaky-shot.png"]?.delivery)
+        assertEquals(0L, engineShotsAndOther.folderById(idOther)!!.cantRead)
+
+        // Details-only (`other = true`, screenshots/photos off) still classifies SCREENSHOT accurately from cache.
+        val engineMetaOnly = FolderEngine(File(temp.root, "transient-meta.json"), fs, MutableClock(tNow))
+        val idMeta = (engineMetaOnly.beginSetup(tree.toString(), "M", "M", "primary:M") as BeginSetupResult.Started).folderId
+        engineMetaOnly.setKinds(idMeta, FolderKinds(notes = false, documents = false, transcripts = false, screenshots = false, photos = false, other = true))
+        provider.openCount.set(0)
+        assertEquals(ConfirmResult.Ok, engineMetaOnly.confirmFolder(idMeta, FolderSpan.ALL))
+        assertEquals(0, provider.openCount.get())
+        assertEquals(FileKind.SCREENSHOT, engineMetaOnly.folderById(idMeta)!!.files["flaky-shot.png"]?.kind)
+        assertEquals(DeliveryMode.METADATA_ONLY, engineMetaOnly.folderById(idMeta)!!.files["flaky-shot.png"]?.delivery)
+    }
+
+    private class MutableClock(var now: Long) : FolderClock {
+        override fun nowMs(): Long = now
+        override fun offsetSecondsAt(epochMs: Long): Int = 0
+    }
+
+    private data class DocEntry(
+        val id: String,
+        val name: String,
+        val mime: String,
+        val file: File,
+        val modifiedMs: Long,
+    )
+
+    private class FakeDocumentsProvider(private val dir: File) : ContentProvider() {
+        private val docs = LinkedHashMap<String, DocEntry>()
+        val openCount = AtomicInteger(0)
+        val failOpenIds = HashSet<String>()
+        @Volatile var errorListing = false
+
+        fun put(id: String, name: String, mime: String, bytes: ByteArray, modifiedMs: Long) {
+            val f = File(dir, "$id.bin")
+            f.writeBytes(bytes)
+            docs[id] = DocEntry(id, name, mime, f, modifiedMs)
+        }
+
+        fun remove(id: String) {
+            docs.remove(id)?.file?.delete()
+        }
+
+        fun sizeOf(id: String): Long = docs[id]!!.file.length()
+
+        override fun onCreate() = true
+
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+        ): Cursor {
+            val cols = projection ?: arrayOf(
+                Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
+                Document.COLUMN_LAST_MODIFIED, Document.COLUMN_SIZE, Document.COLUMN_FLAGS,
+            )
+            val last = uri.lastPathSegment
+            return when (last) {
+                "root" -> MatrixCursor(cols).apply {
+                    addRow(arrayOf<Any?>("root", "Root", Document.MIME_TYPE_DIR, null, null, 0))
+                }
+                "children" -> MatrixCursor(cols).apply {
+                    if (errorListing) {
+                        extras = Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "offline") }
+                    } else {
+                        for (d in docs.values) {
+                            addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), 0))
+                        }
+                    }
+                }
+                else -> MatrixCursor(cols).apply {
+                    val d = docs[last]
+                    if (d != null) {
+                        addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), 0))
+                    }
+                }
+            }
+        }
+
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = openFile(uri, mode, null)
+
+        override fun openFile(uri: Uri, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
+            val id = uri.lastPathSegment ?: throw FileNotFoundException("missing id")
+            if (id in failOpenIds) throw FileNotFoundException("simulated transient failure for $id")
+            val d = docs[id] ?: throw FileNotFoundException("missing $id")
+            openCount.incrementAndGet()
+            return ParcelFileDescriptor.open(d.file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+
+        override fun getType(uri: Uri): String = "application/octet-stream"
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = error("ro")
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?): Int = error("ro")
+        override fun delete(uri: Uri, selection: String?, args: Array<out String>?): Int = error("ro")
+    }
+
+    companion object {
+        private val PNG_SIG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
+        private fun buildPng(totalSize: Int, software: String?, trailing: Boolean): ByteArray {
+            val ihdr = ByteBuffer.allocate(13).putInt(1080).putInt(2340).put(8).put(2).put(0).put(0).put(0).array()
+            val ihdrChunk = pngChunk("IHDR", ihdr)
+            val textChunk = software?.let {
+                pngChunk("tEXt", "Software".toByteArray(Charsets.US_ASCII) + 0 + it.toByteArray(Charsets.UTF_8))
+            } ?: ByteArray(0)
+            val iendChunk = pngChunk("IEND", ByteArray(0))
+            val overhead = PNG_SIG.size + ihdrChunk.size + textChunk.size + iendChunk.size + 12
+            val idatChunk = pngChunk("IDAT", ByteArray((totalSize - overhead).coerceAtLeast(32)) { 0x33 })
+            return if (trailing) {
+                PNG_SIG + ihdrChunk + idatChunk + textChunk + iendChunk
+            } else {
+                PNG_SIG + ihdrChunk + textChunk + idatChunk + iendChunk
+            }
+        }
+
+        private fun buildJpegWithExif(totalSize: Int, software: String, make: String): ByteArray {
+            val exif = "Exif\u0000\u0000".toByteArray(Charsets.US_ASCII) + tiff(software, make)
+            val app1 = jpegSegment(0xE1, exif)
+            val sof = jpegSegment(0xC0, byteArrayOf(8, 0, 10, 0, 10, 1, 0x11, 0))
+            val sos = jpegSegment(0xDA, byteArrayOf(1, 1, 0, 0, 63, 0))
+            val header = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + app1 + sof + sos
+            return header + ByteArray((totalSize - header.size - 2).coerceAtLeast(16)) { 0x11 } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+        }
+
+        private fun buildStrippedJpeg(totalSize: Int): ByteArray {
+            val sof = jpegSegment(0xC0, byteArrayOf(8, 0, 10, 0, 10, 1, 0x11, 0))
+            val sos = jpegSegment(0xDA, byteArrayOf(1, 1, 0, 0, 63, 0))
+            val header = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + sof + sos
+            return header + ByteArray((totalSize - header.size - 2).coerceAtLeast(16)) { 0x22 } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+        }
+
+        private fun pngChunk(type: String, data: ByteArray): ByteArray {
+            val crc = CRC32()
+            val typeBytes = type.toByteArray(Charsets.US_ASCII)
+            crc.update(typeBytes)
+            crc.update(data)
+            val head = ByteBuffer.allocate(8).putInt(data.size).put(typeBytes).array()
+            val tail = ByteBuffer.allocate(4).putInt(crc.value.toInt()).array()
+            return head + data + tail
+        }
+
+        private fun jpegSegment(marker: Int, payload: ByteArray): ByteArray {
+            val length = payload.size + 2
+            return byteArrayOf(0xFF.toByte(), marker.toByte()) +
+                ByteBuffer.allocate(2).putShort(length.toShort()).array() + payload
+        }
+
+        private fun tiff(software: String, make: String): ByteArray {
+            val fields = listOf(0x010F to make, 0x0131 to software).sortedBy { it.first }
+            val header = 8
+            val ifdBytes = 2 + fields.size * 12 + 4
+            val data = ArrayList<ByteArray>()
+            var cursor = header + ifdBytes
+            val entries = fields.map { (tag, text) ->
+                val raw = (text + "\u0000").toByteArray(Charsets.US_ASCII)
+                val value = if (raw.size <= 4) {
+                    raw + ByteArray(4 - raw.size)
+                } else {
+                    val at = cursor
+                    data += raw
+                    cursor += raw.size
+                    ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(at).array()
+                }
+                ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+                    .putShort(tag.toShort()).putShort(2).putInt(raw.size).put(value).array()
+            }
+            val out = ByteBuffer.allocate(cursor).order(ByteOrder.LITTLE_ENDIAN)
+            out.put('I'.code.toByte()).put('I'.code.toByte()).putShort(42).putInt(8)
+            out.putShort(fields.size.toShort())
+            entries.forEach { out.put(it) }
+            out.putInt(0)
+            data.forEach { out.put(it) }
+            return out.array()
+        }
     }
 }

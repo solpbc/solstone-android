@@ -64,6 +64,15 @@ class FolderEngine(
         return if (size <= limit) fs.readBytes(tree, id, path, limit) else null
     }
 
+    private fun resolveScreenshot(
+        treeUri: String,
+        file: WalkedFile,
+        kinds: FolderKinds,
+    ): Boolean? {
+        if (!needsScreenshotCheck(file.metadata.extension, kinds, supported)) return false
+        return fs.isScreenshot(treeUri, file.documentId, file.relPath, file.sizeBytes, file.modifiedMs)
+    }
+
     fun updateSupported(list: SupportedList) {
         if (supported == list) return
         supported = list
@@ -217,6 +226,7 @@ class FolderEngine(
         var contentItems = 0L
         var metadataOnlyItems = 0L
         var contentBytes = 0L
+        var unreadable = walk.unreadable
         var oldestMs: Long? = null
         var newestMs: Long? = null
         val windows = TreeSet<FolderWindow>()
@@ -224,71 +234,79 @@ class FolderEngine(
         var contentThoughts = 0L
         val estimateItems = ArrayList<EstimateItem>()
 
-        for (file in walk.files) {
-            if (file.metadata.modifiedMs < fromMs) continue
-            if (file.relPath in alreadyDelivered) continue
+        try {
+            for (file in walk.files) {
+                if (file.metadata.modifiedMs < fromMs) continue
+                if (file.relPath in alreadyDelivered) continue
 
-            val noteBytes = readClassification(folder.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
-            val (kind, delivery) = classifyFile(
-                extension = file.metadata.extension,
-                sizeBytes = file.sizeBytes,
-                isScreenshot = file.isScreenshot,
-                noteBytes = noteBytes,
-                kinds = folder.kinds,
-                supported = supported,
-            )
-            if (delivery == DeliveryMode.IGNORE) continue
-
-            totalItems++
-            when (delivery) {
-                DeliveryMode.CONTENT -> {
-                    contentItems++
-                    contentBytes += file.sizeBytes
-                    contentThoughts++
-                    when (kind) {
-                        FileKind.NOTE -> notes++
-                        FileKind.DOCUMENT -> documents++
-                        FileKind.TRANSCRIPT -> transcripts++
-                        FileKind.SCREENSHOT -> screenshots++
-                        FileKind.PHOTO -> photos++
-                        FileKind.OTHER -> other++
-                    }
+                val isShot = resolveScreenshot(folder.treeUri, file, folder.kinds) ?: run {
+                    unreadable++
+                    continue
                 }
-                DeliveryMode.METADATA_ONLY -> {
-                    metadataOnlyItems++
-                    other++
-                }
-                DeliveryMode.IGNORE -> Unit
-            }
-
-            val clampedMs = minOf(file.metadata.modifiedMs, nowStamp.epochMs)
-            oldestMs = if (oldestMs == null) clampedMs else minOf(oldestMs, clampedMs)
-            newestMs = if (newestMs == null) clampedMs else maxOf(newestMs, clampedMs)
-            val evStamp = clock.stampAt(clampedMs)
-            val w = evStamp.window()
-            days.add(w.day)
-            windows.add(w)
-
-            if (estimateItems.size < MAX_ESTIMATE_ITEMS) {
-                val hasContent = delivery == DeliveryMode.CONTENT
-                val contentHash = if (hasContent) {
-                    noteBytes?.let(::sha256Hex)
-                } else {
-                    null
-                }
-                estimateItems.add(
-                    EstimateItem(
-                        path = file.relPath,
-                        at = evStamp.rfc3339(),
-                        fileType = file.metadata.extension?.takeIf {
-                            it.isNotEmpty() && it.length <= 64 && it.none { c -> c.code < 0x20 || c.code == 0x7F }
-                        },
-                        kindHint = if (hasContent) kind.kindHint else null,
-                        contentHash = contentHash,
-                        hasContent = hasContent,
-                    ),
+                val noteBytes = readClassification(folder.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
+                val (kind, delivery) = classifyFile(
+                    extension = file.metadata.extension,
+                    sizeBytes = file.sizeBytes,
+                    isScreenshot = isShot,
+                    noteBytes = noteBytes,
+                    kinds = folder.kinds,
+                    supported = supported,
                 )
+                if (delivery == DeliveryMode.IGNORE) continue
+
+                totalItems++
+                when (delivery) {
+                    DeliveryMode.CONTENT -> {
+                        contentItems++
+                        contentBytes += file.sizeBytes
+                        contentThoughts++
+                        when (kind) {
+                            FileKind.NOTE -> notes++
+                            FileKind.DOCUMENT -> documents++
+                            FileKind.TRANSCRIPT -> transcripts++
+                            FileKind.SCREENSHOT -> screenshots++
+                            FileKind.PHOTO -> photos++
+                            FileKind.OTHER -> other++
+                        }
+                    }
+                    DeliveryMode.METADATA_ONLY -> {
+                        metadataOnlyItems++
+                        other++
+                    }
+                    DeliveryMode.IGNORE -> Unit
+                }
+
+                val clampedMs = minOf(file.metadata.modifiedMs, nowStamp.epochMs)
+                oldestMs = if (oldestMs == null) clampedMs else minOf(oldestMs, clampedMs)
+                newestMs = if (newestMs == null) clampedMs else maxOf(newestMs, clampedMs)
+                val evStamp = clock.stampAt(clampedMs)
+                val w = evStamp.window()
+                days.add(w.day)
+                windows.add(w)
+
+                if (estimateItems.size < MAX_ESTIMATE_ITEMS) {
+                    val hasContent = delivery == DeliveryMode.CONTENT
+                    val contentHash = if (hasContent) {
+                        noteBytes?.let(::sha256Hex)
+                    } else {
+                        null
+                    }
+                    estimateItems.add(
+                        EstimateItem(
+                            path = file.relPath,
+                            at = evStamp.rfc3339(),
+                            fileType = file.metadata.extension?.takeIf {
+                                it.isNotEmpty() && it.length <= 64 && it.none { c -> c.code < 0x20 || c.code == 0x7F }
+                            },
+                            kindHint = if (hasContent) kind.kindHint else null,
+                            contentHash = contentHash,
+                            hasContent = hasContent,
+                        ),
+                    )
+                }
             }
+        } finally {
+            fs.flushScreenshotCache()
         }
 
         val summary = PreviewSummary(
@@ -303,7 +321,7 @@ class FolderEngine(
             contentItems = contentItems,
             metadataOnlyItems = metadataOnlyItems,
             contentBytes = contentBytes,
-            unreadable = walk.unreadable,
+            unreadable = unreadable,
             oldestMs = oldestMs,
             newestMs = newestMs,
             estimate = BackfillEstimate(
@@ -363,99 +381,107 @@ class FolderEngine(
         )
 
         val waitingPaths = updated.pending.mapTo(HashSet()) { it.relPath }
+        var unreadable = walk.unreadable
         var queuedNow = 0L
-        for (file in walk.files) {
-            if (file.relPath in waitingPaths) continue
-            val existing = updated.files[file.relPath]
-            if (existing?.deliveredToJournal == true || (existing?.pendingRevisionSaveMs != null && existing.sizeBytes == file.sizeBytes && existing.modifiedMs == file.modifiedMs)) continue
+        try {
+            for (file in walk.files) {
+                if (file.relPath in waitingPaths) continue
+                val existing = updated.files[file.relPath]
+                if (existing?.deliveredToJournal == true || (existing?.pendingRevisionSaveMs != null && existing.sizeBytes == file.sizeBytes && existing.modifiedMs == file.modifiedMs)) continue
 
-            if (file.metadata.modifiedMs < fromMs) {
-                if (existing == null) {
-                    updated.files[file.relPath] = TrackedFile(
+                if (file.metadata.modifiedMs < fromMs) {
+                    if (existing == null) {
+                        updated.files[file.relPath] = TrackedFile(
+                            relPath = file.relPath,
+                            documentId = file.documentId,
+                            sizeBytes = file.sizeBytes,
+                            modifiedMs = file.modifiedMs,
+                            contentHash = null,
+                            kind = FileKind.OTHER,
+                            delivery = DeliveryMode.IGNORE,
+                            deliveredToJournal = false,
+                            excludedBeforeSpan = true,
+                        )
+                    }
+                    continue
+                }
+
+                val isShot = resolveScreenshot(updated.treeUri, file, updated.kinds) ?: run {
+                    unreadable++
+                    continue
+                }
+                val noteBytes = readClassification(updated.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
+                val (kind, delivery) = classifyFile(
+                    extension = file.metadata.extension,
+                    sizeBytes = file.sizeBytes,
+                    isScreenshot = isShot,
+                    noteBytes = noteBytes,
+                    kinds = updated.kinds,
+                    supported = supported,
+                )
+                if (delivery == DeliveryMode.IGNORE) continue
+
+                val contentHash = if (delivery == DeliveryMode.CONTENT) {
+                    noteBytes?.let(::sha256Hex)
+                        ?: fs.sha256Hex(updated.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
+                } else {
+                    null
+                }
+                val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
+                    noteBytes?.let(::decodeStrictUtf8)
+                } else {
+                    null
+                }
+
+                val evMs = minOf(file.metadata.modifiedMs, nowStamp.epochMs)
+                val evStamp = clock.stampAt(evMs)
+                val window = evStamp.window()
+                val windowEndMs = evStamp.windowEndMs()
+                val isBackfill = windowEndMs <= nowStamp.epochMs
+                val eventId = eventIdFor(updated.id, file.relPath, ActivityVerb.ADDED, evMs)
+
+                updated.pending.removeAll { it.relPath == file.relPath }
+                updated.pending.add(
+                    PendingEvent(
+                        id = eventId,
                         relPath = file.relPath,
                         documentId = file.documentId,
-                        sizeBytes = file.sizeBytes,
-                        modifiedMs = file.modifiedMs,
-                        contentHash = null,
-                        kind = FileKind.OTHER,
-                        delivery = DeliveryMode.IGNORE,
-                        deliveredToJournal = false,
-                        excludedBeforeSpan = true,
-                    )
-                }
-                continue
-            }
-
-            val noteBytes = readClassification(updated.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
-            val (kind, delivery) = classifyFile(
-                extension = file.metadata.extension,
-                sizeBytes = file.sizeBytes,
-                isScreenshot = file.isScreenshot,
-                noteBytes = noteBytes,
-                kinds = updated.kinds,
-                supported = supported,
-            )
-            if (delivery == DeliveryMode.IGNORE) continue
-
-            val contentHash = if (delivery == DeliveryMode.CONTENT) {
-                noteBytes?.let(::sha256Hex)
-                    ?: fs.sha256Hex(updated.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
-            } else {
-                null
-            }
-            val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
-                noteBytes?.let(::decodeStrictUtf8)
-            } else {
-                null
-            }
-
-            val evMs = minOf(file.metadata.modifiedMs, nowStamp.epochMs)
-            val evStamp = clock.stampAt(evMs)
-            val window = evStamp.window()
-            val windowEndMs = evStamp.windowEndMs()
-            val isBackfill = windowEndMs <= nowStamp.epochMs
-            val eventId = eventIdFor(updated.id, file.relPath, ActivityVerb.ADDED, evMs)
-
-            updated.pending.removeAll { it.relPath == file.relPath }
-            updated.pending.add(
-                PendingEvent(
-                    id = eventId,
+                        verb = ActivityVerb.ADDED,
+                        kind = kind,
+                        delivery = delivery,
+                        eventMs = evMs,
+                        observedMs = nowStamp.epochMs,
+                        offsetSeconds = evStamp.offsetSeconds,
+                        window = window,
+                        windowEndMs = windowEndMs,
+                        metadata = file.metadata,
+                        contentHash = contentHash,
+                        notePayload = noteText,
+                        isRevision = false,
+                        backfill = isBackfill,
+                    ),
+                )
+                updated.files[file.relPath] = TrackedFile(
                     relPath = file.relPath,
                     documentId = file.documentId,
-                    verb = ActivityVerb.ADDED,
+                    sizeBytes = file.sizeBytes,
+                    modifiedMs = file.modifiedMs,
+                    contentHash = contentHash,
                     kind = kind,
                     delivery = delivery,
-                    eventMs = evMs,
-                    observedMs = nowStamp.epochMs,
-                    offsetSeconds = evStamp.offsetSeconds,
-                    window = window,
-                    windowEndMs = windowEndMs,
-                    metadata = file.metadata,
-                    contentHash = contentHash,
-                    notePayload = noteText,
-                    isRevision = false,
-                    backfill = isBackfill,
-                ),
-            )
-            updated.files[file.relPath] = TrackedFile(
-                relPath = file.relPath,
-                documentId = file.documentId,
-                sizeBytes = file.sizeBytes,
-                modifiedMs = file.modifiedMs,
-                contentHash = contentHash,
-                kind = kind,
-                delivery = delivery,
-                deliveredToJournal = false,
-                excludedBeforeSpan = false,
-            )
-            queuedNow++
+                    deliveredToJournal = false,
+                    excludedBeforeSpan = false,
+                )
+                queuedNow++
+            }
+        } finally {
+            fs.flushScreenshotCache()
         }
 
-        val finalRecord = if (queuedNow > 0L) {
-            updated.copy(backfillTotal = updated.backfillDone + queuedNow)
-        } else {
-            updated
-        }
+        val finalRecord = updated.copy(
+            cantRead = unreadable,
+            backfillTotal = if (queuedNow > 0L) updated.backfillDone + queuedNow else updated.backfillTotal,
+        )
         folders[idx] = finalRecord
         save()
         return ConfirmResult.Ok
@@ -748,199 +774,217 @@ class FolderEngine(
             }
         }
 
-        // Newly appeared files
-        for (file in remainingNew) {
-            val noteBytes = readClassification(current.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
-            val (kind, delivery) = classifyFile(
-                extension = file.metadata.extension,
-                sizeBytes = file.sizeBytes,
-                isScreenshot = file.isScreenshot,
-                noteBytes = noteBytes,
-                kinds = current.kinds,
-                supported = supported,
-            )
-            if (delivery == DeliveryMode.IGNORE) continue
+        var extraUnreadable = 0L
+        try {
+            // Newly appeared files
+            for (file in remainingNew) {
+                val isShot = resolveScreenshot(current.treeUri, file, current.kinds) ?: run {
+                    extraUnreadable++
+                    continue
+                }
+                val noteBytes = readClassification(current.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
+                val (kind, delivery) = classifyFile(
+                    extension = file.metadata.extension,
+                    sizeBytes = file.sizeBytes,
+                    isScreenshot = isShot,
+                    noteBytes = noteBytes,
+                    kinds = current.kinds,
+                    supported = supported,
+                )
+                if (delivery == DeliveryMode.IGNORE) continue
 
-            val contentHash = if (delivery == DeliveryMode.CONTENT) {
-                noteBytes?.let(::sha256Hex)
-                    ?: fs.sha256Hex(current.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
-            } else {
-                null
-            }
-            val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
-                noteBytes?.let(::decodeStrictUtf8)
-            } else {
-                null
-            }
-            val evMs = minOf(file.metadata.modifiedMs, nowMs)
-            val evStamp = clock.stampAt(evMs)
-            current.pending.add(
-                PendingEvent(
-                    id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs),
+                val contentHash = if (delivery == DeliveryMode.CONTENT) {
+                    noteBytes?.let(::sha256Hex)
+                        ?: fs.sha256Hex(current.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
+                } else {
+                    null
+                }
+                val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
+                    noteBytes?.let(::decodeStrictUtf8)
+                } else {
+                    null
+                }
+                val evMs = minOf(file.metadata.modifiedMs, nowMs)
+                val evStamp = clock.stampAt(evMs)
+                current.pending.add(
+                    PendingEvent(
+                        id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs),
+                        relPath = file.relPath,
+                        documentId = file.documentId,
+                        verb = ActivityVerb.ADDED,
+                        kind = kind,
+                        delivery = delivery,
+                        eventMs = evMs,
+                        observedMs = nowMs,
+                        offsetSeconds = evStamp.offsetSeconds,
+                        window = evStamp.window(),
+                        windowEndMs = evStamp.windowEndMs(),
+                        metadata = file.metadata,
+                        contentHash = contentHash,
+                        notePayload = noteText,
+                    ),
+                )
+                current.files[file.relPath] = TrackedFile(
                     relPath = file.relPath,
                     documentId = file.documentId,
-                    verb = ActivityVerb.ADDED,
+                    sizeBytes = file.sizeBytes,
+                    modifiedMs = file.modifiedMs,
+                    contentHash = contentHash,
                     kind = kind,
                     delivery = delivery,
-                    eventMs = evMs,
-                    observedMs = nowMs,
-                    offsetSeconds = evStamp.offsetSeconds,
-                    window = evStamp.window(),
-                    windowEndMs = evStamp.windowEndMs(),
-                    metadata = file.metadata,
-                    contentHash = contentHash,
-                    notePayload = noteText,
-                ),
-            )
-            current.files[file.relPath] = TrackedFile(
-                relPath = file.relPath,
-                documentId = file.documentId,
-                sizeBytes = file.sizeBytes,
-                modifiedMs = file.modifiedMs,
-                contentHash = contentHash,
-                kind = kind,
-                delivery = delivery,
-                deliveredToJournal = false,
-                excludedBeforeSpan = false,
-            )
-            changed = true
-        }
-
-        // Modified files
-        for (file in modifiedCandidates) {
-            val noteBytes = readClassification(current.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
-            val (kind, delivery) = classifyFile(
-                extension = file.metadata.extension,
-                sizeBytes = file.sizeBytes,
-                isScreenshot = file.isScreenshot,
-                noteBytes = noteBytes,
-                kinds = current.kinds,
-                supported = supported,
-            )
-            if (delivery == DeliveryMode.IGNORE) continue
-
-            val newHash = if (delivery == DeliveryMode.CONTENT) {
-                noteBytes?.let(::sha256Hex)
-                    ?: fs.sha256Hex(current.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
-            } else {
-                null
+                    deliveredToJournal = false,
+                    excludedBeforeSpan = false,
+                )
+                changed = true
             }
-            val oldTracked = current.files[file.relPath] ?: continue
-            var updatedTracked = oldTracked.copy(
-                documentId = file.documentId,
-                sizeBytes = file.sizeBytes,
-                modifiedMs = file.modifiedMs,
-                kind = kind,
-                delivery = delivery,
-                excludedBeforeSpan = false,
-            )
-            if (newHash != null && newHash == oldTracked.contentHash) {
-                current.files[file.relPath] = updatedTracked
-                continue
-            }
-            updatedTracked = updatedTracked.copy(contentHash = newHash)
 
-            val evMs = minOf(file.metadata.modifiedMs, nowMs)
-            val evStamp = clock.stampAt(evMs)
-            val evWindow = evStamp.window()
-            val evWindowEnd = evStamp.windowEndMs()
+            // Modified files
+            for (file in modifiedCandidates) {
+                val isShot = resolveScreenshot(current.treeUri, file, current.kinds) ?: run {
+                    extraUnreadable++
+                    continue
+                }
+                val noteBytes = readClassification(current.treeUri, file.documentId, file.relPath, file.metadata.extension, file.sizeBytes)
+                val (kind, delivery) = classifyFile(
+                    extension = file.metadata.extension,
+                    sizeBytes = file.sizeBytes,
+                    isScreenshot = isShot,
+                    noteBytes = noteBytes,
+                    kinds = current.kinds,
+                    supported = supported,
+                )
+                if (delivery == DeliveryMode.IGNORE) continue
 
-            when {
-                kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT -> {
-                    val currentText = noteBytes?.let(::decodeStrictUtf8)
-                    val baseline = oldTracked.lastNoteText
-                    if (baseline != null && currentText != null && netLineDiff(baseline, currentText) == null) {
-                        // Reverted back to baseline before window closed: drop pending edit.
+                val newHash = if (delivery == DeliveryMode.CONTENT) {
+                    noteBytes?.let(::sha256Hex)
+                        ?: fs.sha256Hex(current.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
+                } else {
+                    null
+                }
+                val oldTracked = current.files[file.relPath] ?: continue
+                var updatedTracked = oldTracked.copy(
+                    documentId = file.documentId,
+                    sizeBytes = file.sizeBytes,
+                    modifiedMs = file.modifiedMs,
+                    kind = kind,
+                    delivery = delivery,
+                    excludedBeforeSpan = false,
+                )
+                if (newHash != null && newHash == oldTracked.contentHash) {
+                    current.files[file.relPath] = updatedTracked
+                    continue
+                }
+                updatedTracked = updatedTracked.copy(contentHash = newHash)
+
+                val evMs = minOf(file.metadata.modifiedMs, nowMs)
+                val evStamp = clock.stampAt(evMs)
+                val evWindow = evStamp.window()
+                val evWindowEnd = evStamp.windowEndMs()
+
+                when {
+                    kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT -> {
+                        val currentText = noteBytes?.let(::decodeStrictUtf8)
+                        val baseline = oldTracked.lastNoteText
+                        if (baseline != null && currentText != null && netLineDiff(baseline, currentText) == null) {
+                            // Reverted back to baseline before window closed: drop pending edit.
+                            current.pending.removeAll { it.relPath == file.relPath && it.window == evWindow }
+                            current.files[file.relPath] = updatedTracked
+                            changed = true
+                            continue
+                        }
+                        val verb = if (baseline != null) ActivityVerb.EDITED else ActivityVerb.ADDED
                         current.pending.removeAll { it.relPath == file.relPath && it.window == evWindow }
+                        current.pending.add(
+                            PendingEvent(
+                                id = eventIdFor(current.id, file.relPath, verb, evMs),
+                                relPath = file.relPath,
+                                documentId = file.documentId,
+                                verb = verb,
+                                kind = FileKind.NOTE,
+                                delivery = DeliveryMode.CONTENT,
+                                eventMs = evMs,
+                                observedMs = nowMs,
+                                offsetSeconds = evStamp.offsetSeconds,
+                                window = evWindow,
+                                windowEndMs = evWindowEnd,
+                                metadata = file.metadata,
+                                contentHash = newHash,
+                                notePayload = currentText,
+                            ),
+                        )
                         current.files[file.relPath] = updatedTracked
                         changed = true
-                        continue
                     }
-                    val verb = if (baseline != null) ActivityVerb.EDITED else ActivityVerb.ADDED
-                    current.pending.removeAll { it.relPath == file.relPath && it.window == evWindow }
-                    current.pending.add(
-                        PendingEvent(
-                            id = eventIdFor(current.id, file.relPath, verb, evMs),
-                            relPath = file.relPath,
-                            documentId = file.documentId,
-                            verb = verb,
-                            kind = FileKind.NOTE,
-                            delivery = DeliveryMode.CONTENT,
-                            eventMs = evMs,
-                            observedMs = nowMs,
-                            offsetSeconds = evStamp.offsetSeconds,
-                            window = evWindow,
-                            windowEndMs = evWindowEnd,
-                            metadata = file.metadata,
-                            contentHash = newHash,
-                            notePayload = currentText,
-                        ),
-                    )
-                    current.files[file.relPath] = updatedTracked
-                    changed = true
-                }
-                (kind == FileKind.DOCUMENT || kind == FileKind.TRANSCRIPT) &&
-                    delivery == DeliveryMode.CONTENT && oldTracked.deliveredToJournal -> {
-                    // A return to the acknowledged bytes cancels the outstanding revision.
-                    updatedTracked = updatedTracked.copy(
-                        pendingRevisionSaveMs = evMs.takeIf { newHash != null && newHash != oldTracked.lastSentHash },
-                        pendingRevisionHash = newHash.takeIf { it != oldTracked.lastSentHash },
-                    )
-                    current.pending.removeAll { it.relPath == file.relPath && it.isRevision }
-                    current.files[file.relPath] = updatedTracked
-                    changed = true
-                }
-                (kind == FileKind.DOCUMENT || kind == FileKind.TRANSCRIPT) &&
-                    delivery == DeliveryMode.CONTENT && !oldTracked.deliveredToJournal -> {
-                    current.pending.removeAll { it.relPath == file.relPath }
-                    current.pending.add(
-                        PendingEvent(
-                            id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs),
-                            relPath = file.relPath,
-                            documentId = file.documentId,
-                            verb = ActivityVerb.ADDED,
-                            kind = kind,
-                            delivery = DeliveryMode.CONTENT,
-                            eventMs = evMs,
-                            observedMs = nowMs,
-                            offsetSeconds = evStamp.offsetSeconds,
-                            window = evWindow,
-                            windowEndMs = evWindowEnd,
-                            metadata = file.metadata,
-                            contentHash = newHash,
-                        ),
-                    )
-                    current.files[file.relPath] = updatedTracked
-                    changed = true
-                }
-                delivery == DeliveryMode.METADATA_ONLY -> {
-                    current.pending.removeAll { it.relPath == file.relPath && it.window == evWindow }
-                    current.pending.add(
-                        PendingEvent(
-                            id = eventIdFor(current.id, file.relPath, ActivityVerb.EDITED, evMs),
-                            relPath = file.relPath,
-                            documentId = file.documentId,
-                            verb = ActivityVerb.EDITED,
-                            kind = kind,
-                            delivery = DeliveryMode.METADATA_ONLY,
-                            eventMs = evMs,
-                            observedMs = nowMs,
-                            offsetSeconds = evStamp.offsetSeconds,
-                            window = evWindow,
-                            windowEndMs = evWindowEnd,
-                            metadata = file.metadata,
-                        ),
-                    )
-                    current.files[file.relPath] = updatedTracked
-                    changed = true
-                }
-                else -> {
-                    current.files[file.relPath] = updatedTracked
+                    (kind == FileKind.DOCUMENT || kind == FileKind.TRANSCRIPT) &&
+                        delivery == DeliveryMode.CONTENT && oldTracked.deliveredToJournal -> {
+                        // A return to the acknowledged bytes cancels the outstanding revision.
+                        updatedTracked = updatedTracked.copy(
+                            pendingRevisionSaveMs = evMs.takeIf { newHash != null && newHash != oldTracked.lastSentHash },
+                            pendingRevisionHash = newHash.takeIf { it != oldTracked.lastSentHash },
+                        )
+                        current.pending.removeAll { it.relPath == file.relPath && it.isRevision }
+                        current.files[file.relPath] = updatedTracked
+                        changed = true
+                    }
+                    (kind == FileKind.DOCUMENT || kind == FileKind.TRANSCRIPT) &&
+                        delivery == DeliveryMode.CONTENT && !oldTracked.deliveredToJournal -> {
+                        current.pending.removeAll { it.relPath == file.relPath }
+                        current.pending.add(
+                            PendingEvent(
+                                id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs),
+                                relPath = file.relPath,
+                                documentId = file.documentId,
+                                verb = ActivityVerb.ADDED,
+                                kind = kind,
+                                delivery = DeliveryMode.CONTENT,
+                                eventMs = evMs,
+                                observedMs = nowMs,
+                                offsetSeconds = evStamp.offsetSeconds,
+                                window = evWindow,
+                                windowEndMs = evWindowEnd,
+                                metadata = file.metadata,
+                                contentHash = newHash,
+                            ),
+                        )
+                        current.files[file.relPath] = updatedTracked
+                        changed = true
+                    }
+                    delivery == DeliveryMode.METADATA_ONLY -> {
+                        current.pending.removeAll { it.relPath == file.relPath && it.window == evWindow }
+                        current.pending.add(
+                            PendingEvent(
+                                id = eventIdFor(current.id, file.relPath, ActivityVerb.EDITED, evMs),
+                                relPath = file.relPath,
+                                documentId = file.documentId,
+                                verb = ActivityVerb.EDITED,
+                                kind = kind,
+                                delivery = DeliveryMode.METADATA_ONLY,
+                                eventMs = evMs,
+                                observedMs = nowMs,
+                                offsetSeconds = evStamp.offsetSeconds,
+                                window = evWindow,
+                                windowEndMs = evWindowEnd,
+                                metadata = file.metadata,
+                            ),
+                        )
+                        current.files[file.relPath] = updatedTracked
+                        changed = true
+                    }
+                    else -> {
+                        current.files[file.relPath] = updatedTracked
+                    }
                 }
             }
+        } finally {
+            fs.flushScreenshotCache()
         }
 
-        return releaseDueRevisions(current, nowMs) || changed
+        val latest = if (extraUnreadable > 0L) {
+            current.copy(cantRead = current.cantRead + extraUnreadable).also { folders[idx] = it }
+        } else {
+            current
+        }
+        return releaseDueRevisions(latest, nowMs) || changed
     }
 
     private fun releaseDueRevisions(current: FolderRecord, nowMs: Long): Boolean {

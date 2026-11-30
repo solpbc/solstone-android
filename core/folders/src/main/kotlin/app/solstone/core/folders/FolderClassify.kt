@@ -133,6 +133,25 @@ private fun countWords(text: String): Int {
     return words
 }
 
+/**
+ * Whether [classifyFile] needs the screenshot verdict for a file with [extension] under [kinds]
+ * and [supported]. Non-images never consult it, and images always resolve to [DeliveryMode.IGNORE]
+ * when screenshots, photos, and other are all off.
+ */
+fun needsScreenshotCheck(
+    extension: String?,
+    kinds: FolderKinds,
+    supported: SupportedList,
+): Boolean {
+    val ext = extension?.lowercase(Locale.ROOT) ?: return false
+    val isImage = ext in supported.acceptedImageExtensions || ext in supported.convertibleImageExtensions
+    if (!isImage) return false
+    if (kinds.screenshots || kinds.photos || kinds.other) return true
+    return (kinds.documents && (ext in supported.documentExtensions || ext in supported.noteExtensions)) ||
+        (kinds.notes && ext in supported.noteExtensions) ||
+        (kinds.transcripts && ext in supported.transcriptExtensions)
+}
+
 /** Deterministic sorting table matching protocol v3 / triage v8. */
 fun classifyFile(
     extension: String?,

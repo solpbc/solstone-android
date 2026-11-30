@@ -48,6 +48,30 @@ class ScreenshotProofTest {
         assertFalse(headRulesOutScreenshot(jpeg(software = "Android BP4A.251205.006")))
         val silent = PNG_SIG + chunk("IHDR", ByteArray(13)) + chunk("IDAT", ByteArray(64))
         assertFalse(headRulesOutScreenshot(silent), "no tags in the head yet: read it whole")
+
+        // A JPEG whose Start of Scan (0xDA) already appeared inside the head without Software/Make
+        // can never classify as a screenshot even when read whole.
+        val strippedJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) +
+            marker(0xC0, byteArrayOf(8, 0, 2, 0, 2, 1, 0x11, 0)) +
+            marker(0xDA, byteArrayOf(1, 1, 0, 0, 63, 0)) +
+            ByteArray(SCREENSHOT_HEAD_BYTES) +
+            byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+        assertTrue(headRulesOutScreenshot(strippedJpeg.copyOf(SCREENSHOT_HEAD_BYTES)))
+        assertEquals(ShotRead.NotScreenshot, classifyScreenshot(strippedJpeg))
+
+        // A JPEG whose segments cross the 256 KB head boundary before SOS (0xDA) must NOT be ruled out,
+        // so a trailing APP1 EXIF Software tag still gets a full read.
+        val paddingSegs = (1..5).fold(byteArrayOf(0xFF.toByte(), 0xD8.toByte())) { acc, _ ->
+            acc + marker(0xFE, ByteArray(60_000))
+        }
+        val lateExif = "Exif\u0000\u0000".toByteArray(Charsets.US_ASCII) + tiff("Android 16", null, null)
+        val lateShotJpeg = paddingSegs +
+            marker(0xE1, lateExif) +
+            marker(0xC0, byteArrayOf(8, 0, 2, 0, 2, 1, 0x11, 0)) +
+            marker(0xDA, byteArrayOf(1, 1, 0, 0, 63, 0)) +
+            byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+        assertFalse(headRulesOutScreenshot(lateShotJpeg.copyOf(SCREENSHOT_HEAD_BYTES)))
+        assertIs<ShotRead.Shot>(classifyScreenshot(lateShotJpeg))
     }
 
     @Test
