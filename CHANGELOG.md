@@ -6,9 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.60] - 2026-11-30
+
 ### Changed
 
-- checks on chosen folders with photos finish faster: the solstone app now skips re-reading unchanged images across checks and restarts, and skips reading images altogether when screenshots, photos, and other files are all off.
+- checks on chosen folders with images in them finish faster: the solstone app now skips re-reading unchanged images across checks and restarts, and skips reading images altogether when screenshots, photos, and other files are all off.
 
 ### Fixed
 
