@@ -331,6 +331,13 @@ internal fun PhoneFolderDetailPane(
     }
     if (folder == null) return
 
+    // The preview lives only in memory. A folder still in setup comes back without one after
+    // the process restarts or a new pairing returns it to setup, so ask for it here.
+    val needsPreview = folder.mode == FolderMode.SETTING_UP && folder.preview == null
+    LaunchedEffect(folder.id, needsPreview) {
+        if (needsPreview) binding.onRefreshPreview(folder.id, folder.selectedSpan)
+    }
+
     val now = LocalPhoneStatusNow.current.nowEpochMs()
     val zone = ZoneId.systemDefault()
     val verdict = folderSummaryState(folder)

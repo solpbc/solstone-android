@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- a folder you're still setting up shows what it holds again when you come back to it after the app restarts or after you pair with a new journal, instead of staying on "checking this folder…".
 - pairing directly with your journal after the pairing window has closed now tells you the window closed, instead of saying pairing didn't go through or that your journal couldn't be reached.
 
 ## [2.1.59] - 2026-11-29
