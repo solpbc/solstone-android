@@ -164,17 +164,17 @@ android.gap.saturday = Samstag
 
 android.gap.seen = gesehen
 
-android.gap.some.what.shared.didn.t = ein Teil deiner geteilten Inhalte kam nicht in deinem Journal an.
+android.gap.some.what.shared.didn.t = nicht alles kam im Journal an.
 
-android.gap.some.what.shared.since.weekdayname = einiges von dem, was du seit { $earliest } geteilt hast, hat es nicht erreicht.
+android.gap.some.what.shared.since.weekdayname = seit { $earliest } kam nicht alles im Journal an.
 
 android.gap.some.what.shared.since.yesterday = einiges von dem, was du seit gestern geteilt hast, hat es nicht erreicht.
 
-android.gap.some.what.shared.today.didn = einiges von dem, was du heute geteilt hast, hat es nicht erreicht.
+android.gap.some.what.shared.today.didn = heute kam nicht alles im Journal an.
 
 android.gap.some.what.shared.weekdayname.day = einiges von dem, was du am { $day } geteilt hast, hat es nicht erreicht.
 
-android.gap.some.what.shared.yesterday.didn = einiges von dem, was du gestern geteilt hast, hat es nicht erreicht.
+android.gap.some.what.shared.yesterday.didn = gestern kam nicht alles im Journal an.
 
 android.gap.sunday = Sonntag
 
@@ -228,7 +228,7 @@ android.import.journal = in deinem Journal.
 
 android.import.journal.couldn.t.accept = dein Journal konnte das nicht annehmen.
 
-android.import.journal.stopped.accepting.device.imports = dein Journal nimmt dieses Gerät nicht mehr an. Importe warten hier, bis du erneut koppelst.
+android.import.journal.stopped.accepting.device.imports = dein Journal akzeptiert das Gerät nicht mehr. Importe warten hier bis zur neuen Kopplung.
 
 android.import.keeps.saving.if.close = das Speichern geht weiter, wenn du das schließt.
 
@@ -238,9 +238,9 @@ android.import.moreimports = weitere Importe
 
 android.import.moreimports.subline = Anleitungen, Optionen und der Importverlauf in deinem Journal
 
-android.import.notgoingjournalright = geht gerade nicht in dein Journal. jedes sagt, warum.
+android.import.notgoingjournalright = geht gerade nicht ins Journal. der Grund steht dabei.
 
-android.import.nothing.changed.may.have.moved = nichts hat sich geändert. es ist vielleicht schon weiter; prüfe die Liste.
+android.import.nothing.changed.may.have.moved = nichts geändert. der Import kann schon weiter sein. prüfe die Liste.
 
 android.import.nothing.yet = noch nichts.
 
@@ -284,7 +284,7 @@ android.import.review.in.journal.a11y = { $name } in deinem Journal prüfen
 
 android.import.row.sending.detail = wird an dein Journal gesendet…
 
-android.import.row.waiting.detail = wartet auf den Versand an dein Journal
+android.import.row.waiting.detail = wartet auf dein Journal
 
 android.import.s.already.gone.from.device = es ist schon von diesem Gerät weg.
 
@@ -299,7 +299,7 @@ android.import.saving.device.line.done.n1 = { $done ->
    *[other] speichern auf diesem Gerät: { $done } von { $total }
 }
 
-android.import.screenshotscometheirown = Bildschirmfotos kommen von selbst herein.
+android.import.screenshotscometheirown = Bildschirmfotos kommen von selbst.
 
 android.import.send.again.review = erneut zum Prüfen senden
 
@@ -350,7 +350,7 @@ android.import.waiting = wartet
 
 android.import.waiting.for.review = wartet auf deine Prüfung
 
-android.import.waiting.go.journal = wartet auf den Versand an dein Journal.
+android.import.waiting.go.journal = wartet auf dein Journal.
 
 android.intake.events = { $count ->
     [one] { $count } Termin
@@ -476,7 +476,7 @@ android.journalmark.continue.pairing.without.verifying.journal = Kopplung fortse
 
 android.journalmark.couldn.t.disconnect.phone.try = dieses Telefon konnte nicht getrennt werden. versuch es noch einmal.
 
-android.journalmark.couldn.t.verify = konnte nicht überprüfen
+android.journalmark.couldn.t.verify = Überprüfung nicht möglich
 
 android.journalmark.couldntsaveanswer = deine Antwort konnte nicht gespeichert werden. versuch es noch einmal.
 
@@ -498,9 +498,9 @@ android.journalmark.journal.s.mark.unavailable.right = die mark deines Journals,
 
 android.journalmark.journal.shows.same.mark.its = dein Journal zeigt dieselbe mark in seiner Netzwerk-App. sie sollte genau übereinstimmen.
 
-android.journalmark.noidentity = keine Identität vorgelegt
+android.journalmark.noidentity = keine Identität angegeben
 
-android.journalmark.notchanged = nicht geändert
+android.journalmark.notchanged = unverändert
 
 android.journalmark.notconfirmed = dein Journal, mark noch nicht bestätigt
 
@@ -542,7 +542,7 @@ android.migration.anything.waiting.send.stays.device = alles, was aufs Senden wa
 
 android.migration.anything.waiting.send.stays.device.n2 = was auf das Senden wartet, bleibt auf diesem Gerät. versuch es noch einmal, wenn dein Journal erreichbar ist.
 
-android.migration.can.keep.both.or.choose = du kannst beide behalten oder ein Gerät wählen, das von diesem ersetzt wird.
+android.migration.can.keep.both.or.choose = beide behalten oder das zu ersetzende Gerät wählen
 
 android.migration.can.t.reach.journal = dein Journal ist nicht erreichbar
 
@@ -556,7 +556,7 @@ android.migration.choose.device = Gerät wählen
 
 android.migration.couldn.t.load.devices.journal = die Geräte in deinem Journal konnten nicht geladen werden. versuch es noch einmal, wenn dein Journal erreichbar ist.
 
-android.migration.device.continues.its.name.history = dieses Gerät übernimmt Namen und Verlauf des gewählten Geräts. das gewählte Gerät verliert den Zugriff auf dein Journal.
+android.migration.device.continues.its.name.history = dieses Gerät übernimmt Namen und Verlauf. das gewählte Gerät verliert Zugriff auf dein Journal.
 
 android.migration.device.couldn.t.open.its = dieses Gerät konnte seine gespeicherte Verbindung zu deinem Journal nicht öffnen. alles, was aufs Senden wartet, ist noch hier. kopple erneut, um wieder zu verbinden.
 
@@ -572,7 +572,7 @@ android.migration.devices.unavailable = Geräte nicht verfügbar
 
 android.migration.getting.device.ready = dieses Gerät wird bereit gemacht
 
-android.migration.journal.couldn.t.apply.choice = dein Journal konnte die Auswahl nicht anwenden. deine Verbindung bleibt aktiv.
+android.migration.journal.couldn.t.apply.choice = dein Journal konnte das nicht übernehmen. die Verbindung bleibt.
 
 android.migration.journal.doesn.t.support.move = dein Journal unterstützt diesen Umzug noch nicht. alles, was aufs Senden wartet, bleibt auf diesem Gerät. aktualisiere dein Journal und versuch es dann noch einmal.
 
@@ -602,7 +602,7 @@ android.migration.try.again = erneut versuchen
 
 android.native.close.drawer = Navigationsmenü schließen
 
-android.native.close.sheet = Blatt schließen
+android.native.close.sheet = Ansicht am unteren Rand schließen
 
 android.native.default.popup.window.title = Pop-up-Fenster
 
@@ -622,13 +622,13 @@ android.native.state.on = An
 
 android.native.switch.role = Schalter
 
-android.obsidian.accessvaultlostchoose = der Zugriff auf diesen Tresor ist verloren gegangen. wähle ihn erneut.
+android.obsidian.accessvaultlostchoose = der Zugriff auf diesen Vault ist verloren gegangen. wähle ihn erneut.
 
 android.obsidian.androidmaydelaybackground = Android kann Prüfungen im Hintergrund verzögern. öffne die App nach Beenden erzwingen, damit wieder geprüft wird.
 
 android.obsidian.anotherdevice = ein anderes Gerät
 
-android.obsidian.anotherdevicehassynced = ein anderes Gerät hat einen Tresor mit diesem Namen abgeglichen.
+android.obsidian.anotherdevicehassynced = ein anderes Gerät hat einen Vault mit diesem Namen abgeglichen.
 
 android.obsidian.bringingnotes = { $done ->
     [one] hole { $done } von { $total } Notizen herein
@@ -648,9 +648,9 @@ android.obsidian.chooseanotherfolder = einen anderen Ordner wählen
 
 android.obsidian.choosefolder = Ordner wählen
 
-android.obsidian.choosevaultagain = den Tresor erneut wählen
+android.obsidian.choosevaultagain = den Vault erneut wählen
 
-android.obsidian.choosevaultdevicestorage = wähle einen Tresor im Gerätespeicher. nur in Obsidian gespeicherte Tresore sind hier nicht verfügbar.
+android.obsidian.choosevaultdevicestorage = wähle einen Vault im Gerätespeicher. nur in Obsidian gespeicherte Vaults sind hier nicht verfügbar.
 
 android.obsidian.continue = fortfahren
 
@@ -658,13 +658,13 @@ android.obsidian.earlierdate = ein früheres Datum
 
 android.obsidian.firstsync = erster Abgleich
 
-android.obsidian.folderisntobsidian = dieser Ordner ist kein Obsidian-Tresor. wähle den Ordner deines Tresors.
+android.obsidian.folderisntobsidian = dieser Ordner ist kein Obsidian-Vault. wähle den Ordner deines Vaults.
 
 android.obsidian.journalneedsupdatebefore = dein Journal braucht eine Aktualisierung, bevor diese Notizen hinein können. Änderungen warten auf diesem Telefon.
 
 android.obsidian.lastchecked = zuletzt geprüft
 
-android.obsidian.markdownnotesvaultchoose = Markdown-Notizen aus dem Tresor, den du wählst, gehen in dein Journal. der Tresor bleibt unverändert.
+android.obsidian.markdownnotesvaultchoose = Markdown-Notizen aus dem Vault, den du wählst, gehen in dein Journal. der Vault bleibt unverändert.
 
 android.obsidian.notavailable = nicht verfügbar
 
@@ -692,19 +692,19 @@ android.obsidian.turningoffremovesnothing = wenn du das ausschaltest, wird nicht
 
 android.obsidian.turnobsidian = Obsidian einschalten
 
-android.obsidian.turnoffbeforechoosing = schalte das aus, bevor du einen anderen Tresor wählst.
+android.obsidian.turnoffbeforechoosing = schalte das aus, bevor du einen anderen Vault wählst.
 
 android.obsidian.turnoffobsidian = Obsidian ausschalten
 
-android.obsidian.vault = Tresor
+android.obsidian.vault = Vault
 
-android.obsidian.vaultcouldntchecked = der Tresor konnte nicht geprüft werden. versuch es noch einmal.
+android.obsidian.vaultcouldntchecked = der Vault konnte nicht geprüft werden. versuch es noch einmal.
 
-android.obsidian.vaultsnamecan = der Name dieses Tresors kann nicht verwendet werden. wähle einen anderen Tresor.
+android.obsidian.vaultsnamecan = der Name dieses Vaults kann nicht verwendet werden. wähle einen anderen Vault.
 
 android.obsidian.waitingjournalupdate = wartet auf eine Aktualisierung des Journals
 
-android.obsidian.warningvault = Tresor "{ $warningvault }": letzter Abgleich am { $date } von { $warningdevice }. auch von diesem Telefon fortfahren?
+android.obsidian.warningvault = Vault "{ $warningvault }": letzter Abgleich am { $date } von { $warningdevice }. auch von diesem Telefon fortfahren?
 
 android.ownerfacts.line = —
 
@@ -758,7 +758,7 @@ android.pairing.that.pairing.link.isn.t = diesen Kopplungslink kann die solstone
 
 android.phone.about = über
 
-android.phone.already.home = bereits unter Start
+android.phone.already.home = schon auf Start
 
 android.phone.audio = Audio
 
@@ -787,13 +787,13 @@ android.phone.item = Element
 
 android.phone.keep.both = beide behalten
 
-android.phone.not.home = nicht unter Start
+android.phone.not.home = nicht auf Start
 
 android.phone.not.now = nicht jetzt
 
 android.phone.notifications = Benachrichtigungen
 
-android.phone.open.any.source.change.what = öffne eine Quelle, um zu ändern, was sie tut, und um ihre Kachel hinzuzufügen oder zu entfernen.
+android.phone.open.any.source.change.what = öffne eine Quelle, um ihr Verhalten zu ändern und ihre Kachel hinzuzufügen oder zu entfernen.
 
 android.phone.pdf = PDF
 
@@ -865,7 +865,7 @@ android.screenshots.backfillscreenshots = { $done ->
        *[other] { $done } von { $total } Bildschirmfotos in deinem Journal
     }
 
-android.screenshots.beforetoday = von vor heute
+android.screenshots.beforetoday = vor heute
 
 android.screenshots.bringin = { $count ->
     [one] { $count } Bildschirmfoto hereinholen
@@ -896,7 +896,7 @@ android.screenshots.last6months = die letzten 6 Monate
 
 android.screenshots.lastyear = das letzte Jahr
 
-android.screenshots.llseehowmany = du siehst, wie viele Bildschirmfotos es gibt, bevor welche hereinkommen.
+android.screenshots.llseehowmany = du siehst vor dem Übernehmen, wie viele Bildschirmfotos es gibt.
 
 android.screenshots.nothingbeforetoday = nichts von vor heute
 
@@ -916,7 +916,7 @@ android.screenshots.screenshotcouldntread = dieses Bildschirmfoto konnte nicht g
 
 android.screenshots.screenshots = Bildschirmfotos
 
-android.screenshots.screenshotsalreadyjournalaren = Bildschirmfotos, die schon in deinem Journal sind, werden nicht erneut hereingeholt.
+android.screenshots.screenshotsalreadyjournalaren = Bildschirmfotos im Journal werden nicht erneut übernommen.
 
 android.screenshots.screenshotstakewaitdevice = die Bildschirmfotos, die du machst, warten auf diesem Gerät, bis du ein Journal verbindest.
 
@@ -930,7 +930,7 @@ android.screenshots.solstoneappreadsonly = die solstone-App liest nur den Ordner
 
 android.screenshots.startfromtoday = ab heute starten
 
-android.screenshots.waitinggojournal = wartet auf den Versand an dein Journal
+android.screenshots.waitinggojournal = wartet auf dein Journal
 
 android.screenshots.waitingjournalupdatescreenshots = wartet auf eine Journal-Aktualisierung. deine Bildschirmfotos warten auf diesem Gerät.
 
@@ -940,7 +940,7 @@ android.screenshots.whilesolstoneapptakes = solange das an ist, nimmt die solsto
 
 android.setup.add.more = mehr hinzufügen
 
-android.setup.good.afternoon = guten Nachmittag
+android.setup.good.afternoon = guten Tag
 
 android.setup.good.evening = guten Abend
 
@@ -960,7 +960,7 @@ android.setup.scanpairingcode = seinen Kopplungscode scannen
 
 android.setup.send.yourself.link = dir den Link senden
 
-android.setup.setupjournal = ein Journal einrichten
+android.setup.setupjournal = Journal einrichten
 
 android.setup.solstone.app.takes.what.share = die solstone-App nimmt entgegen, was du mit ihr teilst, und all das geht in dein Journal.
 
@@ -1032,7 +1032,7 @@ android.shelf.journal.holds.what.share.with = dein Journal hält, was du mit der
 
 android.shelf.manufacturer.model = { $manufacturer } { $model }
 
-android.shelf.microphone.location.camera.android.settings = Mikrofon, Ort und Kamera, in den Android-Einstellungen
+android.shelf.microphone.location.camera.android.settings = Mikrofon, Standort und Kamera, in den Android-Einstellungen
 
 android.shelf.more.than.one.app.phone = mehr als eine App auf diesem Telefon kann Benachrichtigungen zustellen
 
@@ -1144,7 +1144,7 @@ android.source.getting.ready = wird vorbereitet…
 
 android.source.getting.ready.connecting.journal = wird vorbereitet. wird mit deinem Journal verbunden.
 
-android.source.give.tile.home = Kachel zu Start hinzufügen
+android.source.give.tile.home = Kachel auf Start hinzufügen
 
 android.source.grant.permissions = Berechtigungen gewähren
 
@@ -1290,7 +1290,7 @@ android.status.n0.syncing = { $count ->
    *[other] { $count } werden abgeglichen
 }
 
-android.status.nothing.waiting.goes.into.journal = nichts, was wartet, geht in dein Journal, bis du es tust.
+android.status.nothing.waiting.goes.into.journal = ohne Bestätigung geht nichts Wartendes ins Journal.
 
 android.status.nothing.waiting.sync = nichts wartet auf den Abgleich
 
@@ -1335,7 +1335,7 @@ android.unknownjournal.bodyaddress = unter { $address } hat etwas diesem Gerät 
 
 android.unknownjournal.bodyrelay = dieses Gerät hat über das Relay eine Antwort erhalten. sie kam nicht vom gekoppelten Journal. bei einer direkten Verbindung wäre das eindeutiger.
 
-android.unknownjournal.claimednotverified = behauptet, nicht überprüft
+android.unknownjournal.claimednotverified = angegeben, nicht überprüft
 
 android.unknownjournal.seenat = unbekanntes Journal unter { $it } erkannt
 
@@ -1386,7 +1386,7 @@ android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.d
 
 android.wear.just.now = gerade eben
 
-android.wear.location.is.off.sessions.still.work.without.it = Standort ist aus. Sitzungen funktionieren auch ohne Standort.
+android.wear.location.is.off.sessions.still.work.without.it = Ortung ist aus. Sitzungen funktionieren auch ohne sie.
 
 android.wear.microphone.access.needed = Mikrofonzugriff nötig
 
