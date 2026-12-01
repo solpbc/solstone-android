@@ -1521,3 +1521,309 @@ android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.n
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.import.cancel.row.name = annulla { $name }
+
+android.import.error.expired = questa importazione incompleta è scaduta dopo un'attesa troppo lunga. riprova per ricominciare.
+
+android.import.error.integrity = il file non è arrivato integro. prova a inviarlo di nuovo.
+
+android.import.error.journal.full = non c'è spazio per questo file da { $total } dove tieni il diario. libera spazio lì e riprova.
+
+android.import.error.unreadable = non è più possibile leggere questo file su questo dispositivo. rimuovilo e sceglilo di nuovo.
+
+android.import.notify.channel = invio delle importazioni in corso
+
+android.import.notify.checking = { $filename } · controllo del file
+
+android.import.notify.paused = in pausa a { $sent } su { $total } · in attesa del tuo diario
+
+android.import.notify.sending = { $filename } · { $sent } su { $total }
+
+android.import.notify.title = invio in corso al tuo diario
+
+android.import.row.checking = controllo del file completo
+
+android.import.row.paused = in pausa a { $sent } su { $total }. riprenderà da qui.
+
+android.import.row.progress = { $sent } su { $total } ({ $percent }%)
+
+android.import.row.resuming = ripresa da { $sent } su { $total }
+
+android.import.tile.checking = controllo del file
+
+android.import.tile.paused = in pausa
+
+android.import.tile.progress = { $sent } su { $total }
+
+android.import.tile.progress.queued = { $queued ->
+    [one] { $sent } su { $total } · { $queued } ancora in attesa
+    [many] { $sent } su { $total } · { $queued } ancora in attesa
+   *[other] { $sent } su { $total } · { $queued } ancora in attesa
+    }
+
+android.export.notify.channel = salvataggio di una copia del diario
+
+android.export.notify.title = salvataggio di una copia del diario
+
+android.export.notify.saving = { $filename } · { $saved } su { $total }
+
+android.export.notify.checking = { $filename } · controllo del file
+
+android.export.notify.paused = in pausa a { $saved } su { $total }
+
+android.export.notify.starting = preparazione al salvataggio…
+
+android.export.notify.pause = pausa
+
+android.export.notify.resume = riprendi
+
+android.source.garmin.hop = l'audio passa dal tuo orologio a Garmin Connect su questo telefono e poi al tuo diario.
+
+android.source.garmin.connectmissing = solstone si connette al tuo orologio Garmin tramite l'app Garmin Connect. installala e accedi per continuare la consegna.
+
+android.source.garmin.getconnect = scarica Garmin Connect
+
+android.source.garmin.connectold = aggiorna Garmin Connect per continuare la consegna.
+
+android.source.garmin.updateconnect = aggiorna Garmin Connect
+
+android.source.garmin.notpaired = accedi a Garmin Connect e abbina l'orologio lì per continuare la consegna.
+
+android.source.garmin.openconnect = apri Garmin Connect
+
+android.source.garmin.appmissing = solstone non è più sul tuo orologio. installalo dal Connect IQ Store per usarlo di nuovo.
+
+android.source.garmin.watchfull = lo spazio sull'orologio è esaurito. tienilo vicino a questo telefono per trasferire l'audio salvato.
+
+android.source.garmin.norecent = nessun contatto recente. tieni l'orologio vicino a questo telefono con Garmin Connect in esecuzione e apri solstone sull'orologio. il materiale in attesa resta sui tuoi dispositivi.
+
+android.source.garmin.heldminutes = { $count ->
+    [one] circa { $count } min all'ultimo contatto
+    [many] circa { $count } di min all'ultimo contatto
+   *[other] circa { $count } min all'ultimo contatto
+    }
+
+android.folders.source.label = cartelle
+
+android.folders.add = aggiungi una cartella
+
+android.folders.choose = scegli una cartella
+
+android.folders.choose.this = scegli la cartella
+
+android.folders.choose.another = scegli un'altra cartella
+
+android.folders.intro = mentre questa fonte è attiva, l'app di solstone prende le modifiche dalle cartelle che scegli e le aggiunge al tuo diario in segmenti di cinque minuti.
+
+android.folders.detail.intro = mentre è attiva, l'app di solstone prende le modifiche da { $folder } e le aggiunge al tuo diario in segmenti di cinque minuti.
+
+android.folders.tile.two = { $first }, { $second }
+
+android.folders.tile.many = { $count ->
+    [one] 1 cartella
+    [many] { $count } di cartelle
+   *[other] { $count } cartelle
+    }
+
+android.folders.tile.split = { $on } attive · { $paused } in pausa
+
+android.folders.tile.backfill = { $folder } · { $done } su { $total } nel tuo diario
+
+android.folders.page.backfill = { $done } elementi su { $total } nel tuo diario
+
+android.folders.tile.waiting = { $count } in attesa di sincronizzazione
+
+android.folders.unpaired = le modifiche restano in attesa su questo dispositivo finché non connetti un diario.
+
+android.folders.journal.update = in attesa di un aggiornamento del diario. le modifiche restano in attesa su questo dispositivo.
+
+android.folders.finish.setup = completa la configurazione di { $folder }.
+
+android.folders.paused.reason = hai messo in pausa la sincronizzazione di questa cartella. le modifiche aspettano su questo dispositivo finché riprendi.
+
+android.folders.off.reason = questa cartella è disattiva. quello che è già nel tuo diario resta.
+
+android.folders.fact.stays = quello che è già nel tuo diario resta se elimini un file dalla cartella, metti in pausa o disattivi questa fonte.
+
+android.folders.fact.other.on = per i file dei tipi che non scegli, anche quelli non riconosciuti, nel tuo diario arrivano solo il nome e i dettagli. lo stesso vale per i file dei tipi scelti troppo grandi o illeggibili.
+
+android.folders.fact.other.off = nel tuo diario arrivano solo i tipi che scegli. se un file è troppo grande o illeggibile, arrivano solo il nome e i dettagli.
+
+android.folders.items.count = { $count ->
+    [one] 1 elemento
+    [many] { $count } di elementi
+   *[other] { $count } elementi
+    }
+
+android.folders.tile.attention.many = { $count } cartelle richiedono attenzione
+
+android.folders.already.added = { $folder } è già tra le cartelle aggiunte.
+
+android.folders.open.folder = apri { $folder }
+
+android.folders.remove = rimuovi cartella
+
+android.folders.remove.title = vuoi rimuovere { $folder } dall'app di solstone?
+
+android.folders.remove.body = da questa cartella non arriverà più niente nel tuo diario. quello che c'è già nel tuo diario resta e in { $folder } non cambia niente.
+
+android.folders.overlap.heading = questa cartella si sovrappone a { $other }.
+
+android.folders.overlap.body = i file presenti in entrambe le cartelle potrebbero arrivare due volte nel tuo diario. scegli un'altra cartella o usa comunque questa.
+
+android.folders.overlap.override = usa comunque questa cartella
+
+android.folders.overlap.fact = si sovrappone a { $other }.
+
+android.folders.overlap.obsidian = il tuo vault di Obsidian ({ $name })
+
+android.folders.overlap.screenshots = la tua cartella degli screenshot ({ $name })
+
+android.folders.overlap.folder = la tua cartella { $name }
+
+android.folders.kinds.heading = cosa arriva
+
+android.folders.kind.notes = note
+
+android.folders.kind.notes.desc = note markdown e di testo. le modifiche arrivano mentre le fai.
+
+android.folders.kind.documents = documenti
+
+android.folders.kind.documents.desc = PDF e documenti più lunghi. le revisioni arrivano dopo un'ora senza salvataggi.
+
+android.folders.kind.transcripts = trascrizioni
+
+android.folders.kind.transcripts.desc = sottotitoli e trascrizioni salvate.
+
+android.folders.kind.screenshots = screenshot
+
+android.folders.kind.screenshots.desc = screenshot salvati in questa cartella.
+
+android.folders.kind.photos = foto
+
+android.folders.kind.photos.desc = foto e altre immagini.
+
+android.folders.kind.other = altri file (solo nomi e dettagli)
+
+android.folders.kind.other.desc = programmi di installazione, audio, video e altri file. arrivano solo nomi, dimensioni e dettagli, mai il contenuto dei file.
+
+android.folders.kinds.validation = scegli almeno un tipo da importare.
+
+android.folders.kinds.edit.note = le modifiche ai tipi valgono da ora in poi. quello che è già nel tuo diario resta.
+
+android.folders.facet.heading = faccetta (facoltativa)
+
+android.folders.facet.none = nessuna
+
+android.folders.facet.none.help = scegli una faccetta da associare a ogni segmento di questa cartella.
+
+android.folders.facet.setup.help = ogni segmento di questa cartella va in { $facet }.
+
+android.folders.facet.active.help = i nuovi segmenti di questa cartella vanno in { $facet }.
+
+android.folders.facet.unpaired = connetti un diario per scegliere una faccetta.
+
+android.folders.facet.journal.update = aggiorna il tuo diario per scegliere una faccetta.
+
+android.folders.facet.offline = faccette non disponibili mentre il tuo diario è non in linea.
+
+android.folders.preview.heading = anteprima
+
+android.folders.preview.checking = controllo della cartella…
+
+android.folders.preview.header.range = { $items } · da { $start } a { $end }
+
+android.folders.preview.both = { $content } · { $meta }
+
+android.folders.preview.content.only = { $count ->
+    [one] 1 file con contenuto ({ $size })
+    [many] { $count } di file con contenuto ({ $size })
+   *[other] { $count } file con contenuto ({ $size })
+    }
+
+android.folders.preview.meta.only = { $count ->
+    [one] 1 altro file (solo dettagli)
+    [many] { $count } di altri file (solo dettagli)
+   *[other] { $count } altri file (solo dettagli)
+    }
+
+android.folders.preview.work.label = stima del lavoro nel tuo diario
+
+android.folders.preview.segments = { $count ->
+    [one] ~1 segmento
+    [many] ~{ $count } di segmenti
+   *[other] ~{ $count } segmenti
+    }
+
+android.folders.preview.days = { $count ->
+    [one] 1 giorno
+    [many] { $count } di giorni
+   *[other] { $count } giorni
+    }
+
+android.folders.preview.thoughts = { $count ->
+    [one] ~1 ragionamento
+    [many] ~{ $count } di ragionamenti
+   *[other] ~{ $count } ragionamenti
+    }
+
+android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
+
+android.folders.preview.gloss = i file modificati entro 5 minuti condividono un segmento. i file di cui arrivano solo i dettagli non richiedono ragionamenti.
+
+android.folders.preview.unpaired = connetti un diario per vedere una stima. puoi comunque confermare e i file resteranno in attesa su questo dispositivo.
+
+android.folders.preview.offline = la stima non è disponibile mentre il tuo diario è non in linea. puoi comunque confermare e i file resteranno in attesa su questo dispositivo.
+
+android.folders.preview.scope = include le sottocartelle. i download in corso aspettano di finire e i file nascosti vengono ignorati.
+
+android.folders.preview.before.confirm = da questa cartella non arriva niente finché non confermi.
+
+android.folders.preview.already.note = gli elementi già nel tuo diario non vengono importati di nuovo.
+
+android.folders.confirm.bring.in = { $count ->
+    [one] importa 1 elemento
+    [many] importa { $count } di elementi
+   *[other] importa { $count } elementi
+    }
+
+android.folders.confirm.start.today = inizia da oggi
+
+android.folders.preview.failed = impossibile leggere questa cartella per contare gli elementi.
+
+android.folders.bring.older = importa i file meno recenti
+
+android.folders.backfill.note = i giorni meno recenti vengono elaborati dopo quelli recenti. segui l'avanzamento nello stato del tuo diario.
+
+android.folders.error.cant.read.files = { $count ->
+    [one] impossibile leggere 1 file.
+    [many] impossibile leggere { $count } di file.
+   *[other] impossibile leggere { $count } file.
+    }
+
+android.folders.error.fallback.details = { $count ->
+    [one] impossibile aggiungere il contenuto di 1 file. sono arrivati solo i suoi dettagli.
+    [many] impossibile aggiungere il contenuto di { $count } di file. sono arrivati solo i loro dettagli.
+   *[other] impossibile aggiungere il contenuto di { $count } file. sono arrivati solo i loro dettagli.
+    }
+
+android.folders.error.cant.open = l'app di solstone non può aprire questa cartella. scegline un'altra.
+
+android.folders.error.storage.refused = l'app di archiviazione non consente all'app di solstone di aprire questa cartella. scegli una cartella su questo dispositivo.
+
+android.folders.android.download.helper = android non permette di scegliere la cartella principale Download. scegli una sottocartella.
+
+android.folders.android.bg.proven = l'app di solstone cerca modifiche quando la apri e ogni tanto in secondo piano, quindi può volerci un po' prima che arrivino nel tuo diario. dopo un arresto forzato, riapri l'app per riprendere i controlli.
+
+android.folders.android.bg.default = l'app di solstone cerca modifiche quando la apri, quindi può volerci un po' prima che arrivino nel tuo diario.
+
+android.folders.android.cant.read.tile = impossibile leggere { $folder }.
+
+android.folders.android.cant.read.page = l'app di solstone non riesce più a leggere { $folder }. potrebbe essere stata spostata. sceglila di nuovo per continuare a ricevere le modifiche.
+
+android.folders.check.now = controlla ora
+
+android.folders.turn.off = disattiva
+
+android.folders.turn.on = attiva
