@@ -141,6 +141,246 @@ android.calendar.what.s.already.journal.stays = was schon in deinem Journal ist,
 
 android.calendar.while.calendar.solstone.app.checks = solange der Kalender an ist, prüft die solstone-App ihn im Hintergrund. Android kann diese Prüfungen verzögern.
 
+android.export.notify.channel = Kopie des Journals wird gespeichert
+
+android.export.notify.checking = { $filename } · Datei wird geprüft
+
+android.export.notify.pause = pausieren
+
+android.export.notify.paused = bei { $saved } von { $total } pausiert
+
+android.export.notify.resume = fortsetzen
+
+android.export.notify.saving = { $filename } · { $saved } von { $total }
+
+android.export.notify.starting = Speichern wird vorbereitet …
+
+android.export.notify.title = Kopie des Journals wird gespeichert
+
+android.folders.add = Ordner hinzufügen
+
+android.folders.already.added = { $folder } wurde bereits hinzugefügt.
+
+android.folders.android.bg.default = die solstone-App sucht beim Öffnen nach Änderungen. Deshalb kann es dauern, bis Änderungen in deinem Journal ankommen.
+
+android.folders.android.bg.proven = die solstone-App sucht beim Öffnen und gelegentlich im Hintergrund nach Änderungen. Deshalb kann es dauern, bis Änderungen in deinem Journal ankommen. Wenn du das Beenden der App erzwungen hast, öffne sie erneut, damit sie wieder prüft.
+
+android.folders.android.cant.read.page = die solstone-App kann { $folder } nicht mehr lesen. Der Ordner wurde möglicherweise verschoben. Wähle ihn erneut aus, damit Änderungen weiter übernommen werden.
+
+android.folders.android.cant.read.tile = { $folder } kann nicht gelesen werden.
+
+android.folders.android.download.helper = Android lässt dich den Hauptordner Downloads nicht auswählen. Wähle stattdessen einen Unterordner.
+
+android.folders.backfill.note = ältere Tage werden nach den neueren verarbeitet. Den Fortschritt siehst du unter Status in deinem Journal.
+
+android.folders.bring.older = ältere Dateien übernehmen
+
+android.folders.check.now = jetzt prüfen
+
+android.folders.choose = Ordner wählen
+
+android.folders.choose.another = anderen Ordner wählen
+
+android.folders.choose.this = Ordner wählen
+
+android.folders.confirm.bring.in =
+    { $count ->
+        [one] 1 Element übernehmen
+       *[other] { $count } Elemente übernehmen
+    }
+
+android.folders.confirm.start.today = ab heute beginnen
+
+android.folders.detail.intro = wenn die Quelle eingeschaltet ist, nimmt die solstone-App Änderungen aus { $folder } entgegen und fügt sie deinem Journal in Fünf-Minuten-Segmenten hinzu.
+
+android.folders.error.cant.open = die solstone-App kann diesen Ordner nicht öffnen. Wähle einen anderen Ordner.
+
+android.folders.error.cant.read.files =
+    { $count ->
+        [one] 1 Datei konnte nicht gelesen werden.
+       *[other] { $count } Dateien konnten nicht gelesen werden.
+    }
+
+android.folders.error.fallback.details =
+    { $count ->
+        [one] der Inhalt von 1 Datei konnte nicht hinzugefügt werden. Deshalb wurden nur ihre Details übernommen.
+       *[other] die Inhalte von { $count } Dateien konnten nicht hinzugefügt werden. Deshalb wurden nur ihre Details übernommen.
+    }
+
+android.folders.error.storage.refused = diese Speicher-App erlaubt der solstone-App nicht, den Ordner zu öffnen. Wähle einen Ordner auf diesem Gerät.
+
+android.folders.facet.active.help = neue Segmente aus diesem Ordner werden { $facet } zugeordnet.
+
+android.folders.facet.heading = Facette (optional)
+
+android.folders.facet.journal.update = aktualisiere dein Journal, um eine Facette zu wählen.
+
+android.folders.facet.none = keine
+
+android.folders.facet.none.help = wähle eine Facette für alle Segmente aus diesem Ordner.
+
+android.folders.facet.offline = Facetten sind nicht verfügbar, solange dein Journal offline ist.
+
+android.folders.facet.setup.help = jedes Segment aus diesem Ordner wird { $facet } zugeordnet.
+
+android.folders.facet.unpaired = verbinde ein Journal, um eine Facette zu wählen.
+
+android.folders.fact.other.off = nur Dateien der gewählten Typen gelangen in dein Journal. Ist eine davon zu groß oder kann sie nicht gelesen werden, gelangen nur ihr Name und ihre Details hinein.
+
+android.folders.fact.other.on = bei Dateien anderer oder unbekannter Typen gelangen nur Namen und Details in dein Journal. Das gilt auch für Dateien der gewählten Typen, die zu groß sind oder nicht gelesen werden können.
+
+android.folders.fact.stays = was schon in deinem Journal ist, bleibt dort, wenn du eine Datei aus dem Ordner löschst, pausierst oder die Quelle ausschaltest.
+
+android.folders.finish.setup = schließe die Einrichtung von { $folder } ab.
+
+android.folders.intro = wenn die Quelle eingeschaltet ist, nimmt die solstone-App Änderungen aus den gewählten Ordnern entgegen und fügt sie deinem Journal in Fünf-Minuten-Segmenten hinzu.
+
+android.folders.items.count =
+    { $count ->
+        [one] 1 Element
+       *[other] { $count } Elemente
+    }
+
+android.folders.journal.update = wartet auf eine Aktualisierung des Journals. Änderungen warten auf diesem Gerät.
+
+android.folders.kind.documents = Dokumente
+
+android.folders.kind.documents.desc = PDFs und längere Dokumente. Änderungen werden übernommen, wenn eine Stunde lang nicht gespeichert wurde.
+
+android.folders.kind.notes = Notizen
+
+android.folders.kind.notes.desc = Markdown- und Textnotizen. Änderungen werden übernommen, während du sie bearbeitest.
+
+android.folders.kind.other = andere Dateien (nur Namen und Details)
+
+android.folders.kind.other.desc = Installationsprogramme, Audio- und Videodateien und andere Dateien. Übernommen werden nur Namen, Größen und Dateidetails. Die Dateiinhalte bleiben außen vor.
+
+android.folders.kind.photos = Fotos
+
+android.folders.kind.photos.desc = Fotos und andere Bilder.
+
+android.folders.kind.screenshots = Bildschirmfotos
+
+android.folders.kind.screenshots.desc = Bildschirmfotos in diesem Ordner.
+
+android.folders.kind.transcripts = Transkripte
+
+android.folders.kind.transcripts.desc = Untertitel und gespeicherte Transkripte.
+
+android.folders.kinds.edit.note = Änderungen an dieser Auswahl gelten ab jetzt. Was schon in deinem Journal ist, bleibt dort.
+
+android.folders.kinds.heading = was übernommen wird
+
+android.folders.kinds.validation = wähle mindestens einen Typ zur Übernahme aus.
+
+android.folders.off.reason = dieser Ordner ist ausgeschaltet. Was schon in deinem Journal ist, bleibt dort.
+
+android.folders.open.folder = { $folder } öffnen
+
+android.folders.overlap.body = Dateien, die sich an beiden Orten befinden, können doppelt in dein Journal gelangen. Du kannst einen anderen Ordner wählen oder diesen trotzdem verwenden.
+
+android.folders.overlap.fact = überschneidet sich mit { $other }.
+
+android.folders.overlap.folder = deinem Ordner { $name }
+
+android.folders.overlap.heading = dieser Ordner überschneidet sich mit { $other }.
+
+android.folders.overlap.obsidian = deinem Obsidian-Vault ({ $name })
+
+android.folders.overlap.override = diesen Ordner trotzdem verwenden
+
+android.folders.overlap.screenshots = deinem Ordner für Bildschirmfotos ({ $name })
+
+android.folders.page.backfill = { $done } von { $total } Elementen in deinem Journal
+
+android.folders.paused.reason = du hast den Abgleich für diesen Ordner pausiert. Änderungen warten auf diesem Gerät, bis du den Abgleich fortsetzt.
+
+android.folders.preview.already.note = Elemente, die schon in deinem Journal sind, werden nicht erneut übernommen.
+
+android.folders.preview.before.confirm = aus diesem Ordner wird erst etwas übernommen, wenn du bestätigst.
+
+android.folders.preview.both = { $content } · { $meta }
+
+android.folders.preview.checking = dieser Ordner wird geprüft …
+
+android.folders.preview.content.only =
+    { $count ->
+        [one] 1 Datei mit Inhalt ({ $size })
+       *[other] { $count } Dateien mit Inhalt ({ $size })
+    }
+
+android.folders.preview.days =
+    { $count ->
+        [one] 1 Tag
+       *[other] { $count } Tage
+    }
+
+android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
+
+android.folders.preview.failed = dieser Ordner konnte nicht gelesen werden, um seinen Inhalt zu zählen.
+
+android.folders.preview.gloss = Dateien, die innerhalb von 5 Minuten bearbeitet wurden, teilen sich ein Segment. Dateien, von denen nur Details übernommen werden, brauchen keine Gedanken.
+
+android.folders.preview.header.range = { $items } · { $start } bis { $end }
+
+android.folders.preview.heading = Vorschau
+
+android.folders.preview.meta.only =
+    { $count ->
+        [one] 1 andere Datei (nur Details)
+       *[other] { $count } andere Dateien (nur Details)
+    }
+
+android.folders.preview.offline = Schätzung nicht verfügbar, solange dein Journal offline ist. Du kannst trotzdem bestätigen. Die Dateien warten dann auf diesem Gerät.
+
+android.folders.preview.scope = Unterordner sind inbegriffen. Downloads werden erst nach Abschluss berücksichtigt. Versteckte Dateien werden übersprungen.
+
+android.folders.preview.segments =
+    { $count ->
+        [one] ~1 Segment
+       *[other] ~{ $count } Segmente
+    }
+
+android.folders.preview.thoughts =
+    { $count ->
+        [one] ~1 Gedanke
+       *[other] ~{ $count } Gedanken
+    }
+
+android.folders.preview.unpaired = verbinde ein Journal, um eine Schätzung zu sehen. Du kannst trotzdem bestätigen. Die Dateien warten dann auf diesem Gerät.
+
+android.folders.preview.work.label = geschätzter Aufwand in deinem Journal
+
+android.folders.remove = Ordner entfernen
+
+android.folders.remove.body = aus diesem Ordner gelangt nichts mehr in dein Journal. Was schon in deinem Journal ist, bleibt dort, und in { $folder } ändert sich nichts.
+
+android.folders.remove.title = { $folder } aus der solstone-App entfernen?
+
+android.folders.source.label = Ordner
+
+android.folders.tile.attention.many = { $count } Ordner brauchen Aufmerksamkeit
+
+android.folders.tile.backfill = { $folder } · { $done } von { $total } in deinem Journal
+
+android.folders.tile.many =
+    { $count ->
+        [one] 1 Ordner
+       *[other] { $count } Ordner
+    }
+
+android.folders.tile.split = { $on } an · { $paused } pausiert
+
+android.folders.tile.two = { $first }, { $second }
+
+android.folders.tile.waiting = { $count } auf den Abgleich wartend
+
+android.folders.turn.off = ausschalten
+
+android.folders.turn.on = einschalten
+
+android.folders.unpaired = Änderungen warten auf diesem Gerät, bis du ein Journal verbindest.
+
 android.gap.camera = Kamera
 
 android.gap.complete.conversion.count = { $count ->
@@ -198,6 +438,8 @@ android.import.add.journal.n2 = zu deinem Journal hinzufügen
 
 android.import.adds.pdfs.audio.images.text = fügt jede Datei hinzu, die du hier wählst oder aus anderen Apps teilst. dein Journal erkennt, was sie ist.
 
+android.import.cancel.row.name = { $name } abbrechen
+
 android.import.checking.journal = dein Journal wird geprüft.
 
 android.import.copy.already.gone.so.only = die Kopie ist schon weg, also wird sie nur von hier entfernt.
@@ -215,6 +457,14 @@ android.import.device.can.t.convert.photo = dieses Gerät kann dieses Foto nicht
 android.import.device.not.paired.with.journal = Gerät nicht mit deinem Journal gekoppelt. Importe warten hier auf ein Journal.
 
 android.import.done = fertig
+
+android.import.error.expired = dieser unvollständige Import ist nach zu langer Wartezeit abgelaufen. Versuchs erneut, um von vorn zu beginnen.
+
+android.import.error.integrity = die Datei ist nicht unversehrt angekommen. Versuche, sie erneut zu senden.
+
+android.import.error.journal.full = am Speicherort deines Journals reicht der Platz für diese Datei mit { $total } nicht aus. Gib dort Speicherplatz frei und versuch es erneut.
+
+android.import.error.unreadable = diese Datei konnte auf diesem Gerät nicht mehr gelesen werden. Entferne sie und wähle die Datei erneut aus.
 
 android.import.files = Dateien
 
@@ -245,6 +495,16 @@ android.import.nothing.changed.may.have.moved = nichts geändert. der Import kan
 android.import.nothing.yet = noch nichts.
 
 android.import.nothingwassaved = nichts wurde auf diesem Gerät gespeichert.
+
+android.import.notify.channel = Importe werden gesendet
+
+android.import.notify.checking = { $filename } · Datei wird geprüft
+
+android.import.notify.paused = bei { $sent } von { $total } pausiert · wartet auf dein Journal
+
+android.import.notify.sending = { $filename } · { $sent } von { $total }
+
+android.import.notify.title = wird an dein Journal gesendet
 
 android.import.ok = ok
 
@@ -281,6 +541,14 @@ android.import.review.expired.label = abgelaufen
 android.import.review.in.journal = in deinem Journal prüfen
 
 android.import.review.in.journal.a11y = { $name } in deinem Journal prüfen
+
+android.import.row.checking = die vollständige Datei wird geprüft
+
+android.import.row.paused = bei { $sent } von { $total } pausiert. Hier geht es weiter.
+
+android.import.row.progress = { $sent } von { $total } ({ $percent } %)
+
+android.import.row.resuming = weiter ab { $sent } von { $total }
 
 android.import.row.sending.detail = wird an dein Journal gesendet…
 
@@ -324,6 +592,18 @@ android.import.tile.attention.count = { $count ->
     [one] { $count } Element
    *[other] { $count } Elemente
 }
+
+android.import.tile.checking = Datei wird geprüft
+
+android.import.tile.paused = pausiert
+
+android.import.tile.progress = { $sent } von { $total }
+
+android.import.tile.progress.queued =
+    { $queued ->
+        [one] { $sent } von { $total } · { $queued } weiterer Import wartet
+       *[other] { $sent } von { $total } · { $queued } weitere Importe warten
+    }
 
 android.import.tile.ready.count = { $count ->
     [one] { $count } in deinem Journal bereit
@@ -1139,6 +1419,32 @@ android.source.device.not.processed.until.connect = auf diesem Gerät und nicht 
 android.source.device.restarted.intake.didn.t = dieses Gerät wurde neu gestartet, und die Annahme lief nicht von selbst weiter
 
 android.source.firstreceived = zuerst empfangen
+
+android.source.garmin.appmissing = solstone ist nicht mehr auf deiner Uhr. Installiere es aus dem Connect IQ Store, um es wieder zu nutzen.
+
+android.source.garmin.connectmissing = solstone erreicht deine Garmin-Uhr über Garmin Connect. Installiere die App und melde dich an, damit die Übertragung weitergehen kann.
+
+android.source.garmin.connectold = aktualisiere Garmin Connect, damit die Übertragung weitergehen kann.
+
+android.source.garmin.getconnect = Garmin Connect laden
+
+android.source.garmin.heldminutes =
+    { $count ->
+        [one] etwa { $count } min bei der letzten Meldung
+       *[other] etwa { $count } min bei der letzten Meldung
+    }
+
+android.source.garmin.hop = Audio gelangt von deiner Uhr über Garmin Connect auf diesem Telefon in dein Journal.
+
+android.source.garmin.norecent = deine Uhr hat sich länger nicht gemeldet. Halte sie in der Nähe dieses Telefons, lass Garmin Connect laufen und öffne solstone auf deiner Uhr. Zurückgehaltenes Material bleibt auf deinen Geräten.
+
+android.source.garmin.notpaired = melde dich bei Garmin Connect an und kopple dort deine Uhr, damit die Übertragung weitergehen kann.
+
+android.source.garmin.openconnect = Garmin Connect öffnen
+
+android.source.garmin.updateconnect = Garmin Connect aktualisieren
+
+android.source.garmin.watchfull = der Speicher deiner Uhr ist voll. Halte sie in der Nähe dieses Telefons, damit gespeichertes Audio übertragen werden kann.
 
 android.source.getting.ready = wird vorbereitet…
 
