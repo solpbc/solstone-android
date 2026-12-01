@@ -1071,7 +1071,7 @@ android.shelf.not.answered = senza risposta
 
 android.shelf.not.reaching.phone = non arrivano su questo telefono
 
-android.shelf.nothing.more.from.device.goes = nient'altro da questo dispositivo va nel tuo diario. ciò che è già arrivato resta lì, e ciò che è ancora in attesa va nel diario che accoppi dopo.
+android.shelf.nothing.more.from.device.goes = nient'altro da questo dispositivo va nel tuo diario. ciò che è già arrivato resta lì, e ciò che è ancora in attesa va al prossimo diario che abbini.
 
 android.shelf.nothing.yet.fills.as.app = ancora niente. questo si riempie mentre l'app è in esecuzione.
 
@@ -1287,7 +1287,7 @@ android.source.while.solstone.app.takes.video = mentre è attivo, l'app di solst
 
 android.status.all.caught.up = tutto in pari
 
-android.status.anythingwaitingstayshere = ciò che è in attesa resta qui finché non accoppi di nuovo.
+android.status.anythingwaitingstayshere = ciò che è in attesa resta qui finché non ripeti l'abbinamento.
 
 android.status.calendar.notes.stay.phone.until = le note del calendario restano sul telefono finché il tuo diario può prenderle.
 
