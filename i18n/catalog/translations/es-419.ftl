@@ -6,7 +6,7 @@ android.about.appline.journalline =
     { $appline }
     { $journalline }
 
-android.about.comfortaa.typeface.solstone.set.by = Comfortaa es la tipografía de solstone, de Johan Aakerlund.
+android.about.comfortaa.typeface.solstone.set.by = Comfortaa es la tipografía de solstone. La diseñó Johan Aakerlund.
 
 android.about.copied = copiado
 
@@ -43,7 +43,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = journal
+android.about.journal.name = diario
 
 android.about.journal.unknown = diario desconocido
 
@@ -87,7 +87,7 @@ android.agesignal.playverification = Google Play necesita confirmar tu edad ante
 
 android.agesignal.under13 = solstone es para personas de 13 años o más.
 
-android.calendar.add.these.journal = agregar estos a tu diario
+android.calendar.add.these.journal = agregar a tu diario
 
 android.calendar.all.only.history.phone.s = todo es solo el historial que guardó el calendario de este teléfono, no todo lo de la cuenta.
 
@@ -95,7 +95,7 @@ android.calendar.all.phone = todo en este teléfono
 
 android.calendar.allow.calendar = permitir calendario
 
-android.calendar.allow.calendar.access.preview.events = permite el acceso al calendario para previsualizar tus eventos. no se agrega nada hasta que confirmes.
+android.calendar.allow.calendar.access.preview.events = permite el acceso al calendario para ver tus eventos. nada se agrega sin confirmar.
 
 android.calendar.bringing.state.importcompleted.state.importtotal = 
     { $done ->
@@ -140,7 +140,7 @@ android.calendar.pause.calendar = pausar calendario
 
 android.calendar.phone.has.no.calendars.solstone = este teléfono no tiene calendarios que la app de solstone pueda leer.
 
-android.calendar.preview.couldn.t.finish.check = la vista previa no pudo terminar. revisa el acceso al calendario y el espacio disponible, y vuelve a intentarlo.
+android.calendar.preview.couldn.t.finish.check = vista previa incompleta. revisa el acceso al calendario y el espacio, e inténtalo de nuevo.
 
 android.calendar.resume.calendar = reanudar calendario
 
@@ -223,7 +223,7 @@ android.import.device = en este dispositivo
 
 android.import.device.can.t.convert.photo = este dispositivo no puede convertir esta foto
 
-android.import.device.not.paired.with.journal = este dispositivo no está vinculado con tu diario. las importaciones esperan aquí hasta que conectes un diario.
+android.import.device.not.paired.with.journal = sin vincular a tu diario. las importaciones esperan aquí hasta que conectes un diario.
 
 android.import.done = listo
 
@@ -287,7 +287,7 @@ android.import.review.detail.hour = se guardó en tu diario. revisa en menos de 
 
 android.import.review.expired.detail = la copia en espera en tu diario venció. este dispositivo todavía guarda el archivo.
 
-android.import.review.expired.label = venció
+android.import.review.expired.label = vencida
 
 android.import.review.in.journal = revisar en tu diario
 
@@ -295,13 +295,13 @@ android.import.review.in.journal.a11y = revisar { $name } en tu diario
 
 android.import.row.sending.detail = enviando a tu diario…
 
-android.import.row.waiting.detail = en espera de ir a tu diario
+android.import.row.waiting.detail = en espera de envío a tu diario
 
 android.import.s.already.gone.from.device = ya no está en este dispositivo.
 
 android.import.s.already.journal = ya está en tu diario.
 
-android.import.s.larger.than.journal.takes = es más grande de lo que tu diario recibe
+android.import.s.larger.than.journal.takes = supera el tamaño que admite tu diario
 
 android.import.s.sending.now.so.nothing = se está enviando ahora, así que no cambió nada.
 
@@ -373,7 +373,7 @@ android.import.waiting = en espera
 
 android.import.waiting.for.review = en espera de tu revisión
 
-android.import.waiting.go.journal = en espera de ir a tu diario.
+android.import.waiting.go.journal = en espera de envío a tu diario.
 
 android.intake.events = 
     { $count ->
@@ -511,7 +511,7 @@ android.journalmark.cancel.pairing = cancelar la vinculación
 
 android.journalmark.cancel.pairing.discard.attempt = cancelar la vinculación y descartar este intento
 
-android.journalmark.check.journal.s.mark.didn = la revisión de la marca de tu diario no terminó. eso no significa que las marcas discrepen.
+android.journalmark.check.journal.s.mark.didn = no se completó la revisión de la marca de tu diario. eso no indica que las marcas sean distintas.
 
 android.journalmark.connecting = conectando…
 
@@ -529,7 +529,7 @@ android.journalmark.disconnecting.phone = desconectando este teléfono…
 
 android.journalmark.does.match.journal = ¿esto coincide con tu diario?
 
-android.journalmark.fallbackjournal = journal
+android.journalmark.fallbackjournal = diario
 
 android.journalmark.fallbackmark = marca
 
@@ -541,7 +541,7 @@ android.journalmark.journal.not.set.up.yet = tu diario, todavía sin configurar
 
 android.journalmark.journal.s.mark.unavailable.right = la marca de tu diario, no disponible ahora
 
-android.journalmark.journal.shows.same.mark.its = tu diario muestra esta misma marca en su app de red. debe coincidir, exactamente.
+android.journalmark.journal.shows.same.mark.its = tu diario muestra la misma marca en su app de red. debería coincidir exactamente.
 
 android.journalmark.noidentity = ninguna identidad presentada
 
@@ -601,7 +601,7 @@ android.migration.choose.device = elegir un dispositivo
 
 android.migration.couldn.t.load.devices.journal = no se pudieron cargar los dispositivos en tu diario. vuelve a intentarlo cuando se pueda conectar con tu diario.
 
-android.migration.device.continues.its.name.history = este dispositivo continúa con su nombre y su historial. el dispositivo seleccionado perderá el acceso a tu diario.
+android.migration.device.continues.its.name.history = este dispositivo conserva el nombre y el historial del que eliges, que perderá acceso a tu diario.
 
 android.migration.device.couldn.t.open.its = este dispositivo no pudo abrir su conexión guardada con tu diario. lo que está en espera de enviarse sigue aquí. vincula de nuevo para reconectar.
 
@@ -709,7 +709,7 @@ android.obsidian.firstsync = primera sincronización
 
 android.obsidian.folderisntobsidian = esta carpeta no es una bóveda de Obsidian. elige la carpeta de tu bóveda.
 
-android.obsidian.journalneedsupdatebefore = tu diario necesita una actualización antes de que estas notas puedan entrar. los cambios esperan en este teléfono.
+android.obsidian.journalneedsupdatebefore = actualiza tu diario para recibir estas notas. los cambios quedan en este teléfono.
 
 android.obsidian.lastchecked = última revisión
 
@@ -761,7 +761,7 @@ android.obsidian.warningvault = una bóveda llamada "{ $warningvault }" se sincr
 
 android.ownerfacts.line = —
 
-android.pairing.already.pairing.give.moment = ya se está vinculando. dale un momento.
+android.pairing.already.pairing.give.moment = la vinculación ya está en curso. espera un momento.
 
 android.pairing.app.busy.give.moment = la app está ocupada. dale un momento.
 
@@ -807,7 +807,7 @@ android.pairing.solstone.app.using.camera.right = la app de solstone está usand
 
 android.pairing.something.answered.at.value.but = algo respondió en { $endpointport }, pero no pudo demostrar que sea tu diario. asegúrate de conectarte a la red de tu diario, de forma directa o por tu vpn, y luego vuelve a intentarlo.
 
-android.pairing.that.pairing.link.isn.t = ese enlace de vinculación no es uno que la app de solstone pueda leer. muestra un código de vinculación nuevo en tu diario y vuelve a intentarlo.
+android.pairing.that.pairing.link.isn.t = la app de solstone no puede leer ese enlace de vinculación. muestra un código nuevo en tu diario y vuelve a intentarlo.
 
 android.phone.about = acerca de
 
@@ -879,7 +879,7 @@ android.phone.text = texto
 
 android.phone.try.now = intentar ahora
 
-android.phone.up = subir
+android.phone.up = volver atrás
 
 android.phone.watch.start = empezar en tu reloj
 
@@ -942,7 +942,7 @@ android.screenshots.choosefolder = elegir la carpeta { $foldername }
 
 android.screenshots.choosefolder2 = elegir la carpeta
 
-android.screenshots.choosehowfarback = elige qué tan atrás empezar y luego tráelas.
+android.screenshots.choosehowfarback = elige desde cuándo quieres recibir las capturas de pantalla y agrégalas.
 
 android.screenshots.couldntcountscreenshots = no se pudieron contar tus capturas de pantalla.
 
@@ -992,7 +992,7 @@ android.screenshots.solstoneappreadsonly = la app de solstone lee solo la carpet
 
 android.screenshots.startfromtoday = empezar desde hoy
 
-android.screenshots.waitinggojournal = en espera de ir a tu diario
+android.screenshots.waitinggojournal = en espera de envío a tu diario
 
 android.screenshots.waitingjournalupdatescreenshots = en espera de una actualización del diario. tus capturas de pantalla esperan en este dispositivo.
 
@@ -1110,7 +1110,7 @@ android.shelf.nothing.yet.fills.as.app = todavía no hay nada. esto se llena a m
 
 android.shelf.notifications.from.journal.need.separate = las notificaciones de tu diario necesitan una app aparte para llegar a este teléfono, y no hay ninguna instalada. instala ntfy, ábrela una vez y luego vuelve aquí.
 
-android.shelf.off.until.turn.journal.encrypts = desactivado hasta que lo actives. tu diario cifra cada una para la clave propia de este teléfono.
+android.shelf.off.until.turn.journal.encrypts = desactivado hasta que lo actives. tu diario cifra cada notificación para la clave de este teléfono.
 
 android.shelf.open.notification.settings = abrir la configuración de notificaciones
 
@@ -1152,11 +1152,11 @@ android.shellactivity.connectagain = conectar de nuevo
 
 android.shellactivity.copyfulllinkchat = copia el enlace completo de tu chat y ábrelo de nuevo.
 
-android.shellactivity.googleplayservicesneeds = Servicios de Google Play necesitan atención. actívalos o actualízalos en la configuración del teléfono para reanudar la entrega del reloj.
+android.shellactivity.googleplayservicesneeds = activa o actualiza Servicios de Google Play en el teléfono para reanudar el envío desde el reloj.
 
 android.shellactivity.heldmaterialcouldnot = no se pudo leer el material retenido. revisa el almacenamiento en la configuración del teléfono y vuelve a abrir solstone.
 
-android.shellactivity.journaldeliverywaitingcheck = la entrega al diario está en espera. revisa la conexión desde la tarjeta de tu diario. el material se queda en este teléfono.
+android.shellactivity.journaldeliverywaitingcheck = envío al diario en espera. revisa la conexión desde la tarjeta de tu diario. el material sigue en este teléfono.
 
 android.shellactivity.journallinkisnt = este enlace del diario no es válido.
 
@@ -1176,17 +1176,17 @@ android.source.access.journal.was.revoked = se revocó el acceso a tu diario
 
 android.source.android.asks.each.time.turn = android pregunta cada vez que activas esto. el audio y la cámara tienen sus propios interruptores.
 
-android.source.another.app.has.microphone.or = otra app tiene el micrófono, o el acceso está desactivado. el audio se reanuda por sí solo cuando el micrófono queda libre o el acceso al micrófono vuelve a estar activado.
+android.source.another.app.has.microphone.or = otra app usa el micrófono o el acceso está desactivado. el audio se reanuda por sí solo al liberarse el micrófono o reactivarse el acceso.
 
 android.source.audio.intake.may.resume.after = la recepción de audio puede reanudarse después de reiniciar
 
 android.source.audio.off.setting.may.not = puede que no se haya guardado el ajuste de audio desactivado
 
-android.source.checked = se contactó { $it }
+android.source.checked = hubo contacto { $it }
 
 android.source.connected = conectado
 
-android.source.couldn.t.confirm.stop.was = no se pudo confirmar que se guardó la detención
+android.source.couldn.t.confirm.stop.was = no se pudo confirmar que se guardó la orden de detener
 
 android.source.couldn.t.save.journal.access = no se pudo guardar el acceso al diario en este teléfono
 
@@ -1212,9 +1212,9 @@ android.source.grant.permissions = conceder permisos
 
 android.source.heardwatch = recibido de tu reloj
 
-android.source.heldphone = se guarda en este teléfono
+android.source.heldphone = en espera en este teléfono
 
-android.source.heldwatch = se guarda en tu reloj
+android.source.heldwatch = en espera en tu reloj
 
 android.source.home = en inicio
 
