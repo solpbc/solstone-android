@@ -1,3 +1,137 @@
+android.wear.allow.microphone.access.in.settings.then.start.again = సెట్టింగ్‌లలో మైక్రోఫోన్ యాక్సెస్ అనుమతించండి, తర్వాత మళ్ళీ ప్రారంభించండి.
+
+android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = మరొక యాప్ మైక్రోఫోన్ వాడుతూ ఉండవచ్చు. మీరు దీన్ని ఆపే వరకు ఈ సెషన్ ప్రయత్నిస్తూనే ఉంటుంది.
+
+android.wear.app.name = solstone
+
+android.wear.audio.interrupted = ఆడియో అంతరాయం అయింది
+
+android.wear.audio.needs.attention = ఆడియోకు శ్రద్ధ కావాలి
+
+android.wear.complication.spoken = సెషన్ స్థితి తెలియదు. solstone తెరవండి
+
+android.wear.complication.unknown = ?
+
+android.wear.couldn.t.check = సరిచూడలేకపోయింది
+
+android.wear.count = { $count }
+
+android.wear.details = వివరాలు
+
+android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = వాచ్ సెట్టింగ్‌లలో చోటు ఖాళీ చేయండి, లేదా సేవ్ అయిన ఆడియో తరలడానికి మీ ఫోన్‌లో solstone తెరవండి. తర్వాత మళ్ళీ ప్రారంభించండి.
+
+android.wear.header.spoken = { $status }, { $duration }
+
+android.wear.held.on.your.watch = మీ వాచ్‌లో నిలిచి ఉంది
+
+android.wear.hours.minutes.short = { $hours } గం { $minutes } ని
+
+android.wear.hours.minutes.spoken = { $hours } { $minutes }
+
+android.wear.hours.spoken =
+{ $count ->
+        [one] { $count } గంట
+       *[other] { $count } గంటలు
+    }
+
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = ఏదీ పంపబడకపోతే, రెండు పరికరాల్లో solstone, Google Play సేవలను అప్‌డేట్ చేయండి.
+
+android.wear.just.now = ఇప్పుడే
+
+android.wear.location.is.off.sessions.still.work.without.it = లొకేషన్ ఆఫ్‌లో ఉంది. అది లేకుండా సెషన్‌లు పని చేస్తాయి.
+
+android.wear.microphone.access.needed = మైక్రోఫోన్ యాక్సెస్ కావాలి
+
+android.wear.microphone.stopped = మైక్రోఫోన్ ఆగింది
+
+android.wear.minutes.ago = { $count } ని క్రితం
+
+android.wear.minutes.short = { $count } ని
+
+android.wear.minutes.spoken =
+{ $count ->
+        [one] { $count } నిమిషం
+       *[other] { $count } నిమిషాలు
+    }
+
+android.wear.next.steps = { $session }{ $gap }{ $delivery }
+
+android.wear.not.yet = ఇంకా కాదు
+
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = నోటిఫికేషన్‌లు ఆఫ్‌లో ఉన్నాయి, అందుకే అది నడుస్తున్నప్పుడు మీ వాచ్ ఫేస్‌పై solstone కనిపించకపోవచ్చు.
+
+android.wear.open = తెరవండి
+
+android.wear.open.settings = సెట్టింగ్‌లు తెరవండి
+
+android.wear.open.solstone = solstone తెరవండి
+
+android.wear.open.watch.settings = వాచ్ సెట్టింగ్‌లు తెరవండి
+
+android.wear.phone.checked.in = ఫోన్ చెక్-ఇన్ అయింది
+
+android.wear.ready = సిద్ధంగా ఉంది
+
+android.wear.relay.notice.full = మీ వాచ్ → మీ ఫోన్ → మీ జర్నల్. Google తన రిలేకు ఎండ్-టు-ఎండ్ ఎన్‌క్రిప్షన్ ఉందని పేర్కొంటుంది.
+
+android.wear.relay.notice.short = Bluetooth అందుబాటులో లేకపోతే, వాచ్ నుంచి ఫోన్‌కు పంపడానికి Google ఎన్‌క్రిప్ట్ చేసిన రిలేను వాడవచ్చు.
+
+android.wear.row.spoken = { $label }: { $value }
+
+android.wear.running = నడుస్తోంది
+
+android.wear.seconds.short = { $count } సె
+
+android.wear.seconds.spoken =
+{ $count ->
+        [one] { $count } సెకను
+       *[other] { $count } సెకన్లు
+    }
+
+android.wear.session.ended.unexpectedly = సెషన్ ఊహించకుండా ముగిసింది
+
+android.wear.shows.what.happened = ఏమి జరిగిందో చూపిస్తుంది
+
+android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = మీ ఫోన్‌లోని solstone మీ వాచ్ సేవ్ చేసేదాన్ని స్వీకరిస్తుంది. అక్కడ దాన్ని ఇన్‌స్టాల్ చేయండి లేదా తెరవండి.
+
+android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = కొంత ఆడియోను పంపడానికి సిద్ధం చేయలేకపోయింది. సేవ్ అయినది మీ వాచ్‌లో ఉంటుంది.
+
+android.wear.start = స్టార్ట్ చేయండి
+
+android.wear.start.a.session = సెషన్ ప్రారంభించండి
+
+android.wear.start.again = మళ్ళీ ప్రారంభించండి
+
+android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = మళ్ళీ ప్రారంభించండి. మైక్రోఫోన్ రెండోసారి ఆగితే, మీ వాచ్‌ను రీస్టార్ట్ చేయండి.
+
+android.wear.starting = స్టార్ట్ అవుతోంది
+
+android.wear.starts.a.session = సెషన్ ప్రారంభిస్తుంది
+
+android.wear.stop = ఆపండి
+
+android.wear.stopped = ఆగింది
+
+android.wear.stops.the.session = సెషన్‌ను ఆపుతుంది
+
+android.wear.taking.it.in = స్వీకరిస్తోంది
+
+android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = యాప్ మూసుకుంది లేదా మీ వాచ్ రీస్టార్ట్ అయింది. చివరి కొన్ని నిమిషాలు అసంపూర్ణంగా ఉండవచ్చు.
+
+android.wear.tile.spoken = solstone. సెషన్ ప్రారంభించండి. తెరవండి
+
+android.wear.update.solstone.on.your.phone = మీ ఫోన్‌లో solstone అప్‌డేట్ చేయండి
+
+android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = సేవ్ అయినది తరలడానికి మీ ఫోన్‌లో solstone అప్‌డేట్ చేయండి.
+
+android.wear.update.solstone.on.your.watch = మీ వాచ్‌లో solstone అప్‌డేట్ చేయండి
+
+android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = సేవ్ అయినది తరలడానికి మీ వాచ్‌లో solstone అప్‌డేట్ చేయండి.
+
+android.wear.watch.storage.is.full = వాచ్ నిల్వ నిండింది
+
+android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = మీ ఫోన్ దాన్ని స్వీకరించే వరకు సేవ్ అయినది ఇక్కడే ఉంటుంది. solstone ఉన్న మీ ఫోన్‌ను దగ్గరగా ఉంచండి.
+
 android.about.android = android
 
 android.about.android.app = android యాప్
@@ -37,23 +171,9 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = జర్నల్
-
 android.about.journal.unknown = జర్నల్ తెలియదు
 
 android.about.last.seen.phrase = చివరిసారి కనిపించింది { $relative }
-
-android.about.line.arch.exact = { $space }· { $arch }
-
-android.about.line.build.exact = { $space }({ $build })
-
-android.about.line.nameversion = { $name } { $version }
-
-android.about.line.os.exact = { $space }· { $os }
-
-android.about.line.osversion.exact = { $space }· { $os } { $version }
-
-android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
 
 android.about.may.share.change.under.terms = GNU Affero General Public License, వెర్షన్ 3 నిబంధనల ప్రకారం మీరు దీన్ని పంచుకోవచ్చు, మార్చవచ్చు. పూర్తి వచనం కింద ఉంది.
 
@@ -72,14 +192,6 @@ android.about.solstone.comes.with.no.warranty = solstone‌కు హామీ �
 android.about.solstone.open.source.under.agpl = solstone ఓపెన్ సోర్స్, AGPL కింద.
 
 android.about.what.app = ఈ యాప్‌లో ఏముంది
-
-android.agesignal.openplay = Google Play తెరవండి
-
-android.agesignal.parentapproval = మీరు దీన్ని ఉపయోగించడం కొనసాగించే ముందు తల్లిదండ్రులు లేదా సంరక్షకులు solstone యొక్క ఈ వెర్షన్‌ను ఆమోదించాలి.
-
-android.agesignal.playverification = మీరు solstone ఉపయోగించే ముందు Google Play మీ వయసును నిర్ధారించాలి.
-
-android.agesignal.under13 = solstone 13 ఏళ్లు నిండిన వారి కోసం.
 
 android.calendar.add.these.journal = వీటిని మీ జర్నల్‌కు చేర్చండి
 
@@ -201,6 +313,8 @@ android.import.add.journal.n2 = మీ జర్నల్‌కు చేర్�
 
 android.import.adds.pdfs.audio.images.text = మీరు ఇక్కడ ఎంచుకున్న లేదా ఇతర యాప్‌ల నుండి పంచుకున్న ఏ ఫైల్‌నైనా చేర్చుతుంది. అది ఏమిటో మీ జర్నల్ తేల్చుకుంటుంది.
 
+android.import.cancel.row.name = రద్దు చేయండి: { $name }
+
 android.import.checking.journal = మీ జర్నల్‌ను సరిచూస్తోంది.
 
 android.import.copy.already.gone.so.only = కాపీ ఇప్పటికే పోయింది, కాబట్టి ఇది దాన్ని ఇక్కడి నుండి మాత్రమే తీసివేస్తుంది.
@@ -218,6 +332,14 @@ android.import.device.can.t.convert.photo = ఈ పరికరం ఈ ఫోట
 android.import.device.not.paired.with.journal = ఈ పరికరం మీ జర్నల్‌తో పెయిర్ అయి లేదు. మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు ఇంపోర్ట్‌లు ఇక్కడ వేచి ఉంటాయి.
 
 android.import.done = పూర్తి
+
+android.import.error.expired = ఈ ఇంపోర్ట్ పూర్తికాకుండా చాలా సేపు వేచి ఉండటంతో గడువు అయింది. మొదటి నుండి ప్రారంభించడానికి మళ్ళీ ప్రయత్నించండి.
+
+android.import.error.integrity = ఫైల్ చెక్కుచెదరకుండా చేరలేదు. మళ్ళీ పంపడానికి ప్రయత్నించండి.
+
+android.import.error.journal.full = మీ జర్నల్ ఉన్న చోట ఈ { $total } ఫైల్‌కు సరిపడా చోటు లేదు. అక్కడ చోటు ఖాళీ చేసి మళ్ళీ ప్రయత్నించండి.
+
+android.import.error.unreadable = ఈ పరికరంలో ఈ ఫైల్‌ను ఇక చదవలేకపోయింది. దీన్ని తీసివేసి ఫైల్‌ను మళ్ళీ ఎంచుకోండి.
 
 android.import.files = ఫైల్‌లు
 
@@ -248,6 +370,16 @@ android.import.nothing.changed.may.have.moved = ఈ చర్య వల్ల �
 android.import.nothing.yet = ఇంకా ఏమీ లేదు.
 
 android.import.nothingwassaved = ఈ పరికరంలో ఏమీ సేవ్ కాలేదు.
+
+android.import.notify.channel = ఇంపోర్ట్‌లు పంపుతోంది
+
+android.import.notify.checking = { $filename } · ఫైల్‌ను సరిచూస్తోంది
+
+android.import.notify.paused = మొత్తం { $total }లో { $sent } వద్ద పాజ్ అయింది · మీ జర్నల్ కోసం వేచి ఉంది
+
+android.import.notify.sending = { $filename } · మొత్తం { $total }లో { $sent }
+
+android.import.notify.title = మీ జర్నల్‌కు పంపుతోంది
 
 android.import.ok = సరే
 
@@ -284,6 +416,14 @@ android.import.review.expired.label = గడువు అయింది
 android.import.review.in.journal = మీ జర్నల్‌లో సమీక్షించండి
 
 android.import.review.in.journal.a11y = మీ జర్నల్‌లో { $name } సమీక్షించండి
+
+android.import.row.checking = పూర్తి ఫైల్‌ను సరిచూస్తోంది
+
+android.import.row.paused = మొత్తం { $total }లో { $sent } వద్ద పాజ్ అయింది. ఇక్కడి నుండే కొనసాగుతుంది.
+
+android.import.row.progress = మొత్తం { $total }లో { $sent } ({ $percent }%)
+
+android.import.row.resuming = మొత్తం { $total }లో { $sent } నుండి కొనసాగుతోంది
 
 android.import.row.sending.detail = మీ జర్నల్‌కు పంపిస్తోంది…
 
@@ -329,6 +469,18 @@ android.import.tile.attention.count =
     { $count ->
         [one] { $count } అంశం
        *[other] { $count } అంశాలు
+    }
+
+android.import.tile.checking = ఫైల్‌ను సరిచూస్తోంది
+
+android.import.tile.paused = పాజ్ అయి ఉంది
+
+android.import.tile.progress = మొత్తం { $total }లో { $sent }
+
+android.import.tile.progress.queued =
+    { $queued ->
+        [one] మొత్తం { $total }లో { $sent } · ఇంకా { $queued } అంశం వేచి ఉంది
+       *[other] మొత్తం { $total }లో { $sent } · ఇంకా { $queued } అంశాలు వేచి ఉన్నాయి
     }
 
 android.import.tile.ready.count =
@@ -619,28 +771,6 @@ android.migration.that.device.no.longer.listed = ఆ పరికరం ఇక �
 
 android.migration.try.again = మళ్ళీ ప్రయత్నించండి
 
-android.native.close.drawer = నావిగేషన్ మెనూను మూసివేయండి
-
-android.native.close.sheet = షీట్‌ను మూసివేయండి
-
-android.native.default.popup.window.title = పాప్-అప్ విండో
-
-android.native.in.progress = జరుగుతోంది
-
-android.native.m3c.dialog = డైలాగ్
-
-android.native.navigation.menu = నావిగేషన్ మెనూ
-
-android.native.not.selected = ఎంచుకోబడలేదు
-
-android.native.selected = ఎంచుకోబడింది
-
-android.native.state.off = ఆఫ్
-
-android.native.state.on = ఆన్
-
-android.native.switch.role = స్విచ్
-
 android.obsidian.accessvaultlostchoose = ఈ వాల్ట్‌కు యాక్సెస్ పోయింది. వాల్ట్‌ను మళ్ళీ ఎంచుకోండి.
 
 android.obsidian.androidmaydelaybackground = android బ్యాక్‌గ్రౌండ్ సరిచూపులను ఆలస్యం చేయవచ్చు. యాప్‌ను ఫోర్స్ స్టాప్ చేసిన తర్వాత, మళ్ళీ సరిచూడటం మొదలు పెట్టడానికి దాన్ని తెరవండి.
@@ -829,8 +959,6 @@ android.phone.solstone.phone = solstone ఫోన్
 
 android.phone.some.events.couldn.t.be = కొన్ని ఈవెంట్‌లను చదవలేకపోయింది.
 
-android.phone.source.obsidian = Obsidian
-
 android.phone.source.route.fixed =
     { $route ->
          [direct] నేరుగా మీ జర్నల్‌కు
@@ -840,8 +968,6 @@ android.phone.source.route.fixed =
         *[relay-other] ఒక రిలే ద్వారా
     }
 
-android.phone.source.watch = వాచ్
-
 android.phone.status.unavailable = స్థితి అందుబాటులో లేదు
 
 android.phone.text = వచనం
@@ -849,8 +975,6 @@ android.phone.text = వచనం
 android.phone.try.now = ఇప్పుడు ప్రయత్నించండి
 
 android.phone.up = వెనక్కి వెళ్లండి
-
-android.phone.watch.start = మీ వాచ్‌లో ప్రారంభించండి
 
 android.push.fallbackbody = మీకు కొత్త నోటిఫికేషన్ ఉంది.
 
@@ -1243,18 +1367,6 @@ android.source.sessioncontrolswatchphone = సెషన్ నియంత్ర
 
 android.source.setting = మీ సెట్టింగ్
 
-android.source.shared.also = ఇతర పరికరాల్లో కూడా
-
-android.source.shared.devices =
-    { $count ->
-        [one] మరొక పరికరం నుండి
-       *[other] { $count } ఇతర పరికరాల నుండి
-    }
-
-android.source.shared.pair = { $first } · { $second }
-
-android.source.shared.triple = { $first } · { $state } · { $relative }
-
 android.source.source.needs.intake.restart = ఈ మూలానికి స్వీకరణ మళ్ళీ ప్రారంభం కావాలి
 
 android.source.start.intake.again = స్వీకరణ మళ్ళీ ప్రారంభించండి
@@ -1341,12 +1453,6 @@ android.status.pairagainwaiting =
        *[other] మళ్ళీ పెయిరింగ్ చేయండి · { $count } వేచి ఉన్నాయి
     }
 
-android.status.reading.version.last.known =
-    { $freshness ->
-         [last-known] { $version } (చివరిగా తెలిసినది)
-        *[current] { $version }
-    }
-
 android.status.ready.to.review.lead =
     { $count ->
         [one] { $count } ఇంపోర్ట్ సమీక్షించడానికి సిద్ధంగా ఉంది
@@ -1357,6 +1463,12 @@ android.status.ready.to.review.pill =
     { $count ->
         [one] { $count } సమీక్షించడానికి సిద్ధంగా ఉంది
        *[other] { $count } సమీక్షించడానికి సిద్ధంగా ఉన్నాయి
+    }
+
+android.status.reading.version.last.known =
+    { $freshness ->
+         [last-known] { $version } (చివరిగా తెలిసినది)
+        *[current] { $version }
     }
 
 android.status.syncing.journal = మీ జర్నల్‌కు సింక్ అవుతోంది…
@@ -1383,140 +1495,334 @@ android.unknownjournal.viewdetails = వివరాలు చూడండి
 
 android.unknownjournal.whatanswered = ఏది సమాధానం ఇచ్చింది
 
-android.wear.allow.microphone.access.in.settings.then.start.again = సెట్టింగ్‌లలో మైక్రోఫోన్ యాక్సెస్ అనుమతించండి, తర్వాత మళ్ళీ ప్రారంభించండి.
-
-android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = మరొక యాప్ మైక్రోఫోన్ వాడుతూ ఉండవచ్చు. మీరు దీన్ని ఆపే వరకు ఈ సెషన్ ప్రయత్నిస్తూనే ఉంటుంది.
-
-android.wear.app.name = solstone
-
-android.wear.audio.interrupted = ఆడియో అంతరాయం అయింది
-
-android.wear.audio.needs.attention = ఆడియోకు శ్రద్ధ కావాలి
-
-android.wear.complication.spoken = సెషన్ స్థితి తెలియదు. solstone తెరవండి
-
-android.wear.complication.unknown = ?
-
-android.wear.couldn.t.check = సరిచూడలేకపోయింది
-
-android.wear.count = { $count }
-
-android.wear.details = వివరాలు
-
-android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = వాచ్ సెట్టింగ్‌లలో చోటు ఖాళీ చేయండి, లేదా సేవ్ అయిన ఆడియో తరలడానికి మీ ఫోన్‌లో solstone తెరవండి. తర్వాత మళ్ళీ ప్రారంభించండి.
-
-android.wear.header.spoken = { $status }, { $duration }
-
-android.wear.held.on.your.watch = మీ వాచ్‌లో నిలిచి ఉంది
-
-android.wear.hours.minutes.short = { $hours } గం { $minutes } ని
-
-android.wear.hours.minutes.spoken = { $hours } { $minutes }
-
-android.wear.hours.spoken =
-{ $count ->
-        [one] { $count } గంట
-       *[other] { $count } గంటలు
-    }
-
-android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = ఏదీ పంపబడకపోతే, రెండు పరికరాల్లో solstone, Google Play సేవలను అప్‌డేట్ చేయండి.
-
-android.wear.just.now = ఇప్పుడే
-
-android.wear.location.is.off.sessions.still.work.without.it = లొకేషన్ ఆఫ్‌లో ఉంది. అది లేకుండా సెషన్‌లు పని చేస్తాయి.
-
-android.wear.microphone.access.needed = మైక్రోఫోన్ యాక్సెస్ కావాలి
-
-android.wear.microphone.stopped = మైక్రోఫోన్ ఆగింది
-
-android.wear.minutes.ago = { $count } ని క్రితం
-
-android.wear.minutes.short = { $count } ని
-
-android.wear.minutes.spoken =
-{ $count ->
-        [one] { $count } నిమిషం
-       *[other] { $count } నిమిషాలు
-    }
-
-android.wear.next.steps = { $session }{ $gap }{ $delivery }
-
-android.wear.not.yet = ఇంకా కాదు
-
-android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = నోటిఫికేషన్‌లు ఆఫ్‌లో ఉన్నాయి, అందుకే అది నడుస్తున్నప్పుడు మీ వాచ్ ఫేస్‌పై solstone కనిపించకపోవచ్చు.
-
-android.wear.open = తెరవండి
-
-android.wear.open.settings = సెట్టింగ్‌లు తెరవండి
-
-android.wear.open.solstone = solstone తెరవండి
-
-android.wear.open.watch.settings = వాచ్ సెట్టింగ్‌లు తెరవండి
-
-android.wear.phone.checked.in = ఫోన్ చెక్-ఇన్ అయింది
-
-android.wear.ready = సిద్ధంగా ఉంది
-
-android.wear.relay.notice.full = మీ వాచ్ → మీ ఫోన్ → మీ జర్నల్. Google తన రిలేకు ఎండ్-టు-ఎండ్ ఎన్‌క్రిప్షన్ ఉందని పేర్కొంటుంది.
-
-android.wear.relay.notice.short = Bluetooth అందుబాటులో లేకపోతే, వాచ్ నుంచి ఫోన్‌కు పంపడానికి Google ఎన్‌క్రిప్ట్ చేసిన రిలేను వాడవచ్చు.
-
-android.wear.row.spoken = { $label }: { $value }
-
-android.wear.running = నడుస్తోంది
-
-android.wear.seconds.short = { $count } సె
-
-android.wear.seconds.spoken =
-{ $count ->
-        [one] { $count } సెకను
-       *[other] { $count } సెకన్లు
-    }
-
-android.wear.session.ended.unexpectedly = సెషన్ ఊహించకుండా ముగిసింది
-
-android.wear.shows.what.happened = ఏమి జరిగిందో చూపిస్తుంది
-
-android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = మీ ఫోన్‌లోని solstone మీ వాచ్ సేవ్ చేసేదాన్ని స్వీకరిస్తుంది. అక్కడ దాన్ని ఇన్‌స్టాల్ చేయండి లేదా తెరవండి.
-
-android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = కొంత ఆడియోను పంపడానికి సిద్ధం చేయలేకపోయింది. సేవ్ అయినది మీ వాచ్‌లో ఉంటుంది.
-
-android.wear.start = స్టార్ట్ చేయండి
-
-android.wear.start.a.session = సెషన్ ప్రారంభించండి
-
-android.wear.start.again = మళ్ళీ ప్రారంభించండి
-
-android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = మళ్ళీ ప్రారంభించండి. మైక్రోఫోన్ రెండోసారి ఆగితే, మీ వాచ్‌ను రీస్టార్ట్ చేయండి.
-
-android.wear.starting = స్టార్ట్ అవుతోంది
-
-android.wear.starts.a.session = సెషన్ ప్రారంభిస్తుంది
-
-android.wear.stop = ఆపండి
-
-android.wear.stopped = ఆగింది
-
-android.wear.stops.the.session = సెషన్‌ను ఆపుతుంది
-
-android.wear.taking.it.in = స్వీకరిస్తోంది
-
-android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = యాప్ మూసుకుంది లేదా మీ వాచ్ రీస్టార్ట్ అయింది. చివరి కొన్ని నిమిషాలు అసంపూర్ణంగా ఉండవచ్చు.
-
-android.wear.tile.spoken = solstone. సెషన్ ప్రారంభించండి. తెరవండి
-
-android.wear.update.solstone.on.your.phone = మీ ఫోన్‌లో solstone అప్‌డేట్ చేయండి
-
-android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = సేవ్ అయినది తరలడానికి మీ ఫోన్‌లో solstone అప్‌డేట్ చేయండి.
-
-android.wear.update.solstone.on.your.watch = మీ వాచ్‌లో solstone అప్‌డేట్ చేయండి
-
-android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = సేవ్ అయినది తరలడానికి మీ వాచ్‌లో solstone అప్‌డేట్ చేయండి.
-
-android.wear.watch.storage.is.full = వాచ్ నిల్వ నిండింది
-
-android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = మీ ఫోన్ దాన్ని స్వీకరించే వరకు సేవ్ అయినది ఇక్కడే ఉంటుంది. solstone ఉన్న మీ ఫోన్‌ను దగ్గరగా ఉంచండి.
-
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.about.line.nameversion = { $name } { $version }
+
+android.about.line.build.exact = { $space }({ $build })
+
+android.about.line.os.exact = { $space }· { $os }
+
+android.about.line.osversion.exact = { $space }· { $os } { $version }
+
+android.about.line.arch.exact = { $space }· { $arch }
+
+android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
+
+android.phone.source.obsidian = Obsidian
+
+android.phone.source.watch = వాచ్
+
+android.phone.watch.start = మీ వాచ్‌లో ప్రారంభించండి
+
+android.about.journal.name = జర్నల్
+
+android.native.close.drawer = నావిగేషన్ మెనూను మూసివేయండి
+
+android.native.navigation.menu = నావిగేషన్ మెనూ
+
+android.native.m3c.dialog = డైలాగ్
+
+android.native.close.sheet = షీట్‌ను మూసివేయండి
+
+android.native.in.progress = జరుగుతోంది
+
+android.native.switch.role = స్విచ్
+
+android.native.state.on = ఆన్
+
+android.native.state.off = ఆఫ్
+
+android.native.selected = ఎంచుకోబడింది
+
+android.native.not.selected = ఎంచుకోబడలేదు
+
+android.native.default.popup.window.title = పాప్-అప్ విండో
+
+android.source.shared.devices =
+    { $count ->
+        [one] మరొక పరికరం నుండి
+       *[other] { $count } ఇతర పరికరాల నుండి
+    }
+
+android.source.shared.also = ఇతర పరికరాల్లో కూడా
+
+android.source.shared.pair = { $first } · { $second }
+
+android.source.shared.triple = { $first } · { $state } · { $relative }
+
+android.agesignal.under13 = solstone 13 ఏళ్లు నిండిన వారి కోసం.
+
+android.agesignal.parentapproval = మీరు దీన్ని ఉపయోగించడం కొనసాగించే ముందు తల్లిదండ్రులు లేదా సంరక్షకులు solstone యొక్క ఈ వెర్షన్‌ను ఆమోదించాలి.
+
+android.agesignal.playverification = మీరు solstone ఉపయోగించే ముందు Google Play మీ వయసును నిర్ధారించాలి.
+
+android.agesignal.openplay = Google Play తెరవండి
+
+android.export.notify.channel = జర్నల్ కాపీని సేవ్ చేస్తోంది
+
+android.export.notify.title = జర్నల్ కాపీని సేవ్ చేస్తోంది
+
+android.export.notify.saving = { $filename } · మొత్తం { $total }లో { $saved }
+
+android.export.notify.checking = { $filename } · ఫైల్‌ను సరిచూస్తోంది
+
+android.export.notify.paused = మొత్తం { $total }లో { $saved } వద్ద పాజ్ అయింది
+
+android.export.notify.starting = సేవ్ చేయడానికి సిద్ధం చేస్తోంది…
+
+android.export.notify.pause = పాజ్ చేయండి
+
+android.export.notify.resume = కొనసాగించండి
+
+android.source.garmin.hop = ఆడియో మీ వాచ్ నుండి ఈ ఫోన్‌లోని Garmin Connect ద్వారా మీ జర్నల్‌కు చేరుతుంది.
+
+android.source.garmin.connectmissing = Garmin Connect యాప్ ద్వారా solstone మీ Garmin వాచ్‌తో కనెక్ట్ అవుతుంది. చేరవేత కొనసాగడానికి దాన్ని ఇన్‌స్టాల్ చేసి సైన్ ఇన్ చేయండి.
+
+android.source.garmin.getconnect = Garmin Connect పొందండి
+
+android.source.garmin.connectold = చేరవేత కొనసాగడానికి Garmin Connect అప్‌డేట్ చేయండి.
+
+android.source.garmin.updateconnect = Garmin Connect అప్‌డేట్ చేయండి
+
+android.source.garmin.notpaired = చేరవేత కొనసాగడానికి Garmin Connectలో సైన్ ఇన్ చేసి అక్కడ మీ వాచ్‌ను పెయిరింగ్ చేయండి.
+
+android.source.garmin.openconnect = Garmin Connect తెరవండి
+
+android.source.garmin.appmissing = మీ వాచ్‌లో solstone ఇక లేదు. మళ్ళీ వాడటానికి Connect IQ Store నుండి ఇన్‌స్టాల్ చేయండి.
+
+android.source.garmin.watchfull = మీ వాచ్ నిల్వ నిండింది. సేవ్ చేసిన ఆడియో తరలడానికి మీ వాచ్‌ను ఈ ఫోన్ దగ్గర ఉంచండి.
+
+android.source.garmin.norecent = ఇటీవల కనెక్షన్ లేదు. Garmin Connect నడుస్తున్నప్పుడు మీ వాచ్‌ను ఈ ఫోన్ దగ్గర ఉంచి, వాచ్‌లో solstone తెరవండి. నిలిచి ఉన్న సమాచారం మీ పరికరాల్లోనే ఉంటుంది.
+
+android.source.garmin.heldminutes =
+    { $count ->
+        [one] చివరి చెక్-ఇన్‌లో సుమారు { $count } ని
+       *[other] చివరి చెక్-ఇన్‌లో సుమారు { $count } ని
+    }
+
+android.folders.source.label = ఫోల్డర్‌లు
+
+android.folders.add = ఫోల్డర్‌ను చేర్చండి
+
+android.folders.choose = ఫోల్డర్‌ను ఎంచుకోండి
+
+android.folders.choose.this = ఆ ఫోల్డర్‌ను ఎంచుకోండి
+
+android.folders.choose.another = మరో ఫోల్డర్‌ను ఎంచుకోండి
+
+android.folders.intro = ఇది ఆన్‌లో ఉన్నప్పుడు, మీరు ఎంచుకున్న ఫోల్డర్‌లలోని మార్పులను solstone యాప్ స్వీకరించి ఐదు నిమిషాల సెగ్మెంట్‌లుగా మీ జర్నల్‌కు చేర్చుతుంది.
+
+android.folders.detail.intro = ఇది ఆన్‌లో ఉన్నప్పుడు, solstone యాప్ { $folder } నుండి మార్పులను స్వీకరించి ఐదు నిమిషాల సెగ్మెంట్‌లుగా మీ జర్నల్‌కు చేర్చుతుంది.
+
+android.folders.tile.two = { $first }, { $second }
+
+android.folders.tile.many =
+    { $count ->
+        [one] 1 ఫోల్డర్
+       *[other] { $count } ఫోల్డర్‌లు
+    }
+
+android.folders.tile.split = { $on } ఆన్‌లో · { $paused } పాజ్‌లో
+
+android.folders.tile.backfill = { $folder } · మొత్తం { $total }లో { $done } మీ జర్నల్‌లో ఉన్నాయి
+
+android.folders.page.backfill = మొత్తం { $total }లో { $done } అంశాలు మీ జర్నల్‌లో ఉన్నాయి
+
+android.folders.tile.waiting = { $count } సింక్ కోసం వేచి ఉన్నాయి
+
+android.folders.unpaired = మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు మార్పులు ఈ పరికరంలోనే వేచి ఉంటాయి.
+
+android.folders.journal.update = జర్నల్ అప్‌డేట్ కోసం వేచి ఉంది. మార్పులు ఈ పరికరంలోనే వేచి ఉంటాయి.
+
+android.folders.finish.setup = సెటప్ పూర్తి చేయండి: { $folder }.
+
+android.folders.paused.reason = ఈ ఫోల్డర్‌కు సింక్‌ను మీరు పాజ్ చేశారు. మీరు కొనసాగించే వరకు మార్పులు ఈ పరికరంలోనే వేచి ఉంటాయి.
+
+android.folders.off.reason = ఈ ఫోల్డర్ ఆఫ్‌లో ఉంది. ఇప్పటికే మీ జర్నల్‌లో ఉన్నది అక్కడే ఉంటుంది.
+
+android.folders.fact.stays = మీరు ఫోల్డర్ నుండి ఫైల్‌ను తొలగించినా, పాజ్ చేసినా లేదా దీన్ని ఆఫ్ చేసినా, ఇప్పటికే మీ జర్నల్‌లో ఉన్నది అక్కడే ఉంటుంది.
+
+android.folders.fact.other.on = మీరు ఎంచుకోని రకాల ఫైళ్లలో, గుర్తించలేని రకాలతో సహా, పేర్లు, వివరాలు మాత్రమే మీ జర్నల్‌కు చేరతాయి. మీరు ఎంచుకున్న రకాల ఫైళ్లు మరీ పెద్దవైనా లేదా చదవలేకపోయినా వాటి పేర్లు, వివరాలు మాత్రమే చేరతాయి.
+
+android.folders.fact.other.off = మీరు ఎంచుకున్న రకాలే మీ జర్నల్‌కు చేరతాయి. ఆ ఫైళ్లలో ఏదైనా మరీ పెద్దదైనా లేదా చదవలేకపోయినా దాని పేరు, వివరాలు మాత్రమే చేరతాయి.
+
+android.folders.items.count =
+    { $count ->
+        [one] 1 అంశం
+       *[other] { $count } అంశాలు
+    }
+
+android.folders.tile.attention.many = { $count } ఫోల్డర్‌లను సరిచూడాలి
+
+android.folders.already.added = { $folder } ఇప్పటికే చేర్చబడింది.
+
+android.folders.open.folder = తెరవండి: { $folder }
+
+android.folders.remove = ఫోల్డర్‌ను తీసివేయండి
+
+android.folders.remove.title = solstone యాప్ నుండి ఈ ఫోల్డర్‌ను తీసివేయాలా: { $folder }?
+
+android.folders.remove.body = ఈ ఫోల్డర్ నుండి ఇక ఏదీ మీ జర్నల్‌కు చేరదు. ఇప్పటికే మీ జర్నల్‌లో ఉన్నది అక్కడే ఉంటుంది. { $folder }లో ఏదీ మారదు.
+
+android.folders.overlap.heading = ఈ ఫోల్డర్‌కు { $other }తో ఉమ్మడి భాగం ఉంది.
+
+android.folders.overlap.body = రెండు చోట్లా ఉన్న ఫైళ్లు మీ జర్నల్‌కు రెండుసార్లు చేరవచ్చు. మీరు మరో ఫోల్డర్‌ను ఎంచుకోవచ్చు లేదా దీన్నే వాడవచ్చు.
+
+android.folders.overlap.override = ఈ ఫోల్డర్‌నే వాడండి
+
+android.folders.overlap.fact = { $other }తో ఉమ్మడి భాగం ఉంది.
+
+android.folders.overlap.obsidian = మీ Obsidian వాల్ట్ ({ $name })
+
+android.folders.overlap.screenshots = మీ స్క్రీన్‌షాట్‌ల ఫోల్డర్ ({ $name })
+
+android.folders.overlap.folder = మీ ఫోల్డర్: { $name }
+
+android.folders.kinds.heading = స్వీకరించేవి
+
+android.folders.kind.notes = నోట్‌లు
+
+android.folders.kind.notes.desc = మార్క్‌డౌన్, వచన నోట్‌లు. మీరు ఎడిట్ చేస్తుండగానే మార్పులు చేరతాయి.
+
+android.folders.kind.documents = డాక్యుమెంట్‌లు
+
+android.folders.kind.documents.desc = PDFలు, పొడవైన డాక్యుమెంట్‌లు. గంట పాటు సేవ్ చేయకపోతే సవరణలు చేరతాయి.
+
+android.folders.kind.transcripts = ట్రాన్స్క్రిప్ట్‌లు
+
+android.folders.kind.transcripts.desc = సబ్‌టైటిల్స్, సేవ్ చేసిన ట్రాన్స్క్రిప్ట్‌లు.
+
+android.folders.kind.screenshots = స్క్రీన్‌షాట్‌లు
+
+android.folders.kind.screenshots.desc = ఈ ఫోల్డర్‌లో సేవ్ చేసిన స్క్రీన్‌షాట్‌లు.
+
+android.folders.kind.photos = ఫోటోలు
+
+android.folders.kind.photos.desc = ఫోటోలు, ఇతర చిత్రాలు.
+
+android.folders.kind.other = ఇతర ఫైళ్లు (పేర్లు, వివరాలు మాత్రమే)
+
+android.folders.kind.other.desc = ఇన్‌స్టాలర్‌లు, ఆడియో, వీడియో, ఇతర ఫైళ్లు. పేర్లు, పరిమాణాలు, ఫైల్ వివరాలు మాత్రమే వస్తాయి. ఫైల్‌లోని కంటెంట్ రాదు.
+
+android.folders.kinds.validation = తీసుకురావడానికి కనీసం ఒక రకాన్ని ఎంచుకోండి.
+
+android.folders.kinds.edit.note = ఈ రకాల మార్పులు ఇకపై వర్తిస్తాయి. ఇప్పటికే మీ జర్నల్‌లో ఉన్నది అక్కడే ఉంటుంది.
+
+android.folders.facet.heading = ఫాసెట్ (ఐచ్ఛికం)
+
+android.folders.facet.none = ఏదీ లేదు
+
+android.folders.facet.none.help = ఈ ఫోల్డర్ నుండి వచ్చే ప్రతి సెగ్మెంట్‌కు జోడించడానికి ఒక ఫాసెట్‌ను ఎంచుకోండి.
+
+android.folders.facet.setup.help = ఈ ఫోల్డర్ నుండి వచ్చే ప్రతి సెగ్మెంట్ ఈ ఫాసెట్‌లోకి వెళ్తుంది: { $facet }.
+
+android.folders.facet.active.help = ఈ ఫోల్డర్ నుండి వచ్చే కొత్త సెగ్మెంట్‌లు ఈ ఫాసెట్‌లోకి వెళ్తాయి: { $facet }.
+
+android.folders.facet.unpaired = ఫాసెట్‌ను ఎంచుకోవడానికి జర్నల్‌ను కనెక్ట్ చేయండి.
+
+android.folders.facet.journal.update = ఫాసెట్‌ను ఎంచుకోవడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
+
+android.folders.facet.offline = మీ జర్నల్ ఆఫ్‌లైన్‌లో ఉన్నప్పుడు ఫాసెట్‌లు అందుబాటులో ఉండవు.
+
+android.folders.preview.heading = ప్రివ్యూ
+
+android.folders.preview.checking = ఈ ఫోల్డర్‌ను సరిచూస్తోంది…
+
+android.folders.preview.header.range = { $items } · { $start } నుండి { $end } వరకు
+
+android.folders.preview.both = { $content } · { $meta }
+
+android.folders.preview.content.only =
+    { $count ->
+        [one] కంటెంట్ ఉన్న 1 ఫైల్ ({ $size })
+       *[other] కంటెంట్ ఉన్న { $count } ఫైళ్లు ({ $size })
+    }
+
+android.folders.preview.meta.only =
+    { $count ->
+        [one] మరో 1 ఫైల్ (వివరాలు మాత్రమే)
+       *[other] మరో { $count } ఫైళ్లు (వివరాలు మాత్రమే)
+    }
+
+android.folders.preview.work.label = మీ జర్నల్‌లో అంచనా పని
+
+android.folders.preview.segments =
+    { $count ->
+        [one] ~1 సెగ్మెంట్
+       *[other] ~{ $count } సెగ్మెంట్‌లు
+    }
+
+android.folders.preview.days =
+    { $count ->
+        [one] 1 రోజు
+       *[other] { $count } రోజులు
+    }
+
+android.folders.preview.thoughts =
+    { $count ->
+        [one] ~1 ఆలోచన
+       *[other] ~{ $count } ఆలోచనలు
+    }
+
+android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
+
+android.folders.preview.gloss = 5 నిమిషాల్లో మారిన ఫైళ్లు ఒకే సెగ్మెంట్‌లోకి వస్తాయి. వివరాలు మాత్రమే ఉన్న ఫైళ్లకు ఆలోచనలు అవసరం లేదు.
+
+android.folders.preview.unpaired = అంచనా చూడటానికి జర్నల్‌ను కనెక్ట్ చేయండి. ఇప్పుడే నిర్ధారించవచ్చు. ఫైళ్లు ఈ పరికరంలో వేచి ఉంటాయి.
+
+android.folders.preview.offline = మీ జర్నల్ ఆఫ్‌లైన్‌లో ఉండగా అంచనా అందుబాటులో ఉండదు. ఇప్పుడే నిర్ధారించవచ్చు. ఫైళ్లు ఈ పరికరంలో వేచి ఉంటాయి.
+
+android.folders.preview.scope = ఉపఫోల్డర్‌లు కూడా చేరతాయి. పూర్తి కాని డౌన్‌లోడ్‌లు పూర్తయ్యే వరకు వేచి ఉంటాయి. దాచిన ఫైళ్లు దాటవేయబడతాయి.
+
+android.folders.preview.before.confirm = మీరు నిర్ధారించే వరకు ఈ ఫోల్డర్ నుండి ఏదీ స్వీకరించబడదు.
+
+android.folders.preview.already.note = ఇప్పటికే మీ జర్నల్‌లో ఉన్న అంశాలు మళ్ళీ స్వీకరించబడవు.
+
+android.folders.confirm.bring.in =
+    { $count ->
+        [one] 1 అంశాన్ని తీసుకురండి
+       *[other] { $count } అంశాలను తీసుకురండి
+    }
+
+android.folders.confirm.start.today = ఈ రోజు నుండి ప్రారంభించండి
+
+android.folders.preview.failed = లోపల ఏముందో లెక్కించడానికి ఈ ఫోల్డర్‌ను చదవలేకపోయింది.
+
+android.folders.bring.older = పాత ఫైళ్లను తీసుకురండి
+
+android.folders.backfill.note = ఇటీవలి రోజుల తర్వాత పాత రోజులు ప్రాసెస్ అవుతాయి. మీ జర్నల్‌లోని స్థితి పేజీలో ప్రోగ్రెస్ చూడండి.
+
+android.folders.error.cant.read.files =
+    { $count ->
+        [one] 1 ఫైల్‌ను చదవలేకపోయింది.
+       *[other] { $count } ఫైళ్లను చదవలేకపోయింది.
+    }
+
+android.folders.error.fallback.details =
+    { $count ->
+        [one] 1 ఫైల్‌లోని కంటెంట్‌ను చేర్చలేకపోయింది. దాని వివరాలు మాత్రమే వచ్చాయి.
+       *[other] { $count } ఫైళ్లలోని కంటెంట్‌ను చేర్చలేకపోయింది. వాటి వివరాలు మాత్రమే వచ్చాయి.
+    }
+
+android.folders.error.cant.open = solstone యాప్ ఈ ఫోల్డర్‌ను తెరవలేకపోయింది. మరో ఫోల్డర్‌ను ఎంచుకోండి.
+
+android.folders.error.storage.refused = ఆ నిల్వ యాప్ ఈ ఫోల్డర్‌ను తెరవడానికి solstone యాప్‌ను అనుమతించడం లేదు. ఈ పరికరంలో ఒక ఫోల్డర్‌ను ఎంచుకోండి.
+
+android.folders.android.download.helper = ప్రధాన Download ఫోల్డర్‌నే ఎంచుకోవడానికి android అనుమతించదు. అందులోని ఉపఫోల్డర్‌ను ఎంచుకోండి.
+
+android.folders.android.bg.proven = మీరు solstone యాప్‌ను తెరిచినప్పుడు, అలాగే బ్యాక్‌గ్రౌండ్‌లో అప్పుడప్పుడు అది మార్పులను సరిచూస్తుంది. అందువల్ల మార్పులు మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు. యాప్‌ను ఫోర్స్ స్టాప్ చేసిన తర్వాత మళ్ళీ సరిచూడటం మొదలవడానికి దాన్ని తెరవండి.
+
+android.folders.android.bg.default = మీరు solstone యాప్‌ను తెరిచినప్పుడు అది మార్పులను సరిచూస్తుంది. అందువల్ల మార్పులు మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
+
+android.folders.android.cant.read.tile = చదవలేకపోయింది: { $folder }.
+
+android.folders.android.cant.read.page = solstone యాప్ ఇక దీన్ని చదవలేకపోతోంది: { $folder }. అది తరలి ఉండవచ్చు. మార్పులు వస్తూ ఉండాలంటే మళ్ళీ ఎంచుకోండి.
+
+android.folders.check.now = ఇప్పుడు సరిచూడండి
+
+android.folders.turn.off = ఆఫ్ చేయండి
+
+android.folders.turn.on = ఆన్ చేయండి
