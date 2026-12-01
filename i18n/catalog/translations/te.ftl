@@ -1217,11 +1217,11 @@ android.source.nothing.has.come.recently = ఇటీవల ఏమీ రాల�
 
 android.source.offline = ఆఫ్‌లైన్
 
-android.source.other.sources.stopped.unexpectedly = ఇతర మూలాలు ఊహించకుండా ఆగాయి
+android.source.other.sources.stopped.unexpectedly = ఇతర మూలాలు అనుకోకుండా ఆగాయి
 
 android.source.paused = పాజ్ అయి ఉంది
 
-android.source.paused.resume.start.intake.again = మీరు దీన్ని పాజ్ చేశారు. తీసుకోలు మళ్ళీ స్టార్ట్ చేయడానికి కొనసాగించండి.
+android.source.paused.resume.start.intake.again = మీరు దీన్ని పాజ్ చేశారు. తీసుకోలు మళ్ళీ మొదలవడానికి కొనసాగించండి.
 
 android.source.permissions.needed = అనుమతులు కావాలి
 
@@ -1269,7 +1269,7 @@ android.source.storage.full = నిల్వ నిండింది
 
 android.source.taking = స్వీకరిస్తోంది
 
-android.source.taking.tile.off.home.does = హోమ్ నుండి టైల్ తీసివేయడం మూలాన్ని ఆఫ్ చేయదు. కేవలం మీరు నిజంగా చూసేవాటికే హోమ్‌ను ఉంచుతుంది.
+android.source.taking.tile.off.home.does = హోమ్ నుంచి టైల్ తీసినా మూలం ఆఫ్ కాదు. మీరు చూసే టైల్‌లు మాత్రమే హోమ్‌లో ఉంటాయి.
 
 android.source.turn.again = దీన్ని మళ్ళీ ఆన్ చేయండి
 
@@ -1285,7 +1285,7 @@ android.source.while.solstone.app.takes.video = ఇది ఆన్‌లో ఉ
 
 android.status.all.caught.up = తాజాగా ఉంది
 
-android.status.anythingwaitingstayshere = మీరు మళ్ళీ పెయిరింగ్ చేసే వరకు వేచి ఉన్నది ఏదైనా ఇక్కడే ఉంటుంది.
+android.status.anythingwaitingstayshere = వేచి ఉన్నవి మీరు మళ్ళీ పెయిరింగ్ చేసే వరకు ఇక్కడే ఉంటాయి.
 
 android.status.calendar.notes.stay.phone.until = మీ జర్నల్ వాటిని స్వీకరించగలిగే వరకు క్యాలెండర్ నోట్‌లు ఈ ఫోన్‌లో ఉంటాయి.
 
@@ -1301,7 +1301,7 @@ android.status.everything.journal = అంతా మీ జర్నల్‌ల
 
 android.status.how.phone.connects = మీ ఫోన్ ఎలా కనెక్ట్ అవుతుంది
 
-android.status.imports.need = ఇంపోర్ట్‌లకు మీరు కావాలి
+android.status.imports.need = ఇంపోర్ట్‌లను మీరు చూడాలి
 
 android.status.journal.needs.update = జర్నల్‌కు అప్‌డేట్ కావాలి
 
@@ -1419,7 +1419,7 @@ android.wear.hours.spoken =
        *[other] { $count } గంటలు
     }
 
-android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = ఏదీ తరలకపోతే, రెండు పరికరాల్లో solstone, Google Play సేవలు అప్‌డేట్ చేయండి.
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = ఏదీ పంపబడకపోతే, రెండు పరికరాల్లో solstone, Google Play సేవలను అప్‌డేట్ చేయండి.
 
 android.wear.just.now = ఇప్పుడే
 
@@ -1459,7 +1459,7 @@ android.wear.ready = సిద్ధంగా ఉంది
 
 android.wear.relay.notice.full = మీ వాచ్ → మీ ఫోన్ → మీ జర్నల్. Google తన రిలేకు ఎండ్-టు-ఎండ్ ఎన్‌క్రిప్షన్ ఉందని పేర్కొంటుంది.
 
-android.wear.relay.notice.short = Bluetooth అందుబాటులో లేనప్పుడు వాచ్ నుండి ఫోన్‌కు చేరవేత Google ఎన్‌క్రిప్ట్ చేసిన రిలేను వాడవచ్చు.
+android.wear.relay.notice.short = Bluetooth అందుబాటులో లేకపోతే, వాచ్ నుంచి ఫోన్‌కు పంపడానికి Google ఎన్‌క్రిప్ట్ చేసిన రిలేను వాడవచ్చు.
 
 android.wear.row.spoken = { $label }: { $value }
 
@@ -1481,7 +1481,7 @@ android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.
 
 android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = కొంత ఆడియోను పంపడానికి సిద్ధం చేయలేకపోయింది. సేవ్ అయినది మీ వాచ్‌లో ఉంటుంది.
 
-android.wear.start = స్టార్ట్ చేయండి
+android.wear.start = ప్రారంభించండి
 
 android.wear.start.a.session = సెషన్ ప్రారంభించండి
 
@@ -1489,7 +1489,7 @@ android.wear.start.again = మళ్ళీ ప్రారంభించండ�
 
 android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = మళ్ళీ ప్రారంభించండి. మైక్రోఫోన్ రెండోసారి ఆగితే, మీ వాచ్‌ను రీస్టార్ట్ చేయండి.
 
-android.wear.starting = స్టార్ట్ అవుతోంది
+android.wear.starting = ప్రారంభమవుతోంది
 
 android.wear.starts.a.session = సెషన్ ప్రారంభిస్తుంది
 
