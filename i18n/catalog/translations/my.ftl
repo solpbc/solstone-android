@@ -839,13 +839,13 @@ android.migration.try.again = ထပ်စမ်းပါ
 
 android.native.close.drawer = လမ်းညွှန်မီနူး ပိတ်
 
-android.native.close.sheet = ပေါ်လာသည့် အကန့် ပိတ်
+android.native.close.sheet = အောက်ဘက် အကန့် ပိတ်
 
 android.native.default.popup.window.title = ပေါ်လာသည့် ဝင်းဒိုး
 
 android.native.in.progress = လုပ်ဆောင်နေဆဲ
 
-android.native.m3c.dialog = တုံ့ပြန်ရန် အကန့်
+android.native.m3c.dialog = ဒိုင်ယာလော့ဂ်
 
 android.native.navigation.menu = လမ်းညွှန်မီနူး
 
