@@ -1168,7 +1168,7 @@ android.source.journal = dein Journal
 
 android.source.journalconfirmed = Journal bestätigt
 
-android.source.lastcheck = letzter Check-in
+android.source.lastcheck = letzte Meldung
 
 android.source.lastcheck2 = { $it } bei der letzten Meldung
 
@@ -1194,7 +1194,7 @@ android.source.other.sources.stopped.unexpectedly = andere Quellen haben unerwar
 
 android.source.paused = pausiert
 
-android.source.paused.resume.start.intake.again = du hast das pausiert. setze fort, um die Annahme wieder zu starten.
+android.source.paused.resume.start.intake.again = du hast das pausiert. setze die Annahme fort.
 
 android.source.permissions.needed = Berechtigungen nötig
 
@@ -1202,7 +1202,7 @@ android.source.phonestoragealmostfull = der Telefonspeicher ist fast voll. schaf
 
 android.source.ready.set.up = bereit zum Einrichten
 
-android.source.reason.couldn.t.reach.journal = der Grund, warum dein Journal nicht erreichbar war, ist nicht klar.
+android.source.reason.couldn.t.reach.journal = es ist unklar, warum dein Journal nicht erreichbar war.
 
 android.source.recording.couldn.t.be.saved = die Aufnahme konnte nicht gespeichert werden
 
@@ -1212,7 +1212,7 @@ android.source.right.now = gerade jetzt
 
 android.source.session.ended.turn.again.choose = diese Sitzung ist zu Ende. schalte das wieder ein, um zu wählen, was du teilst.
 
-android.source.sessioncontrolswatchphone = die Sitzungssteuerung ist auf deiner Uhr. dieses Telefon kann nicht erkennen, ob das Mikrofon deiner Uhr Audio empfängt.
+android.source.sessioncontrolswatchphone = die Sitzung steuerst du auf deiner Uhr. dieses Telefon erkennt nicht, ob ihr Mikrofon Audio empfängt.
 
 android.source.setting = deine Einstellung
 
@@ -1227,7 +1227,7 @@ android.source.shared.pair = { $first } · { $second }
 
 android.source.shared.triple = { $first } · { $state } · { $relative }
 
-android.source.source.needs.intake.restart = diese Quelle braucht einen Neustart der Annahme
+android.source.source.needs.intake.restart = für diese Quelle muss die Annahme neu starten
 
 android.source.start.intake.again = Annahme erneut starten
 
@@ -1241,7 +1241,7 @@ android.source.storage.full = der Speicher ist voll
 
 android.source.taking = nimmt es entgegen
 
-android.source.taking.tile.off.home.does = eine Kachel von Start zu nehmen schaltet die Quelle nicht aus. es belässt Start bei denen, die du dir wirklich ansiehst.
+android.source.taking.tile.off.home.does = eine Kachel von der Startseite zu nehmen schaltet die Quelle nicht aus. so siehst du dort nur die Kacheln, die du nutzt.
 
 android.source.turn.again = wieder einschalten
 
@@ -1251,9 +1251,9 @@ android.source.unknownjournal = unbekanntes Journal
 
 android.source.waitingwatch = wartet auf deine Uhr
 
-android.source.while.solstone.app.takes.photo = solange das an ist, macht die solstone-App jede Minute ein Foto mit deiner rückwärtigen Kamera und fügt es deinem Journal hinzu.
+android.source.while.solstone.app.takes.photo = solange das an ist, macht die solstone-App jede Minute ein Foto per Rückkamera und fügt es deinem Journal hinzu.
 
-android.source.while.solstone.app.takes.video = solange das an ist, nimmt die solstone-App Video von der App oder dem Bildschirm entgegen, den du wählst, auch während du andere Apps nutzt. es bleibt auf diesem Gerät, bis sie dein Journal erreichen kann.
+android.source.while.solstone.app.takes.video = solange das an ist, empfängt die solstone-App Video der gewählten App oder des Bildschirms, auch wenn du andere Apps nutzt. es bleibt hier, bis die App dein Journal erreicht.
 
 android.status.all.caught.up = alles auf dem neuesten Stand
 
@@ -1270,9 +1270,9 @@ android.status.confirm.mark.model.pendingcount.waiting = { $count ->
 
 android.status.everything.journal = alles ist in deinem Journal
 
-android.status.how.phone.connects = wie dein Telefon verbindet
+android.status.how.phone.connects = wie sich dein Telefon verbindet
 
-android.status.imports.need = Importe brauchen dich
+android.status.imports.need = Importe brauchen deine Aufmerksamkeit
 
 android.status.journal.needs.update = Journal braucht eine Aktualisierung
 
@@ -1333,15 +1333,15 @@ android.status.waiting.sync = wartet auf den Abgleich
 
 android.unknownjournal.bodyaddress = unter { $address } hat etwas diesem Gerät geantwortet, und es ist nicht das Journal, mit dem dieses Gerät gekoppelt ist. das kann ein anderes Gerät sein, das diese Adresse jetzt nutzt, oder dein Journal, wenn seine Identität zurückgesetzt wurde. wenn die mark unter "{ $whatanswered }" zu der passt, die dein Journal jetzt zeigt, kopple dieses Gerät erneut.
 
-android.unknownjournal.bodyrelay = etwas hat diesem Gerät über das Relay geantwortet, und es ist nicht das Journal, mit dem dieses Gerät gekoppelt ist. das ist weniger gewiss als eine direkte Verbindung.
+android.unknownjournal.bodyrelay = dieses Gerät hat über das Relay eine Antwort erhalten. sie kam nicht vom gekoppelten Journal. bei einer direkten Verbindung wäre das eindeutiger.
 
 android.unknownjournal.claimednotverified = behauptet, nicht überprüft
 
-android.unknownjournal.seenat = unbekanntes Journal gesehen unter { $it }
+android.unknownjournal.seenat = unbekanntes Journal unter { $it } erkannt
 
 android.unknownjournal.somethingansweredinsteadjournal = etwas hat statt deines Journals geantwortet
 
-android.unknownjournal.unknownjournalseenthrough = unbekanntes Journal über das Relay gesehen
+android.unknownjournal.unknownjournalseenthrough = unbekanntes Journal über das Relay erkannt
 
 android.unknownjournal.viewdetails = Details anzeigen
 
@@ -1367,11 +1367,11 @@ android.wear.count = { $count }
 
 android.wear.details = Details
 
-android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = schaffe Platz in den Uhreinstellungen, oder öffne solstone auf deinem Telefon, damit gespeichertes Audio weiter kann. starte dann erneut.
+android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = schaffe Platz in den Uhreinstellungen oder öffne solstone auf deinem Telefon, damit gespeichertes Audio übertragen werden kann. starte dann erneut.
 
 android.wear.header.spoken = { $status }, { $duration }
 
-android.wear.held.on.your.watch = auf deiner Uhr zurückgehalten
+android.wear.held.on.your.watch = bleibt auf deiner Uhr
 
 android.wear.hours.minutes.short = { $hours } h { $minutes } min
 
@@ -1382,11 +1382,11 @@ android.wear.hours.spoken = { $count ->
    *[other] { $count } Stunden
 }
 
-android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = wenn sich nichts bewegt, aktualisiere solstone und Google Play-Dienste auf beiden Geräten.
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = wenn nichts übertragen wird, aktualisiere solstone und die Google Play-Dienste auf beiden Geräten.
 
 android.wear.just.now = gerade eben
 
-android.wear.location.is.off.sessions.still.work.without.it = der Ort ist aus. Sitzungen funktionieren auch ohne ihn.
+android.wear.location.is.off.sessions.still.work.without.it = Standort ist aus. Sitzungen funktionieren auch ohne Standort.
 
 android.wear.microphone.access.needed = Mikrofonzugriff nötig
 
@@ -1415,7 +1415,7 @@ android.wear.open.solstone = solstone öffnen
 
 android.wear.open.watch.settings = Uhreinstellungen öffnen
 
-android.wear.phone.checked.in = Telefon gemeldet
+android.wear.phone.checked.in = Telefon hat sich gemeldet
 
 android.wear.ready = bereit
 
@@ -1440,7 +1440,7 @@ android.wear.shows.what.happened = zeigt, was passiert ist
 
 android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = solstone auf deinem Telefon nimmt entgegen, was deine Uhr speichert. installiere es dort oder öffne es.
 
-android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = einiges Audio konnte nicht zum Senden vorbereitet werden. was gespeichert ist, bleibt auf deiner Uhr.
+android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = ein Teil des Audios ließ sich nicht für den Versand vorbereiten. was gespeichert ist, bleibt auf deiner Uhr.
 
 android.wear.start = starten
 
@@ -1468,15 +1468,15 @@ android.wear.tile.spoken = solstone. eine Sitzung starten. öffnen
 
 android.wear.update.solstone.on.your.phone = solstone auf dem Telefon aktualisieren
 
-android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = aktualisiere solstone auf deinem Telefon, damit Gespeichertes weiter kann.
+android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = aktualisiere solstone auf deinem Telefon, damit das Gespeicherte übertragen werden kann.
 
 android.wear.update.solstone.on.your.watch = aktualisiere solstone auf deiner Uhr
 
-android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = aktualisiere solstone auf deiner Uhr, damit Gespeichertes weiter kann.
+android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = aktualisiere solstone auf deiner Uhr, damit das Gespeicherte übertragen werden kann.
 
 android.wear.watch.storage.is.full = Speicher der Uhr ist voll
 
-android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = was gespeichert ist, bleibt hier, bis dein Telefon es entgegennimmt. behalte dein Telefon in der Nähe, mit solstone darauf.
+android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = was gespeichert ist, bleibt hier, bis dein Telefon es entgegennimmt. halte dein Telefon mit solstone in der Nähe.
 
 android.widget.label.model.stateword = { $label }, { $stateword }
 
