@@ -5,7 +5,7 @@ android.about.android.app = Android-App
 android.about.appline.journalline = { $appline }
     { $journalline }
 
-android.about.comfortaa.typeface.solstone.set.by = Comfortaa ist die Schrift, in der solstone gesetzt ist, von Johan Aakerlund.
+android.about.comfortaa.typeface.solstone.set.by = solstone verwendet die Schrift Comfortaa von Johan Aakerlund.
 
 android.about.copied = kopiert
 
@@ -36,7 +36,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = journal
+android.about.journal.name = Journal
 
 android.about.journal.unknown = Journal unbekannt
 
@@ -58,7 +58,7 @@ android.about.may.share.change.under.terms = du darfst es unter den Bedingungen 
 
 android.about.open.source = quelloffen
 
-android.about.privacy.policy = privacy policy
+android.about.privacy.policy = Datenschutzerklärung
 
 android.about.sil.ofl.n1.n1 = SIL OFL 1.1
 
@@ -68,7 +68,7 @@ android.about.solpbc.org.privacy = { $url }
 
 android.about.solstone.comes.with.no.warranty = solstone kommt ohne Gewährleistung, soweit das Gesetz es zulässt.
 
-android.about.solstone.open.source.under.agpl = solstone ist quelloffen, unter der AGPL.
+android.about.solstone.open.source.under.agpl = solstone ist quelloffen und steht unter der AGPL.
 
 android.about.what.app = was in dieser App ist
 
@@ -80,7 +80,7 @@ android.agesignal.playverification = Google Play muss dein Alter bestätigen, be
 
 android.agesignal.under13 = solstone ist für Personen ab 13.
 
-android.calendar.add.these.journal = diese zu deinem Journal hinzufügen
+android.calendar.add.these.journal = zu deinem Journal hinzufügen
 
 android.calendar.all.only.history.phone.s = alles ist nur der Verlauf, den der Kalender dieses Telefons gespeichert hat, nicht alles im Konto.
 
@@ -88,7 +88,7 @@ android.calendar.all.phone = alles auf diesem Telefon
 
 android.calendar.allow.calendar = Kalender erlauben
 
-android.calendar.allow.calendar.access.preview.events = erlaube den Kalenderzugriff, um eine Vorschau deiner Termine zu sehen. es wird nichts hinzugefügt, bis du bestätigst.
+android.calendar.allow.calendar.access.preview.events = Kalenderzugriff für die Vorschau erlauben. hinzugefügt wird erst nach Bestätigung.
 
 android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
     [one] es werden { $done } von { $total } hereingeholt
@@ -105,13 +105,13 @@ android.calendar.dates.preview = Datumsangaben in dieser Vorschau
 
 android.calendar.events.check = Termine in dieser Prüfung
 
-android.calendar.history.with.one.year.ahead = Verlauf, mit einem Jahr im Voraus
+android.calendar.history.with.one.year.ahead = Verlauf plus ein Jahr im Voraus
 
 android.calendar.journal.needs.update.before.these = dein Journal braucht eine Aktualisierung, bevor diese Notizen hineinkönnen.
 
 android.calendar.last.check.checkedat = letzte Prüfung { $checkedat }
 
-android.calendar.last.check.couldn.t.finish = die letzte Prüfung konnte nicht fertig werden. prüfe den Kalenderzugriff und den freien Speicher, dann versuch es noch einmal.
+android.calendar.last.check.couldn.t.finish = letzte Prüfung fehlgeschlagen. prüfe Kalenderzugriff und freien Speicher, dann versuch es erneut.
 
 android.calendar.last.n30.days = die letzten 30 Tage
 
@@ -131,7 +131,7 @@ android.calendar.pause.calendar = Kalender pausieren
 
 android.calendar.phone.has.no.calendars.solstone = dieses Telefon hat keine Kalender, die die solstone-App lesen kann.
 
-android.calendar.preview.couldn.t.finish.check = die Vorschau konnte nicht fertig werden. prüfe den Kalenderzugriff und den freien Speicher, dann versuch es noch einmal.
+android.calendar.preview.couldn.t.finish.check = Vorschau fehlgeschlagen. prüfe Kalenderzugriff und freien Speicher, dann versuch es erneut.
 
 android.calendar.resume.calendar = Kalender fortsetzen
 
@@ -164,7 +164,7 @@ android.gap.saturday = Samstag
 
 android.gap.seen = gesehen
 
-android.gap.some.what.shared.didn.t = einiges von dem, was du geteilt hast, hat es nicht erreicht.
+android.gap.some.what.shared.didn.t = ein Teil deiner geteilten Inhalte kam nicht in deinem Journal an.
 
 android.gap.some.what.shared.since.weekdayname = einiges von dem, was du seit { $earliest } geteilt hast, hat es nicht erreicht.
 
@@ -212,7 +212,7 @@ android.import.device = auf diesem Gerät
 
 android.import.device.can.t.convert.photo = dieses Gerät kann dieses Foto nicht umwandeln
 
-android.import.device.not.paired.with.journal = dieses Gerät ist nicht mit deinem Journal gekoppelt. Importe warten hier, bis du ein Journal verbindest.
+android.import.device.not.paired.with.journal = Gerät nicht mit deinem Journal gekoppelt. Importe warten hier auf ein Journal.
 
 android.import.done = fertig
 
@@ -252,7 +252,7 @@ android.import.openscreenshots = Bildschirmfotos öffnen
 
 android.import.queue.offline = wartet, bis dein Journal wieder verbunden ist.
 
-android.import.recent = kürzlich
+android.import.recent = neueste Importe
 
 android.import.recent.all.history = der gesamte Importverlauf in deinem Journal
 
@@ -284,13 +284,13 @@ android.import.review.in.journal.a11y = { $name } in deinem Journal prüfen
 
 android.import.row.sending.detail = wird an dein Journal gesendet…
 
-android.import.row.waiting.detail = wartet darauf, in dein Journal zu gehen
+android.import.row.waiting.detail = wartet auf den Versand an dein Journal
 
 android.import.s.already.gone.from.device = es ist schon von diesem Gerät weg.
 
 android.import.s.already.journal = es ist schon in deinem Journal.
 
-android.import.s.larger.than.journal.takes = es ist größer, als dein Journal entgegennimmt
+android.import.s.larger.than.journal.takes = zu groß für dein Journal
 
 android.import.s.sending.now.so.nothing = es wird gerade gesendet, also hat sich nichts geändert.
 
@@ -311,7 +311,7 @@ android.import.sending.journal = wird an dein Journal gesendet.
 
 android.import.setupscreenshots = Bildschirmfotos einrichten
 
-android.import.something.were.adding.didn.t = etwas, das du hinzugefügt hast, wurde nicht fertig gespeichert. füge es noch einmal hinzu.
+android.import.something.were.adding.didn.t = etwas wurde nicht ganz gespeichert. füge es erneut hinzu.
 
 android.import.state.items.size.share.sheet = { $count ->
     [one] und { $count } mehr
@@ -350,7 +350,7 @@ android.import.waiting = wartet
 
 android.import.waiting.for.review = wartet auf deine Prüfung
 
-android.import.waiting.go.journal = wartet darauf, in dein Journal zu gehen.
+android.import.waiting.go.journal = wartet auf den Versand an dein Journal.
 
 android.intake.events = { $count ->
     [one] { $count } Termin
@@ -458,7 +458,7 @@ android.journal.dismiss = verwerfen
 
 android.journal.file.selection.isn.t.available = um hier eine Datei hinzuzufügen, nimm die Import-Kachel oder teile sie mit deinem Journal.
 
-android.journal.lost.connection.journal.keep.solstone = die Verbindung zu deinem Journal ist weg. lass die solstone-App offen und versuch es noch einmal.
+android.journal.lost.connection.journal.keep.solstone = Verbindung zum Journal verloren. lass die solstone-App offen und versuch es erneut.
 
 android.journal.that.link.isn.t.available = dieser Link ist in der App nicht verfügbar.
 
@@ -466,7 +466,7 @@ android.journalmark.cancel.pairing = Kopplung abbrechen
 
 android.journalmark.cancel.pairing.discard.attempt = Kopplung abbrechen und diesen Versuch verwerfen
 
-android.journalmark.check.journal.s.mark.didn = die Prüfung für die mark deines Journals ist nicht fertig geworden. das heißt nicht, dass die marks voneinander abweichen.
+android.journalmark.check.journal.s.mark.didn = Prüfung der mark deines Journals unvollständig. das heißt nicht, dass die marks abweichen.
 
 android.journalmark.connecting = wird verbunden…
 
@@ -556,7 +556,7 @@ android.migration.choose.device = Gerät wählen
 
 android.migration.couldn.t.load.devices.journal = die Geräte in deinem Journal konnten nicht geladen werden. versuch es noch einmal, wenn dein Journal erreichbar ist.
 
-android.migration.device.continues.its.name.history = dieses Gerät führt seinen Namen und seinen Verlauf fort. das gewählte Gerät verliert den Zugriff auf dein Journal.
+android.migration.device.continues.its.name.history = dieses Gerät übernimmt Namen und Verlauf des gewählten Geräts. das gewählte Gerät verliert den Zugriff auf dein Journal.
 
 android.migration.device.couldn.t.open.its = dieses Gerät konnte seine gespeicherte Verbindung zu deinem Journal nicht öffnen. alles, was aufs Senden wartet, ist noch hier. kopple erneut, um wieder zu verbinden.
 
@@ -572,7 +572,7 @@ android.migration.devices.unavailable = Geräte nicht verfügbar
 
 android.migration.getting.device.ready = dieses Gerät wird bereit gemacht
 
-android.migration.journal.couldn.t.apply.choice = dein Journal konnte diese Auswahl nicht anwenden. deine aktuelle Verbindung funktioniert weiter.
+android.migration.journal.couldn.t.apply.choice = dein Journal konnte die Auswahl nicht anwenden. deine Verbindung bleibt aktiv.
 
 android.migration.journal.doesn.t.support.move = dein Journal unterstützt diesen Umzug noch nicht. alles, was aufs Senden wartet, bleibt auf diesem Gerät. aktualisiere dein Journal und versuch es dann noch einmal.
 
@@ -622,7 +622,7 @@ android.native.state.on = An
 
 android.native.switch.role = Schalter
 
-android.obsidian.accessvaultlostchoose = der Zugriff auf diesen Tresor ist verloren. wähle den Tresor erneut.
+android.obsidian.accessvaultlostchoose = der Zugriff auf diesen Tresor ist verloren gegangen. wähle ihn erneut.
 
 android.obsidian.androidmaydelaybackground = Android kann Prüfungen im Hintergrund verzögern. öffne die App nach Beenden erzwingen, damit wieder geprüft wird.
 
@@ -650,7 +650,7 @@ android.obsidian.choosefolder = Ordner wählen
 
 android.obsidian.choosevaultagain = den Tresor erneut wählen
 
-android.obsidian.choosevaultdevicestorage = wähle einen Tresor im Gerätespeicher. Tresore, die nur in Obsidian liegen, sind hier nicht verfügbar.
+android.obsidian.choosevaultdevicestorage = wähle einen Tresor im Gerätespeicher. nur in Obsidian gespeicherte Tresore sind hier nicht verfügbar.
 
 android.obsidian.continue = fortfahren
 
@@ -704,13 +704,13 @@ android.obsidian.vaultsnamecan = der Name dieses Tresors kann nicht verwendet we
 
 android.obsidian.waitingjournalupdate = wartet auf eine Aktualisierung des Journals
 
-android.obsidian.warningvault = ein Tresor namens "{ $warningvault }" wurde zuletzt von { $warningdevice } am { $date } abgeglichen. auch von diesem Telefon fortfahren?
+android.obsidian.warningvault = Tresor "{ $warningvault }": letzter Abgleich am { $date } von { $warningdevice }. auch von diesem Telefon fortfahren?
 
 android.ownerfacts.line = —
 
-android.pairing.already.pairing.give.moment = die Kopplung läuft schon. gib ihr einen Moment.
+android.pairing.already.pairing.give.moment = die Kopplung läuft schon. warte einen Moment.
 
-android.pairing.app.busy.give.moment = die App ist beschäftigt. gib ihr einen Moment.
+android.pairing.app.busy.give.moment = die App ist beschäftigt. warte einen Moment.
 
 android.pairing.camera.couldn.t.start.try = die Kamera konnte nicht starten. versuch es noch einmal, und wenn eine andere App die Kamera nutzt, schließe sie zuerst.
 
@@ -758,7 +758,7 @@ android.pairing.that.pairing.link.isn.t = diesen Kopplungslink kann die solstone
 
 android.phone.about = über
 
-android.phone.already.home = schon auf Start
+android.phone.already.home = bereits unter Start
 
 android.phone.audio = Audio
 
@@ -787,7 +787,7 @@ android.phone.item = Element
 
 android.phone.keep.both = beide behalten
 
-android.phone.not.home = nicht auf Start
+android.phone.not.home = nicht unter Start
 
 android.phone.not.now = nicht jetzt
 
@@ -823,7 +823,7 @@ android.phone.text = Text
 
 android.phone.try.now = jetzt versuchen
 
-android.phone.up = nach oben
+android.phone.up = zurück
 
 android.phone.watch.start = auf deiner Uhr starten
 
@@ -861,9 +861,9 @@ android.screenshots.backfillinyourjournal = { $done ->
 }
 
 android.screenshots.backfillscreenshots = { $done ->
-    [one] { $done } von { $total } Bildschirmfoto in deinem Journal
-   *[other] { $done } von { $total } Bildschirmfotos in deinem Journal
-}
+        [one] { $done } von { $total } Bildschirmfotos in deinem Journal
+       *[other] { $done } von { $total } Bildschirmfotos in deinem Journal
+    }
 
 android.screenshots.beforetoday = von vor heute
 
@@ -910,7 +910,7 @@ android.screenshots.resume = fortsetzen
 
 android.screenshots.screenshotalreadyjournalstays = ein Bildschirmfoto, das schon in deinem Journal ist, bleibt dort, wenn du es aus dem Ordner löschst.
 
-android.screenshots.screenshotcouldntcome = dieses Bildschirmfoto konnte nicht hereinkommen, deshalb bleibt es im Ordner.
+android.screenshots.screenshotcouldntcome = Bildschirmfoto nicht übernommen. es bleibt im Ordner.
 
 android.screenshots.screenshotcouldntread = dieses Bildschirmfoto konnte nicht gelesen werden.
 
@@ -930,7 +930,7 @@ android.screenshots.solstoneappreadsonly = die solstone-App liest nur den Ordner
 
 android.screenshots.startfromtoday = ab heute starten
 
-android.screenshots.waitinggojournal = wartet darauf, in dein Journal zu gehen
+android.screenshots.waitinggojournal = wartet auf den Versand an dein Journal
 
 android.screenshots.waitingjournalupdatescreenshots = wartet auf eine Journal-Aktualisierung. deine Bildschirmfotos warten auf diesem Gerät.
 
@@ -1048,7 +1048,7 @@ android.shelf.nothing.yet.fills.as.app = noch nichts. das füllt sich, während 
 
 android.shelf.notifications.from.journal.need.separate = Benachrichtigungen aus deinem Journal brauchen eine eigene App, um dieses Telefon zu erreichen, und keine ist installiert. installiere ntfy, öffne es einmal und komm dann hierher zurück.
 
-android.shelf.off.until.turn.journal.encrypts = aus, bis du es einschaltest. dein Journal verschlüsselt jede davon für den eigenen Schlüssel dieses Telefons.
+android.shelf.off.until.turn.journal.encrypts = aus, bis du es einschaltest. dein Journal verschlüsselt jede Nachricht für den Schlüssel dieses Telefons.
 
 android.shelf.open.notification.settings = Benachrichtigungseinstellungen öffnen
 
@@ -1090,11 +1090,11 @@ android.shellactivity.connectagain = erneut verbinden
 
 android.shellactivity.copyfulllinkchat = kopiere den vollständigen Link aus deinem Chat und öffne ihn erneut.
 
-android.shellactivity.googleplayservicesneeds = Google Play-Dienste brauchen Aufmerksamkeit. aktiviere oder aktualisiere sie in den Telefoneinstellungen, damit die Zustellung an die Uhr weitergeht.
+android.shellactivity.googleplayservicesneeds = aktiviere oder aktualisiere die Google Play-Dienste in den Telefoneinstellungen, damit die Uhr wieder senden kann.
 
 android.shellactivity.heldmaterialcouldnot = zurückgehaltenes Material konnte nicht gelesen werden. prüfe den Speicher in den Telefoneinstellungen und öffne solstone erneut.
 
-android.shellactivity.journaldeliverywaitingcheck = die Zustellung an dein Journal wartet. prüfe die Verbindung über die Karte deines Journals. das Material bleibt auf diesem Telefon.
+android.shellactivity.journaldeliverywaitingcheck = Versand ans Journal steht aus. prüfe die Verbindung über die Karte deines Journals. das Material bleibt auf diesem Telefon.
 
 android.shellactivity.journallinkisnt = dieser Journal-Link ist nicht gültig.
 
@@ -1120,7 +1120,7 @@ android.source.audio.intake.may.resume.after = Audio-Annahme kann nach einem Neu
 
 android.source.audio.off.setting.may.not = die Einstellung Audio aus wurde vielleicht nicht gespeichert
 
-android.source.checked = geprüft in { $it }
+android.source.checked = letzter Kontakt { $it }
 
 android.source.connected = verbunden
 
@@ -1144,11 +1144,11 @@ android.source.getting.ready = wird vorbereitet…
 
 android.source.getting.ready.connecting.journal = wird vorbereitet. wird mit deinem Journal verbunden.
 
-android.source.give.tile.home = gib dem eine Kachel auf Start
+android.source.give.tile.home = Kachel zu Start hinzufügen
 
 android.source.grant.permissions = Berechtigungen gewähren
 
-android.source.heardwatch = von deiner Uhr gehört
+android.source.heardwatch = Kontakt von deiner Uhr erhalten
 
 android.source.heldphone = auf diesem Telefon zurückgehalten
 
