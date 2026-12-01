@@ -6,7 +6,7 @@ android.about.appline.journalline =
     { $appline }
     { $journalline }
 
-android.about.comfortaa.typeface.solstone.set.by = Comfortaa అనేది solstone సెట్ అయి ఉన్న టైప్‌ఫేస్, Johan Aakerlund రూపొందించారు.
+android.about.comfortaa.typeface.solstone.set.by = solstoneలో వాడే Comfortaa టైప్‌ఫేస్‌ను Johan Aakerlund రూపొందించారు.
 
 android.about.copied = కాపీ అయింది
 
@@ -37,7 +37,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = journal
+android.about.journal.name = జర్నల్
 
 android.about.journal.unknown = జర్నల్ తెలియదు
 
@@ -59,7 +59,7 @@ android.about.may.share.change.under.terms = GNU Affero General Public License, 
 
 android.about.open.source = ఓపెన్ సోర్స్
 
-android.about.privacy.policy = privacy policy
+android.about.privacy.policy = గోప్యతా విధానం
 
 android.about.sil.ofl.n1.n1 = SIL OFL 1.1
 
@@ -107,7 +107,7 @@ android.calendar.dates.preview = ఈ ప్రివ్యూలో తేదీ
 
 android.calendar.events.check = ఈ సరిచూపులో ఈవెంట్‌లు
 
-android.calendar.history.with.one.year.ahead = చరిత్ర, ఒక సంవత్సరం ముందుతో
+android.calendar.history.with.one.year.ahead = చరిత్రతో పాటు రాబోయే ఒక సంవత్సరం
 
 android.calendar.journal.needs.update.before.these = ఈ నోట్‌లు చేరే ముందు మీ జర్నల్‌కు అప్‌డేట్ కావాలి.
 
@@ -123,7 +123,7 @@ android.calendar.no.complete.check.yet = పూర్తి సరిచూప�
 
 android.calendar.none.before.today = ఈ రోజుకు ముందు ఏవీ లేవు
 
-android.calendar.note.needs.attention.before.can = ఈ నోట్ మీ జర్నల్‌కు వెళ్లే ముందు దానికి శ్రద్ధ కావాలి.
+android.calendar.note.needs.attention.before.can = ఈ నోట్‌ను జర్నల్‌కు చేర్చే ముందు దాన్ని సరిచూడాలి.
 
 android.calendar.one.year = ఒక సంవత్సరం
 
@@ -133,13 +133,13 @@ android.calendar.pause.calendar = క్యాలెండర్ పాజ్ �
 
 android.calendar.phone.has.no.calendars.solstone = ఈ ఫోన్‌లో solstone యాప్ చదవగల క్యాలెండర్‌లు లేవు.
 
-android.calendar.preview.couldn.t.finish.check = ప్రివ్యూ పూర్తి చేయలేకపోయింది. క్యాలెండర్ యాక్సెస్, ఖాళీ చోటు సరిచూసి మళ్ళీ ప్రయత్నించండి.
+android.calendar.preview.couldn.t.finish.check = ప్రివ్యూ పూర్తికాలేదు. క్యాలెండర్ యాక్సెస్, ఖాళీ స్థలం సరిచూసి మళ్లీ ప్రయత్నించండి.
 
 android.calendar.resume.calendar = క్యాలెండర్ కొనసాగించండి
 
 android.calendar.six.months = ఆరు నెలలు
 
-android.calendar.what.s.already.journal.stays = మీరు పాజ్ చేసినా, లేదా క్యాలెండర్‌ను ఆఫ్‌లో చేసినా, మీ జర్నల్‌లో ఇప్పటికే ఉన్నది ఉండిపోతుంది.
+android.calendar.what.s.already.journal.stays = క్యాలెండర్‌ను పాజ్ చేసినా, ఆఫ్ చేసినా, మీ జర్నల్‌లో ఇప్పటికే ఉన్నది అలాగే ఉంటుంది.
 
 android.calendar.while.calendar.solstone.app.checks = క్యాలెండర్ ఆన్‌లో ఉంటే solstone యాప్ దాన్ని బ్యాక్‌గ్రౌండ్‌లో సరిచూస్తుంది. android ఆ సరిచూపులను ఆలస్యం చేయవచ్చు.
 
@@ -287,7 +287,7 @@ android.import.review.in.journal.a11y = మీ జర్నల్‌లో { $na
 
 android.import.row.sending.detail = మీ జర్నల్‌కు పంపిస్తోంది…
 
-android.import.row.waiting.detail = మీ జర్నల్‌కు వెళ్లేందుకు వేచి ఉంది
+android.import.row.waiting.detail = మీ జర్నల్‌కు పంపడానికి వేచి ఉంది
 
 android.import.s.already.gone.from.device = అది ఈ పరికరం నుండి ఇప్పటికే పోయింది.
 
@@ -359,7 +359,7 @@ android.import.waiting = వేచి ఉంది
 
 android.import.waiting.for.review = మీ సమీక్ష కోసం వేచి ఉంది
 
-android.import.waiting.go.journal = మీ జర్నల్‌లోకి వెళ్ళడానికి వేచి ఉంది.
+android.import.waiting.go.journal = మీ జర్నల్‌కు పంపడానికి వేచి ఉంది.
 
 android.intake.events =
     { $count ->
@@ -433,36 +433,34 @@ android.intake.screenshots =
 
 android.intake.sofar = ఇప్పటి వరకు
 
-android.intake.startedthismonth =
-    { $month ->
-        *[january] జనవరి { $day }
-         [february] ఫిబ్రవరి { $day }
-         [march] మార్చి { $day }
-         [april] ఏప్రిల్ { $day }
-         [may] మే { $day }
-         [june] జూన్ { $day }
-         [july] జూలై { $day }
-         [august] ఆగస్టు { $day }
-         [september] సెప్టెంబర్ { $day }
-         [october] అక్టోబర్ { $day }
-         [november] నవంబర్ { $day }
-         [december] డిసెంబర్ { $day }
+android.intake.startedthismonth = { $month ->
+        *[january] { $day } జనవరి
+         [february] { $day } ఫిబ్రవరి
+         [march] { $day } మార్చి
+         [april] { $day } ఏప్రిల్
+         [may] { $day } మే
+         [june] { $day } జూన్
+         [july] { $day } జూలై
+         [august] { $day } ఆగస్టు
+         [september] { $day } సెప్టెంబర్
+         [october] { $day } అక్టోబర్
+         [november] { $day } నవంబర్
+         [december] { $day } డిసెంబర్
     }
 
-android.intake.startedyear =
-    { $month ->
-        *[january] జనవరి { $day }, { $year }
-         [february] ఫిబ్రవరి { $day }, { $year }
-         [march] మార్చి { $day }, { $year }
-         [april] ఏప్రిల్ { $day }, { $year }
-         [may] మే { $day }, { $year }
-         [june] జూన్ { $day }, { $year }
-         [july] జూలై { $day }, { $year }
-         [august] ఆగస్టు { $day }, { $year }
-         [september] సెప్టెంబర్ { $day }, { $year }
-         [october] అక్టోబర్ { $day }, { $year }
-         [november] నవంబర్ { $day }, { $year }
-         [december] డిసెంబర్ { $day }, { $year }
+android.intake.startedyear = { $month ->
+        *[january] { $day } జనవరి, { $year }
+         [february] { $day } ఫిబ్రవరి, { $year }
+         [march] { $day } మార్చి, { $year }
+         [april] { $day } ఏప్రిల్, { $year }
+         [may] { $day } మే, { $year }
+         [june] { $day } జూన్, { $year }
+         [july] { $day } జూలై, { $year }
+         [august] { $day } ఆగస్టు, { $year }
+         [september] { $day } సెప్టెంబర్, { $year }
+         [october] { $day } అక్టోబర్, { $year }
+         [november] { $day } నవంబర్, { $year }
+         [december] { $day } డిసెంబర్, { $year }
     }
 
 android.intake.totalsince = { $total }, { $started } నుండి
@@ -487,7 +485,7 @@ android.journalmark.cancel.pairing = పెయిరింగ్ రద్దు
 
 android.journalmark.cancel.pairing.discard.attempt = పెయిరింగ్ రద్దు చేసి ఈ ప్రయత్నం వదలండి
 
-android.journalmark.check.journal.s.mark.didn = మీ జర్నల్ మార్క్ సరిచూపు పూర్తి కాలేదు. మార్కు‌లు విభేదిస్తున్నాయని కాదు.
+android.journalmark.check.journal.s.mark.didn = మీ జర్నల్ మార్క్ సరిచూపు పూర్తికాలేదు. అంత మాత్రాన మార్క్‌లు సరిపోలలేదని కాదు.
 
 android.journalmark.connecting = కనెక్ట్ అవుతోంది…
 
@@ -505,7 +503,7 @@ android.journalmark.disconnecting.phone = ఈ ఫోన్‌ను డిస్
 
 android.journalmark.does.match.journal = ఇది మీ జర్నల్‌తో సరిపోతుందా?
 
-android.journalmark.fallbackjournal = journal
+android.journalmark.fallbackjournal = జర్నల్
 
 android.journalmark.fallbackmark = మార్క్
 
@@ -537,9 +535,9 @@ android.journalmark.scan.again = మళ్ళీ స్కాన్ చేయం
 
 android.journalmark.that.doesn.t.match = అది సరిపోదు
 
-android.journalmark.wordnot = కాదు
+android.journalmark.wordnot = మార్క్
 
-android.journalmark.wordpresented = చూపించబడింది
+android.journalmark.wordpresented = చూపలేదు
 
 android.journalmark.yes.my.journal = అవును, ఇది నా జర్నల్
 
@@ -553,7 +551,7 @@ android.licences.efflongwordlist = EFF పొడవైన పదజాలం
 
 android.licences.effwordlist = EFF పొడవైన పదజాలం Electronic Frontier Foundation వారిది, { $licenseurl } కింద.
 
-android.licences.iscmit = ISC and MIT
+android.licences.iscmit = ISC మరియు MIT
 
 android.licences.lucide = Lucide
 
@@ -563,7 +561,7 @@ android.migration.anything.waiting.send.stays.device = పంపడానిక�
 
 android.migration.anything.waiting.send.stays.device.n2 = పంపడానికి వేచి ఉన్నది ఈ పరికరంలోనే ఉంటుంది. మీ జర్నల్ కనెక్ట్ అవ్వగలిగినప్పుడు మళ్ళీ ప్రయత్నించండి.
 
-android.migration.can.keep.both.or.choose = మీరు రెండూ ఉంచవచ్చు, లేదా ఈ పరికరం భర్తీ చేయాల్సిన పరికరాన్ని ఎంచుకోండి.
+android.migration.can.keep.both.or.choose = రెండింటినీ ఉంచవచ్చు. లేదా, ఈ పరికరం దేని స్థానంలో రావాలో ఎంచుకోండి.
 
 android.migration.can.t.reach.journal = మీ జర్నల్‌తో కనెక్ట్ కాలేదు
 
@@ -577,7 +575,7 @@ android.migration.choose.device = ఒక పరికరాన్ని ఎం�
 
 android.migration.couldn.t.load.devices.journal = మీ జర్నల్‌లోని పరికరాలను లోడ్ చేయలేకపోయింది. మీ జర్నల్ కనెక్ట్ అవ్వగలిగినప్పుడు మళ్ళీ ప్రయత్నించండి.
 
-android.migration.device.continues.its.name.history = ఈ పరికరం తన పేరును, చరిత్రను కొనసాగిస్తుంది. ఎంచుకున్న పరికరం మీ జర్నల్‌కు యాక్సెస్ కోల్పోతుంది.
+android.migration.device.continues.its.name.history = ఎంచుకున్న పరికరం పేరు, చరిత్ర ఈ పరికరానికి వస్తాయి. ఇక ఆ పరికరానికి మీ జర్నల్ యాక్సెస్ ఉండదు.
 
 android.migration.device.couldn.t.open.its = ఈ పరికరం మీ జర్నల్‌తో సేవ్ అయిన కనెక్షన్‌ను తెరవలేకపోయింది. పంపడానికి వేచి ఉన్నది ఇక్కడే ఉంది. మళ్ళీ కనెక్ట్ కావడానికి మళ్ళీ పెయిరింగ్ చేయండి.
 
@@ -753,7 +751,7 @@ android.pairing.couldn.t.reach.journal.at.n2 = { $outcome } వద్ద మీ 
 
 android.pairing.device.isn.t.network.get = ఈ పరికరం నెట్‌వర్క్‌లో లేదు. తిరిగి ఒక నెట్‌వర్క్‌లోకి వచ్చి, మళ్ళీ ప్రయత్నించండి. solstone యాప్ స్వీకరించినది ఈ పరికరంలో ఉంది, అది మీ జర్నల్‌తో కనెక్ట్ అవ్వగలిగిన వెంటనే మీ జర్నల్‌కు వెళుతుంది.
 
-android.pairing.enter.valid.pairing.link.from = మీ జర్నల్ నుండి చెల్లుబాటు అయ్యే పెయిరింగ్ లింక్‌ను ఇవ్వండి.
+android.pairing.enter.valid.pairing.link.from = మీ జర్నల్ నుంచి చెల్లుబాటు అయ్యే పెయిరింగ్ లింక్‌ను పేస్ట్ చేయండి.
 
 android.pairing.journal.s.computer.open.network = మీ జర్నల్ కంప్యూటర్‌లో "{ $networklabel }" తెరిచి, "{ $pairadevice }" ఎంచుకోండి. ఆపై అది చూపే కోడ్‌ను స్కాన్ చేయండి.
 
@@ -777,7 +775,7 @@ android.pairing.scan.code = కోడ్‌ను స్కాన్ చేయ�
 
 android.pairing.solstone.app.using.camera.right = solstone యాప్ ఇప్పుడు కెమెరాను వాడుతోంది. మళ్ళీ ప్రయత్నించండి, లేదా స్కాన్ చేయడానికి కెమెరా మూలాన్ని ఆఫ్ చేయండి.
 
-android.pairing.something.answered.at.value.but = { $endpointport } వద్ద ఏదో స్పందించింది, కానీ అది మీ జర్నల్ అని నిరూపించలేకపోయింది. మీరు మీ జర్నల్ నెట్‌వర్క్‌కు నేరుగా, లేదా మీ vpn ద్వారా కనెక్ట్ అయి ఉన్నారని నిర్ధారించుకుని, ఆపై మళ్ళీ ప్రయత్నించండి.
+android.pairing.something.answered.at.value.but = { $endpointport } వద్ద స్పందన వచ్చింది. అది మీ జర్నల్ అని నిర్ధారణ కాలేదు. జర్నల్ నెట్‌వర్క్‌కు నేరుగా లేదా మీ vpn ద్వారా కనెక్ట్ అయి మళ్లీ ప్రయత్నించండి.
 
 android.pairing.that.pairing.link.isn.t = ఆ పెయిరింగ్ లింక్ solstone యాప్ చదవగలిగేది కాదు. మీ జర్నల్‌లో కొత్త పెయిరింగ్ కోడ్ చూపించి మళ్ళీ ప్రయత్నించండి.
 
@@ -850,7 +848,7 @@ android.phone.text = వచనం
 
 android.phone.try.now = ఇప్పుడు ప్రయత్నించండి
 
-android.phone.up = పైకి
+android.phone.up = వెనక్కి వెళ్లండి
 
 android.phone.watch.start = మీ వాచ్‌లో ప్రారంభించండి
 
@@ -888,10 +886,9 @@ android.screenshots.backfillinyourjournal =
        *[other] { $done } / { $total } మీ జర్నల్‌లో
     }
 
-android.screenshots.backfillscreenshots =
-    { $done ->
-        [one] { $done } / { $total } స్క్రీన్‌షాట్ మీ జర్నల్‌లో
-       *[other] { $done } / { $total } స్క్రీన్‌షాట్‌లు మీ జర్నల్‌లో
+android.screenshots.backfillscreenshots = { $done ->
+        [one] { $total } స్క్రీన్‌షాట్‌లలో { $done } మీ జర్నల్‌లో
+       *[other] { $total } స్క్రీన్‌షాట్‌లలో { $done } మీ జర్నల్‌లో
     }
 
 android.screenshots.beforetoday = ఈ రోజుకు ముందు నుండి
@@ -952,21 +949,21 @@ android.screenshots.screenshotstakewaitdevice = మీరు జర్నల్�
 
 android.screenshots.screenshottoobigcome = ఈ స్క్రీన్‌షాట్ లోపలికి రావడానికి చాలా పెద్దది, కాబట్టి అది ఫోల్డర్‌లోనే ఉంటుంది.
 
-android.screenshots.solstoneapplooksnew = మీరు తెరిచినప్పుడు solstone యాప్ కొత్త స్క్రీన్‌షాట్‌లు కోసం వెతుకుతుంది, కాబట్టి ఒకటి మీ జర్నల్‌కు చేరడానికి కొంత సేపు పట్టవచ్చు.
+android.screenshots.solstoneapplooksnew = తెరిచినప్పుడు solstone యాప్ కొత్త స్క్రీన్‌షాట్‌ల కోసం చూస్తుంది. అవి మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
 
-android.screenshots.solstoneapplooksnew2 = మీరు తెరిచినప్పుడు, మరియు బ్యాక్‌గ్రౌండ్‌లో అప్పుడప్పుడు, solstone యాప్ కొత్త స్క్రీన్‌షాట్‌లు కోసం వెతుకుతుంది, కాబట్టి ఒకటి మీ జర్నల్‌కు చేరడానికి కొంత సేపు పట్టవచ్చు.
+android.screenshots.solstoneapplooksnew2 = solstone యాప్ తెరిచినప్పుడు, అప్పుడప్పుడు బ్యాక్‌గ్రౌండ్‌లో కూడా కొత్త స్క్రీన్‌షాట్‌ల కోసం చూస్తుంది. అవి మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
 
 android.screenshots.solstoneappreadsonly = solstone యాప్ మీరు ఎంచుకున్న ఫోల్డర్‌ను మాత్రమే చదువుతుంది.
 
 android.screenshots.startfromtoday = ఈ రోజు నుండి ప్రారంభించండి
 
-android.screenshots.waitinggojournal = మీ జర్నల్‌కు వెళ్లేందుకు వేచి ఉంది
+android.screenshots.waitinggojournal = మీ జర్నల్‌కు పంపడానికి వేచి ఉంది
 
 android.screenshots.waitingjournalupdatescreenshots = జర్నల్ అప్‌డేట్ కోసం వేచి ఉంది. మీ స్క్రీన్‌షాట్‌లు ఈ పరికరంలో వేచి ఉంటాయి.
 
 android.screenshots.whatsalreadyjournal = మీరు పాజ్ చేసినా, లేదా దీన్ని ఆఫ్ చేసినా, మీ జర్నల్‌లో ఇప్పటికే ఉన్నది అలాగే ఉంటుంది.
 
-android.screenshots.whilesolstoneapptakes = ఇది ఆన్ అయి ఉన్నప్పుడు, మీరు తీసే స్క్రీన్‌షాట్‌లను solstone యాప్ స్వీకరిస్తుంది, మరియు మీరు తీసిన నిమిషానికి ప్రతిదాన్ని మీ జర్నల్ ఉంచుకుంటుంది.
+android.screenshots.whilesolstoneapptakes = ఇది ఆన్‌లో ఉంటే solstone యాప్ మీ స్క్రీన్‌షాట్‌లను స్వీకరిస్తుంది. తీసిన నిమిషం ఆధారంగా ప్రతి స్క్రీన్‌షాట్‌ను మీ జర్నల్ ఉంచుకుంటుంది.
 
 android.setup.add.more = మరిన్ని చేర్చండి
 
@@ -980,7 +977,7 @@ android.setup.i.already.have.one = నాకు ఇప్పటికే ఒక�
 
 android.setup.import = ఇంపోర్ట్
 
-android.setup.journal.always.private.only.yours = మీ జర్నల్ ఎప్పుడూ ప్రైవేట్, మీదే.
+android.setup.journal.always.private.only.yours = మీ జర్నల్ ఎప్పుడూ ప్రైవేట్. అది మీది మాత్రమే.
 
 android.setup.opensetuppage = సెటప్ పేజీ తెరవండి
 
@@ -992,11 +989,11 @@ android.setup.send.yourself.link = లింక్‌ను మీకు మీ�
 
 android.setup.setupjournal = జర్నల్‌ను సెటప్ చేయండి
 
-android.setup.solstone.app.takes.what.share = solstone యాప్ మీరు పంచుకున్నదాన్ని స్వీకరిస్తుంది, మరియు అంతా మీ జర్నల్‌లోకి వెళుతుంది.
+android.setup.solstone.app.takes.what.share = మీరు పంచుకున్నదాన్ని solstone యాప్ స్వీకరిస్తుంది. అదంతా మీ జర్నల్‌లోకి వెళ్తుంది.
 
 android.setup.sources = మూలాలు
 
-android.setup.today.journal.lives.computer.own = ఈరోజు అది మీ కంప్యూటర్‌లో ఉంటుంది.
+android.setup.today.journal.lives.computer.own = ప్రస్తుతం అది మీ సొంత కంప్యూటర్‌లో ఉంటుంది.
 
 android.setup.welcome.solstone = solstone‌కు స్వాగతం.
 
@@ -1032,7 +1029,7 @@ android.shelf.couldn.t.send.test.notification = పరీక్ష నోటి�
 
 android.shelf.couldn.t.unpair.device.try = ఈ పరికరం పెయిరింగ్ తీసివేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
 
-android.shelf.delivered.by = చేరవేసేది
+android.shelf.delivered.by = చేరవేసే యాప్
 
 android.shelf.device.choice = పరికర ఎంపిక
 
@@ -1078,7 +1075,7 @@ android.shelf.nothing.yet.fills.as.app = ఇంకా ఏమీ లేదు. �
 
 android.shelf.notifications.from.journal.need.separate = మీ జర్నల్ నుండి నోటిఫికేషన్‌లు ఈ ఫోన్‌కు చేరడానికి వేరే యాప్ కావాలి, ఏదీ ఇన్‌స్టాల్ కాలేదు. ntfy ఇన్‌స్టాల్ చేయండి, ఒకసారి తెరవండి, తర్వాత ఇక్కడికి తిరిగి రండి.
 
-android.shelf.off.until.turn.journal.encrypts = మీరు ఆన్ చేసే వరకు ఆఫ్. మీ జర్నల్ ప్రతిదాన్ని ఈ ఫోన్ సొంత కీకు ఎన్‌క్రిప్ట్ చేస్తుంది.
+android.shelf.off.until.turn.journal.encrypts = మీరు ఆన్ చేసే వరకు ఆఫ్. మీ జర్నల్ ప్రతి నోటిఫికేషన్‌నూ ఈ ఫోన్ సొంత కీకి ఎన్‌క్రిప్ట్ చేస్తుంది.
 
 android.shelf.open.notification.settings = నోటిఫికేషన్ సెట్టింగ్‌లు తెరవండి
 
@@ -1120,11 +1117,11 @@ android.shellactivity.connectagain = మళ్ళీ కనెక్ట్ చ�
 
 android.shellactivity.copyfulllinkchat = మీ చాట్ నుండి పూర్తి లింక్ కాపీ చేసి మళ్ళీ తెరవండి.
 
-android.shellactivity.googleplayservicesneeds = Google Play సేవలకు శ్రద్ధ కావాలి. వాచ్ చేరవేత కొనసాగించడానికి ఫోన్ సెట్టింగ్‌లలో దాన్ని ఎనేబుల్ చేయండి లేదా అప్‌డేట్ చేయండి.
+android.shellactivity.googleplayservicesneeds = వాచ్ నుంచి పంపడం కొనసాగాలంటే ఫోన్ సెట్టింగ్‌లలో Google Play సేవలను ఆన్ చేయండి లేదా అప్‌డేట్ చేయండి.
 
 android.shellactivity.heldmaterialcouldnot = నిలిచి ఉన్న సమాచారాన్ని చదవలేకపోయింది. ఫోన్ సెట్టింగ్‌లలో నిల్వ సరిచూడండి, solstone మళ్ళీ తెరవండి.
 
-android.shellactivity.journaldeliverywaitingcheck = జర్నల్ చేరవేత వేచి ఉంది. మీ జర్నల్ కార్డు నుండి కనెక్షన్‌ను సరిచూడండి. సమాచారం ఈ ఫోన్‌లో ఉంటుంది.
+android.shellactivity.journaldeliverywaitingcheck = జర్నల్‌కు పంపడం ఇంకా కాలేదు. జర్నల్ కార్డు నుంచి కనెక్షన్ సరిచూడండి. సమాచారం ఈ ఫోన్‌లోనే ఉంటుంది.
 
 android.shellactivity.journallinkisnt = ఈ జర్నల్ లింక్ చెల్లదు.
 
@@ -1150,7 +1147,7 @@ android.source.audio.intake.may.resume.after = రీస్టార్ట్ �
 
 android.source.audio.off.setting.may.not = ఆడియో ఆఫ్ సెట్టింగ్ సేవ్ కాకపోయి ఉండవచ్చు
 
-android.source.checked = చెక్-ఇన్ అయింది { $it }
+android.source.checked = చివరిసారి కనెక్ట్ అయింది { $it }
 
 android.source.connected = కనెక్ట్ అయి ఉంది
 
@@ -1174,7 +1171,7 @@ android.source.getting.ready = సిద్ధమవుతోంది…
 
 android.source.getting.ready.connecting.journal = సిద్ధమవుతోంది. మీ జర్నల్‌కు కనెక్ట్ అవుతోంది.
 
-android.source.give.tile.home = దీనికి హోమ్‌లో టైల్ ఇవ్వండి
+android.source.give.tile.home = హోమ్‌లో దీనికి ఒక టైల్ చేర్చండి
 
 android.source.grant.permissions = అనుమతులు ఇవ్వండి
 
