@@ -5,7 +5,7 @@ android.about.android.app = app android
 android.about.appline.journalline = { $appline }
     { $journalline }
 
-android.about.comfortaa.typeface.solstone.set.by = Comfortaa è il carattere tipografico con cui è composto solstone, di Johan Aakerlund.
+android.about.comfortaa.typeface.solstone.set.by = Comfortaa è il carattere di solstone, disegnato da Johan Aakerlund.
 
 android.about.copied = copiato
 
@@ -83,7 +83,7 @@ android.agesignal.playverification = Google Play deve confermare la tua età pri
 
 android.agesignal.under13 = solstone è per le persone dai 13 anni in su.
 
-android.calendar.add.these.journal = aggiungi questi al tuo diario
+android.calendar.add.these.journal = aggiungi al tuo diario
 
 android.calendar.all.only.history.phone.s = tutto è solo la cronologia che il calendario di questo telefono ha memorizzato, non tutto quello che c'è nell'account.
 
@@ -91,7 +91,7 @@ android.calendar.all.phone = tutto su questo telefono
 
 android.calendar.allow.calendar = consenti il calendario
 
-android.calendar.allow.calendar.access.preview.events = consenti l'accesso al calendario per mostrare l'anteprima dei tuoi eventi. non viene aggiunto niente finché non confermi.
+android.calendar.allow.calendar.access.preview.events = consenti l'accesso al calendario per l'anteprima. nulla si aggiunge finché non confermi.
 
 android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
     [one] in ingresso { $done } di { $total }
@@ -109,9 +109,9 @@ android.calendar.dates.preview = date in questa anteprima
 
 android.calendar.events.check = eventi in questo controllo
 
-android.calendar.history.with.one.year.ahead = cronologia, con un anno in avanti
+android.calendar.history.with.one.year.ahead = cronologia, incluso il prossimo anno
 
-android.calendar.journal.needs.update.before.these = il tuo diario ha bisogno di un aggiornamento prima che queste note possano entrarci.
+android.calendar.journal.needs.update.before.these = aggiorna il tuo diario prima di aggiungere queste note.
 
 android.calendar.last.check.checkedat = ultimo controllo { $checkedat }
 
@@ -135,7 +135,7 @@ android.calendar.pause.calendar = pausa calendario
 
 android.calendar.phone.has.no.calendars.solstone = questo telefono non ha calendari che l'app di solstone può leggere.
 
-android.calendar.preview.couldn.t.finish.check = non è stato possibile finire l'anteprima. controlla l'accesso al calendario e lo spazio disponibile, poi riprova.
+android.calendar.preview.couldn.t.finish.check = anteprima incompleta. controlla accesso al calendario e spazio libero, poi riprova.
 
 android.calendar.resume.calendar = riprendi calendario
 
@@ -148,9 +148,9 @@ android.calendar.while.calendar.solstone.app.checks = mentre il calendario è at
 android.gap.camera = fotocamera
 
 android.gap.complete.conversion.count = { $count ->
-    [one] completamento { $count }
-    [many] completamento { $count }
-   *[other] completamento { $count }
+        [one] { $count } completata
+        [many] { $count } completate
+       *[other] { $count } completate
     }
 
 android.gap.failed.conversion.reason = non riuscito { $reason }
@@ -177,7 +177,7 @@ android.gap.some.what.shared.since.yesterday = parte di ciò che hai condiviso d
 
 android.gap.some.what.shared.today.didn = parte di ciò che hai condiviso oggi non ci è arrivata.
 
-android.gap.some.what.shared.weekdayname.day = parte di ciò che hai condiviso { $day } non ci è arrivata.
+android.gap.some.what.shared.weekdayname.day = parte di ciò che hai condiviso il { $day } non ci è arrivata.
 
 android.gap.some.what.shared.yesterday.didn = parte di ciò che hai condiviso ieri non ci è arrivata.
 
@@ -193,11 +193,11 @@ android.gap.unknown = sconosciuto
 
 android.gap.unseen = non visto
 
-android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } preso { $captured } { $seen } conteggio { $count }{ $marked }
+android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } acquisito { $captured } { $seen } conteggio { $count }{ $marked }
 
 android.gap.wednesday = mercoledì
 
-android.import.add.journal = aggiungi al tuo diario?
+android.import.add.journal = aggiungere al tuo diario?
 
 android.import.add.journal.n2 = aggiungi al tuo diario
 
@@ -231,7 +231,7 @@ android.import.imports.wait.until.journal.updated = le importazioni restano in a
 
 android.import.journal = nel tuo diario.
 
-android.import.journal.couldn.t.accept = non è stato possibile accettare questo nel tuo diario.
+android.import.journal.couldn.t.accept = il tuo diario non ha potuto accettarlo.
 
 android.import.journal.stopped.accepting.device.imports = il tuo diario ha smesso di accettare questo dispositivo. le importazioni restano in attesa qui finché non accoppi di nuovo.
 
@@ -289,13 +289,13 @@ android.import.review.in.journal.a11y = rivedi { $name } nel tuo diario
 
 android.import.row.sending.detail = invio al tuo diario in corso…
 
-android.import.row.waiting.detail = in attesa di andare nel tuo diario
+android.import.row.waiting.detail = in attesa di invio al tuo diario
 
 android.import.s.already.gone.from.device = non c'è più su questo dispositivo.
 
 android.import.s.already.journal = è già nel tuo diario.
 
-android.import.s.larger.than.journal.takes = è più grande di quanto il tuo diario prende
+android.import.s.larger.than.journal.takes = supera le dimensioni accettate dal tuo diario
 
 android.import.s.sending.now.so.nothing = è in invio ora, quindi niente è cambiato.
 
@@ -317,7 +317,7 @@ android.import.sending.journal = invio al tuo diario in corso.
 
 android.import.setupscreenshots = configura gli screenshot
 
-android.import.something.were.adding.didn.t = qualcosa che stavi aggiungendo non ha finito di salvarsi. aggiungilo di nuovo.
+android.import.something.were.adding.didn.t = un elemento non è stato salvato del tutto. aggiungilo di nuovo.
 
 android.import.state.items.size.share.sheet = { $count ->
     [one] e { $count } altro
@@ -361,7 +361,7 @@ android.import.waiting = in attesa
 
 android.import.waiting.for.review = in attesa della tua revisione
 
-android.import.waiting.go.journal = in attesa di andare nel tuo diario.
+android.import.waiting.go.journal = in attesa di invio al tuo diario.
 
 android.intake.events = { $count ->
     [one] { $count } evento
@@ -402,9 +402,9 @@ android.intake.miles = { $count ->
     }
 
 android.intake.minago = { $count ->
-    [one] { $count } min fa
-    [many] { $count } di min fa
-   *[other] { $count } min fa
+        [one] { $count } min fa
+        [many] { $count } min fa
+       *[other] { $count } min fa
     }
 
 android.intake.minutes = { $count ->
@@ -436,33 +436,33 @@ android.intake.screenshots = { $count ->
 android.intake.sofar = finora
 
 android.intake.startedthismonth = { $month ->
-   *[january] gennaio { $day }
-    [february] febbraio { $day }
-    [march] marzo { $day }
-    [april] aprile { $day }
-    [may] maggio { $day }
-    [june] giugno { $day }
-    [july] luglio { $day }
-    [august] agosto { $day }
-    [september] settembre { $day }
-    [october] ottobre { $day }
-    [november] novembre { $day }
-    [december] dicembre { $day }
+   *[january] { $day } gennaio
+    [february] { $day } febbraio
+    [march] { $day } marzo
+    [april] { $day } aprile
+    [may] { $day } maggio
+    [june] { $day } giugno
+    [july] { $day } luglio
+    [august] { $day } agosto
+    [september] { $day } settembre
+    [october] { $day } ottobre
+    [november] { $day } novembre
+    [december] { $day } dicembre
     }
 
 android.intake.startedyear = { $month ->
-   *[january] gennaio { $day }, { $year }
-    [february] febbraio { $day }, { $year }
-    [march] marzo { $day }, { $year }
-    [april] aprile { $day }, { $year }
-    [may] maggio { $day }, { $year }
-    [june] giugno { $day }, { $year }
-    [july] luglio { $day }, { $year }
-    [august] agosto { $day }, { $year }
-    [september] settembre { $day }, { $year }
-    [october] ottobre { $day }, { $year }
-    [november] novembre { $day }, { $year }
-    [december] dicembre { $day }, { $year }
+   *[january] { $day } gennaio { $year }
+    [february] { $day } febbraio { $year }
+    [march] { $day } marzo { $year }
+    [april] { $day } aprile { $year }
+    [may] { $day } maggio { $year }
+    [june] { $day } giugno { $year }
+    [july] { $day } luglio { $year }
+    [august] { $day } agosto { $year }
+    [september] { $day } settembre { $year }
+    [october] { $day } ottobre { $year }
+    [november] { $day } novembre { $year }
+    [december] { $day } dicembre { $year }
     }
 
 android.intake.totalsince = { $total }, da { $started }
@@ -487,7 +487,7 @@ android.journalmark.cancel.pairing = annulla l'accoppiamento
 
 android.journalmark.cancel.pairing.discard.attempt = annulla l'accoppiamento e scarta questo tentativo
 
-android.journalmark.check.journal.s.mark.didn = il controllo della marca del tuo diario non è finito. questo non significa che le marche siano in disaccordo.
+android.journalmark.check.journal.s.mark.didn = il controllo della marca del tuo diario non è terminato. le marche non sono per forza diverse.
 
 android.journalmark.connecting = connessione in corso…
 
@@ -517,7 +517,7 @@ android.journalmark.journal.not.set.up.yet = il tuo diario, non ancora configura
 
 android.journalmark.journal.s.mark.unavailable.right = la marca del tuo diario, non disponibile in questo momento
 
-android.journalmark.journal.shows.same.mark.its = il tuo diario mostra questa stessa marca nella sua app di rete. dovrebbe corrispondere, esattamente.
+android.journalmark.journal.shows.same.mark.its = il tuo diario mostra la stessa marca nella sua app di rete. dovrebbe coincidere esattamente.
 
 android.journalmark.noidentity = nessuna identità presentata
 
@@ -549,7 +549,7 @@ android.licences.cc30us = CC BY 3.0 US
 
 android.licences.comfortaa = Comfortaa
 
-android.licences.efflongwordlist = Elenco lungo di parole dell'EFF
+android.licences.efflongwordlist = elenco lungo di parole dell'EFF
 
 android.licences.effwordlist = l'elenco lungo di parole dell'EFF è dell'Electronic Frontier Foundation, sotto { $licenseurl }
 
@@ -563,7 +563,7 @@ android.migration.anything.waiting.send.stays.device = ciò che è in attesa di 
 
 android.migration.anything.waiting.send.stays.device.n2 = ciò che è in attesa di invio resta su questo dispositivo. riprova quando ci si può connettere al tuo diario.
 
-android.migration.can.keep.both.or.choose = puoi tenere entrambi, oppure scegliere un dispositivo che questo sostituisce.
+android.migration.can.keep.both.or.choose = puoi tenerli entrambi o scegliere quale sostituire con questo dispositivo.
 
 android.migration.can.t.reach.journal = non è stato possibile connettersi al tuo diario
 
@@ -577,7 +577,7 @@ android.migration.choose.device = scegli un dispositivo
 
 android.migration.couldn.t.load.devices.journal = non è stato possibile caricare i dispositivi nel tuo diario. riprova quando ci si può connettere al tuo diario.
 
-android.migration.device.continues.its.name.history = questo dispositivo continua con il suo nome e la sua cronologia. il dispositivo selezionato perderà l'accesso al tuo diario.
+android.migration.device.continues.its.name.history = questo dispositivo eredita nome e cronologia da quello scelto, che perderà l'accesso al tuo diario.
 
 android.migration.device.couldn.t.open.its = non è stato possibile aprire la connessione salvata di questo dispositivo al tuo diario. ciò che è in attesa di invio è ancora qui. accoppia di nuovo per riconnetterti.
 
@@ -605,9 +605,9 @@ android.migration.no.other.paired.devices = nessun altro dispositivo accoppiato
 
 android.migration.pair.again = accoppia di nuovo
 
-android.migration.replace = sostituisci "{ $it }"?
+android.migration.replace = sostituire "{ $it }"?
 
-android.migration.replace.selected.device = sostituisci il dispositivo selezionato?
+android.migration.replace.selected.device = sostituire il dispositivo selezionato?
 
 android.migration.replacing.one.devices = questo sostituisce uno dei tuoi dispositivi?
 
@@ -683,7 +683,7 @@ android.obsidian.firstsync = prima sincronizzazione
 
 android.obsidian.folderisntobsidian = questa cartella non è un vault di Obsidian. scegli la cartella del tuo vault.
 
-android.obsidian.journalneedsupdatebefore = il tuo diario ha bisogno di un aggiornamento prima che queste note possano arrivarci. le modifiche restano in attesa su questo telefono.
+android.obsidian.journalneedsupdatebefore = aggiorna il tuo diario per ricevere le note. le modifiche restano su questo telefono.
 
 android.obsidian.lastchecked = ultimo controllo
 
@@ -733,9 +733,9 @@ android.obsidian.warningvault = un vault di nome "{ $warningvault }" è stato si
 
 android.ownerfacts.line = —
 
-android.pairing.already.pairing.give.moment = già in accoppiamento. dagli un momento.
+android.pairing.already.pairing.give.moment = accoppiamento già in corso. aspetta un momento.
 
-android.pairing.app.busy.give.moment = l'app è occupata. dalle un momento.
+android.pairing.app.busy.give.moment = l'app è occupata. aspetta un momento.
 
 android.pairing.camera.couldn.t.start.try = non è stato possibile avviare la fotocamera. riprova e, se un'altra app sta usando la fotocamera, chiudila prima.
 
@@ -749,7 +749,7 @@ android.pairing.couldn.t.find.journal.at = non è stato possibile trovare il tuo
 
 android.pairing.couldn.t.reach.journal.at = non è stato possibile connettersi al tuo diario su { $outcome }. assicurati che sia in esecuzione, poi riprova.
 
-android.pairing.couldn.t.reach.journal.at.n2 = non è stato possibile connettersi al tuo diario su { $outcome }. assicurati che sia in esecuzione e sul stesso wi-fi, poi riprova. alcune reti impediscono ai dispositivi di connettersi direttamente. puoi anche passare il tuo diario alla rete privata per accoppiarti da qualunque luogo.
+android.pairing.couldn.t.reach.journal.at.n2 = non è stato possibile connettersi al tuo diario su { $outcome }. assicurati che sia attivo e sulla stessa rete wi-fi, poi riprova. alcune reti bloccano le connessioni dirette. puoi anche passare alla rete privata del diario per accoppiarti ovunque.
 
 android.pairing.device.isn.t.network.get = questo dispositivo non è su una rete. torna su una rete e riprova. ciò che l'app di solstone ha preso è su questo dispositivo, e va nel tuo diario non appena ci si può connettere al tuo diario.
 
@@ -783,7 +783,7 @@ android.pairing.that.pairing.link.isn.t = quel link di accoppiamento non è uno 
 
 android.phone.about = informazioni
 
-android.phone.already.home = già su inizio
+android.phone.already.home = già nella schermata di inizio
 
 android.phone.audio = audio
 
@@ -813,7 +813,7 @@ android.phone.item = elemento
 
 android.phone.keep.both = tieni entrambi
 
-android.phone.not.home = non in inizio
+android.phone.not.home = non nella schermata di inizio
 
 android.phone.not.now = non ora
 
@@ -849,7 +849,7 @@ android.phone.text = testo
 
 android.phone.try.now = prova ora
 
-android.phone.up = vai su
+android.phone.up = torna indietro
 
 android.phone.watch.start = inizia sul tuo orologio
 
@@ -909,7 +909,7 @@ android.screenshots.choosefolder = scegli la cartella { $foldername }
 
 android.screenshots.choosefolder2 = scegli la cartella
 
-android.screenshots.choosehowfarback = scegli da quanto indietro iniziare, poi portali.
+android.screenshots.choosehowfarback = scegli da quando partire, poi importa gli screenshot.
 
 android.screenshots.couldntcountscreenshots = non è stato possibile contare i tuoi screenshot.
 
@@ -939,7 +939,7 @@ android.screenshots.resume = riprendi
 
 android.screenshots.screenshotalreadyjournalstays = uno screenshot già nel tuo diario resta lì se lo elimini dalla cartella.
 
-android.screenshots.screenshotcouldntcome = non è stato possibile far arrivare questo screenshot, quindi resta nella cartella.
+android.screenshots.screenshotcouldntcome = screenshot non importato. resta nella cartella.
 
 android.screenshots.screenshotcouldntread = non è stato possibile leggere questo screenshot.
 
@@ -949,7 +949,7 @@ android.screenshots.screenshotsalreadyjournalaren = gli screenshot già nel tuo 
 
 android.screenshots.screenshotstakewaitdevice = gli screenshot che fai restano in attesa su questo dispositivo finché non connetti un diario.
 
-android.screenshots.screenshottoobigcome = questo screenshot è troppo grande per arrivare, quindi resta nella cartella.
+android.screenshots.screenshottoobigcome = screenshot troppo grande per l'importazione. resta nella cartella.
 
 android.screenshots.solstoneapplooksnew = l'app di solstone cerca nuovi screenshot quando la apri, quindi uno può metterci un po' ad arrivare nel tuo diario.
 
@@ -959,7 +959,7 @@ android.screenshots.solstoneappreadsonly = l'app di solstone legge solo la carte
 
 android.screenshots.startfromtoday = inizia da oggi
 
-android.screenshots.waitinggojournal = in attesa di andare nel tuo diario
+android.screenshots.waitinggojournal = in attesa di invio al tuo diario
 
 android.screenshots.waitingjournalupdatescreenshots = in attesa di un aggiornamento del diario. i tuoi screenshot restano in attesa su questo dispositivo.
 
@@ -1025,7 +1025,7 @@ android.shelf.couldn.t.forget.journal.try = non è stato possibile dimenticare q
 
 android.shelf.couldn.t.reach.journal = non è stato possibile connettersi al tuo diario
 
-android.shelf.couldn.t.reach.journal.at = non è stato possibile connettersi al tuo diario a { $it }
+android.shelf.couldn.t.reach.journal.at = non è stato possibile connettersi al tuo diario all'indirizzo { $it }
 
 android.shelf.couldn.t.send.test.notification = non è stato possibile inviare una notifica di prova. controlla le impostazioni delle notifiche, poi riprova.
 
@@ -1039,13 +1039,13 @@ android.shelf.email.support = invia un'email al supporto
 
 android.shelf.event.log = registro degli eventi
 
-android.shelf.fingerprint = impronta
+android.shelf.fingerprint = impronta del certificato
 
 android.shelf.forget = dimentica
 
 android.shelf.forget.journal = dimentica questo diario
 
-android.shelf.forget.journal.n2 = dimentica questo diario?
+android.shelf.forget.journal.n2 = dimenticare questo diario?
 
 android.shelf.free.open.source.from.f = libero e open source, da F-Droid
 
@@ -1069,15 +1069,15 @@ android.shelf.name = nome
 
 android.shelf.not.answered = senza risposta
 
-android.shelf.not.reaching.phone = non si connette a questo telefono
+android.shelf.not.reaching.phone = non arrivano su questo telefono
 
 android.shelf.nothing.more.from.device.goes = nient'altro da questo dispositivo va nel tuo diario. ciò che è già arrivato resta lì, e ciò che è ancora in attesa va nel diario che accoppi dopo.
 
 android.shelf.nothing.yet.fills.as.app = ancora niente. questo si riempie mentre l'app è in esecuzione.
 
-android.shelf.notifications.from.journal.need.separate = le notifiche dal tuo diario hanno bisogno di un'app separata per connettersi a questo telefono, e nessuna è installata. installa ntfy, aprila una volta, poi torna qui.
+android.shelf.notifications.from.journal.need.separate = per le notifiche del tuo diario serve un'altra app, e qui non ce n'è nessuna. installa ntfy, aprila una volta e torna qui.
 
-android.shelf.off.until.turn.journal.encrypts = disattivo finché non lo attivi. il tuo diario cifra ciascuna per la chiave propria di questo telefono.
+android.shelf.off.until.turn.journal.encrypts = disattivo finché non lo attivi. il tuo diario cifra ogni notifica per la chiave di questo telefono.
 
 android.shelf.open.notification.settings = apri le impostazioni delle notifiche
 
@@ -1087,7 +1087,7 @@ android.shelf.privacy = privacy
 
 android.shelf.problem.reports = segnalazioni di problemi
 
-android.shelf.reached.journal = connesso al tuo diario
+android.shelf.reached.journal = connessione al tuo diario riuscita
 
 android.shelf.report.problem = segnala un problema
 
@@ -1109,7 +1109,7 @@ android.shelf.support.solstone.app = { $url }
 
 android.shelf.unpair = disaccoppia
 
-android.shelf.unpair.device = disaccoppia questo dispositivo?
+android.shelf.unpair.device = disaccoppiare questo dispositivo?
 
 android.shelf.when.there.s.something.worth = quando c'è qualcosa che merita un'occhiata
 
@@ -1119,11 +1119,11 @@ android.shellactivity.connectagain = connetti di nuovo
 
 android.shellactivity.copyfulllinkchat = copia il link completo dalla tua chat e aprilo di nuovo.
 
-android.shellactivity.googleplayservicesneeds = Google Play services ha bisogno di attenzione. attivalo o aggiornalo nelle impostazioni del telefono per riprendere la consegna all'orologio.
+android.shellactivity.googleplayservicesneeds = attiva o aggiorna Google Play services nelle impostazioni del telefono per riprendere l'invio dall'orologio.
 
 android.shellactivity.heldmaterialcouldnot = non è stato possibile leggere il materiale trattenuto. controlla lo spazio nelle impostazioni del telefono e riapri solstone.
 
-android.shellactivity.journaldeliverywaitingcheck = la consegna al diario è in attesa. controlla la connessione dalla carta del tuo diario. il materiale resta su questo telefono.
+android.shellactivity.journaldeliverywaitingcheck = invio al diario in attesa. controlla la connessione dal riquadro del diario. il materiale resta su questo telefono.
 
 android.shellactivity.journallinkisnt = questo link del diario non è valido.
 
@@ -1143,17 +1143,17 @@ android.source.access.journal.was.revoked = l'accesso al tuo diario è stato rev
 
 android.source.android.asks.each.time.turn = android chiede ogni volta che lo attivi. audio e fotocamera hanno i propri interruttori.
 
-android.source.another.app.has.microphone.or = un'altra app ha il microfono, o l'accesso è disattivo. l'audio riprende da solo quando il microfono è libero o l'accesso al microfono è di nuovo attivo.
+android.source.another.app.has.microphone.or = un'altra app usa il microfono o l'accesso è disattivo. l'audio riprende da solo quando il microfono si libera o l'accesso torna attivo.
 
 android.source.audio.intake.may.resume.after = l'ingresso dell'audio può riprendere dopo il riavvio
 
-android.source.audio.off.setting.may.not = l'impostazione che disattiva l'audio potrebbe non essere stata salvata
+android.source.audio.off.setting.may.not = l'impostazione per tenere l'audio disattivo potrebbe non essere salvata
 
-android.source.checked = controllato in { $it }
+android.source.checked = ultimo contatto { $it }
 
 android.source.connected = connesso
 
-android.source.couldn.t.confirm.stop.was = non è stato possibile confermare che l'arresto è stato salvato
+android.source.couldn.t.confirm.stop.was = non è stato possibile confermare che lo stop dell'ingresso sia stato salvato
 
 android.source.couldn.t.save.journal.access = non è stato possibile salvare l'accesso al diario su questo telefono
 
@@ -1173,17 +1173,17 @@ android.source.getting.ready = preparazione in corso…
 
 android.source.getting.ready.connecting.journal = preparazione in corso. connessione al tuo diario in corso.
 
-android.source.give.tile.home = dai a questo un riquadro in inizio
+android.source.give.tile.home = aggiungi un riquadro alla schermata di inizio
 
 android.source.grant.permissions = concedi i permessi
 
-android.source.heardwatch = sentito dal tuo orologio
+android.source.heardwatch = ultimo contatto dall'orologio
 
 android.source.heldphone = trattenuto su questo telefono
 
 android.source.heldwatch = trattenuto sul tuo orologio
 
-android.source.home = in inizio
+android.source.home = sulla schermata di inizio
 
 android.source.intake.couldn.t.start = non è stato possibile avviare l'ingresso
 
