@@ -167,17 +167,17 @@ android.gap.saturday = శనివారం
 
 android.gap.seen = చూసింది
 
-android.gap.some.what.shared.didn.t = మీరు పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
+android.gap.some.what.shared.didn.t = మీరు పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.since.weekdayname = మీరు { $earliest } నుండి పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
+android.gap.some.what.shared.since.weekdayname = మీరు { $earliest } నుంచి పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
 android.gap.some.what.shared.since.yesterday = మీరు నిన్న నుండి పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
 
-android.gap.some.what.shared.today.didn = మీరు ఈ రోజు పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
+android.gap.some.what.shared.today.didn = మీరు ఈ రోజు పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
 android.gap.some.what.shared.weekdayname.day = మీరు { $day } రోజున పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
 
-android.gap.some.what.shared.yesterday.didn = మీరు నిన్న పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
+android.gap.some.what.shared.yesterday.didn = మీరు నిన్న పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
 android.gap.sunday = ఆదివారం
 
@@ -241,9 +241,9 @@ android.import.moreimports = మరిన్ని ఇంపోర్ట్‌�
 
 android.import.moreimports.subline = మీ జర్నల్‌లో గైడ్‌లు, ఆప్షన్‌లు, ఇంపోర్ట్ చరిత్ర
 
-android.import.notgoingjournalright = ఇప్పుడు మీ జర్నల్‌కు వెళ్లడం లేదు. ప్రతి ఒక్కటీ ఎందుకో చెబుతుంది.
+android.import.notgoingjournalright = ప్రస్తుతం ఇవి మీ జర్నల్‌కు వెళ్లడం లేదు. ఒక్కో దాని పక్కన కారణం కనిపిస్తుంది.
 
-android.import.nothing.changed.may.have.moved = ఏమీ మారలేదు. అది ముందుకు వెళ్లి ఉండవచ్చు; జాబితా సరిచూడండి.
+android.import.nothing.changed.may.have.moved = ఈ చర్య వల్ల ఏమీ మారలేదు. ఇంపోర్ట్ అప్పటికే మరో స్థితిలో ఉండవచ్చు. జాబితాను సరిచూడండి.
 
 android.import.nothing.yet = ఇంకా ఏమీ లేదు.
 
@@ -269,7 +269,7 @@ android.import.remove.row.name = { $name } తీసివేయాలా?
 
 android.import.remove.row.name.n2 = { $name } తీసివేయండి
 
-android.import.removes.copy.device.journal.may = ఇది ఈ పరికరంలోని కాపీని తీసివేస్తుంది. మీ జర్నల్‌లో వేచి ఉన్న కాపీ, మీరు దాన్ని వదిలే వరకు లేదా అది గడువు అయే వరకు, అక్కడే ఉంటుంది.
+android.import.removes.copy.device.journal.may = ఇది ఈ పరికరంలోని కాపీని తీసివేస్తుంది. మీ జర్నల్‌లో వేచి ఉన్న కాపీని మీరు వదిలే వరకు లేదా దాని గడువు అయ్యే వరకు అది అక్కడే ఉంటుంది.
 
 android.import.removes.copy.device.so.won = ఇది ఈ పరికరంలోని కాపీని తీసివేస్తుంది, కాబట్టి అది మీ జర్నల్‌కు చేరదు.
 
@@ -287,15 +287,15 @@ android.import.review.in.journal.a11y = మీ జర్నల్‌లో { $na
 
 android.import.row.sending.detail = మీ జర్నల్‌కు పంపిస్తోంది…
 
-android.import.row.waiting.detail = మీ జర్నల్‌కు పంపడానికి వేచి ఉంది
+android.import.row.waiting.detail = మీ జర్నల్‌కు వెళ్లేందుకు వేచి ఉంది
 
 android.import.s.already.gone.from.device = అది ఈ పరికరం నుండి ఇప్పటికే పోయింది.
 
 android.import.s.already.journal = అది ఇప్పటికే మీ జర్నల్‌లో ఉంది.
 
-android.import.s.larger.than.journal.takes = ఇది మీ జర్నల్ స్వీకరించే దానికంటే పెద్దది
+android.import.s.larger.than.journal.takes = మీ జర్నల్ స్వీకరించగల పరిమాణం కంటే ఇది పెద్దది
 
-android.import.s.sending.now.so.nothing = అది ఇప్పుడు పంపిస్తోంది, కాబట్టి ఏమీ మారలేదు.
+android.import.s.sending.now.so.nothing = ఇది ఇప్పుడు పంపబడుతోంది కాబట్టి ఏమీ మారలేదు.
 
 android.import.saving.device.line.done.n1 =
     { $done ->
@@ -315,7 +315,7 @@ android.import.sending.journal = మీ జర్నల్‌కు పంపు
 
 android.import.setupscreenshots = స్క్రీన్‌షాట్‌లు సెటప్ చేయండి
 
-android.import.something.were.adding.didn.t = మీరు చేర్చేది సేవ్ అయిపోలేదు. మళ్ళీ చేర్చండి.
+android.import.something.were.adding.didn.t = మీరు చేర్చుతున్నది పూర్తిగా సేవ్ కాలేదు. మళ్ళీ చేర్చండి.
 
 android.import.state.items.size.share.sheet =
     { $count ->
@@ -359,7 +359,7 @@ android.import.waiting = వేచి ఉంది
 
 android.import.waiting.for.review = మీ సమీక్ష కోసం వేచి ఉంది
 
-android.import.waiting.go.journal = మీ జర్నల్‌కు పంపడానికి వేచి ఉంది.
+android.import.waiting.go.journal = మీ జర్నల్‌లోకి వెళ్ళడానికి వేచి ఉంది.
 
 android.intake.events =
     { $count ->
@@ -471,7 +471,7 @@ android.journal.close = మూసివేయండి
 
 android.journal.couldn.t.reach.journal.keep = మీ జర్నల్‌తో కనెక్ట్ కాలేదు. solstone యాప్‌ను తెరిచి ఉంచి మళ్ళీ ప్రయత్నించండి.
 
-android.journal.couldn.t.save.that.try = దాన్ని సేవ్ చేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
+android.journal.couldn.t.save.that.try = సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి.
 
 android.journal.dismiss = వదిలివేయండి
 
@@ -485,7 +485,7 @@ android.journalmark.cancel.pairing = పెయిరింగ్ రద్దు
 
 android.journalmark.cancel.pairing.discard.attempt = పెయిరింగ్ రద్దు చేసి ఈ ప్రయత్నం వదలండి
 
-android.journalmark.check.journal.s.mark.didn = మీ జర్నల్ మార్క్ సరిచూపు పూర్తికాలేదు. అంత మాత్రాన మార్క్‌లు సరిపోలలేదని కాదు.
+android.journalmark.check.journal.s.mark.didn = మీ జర్నల్ మార్క్‌ను సరిచూడడం పూర్తి కాలేదు. అంతమాత్రాన రెండు మార్క్‌లు సరిపోలడం లేదని కాదు.
 
 android.journalmark.connecting = కనెక్ట్ అవుతోంది…
 
@@ -533,7 +533,7 @@ android.journalmark.phone.no.longer.connected.that = ఈ ఫోన్ ఇక ఆ
 
 android.journalmark.scan.again = మళ్ళీ స్కాన్ చేయండి
 
-android.journalmark.that.doesn.t.match = అది సరిపోదు
+android.journalmark.that.doesn.t.match = అది సరిపోలడం లేదు
 
 android.journalmark.wordnot = మార్క్
 
@@ -559,7 +559,7 @@ android.licences.markuses = మీ జర్నల్ మార్క్ Lucide 
 
 android.migration.anything.waiting.send.stays.device = పంపడానికి వేచి ఉన్నది, అది సిద్ధంగా ఉండే వరకు, ఈ పరికరంలోనే ఉంటుంది.
 
-android.migration.anything.waiting.send.stays.device.n2 = పంపడానికి వేచి ఉన్నది ఈ పరికరంలోనే ఉంటుంది. మీ జర్నల్ కనెక్ట్ అవ్వగలిగినప్పుడు మళ్ళీ ప్రయత్నించండి.
+android.migration.anything.waiting.send.stays.device.n2 = పంపడానికి వేచి ఉన్నది ఈ పరికరంలోనే ఉంటుంది. మీ జర్నల్‌కు కనెక్ట్ చేయగలిగినప్పుడు మళ్ళీ ప్రయత్నించండి.
 
 android.migration.can.keep.both.or.choose = రెండింటినీ ఉంచవచ్చు. లేదా, ఈ పరికరం దేని స్థానంలో రావాలో ఎంచుకోండి.
 
@@ -573,11 +573,11 @@ android.migration.choice.needs.attention = ఎంపికకు శ్రద్
 
 android.migration.choose.device = ఒక పరికరాన్ని ఎంచుకోండి
 
-android.migration.couldn.t.load.devices.journal = మీ జర్నల్‌లోని పరికరాలను లోడ్ చేయలేకపోయింది. మీ జర్నల్ కనెక్ట్ అవ్వగలిగినప్పుడు మళ్ళీ ప్రయత్నించండి.
+android.migration.couldn.t.load.devices.journal = మీ జర్నల్‌లోని పరికరాలను లోడ్ చేయలేకపోయింది. జర్నల్‌కు కనెక్ట్ చేయగలిగినప్పుడు మళ్ళీ ప్రయత్నించండి.
 
 android.migration.device.continues.its.name.history = ఎంచుకున్న పరికరం పేరు, చరిత్ర ఈ పరికరానికి వస్తాయి. ఇక ఆ పరికరానికి మీ జర్నల్ యాక్సెస్ ఉండదు.
 
-android.migration.device.couldn.t.open.its = ఈ పరికరం మీ జర్నల్‌తో సేవ్ అయిన కనెక్షన్‌ను తెరవలేకపోయింది. పంపడానికి వేచి ఉన్నది ఇక్కడే ఉంది. మళ్ళీ కనెక్ట్ కావడానికి మళ్ళీ పెయిరింగ్ చేయండి.
+android.migration.device.couldn.t.open.its = ఈ పరికరం మీ జర్నల్‌తో సేవ్ చేసిన కనెక్షన్‌ను తెరవలేకపోయింది. పంపాల్సినది ఇంకా ఇక్కడే ఉంది. తిరిగి కనెక్ట్ కావడానికి ఈ పరికరాన్ని మళ్ళీ పెయిరింగ్ చేయండి.
 
 android.migration.device.couldn.t.read.its = ఈ పరికరం సేవ్ అయిన కనెక్షన్‌ను చదవలేకపోయింది. పంపడానికి వేచి ఉన్నది తీసివేయబడలేదు.
 
@@ -854,7 +854,7 @@ android.phone.watch.start = మీ వాచ్‌లో ప్రారంభ�
 
 android.push.fallbackbody = మీకు కొత్త నోటిఫికేషన్ ఉంది.
 
-android.push.intake = తీసుకోలు
+android.push.intake = స్వీకరణ
 
 android.push.needs.attention = శ్రద్ధ కావాలి
 
@@ -864,11 +864,11 @@ android.push.on = ఆన్
 
 android.push.setting.up = సెటప్ చేస్తోంది
 
-android.push.short.heads.up.never.content = ఒక చిన్న సూచన, ఎప్పుడూ కంటెంట్ కాదు
+android.push.short.heads.up.never.content = చిన్న నోటిఫికేషన్ మాత్రమే, కంటెంట్ ఎప్పుడూ ఉండదు
 
-android.push.start.intake = తీసుకోలు ప్రారంభించండి
+android.push.start.intake = స్వీకరణ ప్రారంభించండి
 
-android.push.stop.intake = తీసుకోలు ఆపండి
+android.push.stop.intake = స్వీకరణ ఆపండి
 
 android.push.test.notification = పరీక్ష నోటిఫికేషన్
 
@@ -891,7 +891,7 @@ android.screenshots.backfillscreenshots = { $done ->
        *[other] { $total } స్క్రీన్‌షాట్‌లలో { $done } మీ జర్నల్‌లో
     }
 
-android.screenshots.beforetoday = ఈ రోజుకు ముందు నుండి
+android.screenshots.beforetoday = నేటికి ముందు
 
 android.screenshots.bringin =
     { $count ->
@@ -907,7 +907,7 @@ android.screenshots.choosefolder = { $foldername } ఫోల్డర్‌న�
 
 android.screenshots.choosefolder2 = ఫోల్డర్‌ను ఎంచుకోండి
 
-android.screenshots.choosehowfarback = ఎంత వెనక్కి మొదలు పెట్టాలో ఎంచుకుని, వాటిని తీసుకురండి.
+android.screenshots.choosehowfarback = ఏ తేదీ నుంచి మొదలుపెట్టాలో ఎంచుకుని, స్క్రీన్‌షాట్‌లను చేర్చండి.
 
 android.screenshots.couldntcountscreenshots = మీ స్క్రీన్‌షాట్‌లను లెక్కించలేకపోయింది.
 
@@ -923,11 +923,11 @@ android.screenshots.last6months = గత 6 నెలలు
 
 android.screenshots.lastyear = గత సంవత్సరం
 
-android.screenshots.llseehowmany = ఏవీ లోపలికి రాకముందే, స్క్రీన్‌షాట్‌లు ఎన్ని ఉన్నాయో మీరు చూస్తారు.
+android.screenshots.llseehowmany = స్క్రీన్‌షాట్‌లు చేరకముందే అవి ఎన్ని ఉన్నాయో మీరు చూస్తారు.
 
-android.screenshots.nothingbeforetoday = ఈ రోజుకు ముందు నుండి ఏమీ లేదు
+android.screenshots.nothingbeforetoday = ఈ రోజుకు ముందువి ఏమీ లేవు
 
-android.screenshots.onlywhatsolstoneapp = solstone యాప్ స్క్రీన్‌షాట్ అని గుర్తించగలిగింది మాత్రమే లోపలికి వస్తుంది.
+android.screenshots.onlywhatsolstoneapp = స్క్రీన్‌షాట్‌లుగా గుర్తించిన వాటినే solstone యాప్ స్వీకరిస్తుంది.
 
 android.screenshots.pause = పాజ్ చేయండి
 
@@ -943,7 +943,7 @@ android.screenshots.screenshotcouldntread = ఈ స్క్రీన్‌ష�
 
 android.screenshots.screenshots = స్క్రీన్‌షాట్‌లు
 
-android.screenshots.screenshotsalreadyjournalaren = మీ జర్నల్‌లో ఇప్పటికే ఉన్న స్క్రీన్‌షాట్‌లు మళ్ళీ తీసుకురాబడవు.
+android.screenshots.screenshotsalreadyjournalaren = మీ జర్నల్‌లో ఇప్పటికే ఉన్న స్క్రీన్‌షాట్‌లు మళ్ళీ చేరవు.
 
 android.screenshots.screenshotstakewaitdevice = మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు, మీరు తీసిన స్క్రీన్‌షాట్‌లు ఈ పరికరంలో వేచి ఉంటాయి.
 
@@ -957,7 +957,7 @@ android.screenshots.solstoneappreadsonly = solstone యాప్ మీరు �
 
 android.screenshots.startfromtoday = ఈ రోజు నుండి ప్రారంభించండి
 
-android.screenshots.waitinggojournal = మీ జర్నల్‌కు పంపడానికి వేచి ఉంది
+android.screenshots.waitinggojournal = మీ జర్నల్‌కు వెళ్లేందుకు వేచి ఉంది
 
 android.screenshots.waitingjournalupdatescreenshots = జర్నల్ అప్‌డేట్ కోసం వేచి ఉంది. మీ స్క్రీన్‌షాట్‌లు ఈ పరికరంలో వేచి ఉంటాయి.
 
@@ -977,7 +977,7 @@ android.setup.i.already.have.one = నాకు ఇప్పటికే ఒక�
 
 android.setup.import = ఇంపోర్ట్
 
-android.setup.journal.always.private.only.yours = మీ జర్నల్ ఎప్పుడూ ప్రైవేట్. అది మీది మాత్రమే.
+android.setup.journal.always.private.only.yours = మీ జర్నల్ ఎప్పుడూ ప్రైవేట్, మీదే.
 
 android.setup.opensetuppage = సెటప్ పేజీ తెరవండి
 
@@ -989,7 +989,7 @@ android.setup.send.yourself.link = లింక్‌ను మీకు మీ�
 
 android.setup.setupjournal = జర్నల్‌ను సెటప్ చేయండి
 
-android.setup.solstone.app.takes.what.share = మీరు పంచుకున్నదాన్ని solstone యాప్ స్వీకరిస్తుంది. అదంతా మీ జర్నల్‌లోకి వెళ్తుంది.
+android.setup.solstone.app.takes.what.share = solstone యాప్ మీరు పంచుకున్నదాన్ని స్వీకరిస్తుంది. అదంతా మీ జర్నల్‌లోకి వెళ్తుంది.
 
 android.setup.sources = మూలాలు
 
@@ -997,7 +997,7 @@ android.setup.today.journal.lives.computer.own = ప్రస్తుతం అ
 
 android.setup.welcome.solstone = solstone‌కు స్వాగతం.
 
-android.setup.what.share.stays.device.isn = మీరు పంచుకున్నది ఈ పరికరంలోనే ఉంటుంది, మరియు మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు అది ప్రాసెస్ కాదు.
+android.setup.what.share.stays.device.isn = మీరు పంచుకున్నది ఈ పరికరంలోనే ఉంటుంది. మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు అది ప్రాసెస్ కాదు.
 
 android.shelf.address = చిరునామా
 
@@ -1045,7 +1045,7 @@ android.shelf.forget.journal = ఈ జర్నల్‌ను మర్చి�
 
 android.shelf.forget.journal.n2 = ఈ జర్నల్‌ను మర్చిపోవాలా?
 
-android.shelf.free.open.source.from.f = ఉచితం మరియు ఓపెన్ సోర్స్, F-Droid నుండి
+android.shelf.free.open.source.from.f = వాడటానికి, మార్చుకోవడానికి స్వేచ్ఛనిచ్చే ఓపెన్ సోర్స్ యాప్, F-Droid నుండి
 
 android.shelf.gap.record = ఖాళీ నమోదు
 
@@ -1143,7 +1143,7 @@ android.source.android.asks.each.time.turn = మీరు దీన్ని ఆ
 
 android.source.another.app.has.microphone.or = మరొక యాప్ మైక్రోఫోన్ వాడుతోంది, లేదా యాక్సెస్ ఆఫ్‌లో ఉంది. మైక్రోఫోన్ ఖాళీ అయినా, లేదా మైక్రోఫోన్ యాక్సెస్ మళ్ళీ ఆన్ అయినా, ఆడియో దానంతట అదే మళ్ళీ మొదలవుతుంది.
 
-android.source.audio.intake.may.resume.after = రీస్టార్ట్ తర్వాత ఆడియో తీసుకోలు కొనసాగవచ్చు
+android.source.audio.intake.may.resume.after = రీస్టార్ట్ తర్వాత ఆడియో స్వీకరణ కొనసాగవచ్చు
 
 android.source.audio.off.setting.may.not = ఆడియో ఆఫ్ సెట్టింగ్ సేవ్ కాకపోయి ఉండవచ్చు
 
@@ -1163,7 +1163,7 @@ android.source.device.low.storage.free.up = ఈ పరికరంలో ని�
 
 android.source.device.not.processed.until.connect = ఈ పరికరంలో ఉంది, మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు ప్రాసెస్ కాదు.
 
-android.source.device.restarted.intake.didn.t = ఈ పరికరం రీస్టార్ట్ అయింది, తీసుకోలు దానంతట అదే కొనసాగలేదు
+android.source.device.restarted.intake.didn.t = ఈ పరికరం రీస్టార్ట్ అయింది, స్వీకరణ దానంతట అదే కొనసాగలేదు
 
 android.source.firstreceived = మొదటి స్వీకరణ
 
@@ -1183,13 +1183,13 @@ android.source.heldwatch = మీ వాచ్‌లో నిలిచి ఉ�
 
 android.source.home = హోమ్‌లో
 
-android.source.intake.couldn.t.start = తీసుకోలు ప్రారంభించలేకపోయింది
+android.source.intake.couldn.t.start = స్వీకరణ ప్రారంభించలేకపోయింది
 
-android.source.intake.couldn.t.start.from = తీసుకోలు బ్యాక్‌గ్రౌండ్ నుండి ప్రారంభించలేకపోయింది
+android.source.intake.couldn.t.start.from = స్వీకరణ బ్యాక్‌గ్రౌండ్ నుండి ప్రారంభించలేకపోయింది
 
-android.source.intake.off.turn.any.time = తీసుకోలు ఆఫ్‌లో ఉంది. ఎప్పుడైనా ఆన్ చేయండి.
+android.source.intake.off.turn.any.time = స్వీకరణ ఆఫ్‌లో ఉంది. ఎప్పుడైనా ఆన్ చేయండి.
 
-android.source.intake.was.stopped.by.system = సిస్టమ్ తీసుకోలును ఆపింది
+android.source.intake.was.stopped.by.system = సిస్టమ్ స్వీకరణను ఆపింది
 
 android.source.journal = మీ జర్నల్
 
@@ -1221,7 +1221,7 @@ android.source.other.sources.stopped.unexpectedly = ఇతర మూలాలు
 
 android.source.paused = పాజ్ అయి ఉంది
 
-android.source.paused.resume.start.intake.again = మీరు దీన్ని పాజ్ చేశారు. తీసుకోలు మళ్ళీ మొదలవడానికి కొనసాగించండి.
+android.source.paused.resume.start.intake.again = మీరు దీన్ని పాజ్ చేశారు. స్వీకరణ మళ్ళీ మొదలవడానికి కొనసాగించండి.
 
 android.source.permissions.needed = అనుమతులు కావాలి
 
@@ -1233,7 +1233,7 @@ android.source.reason.couldn.t.reach.journal = మీ జర్నల్‌త�
 
 android.source.recording.couldn.t.be.saved = రికార్డింగ్‌ను సేవ్ చేయలేకపోయింది
 
-android.source.resume.intake = తీసుకోలు కొనసాగించండి
+android.source.resume.intake = స్వీకరణ కొనసాగించండి
 
 android.source.right.now = ఇప్పుడు
 
@@ -1243,7 +1243,7 @@ android.source.sessioncontrolswatchphone = సెషన్ నియంత్ర
 
 android.source.setting = మీ సెట్టింగ్
 
-android.source.shared.also = వీటిలో కూడా
+android.source.shared.also = ఇతర పరికరాల్లో కూడా
 
 android.source.shared.devices =
     { $count ->
@@ -1255,9 +1255,9 @@ android.source.shared.pair = { $first } · { $second }
 
 android.source.shared.triple = { $first } · { $state } · { $relative }
 
-android.source.source.needs.intake.restart = ఈ మూలానికి తీసుకోలు మళ్ళీ ప్రారంభం కావాలి
+android.source.source.needs.intake.restart = ఈ మూలానికి స్వీకరణ మళ్ళీ ప్రారంభం కావాలి
 
-android.source.start.intake.again = తీసుకోలు మళ్ళీ ప్రారంభించండి
+android.source.start.intake.again = స్వీకరణ మళ్ళీ ప్రారంభించండి
 
 android.source.state.label = { $label }: { $it }
 
@@ -1301,7 +1301,7 @@ android.status.everything.journal = అంతా మీ జర్నల్‌ల
 
 android.status.how.phone.connects = మీ ఫోన్ ఎలా కనెక్ట్ అవుతుంది
 
-android.status.imports.need = ఇంపోర్ట్‌లను మీరు చూడాలి
+android.status.imports.need = ఇంపోర్ట్‌లకు మీ శ్రద్ధ కావాలి
 
 android.status.journal.needs.update = జర్నల్‌కు అప్‌డేట్ కావాలి
 
@@ -1321,7 +1321,7 @@ android.status.n0.syncing =
        *[other] { $count } సింక్ అవుతున్నాయి
     }
 
-android.status.nothing.waiting.goes.into.journal = మీరు చేసే వరకు వేచి ఉన్నది ఏదీ మీ జర్నల్‌లోకి వెళ్లదు.
+android.status.nothing.waiting.goes.into.journal = మీరు నిర్ధారించే వరకు వేచి ఉన్నది ఏదీ మీ జర్నల్‌లోకి వెళ్లదు.
 
 android.status.nothing.waiting.sync = సింక్ కోసం వేచి ఉన్నది ఏమీ లేదు
 
@@ -1481,7 +1481,7 @@ android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.
 
 android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = కొంత ఆడియోను పంపడానికి సిద్ధం చేయలేకపోయింది. సేవ్ అయినది మీ వాచ్‌లో ఉంటుంది.
 
-android.wear.start = ప్రారంభించండి
+android.wear.start = స్టార్ట్ చేయండి
 
 android.wear.start.a.session = సెషన్ ప్రారంభించండి
 
@@ -1489,7 +1489,7 @@ android.wear.start.again = మళ్ళీ ప్రారంభించండ�
 
 android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = మళ్ళీ ప్రారంభించండి. మైక్రోఫోన్ రెండోసారి ఆగితే, మీ వాచ్‌ను రీస్టార్ట్ చేయండి.
 
-android.wear.starting = ప్రారంభమవుతోంది
+android.wear.starting = స్టార్ట్ అవుతోంది
 
 android.wear.starts.a.session = సెషన్ ప్రారంభిస్తుంది
 
