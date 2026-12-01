@@ -1248,7 +1248,7 @@ android.source.not.paired.with.journal = sin vincular con tu diario
 
 android.source.notcheckedyet = todavía sin contacto
 
-android.source.nothing.has.come.recently = no ha entrado nada recientemente
+android.source.nothing.has.come.recently = no ha llegado nada últimamente
 
 android.source.offline = sin conexión
 
@@ -1256,15 +1256,15 @@ android.source.other.sources.stopped.unexpectedly = otras fuentes se detuvieron 
 
 android.source.paused = en pausa
 
-android.source.paused.resume.start.intake.again = pusiste esto en pausa. reanuda para iniciar la recepción de nuevo.
+android.source.paused.resume.start.intake.again = pusiste esto en pausa. reanuda la recepción.
 
 android.source.permissions.needed = se necesitan permisos
 
-android.source.phonestoragealmostfull = el almacenamiento del teléfono está casi lleno. libera espacio en la configuración del teléfono.
+android.source.phonestoragealmostfull = queda poco espacio en el teléfono. libera espacio en su configuración.
 
 android.source.ready.set.up = listo para configurar
 
-android.source.reason.couldn.t.reach.journal = no está clara la razón por la que no se pudo conectar con tu diario.
+android.source.reason.couldn.t.reach.journal = no está claro por qué no se pudo conectar con tu diario.
 
 android.source.recording.couldn.t.be.saved = no se pudo guardar la grabación
 
@@ -1274,7 +1274,7 @@ android.source.right.now = ahora mismo
 
 android.source.session.ended.turn.again.choose = esta sesión terminó. vuelve a activar esto para elegir qué compartir.
 
-android.source.sessioncontrolswatchphone = los controles de la sesión están en tu reloj. este teléfono no puede saber si el micrófono de tu reloj está recibiendo audio.
+android.source.sessioncontrolswatchphone = los controles están en tu reloj. este teléfono no sabe si su micrófono recibe audio.
 
 android.source.setting = tu ajuste
 
@@ -1304,7 +1304,7 @@ android.source.storage.full = el almacenamiento está lleno
 
 android.source.taking = recibiendo
 
-android.source.taking.tile.off.home.does = quitar un mosaico de inicio no desactiva la fuente. solo deja en inicio los que de verdad miras.
+android.source.taking.tile.off.home.does = quitar un mosaico de inicio no apaga la fuente. deja a la vista solo los mosaicos que miras.
 
 android.source.turn.again = activar esto de nuevo
 
@@ -1316,13 +1316,13 @@ android.source.waitingwatch = en espera de tu reloj
 
 android.source.while.solstone.app.takes.photo = mientras esto está activado, la app de solstone toma una foto con tu cámara trasera cada minuto y la agrega a tu diario.
 
-android.source.while.solstone.app.takes.video = mientras esto está activado, la app de solstone recibe video de la app o de la pantalla que eliges, incluso mientras usas otras apps. se queda en este dispositivo hasta que pueda conectar con tu diario.
+android.source.while.solstone.app.takes.video = mientras esté activo, la app de solstone recibe video de la app o pantalla elegida, aunque uses otras apps. el video queda aquí hasta que la app conecte con tu diario.
 
 android.status.all.caught.up = todo al día
 
 android.status.anythingwaitingstayshere = lo que está en espera se queda aquí hasta que vuelvas a vincular.
 
-android.status.calendar.notes.stay.phone.until = las notas del calendario se quedan en este teléfono hasta que tu diario pueda recibirlas.
+android.status.calendar.notes.stay.phone.until = las notas del calendario quedan en el teléfono hasta que tu diario las reciba.
 
 android.status.confirm.mark = confirmar la marca
 
@@ -1336,7 +1336,7 @@ android.status.everything.journal = todo está en tu diario
 
 android.status.how.phone.connects = cómo se conecta tu teléfono
 
-android.status.imports.need = las importaciones te necesitan
+android.status.imports.need = hay importaciones que requieren tu atención
 
 android.status.journal.needs.update = el diario necesita una actualización
 
@@ -1356,7 +1356,7 @@ android.status.n0.syncing = { $count ->
        *[other] { $count } sincronizando
     }
 
-android.status.nothing.waiting.goes.into.journal = nada en espera entra a tu diario hasta que lo hagas.
+android.status.nothing.waiting.goes.into.journal = nada en espera llegará a tu diario hasta que lo hagas.
 
 android.status.nothing.waiting.sync = nada en espera de sincronizar
 
@@ -1407,11 +1407,11 @@ android.unknownjournal.bodyrelay = algo respondió a este dispositivo por el ser
 
 android.unknownjournal.claimednotverified = declarado, no verificado
 
-android.unknownjournal.seenat = diario desconocido visto en { $it }
+android.unknownjournal.seenat = diario desconocido detectado en { $it }
 
 android.unknownjournal.somethingansweredinsteadjournal = algo respondió en lugar de tu diario
 
-android.unknownjournal.unknownjournalseenthrough = diario desconocido visto a través del servidor de retransmisión
+android.unknownjournal.unknownjournalseenthrough = diario desconocido detectado a través del servidor de retransmisión
 
 android.unknownjournal.viewdetails = ver detalles
 
@@ -1437,7 +1437,7 @@ android.wear.count = { $count }
 
 android.wear.details = detalles
 
-android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = libera espacio en la configuración del reloj, o abre solstone en tu teléfono para que el audio guardado pueda moverse. luego inicia de nuevo.
+android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = libera espacio en la configuración del reloj o abre solstone en tu teléfono para transferir el audio guardado. luego inicia de nuevo.
 
 android.wear.header.spoken = { $status }, { $duration }
 
@@ -1453,7 +1453,7 @@ android.wear.hours.spoken = { $count ->
        *[other] { $count } horas
     }
 
-android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = si nada se mueve, actualiza solstone y los servicios de Google Play en ambos dispositivos.
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = si no se transfiere nada, actualiza solstone y los servicios de Google Play en ambos dispositivos.
 
 android.wear.just.now = justo ahora
 
@@ -1487,7 +1487,7 @@ android.wear.open.solstone = abrir solstone
 
 android.wear.open.watch.settings = abrir la configuración del reloj
 
-android.wear.phone.checked.in = el teléfono se contactó
+android.wear.phone.checked.in = el teléfono se reportó
 
 android.wear.ready = listo
 
@@ -1541,11 +1541,11 @@ android.wear.tile.spoken = solstone. iniciar una sesión. abrir
 
 android.wear.update.solstone.on.your.phone = actualiza solstone en tu teléfono
 
-android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = actualiza solstone en tu teléfono para que lo guardado pueda moverse.
+android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = actualiza solstone en tu teléfono para que se transfiera lo guardado.
 
 android.wear.update.solstone.on.your.watch = actualiza solstone en tu reloj
 
-android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = actualiza solstone en tu reloj para que lo guardado pueda moverse.
+android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = actualiza solstone en tu reloj para que se transfiera lo guardado.
 
 android.wear.watch.storage.is.full = el almacenamiento del reloj está lleno
 
