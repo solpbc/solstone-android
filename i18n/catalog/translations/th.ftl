@@ -16,15 +16,15 @@ android.about.copyright.n2026.sol.pbc.fixed = ลิขสิทธิ์ © 202
 android.about.couldn.t.copy.select.text = คัดลอกไม่ได้ เลือกข้อความแล้วคัดลอก
 
 android.about.freshnessdays = { $count ->
-       *[other] { $count } วันที่แล้ว
+    *[other] { $count } วันก่อน
     }
 
 android.about.freshnesshours = { $count ->
-       *[other] { $count } ชั่วโมงที่แล้ว
+    *[other] { $count } ชั่วโมงก่อน
     }
 
 android.about.freshnessminutes = { $count ->
-       *[other] { $count } นาทีที่แล้ว
+    *[other] { $count } นาทีก่อน
     }
 
 android.about.freshnessnow = เมื่อสักครู่
@@ -37,7 +37,7 @@ android.about.journal.name = journal
 
 android.about.journal.unknown = ไม่ทราบว่าเป็น journal ใด
 
-android.about.last.seen.phrase = พบล่าสุด { $relative }
+android.about.last.seen.phrase = พบล่าสุดเมื่อ { $relative }
 
 android.about.line.arch.exact = { $space }· { $arch }
 
@@ -133,7 +133,7 @@ android.calendar.resume.calendar = ใช้ปฏิทินต่อ
 
 android.calendar.six.months = 6 เดือน
 
-android.calendar.what.s.already.journal.stays = สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่เมื่อคุณพักหรือปิดปฏิทิน
+android.calendar.what.s.already.journal.stays = สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่เมื่อคุณพักการรับข้อมูลหรือปิดปฏิทิน
 
 android.calendar.while.calendar.solstone.app.checks = เมื่อเปิดใช้ปฏิทิน แอป solstone จะตรวจในเบื้องหลัง การตรวจอาจล่าช้าบน android
 
@@ -167,9 +167,9 @@ android.folders.android.cant.read.tile = อ่าน { $folder } ไม่ไ�
 
 android.folders.android.download.helper = android ไม่อนุญาตให้เลือกโฟลเดอร์ Download หลัก ให้เลือกโฟลเดอร์ย่อยแทน
 
-android.folders.backfill.note = วันที่เก่ากว่าจะประมวลผลหลังวันที่ล่าสุด ดูความคืบหน้าในหน้าสถานะของ journal ของคุณ
+android.folders.backfill.note = ระบบจะประมวลผลวันเก่าหลังจากวันล่าสุด ดูความคืบหน้าได้ใน "สถานะระบบ" ใน journal ของคุณ
 
-android.folders.bring.older = นำเข้าไฟล์เก่า
+android.folders.bring.older = นำเข้าไฟล์ก่อนหน้านี้
 
 android.folders.check.now = ตรวจสอบตอนนี้
 
@@ -207,17 +207,17 @@ android.folders.facet.journal.update = อัปเดต journal ของค�
 
 android.folders.facet.none = ไม่มี
 
-android.folders.facet.none.help = เลือก facet เพื่อเพิ่มให้ทุกช่วงจากโฟลเดอร์นี้
+android.folders.facet.none.help = เลือก facet เพื่อให้ทุกช่วงจากโฟลเดอร์นี้เข้า facet นั้น
 
 android.folders.facet.offline = ใช้ facet ไม่ได้ขณะที่ journal ของคุณออฟไลน์
 
 android.folders.facet.setup.help = ทุกช่วงจากโฟลเดอร์นี้จะเข้า { $facet }
 
-android.folders.facet.unpaired = เชื่อมต่อ journal เพื่อเลือก facet
+android.folders.facet.unpaired = เชื่อมต่อกับ journal เพื่อเลือก facet
 
-android.folders.fact.other.off = เฉพาะไฟล์ประเภทที่คุณเลือกจะเข้า journal ของคุณ หากไฟล์ใหญ่เกินไปหรืออ่านไม่ได้ จะมีเพียงชื่อและรายละเอียดที่เข้าไป
+android.folders.fact.other.off = ไฟล์จะเข้า journal ของคุณเฉพาะประเภทที่เลือก หากไฟล์ประเภทนั้นใหญ่เกินไปหรืออ่านไม่ได้ จะส่งเฉพาะชื่อและรายละเอียด
 
-android.folders.fact.other.on = สำหรับไฟล์นอกประเภทที่คุณเลือก รวมถึงไฟล์ที่ไม่รู้จักประเภท journal ของคุณจะรับเฉพาะชื่อและรายละเอียด รวมถึงไฟล์ประเภทที่เลือกแต่ใหญ่เกินไปหรืออ่านไม่ได้
+android.folders.fact.other.on = ไฟล์นอกประเภทที่คุณเลือก รวมถึงไฟล์ประเภทที่ไม่รู้จัก จะส่งเฉพาะชื่อและรายละเอียดเข้า journal ของคุณ ไฟล์ประเภทที่เลือกแต่มีขนาดใหญ่เกินไปหรืออ่านไม่ได้ ก็จะส่งเฉพาะชื่อและรายละเอียดเช่นกัน
 
 android.folders.fact.stays = สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่แม้คุณจะลบไฟล์จากโฟลเดอร์ พัก หรือปิดการตั้งค่านี้
 
@@ -233,31 +233,31 @@ android.folders.journal.update = กำลังรอการอัปเด�
 
 android.folders.kind.documents = เอกสาร
 
-android.folders.kind.documents.desc = PDF และเอกสารขนาดยาวกว่า ฉบับแก้ไขจะเข้ามาเมื่อไม่มีการบันทึกเป็นเวลา 1 ชั่วโมง
+android.folders.kind.documents.desc = PDF และเอกสารขนาดยาว ฉบับแก้ไขจะเข้ามาเมื่อไม่มีการบันทึกเป็นเวลา 1 ชั่วโมง
 
 android.folders.kind.notes = โน้ต
 
-android.folders.kind.notes.desc = โน้ต markdown และข้อความธรรมดา ระบบจะรับการเปลี่ยนแปลงเมื่อคุณแก้ไข
+android.folders.kind.notes.desc = โน้ต markdown และโน้ตข้อความ ระบบจะรับการเปลี่ยนแปลงเมื่อคุณแก้ไข
 
 android.folders.kind.other = ไฟล์อื่น (เฉพาะชื่อและรายละเอียด)
 
-android.folders.kind.other.desc = ตัวติดตั้ง เสียง วิดีโอ และไฟล์อื่น ระบบรับเฉพาะชื่อ ขนาด และรายละเอียดไฟล์ โดยไม่รับเนื้อหาไฟล์
+android.folders.kind.other.desc = ตัวติดตั้ง ไฟล์เสียง วิดีโอ และไฟล์อื่น ๆ ระบบจะรับเฉพาะชื่อ ขนาด และรายละเอียดไฟล์ โดยไม่รับเนื้อหาไฟล์
 
 android.folders.kind.photos = รูปภาพ
 
-android.folders.kind.photos.desc = รูปถ่ายและภาพอื่น ๆ
+android.folders.kind.photos.desc = ภาพถ่ายและรูปภาพอื่น ๆ
 
 android.folders.kind.screenshots = ภาพหน้าจอ
 
-android.folders.kind.screenshots.desc = ภาพหน้าจอที่เก็บไว้ในโฟลเดอร์นี้
+android.folders.kind.screenshots.desc = ภาพหน้าจอที่บันทึกไว้ในโฟลเดอร์นี้
 
 android.folders.kind.transcripts = ข้อความถอดเสียง
 
-android.folders.kind.transcripts.desc = คำบรรยายและข้อความถอดเสียงที่เก็บไว้
+android.folders.kind.transcripts.desc = คำบรรยายและข้อความถอดเสียงที่บันทึกไว้
 
 android.folders.kinds.edit.note = การเปลี่ยนประเภทไฟล์จะมีผลต่อจากนี้ สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่
 
-android.folders.kinds.heading = สิ่งที่จะนำเข้า
+android.folders.kinds.heading = ข้อมูลที่จะรับ
 
 android.folders.kinds.validation = เลือกอย่างน้อย 1 ประเภทที่จะนำเข้า
 
@@ -279,13 +279,13 @@ android.folders.overlap.override = ใช้โฟลเดอร์นี้ต
 
 android.folders.overlap.screenshots = โฟลเดอร์ภาพหน้าจอของคุณ ({ $name })
 
-android.folders.page.backfill = อยู่ใน journal ของคุณแล้ว { $done } จาก { $total } รายการ
+android.folders.page.backfill = { $done } จาก { $total } รายการอยู่ใน journal ของคุณ
 
 android.folders.paused.reason = คุณพักการซิงก์โฟลเดอร์นี้ไว้ การเปลี่ยนแปลงจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะให้ซิงก์ต่อ
 
 android.folders.preview.already.note = รายการที่อยู่ใน journal ของคุณแล้วจะไม่ถูกนำเข้าซ้ำ
 
-android.folders.preview.before.confirm = ระบบจะยังไม่รับอะไรจากโฟลเดอร์นี้จนกว่าคุณจะยืนยัน
+android.folders.preview.before.confirm = แอปจะไม่รับข้อมูลจากโฟลเดอร์นี้จนกว่าคุณจะยืนยัน
 
 android.folders.preview.both = { $content } · { $meta }
 
@@ -303,7 +303,7 @@ android.folders.preview.estimate.line = { $segments } · { $days } · { $thought
 
 android.folders.preview.failed = อ่านโฟลเดอร์นี้เพื่อนับรายการข้างในไม่ได้
 
-android.folders.preview.gloss = ไฟล์ที่มีการเปลี่ยนแปลงภายใน 5 นาทีจะอยู่ในช่วงเดียวกัน ไฟล์ที่มีเฉพาะรายละเอียดไม่ต้องใช้การคิด
+android.folders.preview.gloss = ไฟล์ที่มีการเปลี่ยนแปลงภายใน 5 นาทีจะอยู่ในช่วงเดียวกัน ไฟล์ที่รับเฉพาะรายละเอียดไม่ต้องใช้การคิด
 
 android.folders.preview.header.range = { $items } · { $start } ถึง { $end }
 
@@ -313,9 +313,9 @@ android.folders.preview.meta.only = { $count ->
        *[other] ไฟล์อื่น { $count } ไฟล์ (เฉพาะรายละเอียด)
     }
 
-android.folders.preview.offline = ดูการประมาณไม่ได้ขณะที่ journal ของคุณออฟไลน์ คุณยังยืนยันได้ และไฟล์จะรออยู่บนอุปกรณ์นี้
+android.folders.preview.offline = ดูค่าประมาณไม่ได้ขณะที่ journal ของคุณออฟไลน์ คุณยังยืนยันได้ แล้วไฟล์จะรอบนอุปกรณ์นี้
 
-android.folders.preview.scope = รวมโฟลเดอร์ย่อย ไฟล์ที่กำลังดาวน์โหลดจะรอให้เสร็จ ระบบจะข้ามไฟล์ที่ซ่อนไว้
+android.folders.preview.scope = รวมโฟลเดอร์ย่อย ไฟล์ที่ยังดาวน์โหลดไม่เสร็จจะรอจนกว่าจะดาวน์โหลดเสร็จ ระบบจะข้ามไฟล์ที่ซ่อนอยู่
 
 android.folders.preview.segments = { $count ->
        *[other] ~{ $count } ช่วง
@@ -325,9 +325,9 @@ android.folders.preview.thoughts = { $count ->
        *[other] ~{ $count } งานคิด
     }
 
-android.folders.preview.unpaired = เชื่อมต่อ journal เพื่อดูการประมาณ คุณยังยืนยันได้ และไฟล์จะรออยู่บนอุปกรณ์นี้
+android.folders.preview.unpaired = เชื่อมต่อกับ journal เพื่อดูค่าประมาณ คุณยังยืนยันได้ แล้วไฟล์จะรอบนอุปกรณ์นี้
 
-android.folders.preview.work.label = งานโดยประมาณใน journal ของคุณ
+android.folders.preview.work.label = ปริมาณงานโดยประมาณใน journal ของคุณ
 
 android.folders.remove = นำโฟลเดอร์ออก
 
@@ -337,9 +337,9 @@ android.folders.remove.title = นำ { $folder } ออกจากแอป so
 
 android.folders.source.label = โฟลเดอร์
 
-android.folders.tile.attention.many = โฟลเดอร์ที่ต้องตรวจสอบ { $count } รายการ
+android.folders.tile.attention.many = ต้องตรวจสอบ { $count } โฟลเดอร์
 
-android.folders.tile.backfill = { $folder } · อยู่ใน journal ของคุณแล้ว { $done } จาก { $total } รายการ
+android.folders.tile.backfill = { $folder } · { $done } จาก { $total } รายการอยู่ใน journal ของคุณ
 
 android.folders.tile.many = { $count ->
        *[other] โฟลเดอร์ { $count } รายการ
@@ -355,7 +355,7 @@ android.folders.turn.off = ปิด
 
 android.folders.turn.on = เปิด
 
-android.folders.unpaired = การเปลี่ยนแปลงจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะเชื่อมต่อ journal
+android.folders.unpaired = การเปลี่ยนแปลงจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะเชื่อมต่อกับ journal
 
 android.gap.camera = กล้อง
 
@@ -379,17 +379,17 @@ android.gap.saturday = วันเสาร์
 
 android.gap.seen = พบแล้ว
 
-android.gap.some.what.shared.didn.t = สิ่งที่คุณแชร์บางส่วนไปไม่ถึง
+android.gap.some.what.shared.didn.t = บางส่วนที่คุณแชร์ส่งไปไม่ถึง
 
-android.gap.some.what.shared.since.weekdayname = สิ่งที่คุณแชร์บางส่วนตั้งแต่ { $earliest } ไปไม่ถึง
+android.gap.some.what.shared.since.weekdayname = บางส่วนที่คุณแชร์ตั้งแต่ { $earliest } ส่งไปไม่ถึง
 
 android.gap.some.what.shared.since.yesterday = สิ่งที่คุณแชร์บางส่วนตั้งแต่เมื่อวานไปไม่ถึง
 
-android.gap.some.what.shared.today.didn = สิ่งที่คุณแชร์บางส่วนวันนี้ไปไม่ถึง
+android.gap.some.what.shared.today.didn = บางส่วนที่คุณแชร์วันนี้ส่งไปไม่ถึง
 
 android.gap.some.what.shared.weekdayname.day = สิ่งที่คุณแชร์บางส่วนเมื่อ { $day } ไปไม่ถึง
 
-android.gap.some.what.shared.yesterday.didn = สิ่งที่คุณแชร์บางส่วนเมื่อวานไปไม่ถึง
+android.gap.some.what.shared.yesterday.didn = บางส่วนที่คุณแชร์เมื่อวานส่งไปไม่ถึง
 
 android.gap.sunday = วันอาทิตย์
 
@@ -417,7 +417,7 @@ android.import.cancel.row.name = ยกเลิก { $name }
 
 android.import.checking.journal = กำลังตรวจสอบ journal ของคุณ
 
-android.import.copy.already.gone.so.only = สำเนาหายไปแล้ว การดำเนินการนี้เพียงนำรายการออกจากที่นี่
+android.import.copy.already.gone.so.only = สำเนาไม่มีอยู่แล้ว การดำเนินการนี้เพียงนำรายการออกจากที่นี่
 
 android.import.copy.device.missing = ไม่พบสำเนาบนอุปกรณ์นี้
 
@@ -429,13 +429,13 @@ android.import.device = บนอุปกรณ์นี้
 
 android.import.device.can.t.convert.photo = อุปกรณ์นี้แปลงรูปภาพนี้ไม่ได้
 
-android.import.device.not.paired.with.journal = อุปกรณ์นี้ยังไม่ได้จับคู่กับ journal ของคุณ รายการนำเข้าจะรออยู่ที่นี่จนกว่าคุณจะเชื่อมต่อ journal
+android.import.device.not.paired.with.journal = อุปกรณ์นี้ยังไม่ได้จับคู่กับ journal ของคุณ รายการนำเข้าจะรออยู่ที่นี่จนกว่าคุณจะเชื่อมต่อกับ journal
 
-android.import.done = เสร็จแล้ว
+android.import.done = เสร็จสิ้น
 
-android.import.error.expired = รายการนำเข้านี้ยังไม่เสร็จและหมดเวลาแล้ว ลองอีกครั้งเพื่อเริ่มใหม่
+android.import.error.expired = รายการนำเข้าที่ยังไม่เสร็จหมดอายุเพราะรอนานเกินไป ลองอีกครั้งเพื่อเริ่มใหม่
 
-android.import.error.integrity = ไฟล์ส่งไปถึงไม่สมบูรณ์ ลองส่งอีกครั้ง
+android.import.error.integrity = ไฟล์ที่ได้รับไม่สมบูรณ์ ลองส่งอีกครั้ง
 
 android.import.error.journal.full = ที่จัดเก็บ journal ของคุณมีพื้นที่ไม่พอสำหรับไฟล์ขนาด { $total } เพิ่มพื้นที่ว่างที่นั่นแล้วลองอีกครั้ง
 
@@ -443,7 +443,7 @@ android.import.error.unreadable = อ่านไฟล์นี้บนอุ�
 
 android.import.files = ไฟล์
 
-android.import.imports.wait.device.until.connect = รายการนำเข้าจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะเชื่อมต่อ journal
+android.import.imports.wait.device.until.connect = รายการนำเข้าจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะเชื่อมต่อกับ journal
 
 android.import.imports.wait.until.confirm.journal = รายการนำเข้าจะรอจนกว่าคุณจะยืนยันเครื่องหมายของ journal ของคุณ
 
@@ -453,7 +453,7 @@ android.import.journal = อยู่ใน journal ของคุณ
 
 android.import.journal.couldn.t.accept = journal ของคุณรับรายการนี้ไม่ได้
 
-android.import.journal.stopped.accepting.device.imports = journal ของคุณไม่รับข้อมูลจากอุปกรณ์นี้แล้ว รายการนำเข้าจะรออยู่ที่นี่จนกว่าคุณจะจับคู่อีกครั้ง
+android.import.journal.stopped.accepting.device.imports = journal ของคุณหยุดรับข้อมูลจากอุปกรณ์นี้ รายการนำเข้าจะรอที่นี่จนกว่าจะจับคู่อีกครั้ง
 
 android.import.keeps.saving.if.close = ระบบจะเก็บข้อมูลต่อแม้คุณจะปิดหน้านี้
 
@@ -463,13 +463,13 @@ android.import.moreimports = นำเข้าเพิ่มเติม
 
 android.import.moreimports.subline = คู่มือ ตัวเลือก และประวัติการนำเข้าใน journal ของคุณ
 
-android.import.notgoingjournalright = ยังไม่ส่งไปยัง journal ของคุณ แต่ละรายการระบุเหตุผลไว้
+android.import.notgoingjournalright = ตอนนี้ยังไม่ส่งเข้า journal ของคุณ ดูเหตุผลได้ในแต่ละรายการ
 
 android.import.nothing.changed.may.have.moved = ไม่มีอะไรเปลี่ยนแปลง รายการอาจเปลี่ยนสถานะแล้ว ตรวจดูรายการอีกครั้ง
 
 android.import.nothing.yet = ยังไม่มีรายการ
 
-android.import.nothingwassaved = ไม่มีการเก็บข้อมูลบนอุปกรณ์นี้
+android.import.nothingwassaved = ไม่ได้บันทึกอะไรบนอุปกรณ์นี้
 
 android.import.notify.channel = กำลังส่งรายการนำเข้า
 
@@ -479,13 +479,13 @@ android.import.notify.paused = พักที่ { $sent } จาก { $total }
 
 android.import.notify.sending = { $filename } · { $sent } จาก { $total }
 
-android.import.notify.title = กำลังส่งไปยัง journal ของคุณ
+android.import.notify.title = กำลังส่งเข้า journal ของคุณ
 
 android.import.ok = ตกลง
 
 android.import.openscreenshots = เปิดภาพหน้าจอ
 
-android.import.queue.offline = กำลังรอ journal ของคุณเชื่อมต่ออีกครั้ง
+android.import.queue.offline = กำลังรอให้ journal ของคุณเชื่อมต่ออีกครั้ง
 
 android.import.recent = ล่าสุด
 
@@ -501,15 +501,15 @@ android.import.remove.row.name = นำ { $name } ออกไหม?
 
 android.import.remove.row.name.n2 = นำ { $name } ออก
 
-android.import.removes.copy.device.journal.may = ระบบจะนำสำเนาบนอุปกรณ์นี้ออก สำเนาที่รอใน journal ของคุณจะยังอยู่จนกว่าคุณจะทิ้งหรือสำเนาจะหมดอายุ
+android.import.removes.copy.device.journal.may = การดำเนินการนี้จะนำสำเนาบนอุปกรณ์นี้ออก สำเนาที่รออยู่ใน journal ของคุณจะยังอยู่จนกว่าคุณจะละทิ้งหรือจนกว่าจะหมดอายุ
 
-android.import.removes.copy.device.so.won = ระบบจะนำสำเนาบนอุปกรณ์นี้ออก จึงส่งไปไม่ถึง journal ของคุณ
+android.import.removes.copy.device.so.won = การดำเนินการนี้จะนำสำเนาบนอุปกรณ์นี้ออก รายการจึงจะส่งไม่ถึง journal ของคุณ
 
 android.import.review.detail.general = เก็บไว้ใน journal ของคุณแล้ว ดูตัวอย่างและยืนยันเพื่อเริ่ม
 
 android.import.review.detail.hour = เก็บไว้ใน journal ของคุณแล้ว ตรวจทานภายใน 1 ชั่วโมงก่อนที่ journal ของคุณจะนำสำเนาที่รออยู่ออก
 
-android.import.review.expired.detail = สำเนาที่รอใน journal ของคุณหมดอายุแล้ว อุปกรณ์นี้ยังเก็บไฟล์อยู่
+android.import.review.expired.detail = สำเนาที่รออยู่ใน journal ของคุณหมดอายุแล้ว อุปกรณ์นี้ยังเก็บไฟล์ไว้
 
 android.import.review.expired.label = หมดอายุ
 
@@ -523,17 +523,17 @@ android.import.row.paused = พักที่ { $sent } จาก { $total } �
 
 android.import.row.progress = { $sent } จาก { $total } ({ $percent }%)
 
-android.import.row.resuming = กำลังทำต่อจาก { $sent } จากทั้งหมด { $total }
+android.import.row.resuming = กำลังส่งต่อ จุดที่ส่งแล้วคือ { $sent } จาก { $total }
 
-android.import.row.sending.detail = กำลังส่งไปยัง journal ของคุณ…
+android.import.row.sending.detail = กำลังส่งเข้า journal ของคุณ…
 
-android.import.row.waiting.detail = รอส่งไปยัง journal ของคุณ
+android.import.row.waiting.detail = รอส่งเข้า journal ของคุณ
 
-android.import.s.already.gone.from.device = ไฟล์ไม่อยู่บนอุปกรณ์นี้แล้ว
+android.import.s.already.gone.from.device = รายการนี้ไม่อยู่บนอุปกรณ์นี้แล้ว
 
-android.import.s.already.journal = อยู่ใน journal ของคุณแล้ว
+android.import.s.already.journal = รายการนี้อยู่ใน journal ของคุณแล้ว
 
-android.import.s.larger.than.journal.takes = ขนาดใหญ่เกินกว่าที่ journal ของคุณจะรับได้
+android.import.s.larger.than.journal.takes = ไฟล์ใหญ่เกินกว่าที่ journal ของคุณจะรับได้
 
 android.import.s.sending.now.so.nothing = กำลังส่งอยู่ จึงไม่มีอะไรเปลี่ยนแปลง
 
@@ -591,7 +591,7 @@ android.import.tile.waiting.count = { $count ->
 
 android.import.tile.waiting.journal = กำลังรอ journal ของคุณ
 
-android.import.try.now.row.name = ลองตอนนี้ { $name }
+android.import.try.now.row.name = ลองตอนนี้สำหรับ { $name }
 
 android.import.waiting = กำลังรอ
 
@@ -615,7 +615,7 @@ android.intake.kilometers = { $count ->
        *[other] { $count } กิโลเมตร
     }
 
-android.intake.lasttaken = รับล่าสุด
+android.intake.lasttaken = รับข้อมูลล่าสุด
 
 android.intake.lessthankilometer = ไม่ถึง 1 กิโลเมตร
 
@@ -687,13 +687,13 @@ android.intake.yesterday = เมื่อวาน
 
 android.journal.close = ปิด
 
-android.journal.couldn.t.reach.journal.keep = ติดต่อ journal ของคุณไม่ได้ เปิดแอป solstone ค้างไว้แล้วลองอีกครั้ง
+android.journal.couldn.t.reach.journal.keep = เชื่อมต่อกับ journal ของคุณไม่ได้ เปิดแอป solstone ค้างไว้แล้วลองอีกครั้ง
 
-android.journal.couldn.t.save.that.try = บันทึกรายการนี้ไม่ได้ ลองอีกครั้ง
+android.journal.couldn.t.save.that.try = บันทึกรายการนั้นไม่ได้ ลองอีกครั้ง
 
 android.journal.dismiss = ปิด
 
-android.journal.file.selection.isn.t.available = หากต้องการเพิ่มไฟล์ที่นี่ ใช้การ์ดนำเข้า หรือแชร์ไฟล์ไปยัง journal ของคุณ
+android.journal.file.selection.isn.t.available = หากต้องการเพิ่มไฟล์ที่นี่ ใช้ไทล์นำเข้า หรือแชร์ไฟล์ไปยัง journal ของคุณ
 
 android.journal.lost.connection.journal.keep.solstone = ขาดการเชื่อมต่อกับ journal ของคุณ เปิดแอป solstone ค้างไว้แล้วลองอีกครั้ง
 
@@ -701,19 +701,19 @@ android.journal.that.link.isn.t.available = ลิงก์นั้นใช้
 
 android.journalmark.cancel.pairing = ยกเลิกการจับคู่
 
-android.journalmark.cancel.pairing.discard.attempt = ยกเลิกการจับคู่และทิ้งการลองครั้งนี้
+android.journalmark.cancel.pairing.discard.attempt = ยกเลิกการจับคู่และทิ้งการจับคู่ครั้งนี้
 
-android.journalmark.check.journal.s.mark.didn = ตรวจเครื่องหมายของ journal ของคุณไม่เสร็จ ยังสรุปไม่ได้ว่าเครื่องหมายไม่ตรงกัน
+android.journalmark.check.journal.s.mark.didn = ตรวจสอบเครื่องหมายของ journal ของคุณไม่เสร็จ ยังสรุปไม่ได้ว่าเครื่องหมายไม่ตรงกัน
 
 android.journalmark.connecting = กำลังเชื่อมต่อ…
 
-android.journalmark.continue.anyway = ทำต่อ
+android.journalmark.continue.anyway = จับคู่ต่อแม้ยังไม่ได้ยืนยัน
 
-android.journalmark.continue.pairing.without.verifying.journal = จับคู่ต่อโดยไม่ตรวจสอบเครื่องหมายของ journal
+android.journalmark.continue.pairing.without.verifying.journal = จับคู่ต่อโดยไม่ยืนยันเครื่องหมายของ journal
 
 android.journalmark.couldn.t.disconnect.phone.try = ตัดการเชื่อมต่อโทรศัพท์นี้ไม่ได้ ลองอีกครั้ง
 
-android.journalmark.couldn.t.verify = ตรวจสอบไม่ได้
+android.journalmark.couldn.t.verify = ยืนยันไม่ได้
 
 android.journalmark.couldntsaveanswer = บันทึกคำตอบของคุณไม่ได้ ลองอีกครั้ง
 
@@ -729,15 +729,15 @@ android.journalmark.fallbackunavailable = ใช้งานไม่ได้
 
 android.journalmark.fallbackyour = ของคุณ
 
-android.journalmark.journal.not.set.up.yet = journal ของคุณ ยังไม่ได้ตั้งค่า
+android.journalmark.journal.not.set.up.yet = journal ของคุณยังไม่ได้ตั้งค่า
 
 android.journalmark.journal.s.mark.unavailable.right = ตอนนี้ยังแสดงเครื่องหมายของ journal ของคุณไม่ได้
 
-android.journalmark.journal.shows.same.mark.its = journal ของคุณแสดงเครื่องหมายเดียวกันในแอปเครือข่าย เครื่องหมายควรตรงกันทุกประการ
+android.journalmark.journal.shows.same.mark.its = journal ของคุณแสดงเครื่องหมายเดียวกันในแอปเครือข่าย เครื่องหมายต้องตรงกันทุกประการ
 
 android.journalmark.noidentity = ไม่ได้แสดงข้อมูลระบุตัวตน
 
-android.journalmark.notchanged = ไม่มีการเปลี่ยนแปลง
+android.journalmark.notchanged = ไม่ได้เปลี่ยน
 
 android.journalmark.notconfirmed = journal ของคุณ ยังไม่ได้ยืนยันเครื่องหมาย
 
@@ -775,37 +775,37 @@ android.licences.lucide = Lucide
 
 android.licences.markuses = เครื่องหมายของ journal ของคุณใช้ไอคอนจาก Lucide และคำจากรายการคำแบบยาวของ EFF
 
-android.migration.anything.waiting.send.stays.device = สิ่งที่รอส่งยังอยู่บนอุปกรณ์นี้จนกว่าจะพร้อม
+android.migration.anything.waiting.send.stays.device = รายการที่รอส่งจะอยู่บนอุปกรณ์นี้จนกว่าอุปกรณ์จะพร้อม
 
-android.migration.anything.waiting.send.stays.device.n2 = สิ่งที่รอส่งยังอยู่บนอุปกรณ์นี้ ลองอีกครั้งเมื่อติดต่อ journal ของคุณได้
+android.migration.anything.waiting.send.stays.device.n2 = รายการที่รอส่งจะอยู่บนอุปกรณ์นี้ ลองอีกครั้งเมื่อเชื่อมต่อกับ journal ของคุณได้
 
-android.migration.can.keep.both.or.choose = คุณเก็บทั้งสองเครื่องไว้ได้ หรือเลือกอุปกรณ์ที่จะให้เครื่องนี้แทนที่
+android.migration.can.keep.both.or.choose = คุณเก็บไว้ทั้งสองเครื่องได้ หรือเลือกอุปกรณ์ที่จะให้เครื่องนี้แทนที่
 
-android.migration.can.t.reach.journal = ติดต่อ journal ของคุณไม่ได้
+android.migration.can.t.reach.journal = เชื่อมต่อกับ journal ของคุณไม่ได้
 
 android.migration.check.again = ตรวจสอบอีกครั้ง
 
 android.migration.checking.choice = กำลังตรวจสอบตัวเลือกของคุณ
 
-android.migration.choice.needs.attention = ต้องตรวจสอบตัวเลือก
+android.migration.choice.needs.attention = ต้องตรวจสอบตัวเลือกนี้
 
 android.migration.choose.device = เลือกอุปกรณ์
 
-android.migration.couldn.t.load.devices.journal = โหลดรายการอุปกรณ์ใน journal ของคุณไม่ได้ ลองอีกครั้งเมื่อติดต่อ journal ของคุณได้
+android.migration.couldn.t.load.devices.journal = โหลดรายการอุปกรณ์ใน journal ของคุณไม่ได้ ลองอีกครั้งเมื่อเชื่อมต่อกับ journal ได้
 
 android.migration.device.continues.its.name.history = อุปกรณ์นี้จะใช้ชื่อและประวัติของอุปกรณ์ที่เลือกต่อ อุปกรณ์ที่เลือกจะเข้าถึง journal ของคุณไม่ได้อีก
 
-android.migration.device.couldn.t.open.its = อุปกรณ์นี้เปิดการเชื่อมต่อกับ journal ของคุณที่เก็บไว้ไม่ได้ สิ่งที่รอส่งยังอยู่ที่นี่ จับคู่อีกครั้งเพื่อเชื่อมต่อ
+android.migration.device.couldn.t.open.its = อุปกรณ์นี้เปิดการเชื่อมต่อที่บันทึกไว้กับ journal ของคุณไม่ได้ รายการที่รอส่งยังอยู่ที่นี่ จับคู่อีกครั้งเพื่อเชื่อมต่อใหม่
 
-android.migration.device.couldn.t.read.its = อุปกรณ์นี้อ่านการเชื่อมต่อที่เก็บไว้ไม่ได้ สิ่งที่รอส่งยังไม่ถูกนำออก
+android.migration.device.couldn.t.read.its = อุปกรณ์นี้อ่านการเชื่อมต่อที่บันทึกไว้ไม่ได้ รายการที่รอส่งยังอยู่
 
 android.migration.device.last.reached = ติดต่อ journal ของคุณล่าสุด { $relative }
 
-android.migration.device.no.longer.available = อุปกรณ์ใช้งานไม่ได้แล้ว
+android.migration.device.no.longer.available = ใช้อุปกรณ์นี้ไม่ได้แล้ว
 
 android.migration.device.paired = จับคู่เมื่อ { $relative }
 
-android.migration.devices.unavailable = ดูรายการอุปกรณ์ไม่ได้
+android.migration.devices.unavailable = ดูอุปกรณ์ไม่ได้
 
 android.migration.getting.device.ready = กำลังเตรียมอุปกรณ์นี้
 
@@ -827,13 +827,13 @@ android.migration.replace.selected.device = แทนที่อุปกรณ
 
 android.migration.replacing.one.devices = อุปกรณ์นี้จะมาแทนที่อุปกรณ์เครื่องหนึ่งของคุณไหม?
 
-android.migration.saved.connection.unavailable = ใช้การเชื่อมต่อที่เก็บไว้ไม่ได้
+android.migration.saved.connection.unavailable = ใช้การเชื่อมต่อที่บันทึกไว้ไม่ได้
 
 android.migration.saving.choice = กำลังบันทึกตัวเลือกของคุณ
 
 android.migration.technical.details = รายละเอียดทางเทคนิค
 
-android.migration.that.device.no.longer.listed = อุปกรณ์นั้นไม่อยู่ในรายการใน journal ของคุณแล้ว เลือกเครื่องอื่นหรือเก็บทั้งสองเครื่องไว้
+android.migration.that.device.no.longer.listed = อุปกรณ์นั้นไม่อยู่ในรายการของ journal ของคุณแล้ว เลือกอุปกรณ์อื่นหรือเก็บไว้ทั้งคู่
 
 android.migration.try.again = ลองอีกครั้ง
 
@@ -887,7 +887,7 @@ android.obsidian.choosevaultagain = เลือก vault อีกครั้�
 
 android.obsidian.choosevaultdevicestorage = เลือก vault จากพื้นที่จัดเก็บของอุปกรณ์ vault ที่เก็บไว้ใน Obsidian เท่านั้นจะเลือกที่นี่ไม่ได้
 
-android.obsidian.continue = ทำต่อ
+android.obsidian.continue = ดำเนินการต่อ
 
 android.obsidian.earlierdate = วันที่ก่อนหน้านี้
 
@@ -897,7 +897,7 @@ android.obsidian.folderisntobsidian = โฟลเดอร์นี้ไม่
 
 android.obsidian.journalneedsupdatebefore = ต้องอัปเดต journal ของคุณก่อนจึงจะเพิ่มโน้ตเหล่านี้ได้ การเปลี่ยนแปลงจะรอในโทรศัพท์นี้
 
-android.obsidian.lastchecked = ตรวจล่าสุด
+android.obsidian.lastchecked = ตรวจสอบล่าสุด
 
 android.obsidian.markdownnotesvaultchoose = โน้ต markdown จาก vault ที่คุณเลือกจะเข้าไปใน journal ของคุณ โดย vault จะไม่เปลี่ยนแปลง
 
@@ -975,7 +975,7 @@ android.pairing.pairing.didn.t.go.through = จับคู่ไม่สำเ
 
 android.pairing.pairing.link = ลิงก์จับคู่
 
-android.pairing.pairing.window.closed.show.new = หน้าต่างจับคู่ปิดแล้ว แสดงรหัสจับคู่ใหม่ใน journal ของคุณ แล้วลองอีกครั้ง
+android.pairing.pairing.window.closed.show.new = ช่วงเวลาที่จับคู่ได้สิ้นสุดแล้ว แสดงรหัสจับคู่ใหม่บน journal ของคุณ แล้วลองอีกครั้ง
 
 android.pairing.paste.link = วางลิงก์
 
@@ -991,7 +991,7 @@ android.pairing.that.pairing.link.isn.t = แอป solstone อ่านลิ�
 
 android.phone.about = เกี่ยวกับ
 
-android.phone.already.home = อยู่บนหน้าแรกแล้ว
+android.phone.already.home = อยู่หน้าหลักแล้ว
 
 android.phone.audio = เสียง
 
@@ -1017,15 +1017,15 @@ android.phone.import.saved = { $count ->
 
 android.phone.item = รายการ
 
-android.phone.keep.both = เก็บทั้งสองเครื่องไว้
+android.phone.keep.both = เก็บไว้ทั้งคู่
 
-android.phone.not.home = ไม่ได้อยู่บนหน้าแรก
+android.phone.not.home = ไม่อยู่บนหน้าหลัก
 
-android.phone.not.now = ไว้ก่อน
+android.phone.not.now = ไว้ทีหลัง
 
 android.phone.notifications = การแจ้งเตือน
 
-android.phone.open.any.source.change.what = เปิดแหล่งข้อมูลใดก็ได้เพื่อปรับการทำงาน และเพิ่มหรือนำการ์ดออก
+android.phone.open.any.source.change.what = เปิดแหล่งข้อมูลใดก็ได้เพื่อปรับการทำงาน และเพิ่มหรือนำไทล์ออก
 
 android.phone.pdf = PDF
 
@@ -1049,7 +1049,7 @@ android.phone.source.route.fixed = { $route ->
 
 android.phone.source.watch = นาฬิกา
 
-android.phone.status.unavailable = ดูสถานะไม่ได้
+android.phone.status.unavailable = ไม่มีข้อมูลสถานะ
 
 android.phone.text = ข้อความ
 
@@ -1095,7 +1095,7 @@ android.screenshots.backfillscreenshots = { $done ->
        *[other] ภาพหน้าจออยู่ใน journal ของคุณแล้ว { $done } จาก { $total } ภาพ
     }
 
-android.screenshots.beforetoday = จากก่อนวันนี้
+android.screenshots.beforetoday = ก่อนวันนี้
 
 android.screenshots.bringin = { $count ->
        *[other] นำเข้าภาพหน้าจอ { $count } ภาพ
@@ -1127,9 +1127,9 @@ android.screenshots.lastyear = ปีที่ผ่านมา
 
 android.screenshots.llseehowmany = คุณจะเห็นจำนวนภาพหน้าจอก่อนนำเข้า
 
-android.screenshots.nothingbeforetoday = ไม่มีรายการจากก่อนวันนี้
+android.screenshots.nothingbeforetoday = ไม่รวมข้อมูลก่อนวันนี้
 
-android.screenshots.onlywhatsolstoneapp = ระบบรับเฉพาะภาพที่แอป solstone ระบุได้ว่าเป็นภาพหน้าจอ
+android.screenshots.onlywhatsolstoneapp = แอป solstone จะรับเฉพาะไฟล์ที่ระบุได้ว่าเป็นภาพหน้าจอ
 
 android.screenshots.pause = พัก
 
@@ -1147,7 +1147,7 @@ android.screenshots.screenshots = ภาพหน้าจอ
 
 android.screenshots.screenshotsalreadyjournalaren = ภาพหน้าจอที่อยู่ใน journal ของคุณแล้วจะไม่ถูกนำเข้าซ้ำ
 
-android.screenshots.screenshotstakewaitdevice = ภาพหน้าจอที่คุณถ่ายจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะเชื่อมต่อ journal
+android.screenshots.screenshotstakewaitdevice = ภาพหน้าจอที่คุณถ่ายจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะเชื่อมต่อกับ journal
 
 android.screenshots.screenshottoobigcome = ภาพหน้าจอนี้ใหญ่เกินกว่าจะนำเข้าได้ จึงยังอยู่ในโฟลเดอร์
 
@@ -1159,15 +1159,15 @@ android.screenshots.solstoneappreadsonly = แอป solstone อ่านเฉ
 
 android.screenshots.startfromtoday = เริ่มตั้งแต่วันนี้
 
-android.screenshots.waitinggojournal = รอส่งไปยัง journal ของคุณ
+android.screenshots.waitinggojournal = รอส่งเข้า journal ของคุณ
 
 android.screenshots.waitingjournalupdatescreenshots = กำลังรอการอัปเดต journal ภาพหน้าจอของคุณยังรออยู่บนอุปกรณ์นี้
 
-android.screenshots.whatsalreadyjournal = สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่เมื่อคุณพักหรือปิดการตั้งค่านี้
+android.screenshots.whatsalreadyjournal = สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่เมื่อคุณพักหรือปิดตัวเลือกนี้
 
 android.screenshots.whilesolstoneapptakes = เมื่อเปิดใช้ แอป solstone จะรับภาพหน้าจอที่คุณถ่าย และ journal ของคุณจะเก็บแต่ละภาพตามนาทีที่คุณถ่าย
 
-android.setup.add.more = เพิ่มเติม
+android.setup.add.more = เพิ่มอีก
 
 android.setup.good.afternoon = สวัสดีตอนบ่าย
 
@@ -1191,7 +1191,7 @@ android.setup.send.yourself.link = ส่งลิงก์ให้ตัวเ
 
 android.setup.setupjournal = ตั้งค่า journal
 
-android.setup.solstone.app.takes.what.share = แอป solstone รับสิ่งที่คุณแชร์กับแอป และทั้งหมดจะไปยัง journal ของคุณ
+android.setup.solstone.app.takes.what.share = แอป solstone รับสิ่งที่คุณแชร์กับแอป และทุกอย่างจะเข้า journal ของคุณ
 
 android.setup.sources = แหล่งข้อมูล
 
@@ -1199,7 +1199,7 @@ android.setup.today.journal.lives.computer.own = ตอนนี้ journal อ�
 
 android.setup.welcome.solstone = ยินดีต้อนรับสู่ solstone
 
-android.setup.what.share.stays.device.isn = สิ่งที่คุณแชร์จะอยู่บนอุปกรณ์นี้และยังไม่ผ่านการประมวลผลจนกว่าคุณจะเชื่อมต่อ journal
+android.setup.what.share.stays.device.isn = สิ่งที่คุณแชร์จะอยู่บนอุปกรณ์นี้และจะยังไม่ผ่านการประมวลผลจนกว่าจะเชื่อมต่อกับ journal
 
 android.shelf.address = ที่อยู่
 
@@ -1217,13 +1217,13 @@ android.shelf.checking = กำลังตรวจสอบ…
 
 android.shelf.choose.app.deliver.notifications = เลือกแอปสำหรับส่งการแจ้งเตือน
 
-android.shelf.connect.journal = เชื่อมต่อ journal
+android.shelf.connect.journal = เชื่อมต่อกับ journal
 
 android.shelf.connection = การเชื่อมต่อ
 
 android.shelf.couldn.t.forget.journal.try = เลิกจับคู่กับ journal นี้ไม่ได้ ลองอีกครั้ง
 
-android.shelf.couldn.t.reach.journal = ติดต่อ journal ของคุณไม่ได้
+android.shelf.couldn.t.reach.journal = เชื่อมต่อกับ journal ของคุณไม่ได้
 
 android.shelf.couldn.t.reach.journal.at = ติดต่อ journal ของคุณที่ { $it } ไม่ได้
 
@@ -1255,7 +1255,7 @@ android.shelf.get.help = ขอความช่วยเหลือ
 
 android.shelf.get.ntfy = ดาวน์โหลด ntfy
 
-android.shelf.haptics = การตอบสนองแบบสั่น
+android.shelf.haptics = การสั่นตอบสนอง
 
 android.shelf.journal.holds.what.share.with = journal ของคุณเก็บสิ่งที่คุณแชร์กับแอป solstone บนอุปกรณ์นี้
 
@@ -1281,7 +1281,7 @@ android.shelf.off.until.turn.journal.encrypts = ปิดอยู่จนก�
 
 android.shelf.open.notification.settings = เปิดการตั้งค่าการแจ้งเตือน
 
-android.shelf.pair.new.journal = จับคู่ journal ใหม่
+android.shelf.pair.new.journal = จับคู่กับ journal ใหม่
 
 android.shelf.privacy = ความเป็นส่วนตัว
 
@@ -1325,7 +1325,7 @@ android.shellactivity.heldmaterialcouldnot = อ่านข้อมูลท�
 
 android.shellactivity.journaldeliverywaitingcheck = การส่งไปยัง journal กำลังรอ ตรวจการเชื่อมต่อในการ์ด journal ของคุณ ข้อมูลยังอยู่ในโทรศัพท์นี้
 
-android.shellactivity.journallinkisnt = ลิงก์ journal นี้ใช้ไม่ได้
+android.shellactivity.journallinkisnt = ลิงก์ journal นี้ไม่ถูกต้อง
 
 android.shellactivity.journalnolongeraccepts = journal ของคุณไม่รับข้อมูลจากโทรศัพท์นี้แล้ว เชื่อมต่ออีกครั้งและยืนยันเครื่องหมายของ journal ข้อมูลที่เก็บไว้ยังอยู่บนอุปกรณ์ของคุณ
 
@@ -1395,9 +1395,9 @@ android.source.garmin.watchfull = พื้นที่จัดเก็บใ�
 
 android.source.getting.ready = กำลังเตรียม…
 
-android.source.getting.ready.connecting.journal = กำลังเตรียมและเชื่อมต่อกับ journal ของคุณ
+android.source.getting.ready.connecting.journal = กำลังเตรียม กำลังเชื่อมต่อกับ journal ของคุณ
 
-android.source.give.tile.home = เพิ่มการ์ดนี้ในหน้าแรก
+android.source.give.tile.home = เพิ่มไทล์นี้บนหน้าหลัก
 
 android.source.grant.permissions = ให้สิทธิ์
 
@@ -1421,7 +1421,7 @@ android.source.journal = journal ของคุณ
 
 android.source.journalconfirmed = ยืนยัน journal แล้ว
 
-android.source.lastcheck = ติดต่อล่าสุด
+android.source.lastcheck = รายงานสถานะล่าสุด
 
 android.source.lastcheck2 = { $it } เมื่อติดต่อล่าสุด
 
@@ -1469,7 +1469,7 @@ android.source.sessioncontrolswatchphone = ตัวควบคุมเซส�
 
 android.source.setting = การตั้งค่าของคุณ
 
-android.source.shared.also = ใช้บนอุปกรณ์เหล่านี้ด้วย
+android.source.shared.also = มีบนอุปกรณ์อื่นด้วย
 
 android.source.shared.devices = { $count ->
        *[other] จากอุปกรณ์อื่น { $count } เครื่อง
@@ -1493,7 +1493,7 @@ android.source.storage.full = พื้นที่จัดเก็บเต�
 
 android.source.taking = กำลังรับข้อมูล
 
-android.source.taking.tile.off.home.does = การนำการ์ดออกจากหน้าแรกไม่ได้ปิดแหล่งข้อมูล เพียงให้หน้าแรกแสดงเฉพาะการ์ดที่คุณดูจริง ๆ
+android.source.taking.tile.off.home.does = การนำไทล์ออกจากหน้าหลักไม่ได้ปิดแหล่งข้อมูล เพียงให้หน้าหลักแสดงเฉพาะไทล์ที่คุณดูจริง ๆ
 
 android.source.turn.again = เปิดใช้อีกครั้ง
 
@@ -1523,7 +1523,7 @@ android.status.everything.journal = ทุกอย่างอยู่ใน j
 
 android.status.how.phone.connects = วิธีที่โทรศัพท์ของคุณเชื่อมต่อ
 
-android.status.imports.need = รายการนำเข้าต้องตรวจสอบ
+android.status.imports.need = ต้องตรวจสอบรายการนำเข้า
 
 android.status.journal.needs.update = ต้องอัปเดต journal
 
@@ -1539,7 +1539,7 @@ android.status.n0.syncing = { $count ->
        *[other] กำลังซิงก์ { $count } รายการ
     }
 
-android.status.nothing.waiting.goes.into.journal = สิ่งที่รอจะยังไม่เข้า journal ของคุณจนกว่าคุณจะยืนยัน
+android.status.nothing.waiting.goes.into.journal = ข้อมูลที่รออยู่จะยังไม่เข้า journal ของคุณจนกว่าคุณจะยืนยัน
 
 android.status.nothing.waiting.sync = ไม่มีรายการรอซิงก์
 
@@ -1547,7 +1547,7 @@ android.status.offline.model.pendingcount.waiting = { $count ->
        *[other] ออฟไลน์ · รออยู่ { $count } รายการ
     }
 
-android.status.open.import.review.start = เปิดหน้านำเข้าเพื่อตรวจทานและเริ่ม
+android.status.open.import.review.start = เปิด "นำเข้า" เพื่อตรวจทานและเริ่ม
 
 android.status.open.import.see.why = เปิดหน้านำเข้าเพื่อดูเหตุผล
 
@@ -1572,7 +1572,7 @@ android.status.syncing.journal = กำลังซิงก์ไปยัง j
 
 android.status.unfinished.item.couldn.t.be = ตรวจรายการที่ยังไม่เสร็จไม่ได้
 
-android.status.waiting.confirm.journal.s.mark = กำลังรอให้คุณยืนยันเครื่องหมายของ journal ของคุณ
+android.status.waiting.confirm.journal.s.mark = รอให้คุณยืนยันเครื่องหมายของ journal ของคุณ
 
 android.status.waiting.sync = รอซิงก์
 
@@ -1580,11 +1580,11 @@ android.unknownjournal.bodyaddress = มีการตอบกลับมา�
 
 android.unknownjournal.bodyrelay = มีการตอบกลับมายังอุปกรณ์นี้ผ่านรีเลย์ แต่ไม่ใช่ journal ที่จับคู่ไว้ กรณีนี้ยืนยันได้ไม่แน่ชัดเท่าการเชื่อมต่อโดยตรง
 
-android.unknownjournal.claimednotverified = อ้างว่าใช่ ยังไม่ได้ตรวจสอบ
+android.unknownjournal.claimednotverified = อีกฝั่งระบุมา แต่ยังไม่ได้ยืนยัน
 
 android.unknownjournal.seenat = พบ journal ที่ไม่รู้จักที่ { $it }
 
-android.unknownjournal.somethingansweredinsteadjournal = มีการตอบกลับจากสิ่งอื่นแทน journal ของคุณ
+android.unknownjournal.somethingansweredinsteadjournal = มีบางอย่างตอบกลับแทน journal ของคุณ
 
 android.unknownjournal.unknownjournalseenthrough = พบ journal ที่ไม่รู้จักผ่านรีเลย์
 
@@ -1632,7 +1632,7 @@ android.wear.just.now = เมื่อสักครู่
 
 android.wear.location.is.off.sessions.still.work.without.it = การระบุตำแหน่งปิดอยู่ เซสชันยังทำงานได้
 
-android.wear.microphone.access.needed = ต้องให้สิทธิ์ไมโครโฟน
+android.wear.microphone.access.needed = ต้องมีสิทธิ์ใช้ไมโครโฟน
 
 android.wear.microphone.stopped = ไมโครโฟนหยุดทำงาน
 
