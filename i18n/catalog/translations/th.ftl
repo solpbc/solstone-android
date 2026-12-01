@@ -369,7 +369,7 @@ android.gap.friday = วันศุกร์
 
 android.gap.location = ตำแหน่ง
 
-android.gap.marked.formatgaplocaltime.zone.exact = { $space }ทำเครื่องหมาย { $zone }
+android.gap.marked.formatgaplocaltime.zone.exact = { $space }เวลาทำเครื่องหมาย { $zone }
 
 android.gap.monday = วันจันทร์
 
@@ -403,7 +403,7 @@ android.gap.unknown = ไม่ทราบ
 
 android.gap.unseen = ยังไม่พบ
 
-android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } รับข้อมูล { $captured } { $seen } จำนวน { $count }{ $marked }
+android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } เวลารับข้อมูล { $captured } { $seen } จำนวน { $count }{ $marked }
 
 android.gap.wednesday = วันพุธ
 
@@ -1277,7 +1277,7 @@ android.shelf.nothing.yet.fills.as.app = ยังไม่มีรายกา
 
 android.shelf.notifications.from.journal.need.separate = ต้องมีแอปแยกต่างหากเพื่อส่งการแจ้งเตือนจาก journal ของคุณมายังโทรศัพท์นี้ แต่ยังไม่ได้ติดตั้ง ติดตั้ง ntfy เปิดหนึ่งครั้ง แล้วกลับมาที่นี่
 
-android.shelf.off.until.turn.journal.encrypts = ปิดอยู่จนกว่าคุณจะเปิด journal ของคุณเข้ารหัสแต่ละการแจ้งเตือนด้วยคีย์เฉพาะของโทรศัพท์นี้
+android.shelf.off.until.turn.journal.encrypts = ปิดอยู่จนกว่าคุณจะเปิดใช้ journal ของคุณเข้ารหัสแต่ละการแจ้งเตือนด้วยคีย์ของโทรศัพท์นี้
 
 android.shelf.open.notification.settings = เปิดการตั้งค่าการแจ้งเตือน
 
