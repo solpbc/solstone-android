@@ -27,7 +27,7 @@ android.about.freshnessminutes = { $count ->
     *[other] လွန်ခဲ့သည့် { $count } မိနစ်
 }
 
-android.about.freshnessnow = ယခုလေးတင်
+android.about.freshnessnow = ခုနက
 
 android.about.github.com.solpbc.solstone.android = { $url }
 
@@ -123,7 +123,7 @@ android.calendar.one.year = တစ်နှစ်
 
 android.calendar.open.app.settings = အက်ပ်ဆက်တင်များ ဖွင့်
 
-android.calendar.pause.calendar = ပြက္ခဒိန် ခေတ္တရပ်
+android.calendar.pause.calendar = ပြက္ခဒိန် ခဏရပ်
 
 android.calendar.phone.has.no.calendars.solstone = ဒီဖုန်းမှာ solstone အက်ပ် ဖတ်နိုင်သည့် ပြက္ခဒိန် မရှိပါ။
 
@@ -133,7 +133,7 @@ android.calendar.resume.calendar = ပြက္ခဒိန် ပြန်စ
 
 android.calendar.six.months = ခြောက်လ
 
-android.calendar.what.s.already.journal.stays = ခေတ္တရပ်လျှင် သို့မဟုတ် ပြက္ခဒိန်ကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
+android.calendar.what.s.already.journal.stays = ခဏရပ်လျှင် သို့မဟုတ် ပြက္ခဒိန်ကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
 
 android.calendar.while.calendar.solstone.app.checks = ပြက္ခဒိန် ဖွင့်ထားစဉ် solstone အက်ပ်က နောက်ကွယ်မှာ စစ်ဆေးသည်။ android ကြောင့် စစ်ဆေးမှု နောက်ကျနိုင်သည်။
 
@@ -141,11 +141,11 @@ android.export.notify.channel = ဂျာနယ်မိတ္တူ သိမ�
 
 android.export.notify.checking = { $filename } · ဖိုင် စစ်ဆေးနေသည်
 
-android.export.notify.pause = ခေတ္တရပ်
+android.export.notify.pause = ခဏရပ်
 
-android.export.notify.paused = { $total } အနက် { $saved } တွင် ခေတ္တရပ်ထားသည်
+android.export.notify.paused = { $total } အနက် { $saved } တွင် ခဏရပ်ထားသည်
 
-android.export.notify.resume = ပြန်စ
+android.export.notify.resume = ဆက်လုပ်
 
 android.export.notify.saving = { $filename } · { $total } အနက် { $saved }
 
@@ -219,7 +219,7 @@ android.folders.fact.other.off = ရွေးထားသည့် အမျိ�
 
 android.folders.fact.other.on = ရွေးထားသည့် အမျိုးအစားများအပြင် အခြားဖိုင်များနဲ့ အမျိုးအစား မသိရသောဖိုင်များအတွက် အမည်နဲ့ အသေးစိတ်သာ ဂျာနယ်ထဲ ရောက်သည်။ ရွေးထားသည့် အမျိုးအစားဖြစ်ပေမဲ့ ကြီးလွန်းသည့် ဖိုင်များ သို့မဟုတ် မဖတ်နိုင်သည့် ဖိုင်များအတွက်လည်း အမည်နဲ့ အသေးစိတ်သာ ရောက်သည်။
 
-android.folders.fact.stays = ဖိုင်တွဲမှ ဖိုင်တစ်ခု ဖျက်လျှင်၊ ခေတ္တရပ်လျှင် သို့မဟုတ် ဒါကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
+android.folders.fact.stays = ဖိုင်တွဲမှ ဖိုင်တစ်ခု ဖျက်လျှင်၊ ခဏရပ်လျှင် သို့မဟုတ် ဒါကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
 
 android.folders.finish.setup = { $folder } ကို စီစဉ်သတ်မှတ်တာ အပြီးလုပ်ပါ။
 
@@ -241,7 +241,7 @@ android.folders.kind.notes.desc = Markdown နဲ့ စာသားမှတ်
 
 android.folders.kind.other = အခြားဖိုင်များ (အမည်နဲ့ အသေးစိတ်သာ)
 
-android.folders.kind.other.desc = ထည့်သွင်းရေးဖိုင်များ၊ အသံဖိုင်များ၊ ဗီဒီယိုများနဲ့ အခြားဖိုင်များ။ အမည်၊ အရွယ်အစားနဲ့ ဖိုင်အသေးစိတ်သာ ဝင်လာသည်။ ဖိုင်အကြောင်းအရာ မပါပါ။
+android.folders.kind.other.desc = ထည့်သွင်းရေးပရိုဂရမ်များ၊ အသံဖိုင်များ၊ ဗီဒီယိုများနဲ့ အခြားဖိုင်များ။ အမည်၊ အရွယ်အစားနဲ့ ဖိုင်အသေးစိတ်သာ ဝင်လာသည်။ ဖိုင်အကြောင်းအရာ မပါပါ။
 
 android.folders.kind.photos = ဓာတ်ပုံများ
 
@@ -281,7 +281,7 @@ android.folders.overlap.screenshots = မျက်နှာပြင်ပုံ
 
 android.folders.page.backfill = { $total } ခုအနက် { $done } ခု ဂျာနယ်ထဲမှာ ရှိသည်
 
-android.folders.paused.reason = ဒီဖိုင်တွဲအတွက် ထပ်တူညှိမှုကို ခေတ္တရပ်ထားသည်။ ပြန်မစမချင်း ပြောင်းလဲမှုများ ဒီစက်မှာ စောင့်နေမည်။
+android.folders.paused.reason = ဒီဖိုင်တွဲအတွက် ထပ်တူညှိမှုကို ခဏရပ်ထားသည်။ ပြန်မစမချင်း ပြောင်းလဲမှုများ ဒီစက်မှာ စောင့်နေမည်။
 
 android.folders.preview.already.note = ဂျာနယ်ထဲ ရှိပြီးသားအရာများကို ထပ်မထည့်ပါ။
 
@@ -345,7 +345,7 @@ android.folders.tile.many = { $count ->
     *[other] ဖိုင်တွဲ { $count } ခု
 }
 
-android.folders.tile.split = { $on } ခု ဖွင့်ထား · { $paused } ခု ခေတ္တရပ်ထား
+android.folders.tile.split = { $on } ခု ဖွင့်ထား · { $paused } ခု ခဏရပ်ထား
 
 android.folders.tile.two = { $first }၊ { $second }
 
@@ -475,13 +475,13 @@ android.import.notify.channel = ထည့်သွင်းထားသည့်
 
 android.import.notify.checking = { $filename } · ဖိုင် စစ်ဆေးနေသည်
 
-android.import.notify.paused = { $total } အနက် { $sent } တွင် ခေတ္တရပ်ထားသည် · ဂျာနယ်ကို စောင့်နေသည်
+android.import.notify.paused = { $total } အနက် { $sent } တွင် ခဏရပ်ထားသည် · ဂျာနယ်ကို စောင့်နေသည်
 
 android.import.notify.sending = { $filename } · { $total } အနက် { $sent }
 
 android.import.notify.title = ဂျာနယ်ဆီ ပို့နေသည်
 
-android.import.ok = ကောင်းပြီ
+android.import.ok = အိုကေ
 
 android.import.openscreenshots = မျက်နှာပြင်ပုံများ ဖွင့်
 
@@ -519,7 +519,7 @@ android.import.review.in.journal.a11y = { $name } ကို ဂျာနယ်�
 
 android.import.row.checking = ဖိုင်အပြည့်အစုံကို စစ်ဆေးနေသည်
 
-android.import.row.paused = { $total } အနက် { $sent } တွင် ခေတ္တရပ်ထားသည်။ ဒီနေရာကနေ ပြန်စမည်။
+android.import.row.paused = { $total } အနက် { $sent } တွင် ခဏရပ်ထားသည်။ ဒီနေရာကနေ ပြန်စမည်။
 
 android.import.row.progress = { $total } အနက် { $sent } ({ $percent }%)
 
@@ -567,7 +567,7 @@ android.import.tile.attention.count = { $count ->
 
 android.import.tile.checking = ဖိုင် စစ်ဆေးနေသည်
 
-android.import.tile.paused = ခေတ္တရပ်ထားသည်
+android.import.tile.paused = ခဏရပ်ထားသည်
 
 android.import.tile.progress = { $total } အနက် { $sent }
 
@@ -591,7 +591,7 @@ android.import.tile.waiting.count = { $count ->
 
 android.import.tile.waiting.journal = ဂျာနယ်ကို စောင့်နေသည်
 
-android.import.try.now.row.name = { $name } ကို အခု စမ်းကြည့်ပါ
+android.import.try.now.row.name = { $name } ကို အခု စမ်းပါ
 
 android.import.waiting = စောင့်နေသည်
 
@@ -845,7 +845,7 @@ android.native.default.popup.window.title = ပေါ်လာသည့် ဝ�
 
 android.native.in.progress = လုပ်ဆောင်နေဆဲ
 
-android.native.m3c.dialog = အပြန်အလှန် ရွေးချယ်စရာဘောင်
+android.native.m3c.dialog = တုံ့ပြန်ရန် အကန့်
 
 android.native.navigation.menu = လမ်းညွှန်မီနူး
 
@@ -907,7 +907,7 @@ android.obsidian.notes = { $count ->
     *[other] မှတ်စု { $count } ခု
 }
 
-android.obsidian.pauseobsidian = Obsidian ခေတ္တရပ်
+android.obsidian.pauseobsidian = Obsidian ခဏရပ်
 
 android.obsidian.resumeobsidian = Obsidian ပြန်စ
 
@@ -1053,7 +1053,7 @@ android.phone.status.unavailable = အခြေအနေ မရနိုင်�
 
 android.phone.text = စာသား
 
-android.phone.try.now = အခု စမ်းကြည့်ပါ
+android.phone.try.now = အခု စမ်းပါ
 
 android.phone.up = အပေါ်
 
@@ -1131,11 +1131,11 @@ android.screenshots.nothingbeforetoday = ဒီနေ့မတိုင်ခင
 
 android.screenshots.onlywhatsolstoneapp = solstone အက်ပ်က မျက်နှာပြင်ပုံဟု သိရှိနိုင်သည့်အရာများသာ ဝင်လာသည်။
 
-android.screenshots.pause = ခေတ္တရပ်
+android.screenshots.pause = ခဏရပ်
 
-android.screenshots.pausedscreenshotstakewhile = ခေတ္တရပ်ထားသည်။ ရပ်ထားစဉ် ရိုက်သည့် မျက်နှာပြင်ပုံများ ဝင်မလာပါ။
+android.screenshots.pausedscreenshotstakewhile = ခဏရပ်ထားသည်။ ရပ်ထားစဉ် ရိုက်သည့် မျက်နှာပြင်ပုံများ ဝင်မလာပါ။
 
-android.screenshots.resume = ပြန်စ
+android.screenshots.resume = ဆက်လုပ်
 
 android.screenshots.screenshotalreadyjournalstays = ဖိုင်တွဲကနေ ဖျက်လိုက်ရင်လည်း ဂျာနယ်ထဲ ရှိပြီးသား မျက်နှာပြင်ပုံ ဆက်ရှိနေမည်။
 
@@ -1163,7 +1163,7 @@ android.screenshots.waitinggojournal = ဂျာနယ်ဆီ ပို့ရ�
 
 android.screenshots.waitingjournalupdatescreenshots = ဂျာနယ် အပ်ဒိတ်ကို စောင့်နေသည်။ မျက်နှာပြင်ပုံများ ဒီစက်မှာ စောင့်နေမည်။
 
-android.screenshots.whatsalreadyjournal = ခေတ္တရပ်လျှင် သို့မဟုတ် ဒါကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
+android.screenshots.whatsalreadyjournal = ခဏရပ်လျှင် သို့မဟုတ် ဒါကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
 
 android.screenshots.whilesolstoneapptakes = ဖွင့်ထားစဉ် ရိုက်ထားသည့် မျက်နှာပြင်ပုံများကို solstone အက်ပ်က လက်ခံသည်။ ဂျာနယ်က ပုံတစ်ပုံစီကို ရိုက်ခဲ့သည့် မိနစ်မှာ သိမ်းထားသည်။
 
@@ -1197,7 +1197,7 @@ android.setup.sources = ရင်းမြစ်များ
 
 android.setup.today.journal.lives.computer.own = လောလောဆယ် ကိုယ်ပိုင်ကွန်ပျူတာပေါ်မှာ ရှိသည်။
 
-android.setup.welcome.solstone = solstone မှ ကြိုဆိုပါသည်။
+android.setup.welcome.solstone = solstone မှ ကြိုဆိုပါတယ်။
 
 android.setup.what.share.stays.device.isn = မျှဝေသမျှ ဒီစက်မှာပဲ ရှိနေမည်။ ဂျာနယ်တစ်ခု ချိတ်ဆက်မချင်း စီမံလုပ်ဆောင်ခြင်း မရှိပါ။
 
@@ -1255,7 +1255,7 @@ android.shelf.get.help = အကူအညီ ရယူ
 
 android.shelf.get.ntfy = ntfy ရယူ
 
-android.shelf.haptics = ထိတွေ့တုန်ခါမှု
+android.shelf.haptics = တုန်ခါတုံ့ပြန်မှု
 
 android.shelf.journal.holds.what.share.with = ဒီစက်ပေါ်က solstone အက်ပ်နဲ့ မျှဝေသည့်အရာကို ဂျာနယ်က သိမ်းထားသည်။
 
@@ -1445,9 +1445,9 @@ android.source.offline = ကွန်ရက်မဲ့
 
 android.source.other.sources.stopped.unexpectedly = အခြားရင်းမြစ်များ ရုတ်တရက် ရပ်သွားသည်
 
-android.source.paused = ခေတ္တရပ်ထားသည်
+android.source.paused = ခဏရပ်ထားသည်
 
-android.source.paused.resume.start.intake.again = ခေတ္တရပ်ထားသည်။ ပြန်လက်ခံရန် ဆက်လုပ်ပါ။
+android.source.paused.resume.start.intake.again = ခဏရပ်ထားသည်။ ပြန်လက်ခံရန် ဆက်လုပ်ပါ။
 
 android.source.permissions.needed = ခွင့်ပြုချက်များ လိုသည်
 
@@ -1628,7 +1628,7 @@ android.wear.hours.spoken = { $count ->
 
 android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = ဘာမှ မလွှဲရသေးလျှင် စက်နှစ်လုံးစလုံးမှာ solstone နဲ့ Google Play services ကို အပ်ဒိတ်လုပ်ပါ။
 
-android.wear.just.now = ယခုလေးတင်
+android.wear.just.now = ခုနက
 
 android.wear.location.is.off.sessions.still.work.without.it = တည်နေရာ ပိတ်ထားသည်။ တည်နေရာမပါဘဲ ဆက်ရှင်များ အလုပ်လုပ်ဆဲဖြစ်သည်။
 
@@ -1662,9 +1662,9 @@ android.wear.phone.checked.in = ဖုန်းမှ အခြေအနေပ�
 
 android.wear.ready = အသင့်
 
-android.wear.relay.notice.full = လက်ပတ်နာရီ → ဖုန်း → ဂျာနယ်။ ကြားခံလမ်းကြောင်းမှာ အစမှအဆုံး ကုဒ်ဝှက်ထားကြောင်း Google က ဖော်ပြထားသည်။
+android.wear.relay.notice.full = လက်ပတ်နာရီ → ဖုန်း → ဂျာနယ်။ ၎င်းရဲ့ ရီလေးကို အစမှအဆုံး ကုဒ်ဝှက်ထားကြောင်း Google က ဖော်ပြထားသည်။
 
-android.wear.relay.notice.short = Bluetooth သုံးမရလျှင် လက်ပတ်နာရီမှ ဖုန်းဆီ လွှဲပေးရာတွင် Google ၏ ကုဒ်ဝှက်ထားသော ကြားခံလမ်းကြောင်းကို သုံးနိုင်သည်။
+android.wear.relay.notice.short = Bluetooth သုံးမရလျှင် လက်ပတ်နာရီမှ ဖုန်းဆီ လွှဲပေးရာတွင် Google ရဲ့ ကုဒ်ဝှက်ထားသော ရီလေးကို သုံးနိုင်သည်။
 
 android.wear.row.spoken = { $label }: { $value }
 
