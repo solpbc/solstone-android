@@ -533,7 +533,7 @@ android.journalmark.phone.no.longer.connected.that = ఈ ఫోన్ ఇక ఆ
 
 android.journalmark.scan.again = మళ్ళీ స్కాన్ చేయండి
 
-android.journalmark.that.doesn.t.match = అది సరిపోలడం లేదు
+android.journalmark.that.doesn.t.match = ఇది సరిపోలలేదు
 
 android.journalmark.wordnot = మార్క్
 
@@ -864,7 +864,7 @@ android.push.on = ఆన్
 
 android.push.setting.up = సెటప్ చేస్తోంది
 
-android.push.short.heads.up.never.content = చిన్న నోటిఫికేషన్ మాత్రమే, కంటెంట్ ఎప్పుడూ ఉండదు
+android.push.short.heads.up.never.content = చిన్న సూచన మాత్రమే, కంటెంట్ ఎప్పుడూ ఉండదు
 
 android.push.start.intake = స్వీకరణ ప్రారంభించండి
 
@@ -891,7 +891,7 @@ android.screenshots.backfillscreenshots = { $done ->
        *[other] { $total } స్క్రీన్‌షాట్‌లలో { $done } మీ జర్నల్‌లో
     }
 
-android.screenshots.beforetoday = నేటికి ముందు
+android.screenshots.beforetoday = ఈ రోజుకు ముందు
 
 android.screenshots.bringin =
     { $count ->
@@ -1283,7 +1283,7 @@ android.source.while.solstone.app.takes.photo = ఇది ఆన్‌లో ఉ
 
 android.source.while.solstone.app.takes.video = ఇది ఆన్‌లో ఉన్నప్పుడు, మీరు ఇతర యాప్‌లు వాడుతున్నప్పుడు కూడా, solstone యాప్ మీరు ఎంచుకున్న యాప్ లేదా స్క్రీన్ వీడియోను స్వీకరిస్తుంది. అది మీ జర్నల్‌కు చేరగలిగే వరకు ఈ పరికరంలో ఉంటుంది.
 
-android.status.all.caught.up = తాజాగా ఉంది
+android.status.all.caught.up = అన్నీ తాజాగా ఉన్నాయి
 
 android.status.anythingwaitingstayshere = వేచి ఉన్నవి మీరు మళ్ళీ పెయిరింగ్ చేసే వరకు ఇక్కడే ఉంటాయి.
 
