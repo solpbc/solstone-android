@@ -175,17 +175,17 @@ android.gap.saturday = sábado
 
 android.gap.seen = visto
 
-android.gap.some.what.shared.didn.t = parte de lo que compartiste no le llegó.
+android.gap.some.what.shared.didn.t = parte de lo que compartiste no llegó a tu diario.
 
-android.gap.some.what.shared.since.weekdayname = parte de lo que compartiste desde el { $earliest } no le llegó.
+android.gap.some.what.shared.since.weekdayname = parte de lo que compartiste desde el { $earliest } no llegó a tu diario.
 
 android.gap.some.what.shared.since.yesterday = parte de lo que compartiste desde ayer no le llegó.
 
-android.gap.some.what.shared.today.didn = parte de lo que compartiste hoy no le llegó.
+android.gap.some.what.shared.today.didn = parte de lo que compartiste hoy no llegó a tu diario.
 
 android.gap.some.what.shared.weekdayname.day = parte de lo que compartiste el { $day } no le llegó.
 
-android.gap.some.what.shared.yesterday.didn = parte de lo que compartiste ayer no le llegó.
+android.gap.some.what.shared.yesterday.didn = parte de lo que compartiste ayer no llegó a tu diario.
 
 android.gap.sunday = domingo
 
@@ -223,7 +223,7 @@ android.import.device = en este dispositivo
 
 android.import.device.can.t.convert.photo = este dispositivo no puede convertir esta foto
 
-android.import.device.not.paired.with.journal = sin vincular a tu diario. las importaciones esperan aquí hasta que conectes un diario.
+android.import.device.not.paired.with.journal = este dispositivo no está vinculado con tu diario. las importaciones esperan aquí hasta que conectes un diario.
 
 android.import.done = listo
 
@@ -251,7 +251,7 @@ android.import.moreimports.subline = guías, opciones y el historial de importac
 
 android.import.notgoingjournalright = por ahora no van a tu diario. cada uno dice por qué.
 
-android.import.nothing.changed.may.have.moved = no cambió nada. puede que haya avanzado; revisa la lista.
+android.import.nothing.changed.may.have.moved = no cambió nada. puede que la importación ya haya avanzado. revisa la lista.
 
 android.import.nothing.yet = todavía no hay nada.
 
@@ -312,7 +312,7 @@ android.import.saving.device.line.done.n1 =
        *[other] guardando en este dispositivo: { $done } de { $total }
     }
 
-android.import.screenshotscometheirown = las capturas de pantalla entran solas.
+android.import.screenshotscometheirown = las capturas de pantalla llegan automáticamente.
 
 android.import.send.again.review = enviar de nuevo para revisar
 
@@ -497,7 +497,7 @@ android.journal.close = cerrar
 
 android.journal.couldn.t.reach.journal.keep = no se pudo conectar con tu diario. mantén abierta la app de solstone y vuelve a intentarlo.
 
-android.journal.couldn.t.save.that.try = no se pudo guardar eso. vuelve a intentarlo.
+android.journal.couldn.t.save.that.try = no se pudo guardar. vuelve a intentarlo.
 
 android.journal.dismiss = descartar
 
@@ -511,7 +511,7 @@ android.journalmark.cancel.pairing = cancelar la vinculación
 
 android.journalmark.cancel.pairing.discard.attempt = cancelar la vinculación y descartar este intento
 
-android.journalmark.check.journal.s.mark.didn = no se completó la revisión de la marca de tu diario. eso no indica que las marcas sean distintas.
+android.journalmark.check.journal.s.mark.didn = la revisión de la marca de tu diario no terminó. eso no significa que las marcas discrepen.
 
 android.journalmark.connecting = conectando…
 
@@ -541,7 +541,7 @@ android.journalmark.journal.not.set.up.yet = tu diario, todavía sin configurar
 
 android.journalmark.journal.s.mark.unavailable.right = la marca de tu diario, no disponible ahora
 
-android.journalmark.journal.shows.same.mark.its = tu diario muestra la misma marca en su app de red. debería coincidir exactamente.
+android.journalmark.journal.shows.same.mark.its = tu diario muestra esta misma marca en su app de red. debe coincidir exactamente.
 
 android.journalmark.noidentity = ninguna identidad presentada
 
@@ -587,7 +587,7 @@ android.migration.anything.waiting.send.stays.device = lo que está en espera de
 
 android.migration.anything.waiting.send.stays.device.n2 = todo lo que espera enviarse se queda en este dispositivo. vuelve a intentarlo cuando se pueda conectar con tu diario.
 
-android.migration.can.keep.both.or.choose = puedes conservar ambos, o elegir un dispositivo para que este lo reemplace.
+android.migration.can.keep.both.or.choose = puedes conservar ambos o elegir qué dispositivo reemplazar con este.
 
 android.migration.can.t.reach.journal = no se puede conectar con tu diario
 
@@ -601,11 +601,11 @@ android.migration.choose.device = elegir un dispositivo
 
 android.migration.couldn.t.load.devices.journal = no se pudieron cargar los dispositivos en tu diario. vuelve a intentarlo cuando se pueda conectar con tu diario.
 
-android.migration.device.continues.its.name.history = este dispositivo conserva el nombre y el historial del que eliges, que perderá acceso a tu diario.
+android.migration.device.continues.its.name.history = este dispositivo hereda el nombre y el historial del que elegiste, que perderá acceso a tu diario.
 
-android.migration.device.couldn.t.open.its = este dispositivo no pudo abrir su conexión guardada con tu diario. lo que está en espera de enviarse sigue aquí. vincula de nuevo para reconectar.
+android.migration.device.couldn.t.open.its = este dispositivo no pudo abrir su conexión guardada con tu diario. lo que está pendiente de envío sigue aquí. vuelve a vincularlo para reconectarte.
 
-android.migration.device.couldn.t.read.its = este dispositivo no pudo leer su conexión guardada. lo que está en espera de enviarse no se ha quitado.
+android.migration.device.couldn.t.read.its = este dispositivo no pudo leer su conexión guardada. no se quitó nada pendiente de envío.
 
 android.migration.device.last.reached = se conectó por última vez con tu diario { $relative }
 
@@ -842,13 +842,13 @@ android.phone.item = elemento
 
 android.phone.keep.both = conservar ambos
 
-android.phone.not.home = no en inicio
+android.phone.not.home = fuera de inicio
 
 android.phone.not.now = ahora no
 
 android.phone.notifications = notificaciones
 
-android.phone.open.any.source.change.what = abre cualquier fuente para cambiar lo que hace, y para agregar o quitar su mosaico.
+android.phone.open.any.source.change.what = abre una fuente para cambiar qué hace y agregar o quitar su mosaico.
 
 android.phone.pdf = PDF
 
@@ -942,7 +942,7 @@ android.screenshots.choosefolder = elegir la carpeta { $foldername }
 
 android.screenshots.choosefolder2 = elegir la carpeta
 
-android.screenshots.choosehowfarback = elige desde cuándo quieres recibir las capturas de pantalla y agrégalas.
+android.screenshots.choosehowfarback = elige desde cuándo incluir las capturas de pantalla y luego agrégalas.
 
 android.screenshots.couldntcountscreenshots = no se pudieron contar tus capturas de pantalla.
 
@@ -962,7 +962,7 @@ android.screenshots.llseehowmany = verás cuántas capturas de pantalla hay ante
 
 android.screenshots.nothingbeforetoday = nada de antes de hoy
 
-android.screenshots.onlywhatsolstoneapp = solo entra lo que la app de solstone puede reconocer como captura de pantalla.
+android.screenshots.onlywhatsolstoneapp = a tu diario solo va lo que la app de solstone puede reconocer como captura de pantalla.
 
 android.screenshots.pause = pausar
 
@@ -978,7 +978,7 @@ android.screenshots.screenshotcouldntread = no se pudo leer esta captura de pant
 
 android.screenshots.screenshots = capturas de pantalla
 
-android.screenshots.screenshotsalreadyjournalaren = las capturas de pantalla que ya están en tu diario no se vuelven a traer.
+android.screenshots.screenshotsalreadyjournalaren = las capturas de pantalla que ya están en tu diario no se vuelven a importar.
 
 android.screenshots.screenshotstakewaitdevice = las capturas de pantalla que tomas esperan en este dispositivo hasta que conectes un diario.
 
@@ -1028,7 +1028,7 @@ android.setup.solstone.app.takes.what.share = la app de solstone recibe lo que c
 
 android.setup.sources = fuentes
 
-android.setup.today.journal.lives.computer.own = hoy, vive en una computadora tuya.
+android.setup.today.journal.lives.computer.own = hoy está en una computadora tuya.
 
 android.setup.welcome.solstone = te damos la bienvenida a solstone.
 
@@ -1206,7 +1206,7 @@ android.source.getting.ready = preparando…
 
 android.source.getting.ready.connecting.journal = preparando. conectando con tu diario.
 
-android.source.give.tile.home = ponerle un mosaico en inicio
+android.source.give.tile.home = agregar mosaico a inicio
 
 android.source.grant.permissions = conceder permisos
 
@@ -1256,7 +1256,7 @@ android.source.other.sources.stopped.unexpectedly = otras fuentes se detuvieron 
 
 android.source.paused = en pausa
 
-android.source.paused.resume.start.intake.again = pusiste esto en pausa. reanuda la recepción.
+android.source.paused.resume.start.intake.again = lo pusiste en pausa. reanuda la recepción.
 
 android.source.permissions.needed = se necesitan permisos
 
@@ -1356,7 +1356,7 @@ android.status.n0.syncing = { $count ->
        *[other] { $count } sincronizando
     }
 
-android.status.nothing.waiting.goes.into.journal = nada en espera llegará a tu diario hasta que lo hagas.
+android.status.nothing.waiting.goes.into.journal = nada en espera va a tu diario hasta que confirmes la marca.
 
 android.status.nothing.waiting.sync = nada en espera de sincronizar
 
@@ -1403,7 +1403,7 @@ android.status.waiting.sync = en espera de sincronizar
 
 android.unknownjournal.bodyaddress = algo respondió a este dispositivo en { $address }, y no es el diario con el que este dispositivo está vinculado. podría ser otro dispositivo que ahora usa esa dirección, o tu diario, si se restableció su identidad. si la marca bajo "{ $whatanswered }" coincide con la que tu diario muestra ahora, vincula este dispositivo de nuevo.
 
-android.unknownjournal.bodyrelay = algo respondió a este dispositivo por el servidor de retransmisión, y no es el diario con el que este dispositivo está vinculado. esto tiene menos certeza que una conexión directa.
+android.unknownjournal.bodyrelay = algo respondió a este dispositivo por el servidor de retransmisión y no es el diario al que está vinculado. hay menos certeza que con una conexión directa.
 
 android.unknownjournal.claimednotverified = declarado, no verificado
 
