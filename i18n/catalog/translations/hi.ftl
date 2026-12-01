@@ -21,8 +21,8 @@ android.about.freshnessdays = { $count ->
     }
 
 android.about.freshnesshours = { $count ->
-    [one] { $count } घंटा पहले
-   *[other] { $count } घंटे पहले
+        [one] { $count } घंटे पहले
+       *[other] { $count } घंटे पहले
     }
 
 android.about.freshnessminutes = { $count ->
@@ -38,9 +38,9 @@ android.about.gnu.affero.general.public.license = GNU Affero General Public Lice
 
 android.about.journal.name = जर्नल
 
-android.about.journal.unknown = जर्नल की पहचान पता नहीं
+android.about.journal.unknown = जर्नल की जानकारी नहीं है
 
-android.about.last.seen.phrase = आखिरी बार { $relative } दिखा
+android.about.last.seen.phrase = आख़िरी बार { $relative } दिखा
 
 android.about.line.arch.exact = { $space }· { $arch }
 
@@ -58,7 +58,7 @@ android.about.may.share.change.under.terms = आप GNU Affero General Public Li
 
 android.about.open.source = ओपन सोर्स
 
-android.about.privacy.policy = गोपनीयता नीति
+android.about.privacy.policy = निजता नीति
 
 android.about.sil.ofl.n1.n1 = SIL OFL 1.1
 
@@ -74,11 +74,11 @@ android.about.what.app = इस ऐप में क्या है
 
 android.agesignal.openplay = Google Play खोलें
 
-android.agesignal.parentapproval = solstone का इस्तेमाल जारी रखने के लिए इस संस्करण को माता-पिता या अभिभावक की मंज़ूरी चाहिए।
+android.agesignal.parentapproval = solstone का इस्तेमाल जारी रखने के लिए इस वर्शन को माता, पिता या अभिभावक की मंज़ूरी चाहिए।
 
 android.agesignal.playverification = solstone इस्तेमाल करने से पहले Google Play को आपकी उम्र की पुष्टि करनी होगी।
 
-android.agesignal.under13 = solstone 13 साल और उससे ज़्यादा उम्र के लोगों के लिए है।
+android.agesignal.under13 = solstone 13 साल या उससे ज़्यादा उम्र के लोगों के लिए है।
 
 android.calendar.add.these.journal = इन्हें अपने जर्नल में जोड़ें
 
@@ -149,7 +149,7 @@ android.export.notify.pause = रोकें
 
 android.export.notify.paused = { $total } में से { $saved } पर रुका है
 
-android.export.notify.resume = फिर चालू करें
+android.export.notify.resume = फिर शुरू करें
 
 android.export.notify.saving = { $filename } · { $total } में से { $saved }
 
@@ -167,7 +167,7 @@ android.folders.android.bg.proven = solstone ऐप खुलने पर औ�
 
 android.folders.android.cant.read.page = solstone ऐप अब { $folder } नहीं पढ़ सकता। हो सकता है वह कहीं और चला गया हो। बदलाव आते रहें, इसके लिए उसे फिर चुनें।
 
-android.folders.android.cant.read.tile = { $folder } पढ़ा नहीं जा सका।
+android.folders.android.cant.read.tile = { $folder } पढ़ा नहीं जा सकता।
 
 android.folders.android.download.helper = android मुख्य Download फ़ोल्डर चुनने नहीं देता। उसके अंदर कोई फ़ोल्डर चुनें।
 
@@ -190,9 +190,9 @@ android.folders.confirm.bring.in = { $count ->
 
 android.folders.confirm.start.today = आज से शुरू करें
 
-android.folders.detail.intro = इसके चालू रहने पर solstone ऐप { $folder } के बदलाव लेता है और उन्हें पाँच-पाँच मिनट के खंडों में आपके जर्नल में जोड़ता है।
+android.folders.detail.intro = इसके चालू रहने पर solstone ऐप { $folder } से बदलाव लेता है और उन्हें 5 मिनट के खंडों में आपके जर्नल में जोड़ता है।
 
-android.folders.error.cant.open = solstone ऐप यह फ़ोल्डर नहीं खोल सकता। दूसरा फ़ोल्डर चुनें।
+android.folders.error.cant.open = solstone ऐप यह फ़ोल्डर नहीं खोल सकता। कोई दूसरा फ़ोल्डर चुनें।
 
 android.folders.error.cant.read.files = { $count ->
     [one] 1 फ़ाइल पढ़ी नहीं जा सकी।
@@ -222,22 +222,22 @@ android.folders.facet.setup.help = इस फ़ोल्डर का हर �
 
 android.folders.facet.unpaired = पहलू चुनने के लिए जर्नल से कनेक्ट करें।
 
-android.folders.fact.other.off = आपके जर्नल में सिर्फ़ चुने हुए प्रकारों की फ़ाइलें जाती हैं। उनमें से कोई बहुत बड़ी हो या पढ़ी न जा सके, तो सिर्फ़ उसका नाम और विवरण जाता है।
+android.folders.fact.other.off = सिर्फ़ आपके चुने प्रकारों की फ़ाइलें आपके जर्नल में जाती हैं। उनमें कोई फ़ाइल बहुत बड़ी हो या पढ़ी न जा सके, तो सिर्फ़ उसका नाम और विवरण जाता है।
 
-android.folders.fact.other.on = चुने हुए प्रकारों से बाहर की फ़ाइलों के सिर्फ़ नाम और विवरण आपके जर्नल में जाते हैं। इसमें वे फ़ाइलें भी हैं जिनका प्रकार पहचाना नहीं गया। चुने हुए प्रकार की फ़ाइल बहुत बड़ी हो या पढ़ी न जा सके, तो उसका भी सिर्फ़ नाम और विवरण आता है।
+android.folders.fact.other.on = आपके चुने प्रकारों से बाहर की फ़ाइलों के सिर्फ़ नाम और विवरण आपके जर्नल में जाते हैं। इनमें ऐसे प्रकार भी शामिल हैं जिनकी पहचान नहीं हुई। चुने प्रकार की जो फ़ाइल बहुत बड़ी हो या पढ़ी न जा सके, उसका भी सिर्फ़ नाम और विवरण आता है।
 
 android.folders.fact.stays = फ़ोल्डर से फ़ाइल मिटाने, रोकने या बंद करने पर आपके जर्नल में पहले से मौजूद डेटा वहीं रहता है।
 
 android.folders.finish.setup = { $folder } का सेटअप पूरा करें।
 
-android.folders.intro = इसके चालू रहने पर solstone ऐप आपके चुने फ़ोल्डर के बदलाव लेता है और उन्हें पाँच-पाँच मिनट के खंडों में आपके जर्नल में जोड़ता है।
+android.folders.intro = इसके चालू रहने पर solstone ऐप आपके चुने हुए फ़ोल्डरों से बदलाव लेता है और उन्हें 5 मिनट के खंडों में आपके जर्नल में जोड़ता है।
 
 android.folders.items.count = { $count ->
     [one] 1 आइटम
    *[other] { $count } आइटम
     }
 
-android.folders.journal.update = जर्नल अपडेट का इंतज़ार है। बदलाव इसी डिवाइस पर इंतज़ार में हैं।
+android.folders.journal.update = जर्नल के अपडेट की प्रतीक्षा है। बदलाव इस डिवाइस पर प्रतीक्षा में हैं।
 
 android.folders.kind.documents = दस्तावेज़
 
@@ -245,11 +245,11 @@ android.folders.kind.documents.desc = PDF और लंबे दस्ताव
 
 android.folders.kind.notes = नोट
 
-android.folders.kind.notes.desc = Markdown और टेक्स्ट नोट। उनमें बदलाव करने पर वे बदलाव आते हैं।
+android.folders.kind.notes.desc = Markdown और टेक्स्ट नोट। बदलाव आपके संपादन के साथ आते हैं।
 
 android.folders.kind.other = दूसरी फ़ाइलें (सिर्फ़ नाम और विवरण)
 
-android.folders.kind.other.desc = इंस्टॉलर, ऑडियो, वीडियो और दूसरी फ़ाइलें। सिर्फ़ नाम, आकार और फ़ाइल का विवरण आते हैं, फ़ाइल की सामग्री कभी नहीं।
+android.folders.kind.other.desc = इंस्टॉलर, ऑडियो, वीडियो और दूसरी फ़ाइलें। सिर्फ़ नाम, आकार और फ़ाइल का विवरण आता है। फ़ाइल की सामग्री कभी नहीं आती।
 
 android.folders.kind.photos = फ़ोटो
 
@@ -267,15 +267,15 @@ android.folders.kinds.edit.note = इन प्रकारों में ब�
 
 android.folders.kinds.heading = क्या आता है
 
-android.folders.kinds.validation = लेने के लिए कम से कम एक प्रकार चुनें।
+android.folders.kinds.validation = शामिल करने के लिए कम से कम एक प्रकार चुनें।
 
 android.folders.off.reason = यह फ़ोल्डर बंद है। आपके जर्नल में पहले से मौजूद डेटा वहीं रहता है।
 
 android.folders.open.folder = { $folder } खोलें
 
-android.folders.overlap.body = दोनों जगहों की फ़ाइलें आपके जर्नल में दो बार आ सकती हैं। कोई दूसरा फ़ोल्डर चुनें या इसी का इस्तेमाल करें।
+android.folders.overlap.body = दोनों जगह मौजूद फ़ाइलें आपके जर्नल में दो बार आ सकती हैं। कोई दूसरा फ़ोल्डर चुनें या यही फ़ोल्डर इस्तेमाल करें।
 
-android.folders.overlap.fact = कुछ हिस्सा { $other } के साथ साझा है।
+android.folders.overlap.fact = { $other } से कुछ हिस्सा साझा है।
 
 android.folders.overlap.folder = आपका { $name } फ़ोल्डर
 
@@ -283,7 +283,7 @@ android.folders.overlap.heading = इस फ़ोल्डर और { $other }
 
 android.folders.overlap.obsidian = आपका Obsidian वॉल्ट ({ $name })
 
-android.folders.overlap.override = फिर भी इसी फ़ोल्डर का इस्तेमाल करें
+android.folders.overlap.override = फिर भी यह फ़ोल्डर इस्तेमाल करें
 
 android.folders.overlap.screenshots = आपका स्क्रीनशॉट फ़ोल्डर ({ $name })
 
@@ -293,7 +293,7 @@ android.folders.paused.reason = आपने इस फ़ोल्डर का
 
 android.folders.preview.already.note = आपके जर्नल में पहले से मौजूद आइटम दोबारा नहीं लिए जाते।
 
-android.folders.preview.before.confirm = आपकी पुष्टि तक इस फ़ोल्डर से कुछ नहीं आता।
+android.folders.preview.before.confirm = आपकी पुष्टि तक इस फ़ोल्डर से कुछ भी नहीं आता।
 
 android.folders.preview.both = { $content } · { $meta }
 
@@ -311,13 +311,13 @@ android.folders.preview.days = { $count ->
 
 android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
 
-android.folders.preview.failed = अंदर के आइटम गिनने के लिए इस फ़ोल्डर को पढ़ा नहीं जा सका।
+android.folders.preview.failed = अंदर के आइटम गिनने के लिए यह फ़ोल्डर पढ़ा नहीं जा सका।
 
-android.folders.preview.gloss = 5 मिनट के भीतर इस्तेमाल हुई फ़ाइलें एक ही खंड में आती हैं। सिर्फ़ विवरण वाली फ़ाइलों के लिए कोई विश्लेषण चरण नहीं लगता।
+android.folders.preview.gloss = जिन फ़ाइलों के बदलाव का समय एक ही 5 मिनट की अवधि में है, वे उसी खंड में जाती हैं। सिर्फ़ विवरण वाली फ़ाइलों को विश्लेषण की ज़रूरत नहीं होती।
 
 android.folders.preview.header.range = { $items } · { $start } से { $end } तक
 
-android.folders.preview.heading = पूर्वावलोकन
+android.folders.preview.heading = प्रीव्यू
 
 android.folders.preview.meta.only = { $count ->
     [one] 1 दूसरी फ़ाइल (सिर्फ़ विवरण)
@@ -326,7 +326,7 @@ android.folders.preview.meta.only = { $count ->
 
 android.folders.preview.offline = आपका जर्नल ऑफ़लाइन है, इसलिए जर्नल का अनुमान उपलब्ध नहीं है। आप फिर भी पुष्टि कर सकते हैं। फ़ाइलें इसी डिवाइस पर इंतज़ार में रहेंगी।
 
-android.folders.preview.scope = सबफ़ोल्डर भी शामिल हैं। अधूरे डाउनलोड पूरे होने तक इंतज़ार में रहते हैं और छिपी हुई फ़ाइलें छोड़ दी जाती हैं।
+android.folders.preview.scope = सबफ़ोल्डर शामिल हैं। अधूरे डाउनलोड पूरे होने तक प्रतीक्षा में रहते हैं। छिपी हुई फ़ाइलें छोड़ दी जाती हैं।
 
 android.folders.preview.segments = { $count ->
     [one] ~1 खंड
@@ -350,7 +350,7 @@ android.folders.remove.title = { $folder } को solstone ऐप से हट�
 
 android.folders.source.label = फ़ोल्डर
 
-android.folders.tile.attention.many = { $count } फ़ोल्डर पर ध्यान देने की ज़रूरत है
+android.folders.tile.attention.many = { $count } फ़ोल्डरों पर ध्यान देने की ज़रूरत
 
 android.folders.tile.backfill = { $folder } · { $total } में से { $done } आपके जर्नल में
 
@@ -359,11 +359,11 @@ android.folders.tile.many = { $count ->
    *[other] { $count } फ़ोल्डर
     }
 
-android.folders.tile.split = { $on } चालू · { $paused } रुके हुए
+android.folders.tile.split = { $on } चालू · { $paused } रुके
 
 android.folders.tile.two = { $first }, { $second }
 
-android.folders.tile.waiting = { $count } सिंक के इंतज़ार में
+android.folders.tile.waiting = { $count } सिंक की प्रतीक्षा में
 
 android.folders.turn.off = बंद करें
 
@@ -394,27 +394,27 @@ android.gap.saturday = शनिवार
 
 android.gap.seen = दिखा
 
-android.gap.some.what.shared.didn.t = आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
+android.gap.some.what.shared.didn.t = आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.since.weekdayname = { $earliest } से आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
+android.gap.some.what.shared.since.weekdayname = { $earliest } से आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
 android.gap.some.what.shared.since.yesterday = बीते कल से आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
 
-android.gap.some.what.shared.today.didn = आज आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
+android.gap.some.what.shared.today.didn = आज आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
 android.gap.some.what.shared.weekdayname.day = { $day } को आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
 
-android.gap.some.what.shared.yesterday.didn = बीते कल आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
+android.gap.some.what.shared.yesterday.didn = बीते कल आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
 android.gap.sunday = रविवार
 
-android.gap.there.s.gap.journal = आपके जर्नल में कुछ छूट गया है
+android.gap.there.s.gap.journal = आपके जर्नल में कुछ डेटा नहीं पहुँचा
 
 android.gap.thursday = गुरुवार
 
 android.gap.tuesday = मंगलवार
 
-android.gap.unknown = पता नहीं
+android.gap.unknown = मालूम नहीं
 
 android.gap.unseen = नहीं दिखा
 
@@ -438,7 +438,7 @@ android.import.copy.device.missing = इस डिवाइस पर कॉप�
 
 android.import.couldn.t.be.read = इसे पढ़ा नहीं जा सका
 
-android.import.couldn.t.be.read.add = इसे पढ़ा नहीं जा सका। इसे फिर जोड़ें
+android.import.couldn.t.be.read.add = इसे पढ़ा नहीं जा सका। फिर जोड़ें।
 
 android.import.device = इस डिवाइस पर
 
@@ -448,7 +448,7 @@ android.import.device.not.paired.with.journal = इस डिवाइस की
 
 android.import.done = हो गया
 
-android.import.error.expired = बहुत देर से इंतज़ार में रहने के कारण इस अधूरे इंपोर्ट की समय सीमा खत्म हो गई। शुरू से करने के लिए फिर कोशिश करें।
+android.import.error.expired = बहुत देर तक प्रतीक्षा में रहने से इस अधूरे इंपोर्ट की समय सीमा पूरी हो गई। शुरू से करने के लिए फिर कोशिश करें।
 
 android.import.error.integrity = फ़ाइल सही-सलामत नहीं पहुँची। उसे फिर भेजने की कोशिश करें।
 
@@ -458,7 +458,7 @@ android.import.error.unreadable = इस डिवाइस पर यह फ़
 
 android.import.files = फ़ाइलें
 
-android.import.imports.wait.device.until.connect = जर्नल से कनेक्ट करने तक इंपोर्ट इसी डिवाइस पर इंतज़ार में रहेंगे।
+android.import.imports.wait.device.until.connect = इंपोर्ट इस डिवाइस पर तब तक रहते हैं जब तक आप किसी जर्नल से कनेक्ट नहीं करते।
 
 android.import.imports.wait.until.confirm.journal = आपके जर्नल के निशान की पुष्टि होने तक इंपोर्ट इंतज़ार में रहेंगे।
 
@@ -468,7 +468,7 @@ android.import.journal = आपके जर्नल में।
 
 android.import.journal.couldn.t.accept = आपका जर्नल इसे स्वीकार नहीं कर सका।
 
-android.import.journal.stopped.accepting.device.imports = आपके जर्नल ने इस डिवाइस से लेना बंद कर दिया है। फिर से जोड़ी बनाने तक इंपोर्ट यहीं इंतज़ार में रहेंगे।
+android.import.journal.stopped.accepting.device.imports = आपके जर्नल ने इस डिवाइस को स्वीकार करना बंद कर दिया। फिर से जोड़ी बनाने तक इंपोर्ट यहीं रहते हैं।
 
 android.import.keeps.saving.if.close = इसे बंद करने पर भी सहेजने का काम जारी रहता है।
 
@@ -480,7 +480,7 @@ android.import.moreimports.subline = आपके जर्नल में ग�
 
 android.import.notgoingjournalright = अभी आपके जर्नल में नहीं जा रहे हैं। हर आइटम के साथ उसकी वजह दी गई है।
 
-android.import.nothing.changed.may.have.moved = कुछ नहीं बदला। हो सकता है यह आगे बढ़ गया हो। सूची जाँचें।
+android.import.nothing.changed.may.have.moved = कुछ नहीं बदला। हो सकता है इसकी स्थिति आगे बढ़ गई हो। सूची देखें।
 
 android.import.nothing.yet = अभी कुछ नहीं है।
 
@@ -500,7 +500,7 @@ android.import.ok = ठीक है
 
 android.import.openscreenshots = स्क्रीनशॉट खोलें
 
-android.import.queue.offline = आपके जर्नल के फिर से कनेक्ट होने का इंतज़ार है।
+android.import.queue.offline = आपके जर्नल से फिर कनेक्शन बनने की प्रतीक्षा है।
 
 android.import.recent = हाल के
 
@@ -516,17 +516,17 @@ android.import.remove.row.name = { $name } हटाएँ?
 
 android.import.remove.row.name.n2 = { $name } हटाएँ
 
-android.import.removes.copy.device.journal.may = इससे इस डिवाइस की कॉपी हटेगी। आपके जर्नल की कॉपी रद्द करने या उसकी समय सीमा खत्म होने तक वहीं रहेगी।
+android.import.removes.copy.device.journal.may = इससे इस डिवाइस की कॉपी हट जाएगी। आपके जर्नल में प्रतीक्षा कर रही कॉपी तब तक वहीं रहेगी, जब तक आप उसे हटाएँ या उसकी समय सीमा पूरी हो जाए।
 
-android.import.removes.copy.device.so.won = इससे इस डिवाइस की कॉपी हटेगी, इसलिए वह आपके जर्नल तक नहीं पहुँचेगी।
+android.import.removes.copy.device.so.won = इससे इस डिवाइस पर रखी कॉपी हट जाती है, इसलिए यह आपके जर्नल तक नहीं पहुँचेगी।
 
 android.import.review.detail.general = आपके जर्नल में सहेजा गया है। शुरू करने के लिए पूर्वावलोकन देखें और पुष्टि करें।
 
-android.import.review.detail.hour = आपके जर्नल में सहेजा गया है। एक घंटे के अंदर समीक्षा करें, वरना आपका जर्नल इंतज़ार में रखी कॉपी हटा देगा।
+android.import.review.detail.hour = आपके जर्नल में सहेजा गया। एक घंटे के भीतर समीक्षा करें, उसके बाद आपका जर्नल प्रतीक्षा में रखी कॉपी हटा देगा।
 
-android.import.review.expired.detail = आपके जर्नल में इंतज़ार कर रही कॉपी की समय सीमा खत्म हो गई है। फ़ाइल अब भी इस डिवाइस पर है।
+android.import.review.expired.detail = आपके जर्नल में प्रतीक्षा में रखी कॉपी की समय सीमा पूरी हो गई। इस डिवाइस पर फ़ाइल अब भी है।
 
-android.import.review.expired.label = समय सीमा खत्म
+android.import.review.expired.label = समय सीमा पूरी
 
 android.import.review.in.journal = अपने जर्नल में समीक्षा करें
 
@@ -538,7 +538,7 @@ android.import.row.paused = { $total } में से { $sent } पर रु�
 
 android.import.row.progress = { $total } में से { $sent } ({ $percent }%)
 
-android.import.row.resuming = { $total } में से { $sent } से फिर शुरू हो रहा है
+android.import.row.resuming = { $total } में से { $sent } पर फिर शुरू हो रहा है
 
 android.import.row.sending.detail = आपके जर्नल में भेजा जा रहा है…
 
@@ -548,7 +548,7 @@ android.import.s.already.gone.from.device = यह पहले ही इस �
 
 android.import.s.already.journal = यह पहले से आपके जर्नल में है।
 
-android.import.s.larger.than.journal.takes = यह आपके जर्नल की स्वीकार की जाने वाली सीमा से बड़ा है
+android.import.s.larger.than.journal.takes = इसका आकार आपके जर्नल की सीमा से बड़ा है
 
 android.import.s.sending.now.so.nothing = इसे अभी भेजा जा रहा है, इसलिए कुछ नहीं बदला।
 
@@ -569,7 +569,7 @@ android.import.sending.journal = आपके जर्नल में भे�
 
 android.import.setupscreenshots = स्क्रीनशॉट सेट अप करें
 
-android.import.something.were.adding.didn.t = जोड़ने के दौरान कुछ पूरा सहेजा नहीं जा सका। उसे फिर जोड़ें।
+android.import.something.were.adding.didn.t = आप जो जोड़ रहे थे, उसमें से कुछ पूरी तरह सहेजा नहीं गया। उसे फिर जोड़ें।
 
 android.import.state.items.size.share.sheet = { $count ->
     [one] और { $count }
@@ -585,7 +585,7 @@ android.import.tile.attention.count = { $count ->
 
 android.import.tile.checking = फ़ाइल की जाँच जारी है
 
-android.import.tile.paused = रुका हुआ
+android.import.tile.paused = रुका है
 
 android.import.tile.progress = { $total } में से { $sent }
 
@@ -611,13 +611,13 @@ android.import.tile.waiting.count = { $count ->
    *[other] { $count } इंतज़ार में
     }
 
-android.import.tile.waiting.journal = आपके जर्नल का इंतज़ार
+android.import.tile.waiting.journal = आपके जर्नल की प्रतीक्षा
 
 android.import.try.now.row.name = अभी कोशिश करें, { $name }
 
-android.import.waiting = इंतज़ार में
+android.import.waiting = प्रतीक्षा में
 
-android.import.waiting.for.review = आपकी समीक्षा का इंतज़ार
+android.import.waiting.for.review = आपकी समीक्षा की प्रतीक्षा
 
 android.import.waiting.go.journal = आपके जर्नल में भेजने की प्रतीक्षा है।
 
@@ -641,7 +641,7 @@ android.intake.kilometers = { $count ->
    *[other] { $count } किलोमीटर
     }
 
-android.intake.lasttaken = आखिरी बार लिया गया
+android.intake.lasttaken = आख़िरी बार लिया गया
 
 android.intake.lessthankilometer = एक किलोमीटर से कम
 
@@ -669,7 +669,7 @@ android.intake.notes = { $count ->
    *[other] { $count } नोट
     }
 
-android.intake.nothingyet = अभी तक कुछ नहीं
+android.intake.nothingyet = अभी कुछ नहीं
 
 android.intake.photos = { $count ->
     [one] { $count } फ़ोटो
@@ -721,7 +721,7 @@ android.journal.close = बंद करें
 
 android.journal.couldn.t.reach.journal.keep = आपके जर्नल तक पहुँचा नहीं जा सका। solstone ऐप खुला रखें और फिर कोशिश करें।
 
-android.journal.couldn.t.save.that.try = उसे सहेजा नहीं जा सका। फिर कोशिश करें।
+android.journal.couldn.t.save.that.try = सहेजा नहीं जा सका। फिर कोशिश करें।
 
 android.journal.dismiss = बंद करें
 
@@ -761,15 +761,15 @@ android.journalmark.fallbackunavailable = उपलब्ध नहीं
 
 android.journalmark.fallbackyour = आपका
 
-android.journalmark.journal.not.set.up.yet = आपका जर्नल, अभी सेट अप नहीं है
+android.journalmark.journal.not.set.up.yet = आपका जर्नल, सेटअप अभी बाकी है
 
-android.journalmark.journal.s.mark.unavailable.right = आपके जर्नल का निशान, अभी उपलब्ध नहीं है
+android.journalmark.journal.s.mark.unavailable.right = आपके जर्नल का निशान, अभी उपलब्ध नहीं
 
-android.journalmark.journal.shows.same.mark.its = आपका जर्नल अपने नेटवर्क ऐप में यही निशान दिखाता है। दोनों बिल्कुल एक जैसे होने चाहिए।
+android.journalmark.journal.shows.same.mark.its = आपका जर्नल अपने नेटवर्क ऐप में यही निशान दिखाता है। दोनों निशान बिल्कुल एक जैसे होने चाहिए।
 
 android.journalmark.noidentity = पहचान नहीं दिखाई गई
 
-android.journalmark.notchanged = बदलाव नहीं हुआ
+android.journalmark.notchanged = कोई बदलाव नहीं हुआ
 
 android.journalmark.notconfirmed = आपका जर्नल, निशान की पुष्टि अभी बाकी है
 
@@ -807,29 +807,29 @@ android.licences.lucide = Lucide
 
 android.licences.markuses = आपके जर्नल के निशान में Lucide के आइकन और EFF की लंबी शब्दसूची के शब्द इस्तेमाल होते हैं।
 
-android.migration.anything.waiting.send.stays.device = भेजने की प्रतीक्षा में जो कुछ है, वह तैयार होने तक इस डिवाइस पर रहता है।
+android.migration.anything.waiting.send.stays.device = तैयार होने तक भेजने की प्रतीक्षा में जो कुछ है, वह इस डिवाइस पर रहता है।
 
-android.migration.anything.waiting.send.stays.device.n2 = भेजने की प्रतीक्षा में जो कुछ है, वह इस डिवाइस पर रहता है। जर्नल तक पहुँच होने पर फिर कोशिश करें।
+android.migration.anything.waiting.send.stays.device.n2 = भेजने की प्रतीक्षा में जो कुछ है, वह इस डिवाइस पर रहता है। अपने जर्नल तक पहुँच होने पर फिर कोशिश करें।
 
-android.migration.can.keep.both.or.choose = आप दोनों डिवाइस रख सकते हैं, या कोई डिवाइस चुनें जिसकी जगह यह लेगा।
+android.migration.can.keep.both.or.choose = आप दोनों रख सकते हैं या वह डिवाइस चुन सकते हैं जिसकी जगह यह डिवाइस लेगा।
 
 android.migration.can.t.reach.journal = आपके जर्नल तक पहुँच नहीं
 
 android.migration.check.again = फिर जाँचें
 
-android.migration.checking.choice = आपकी पसंद की जाँच जारी है
+android.migration.checking.choice = आपके विकल्प की जाँच जारी है
 
-android.migration.choice.needs.attention = पसंद पर ध्यान देने की ज़रूरत
+android.migration.choice.needs.attention = चुने गए विकल्प पर ध्यान देने की ज़रूरत
 
 android.migration.choose.device = डिवाइस चुनें
 
-android.migration.couldn.t.load.devices.journal = आपके जर्नल के डिवाइस लोड नहीं हो सके। जर्नल तक पहुँच होने पर फिर कोशिश करें।
+android.migration.couldn.t.load.devices.journal = आपके जर्नल में मौजूद डिवाइस लोड नहीं हो सके। जर्नल तक पहुँच होने पर फिर कोशिश करें।
 
 android.migration.device.continues.its.name.history = इस डिवाइस का नाम और इतिहास बना रहता है। चुने गए डिवाइस की आपके जर्नल तक पहुँच खत्म हो जाएगी।
 
-android.migration.device.couldn.t.open.its = यह डिवाइस आपके जर्नल से अपना सहेजा गया कनेक्शन नहीं खोल सका। भेजने की प्रतीक्षा में जो कुछ है, वह यहीं है। फिर से कनेक्ट करने के लिए जोड़ी बनाएँ।
+android.migration.device.couldn.t.open.its = यह डिवाइस आपके जर्नल से अपना सहेजा हुआ कनेक्शन नहीं खोल सका। भेजने की प्रतीक्षा में जो कुछ है, वह अब भी यहीं है। फिर कनेक्ट करने के लिए दोबारा जोड़ी बनाएँ।
 
-android.migration.device.couldn.t.read.its = यह डिवाइस अपना सहेजा गया कनेक्शन नहीं पढ़ सका। भेजने की प्रतीक्षा में जो कुछ है, उसे हटाया नहीं गया है।
+android.migration.device.couldn.t.read.its = यह डिवाइस अपना सहेजा हुआ कनेक्शन पढ़ नहीं सका। भेजने की प्रतीक्षा में जो कुछ है, उसे हटाया नहीं गया है।
 
 android.migration.device.last.reached = आखिरी बार आपके जर्नल तक { $relative } पहुँचा
 
@@ -847,25 +847,25 @@ android.migration.journal.doesn.t.support.move = आपका जर्नल �
 
 android.migration.journal.hasn.t.confirmed.result = आपके जर्नल ने अभी नतीजे की पुष्टि नहीं की है।
 
-android.migration.journal.update.needed = जर्नल अपडेट ज़रूरी है
+android.migration.journal.update.needed = जर्नल अपडेट करना ज़रूरी है
 
 android.migration.no.other.paired.devices = किसी और डिवाइस की जोड़ी नहीं बनी है
 
-android.migration.pair.again = फिर से जोड़ी बनाएँ
+android.migration.pair.again = फिर जोड़ी बनाएँ
 
 android.migration.replace = "{ $it }" की जगह यह डिवाइस लगाएँ?
 
-android.migration.replace.selected.device = चुने हुए डिवाइस की जगह यह डिवाइस लगाएँ?
+android.migration.replace.selected.device = चुने हुए डिवाइस की जगह यह डिवाइस रखें?
 
 android.migration.replacing.one.devices = क्या यह आपके किसी डिवाइस की जगह ले रहा है?
 
 android.migration.saved.connection.unavailable = सहेजा गया कनेक्शन उपलब्ध नहीं
 
-android.migration.saving.choice = आपकी पसंद सहेजी जा रही है
+android.migration.saving.choice = आपका विकल्प सहेजा जा रहा है
 
 android.migration.technical.details = तकनीकी विवरण
 
-android.migration.that.device.no.longer.listed = वह डिवाइस अब आपके जर्नल की सूची में नहीं है। दूसरा डिवाइस चुनें, या दोनों रखें।
+android.migration.that.device.no.longer.listed = वह डिवाइस अब आपके जर्नल की सूची में नहीं है। कोई दूसरा डिवाइस चुनें या दोनों रखें।
 
 android.migration.try.again = फिर कोशिश करें
 
@@ -931,7 +931,7 @@ android.obsidian.folderisntobsidian = यह फ़ोल्डर Obsidian व�
 
 android.obsidian.journalneedsupdatebefore = इन नोट को जोड़ने से पहले आपके जर्नल को अपडेट करना ज़रूरी है। बदलाव इसी फ़ोन पर इंतज़ार में हैं।
 
-android.obsidian.lastchecked = आखिरी जाँच
+android.obsidian.lastchecked = आख़िरी जाँच
 
 android.obsidian.markdownnotesvaultchoose = आप जो वॉल्ट चुनते हैं, उसके Markdown नोट आपके जर्नल में जाते हैं। वॉल्ट में कोई बदलाव नहीं होता।
 
@@ -971,7 +971,7 @@ android.obsidian.vaultcouldntchecked = वॉल्ट की जाँच न�
 
 android.obsidian.vaultsnamecan = इस वॉल्ट का नाम इस्तेमाल नहीं किया जा सकता। दूसरा वॉल्ट चुनें।
 
-android.obsidian.waitingjournalupdate = जर्नल अपडेट का इंतज़ार
+android.obsidian.waitingjournalupdate = जर्नल के अपडेट की प्रतीक्षा
 
 android.obsidian.warningvault = "{ $warningvault }" नाम का वॉल्ट पिछली बार { $date } को { $warningdevice } से सिंक हुआ था। इस फ़ोन से भी जारी रखें?
 
@@ -1011,7 +1011,7 @@ android.pairing.pairing.didn.t.go.through = जोड़ी नहीं बन 
 
 android.pairing.pairing.link = जोड़ी बनाने का लिंक
 
-android.pairing.pairing.window.closed.show.new = जोड़ी बनाने की समय सीमा खत्म हो गई। अपने जर्नल पर जोड़ी बनाने का नया कोड दिखाएँ, फिर कोशिश करें।
+android.pairing.pairing.window.closed.show.new = जोड़ी बनाने की समय सीमा पूरी हो गई। अपने जर्नल पर जोड़ी बनाने का नया कोड दिखाएँ, फिर कोशिश करें।
 
 android.pairing.paste.link = लिंक पेस्ट करें
 
@@ -1025,9 +1025,9 @@ android.pairing.something.answered.at.value.but = { $endpointport } पर ज�
 
 android.pairing.that.pairing.link.isn.t = solstone ऐप जोड़ी बनाने का यह लिंक नहीं पढ़ सकता। अपने जर्नल पर जोड़ी बनाने का नया कोड दिखाएँ और फिर कोशिश करें।
 
-android.phone.about = परिचय
+android.phone.about = जानकारी
 
-android.phone.already.home = होम पर पहले से है
+android.phone.already.home = पहले से होम पर है
 
 android.phone.audio = ऑडियो
 
@@ -1056,13 +1056,13 @@ android.phone.item = आइटम
 
 android.phone.keep.both = दोनों रखें
 
-android.phone.not.home = होम पर नहीं है
+android.phone.not.home = होम पर नहीं
 
 android.phone.not.now = अभी नहीं
 
 android.phone.notifications = सूचनाएँ
 
-android.phone.open.any.source.change.what = किसी डेटा स्रोत का काम बदलने या उसकी टाइल जोड़ने या हटाने के लिए उसे खोलें।
+android.phone.open.any.source.change.what = किसी भी डेटा स्रोत का काम बदलने या उसकी टाइल जोड़ने या हटाने के लिए उसे खोलें।
 
 android.phone.pdf = PDF
 
@@ -1108,7 +1108,7 @@ android.push.on = चालू
 
 android.push.setting.up = सेटअप जारी है
 
-android.push.short.heads.up.never.content = बस एक छोटी सूचना, असल सामग्री कभी नहीं
+android.push.short.heads.up.never.content = सिर्फ़ छोटी-सी सूचना, सामग्री कभी नहीं
 
 android.push.start.intake = डेटा लेना शुरू करें
 
@@ -1118,7 +1118,7 @@ android.push.test.notification = जाँच के लिए सूचना
 
 android.push.title = solstone
 
-android.screenshots.addsscreenshotstakejournal = इसके चालू रहने पर, आप जो स्क्रीनशॉट लेते हैं वे आपके जर्नल में जुड़ते हैं।
+android.screenshots.addsscreenshotstakejournal = यह चालू रहने पर आप जो स्क्रीनशॉट लेते हैं, उन्हें आपके जर्नल में जोड़ता है।
 
 android.screenshots.all = सब कुछ
 
@@ -1149,7 +1149,7 @@ android.screenshots.choosefolder = { $foldername } फ़ोल्डर चु�
 
 android.screenshots.choosefolder2 = फ़ोल्डर चुनें
 
-android.screenshots.choosehowfarback = चुनें कि कितने पुराने स्क्रीनशॉट से शुरू करना है, फिर उन्हें जोड़ें।
+android.screenshots.choosehowfarback = कितने पुराने स्क्रीनशॉट चाहिए, यह चुनें और फिर उन्हें जोड़ें।
 
 android.screenshots.couldntcountscreenshots = आपके स्क्रीनशॉट की गिनती नहीं हो सकी।
 
@@ -1169,13 +1169,13 @@ android.screenshots.llseehowmany = कोई भी स्क्रीनशॉ�
 
 android.screenshots.nothingbeforetoday = आज से पहले का कुछ नहीं
 
-android.screenshots.onlywhatsolstoneapp = solstone ऐप सिर्फ़ वही लेता है जिसे वह स्क्रीनशॉट पहचान पाता है।
+android.screenshots.onlywhatsolstoneapp = सिर्फ़ वे फ़ाइलें आती हैं जिन्हें solstone ऐप स्क्रीनशॉट के तौर पर पहचान पाता है।
 
 android.screenshots.pause = रोकें
 
 android.screenshots.pausedscreenshotstakewhile = आपने इसे रोक दिया है। इसके रुके रहने के दौरान लिए गए स्क्रीनशॉट नहीं आते।
 
-android.screenshots.resume = फिर चालू करें
+android.screenshots.resume = फिर शुरू करें
 
 android.screenshots.screenshotalreadyjournalstays = आपके जर्नल में पहले से मौजूद स्क्रीनशॉट फ़ोल्डर से मिटाने पर भी वहीं रहता है।
 
@@ -1187,7 +1187,7 @@ android.screenshots.screenshots = स्क्रीनशॉट
 
 android.screenshots.screenshotsalreadyjournalaren = आपके जर्नल में पहले से मौजूद स्क्रीनशॉट दोबारा नहीं लिए जाते।
 
-android.screenshots.screenshotstakewaitdevice = आप जो स्क्रीनशॉट लेते हैं, वे जर्नल से कनेक्ट करने तक इसी डिवाइस पर इंतज़ार में रहते हैं।
+android.screenshots.screenshotstakewaitdevice = आप जो स्क्रीनशॉट लेते हैं, वे जर्नल से कनेक्ट करने तक इस डिवाइस पर प्रतीक्षा में रहते हैं।
 
 android.screenshots.screenshottoobigcome = यह स्क्रीनशॉट आने के लिए बहुत बड़ा है, इसलिए फ़ोल्डर में ही रहेगा।
 
@@ -1201,7 +1201,7 @@ android.screenshots.startfromtoday = आज से शुरू करें
 
 android.screenshots.waitinggojournal = आपके जर्नल में भेजने की प्रतीक्षा
 
-android.screenshots.waitingjournalupdatescreenshots = जर्नल अपडेट का इंतज़ार है। आपके स्क्रीनशॉट इसी डिवाइस पर इंतज़ार में हैं।
+android.screenshots.waitingjournalupdatescreenshots = जर्नल के अपडेट की प्रतीक्षा है। आपके स्क्रीनशॉट इस डिवाइस पर प्रतीक्षा में हैं।
 
 android.screenshots.whatsalreadyjournal = इसे रोकने या बंद करने पर आपके जर्नल में पहले से मौजूद डेटा वहीं रहता है।
 
@@ -1221,7 +1221,7 @@ android.setup.import = इंपोर्ट
 
 android.setup.journal.always.private.only.yours = आपका जर्नल हमेशा निजी है, सिर्फ़ आपका।
 
-android.setup.opensetuppage = शुरुआती सेटअप का पेज खोलें
+android.setup.opensetuppage = सेटअप पेज खोलें
 
 android.setup.photos.files = फ़ोटो और फ़ाइलें
 
@@ -1235,11 +1235,11 @@ android.setup.solstone.app.takes.what.share = आप solstone ऐप के स�
 
 android.setup.sources = डेटा स्रोत
 
-android.setup.today.journal.lives.computer.own = आज यह ऐसे कंप्यूटर पर रहता है जो आपका अपना है।
+android.setup.today.journal.lives.computer.own = आज यह आपके अपने कंप्यूटर पर रहता है।
 
 android.setup.welcome.solstone = solstone में आपका स्वागत है।
 
-android.setup.what.share.stays.device.isn = आप जो साझा करते हैं, वह इसी डिवाइस पर रहता है। जर्नल से कनेक्ट करने तक उसकी प्रोसेसिंग नहीं होती।
+android.setup.what.share.stays.device.isn = आप जो साझा करें, वह इस डिवाइस पर रहता है। जर्नल से कनेक्ट करने तक उसकी प्रोसेसिंग नहीं होती।
 
 android.shelf.address = पता
 
@@ -1263,7 +1263,7 @@ android.shelf.connection = कनेक्शन
 
 android.shelf.couldn.t.forget.journal.try = इस जर्नल से जोड़ी नहीं हट सकी। फिर कोशिश करें।
 
-android.shelf.couldn.t.reach.journal = आपके जर्नल तक पहुँच नहीं सकी
+android.shelf.couldn.t.reach.journal = आपके जर्नल तक पहुँचा नहीं जा सका
 
 android.shelf.couldn.t.reach.journal.at = { $it } पर आपके जर्नल तक पहुँच नहीं सकी
 
@@ -1291,7 +1291,7 @@ android.shelf.free.open.source.from.f = मुफ़्त और ओपन स�
 
 android.shelf.gap.record = छूटे डेटा की प्रविष्टि
 
-android.shelf.get.help = मदद पाएँ
+android.shelf.get.help = मदद लें
 
 android.shelf.get.ntfy = ntfy पाएँ
 
@@ -1323,7 +1323,7 @@ android.shelf.open.notification.settings = सूचनाओं की से�
 
 android.shelf.pair.new.journal = नए जर्नल से जोड़ी बनाएँ
 
-android.shelf.privacy = गोपनीयता
+android.shelf.privacy = निजता
 
 android.shelf.problem.reports = समस्याओं की रिपोर्ट
 
@@ -1335,13 +1335,13 @@ android.shelf.review.send.support.site = सहायता साइट पर 
 
 android.shelf.save.problem.report = समस्या की रिपोर्ट सहेजें
 
-android.shelf.saved = सहेजा गया
+android.shelf.saved = सहेज लिया गया
 
 android.shelf.saved.device = इस डिवाइस पर सहेजा गया
 
 android.shelf.send.test.notification = जाँच के लिए सूचना भेजें
 
-android.shelf.settings = सेटिंग
+android.shelf.settings = सेटिंग्स
 
 android.shelf.status = स्थिति
 
@@ -1357,7 +1357,7 @@ android.shellactivity.confirmjournalsmark = सहेजा गया डेट�
 
 android.shellactivity.connectagain = फिर कनेक्ट करें
 
-android.shellactivity.copyfulllinkchat = अपनी चैट से पूरा लिंक कॉपी करें और फिर खोलें।
+android.shellactivity.copyfulllinkchat = अपनी चैट से पूरा लिंक कॉपी करें और उसे फिर खोलें।
 
 android.shellactivity.googleplayservicesneeds = Google Play services पर ध्यान देने की ज़रूरत है। घड़ी से भेजना फिर शुरू करने के लिए फ़ोन की सेटिंग में इसे चालू या अपडेट करें।
 
@@ -1391,7 +1391,7 @@ android.source.audio.off.setting.may.not = हो सकता है ऑडि�
 
 android.source.checked = { $it } स्थिति संकेत मिला
 
-android.source.connected = जुड़ा हुआ
+android.source.connected = कनेक्शन है
 
 android.source.couldn.t.confirm.stop.was = रुकने की सेटिंग सहेजी गई या नहीं, इसकी पुष्टि नहीं हो सकी
 
@@ -1415,7 +1415,7 @@ android.source.garmin.connectmissing = solstone, Garmin Connect ऐप के �
 
 android.source.garmin.connectold = भेजना जारी रखने के लिए Garmin Connect अपडेट करें।
 
-android.source.garmin.getconnect = Garmin Connect पाएँ
+android.source.garmin.getconnect = Garmin Connect लें
 
 android.source.garmin.heldminutes = { $count ->
     [one] पिछले स्थिति संकेत पर लगभग { $count } मिनट
@@ -1434,11 +1434,11 @@ android.source.garmin.updateconnect = Garmin Connect अपडेट करे�
 
 android.source.garmin.watchfull = आपकी घड़ी का स्टोरेज भर गया है। सहेजा गया ऑडियो आगे जा सके, इसके लिए अपनी घड़ी इस फ़ोन के पास रखें।
 
-android.source.getting.ready = तैयारी हो रही है…
+android.source.getting.ready = तैयारी जारी है…
 
-android.source.getting.ready.connecting.journal = तैयारी हो रही है। आपके जर्नल से कनेक्शन बन रहा है।
+android.source.getting.ready.connecting.journal = तैयारी जारी है। आपके जर्नल से कनेक्शन बन रहा है।
 
-android.source.give.tile.home = इसकी टाइल होम पर जोड़ें
+android.source.give.tile.home = होम पर इसकी टाइल जोड़ें
 
 android.source.grant.permissions = अनुमतियाँ दें
 
@@ -1462,7 +1462,7 @@ android.source.journal = आपका जर्नल
 
 android.source.journalconfirmed = जर्नल की पुष्टि हुई
 
-android.source.lastcheck = पिछला स्थिति संकेत
+android.source.lastcheck = आख़िरी बार संपर्क
 
 android.source.lastcheck2 = पिछले स्थिति संकेत पर { $it }
 
@@ -1486,9 +1486,9 @@ android.source.offline = ऑफ़लाइन
 
 android.source.other.sources.stopped.unexpectedly = दूसरे डेटा स्रोत अचानक रुक गए
 
-android.source.paused = रुका हुआ
+android.source.paused = रुका है
 
-android.source.paused.resume.start.intake.again = आपने इसे रोक दिया है। डेटा फिर से लेने के लिए इसे दोबारा चालू करें।
+android.source.paused.resume.start.intake.again = आपने इसे रोक दिया था। फिर से डेटा लेने के लिए इसे फिर शुरू करें।
 
 android.source.permissions.needed = अनुमतियाँ चाहिए
 
@@ -1570,7 +1570,7 @@ android.status.imports.need = इंपोर्ट पर ध्यान द�
 
 android.status.journal.needs.update = जर्नल को अपडेट करना होगा
 
-android.status.journal.version = जर्नल का संस्करण
+android.status.journal.version = जर्नल का वर्शन
 
 android.status.journalstoppedacceptingdevice = आपके जर्नल ने इस डिवाइस से लेना बंद कर दिया है
 
@@ -1593,7 +1593,7 @@ android.status.offline.model.pendingcount.waiting = { $count ->
    *[other] ऑफ़लाइन · { $count } इंतज़ार में
     }
 
-android.status.open.import.review.start = समीक्षा करके शुरू करने के लिए इंपोर्ट खोलें।
+android.status.open.import.review.start = समीक्षा करके शुरू करने के लिए "इंपोर्ट" खोलें।
 
 android.status.open.import.see.why = वजह देखने के लिए इंपोर्ट खोलें
 
@@ -1635,11 +1635,11 @@ android.unknownjournal.seenat = { $it } पर अनजान जर्नल �
 
 android.unknownjournal.somethingansweredinsteadjournal = आपके जर्नल की जगह कहीं और से जवाब मिला
 
-android.unknownjournal.unknownjournalseenthrough = रिले से अनजान जर्नल दिखा
+android.unknownjournal.unknownjournalseenthrough = रिले के ज़रिए अनजान जर्नल दिखा
 
 android.unknownjournal.viewdetails = विवरण देखें
 
-android.unknownjournal.whatanswered = जवाब किसने दिया
+android.unknownjournal.whatanswered = किससे जवाब मिला
 
 android.wear.allow.microphone.access.in.settings.then.start.again = सेटिंग में माइक्रोफ़ोन की अनुमति दें, फिर से शुरू करें।
 
@@ -1703,7 +1703,7 @@ android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.w
 
 android.wear.open = खोलें
 
-android.wear.open.settings = सेटिंग खोलें
+android.wear.open.settings = सेटिंग्स खोलें
 
 android.wear.open.solstone = solstone खोलें
 
