@@ -142,23 +142,41 @@ internal fun importChangeText(change: ImportChange): String? =
         ImportChange.REFUSED -> phoneText("android.import.nothing.changed.may.have.moved")
     }
 
-/** One picked or shared item, described and opened now, while its read grant holds. */
-internal fun ContentResolver.intakeItemFor(uri: Uri): IntakeItem.Stream {
+/** Describe one granted item. Content bytes are opened later by the intake worker. */
+internal fun ContentResolver.intakeItemFor(uri: Uri, hint: String? = null): IntakeItem.Stream {
+    val baseType = runCatching { getType(uri) }.getOrNull()
+    val projection = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE, android.provider.DocumentsContract.Document.COLUMN_FLAGS)
     var name: String? = null
     var size: Long? = null
-    runCatching {
-        query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+    var virtual = false
+    fun describe(columns: Array<String>) {
+        query(uri, columns, null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(cursor::getString)
-                size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong)
+                size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong)?.takeIf { it >= 0 }
+                val index = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_FLAGS)
+                virtual = index >= 0 && cursor.getLong(index) and android.provider.DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT.toLong() != 0L
             }
         }
     }
+    runCatching { describe(projection) }.onFailure {
+        runCatching { describe(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)) }
+    }
+    val rendition = if (virtual) runCatching { getStreamTypes(uri, "*/*") }.getOrNull()?.let { offered ->
+        offered.firstOrNull { it == "application/pdf" } ?: offered.firstOrNull { it.startsWith("text/") || it.startsWith("image/") }
+    } else null
+    val mime = app.solstone.core.observer.intakeMime(rendition ?: baseType, hint, name)
     return IntakeItem.Stream(
-        displayName = name,
-        mime = if (uri.scheme == "content") runCatching { getType(uri) }.getOrNull() else null,
+        displayName = if (rendition == null) name else name?.substringBeforeLast('.', name.orEmpty()),
+        mime = mime,
         scheme = uri.scheme,
-        reportedSize = size,
-        input = runCatching { openInputStream(uri) }.getOrNull(),
+        reportedSize = if (virtual) null else size,
+        open = {
+            when {
+                !virtual -> openInputStream(uri)
+                rendition != null -> openTypedAssetFileDescriptor(uri, rendition, null)?.createInputStream()
+                else -> null
+            }
+        },
     )
 }

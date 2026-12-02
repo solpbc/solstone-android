@@ -7,9 +7,15 @@ import app.solstone.core.i18n.phoneText
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
+import android.os.Process
+import android.content.pm.PackageManager
+import android.text.Html
+import android.os.BadParcelableException
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.os.Bundle
-import android.provider.OpenableColumns
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -47,28 +53,24 @@ class ShareToJournalActivity : ComponentActivity() {
         // A share is a launch too: nothing is read or offered until the age check clears.
         if (AgeSignalGate.holdsLaunch(this, ::recreate)) return
         if (!model.started) {
-            val share = readShare(intent)
-            if (share == null) {
-                finish()
-                return
+            lifecycleScope.launch {
+                val pending = withContext(Dispatchers.IO) { readShare(intent) }
+                if (pending == null) {
+                    finish()
+                    return@launch
+                }
+                model.begin(pending, pending.streams.map { stream ->
+                    ShareSheetItem(
+                        name = stream.displayName ?: phoneText("android.phone.item"),
+                        type = ownerTypeWord(stream.mime),
+                        size = stream.reportedSize?.let { Formatter.formatShortFileSize(this@ShareToJournalActivity, it) },
+                        refusal = knownRefusal(stream.scheme, stream.mime)?.toLine(),
+                    )
+                })
             }
-            model.begin(share, share.uris.map { uri ->
-                val meta = share.meta.getValue(uri.toString())
-                ShareSheetItem(
-                    name = meta.name ?: phoneText("android.phone.item"),
-                    type = ownerTypeWord(meta.mime),
-                    size = meta.size?.let { Formatter.formatShortFileSize(this, it) },
-                    refusal = knownRefusal(uri.scheme, meta.mime)?.toLine(),
-                )
-            })
         }
         setContent {
-            val sheet by model.state.collectAsState()
-            val intake by ImportIntake.get(this).state.collectAsState()
-            // While this share copies, show the intake's own progress for it.
-            val state = (sheet as? ShareSheetState.Copying)?.let { copying ->
-                (intake as? IntakeState.Copying)?.takeIf { it.total == copying.total }?.let { ShareSheetState.Copying(it.done, it.total) }
-            } ?: sheet
+            val state by model.state.collectAsState()
             PhoneTheme {
                 Surface(color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
                     PhoneShareSheet(
@@ -84,75 +86,33 @@ class ShareToJournalActivity : ComponentActivity() {
 
     private fun add() {
         val share = model.share ?: return
-        // Every stream opens now, while the share's read grant certainly holds; the copies then
-        // run app-wide and keep going if this sheet is closed. One the sheet already showed as
-        // refused by its type is not opened at all.
-        // When text arrives alongside image(s), attach it as the photo's caption instead of
-        // dropping it or creating an unrelated text item. If no addable image is present, keep
-        // the text as its own text import so nothing shared by the owner is lost.
-        val hasAddableImage = share.uris.any { uri ->
-            val meta = share.meta.getValue(uri.toString())
-            knownRefusal(uri.scheme, meta.mime) == null && isImageMime(meta.mime)
-        }
-        val streamItems = share.uris.map { uri ->
-            val meta = share.meta.getValue(uri.toString())
-            val refused = knownRefusal(uri.scheme, meta.mime) != null
-            IntakeItem.Stream(
-                displayName = meta.name,
-                mime = meta.mime,
-                scheme = uri.scheme,
-                reportedSize = meta.size,
-                input = if (refused) null else runCatching { contentResolver.openInputStream(uri) }.getOrNull(),
-                caption = if (!refused && isImageMime(meta.mime)) share.text else null,
-            )
-        }
-        val textItems = if (!hasAddableImage && share.text != null) listOf(IntakeItem.Text(share.text)) else emptyList()
-        val items = streamItems + textItems
-        model.copying(items.size)
-        ImportIntake.get(this).submit(items) { outcome -> model.finished(outcome) }
+        val items = share.items()
+        if (!model.startCopy(items.size)) return
+        ImportIntake.get(this).submit(items, onProgress = model::progress, onDone = model::finished)
     }
 
-    /** What the share holds, or null when it is nothing this sheet handles. */
     private fun readShare(intent: Intent?): PendingShare? {
         intent ?: return null
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
-        val uris: List<Uri> = when (intent.action) {
-            Intent.ACTION_SEND -> listOfNotNull(streamExtra(intent))
-            Intent.ACTION_SEND_MULTIPLE -> streamListExtra(intent)
-            else -> return null
+        val selection = try {
+            readSelection(intent)
+        } catch (_: BadParcelableException) {
+            null
+        } ?: return null
+        val resolver = applicationContext.contentResolver
+        val streams = selection.uris.map { uri ->
+            val authority = uri.authority?.substringAfterLast('@')
+            val granted = uri.scheme == "content" && authority != null &&
+                packageManager.resolveContentProvider(authority, 0)?.applicationInfo?.uid != Process.myUid() &&
+                checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+            if (granted) resolver.intakeItemFor(uri, intent.type.takeIf { selection.uris.size == 1 })
+            else IntakeItem.Stream(null, null, null, null)
         }
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
-        if (uris.isEmpty() && text == null) return null
-        val meta = uris.associate { it.toString() to describe(it) }
-        return PendingShare(uris, meta, text)
-    }
-
-    private fun isImageMime(mime: String?): Boolean =
-        mime?.substringBefore(';')?.trim()?.lowercase()?.startsWith("image/") == true
-
-    private fun describe(uri: Uri): ShareMeta {
-        var name: String? = null
-        var size: Long? = null
-        runCatching {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(cursor::getString)
-                    size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong)
-                }
-            }
+        val texts = selection.texts.filterNot { text ->
+            streams.isNotEmpty() && streams.any { it.displayName == text }
         }
-        val mime = if (uri.scheme == "content") runCatching { contentResolver.getType(uri) }.getOrNull() else null
-        return ShareMeta(name, mime, size)
+        return PendingShare(streams, texts, selection.title)
     }
-
-    @Suppress("DEPRECATION")
-    private fun streamExtra(intent: Intent): Uri? =
-        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM)
-
-    @Suppress("DEPRECATION")
-    private fun streamListExtra(intent: Intent): List<Uri> =
-        (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM))
-            ?.filterNotNull().orEmpty()
 
     /** A refusal the item's type alone already decides, before anything is opened. */
     private fun knownRefusal(scheme: String?, mime: String?): IntakeRefusal? =
@@ -171,13 +131,49 @@ internal fun ownerTypeWord(mime: String?): String {
     }
 }
 
-internal data class ShareMeta(val name: String?, val mime: String?, val size: Long?)
+internal data class ShareSelection(val uris: List<Uri>, val texts: List<String>, val title: String?)
 
-internal data class PendingShare(
-    val uris: List<Uri>,
-    val meta: Map<String, ShareMeta>,
-    val text: String?,
-)
+@Suppress("DEPRECATION")
+internal fun readSelection(intent: Intent): ShareSelection? {
+    if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return null
+    val extras = intent.extras
+    fun values(value: Any?): List<Any?> = when (value) {
+        is List<*> -> value
+        is Array<*> -> value.toList()
+        null -> emptyList()
+        else -> listOf(value)
+    }
+    fun strings(value: Any?): List<String> = values(value).filterIsInstance<CharSequence>()
+        .map(CharSequence::toString).filter(String::isNotBlank)
+    fun plain(html: String): String = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim()
+    val streams = values(extras?.get(Intent.EXTRA_STREAM)).filterIsInstance<Uri>().toMutableSet()
+    val plainTexts = strings(extras?.get(Intent.EXTRA_TEXT))
+    val texts = plainTexts.ifEmpty { strings(extras?.get(Intent.EXTRA_HTML_TEXT)).map(::plain) }.toMutableList()
+    val mirrors = texts.toMutableList()
+    val clip = intent.clipData
+    val textual = intent.type?.startsWith("text/") == true
+    for (index in 0 until (clip?.itemCount ?: 0)) {
+        val item = clip!!.getItemAt(index)
+        if (item.intent != null) continue
+        val uri = item.uri
+        if (uri != null && !(textual && plainTexts.isNotEmpty() && streams.isEmpty() && intent.action == Intent.ACTION_SEND &&
+                clip.description.hasMimeType("image/*"))) streams.add(uri)
+        val text = item.text?.toString()?.takeIf(String::isNotBlank) ?: item.htmlText?.let(::plain)?.takeIf(String::isNotBlank)
+        if (text != null && !mirrors.remove(text)) texts.add(text)
+    }
+    if (streams.isEmpty() && texts.isEmpty()) return null
+    val title = strings(extras?.get(Intent.EXTRA_SUBJECT)).firstOrNull() ?: strings(extras?.get(Intent.EXTRA_TITLE)).firstOrNull()
+    return ShareSelection(streams.toList(), texts, title)
+}
+
+internal data class PendingShare(val streams: List<IntakeItem.Stream>, val texts: List<String>, val title: String?) {
+    fun items(): List<IntakeItem> {
+        val caption = texts.singleOrNull()?.takeIf { it.toByteArray().size <= 256 * 1024 && streams.size == 1 &&
+            streams.single().mime?.startsWith("image/") == true }
+        if (caption != null) return listOf(streams.single().copy(caption = caption))
+        return streams + texts.map { IntakeItem.Text(it, title.takeIf { texts.size == 1 }) }
+    }
+}
 
 /** Holds one share across rotation and recreation. */
 internal class ShareModel(private val saved: SavedStateHandle) : ViewModel() {
@@ -193,12 +189,17 @@ internal class ShareModel(private val saved: SavedStateHandle) : ViewModel() {
         started = true
         _state.value = ShareSheetState.Review(
             items = items,
-            textPreview = pending.text,
+            textPreview = pending.texts.joinToString("\n\n").takeIf { it.isNotEmpty() },
         )
     }
 
-    fun copying(total: Int) {
-        _state.value = ShareSheetState.Copying(0, total)
+    fun startCopy(total: Int): Boolean {
+        val before = _state.value as? ShareSheetState.Review ?: return false
+        return before.addable && _state.compareAndSet(before, ShareSheetState.Copying(0, total))
+    }
+
+    fun progress(done: Int, total: Int) {
+        _state.value = ShareSheetState.Copying(done, total)
     }
 
     fun finished(outcome: IntakeOutcome) {

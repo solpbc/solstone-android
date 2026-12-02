@@ -74,8 +74,40 @@ private val EXTENSION_FOR_MIME = mapOf(
     "application/json" to "json",
     "text/csv" to "csv",
     "text/calendar" to "ics",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to "xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation" to "pptx",
+    "application/vnd.oasis.opendocument.text" to "odt",
+    "application/vnd.oasis.opendocument.spreadsheet" to "ods",
+    "application/vnd.oasis.opendocument.presentation" to "odp",
+    "application/msword" to "doc",
+    "application/vnd.ms-excel" to "xls",
+    "application/vnd.ms-powerpoint" to "ppt",
+    "application/epub+zip" to "epub",
+    "message/rfc822" to "eml",
+    "application/rtf" to "rtf",
+    "text/markdown" to "md",
+    "text/html" to "html",
+    "text/vtt" to "vtt",
+    "application/x-subrip" to "srt",
+    "video/mp4" to "mp4",
+    "video/quicktime" to "mov",
+    "video/x-matroska" to "mkv",
+    "video/webm" to "webm",
+    "image/heic" to "heic",
+    "image/heif" to "heif",
+    "image/tiff" to "tiff",
     INTAKE_UNKNOWN_MIME to "bin",
 )
+
+/** Prefer a concrete per-item type, then a single-item sender hint, then the actual name. */
+fun intakeMime(provider: String?, hint: String?, name: String?): String {
+    val offered = listOfNotNull(provider, hint).map { it.substringBefore(';').trim().lowercase() }
+    val concrete = offered.firstOrNull { '/' in it && '*' !in it && it != INTAKE_UNKNOWN_MIME }
+    if (concrete != null) return concrete
+    val ext = name?.substringAfterLast('.', "")?.lowercase()
+    return EXTENSION_FOR_MIME.entries.firstOrNull { it.value == ext }?.key ?: INTAKE_UNKNOWN_MIME
+}
 
 /**
  * The name an item is sent under. The journal decides an item's kind from its extension, so a

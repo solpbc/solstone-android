@@ -427,7 +427,7 @@ class PhoneShellActivity : ComponentActivity() {
     private val importActions by lazy {
         PhoneImportActions(
             onPickPhotos = {
-                pickPhotos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                pickPhotos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             },
             onPickFiles = { pickFiles.launch(arrayOf("*/*")) },
             onMoreImports = { openJournalAt(JOURNAL_IMPORT_PATH) },
@@ -527,8 +527,10 @@ class PhoneShellActivity : ComponentActivity() {
     /** Picking is the owner's own act, so picked items go straight to intake. */
     private fun takePicked(uris: List<android.net.Uri>) {
         if (uris.isEmpty()) return
-        val items = uris.map { contentResolver.intakeItemFor(it) }
-        ImportIntake.get(this).submit(items) { refreshImports() }
+        shellScope.launch {
+            val items = withContext(Dispatchers.IO) { uris.distinct().map { contentResolver.intakeItemFor(it) } }
+            ImportIntake.get(applicationContext).submit(items) { refreshImports() }
+        }
         refreshImports()
     }
 

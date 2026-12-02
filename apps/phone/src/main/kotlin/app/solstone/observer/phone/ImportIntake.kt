@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** One item handed to intake. Its stream is opened by the caller at once, while its read grant holds. */
+/** One item handed to intake. Provider streams are opened on the copy worker while the activity's grant holds. */
 internal sealed interface IntakeItem {
     val label: String
 
@@ -44,17 +44,18 @@ internal sealed interface IntakeItem {
         val scheme: String?,
         val reportedSize: Long?,
         /** Null when the stream could not be opened. */
-        val input: InputStream?,
+        val input: InputStream? = null,
         /** Optional owner-written text shared alongside an image. */
         val caption: String? = null,
         /** The journal page's card and choices, when the page handed this pick over. */
         val handoff: IntakeHandoff? = null,
+        val open: (() -> InputStream?)? = null,
     ) : IntakeItem {
         override val label: String get() = displayName ?: "item"
     }
 
-    data class Text(val text: String) : IntakeItem {
-        override val label: String get() = intakeTextName(text)
+    data class Text(val text: String, val title: String? = null) : IntakeItem {
+        override val label: String get() = title ?: intakeTextName(text)
     }
 }
 
@@ -119,16 +120,16 @@ internal class ImportIntake(
     }
 
     /** Copy [items] on the intake thread; [onDone] receives the outcome there. */
-    fun submit(items: List<IntakeItem>, onDone: (IntakeOutcome) -> Unit = {}) {
+    fun submit(items: List<IntakeItem>, onProgress: (Int, Int) -> Unit = { _, _ -> }, onDone: (IntakeOutcome) -> Unit = {}) {
         if (items.isEmpty()) return
         executor.execute {
-            val outcome = run(items)
+            val outcome = run(items, onProgress)
             _state.value = IntakeState.Finished(outcome)
             runCatching { onDone(outcome) }
         }
     }
 
-    private fun run(items: List<IntakeItem>): IntakeOutcome {
+    private fun run(items: List<IntakeItem>, onProgress: (Int, Int) -> Unit): IntakeOutcome {
         root.mkdirs()
         runCatching { running.createNewFile() }
         val saved = mutableListOf<IntakeSaved>()
@@ -136,6 +137,7 @@ internal class ImportIntake(
         try {
             items.forEachIndexed { index, item ->
                 _state.value = IntakeState.Copying(index, items.size)
+                onProgress(index, items.size)
                 val taken = try {
                     take(item)
                 } catch (_: IOException) {
@@ -145,7 +147,17 @@ internal class ImportIntake(
                 }
                 when (taken) {
                     is Taken.Yes -> saved += IntakeSaved(taken.id, item.label)
-                    is Taken.No -> refused += IntakeRefused(item.label, taken.reason)
+                    is Taken.No -> {
+                        refused += IntakeRefused(item.label, taken.reason)
+                        val caption = (item as? IntakeItem.Stream)?.caption
+                        if (caption != null) {
+                            val fallback = IntakeItem.Text(caption)
+                            when (val result = take(fallback)) {
+                                is Taken.Yes -> saved += IntakeSaved(result.id, fallback.label)
+                                is Taken.No -> refused += IntakeRefused(fallback.label, result.reason)
+                            }
+                        }
+                    }
                 }
             }
         } finally {
@@ -165,19 +177,19 @@ internal class ImportIntake(
     private fun take(item: IntakeItem): Taken {
         var id: String? = null
         val refusal = when (item) {
-            is IntakeItem.Text -> takeText(item.text) { id = it }
+            is IntakeItem.Text -> takeText(item) { id = it }
             is IntakeItem.Stream -> takeStream(item) { id = it }
         }
         return if (refusal == null) Taken.Yes(checkNotNull(id)) else Taken.No(refusal)
     }
 
-    private fun takeText(text: String, began: (String) -> Unit): IntakeRefusal? {
-        val bytes = text.toByteArray(Charsets.UTF_8)
+    private fun takeText(item: IntakeItem.Text, began: (String) -> Unit): IntakeRefusal? {
+        val bytes = item.text.toByteArray(Charsets.UTF_8)
         intakeMayStart(bytes.size.toLong(), usableSpace(), maxBytes, minFree)?.let { return it }
         val id = store.begin("text")?.also(began) ?: return IntakeRefusal.NO_SPACE
         return try {
             Files.write(staged(id).toPath(), bytes)
-            if (store.publish(id, intakeName(intakeTextName(text), "text/plain"), "text/plain", bytes.size.toLong())) null else abandon(id, IntakeRefusal.NO_SPACE)
+            if (store.publish(id, intakeName(item.label, "text/plain"), "text/plain", bytes.size.toLong())) null else abandon(id, IntakeRefusal.NO_SPACE)
         } catch (e: IOException) {
             abandon(id, IntakeRefusal.NO_SPACE)
         }
@@ -186,12 +198,17 @@ internal class ImportIntake(
     private fun takeStream(item: IntakeItem.Stream, began: (String) -> Unit): IntakeRefusal? {
         val decision = intakeDecision(item.scheme, item.mime, canConvertHeic)
         if (decision is IntakeDecision.Refuse) return decision.reason
-        val input = item.input ?: return IntakeRefusal.UNREADABLE
+
         intakeMayStart(item.reportedSize, usableSpace(), maxBytes, minFree)?.let { return it }
+        val source = item.input ?: item.open?.invoke() ?: return IntakeRefusal.UNREADABLE
+        return source.use { input -> stageStream(item, input, decision, began) }
+    }
+
+    private fun stageStream(item: IntakeItem.Stream, input: InputStream, decision: IntakeDecision, began: (String) -> Unit): IntakeRefusal? {
         val id = store.begin("file")?.also(began) ?: return IntakeRefusal.NO_SPACE
         val payload = staged(id)
-        item.handoff?.let { writeHandoff(id, it) }
         return try {
+            item.handoff?.let { writeHandoff(id, it) }
             when (decision) {
                 is IntakeDecision.Accept -> {
                     copy(input, payload)?.let { return abandon(id, it) }
@@ -214,7 +231,7 @@ internal class ImportIntake(
                 }
                 is IntakeDecision.Refuse -> abandon(id, decision.reason)
             }
-        } catch (e: IOException) {
+        } catch (e: Exception) {
             abandon(id, IntakeRefusal.UNREADABLE)
         }
     }
