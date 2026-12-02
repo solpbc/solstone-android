@@ -152,8 +152,17 @@ internal class JournalImportHost<P>(
                     return@openPicker
                 }
                 val handoff = IntakeHandoff(area, context)
-                val items = picked.map { itemFor(it).copy(handoff = handoff) }
-                submit(items) { result ->
+                background {
+                    val items = try { picked.distinct().map { itemFor(it).copy(handoff = handoff) } }
+                    catch (_: RuntimeException) {
+                        finish("refused", emptyMap())
+                        return@background
+                    }
+                    if (pickedFor != document) {
+                        finish("cancelled", emptyMap())
+                        return@background
+                    }
+                    submit(items) { result ->
                     finish(
                         if (result.saved.isEmpty()) "refused" else "queued",
                         mapOf(
@@ -161,6 +170,7 @@ internal class JournalImportHost<P>(
                             "refused" to result.refused.map { mapOf("name" to it.label, "reason" to refusalText(it.reason.toLine())) },
                         ),
                     )
+                    }
                 }
             }
         } catch (_: RuntimeException) {

@@ -165,12 +165,18 @@ internal fun ContentResolver.intakeItemFor(uri: Uri, hint: String? = null): Inta
     val rendition = if (virtual) runCatching { getStreamTypes(uri, "*/*") }.getOrNull()?.let { offered ->
         offered.firstOrNull { it == "application/pdf" } ?: offered.firstOrNull { it.startsWith("text/") || it.startsWith("image/") }
     } else null
+    val capturedAt = if (uri.authority?.substringAfterLast('@') == "media" && baseType?.startsWith("image/") == true) runCatching {
+        query(uri, arrayOf(android.provider.MediaStore.Images.Media.DATE_TAKEN), null, null, null)?.use {
+            if (it.moveToFirst()) it.getLong(0).takeIf { value -> value > 0 }?.let(java.time.Instant::ofEpochMilli)?.toString() else null
+        }
+    }.getOrNull() else null
     val mime = app.solstone.core.observer.intakeMime(rendition ?: baseType, hint, name)
     return IntakeItem.Stream(
         displayName = if (rendition == null) name else name?.substringBeforeLast('.', name.orEmpty()),
         mime = mime,
         scheme = uri.scheme,
         reportedSize = if (virtual) null else size,
+        capturedAt = capturedAt,
         folder = if (baseType == android.provider.DocumentsContract.Document.MIME_TYPE_DIR ||
             (android.provider.DocumentsContract.isTreeUri(uri) && uri.pathSegments.size == 2)) {
             { scratch, reserve -> prepareExport(uri, scratch, reserve) }

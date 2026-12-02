@@ -52,6 +52,7 @@ data class ResumableUploadCreateRequest(
     val caption: String? = null,
     val area: String? = null,
     val context: String? = null,
+    val capturedAt: String? = null,
 )
 
 sealed interface ResumableCreateOutcome {
@@ -197,6 +198,7 @@ fun MobileImportClient.createUpload(request: ResumableUploadCreateRequest): Resu
     if (normalizedSha.isNotEmpty()) {
         payload["sha256"] = normalizedSha
     }
+    request.capturedAt?.let { payload["captured_at"] = it }
     request.area?.let { area ->
         payload["area"] = area
         if (area != "quick" && area != "recording") {

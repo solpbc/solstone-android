@@ -170,3 +170,25 @@ fun intakeMayStart(reportedSize: Long?, usableSpace: Long, maxBytes: Long = INTA
         usableSpace < minFree -> IntakeRefusal.NO_SPACE
         else -> null
     }
+
+/** Recognizable signatures for providers that report neither a useful type nor an extension. */
+fun intakeHeaderMime(bytes: ByteArray): String? {
+    fun tag(at: Int, value: String) = bytes.size >= at + value.length &&
+        value.indices.all { (bytes[at + it].toInt() and 255) == value[it].code }
+    return when {
+        tag(0, "\u0089PNG\r\n\u001a\n") -> "image/png"
+        tag(0, "\u00ff\u00d8\u00ff") -> "image/jpeg"
+        tag(0, "%PDF-") -> "application/pdf"
+        tag(0, "GIF87a") || tag(0, "GIF89a") -> "image/gif"
+        tag(0, "RIFF") && tag(8, "WAVE") -> "audio/wav"
+        tag(0, "RIFF") && tag(8, "WEBP") -> "image/webp"
+        tag(0, "fLaC") -> "audio/flac"
+        tag(0, "ID3") -> "audio/mpeg"
+        tag(0, "OggS") -> "audio/ogg"
+        tag(4, "ftyp") && listOf("heic", "heix", "hevc", "hevx", "mif1", "msf1").any { tag(8, it) } -> "image/heif"
+        tag(4, "ftyp") && tag(8, "M4A ") -> "audio/mp4"
+        tag(4, "ftyp") && listOf("isom", "mp41", "mp42", "avc1", "M4V ").any { tag(8, it) } -> "video/mp4"
+        tag(0, "PK\u0003\u0004") -> "application/zip"
+        else -> null
+    }
+}

@@ -50,6 +50,7 @@ internal sealed interface IntakeItem {
         /** The journal page's card and choices, when the page handed this pick over. */
         val handoff: IntakeHandoff? = null,
         val open: (() -> InputStream?)? = null,
+        val capturedAt: String? = null,
         val folder: ((File, (Long) -> Unit) -> List<IntakeItem>)? = null,
     ) : IntakeItem {
         override val label: String get() = displayName ?: "item"
@@ -206,7 +207,7 @@ internal class ImportIntake(
     private fun takeText(item: IntakeItem.Text, began: (String) -> Unit): IntakeRefusal? {
         val bytes = item.text.toByteArray(Charsets.UTF_8)
         intakeMayStart(bytes.size.toLong(), usableSpace(), maxBytes, minFree)?.let { return it }
-        val id = store.begin("text")?.also(began) ?: return IntakeRefusal.NO_SPACE
+        val id = store.begin(if (item.title.isNullOrBlank()) "text" else "file")?.also(began) ?: return IntakeRefusal.NO_SPACE
         return try {
             Files.write(staged(id).toPath(), bytes)
             if (store.publish(id, intakeName(item.label, "text/plain"), "text/plain", bytes.size.toLong())) null else abandon(id, IntakeRefusal.NO_SPACE)
@@ -221,7 +222,20 @@ internal class ImportIntake(
 
         intakeMayStart(item.reportedSize, usableSpace(), maxBytes, minFree)?.let { return it }
         val source = item.input ?: item.open?.invoke() ?: return IntakeRefusal.UNREADABLE
-        return source.use { input -> stageStream(item, input, decision, began) }
+        return source.buffered().use { input ->
+            input.mark(64)
+            val header = ByteArray(64)
+            var length = 0
+            while (length < header.size) {
+                val n = input.read(header, length, header.size - length)
+                if (n <= 0) break
+                length += n
+            }
+            input.reset()
+            val detected = app.solstone.core.observer.intakeHeaderMime(header.copyOf(length))
+            val mime = if (item.mime == null || item.mime == "application/octet-stream" || item.mime.endsWith("/*")) detected ?: item.mime else item.mime
+            stageStream(item.copy(mime = mime), input, intakeDecision(item.scheme, mime, canConvertHeic), began)
+        }
     }
 
     private fun stageStream(item: IntakeItem.Stream, input: InputStream, decision: IntakeDecision, began: (String) -> Unit): IntakeRefusal? {
@@ -229,9 +243,16 @@ internal class ImportIntake(
         val payload = staged(id)
         return try {
             item.handoff?.let { writeHandoff(id, it) }
+            item.capturedAt?.let { File(payload.parentFile, "captured_at.txt").writeText(it) }
             when (decision) {
                 is IntakeDecision.Accept -> {
                     copy(input, payload)?.let { return abandon(id, it) }
+                    if (decision.mime == "application/zip" || item.displayName?.endsWith(".zip", true) == true) {
+                        normalizeAppleJournal(payload) { bytes ->
+                            if (usableSpace() - bytes < minFree) throw IntakeFailure(IntakeRefusal.NO_SPACE)
+                        }
+                        if (payload.length() > maxBytes) return abandon(id, IntakeRefusal.TOO_LARGE)
+                    }
                     writeCaption(id, item.caption)
                     finish(id, intakeName(item.displayName, decision.mime), decision.mime, payload)
                 }
@@ -245,6 +266,8 @@ internal class ImportIntake(
                     } catch (_: Exception) {
                         return abandon(id, IntakeRefusal.CANNOT_CONVERT)
                     }
+                    if (payload.length() > maxBytes) return abandon(id, IntakeRefusal.TOO_LARGE)
+                    if (usableSpace() < minFree) return abandon(id, IntakeRefusal.NO_SPACE)
                     raw.delete()
                     writeCaption(id, item.caption)
                     finish(id, intakeName(item.displayName, item.mime.orEmpty(), convertedToJpeg = true), "image/jpeg", payload)
@@ -252,7 +275,7 @@ internal class ImportIntake(
                 is IntakeDecision.Refuse -> abandon(id, decision.reason)
             }
         } catch (e: Exception) {
-            abandon(id, IntakeRefusal.UNREADABLE)
+            abandon(id, (e as? IntakeFailure)?.reason ?: IntakeRefusal.UNREADABLE)
         }
     }
 
@@ -336,18 +359,62 @@ internal class ImportIntake(
 }
 
 /** Decode a HEIC/HEIF photo and write it as JPEG carrying its EXIF metadata (Android 9+). */
-private fun heicToJpeg(source: File, target: File) {
+internal fun heicToJpeg(source: File, target: File) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) throw IOException("HEIC conversion needs Android 9")
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(source))
-    val encoded = try {
-        val buffer = java.io.ByteArrayOutputStream()
-        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, buffer)) throw IOException("JPEG encode failed")
-        buffer.toByteArray()
-    } finally {
-        bitmap.recycle()
+    val bitmap = try {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(source)) { decoder, info, _ ->
+            val w = info.size.width
+            val h = info.size.height
+            val pixels = w.toLong() * h
+            if (pixels <= 0 || pixels > 200_000_000L) throw IOException("image dimensions")
+            val budget = (Runtime.getRuntime().maxMemory() / 24).coerceAtMost(32_000_000L)
+            val scale = minOf(1.0, 8192.0 / maxOf(w, h), kotlin.math.sqrt(budget.toDouble() / pixels))
+            decoder.setTargetSize(maxOf(1, (w * scale).toInt()), maxOf(1, (h * scale).toInt()))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    } catch (e: OutOfMemoryError) { throw IOException("image memory", e) }
+    val encoded = File.createTempFile("upright-", ".jpg", target.parentFile)
+    try {
+        try {
+            encoded.outputStream().buffered().use { out ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)) throw IOException("JPEG encode failed")
+            }
+        } finally { bitmap.recycle() }
+        val tiff = readHeifExif(source)?.let(HeicExif::rebuildUprightExifTiff)
+        val header = tiff?.let { HeicExif.injectExifApp1(byteArrayOf(0xff.toByte(), 0xd8.toByte()), it) }
+        encoded.inputStream().buffered().use { input ->
+            target.outputStream().buffered().use { output ->
+                if (header != null) {
+                    if (input.read() != 255 || input.read() != 216) throw IOException("invalid JPEG")
+                    output.write(header)
+                }
+                input.copyTo(output)
+            }
+        }
+    } finally { encoded.delete() }
+}
+
+private fun readHeifExif(source: File): ByteArray? {
+    if (Build.VERSION.SDK_INT >= 29) {
+        val bytes = runCatching {
+            val metadata = android.media.MediaMetadataRetriever()
+            try {
+                metadata.setDataSource(source.path)
+                val offset = metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_EXIF_OFFSET)?.toLongOrNull()
+                val size = metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_EXIF_LENGTH)?.toIntOrNull()
+                if (offset == null || size == null || size !in 8..1024 * 1024 || offset !in 0..source.length() - size) null
+                else java.io.RandomAccessFile(source, "r").use { file ->
+                    file.seek(offset)
+                    val data = ByteArray(size).also(file::readFully)
+                    val start = (0..minOf(32, size - 4)).firstOrNull {
+                        (data[it] == 73.toByte() && data[it + 1] == 73.toByte() && data[it + 2] == 42.toByte()) ||
+                            (data[it] == 77.toByte() && data[it + 1] == 77.toByte() && data[it + 3] == 42.toByte())
+                    }
+                    start?.let { data.copyOfRange(it, size) }
+                }
+            } finally { metadata.release() }
+        }.getOrNull()
+        if (bytes != null) return bytes
     }
-    val withExif = runCatching {
-        HeicExif.carryToUprightJpeg(source.readBytes(), encoded)
-    }.getOrDefault(encoded)
-    target.writeBytes(withExif)
+    return if (source.length() <= 8L * 1024 * 1024) HeicExif.extractHeifExifTiff(source.readBytes()) else null
 }

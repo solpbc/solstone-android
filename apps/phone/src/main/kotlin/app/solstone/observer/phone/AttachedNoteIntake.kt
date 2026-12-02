@@ -10,7 +10,6 @@ import java.io.File
 import java.io.IOException
 import java.net.URLDecoder
 import java.nio.ByteBuffer
-import java.nio.file.Files
 import java.text.Normalizer
 import java.util.Locale
 import org.commonmark.node.*
@@ -115,7 +114,9 @@ internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean
             refs.map { Normalizer.normalize(it, Normalizer.Form.NFC).lowercase(Locale.ROOT) }.toSet().size != refs.size) incomplete()
         if (refs.isEmpty()) return items.map { if (it === bodyItem) fallback else it }
         if (!validNoteLeaf(title)) incomplete()
-        val files = linkedMapOf(title to bodyFile)
+        val assetsByPath = mutableMapOf<String, File>()
+        val renames = mutableMapOf<String, String>()
+        val used = refs.map { it.lowercase(Locale.ROOT) }.toMutableSet()
         var total = bodyFile.length()
         val byteOrder = Comparator<String> { a, b ->
             val x = a.toByteArray()
@@ -131,9 +132,34 @@ internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean
             val staged = File.createTempFile("asset-", ".tmp", scratch)
             asset.copyBounded(staged, NOTE_LIMIT - total, reserve)
             if (staged.length() == 0L) incomplete()
-            total += staged.length()
-            files["Attachments/" + asset.label] = staged
+            val converted = imageForNote(staged, asset.label, scratch, reserve)
+            val name = if (converted == null) asset.label else jpegName(asset.label, used)
+            if (name != asset.label) renames[asset.label] = name
+            val stored = converted ?: staged
+            if (converted != null) staged.delete()
+            total += stored.length()
+            assetsByPath["Attachments/" + name] = stored
         }
+        if (renames.isNotEmpty()) {
+            val doc = Parser.builder().build().parse(markdown)
+            fun destination(url: String): String {
+                val old = URLDecoder.decode(url.replace("+", "%2B"), "UTF-8")
+                val new = if (old.startsWith("Attachments/")) renames[old.removePrefix("Attachments/")] else null
+                return if (new == null) url else "Attachments/" + java.net.URLEncoder.encode(new, "UTF-8").replace("+", "%20")
+            }
+            doc.accept(object : AbstractVisitor() {
+                override fun visit(image: Image) { image.destination = destination(image.destination); visitChildren(image) }
+                override fun visit(link: Link) { link.destination = destination(link.destination); visitChildren(link) }
+            })
+            val rewritten = org.commonmark.renderer.markdown.MarkdownRenderer.builder().build().render(doc)
+            val data = rewritten.toByteArray()
+            if (data.size > BODY_LIMIT || references(rewritten) != assetsByPath.keys.map { it.removePrefix("Attachments/") }.toSet()) incomplete()
+            total += data.size - bodyFile.length()
+            reserve(data.size.toLong())
+            bodyFile.writeBytes(data)
+        }
+        val files = linkedMapOf(title to bodyFile)
+        assetsByPath.keys.sortedWith(byteOrder).forEach { files[it] = assetsByPath.getValue(it) }
         val manifest = toJson(mapOf("body" to title, "files" to files.map { (path, file) ->
             mapOf("path" to path, "size" to file.length())
         })).toByteArray()

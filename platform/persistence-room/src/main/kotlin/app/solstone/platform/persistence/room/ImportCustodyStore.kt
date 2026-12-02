@@ -204,6 +204,7 @@ data class ImportItemDescriptor(
     val area: String? = null,
     /** The page's choices for it, as the JSON object text it sent. */
     val context: String? = null,
+    val capturedAt: String? = null,
     val payloadSha256: String? = null,
     val uploadId: String? = null,
     val uploadInstanceId: String? = null,
@@ -340,7 +341,7 @@ class ImportCustodyStore(
             var moved = false
             try {
                 fsync(payloadPath)
-                for (sidecar in listOf("caption.txt", IMPORT_AREA_FILE, IMPORT_CONTEXT_FILE)) {
+                for (sidecar in listOf("caption.txt", "captured_at.txt", IMPORT_AREA_FILE, IMPORT_CONTEXT_FILE)) {
                     val sidecarPath = stagingDir.resolve(sidecar)
                     if (Files.isRegularFile(sidecarPath, NOFOLLOW_LINKS)) {
                         fsync(sidecarPath)
@@ -1527,6 +1528,7 @@ class ImportCustodyStore(
             size = row.byteSize,
             caption = caption,
             area = readSidecar(itemDir, IMPORT_AREA_FILE, 96),
+            capturedAt = readSidecar(itemDir, "captured_at.txt", 64),
             context = readSidecar(itemDir, IMPORT_CONTEXT_FILE, 16 * 1024),
             payloadSha256 = row.payloadSha256,
             uploadId = row.uploadId,

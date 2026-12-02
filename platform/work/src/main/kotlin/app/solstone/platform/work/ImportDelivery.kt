@@ -511,6 +511,7 @@ private fun deliverResumable(
         caption = descriptor.caption,
         area = descriptor.area,
         context = descriptor.context,
+        capturedAt = descriptor.capturedAt,
     )
 
     // 2. Resync an existing session on this journal instance via GET /uploads/{id}, or create one.
@@ -987,6 +988,7 @@ private fun save(wire: MobileImportClient, descriptor: ImportItemDescriptor): Mo
             caption = descriptor.caption,
             area = descriptor.area,
             context = descriptor.context,
+            capturedAt = descriptor.capturedAt,
         )
     }
     return wire.save(item)

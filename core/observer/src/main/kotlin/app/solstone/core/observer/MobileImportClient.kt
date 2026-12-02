@@ -29,6 +29,7 @@ class MobileImportFile(
     val area: String? = null,
     /** The page's choices for it, as the JSON object text the page sent. */
     val context: String? = null,
+    val capturedAt: String? = null,
 ) : MobileImportItem
 
 data class MobileImportText(
@@ -216,6 +217,7 @@ class MobileImportClient(
                         // A card names its source; a quick pick or a recording leaves it to detection.
                         if (area != "quick" && area != "recording") appendField(boundary, "source_hint", area)
                     }
+                    item.capturedAt?.let { appendField(boundary, "captured_at", it) }
                     item.context?.let { appendField(boundary, "context", it) }
                     val trimmedCaption = item.caption?.trim()?.takeIf { it.isNotEmpty() }
                     if (trimmedCaption != null) {
