@@ -124,6 +124,17 @@ class ImportIntakeTest {
     }
 
     @Test
+    fun flatExportFoldersUseOnlyFilesThatTheBodyActuallyReferences() {
+        val body = stream("day.md", "text/markdown", "![leaf](leaf.png)".toByteArray())
+        val leaf = stream("leaf.png", "image/png", byteArrayOf(1, 2))
+        val items = prepareNote(listOf(body, leaf), root, true, {}, flatFolder = true)
+        assertEquals("day.solnote", items.single().label)
+        val plain = stream("day.md", "text/markdown", "day with no referenced files".toByteArray())
+        val folder = prepareNote(listOf(plain, leaf), root, true, {}, flatFolder = true)
+        assertEquals(IntakeRefusal.FOLDER, (folder.single() as IntakeItem.Refused).reason)
+    }
+
+    @Test
     fun incompleteNoteKeepsItsUnrelatedSiblingAndNeverPublishesHalfANote() {
         val body = "![one](Attachments/present.png) ![two](Attachments/absent.png)"
         val outcome = take(intake(), stream("diary.md", "text/markdown", body.toByteArray()),

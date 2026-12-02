@@ -46,7 +46,7 @@ internal fun possibleAttachment(text: String) = text.contains("Attachments/") ||
 
 private data class NoteBody(val markdown: String, val refs: Set<String>)
 
-private fun references(body: String, allowRootFiles: Boolean = false): NoteBody {
+private fun references(body: String, allowRootFiles: Boolean = false, flatFolder: Boolean = false): NoteBody {
     val root = Parser.builder().build().parse(body)
     val result = mutableSetOf<String>()
     var rewritten = false
@@ -66,7 +66,7 @@ private fun references(body: String, allowRootFiles: Boolean = false): NoteBody 
             } else {
                 val path = URLDecoder.decode(dest.replace("+", "%2B"), "UTF-8")
                 val name = when {
-                    path.startsWith("Attachments/") -> path.removePrefix("Attachments/")
+                    path.startsWith("Attachments/") -> if (flatFolder) incomplete() else path.removePrefix("Attachments/")
                     allowRootFiles -> path.removePrefix("./")
                     else -> incomplete()
                 }
@@ -92,7 +92,7 @@ internal fun fileItem(file: File, name: String, mime: String) =
     IntakeItem.Stream(name, mime, "content", file.length(), open = { file.inputStream() })
 
 /** Build exactly one declared document from a folder, or combine only referenced siblings from a share. */
-internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean, reserve: (Long) -> Unit): List<IntakeItem> {
+internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean, reserve: (Long) -> Unit, flatFolder: Boolean = false): List<IntakeItem> {
     val bodyItem = items.filter { item ->
         when (item) {
             is IntakeItem.Stream -> item.label.endsWith(".md", true)
@@ -122,7 +122,7 @@ internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean
         if (bodyItem is IntakeItem.Stream) fallback = fileItem(bodyFile, title, "text/markdown").copy(handoff = bodyItem.handoff)
         val original = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bodyFile.readBytes())).toString()
         if (!folder && !possibleAttachment(original) && !original.contains("]:")) return items.map { if (it === bodyItem) fallback else it }
-        val parsed = references(original, allowRootFiles = !folder)
+        val parsed = references(original, allowRootFiles = !folder || flatFolder, flatFolder = flatFolder)
         val refs = parsed.refs
         val markdown = parsed.markdown
         if (markdown != original) {
@@ -131,6 +131,7 @@ internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean
             reserve(bytes.size.toLong())
             bodyFile.writeBytes(bytes)
         }
+        if (flatFolder && refs.isEmpty() && items.size > 1) throw IntakeFailure(IntakeRefusal.FOLDER)
         val assets = items.filterIsInstance<IntakeItem.Stream>().filter { it !== bodyItem && it.label in refs }
         claimed.addAll(assets)
         if (folder && claimed.size != items.size || refs.size != assets.size ||

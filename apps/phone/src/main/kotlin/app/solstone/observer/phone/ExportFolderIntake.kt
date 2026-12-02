@@ -44,7 +44,7 @@ internal fun ContentResolver.prepareExport(root: Uri, scratch: File, reserve: (L
         if (entry.directory) incomplete()
         return IntakeItem.Stream(entry.name, entry.type, "content", null, open = { openInputStream(entry.uri) })
     }
-    var entries = children(root, 16)
+    var entries = children(root, 256)
     entries.singleOrNull()?.takeIf { it.name == "AppleJournalEntries" && it.directory }?.let { entries = children(it.uri, 16) }
     val htmlDir = entries.singleOrNull { it.name == "Entries" && it.directory }
     if (htmlDir != null) {
@@ -86,9 +86,10 @@ internal fun ContentResolver.prepareExport(root: Uri, scratch: File, reserve: (L
     }
     val md = entries.singleOrNull { !it.directory && it.name.endsWith(".md", true) } ?: throw IntakeFailure(IntakeRefusal.FOLDER)
     val assets = entries.singleOrNull { it.directory && it.name == "Attachments" }
-    if (entries.size != (if (assets == null) 1 else 2)) throw IntakeFailure(IntakeRefusal.FOLDER)
-    val files = listOf(stream(md)) + assets?.let { children(it.uri, 255).map(::stream) }.orEmpty()
-    return prepareNote(files, scratch, true, reserve)
+    if (assets != null && entries.size != 2 || entries.any { it.directory && it != assets }) throw IntakeFailure(IntakeRefusal.FOLDER)
+    val siblings = if (assets != null) children(assets.uri, 255) else entries.filter { it != md }
+    val files = listOf(stream(md)) + siblings.map(::stream)
+    return prepareNote(files, scratch, true, reserve, flatFolder = assets == null)
 }
 
 private fun java.io.Reader.readTextPrefix(limit: Int): String {
