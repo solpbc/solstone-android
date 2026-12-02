@@ -6,9 +6,6 @@ package app.solstone.observer.phone
 import app.solstone.core.observer.IntakeRefusal
 import app.solstone.core.observer.intakeHeaderMime
 import java.io.File
-import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -23,31 +20,13 @@ internal fun imageForNote(raw: File, name: String, scratch: File, reserve: (Long
     val count = raw.inputStream().use { it.read(header) }
     if (count < 8) return null
     val heif = intakeHeaderMime(header.copyOf(count)) == "image/heif"
-    if (!heif && !singlePageTiff(raw, header)) return null
+    if (!heif && name.substringAfterLast('.').lowercase(Locale.ROOT) !in setOf("tif", "tiff")) return null
     reserve(minOf(NOTE_LIMIT, raw.length() + 4L * 1024 * 1024))
     val output = File.createTempFile("picture-", ".jpg", scratch)
     return try {
-        heicToJpeg(raw, output)
+        if (heif) heicToJpeg(raw, output) else if (!tiffToJpeg(raw, output)) { output.delete(); return null }
         if (output.length() !in 1..25L * 1024 * 1024) { output.delete(); null } else output
     } catch (_: Exception) { output.delete(); null }
-}
-
-private fun singlePageTiff(raw: File, header: ByteArray): Boolean {
-    val order = when (String(header, 0, 2, Charsets.US_ASCII)) {
-        "II" -> ByteOrder.LITTLE_ENDIAN
-        "MM" -> ByteOrder.BIG_ENDIAN
-        else -> return false
-    }
-    val view = ByteBuffer.wrap(header).order(order)
-    if (view.getShort(2).toInt() != 42) return false
-    val offset = view.getInt(4).toLong() and 0xffffffffL
-    if (offset !in 8..raw.length() - 6) return false
-    return RandomAccessFile(raw, "r").use { file ->
-        file.seek(offset)
-        val n = ByteBuffer.wrap(ByteArray(2).also(file::readFully)).order(order).short.toInt() and 65535
-        val next = offset + 2 + 12L * n
-        if (next > raw.length() - 4) false else { file.seek(next); file.readInt() == 0 }
-    }
 }
 
 internal fun jpegName(name: String, used: MutableSet<String>): String {

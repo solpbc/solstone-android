@@ -82,6 +82,15 @@ private val EXTENSION_FOR_MIME = mapOf(
     "application/vnd.oasis.opendocument.text" to "odt",
     "application/vnd.oasis.opendocument.spreadsheet" to "ods",
     "application/vnd.oasis.opendocument.presentation" to "odp",
+    "application/vnd.ms-word.document.macroenabled.12" to "docm",
+    "application/vnd.ms-excel.sheet.macroenabled.12" to "xlsm",
+    "application/vnd.ms-excel.sheet.binary.macroenabled.12" to "xlsb",
+    "application/vnd.ms-powerpoint.presentation.macroenabled.12" to "pptm",
+    "application/vnd.openxmlformats-officedocument.presentationml.slideshow" to "ppsx",
+    "application/vnd.ms-powerpoint.slideshow.macroenabled.12" to "ppsm",
+    "text/tab-separated-values" to "tsv",
+    "text/x-markdown" to "md",
+    "text/rtf" to "rtf",
     "application/msword" to "doc",
     "application/vnd.ms-excel" to "xls",
     "application/vnd.ms-powerpoint" to "ppt",
@@ -179,6 +188,7 @@ fun intakeHeaderMime(bytes: ByteArray): String? {
         tag(0, "\u0089PNG\r\n\u001a\n") -> "image/png"
         tag(0, "\u00ff\u00d8\u00ff") -> "image/jpeg"
         tag(0, "%PDF-") -> "application/pdf"
+        tag(0, "II*\u0000") || tag(0, "MM\u0000*") -> "image/tiff"
         tag(0, "GIF87a") || tag(0, "GIF89a") -> "image/gif"
         tag(0, "RIFF") && tag(8, "WAVE") -> "audio/wav"
         tag(0, "RIFF") && tag(8, "WEBP") -> "image/webp"

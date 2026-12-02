@@ -254,6 +254,18 @@ internal class ImportIntake(
             when (decision) {
                 is IntakeDecision.Accept -> {
                     copy(input, payload)?.let { return abandon(id, it) }
+                    if (decision.mime == "image/tiff" || item.displayName?.substringAfterLast('.')?.lowercase() in setOf("tif", "tiff")) {
+                        val converted = File(payload.parentFile, "rendition.jpg")
+                        val ok = try { tiffToJpeg(payload, converted) } catch (_: Exception) { false }
+                        if (ok) {
+                            if (converted.length() > maxBytes) return abandon(id, IntakeRefusal.TOO_LARGE)
+                            if (usableSpace() < minFree) return abandon(id, IntakeRefusal.NO_SPACE)
+                            Files.move(converted.toPath(), payload.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                            writeCaption(id, item.caption)
+                            return finish(id, intakeName(item.displayName, "image/tiff", true), "image/jpeg", payload)
+                        }
+                        converted.delete()
+                    }
                     if (decision.mime == "application/zip" || item.displayName?.endsWith(".zip", true) == true) {
                         normalizeAppleJournal(payload) { bytes ->
                             if (usableSpace() - bytes < minFree) throw IntakeFailure(IntakeRefusal.NO_SPACE)
@@ -380,14 +392,17 @@ internal fun heicToJpeg(source: File, target: File) {
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
     } catch (e: OutOfMemoryError) { throw IOException("image memory", e) }
+    try {
+        encodeUprightJpeg(bitmap, readHeifExif(source)?.let(HeicExif::rebuildUprightExifTiff), target)
+    } finally { bitmap.recycle() }
+}
+
+internal fun encodeUprightJpeg(bitmap: Bitmap, tiff: ByteArray?, target: File) {
     val encoded = File.createTempFile("upright-", ".jpg", target.parentFile)
     try {
-        try {
-            encoded.outputStream().buffered().use { out ->
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)) throw IOException("JPEG encode failed")
-            }
-        } finally { bitmap.recycle() }
-        val tiff = readHeifExif(source)?.let(HeicExif::rebuildUprightExifTiff)
+        encoded.outputStream().buffered().use { out ->
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)) throw IOException("JPEG encode failed")
+        }
         val header = tiff?.let { HeicExif.injectExifApp1(byteArrayOf(0xff.toByte(), 0xd8.toByte()), it) }
         encoded.inputStream().buffered().use { input ->
             target.outputStream().buffered().use { output ->
