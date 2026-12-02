@@ -60,9 +60,13 @@ class ImportCustodyStoreInstrumentedTest {
     fun failedDeliveredTransitionRollsBackReceiptAndPayloadSurvivesRestart() {
         val dbName = "import-test-${UUID.randomUUID()}.db"
         val root = Files.createTempDirectory(targetContext.cacheDir.toPath(), "receipt-")
+        fun <T> withDatabase(block: (SolstonePersistenceDatabase) -> T): T {
+            val db = openSolstonePersistenceDatabase(targetContext, dbName)
+            return try { block(db) } finally { db.close() }
+        }
         try {
             val id = runDb {
-                openSolstonePersistenceDatabase(targetContext, dbName).use { db ->
+                withDatabase { db ->
                     val store = ImportCustodyStore(root, db.importDao())
                     val id = store.begin("file")!!
                     val size = writePayload(root, id, "original".toByteArray())
@@ -80,13 +84,13 @@ class ImportCustodyStoreInstrumentedTest {
                 }
             }
             runDb {
-                openSolstonePersistenceDatabase(targetContext, dbName).use { db ->
+                withDatabase { db ->
                     val store = ImportCustodyStore(root, db.importDao())
                     store.recover()
                     assertEquals(ImportChange.DONE, store.recordDelivered(id, "journal-a", "20261202_010203"))
                     store.finish()
                 }
-                openSolstonePersistenceDatabase(targetContext, dbName).use { db ->
+                withDatabase { db ->
                     val store = ImportCustodyStore(root, db.importDao())
                     assertEquals("20261202_010203", store.handoffStatus(id, "journal-a").importId)
                     assertNull(store.handoffStatus(id, "journal-b").importId)

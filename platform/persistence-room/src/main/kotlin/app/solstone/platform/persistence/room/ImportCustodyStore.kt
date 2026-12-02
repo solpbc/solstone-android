@@ -236,6 +236,7 @@ data class ImportHandoffStatus(
 )
 
 /** The page's card and choices for a picked item, kept beside its bytes. */
+const val IMPORT_SCRATCH_DIRECTORY = ".intake-scratch"
 const val IMPORT_AREA_FILE = "area.txt"
 const val IMPORT_CONTEXT_FILE = "context.json"
 
@@ -454,7 +455,7 @@ class ImportCustodyStore(
                         for (child in stream) {
                             try {
                                 val name = child.fileName.toString()
-                                if (Files.isDirectory(child, NOFOLLOW_LINKS) && name != ".staging" && child.parent == root) {
+                                if (Files.isDirectory(child, NOFOLLOW_LINKS) && name != ".staging" && name != IMPORT_SCRATCH_DIRECTORY && child.parent == root) {
                                     if (name !in rowIds) {
                                         remover.remove(child)
                                     }

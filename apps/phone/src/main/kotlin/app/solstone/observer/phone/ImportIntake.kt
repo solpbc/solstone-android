@@ -17,6 +17,7 @@ import app.solstone.core.observer.intakeMayCopy
 import app.solstone.core.observer.intakeMayStart
 import app.solstone.core.observer.intakeName
 import app.solstone.core.observer.intakeTextName
+import app.solstone.platform.persistence.room.IMPORT_SCRATCH_DIRECTORY
 import app.solstone.platform.persistence.room.IMPORT_AREA_FILE
 import app.solstone.platform.persistence.room.IMPORT_CONTEXT_FILE
 import app.solstone.platform.persistence.room.ImportCustodyStore
@@ -115,7 +116,7 @@ internal class ImportIntake(
             root.mkdirs()
             runCatching { interruptedMarker.createNewFile() }
             File(root, ".staging").listFiles()?.forEach { store.abandon(it.name) }
-            File(root, ".intake-scratch").deleteRecursively()
+            File(root, IMPORT_SCRATCH_DIRECTORY).deleteRecursively()
             running.delete()
         }
     }
@@ -143,7 +144,7 @@ internal class ImportIntake(
         runCatching { running.createNewFile() }
         val saved = mutableListOf<IntakeSaved>()
         val refused = mutableListOf<IntakeRefused>()
-        val scratch = File(root, ".intake-scratch")
+        val scratch = File(root, IMPORT_SCRATCH_DIRECTORY)
         scratch.mkdirs()
         val reserve: (Long) -> Unit = { size ->
             if (usableSpace() - size < minFree) throw IntakeFailure(IntakeRefusal.NO_SPACE)
