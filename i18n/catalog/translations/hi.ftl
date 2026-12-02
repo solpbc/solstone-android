@@ -21,8 +21,8 @@ android.about.freshnessdays = { $count ->
     }
 
 android.about.freshnesshours = { $count ->
-        [one] { $count } घंटे पहले
-       *[other] { $count } घंटे पहले
+    [one] { $count } घंटा पहले
+   *[other] { $count } घंटे पहले
     }
 
 android.about.freshnessminutes = { $count ->
@@ -54,7 +54,7 @@ android.about.line.osversion.exact = { $space }· { $os } { $version }
 
 android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
 
-android.about.may.share.change.under.terms = आप GNU Affero General Public License, संस्करण 3 की शर्तों के तहत इसे साझा कर सकते हैं और बदल सकते हैं। पूरा लाइसेंस नीचे है।
+android.about.may.share.change.under.terms = आप GNU Affero General Public License, वर्शन 3 की शर्तों के तहत इसे साझा कर सकते हैं और बदल सकते हैं। पूरा लाइसेंस नीचे है।
 
 android.about.open.source = ओपन सोर्स
 
@@ -88,7 +88,7 @@ android.calendar.all.phone = इस फ़ोन पर मौजूद सभ�
 
 android.calendar.allow.calendar = कैलेंडर की अनुमति दें
 
-android.calendar.allow.calendar.access.preview.events = अपने इवेंट का पूर्वावलोकन देखने के लिए कैलेंडर की अनुमति दें। आपकी पुष्टि के बाद ही कुछ जोड़ा जाएगा।
+android.calendar.allow.calendar.access.preview.events = अपने इवेंट का प्रीव्यू देखने के लिए कैलेंडर की अनुमति दें। आपकी पुष्टि के बाद ही कुछ जोड़ा जाएगा।
 
 android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
     [one] { $total } में से { $done } लिए जा रहे हैं
@@ -101,7 +101,7 @@ android.calendar.check.now = अभी जाँचें
 
 android.calendar.counting.events = इवेंट गिने जा रहे हैं…
 
-android.calendar.dates.preview = इस पूर्वावलोकन की तारीखें
+android.calendar.dates.preview = इस प्रीव्यू की तारीखें
 
 android.calendar.events.check = इस जाँच के इवेंट
 
@@ -109,9 +109,9 @@ android.calendar.history.with.one.year.ahead = इतिहास और आन�
 
 android.calendar.journal.needs.update.before.these = इन नोट को जोड़ने से पहले आपके जर्नल को अपडेट करना ज़रूरी है।
 
-android.calendar.last.check.checkedat = आखिरी जाँच { $checkedat }
+android.calendar.last.check.checkedat = आख़िरी जाँच { $checkedat }
 
-android.calendar.last.check.couldn.t.finish = आखिरी जाँच पूरी नहीं हो सकी। कैलेंडर की अनुमति और खाली जगह जाँचें, फिर कोशिश करें।
+android.calendar.last.check.couldn.t.finish = आख़िरी जाँच पूरी नहीं हो सकी। कैलेंडर की अनुमति और खाली जगह जाँचें, फिर कोशिश करें।
 
 android.calendar.last.n30.days = पिछले 30 दिन
 
@@ -131,9 +131,9 @@ android.calendar.pause.calendar = कैलेंडर रोकें
 
 android.calendar.phone.has.no.calendars.solstone = इस फ़ोन पर ऐसा कोई कैलेंडर नहीं है जिसे solstone ऐप पढ़ सके।
 
-android.calendar.preview.couldn.t.finish.check = पूर्वावलोकन पूरा नहीं हो सका। कैलेंडर की अनुमति और खाली जगह जाँचें, फिर कोशिश करें।
+android.calendar.preview.couldn.t.finish.check = प्रीव्यू पूरा नहीं हो सका। कैलेंडर की अनुमति और खाली जगह जाँचें, फिर कोशिश करें।
 
-android.calendar.resume.calendar = कैलेंडर फिर चालू करें
+android.calendar.resume.calendar = कैलेंडर फिर शुरू करें
 
 android.calendar.six.months = छह महीने
 
@@ -233,7 +233,7 @@ android.folders.finish.setup = { $folder } का सेटअप पूरा �
 android.folders.intro = इसके चालू रहने पर solstone ऐप आपके चुने हुए फ़ोल्डरों से बदलाव लेता है और उन्हें 5 मिनट के खंडों में आपके जर्नल में जोड़ता है।
 
 android.folders.items.count = { $count ->
-    [one] 1 आइटम
+    [one] { $count } आइटम
    *[other] { $count } आइटम
     }
 
@@ -305,7 +305,7 @@ android.folders.preview.content.only = { $count ->
     }
 
 android.folders.preview.days = { $count ->
-    [one] 1 दिन
+    [one] { $count } दिन
    *[other] { $count } दिन
     }
 
@@ -329,12 +329,12 @@ android.folders.preview.offline = आपका जर्नल ऑफ़ला�
 android.folders.preview.scope = सबफ़ोल्डर शामिल हैं। अधूरे डाउनलोड पूरे होने तक प्रतीक्षा में रहते हैं। छिपी हुई फ़ाइलें छोड़ दी जाती हैं।
 
 android.folders.preview.segments = { $count ->
-    [one] ~1 खंड
+    [one] ~{ $count } खंड
    *[other] ~{ $count } खंड
     }
 
 android.folders.preview.thoughts = { $count ->
-    [one] ~1 विश्लेषण चरण
+    [one] ~{ $count } विश्लेषण चरण
    *[other] ~{ $count } विश्लेषण चरण
     }
 
@@ -398,11 +398,11 @@ android.gap.some.what.shared.didn.t = आपने जो साझा किय
 
 android.gap.some.what.shared.since.weekdayname = { $earliest } से आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.since.yesterday = बीते कल से आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
+android.gap.some.what.shared.since.yesterday = बीते कल से आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
 android.gap.some.what.shared.today.didn = आज आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
-android.gap.some.what.shared.weekdayname.day = { $day } को आपने जो साझा किया, उसमें से कुछ उस तक नहीं पहुँचा।
+android.gap.some.what.shared.weekdayname.day = { $day } को आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
 android.gap.some.what.shared.yesterday.didn = बीते कल आपने जो साझा किया, उसमें से कुछ आपके जर्नल तक नहीं पहुँचा।
 
@@ -520,7 +520,7 @@ android.import.removes.copy.device.journal.may = इससे इस डिव�
 
 android.import.removes.copy.device.so.won = इससे इस डिवाइस पर रखी कॉपी हट जाती है, इसलिए यह आपके जर्नल तक नहीं पहुँचेगी।
 
-android.import.review.detail.general = आपके जर्नल में सहेजा गया है। शुरू करने के लिए पूर्वावलोकन देखें और पुष्टि करें।
+android.import.review.detail.general = आपके जर्नल में सहेजा गया है। शुरू करने के लिए प्रीव्यू देखें और पुष्टि करें।
 
 android.import.review.detail.hour = आपके जर्नल में सहेजा गया। एक घंटे के भीतर समीक्षा करें, उसके बाद आपका जर्नल प्रतीक्षा में रखी कॉपी हटा देगा।
 
@@ -831,7 +831,7 @@ android.migration.device.couldn.t.open.its = यह डिवाइस आपक
 
 android.migration.device.couldn.t.read.its = यह डिवाइस अपना सहेजा हुआ कनेक्शन पढ़ नहीं सका। भेजने की प्रतीक्षा में जो कुछ है, उसे हटाया नहीं गया है।
 
-android.migration.device.last.reached = आखिरी बार आपके जर्नल तक { $relative } पहुँचा
+android.migration.device.last.reached = आख़िरी बार आपके जर्नल तक { $relative } पहुँचा
 
 android.migration.device.no.longer.available = डिवाइस अब उपलब्ध नहीं
 
@@ -843,7 +843,7 @@ android.migration.getting.device.ready = यह डिवाइस तैया�
 
 android.migration.journal.couldn.t.apply.choice = आपका जर्नल यह विकल्प लागू नहीं कर सका। आपका मौजूदा कनेक्शन अब भी काम करता है।
 
-android.migration.journal.doesn.t.support.move = आपका जर्नल अभी इस बदलाव का समर्थन नहीं करता। भेजने की प्रतीक्षा में जो कुछ है, वह इसी डिवाइस पर रहता है। अपना जर्नल अपडेट करें, फिर कोशिश करें।
+android.migration.journal.doesn.t.support.move = आपके जर्नल में अभी इस बदलाव की सुविधा उपलब्ध नहीं है। भेजने की प्रतीक्षा में जो कुछ है, वह इसी डिवाइस पर रहता है। अपना जर्नल अपडेट करें, फिर कोशिश करें।
 
 android.migration.journal.hasn.t.confirmed.result = आपके जर्नल ने अभी नतीजे की पुष्टि नहीं की है।
 
@@ -909,7 +909,7 @@ android.obsidian.changes = { $count ->
    *[other] { $count } बदलाव
     }
 
-android.obsidian.checkscontinuechangeswait = जाँच जारी रहती है। आपके दोबारा शुरू करने तक बदलाव इसी फ़ोन पर इंतज़ार में रहते हैं।
+android.obsidian.checkscontinuechangeswait = जाँच जारी रहती है। आपके फिर शुरू करने तक बदलाव इसी फ़ोन पर इंतज़ार में रहते हैं।
 
 android.obsidian.choicecouldntsaved = आपकी पसंद सहेजी नहीं जा सकी। फिर कोशिश करें।
 
@@ -944,7 +944,7 @@ android.obsidian.notes = { $count ->
 
 android.obsidian.pauseobsidian = Obsidian रोकें
 
-android.obsidian.resumeobsidian = Obsidian फिर चालू करें
+android.obsidian.resumeobsidian = Obsidian फिर शुरू करें
 
 android.obsidian.sinitialdonesinitialtotal = { $initialtotal } में से { $initialdone } नोट
 
@@ -995,7 +995,7 @@ android.pairing.couldn.t.reach.journal.at = { $outcome } पर आपके ज
 
 android.pairing.couldn.t.reach.journal.at.n2 = { $outcome } पर आपके जर्नल तक पहुँच नहीं सकी। देखें कि जर्नल चल रहा है और उसी wi-fi पर है, फिर कोशिश करें। कुछ नेटवर्क डिवाइस को सीधे कनेक्ट नहीं होने देते। कहीं से भी जोड़ी बनाने के लिए आप अपने जर्नल को निजी नेटवर्क पर भी ला सकते हैं।
 
-android.pairing.device.isn.t.network.get = यह डिवाइस किसी नेटवर्क पर नहीं है। किसी नेटवर्क से फिर कनेक्ट करें और दोबारा कोशिश करें। solstone ऐप ने जो लिया है, वह इस डिवाइस पर है और आपके जर्नल तक पहुँच मिलते ही उसमें चला जाएगा।
+android.pairing.device.isn.t.network.get = यह डिवाइस किसी नेटवर्क पर नहीं है। किसी नेटवर्क से फिर कनेक्ट करें और फिर कोशिश करें। solstone ऐप ने जो लिया है, वह इस डिवाइस पर है और आपके जर्नल तक पहुँच मिलते ही उसमें चला जाएगा।
 
 android.pairing.enter.valid.pairing.link.from = अपने जर्नल से मिला जोड़ी बनाने का मान्य लिंक डालें।
 
@@ -1249,7 +1249,7 @@ android.shelf.app.installed.but.needs.be = { $app } इंस्टॉल है
 
 android.shelf.app.permissions = ऐप की अनुमतियाँ
 
-android.shelf.app.that.delivers.notifications.uses = सूचनाएँ पहुँचाने वाले ऐप का सर्वर पता { $httpsword } से शुरू नहीं होता। आपके जर्नल की सूचनाएँ सिर्फ़ उन पतों पर जाती हैं जो { $httpsword } से शुरू होते हैं। सर्वर का पता बदलें, फिर यहाँ लौटें।
+android.shelf.app.that.delivers.notifications.uses = सूचनाएँ पहुँचाने वाले ऐप का सर्वर पता { $httpsword } से शुरू नहीं होता, और आपके जर्नल की सूचनाएँ सिर्फ़ ऐसे ही पतों पर जाती हैं। इसका सर्वर { $httpsword } से शुरू होने वाले पते पर बदलें, फिर यहाँ लौटें।
 
 android.shelf.check.connection = कनेक्शन जाँचें
 
@@ -1389,7 +1389,7 @@ android.source.audio.intake.may.resume.after = रीस्टार्ट क�
 
 android.source.audio.off.setting.may.not = हो सकता है ऑडियो बंद करने की सेटिंग सहेजी न गई हो
 
-android.source.checked = { $it } स्थिति संकेत मिला
+android.source.checked = आख़िरी संपर्क: { $it }
 
 android.source.connected = कनेक्शन है
 
@@ -1418,8 +1418,8 @@ android.source.garmin.connectold = भेजना जारी रखने क
 android.source.garmin.getconnect = Garmin Connect लें
 
 android.source.garmin.heldminutes = { $count ->
-    [one] पिछले स्थिति संकेत पर लगभग { $count } मिनट
-   *[other] पिछले स्थिति संकेत पर लगभग { $count } मिनट
+    [one] आख़िरी संपर्क पर लगभग { $count } मिनट
+   *[other] आख़िरी संपर्क पर लगभग { $count } मिनट
     }
 
 android.source.garmin.hop = ऑडियो आपकी घड़ी से इस फ़ोन पर Garmin Connect के ज़रिए आपके जर्नल तक जाता है।
@@ -1442,7 +1442,7 @@ android.source.give.tile.home = होम पर इसकी टाइल ज�
 
 android.source.grant.permissions = अनुमतियाँ दें
 
-android.source.heardwatch = आपकी घड़ी से स्थिति संकेत मिला
+android.source.heardwatch = आपकी घड़ी से जानकारी मिली
 
 android.source.heldphone = इसी फ़ोन पर सहेजा गया
 
@@ -1464,7 +1464,7 @@ android.source.journalconfirmed = जर्नल की पुष्टि ह�
 
 android.source.lastcheck = आख़िरी बार संपर्क
 
-android.source.lastcheck2 = पिछले स्थिति संकेत पर { $it }
+android.source.lastcheck2 = आख़िरी संपर्क पर { $it }
 
 android.source.licenses = लाइसेंस
 
@@ -1478,7 +1478,7 @@ android.source.not.paired = जोड़ी नहीं बनी
 
 android.source.not.paired.with.journal = आपके जर्नल से जोड़ी नहीं बनी
 
-android.source.notcheckedyet = अभी तक स्थिति संकेत नहीं मिला
+android.source.notcheckedyet = अभी तक संपर्क नहीं हुआ
 
 android.source.nothing.has.come.recently = हाल में कुछ नहीं आया
 
@@ -1514,7 +1514,7 @@ android.source.shared.also = इन पर भी
 
 android.source.shared.devices = { $count ->
     [one] किसी दूसरे डिवाइस से
-   *[other] { $count } दूसरे डिवाइस से
+   *[other] { $count } दूसरे डिवाइसों से
     }
 
 android.source.shared.pair = { $first } · { $second }
@@ -1575,7 +1575,7 @@ android.status.journal.version = जर्नल का वर्शन
 android.status.journalstoppedacceptingdevice = आपके जर्नल ने इस डिवाइस से लेना बंद कर दिया है
 
 android.status.model.pendingcount.syncing = { $count ->
-    [one] { $count } सिंक हो रहे हैं
+    [one] { $count } सिंक हो रहा है
    *[other] { $count } सिंक हो रहे हैं
     }
 
@@ -1603,7 +1603,7 @@ android.status.pairagainwaiting = { $count ->
     }
 
 android.status.reading.version.last.known = { $freshness ->
-    [last-known] { $version } (आखिरी ज्ञात संस्करण)
+    [last-known] { $version } (आख़िरी ज्ञात वर्शन)
    *[current] { $version }
     }
 
@@ -1709,7 +1709,7 @@ android.wear.open.solstone = solstone खोलें
 
 android.wear.open.watch.settings = घड़ी की सेटिंग खोलें
 
-android.wear.phone.checked.in = फ़ोन से स्थिति संकेत मिला
+android.wear.phone.checked.in = फ़ोन से संपर्क हुआ
 
 android.wear.ready = तैयार
 
@@ -1756,7 +1756,7 @@ android.wear.stops.the.session = सत्र रोकता है
 
 android.wear.taking.it.in = डेटा आ रहा है
 
-android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = ऐप बंद हो गया या घड़ी रीस्टार्ट हुई। हो सकता है पिछले कुछ मिनटों का ऑडियो अधूरा हो।
+android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = ऐप बंद हो गया या घड़ी रीस्टार्ट हुई। हो सकता है पिछले कुछ मिनट अधूरे हों।
 
 android.wear.tile.spoken = solstone। सत्र शुरू करें। खोलें
 
