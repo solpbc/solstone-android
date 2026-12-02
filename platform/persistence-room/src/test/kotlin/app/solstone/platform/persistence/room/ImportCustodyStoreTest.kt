@@ -50,8 +50,11 @@ class ImportCustodyStoreTest {
 
         override fun byId(id: String): ImportItemRow? = rows[id]
 
-        override fun all(): List<ImportItemRow> =
-            rows.values.sortedWith(compareBy<ImportItemRow> { it.createdAt }.thenBy { it.id })
+        var failInventory = false
+        override fun all(): List<ImportItemRow> {
+            if (failInventory) throw IllegalStateException("inventory unavailable")
+            return rows.values.sortedWith(compareBy<ImportItemRow> { it.createdAt }.thenBy { it.id })
+        }
 
         var delivery: ImportDeliveryRow? = null
         val intake = mutableMapOf<String, SourceIntakeRow>()
@@ -731,15 +734,15 @@ class ImportCustodyStoreTest {
         val dao = InMemoryImportDao()
         val store = ImportCustodyStore(root = root, dao = dao)
         val id = published(store, root)
-        assertEquals(ImportHandoffStatus("waiting", deviceNoun = "phone", sizeBytes = 13L), store.handoffStatus(id))
+        assertEquals(ImportHandoffStatus("waiting", deviceNoun = "phone", sizeBytes = 13L), store.handoffStatus(id, "A"))
         assertEquals(ImportChange.DONE, store.beginExchange(id, "A", "2.0.86"))
-        assertEquals(ImportHandoffStatus("uploading", deviceNoun = "phone", sizeBytes = 13L), store.handoffStatus(id))
+        assertEquals(ImportHandoffStatus("uploading", deviceNoun = "phone", sizeBytes = 13L), store.handoffStatus(id, "A"))
         assertEquals(ImportChange.DONE, store.recordSaved(id, "/imports/x/doc.pdf", "20261120_190749", "A"))
         assertEquals(ImportChange.DONE, store.recordDelivered(id, "A", "20261120_190750"))
         store.finish()
         assertNull(dao.byId(id), "a delivered item leaves the device")
-        assertEquals(ImportHandoffStatus("delivered", importId = "20261120_190750"), store.handoffStatus(id))
-        assertEquals(ImportHandoffStatus("gone"), store.handoffStatus("no-such-item"))
+        assertEquals(ImportHandoffStatus("delivered", importId = "20261120_190750"), store.handoffStatus(id, "A"))
+        assertEquals(ImportHandoffStatus("gone"), store.handoffStatus("no-such-item", "A"))
     }
 
     @Test
@@ -749,7 +752,7 @@ class ImportCustodyStoreTest {
         assertEquals(ImportChange.DONE, store.beginExchange(id, "A", "2.0.86"))
         assertEquals(ImportChange.DONE, store.recordSaved(id, "/p", "20261120_190811", "A"))
         assertEquals(ImportChange.DONE, store.recordDelivered(id, "A"))
-        assertEquals(ImportHandoffStatus("delivered", importId = "20261120_190811"), store.handoffStatus(id))
+        assertEquals(ImportHandoffStatus("delivered", importId = "20261120_190811"), store.handoffStatus(id, "A"))
     }
 
     @Test
@@ -863,7 +866,7 @@ class ImportCustodyStoreTest {
         assertEquals(listOf(ImportReviewCandidate(id, "20261122_120000", "A")), store.reviewCandidates("A"))
         assertTrue(store.reviewCandidates("B").isEmpty())
 
-        val handoff = store.handoffStatus(id)
+        val handoff = store.handoffStatus(id, "A")
         assertEquals("attention", handoff.state)
         assertEquals("20261122_120000", handoff.importId)
         assertEquals(true, handoff.reviewRequired)
@@ -887,7 +890,7 @@ class ImportCustodyStoreTest {
         assertTrue(store.eligible("A", "2.0.100", 10_000L, 10).isEmpty())
         assertEquals(ImportChange.REFUSED, store.beginExchange(id, "A", "2.0.100"))
         assertEquals(ImportAttentionScope.HERE, store.items("A", "2.0.100").single().scope)
-        val handoff = store.handoffStatus(id)
+        val handoff = store.handoffStatus(id, "A")
         assertEquals("attention", handoff.state)
         assertEquals(false, handoff.reviewRequired)
         assertEquals(false, handoff.retryable)
@@ -922,7 +925,7 @@ class ImportCustodyStoreTest {
         assertEquals(ImportChange.DONE, store.reconcileConfirmed(id, "20261122_120500", "A"))
         assertNull(dao.byId(id))
         assertFalse(Files.exists(root.resolve(id)))
-        assertEquals(ImportHandoffStatus("delivered", importId = "20261122_120500"), store.handoffStatus(id))
+        assertEquals(ImportHandoffStatus("delivered", importId = "20261122_120500"), store.handoffStatus(id, "A"))
         val recent = store.recentReceipts("A")
         assertEquals(1, recent.size)
         assertEquals("20261122_120500", recent.single().importId)
@@ -943,7 +946,7 @@ class ImportCustodyStoreTest {
         )
         assertEquals(ImportChange.DONE, store.reconcileExpired(id, "20261122_121000", "A"))
         assertTrue(Files.exists(root.resolve(id).resolve("payload")), "expired review keeps local bytes")
-        val expiredHandoff = store.handoffStatus(id)
+        val expiredHandoff = store.handoffStatus(id, "A")
         assertEquals("attention", expiredHandoff.state)
         assertEquals(false, expiredHandoff.reviewRequired)
         assertEquals(true, expiredHandoff.reviewExpired)
@@ -976,6 +979,43 @@ class ImportCustodyStoreTest {
     }
 
     @Test
+    fun failedInventoryPreservesBothPublishedBytesAndOrphanUntilRecovery() = withTempDir { root ->
+        val dao = InMemoryImportDao()
+        val store = ImportCustodyStore(root, dao)
+        val id = published(store, root)
+        val payload = root.resolve(id).resolve("payload")
+        val expected = Files.readAllBytes(payload)
+        val orphan = Files.createDirectory(root.resolve("orphan"))
+        dao.failInventory = true
+        store.recover()
+        assertTrue(Files.exists(orphan))
+        assertTrue(expected.contentEquals(Files.readAllBytes(payload)))
+        dao.failInventory = false
+        store.recover()
+        assertFalse(Files.exists(orphan))
+        assertTrue(expected.contentEquals(Files.readAllBytes(payload)))
+        assertEquals(IMPORT_STATE_PENDING, dao.byId(id)?.state)
+    }
+
+    @Test
+    fun receiptFailureKeepsBytesAndSuccessfulRetrySurvivesRestartOnlyAtItsJournal() = withTempDir { root ->
+        val dao = InMemoryImportDao()
+        val store = ImportCustodyStore(root, dao)
+        val id = published(store, root)
+        val receipt = "20261202_141200"
+        dao.throwOnRecentPut = true
+        assertEquals(ImportChange.REFUSED, store.recordDelivered(id, "A", receipt))
+        store.finish()
+        assertTrue(Files.exists(root.resolve(id).resolve("payload")))
+        dao.throwOnRecentPut = false
+        assertEquals(ImportChange.DONE, store.recordDelivered(id, "A", receipt))
+        store.finish()
+        val restarted = ImportCustodyStore(root, dao)
+        assertEquals(ImportHandoffStatus("delivered", importId = receipt), restarted.handoffStatus(id, "A"))
+        assertEquals("gone", restarted.handoffStatus(id, "B").state)
+    }
+
+    @Test
     fun recentReceiptsPruneAfter24HoursCapAtFiveAndKeep256EntryHandoffLookup() = withTempDir { root ->
         val dao = InMemoryImportDao()
         var now = 1_000_000L
@@ -999,7 +1039,7 @@ class ImportCustodyStoreTest {
 
         // All 7 items remain in high-cap in-memory handoff lookup!
         deliveredIds.forEach { id ->
-            assertEquals("delivered", store.handoffStatus(id).state)
+            assertEquals("delivered", store.handoffStatus(id, "A").state)
         }
 
         // Advance past 24 hours: pruned on read.
@@ -1165,7 +1205,7 @@ class ImportCustodyStoreTest {
             assertTrue(activeListItem.uploadResumable)
             assertTrue(activeListItem.resuming)
 
-            val sendingStatus = store.handoffStatus(id)
+            val sendingStatus = store.handoffStatus(id, "A")
             assertEquals("uploading", sendingStatus.state)
             assertEquals("phone", sendingStatus.deviceNoun)
             assertEquals(256L, sendingStatus.bytesSent)
@@ -1174,7 +1214,7 @@ class ImportCustodyStoreTest {
             assertEquals("sending", sendingStatus.phase)
 
             store.recordUploadPhase(id, "checking")
-            assertEquals("checking", store.handoffStatus(id).phase)
+            assertEquals("checking", store.handoffStatus(id, "A").phase)
             assertEquals("checking", store.items("inst-a", "2.1.0").single().uploadPhase)
 
             // Pause exchange: resumable retry uses 1s chunk retry ladder (deterministic midpoint jitter = 0.5).
@@ -1187,7 +1227,7 @@ class ImportCustodyStoreTest {
             assertEquals("paused", pausedItem.uploadPhase)
             assertEquals(256L, pausedItem.uploadOffset)
 
-            val pausedStatus = store.handoffStatus(id)
+            val pausedStatus = store.handoffStatus(id, "A")
             assertEquals("waiting", pausedStatus.state)
             assertEquals(256L, pausedStatus.bytesSent)
             assertEquals(1024L, pausedStatus.bytesTotal)
@@ -1261,7 +1301,7 @@ class ImportCustodyStoreTest {
         )
         assertEquals("upl_full", store.item(idFull)!!.uploadId)
         assertEquals(128L, store.item(idFull)!!.uploadOffset)
-        assertTrue(store.handoffStatus(idFull).retryable == true)
+        assertTrue(store.handoffStatus(idFull, "inst-a").retryable == true)
 
         // Retrying after freeing journal space preserves the upload session so it can resume.
         assertEquals(ImportChange.DONE, store.retry(idFull))
@@ -1280,7 +1320,7 @@ class ImportCustodyStoreTest {
         )
         assertNull(store.item(idMismatch)!!.uploadId)
         assertEquals(0L, store.item(idMismatch)!!.uploadOffset)
-        assertTrue(store.handoffStatus(idMismatch).retryable == true)
+        assertTrue(store.handoffStatus(idMismatch, "inst-a").retryable == true)
         assertTrue(Files.exists(store.item(idMismatch)!!.payloadPath))
     }
 
@@ -1339,7 +1379,7 @@ class ImportCustodyStoreTest {
         assertFalse(row.uploadResumable)
         assertTrue(store.eligible("inst-a", "2.1.0", 2_000L, 10).isEmpty())
         assertEquals(ImportAttentionScope.LOCAL, store.items("inst-a", "2.1.0").single().scope)
-        assertEquals(false, store.handoffStatus(id).retryable)
+        assertEquals(false, store.handoffStatus(id, "A").retryable)
     }
 
     @Test

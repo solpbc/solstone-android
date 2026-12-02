@@ -223,6 +223,6 @@ class ImportIntakeTest {
         assertEquals("chatgpt", item.area)
         assertEquals(context, item.context)
         assertEquals("conversations.zip", item.displayName, "an untyped file keeps its own name")
-        assertEquals("waiting", store.handoffStatus(item.id).state)
+        assertEquals("waiting", store.handoffStatus(item.id, "A").state)
     }
 }

@@ -1259,7 +1259,7 @@ private fun installJournalImportHost(
         openPicker = openPicker,
         itemFor = { uri: Uri -> app.contentResolver.intakeItemFor(uri) },
         submit = { items, done -> intake.submit(items, done) },
-        status = { id -> intake.store.handoffStatus(id) },
+        status = { id -> intake.store.handoffStatus(id, syncStores(app).identityStore.load()?.instanceId) },
         background = { work -> importHostReads.execute(work) },
         authHost = authHost,
         exportHost = exportHost,

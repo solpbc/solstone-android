@@ -267,15 +267,7 @@ internal object ImportRootLock {
 
 private val kindMap = ConcurrentHashMap<String, String>()
 
-private data class HandoffReceipt(val importId: String?)
-
-/**
- * The journal row each recently delivered item became, in process memory, so a journal page that
- * handed an item over can link to the row after the delivered item has left the device.
- */
-private val receipts = object : LinkedHashMap<String, HandoffReceipt>() {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HandoffReceipt>?): Boolean = size > 256
-}
+private const val MAX_HANDOFF_RECEIPTS = 256
 
 /**
  * Items in the middle of a journal exchange, in process memory: the sync worker and the screens
@@ -451,7 +443,7 @@ class ImportCustodyStore(
                 }
             }
 
-            val allRows = try { dao.all() } catch (_: Exception) { emptyList() }
+            val allRows = try { dao.all() } catch (_: Exception) { return@withLock }
             val rowIds = allRows.map { it.id }.toSet()
             if (Files.isDirectory(root, NOFOLLOW_LINKS)) {
                 try {
@@ -1170,15 +1162,11 @@ class ImportCustodyStore(
         val change = ImportRootLock.withLock(root) {
             val key = kindKey(root, id)
             try {
-                val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return@withLock ImportChange.GONE
+                val row = try { dao.byId(id) } catch (_: Exception) { return@withLock ImportChange.REFUSED } ?: return@withLock ImportChange.GONE
                 val now = clock()
                 val rawHandoffId = importId ?: row.reviewImportId ?: row.progressTimestamp
                 val validReceiptId = rawHandoffId?.takeIf(::isValidAsciiImportId)
-                // Persist the 24h recent receipt durably before marking delivered / deleting bytes.
-                runCatching { persistRecentReceiptLocked(row, instance, validReceiptId, now) }
-                if (!markDelivered(id)) return@withLock ImportChange.REFUSED
-                synchronized(receipts) { receipts[key] = HandoffReceipt(rawHandoffId) }
-                runCatching { dao.putDelivery(ImportDeliveryRow(lastDeliveredAt = now, instanceId = instance)) }
+                if (!commitDelivery(row, instance, validReceiptId, now)) return@withLock ImportChange.REFUSED
                 event = ImportUploadProgressEvent(id, null, row.byteSize, row.byteSize, "delivered", false)
                 ImportChange.DONE
             } finally {
@@ -1323,16 +1311,7 @@ class ImportCustodyStore(
                 return@withLock ImportChange.REFUSED
             }
             val now = clock()
-            // Persist the 24h receipt durably BEFORE mutating the row to delivered or deleting local bytes.
-            try {
-                persistRecentReceiptLocked(row, expectedInstanceId, expectedImportId, now)
-            } catch (_: Exception) {
-                return@withLock ImportChange.REFUSED
-            }
-            val marked = try { dao.update(row.copy(state = IMPORT_STATE_DELIVERED)) > 0 } catch (_: Exception) { false }
-            if (!marked) return@withLock ImportChange.REFUSED
-            synchronized(receipts) { receipts[kindKey(root, id)] = HandoffReceipt(expectedImportId) }
-            runCatching { dao.putDelivery(ImportDeliveryRow(lastDeliveredAt = now, instanceId = expectedInstanceId)) }
+            if (!commitDelivery(row, expectedInstanceId, expectedImportId, now)) return@withLock ImportChange.REFUSED
             if (remover.remove(root.resolve(id))) {
                 runCatching { dao.delete(id) }
             }
@@ -1408,7 +1387,6 @@ class ImportCustodyStore(
             val now = clock()
             val cutoff = now - RECENT_RECEIPT_WINDOW_MS
             runCatching { dao.pruneExpiredReceipts(cutoff) }
-            runCatching { dao.trimRecentReceipts(instanceId, RECENT_RECEIPT_MAX_COUNT) }
             val rows = try {
                 dao.recentReceipts(instanceId, cutoff, RECENT_RECEIPT_MAX_COUNT)
             } catch (_: Exception) {
@@ -1425,23 +1403,21 @@ class ImportCustodyStore(
             }
         }
 
-    private fun persistRecentReceiptLocked(
-        row: ImportItemRow,
-        instanceId: String,
-        validImportId: String?,
-        now: Long,
-    ) {
-        dao.putRecentReceipt(
-            ImportRecentReceiptRow(
-                id = row.id,
-                filename = row.displayName,
-                importId = validImportId,
-                instanceId = instanceId,
-                deliveredAt = now,
-            ),
-        )
-        dao.pruneExpiredReceipts(now - RECENT_RECEIPT_WINDOW_MS)
-        dao.trimRecentReceipts(instanceId, RECENT_RECEIPT_MAX_COUNT)
+    private fun commitDelivery(row: ImportItemRow, instanceId: String, importId: String?, now: Long): Boolean {
+        val deliverable = row.state == IMPORT_STATE_PENDING || row.state == IMPORT_STATE_DELIVERED ||
+            row.state == IMPORT_STATE_READY_TO_REVIEW || row.state == IMPORT_STATE_REVIEW_EXPIRED ||
+            (row.state == IMPORT_STATE_ATTENTION && row.attentionInstanceId != null && row.attentionJournalVersion != null)
+        if (!deliverable) return false
+        val delivered = row.copy(state = IMPORT_STATE_DELIVERED, uploadId = null, uploadInstanceId = null,
+            uploadOffset = 0L, uploadResumable = false)
+        val receipt = ImportRecentReceiptRow(id = row.id, filename = row.displayName, importId = importId,
+            instanceId = instanceId, deliveredAt = now)
+        return try {
+            dao.completeDelivery(delivered, receipt, now - RECENT_RECEIPT_WINDOW_MS, MAX_HANDOFF_RECEIPTS)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun ImportItemRow.autoRetriesOnVersionBump(): Boolean =
@@ -1559,16 +1535,23 @@ class ImportCustodyStore(
     }
 
     /** Where [id] is now, for the journal page that handed it over. */
-    fun handoffStatus(id: String): ImportHandoffStatus {
+    fun handoffStatus(id: String, instanceId: String?): ImportHandoffStatus {
         if (isUnsafeId(id)) return ImportHandoffStatus("gone")
         val key = kindKey(root, id)
-        synchronized(receipts) { receipts[key] }?.let { return ImportHandoffStatus("delivered", importId = it.importId) }
-        val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return ImportHandoffStatus("gone")
+        val row = try { dao.byId(id) } catch (_: Exception) { return ImportHandoffStatus("waiting") }
+        if (row == null || row.state == IMPORT_STATE_DELIVERED) {
+            if (instanceId == null) return ImportHandoffStatus("gone")
+            val recent = try {
+                dao.recentReceipts(instanceId, clock() - RECENT_RECEIPT_WINDOW_MS, MAX_HANDOFF_RECEIPTS)
+            } catch (_: Exception) {
+                return ImportHandoffStatus("waiting")
+            }
+            val receipt = recent.firstOrNull { it.id == id } ?: return ImportHandoffStatus("gone")
+            return ImportHandoffStatus("delivered", importId = receipt.importId)
+        }
+        if (row.reviewInstanceId != null && row.reviewInstanceId != instanceId) return ImportHandoffStatus("waiting")
+        if (row.attentionInstanceId != null && row.attentionInstanceId != instanceId) return ImportHandoffStatus("waiting")
         return when {
-            row.state == IMPORT_STATE_DELIVERED -> ImportHandoffStatus(
-                state = "delivered",
-                importId = (row.reviewImportId ?: row.progressTimestamp)?.takeIf(::isValidAsciiImportId),
-            )
             row.state == IMPORT_STATE_READY_TO_REVIEW -> ImportHandoffStatus(
                 state = "attention",
                 importId = row.reviewImportId?.takeIf(::isValidAsciiImportId),

@@ -55,6 +55,16 @@ interface ImportDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun upsertIntake(row: SourceIntakeRow)
 
+    /** Publish the receipt and its delivered row together before filesystem cleanup. */
+    @Transaction
+    fun completeDelivery(row: ImportItemRow, receipt: ImportRecentReceiptRow, cutoff: Long, keep: Int) {
+        putRecentReceipt(receipt)
+        check(update(row) == 1)
+        putDelivery(ImportDeliveryRow(lastDeliveredAt = receipt.deliveredAt, instanceId = receipt.instanceId))
+        pruneExpiredReceipts(cutoff)
+        trimRecentReceipts(receipt.instanceId, keep)
+    }
+
     /** Inserts [row] and counts it once. A row already stored is left as it is. */
     @Transaction
     fun insertIfNew(row: ImportItemRow, nowEpochMs: Long): Boolean {

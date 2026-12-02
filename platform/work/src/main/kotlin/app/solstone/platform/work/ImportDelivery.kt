@@ -557,8 +557,7 @@ private fun deliverResumable(
                 return settle(store, id, wire.start(created.path, created.timestamp), instanceId, journalVersion) { retried("start", it) }
             }
             is ResumableCreateOutcome.AlreadyImported -> {
-                store.recordDelivered(id, instanceId, created.importId)
-                return ItemStep.DONE
+                return acknowledge(store, id, instanceId, created.importId) { retried("receipt", it) }
             }
             ResumableCreateOutcome.RouteUnavailable -> {
                 // 404/405 fallback to single-POST /save for older journals.
@@ -877,8 +876,7 @@ private fun probeAlreadyCompleted(
             }
         }
         is ResumableCreateOutcome.AlreadyImported -> {
-            store.recordDelivered(id, instanceId, probed.importId)
-            ItemStep.DONE
+            acknowledge(store, id, instanceId, probed.importId) { retried("receipt", it) }
         }
         is ResumableCreateOutcome.Open -> {
             runCatching { wire.abortUpload(probed.uploadId) }
@@ -899,6 +897,18 @@ private fun abortIfKnown(
     }
 }
 
+private fun acknowledge(
+    store: ImportCustodyStore, id: String, instance: String, importId: String?, retried: (String) -> Unit,
+): ItemStep {
+    return when (store.recordDelivered(id, instance, importId)) {
+        ImportChange.DONE, ImportChange.GONE -> ItemStep.DONE
+        else -> {
+            retried("receipt_write_failed")
+            ItemStep.RETRY
+        }
+    }
+}
+
 private fun settle(
     store: ImportCustodyStore,
     id: String,
@@ -909,8 +919,7 @@ private fun settle(
 ): ItemStep =
     when (outcome) {
         is MobileImportOutcome.Delivered -> {
-            store.recordDelivered(id, instanceId, outcome.importId)
-            ItemStep.DONE
+            acknowledge(store, id, instanceId, outcome.importId, retried)
         }
         is MobileImportOutcome.ReviewRequired -> {
             store.recordReviewRequired(
