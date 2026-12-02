@@ -129,7 +129,7 @@ android.calendar.phone.has.no.calendars.solstone = โทรศัพท์น�
 
 android.calendar.preview.couldn.t.finish.check = แสดงตัวอย่างไม่สำเร็จ ตรวจสิทธิ์เข้าถึงปฏิทินและพื้นที่ว่าง แล้วลองอีกครั้ง
 
-android.calendar.resume.calendar = ใช้ปฏิทินต่อ
+android.calendar.resume.calendar = รับข้อมูลปฏิทินต่อ
 
 android.calendar.six.months = 6 เดือน
 
@@ -383,11 +383,11 @@ android.gap.some.what.shared.didn.t = บางส่วนที่คุณแ
 
 android.gap.some.what.shared.since.weekdayname = บางส่วนที่คุณแชร์ตั้งแต่ { $earliest } ส่งไปไม่ถึง
 
-android.gap.some.what.shared.since.yesterday = สิ่งที่คุณแชร์บางส่วนตั้งแต่เมื่อวานไปไม่ถึง
+android.gap.some.what.shared.since.yesterday = บางส่วนที่คุณแชร์ตั้งแต่เมื่อวานส่งไปไม่ถึง
 
 android.gap.some.what.shared.today.didn = บางส่วนที่คุณแชร์วันนี้ส่งไปไม่ถึง
 
-android.gap.some.what.shared.weekdayname.day = สิ่งที่คุณแชร์บางส่วนเมื่อ { $day } ไปไม่ถึง
+android.gap.some.what.shared.weekdayname.day = บางส่วนที่คุณแชร์เมื่อ { $day } ส่งไปไม่ถึง
 
 android.gap.some.what.shared.yesterday.didn = บางส่วนที่คุณแชร์เมื่อวานส่งไปไม่ถึง
 
@@ -909,7 +909,7 @@ android.obsidian.notes = { $count ->
 
 android.obsidian.pauseobsidian = พัก Obsidian
 
-android.obsidian.resumeobsidian = ใช้ Obsidian ต่อ
+android.obsidian.resumeobsidian = ซิงก์ Obsidian ต่อ
 
 android.obsidian.sinitialdonesinitialtotal = โน้ต { $initialdone } จาก { $initialtotal } รายการ
 
@@ -1081,7 +1081,7 @@ android.push.test.notification = ทดสอบการแจ้งเตื�
 
 android.push.title = solstone
 
-android.screenshots.addsscreenshotstakejournal = เมื่อเปิดใช้ ภาพหน้าจอที่คุณถ่ายจะถูกเพิ่มใน journal ของคุณ
+android.screenshots.addsscreenshotstakejournal = เมื่อเปิดใช้ ภาพหน้าจอที่คุณถ่ายจะเข้า journal ของคุณ
 
 android.screenshots.all = ทั้งหมด
 
@@ -1209,7 +1209,7 @@ android.shelf.app.installed.but.needs.be = ติดตั้ง { $app } แล
 
 android.shelf.app.permissions = สิทธิ์ของแอป
 
-android.shelf.app.that.delivers.notifications.uses = แอปที่ส่งการแจ้งเตือนใช้ที่อยู่เซิร์ฟเวอร์ที่ไม่ได้ขึ้นต้นด้วย { $httpsword } แต่ระบบจะส่งการแจ้งเตือนจาก journal ของคุณไปยังที่อยู่ที่ขึ้นต้นเช่นนั้นเท่านั้น เปลี่ยนที่อยู่เซิร์ฟเวอร์ให้ขึ้นต้นด้วย { $httpsword } แล้วกลับมาที่นี่
+android.shelf.app.that.delivers.notifications.uses = การแจ้งเตือนจาก journal ของคุณส่งไปยังที่อยู่ที่ขึ้นต้นด้วย { $httpsword } เท่านั้น แต่แอปที่ส่งการแจ้งเตือนใช้ที่อยู่เซิร์ฟเวอร์ที่ไม่ได้ขึ้นต้นแบบนั้น เปลี่ยนเซิร์ฟเวอร์ของแอปนั้นให้ขึ้นต้นด้วย { $httpsword } แล้วกลับมาที่นี่
 
 android.shelf.check.connection = ตรวจสอบการเชื่อมต่อ
 
@@ -1235,7 +1235,7 @@ android.shelf.delivered.by = ส่งโดย
 
 android.shelf.device.choice = ตัวเลือกอุปกรณ์
 
-android.shelf.email.support = ติดต่อฝ่ายสนับสนุนทางอีเมล
+android.shelf.email.support = ติดต่อฝ่ายช่วยเหลือทางอีเมล
 
 android.shelf.event.log = บันทึกเหตุการณ์
 
@@ -1329,7 +1329,7 @@ android.shellactivity.journallinkisnt = ลิงก์ journal นี้ไม�
 
 android.shellactivity.journalnolongeraccepts = journal ของคุณไม่รับข้อมูลจากโทรศัพท์นี้แล้ว เชื่อมต่ออีกครั้งและยืนยันเครื่องหมายของ journal ข้อมูลที่เก็บไว้ยังอยู่บนอุปกรณ์ของคุณ
 
-android.shellactivity.norecentcontactkeep = ไม่มีการติดต่อเมื่อเร็ว ๆ นี้ ให้นาฬิกากับโทรศัพท์เชื่อมต่อกันไว้ แล้วเปิด solstone บนนาฬิกา ข้อมูลที่เก็บไว้ยังอยู่บนอุปกรณ์ของคุณ
+android.shellactivity.norecentcontactkeep = ไม่มีการติดต่อช่วงนี้ ให้นาฬิกากับโทรศัพท์เชื่อมต่อกันไว้ แล้วเปิด solstone บนนาฬิกา ข้อมูลที่เก็บไว้ยังอยู่บนอุปกรณ์ของคุณ
 
 android.shellactivity.openjournal = เปิด journal
 
@@ -1383,7 +1383,7 @@ android.source.garmin.heldminutes = { $count ->
 
 android.source.garmin.hop = เสียงจากนาฬิกาของคุณจะผ่าน Garmin Connect บนโทรศัพท์นี้ แล้วไปยัง journal ของคุณ
 
-android.source.garmin.norecent = ไม่มีการติดต่อเมื่อเร็ว ๆ นี้ วางนาฬิกาไว้ใกล้โทรศัพท์นี้โดยเปิด Garmin Connect ไว้ แล้วเปิด solstone บนนาฬิกา ข้อมูลที่เก็บไว้ยังอยู่บนอุปกรณ์ของคุณ
+android.source.garmin.norecent = ไม่มีการติดต่อช่วงนี้ วางนาฬิกาไว้ใกล้โทรศัพท์นี้โดยเปิด Garmin Connect ไว้ แล้วเปิด solstone บนนาฬิกา ข้อมูลที่เก็บไว้ยังอยู่บนอุปกรณ์ของคุณ
 
 android.source.garmin.notpaired = ลงชื่อเข้าใช้ Garmin Connect แล้วจับคู่นาฬิกาในแอปนั้นเพื่อส่งต่อ
 
@@ -1407,7 +1407,7 @@ android.source.heldphone = เก็บไว้ในโทรศัพท์�
 
 android.source.heldwatch = เก็บไว้ในนาฬิกาของคุณ
 
-android.source.home = อยู่ในหน้าแรก
+android.source.home = บนหน้าหลัก
 
 android.source.intake.couldn.t.start = เริ่มรับข้อมูลไม่ได้
 
@@ -1421,7 +1421,7 @@ android.source.journal = journal ของคุณ
 
 android.source.journalconfirmed = ยืนยัน journal แล้ว
 
-android.source.lastcheck = รายงานสถานะล่าสุด
+android.source.lastcheck = ติดต่อล่าสุด
 
 android.source.lastcheck2 = { $it } เมื่อติดต่อล่าสุด
 
@@ -1576,7 +1576,7 @@ android.status.waiting.confirm.journal.s.mark = รอให้คุณยื�
 
 android.status.waiting.sync = รอซิงก์
 
-android.unknownjournal.bodyaddress = มีการตอบกลับมายังอุปกรณ์นี้จาก { $address } แต่ไม่ใช่ journal ที่จับคู่ไว้ อาจเป็นอุปกรณ์อื่นที่ใช้ที่อยู่นั้นอยู่ หรือเป็น journal ของคุณที่รีเซ็ตข้อมูลระบุตัวตนแล้ว หากเครื่องหมายใต้ "{ $whatanswered }" ตรงกับที่ journal ของคุณแสดงตอนนี้ ให้จับคู่อุปกรณ์นี้อีกครั้ง
+android.unknownjournal.bodyaddress = มีการตอบกลับมายังอุปกรณ์นี้จาก { $address } แต่ไม่ใช่ journal ที่จับคู่ไว้ อาจเป็นอุปกรณ์อื่นที่ใช้ที่อยู่นั้นอยู่ หรือเป็น journal ของคุณ หากรีเซ็ตข้อมูลระบุตัวตนแล้ว หากเครื่องหมายใต้ "{ $whatanswered }" ตรงกับที่ journal ของคุณแสดงตอนนี้ ให้จับคู่อุปกรณ์นี้อีกครั้ง
 
 android.unknownjournal.bodyrelay = มีการตอบกลับมายังอุปกรณ์นี้ผ่านรีเลย์ แต่ไม่ใช่ journal ที่จับคู่ไว้ กรณีนี้ยืนยันได้ไม่แน่ชัดเท่าการเชื่อมต่อโดยตรง
 
@@ -1662,7 +1662,7 @@ android.wear.phone.checked.in = โทรศัพท์ติดต่อมา
 
 android.wear.ready = พร้อม
 
-android.wear.relay.notice.full = นาฬิกาของคุณ → โทรศัพท์ของคุณ → journal ของคุณ Google ระบุในเอกสารว่ารีเลย์ของ Google ใช้การเข้ารหัสจากต้นทางถึงปลายทาง
+android.wear.relay.notice.full = นาฬิกา → โทรศัพท์ → journal ของคุณ Google ระบุในเอกสารว่ารีเลย์ของตนใช้การเข้ารหัสแบบต้นทางถึงปลายทาง
 
 android.wear.relay.notice.short = การส่งต่อจากนาฬิกาไปยังโทรศัพท์อาจใช้รีเลย์แบบเข้ารหัสของ Google เมื่อใช้ Bluetooth ไม่ได้
 
@@ -1670,7 +1670,7 @@ android.wear.row.spoken = { $label }: { $value }
 
 android.wear.running = กำลังทำงาน
 
-android.wear.seconds.short = { $count } วิ.
+android.wear.seconds.short = { $count } วินาที
 
 android.wear.seconds.spoken = { $count ->
        *[other] { $count } วินาที
