@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -53,6 +54,11 @@ class ShareToJournalRuntimeTest {
         created.forEach { runCatching { context.contentResolver.delete(it, null, null) } }
     }
 
+    // Compose can be idle while the background provider query still populates the review.
+    private fun awaitReview(tag: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun share(uri: Uri, mime: String, extraFlags: Int = 0): Intent =
         Intent(context, ShareToJournalActivity::class.java)
             .setAction(Intent.ACTION_SEND)
@@ -65,7 +71,7 @@ class ShareToJournalRuntimeTest {
         val bytes = "a pdf the owner shared".toByteArray()
         val uri = download("shared-${System.nanoTime()}.pdf", "application/pdf", bytes)
         ActivityScenario.launch<ShareToJournalActivity>(share(uri, "application/pdf")).use {
-            compose.onNodeWithTag("shareSheet-add").assertExists()
+            awaitReview("shareSheet-add")
             assertTrue("nothing is kept before add", store.items(null, null).isEmpty())
             assertTrue("nothing is staged before add", stagingIsEmpty())
 
@@ -82,6 +88,7 @@ class ShareToJournalRuntimeTest {
     fun cancelKeepsNothing() {
         val uri = download("cancelled-${System.nanoTime()}.pdf", "application/pdf", "x".toByteArray())
         ActivityScenario.launch<ShareToJournalActivity>(share(uri, "application/pdf")).use { scenario ->
+            awaitReview("shareSheet-cancel")
             compose.onNodeWithTag("shareSheet-cancel").performClick()
             compose.waitUntil(5_000) { scenario.state == Lifecycle.State.DESTROYED }
         }
@@ -109,7 +116,7 @@ class ShareToJournalRuntimeTest {
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(good, gone, other))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ActivityScenario.launch<ShareToJournalActivity>(intent).use {
-            compose.onNodeWithTag("shareSheet-add").assertExists()
+            awaitReview("shareSheet-add")
             // The source goes away while the owner is still looking at the sheet.
             context.contentResolver.delete(gone, null, null)
             compose.onNodeWithTag("shareSheet-add").performClick()
@@ -126,6 +133,7 @@ class ShareToJournalRuntimeTest {
         val bytes = "not really a video".toByteArray()
         val uri = download("clip-${System.nanoTime()}.mp4", "video/mp4", bytes)
         ActivityScenario.launch<ShareToJournalActivity>(share(uri, "video/mp4")).use {
+            awaitReview("shareSheet-add")
             compose.onNodeWithTag("shareSheet-itemRefused").assertDoesNotExist()
             compose.onNodeWithTag("shareSheet-add").performClick()
             compose.waitUntil(10_000) { store.items(null, null).isNotEmpty() }
@@ -138,7 +146,7 @@ class ShareToJournalRuntimeTest {
     fun aShareOfOnlyWhatTheAppCantReadSaysSoAndOffersOnlyClose() {
         val file = File(context.cacheDir, "not-shareable-${System.nanoTime()}.txt").apply { writeText("x") }
         ActivityScenario.launch<ShareToJournalActivity>(share(Uri.fromFile(file), "text/plain")).use { scenario ->
-            compose.onNodeWithTag("shareSheet-itemRefused").assertExists()
+            awaitReview("shareSheet-itemRefused")
             compose.onNodeWithTag("shareSheet-add").assertDoesNotExist()
             compose.onNodeWithTag("shareSheet-close").performClick()
             compose.waitUntil(5_000) { scenario.state == Lifecycle.State.DESTROYED }
