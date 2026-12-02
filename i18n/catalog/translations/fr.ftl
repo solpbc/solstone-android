@@ -1,0 +1,1829 @@
+android.about.android = android
+
+android.about.android.app = app android
+
+android.about.appline.journalline = { $appline }
+    { $journalline }
+
+android.about.comfortaa.typeface.solstone.set.by = solstone utilise la police Comfortaa, créée par Johan Aakerlund.
+
+android.about.copied = copié
+
+android.about.copy = copier
+
+android.about.copyright.n2026.sol.pbc.fixed = copyright © 2026 { $company }
+
+android.about.couldn.t.copy.select.text = copie impossible. sélectionne le texte et copie-le.
+
+android.about.freshnessdays = { $count ->
+    [one] il y a { $count } jour
+    [many] il y a { $count } de jours
+    *[other] il y a { $count } jours
+}
+
+android.about.freshnesshours = { $count ->
+    [one] il y a { $count } heure
+    [many] il y a { $count } d’heures
+    *[other] il y a { $count } heures
+}
+
+android.about.freshnessminutes = { $count ->
+    [one] il y a { $count } minute
+    [many] il y a { $count } de minutes
+    *[other] il y a { $count } minutes
+}
+
+android.about.freshnessnow = à l’instant
+
+android.about.github.com.solpbc.solstone.android = { $url }
+
+android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
+
+android.about.journal.name = journal
+
+android.about.journal.unknown = journal inconnu
+
+android.about.last.seen.phrase = vu pour la dernière fois { $relative }
+
+android.about.line.arch.exact = { $space }· { $arch }
+
+android.about.line.build.exact = { $space }({ $build })
+
+android.about.line.nameversion = { $name } { $version }
+
+android.about.line.os.exact = { $space }· { $os }
+
+android.about.line.osversion.exact = { $space }· { $os } { $version }
+
+android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
+
+android.about.may.share.change.under.terms = tu peux le partager et le modifier selon les termes de la GNU Affero General Public License, version 3. le texte intégral figure ci-dessous.
+
+android.about.open.source = open source
+
+android.about.privacy.policy = politique de confidentialité
+
+android.about.sil.ofl.n1.n1 = SIL OFL 1.1
+
+android.about.sil.open.font.license.n1 = SIL Open Font License 1.1
+
+android.about.solpbc.org.privacy = { $url }
+
+android.about.solstone.comes.with.no.warranty = solstone est fourni sans garantie, dans les limites permises par la loi.
+
+android.about.solstone.open.source.under.agpl = solstone est open source, sous licence AGPL.
+
+android.about.what.app = contenu de cette app
+
+android.agesignal.openplay = ouvrir Google Play
+
+android.agesignal.parentapproval = un parent ou tuteur doit approuver cette version de solstone pour que tu puisses continuer à l’utiliser.
+
+android.agesignal.playverification = Google Play doit confirmer ton âge avant que tu puisses utiliser solstone.
+
+android.agesignal.under13 = solstone est destiné aux personnes de 13 ans et plus.
+
+android.calendar.add.these.journal = ajouter ces éléments à ton journal
+
+android.calendar.all.only.history.phone.s = "tout" couvre seulement l’historique conservé par le calendrier de ce téléphone, pas tout le compte.
+
+android.calendar.all.phone = tout sur ce téléphone
+
+android.calendar.allow.calendar = autoriser le calendrier
+
+android.calendar.allow.calendar.access.preview.events = autorise l’accès au calendrier pour prévisualiser tes événements. rien n’est ajouté avant ta confirmation.
+
+android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
+    [one] importation en cours : { $done } sur { $total }
+    [many] importation en cours : { $done } sur { $total }
+    *[other] importation en cours : { $done } sur { $total }
+}
+
+android.calendar.calendar.brings.events.phone.can = la source calendrier reçoit les événements que ce téléphone peut lire, avec les notes, lieux, invités, jours fériés et anniversaires. ils vont dans ton journal.
+
+android.calendar.check.now = vérifier maintenant
+
+android.calendar.counting.events = comptage des événements en cours…
+
+android.calendar.dates.preview = dates dans cet aperçu
+
+android.calendar.events.check = événements vérifiés
+
+android.calendar.history.with.one.year.ahead = historique et un an à venir
+
+android.calendar.journal.needs.update.before.these = ton journal doit être mis à jour avant de pouvoir recevoir ces notes.
+
+android.calendar.last.check.checkedat = dernière vérification { $checkedat }
+
+android.calendar.last.check.couldn.t.finish = la dernière vérification n’a pas abouti. vérifie l’accès au calendrier et l’espace disponible, puis réessaie.
+
+android.calendar.last.n30.days = les 30 derniers jours
+
+android.calendar.needs.permission = autorisation nécessaire
+
+android.calendar.no.complete.check.yet = aucune vérification complète pour l’instant
+
+android.calendar.none.before.today = aucun avant aujourd’hui
+
+android.calendar.note.needs.attention.before.can = cette note est à vérifier avant de pouvoir aller dans ton journal.
+
+android.calendar.one.year = un an
+
+android.calendar.open.app.settings = ouvrir les paramètres de l’app
+
+android.calendar.pause.calendar = mettre le calendrier en pause
+
+android.calendar.phone.has.no.calendars.solstone = l’app solstone ne peut lire aucun calendrier sur ce téléphone.
+
+android.calendar.preview.couldn.t.finish.check = l’aperçu n’a pas abouti. vérifie l’accès au calendrier et l’espace disponible, puis réessaie.
+
+android.calendar.resume.calendar = reprendre le calendrier
+
+android.calendar.six.months = six mois
+
+android.calendar.what.s.already.journal.stays = ton journal garde son contenu si tu mets un calendrier en pause ou le désactives.
+
+android.calendar.while.calendar.solstone.app.checks = tant que le calendrier est activé, l’app solstone le vérifie en arrière-plan. android peut retarder ces vérifications.
+
+android.export.notify.channel = enregistrement d’une copie du journal
+
+android.export.notify.checking = { $filename } · vérification du fichier
+
+android.export.notify.pause = mettre en pause
+
+android.export.notify.paused = en pause à { $saved } sur { $total }
+
+android.export.notify.resume = reprendre
+
+android.export.notify.saving = { $filename } · { $saved } sur { $total }
+
+android.export.notify.starting = préparation de l’enregistrement…
+
+android.export.notify.title = enregistrement d’une copie du journal
+
+android.folders.add = ajouter un dossier
+
+android.folders.already.added = { $folder } a déjà été ajouté.
+
+android.folders.android.bg.default = l’app solstone cherche les modifications à l’ouverture. elles peuvent mettre du temps à arriver dans ton journal.
+
+android.folders.android.bg.proven = l’app solstone cherche les modifications à l’ouverture et parfois en arrière-plan. elles peuvent mettre du temps à arriver dans ton journal. si tu forces l’arrêt de l’app, ouvre-la pour relancer les vérifications.
+
+android.folders.android.cant.read.page = l’app solstone ne peut plus lire { $folder }. le dossier a peut-être été déplacé. choisis-le à nouveau pour continuer à recevoir les modifications.
+
+android.folders.android.cant.read.tile = impossible de lire { $folder }.
+
+android.folders.android.download.helper = android ne permet pas de choisir le dossier principal Download. choisis un sous-dossier à la place.
+
+android.folders.backfill.note = les jours plus anciens sont traités après les jours récents. suis la progression dans l’état de ton journal.
+
+android.folders.bring.older = importer les fichiers plus anciens
+
+android.folders.check.now = vérifier maintenant
+
+android.folders.choose = choisir un dossier
+
+android.folders.choose.another = choisir un autre dossier
+
+android.folders.choose.this = choisir le dossier
+
+android.folders.confirm.bring.in = { $count ->
+    [one] importer { $count } élément
+    [many] importer { $count } d’éléments
+    *[other] importer { $count } éléments
+}
+
+android.folders.confirm.start.today = commencer à partir d’aujourd’hui
+
+android.folders.detail.intro = tant que cette source est activée, l’app solstone reçoit les modifications dans { $folder } et les ajoute à ton journal par segments de cinq minutes.
+
+android.folders.error.cant.open = l’app solstone ne peut pas ouvrir ce dossier. choisis un autre dossier.
+
+android.folders.error.cant.read.files = { $count ->
+    [one] impossible de lire { $count } fichier.
+    [many] impossible de lire { $count } de fichiers.
+    *[other] impossible de lire { $count } fichiers.
+}
+
+android.folders.error.fallback.details = { $count ->
+    [one] impossible d’ajouter le contenu de { $count } fichier. seuls ses détails ont été importés.
+    [many] impossible d’ajouter le contenu de { $count } de fichiers. seuls leurs détails ont été importés.
+    *[other] impossible d’ajouter le contenu de { $count } fichiers. seuls leurs détails ont été importés.
+}
+
+android.folders.error.storage.refused = cette app de stockage ne permet pas à l’app solstone d’ouvrir le dossier. choisis un dossier sur cet appareil.
+
+android.folders.facet.active.help = les nouveaux segments de ce dossier sont associés à { $facet }.
+
+android.folders.facet.heading = facette (facultative)
+
+android.folders.facet.journal.update = mets ton journal à jour pour choisir une facette.
+
+android.folders.facet.none = aucune
+
+android.folders.facet.none.help = choisis une facette à associer à chaque segment de ce dossier.
+
+android.folders.facet.offline = les facettes sont indisponibles tant que ton journal est hors ligne.
+
+android.folders.facet.setup.help = chaque segment de ce dossier est associé à { $facet }.
+
+android.folders.facet.unpaired = connecte un journal pour choisir une facette.
+
+android.folders.fact.other.off = seuls les types de fichiers choisis vont dans ton journal. si un fichier est trop volumineux ou illisible, seuls son nom et ses détails y vont.
+
+android.folders.fact.other.on = pour les types non choisis, y compris ceux non reconnus, seuls les noms et détails vont dans ton journal. c’est aussi le cas des fichiers des types choisis qui sont trop volumineux ou illisibles.
+
+android.folders.fact.stays = ton journal garde ce qu’il contient déjà si tu supprimes un fichier du dossier, mets la source en pause ou la désactives.
+
+android.folders.finish.setup = termine la configuration de { $folder }.
+
+android.folders.intro = tant que cette source est activée, l’app solstone reçoit les modifications des dossiers choisis et les ajoute à ton journal par segments de cinq minutes.
+
+android.folders.items.count = { $count ->
+    [one] { $count } élément
+    [many] { $count } d’éléments
+    *[other] { $count } éléments
+}
+
+android.folders.journal.update = en attente d’une mise à jour du journal. les modifications restent sur cet appareil.
+
+android.folders.kind.documents = documents
+
+android.folders.kind.documents.desc = fichiers PDF et documents longs. les révisions sont importées après une heure sans enregistrement.
+
+android.folders.kind.notes = notes
+
+android.folders.kind.notes.desc = notes markdown et texte brut. les modifications sont importées à mesure que tu les fais.
+
+android.folders.kind.other = autres fichiers (noms et détails seulement)
+
+android.folders.kind.other.desc = programmes d’installation, audio, vidéo et autres fichiers. seuls les noms, tailles et détails sont importés, jamais le contenu.
+
+android.folders.kind.photos = photos
+
+android.folders.kind.photos.desc = photos et autres images.
+
+android.folders.kind.screenshots = captures d’écran
+
+android.folders.kind.screenshots.desc = captures d’écran enregistrées dans ce dossier.
+
+android.folders.kind.transcripts = transcriptions
+
+android.folders.kind.transcripts.desc = sous-titres et transcriptions enregistrées.
+
+android.folders.kinds.edit.note = les changements de types s’appliquent aux prochains fichiers. ton journal garde ce qu’il contient déjà.
+
+android.folders.kinds.heading = ce qui est importé
+
+android.folders.kinds.validation = choisis au moins un type de fichier à importer.
+
+android.folders.off.reason = ce dossier est désactivé. ton journal garde ce qu’il contient déjà.
+
+android.folders.open.folder = ouvrir { $folder }
+
+android.folders.overlap.body = les fichiers présents aux deux endroits peuvent arriver deux fois dans ton journal. tu peux choisir un autre dossier ou garder celui-ci.
+
+android.folders.overlap.fact = chevauche { $other }.
+
+android.folders.overlap.folder = ton dossier { $name }
+
+android.folders.overlap.heading = ce dossier chevauche { $other }.
+
+android.folders.overlap.obsidian = ton coffre Obsidian ({ $name })
+
+android.folders.overlap.override = utiliser ce dossier quand même
+
+android.folders.overlap.screenshots = ton dossier de captures d’écran ({ $name })
+
+android.folders.page.backfill = éléments dans ton journal : { $done } sur { $total }
+
+android.folders.paused.reason = tu as mis la synchronisation de ce dossier en pause. les modifications restent sur cet appareil jusqu’à la reprise.
+
+android.folders.preview.already.note = les éléments déjà dans ton journal ne sont pas réimportés.
+
+android.folders.preview.before.confirm = rien de ce dossier n’est importé avant ta confirmation.
+
+android.folders.preview.both = { $content } · { $meta }
+
+android.folders.preview.checking = vérification de ce dossier en cours…
+
+android.folders.preview.content.only = { $count ->
+    [one] { $count } fichier avec son contenu ({ $size })
+    [many] { $count } de fichiers avec leur contenu ({ $size })
+    *[other] { $count } fichiers avec leur contenu ({ $size })
+}
+
+android.folders.preview.days = { $count ->
+    [one] { $count } jour
+    [many] { $count } de jours
+    *[other] { $count } jours
+}
+
+android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
+
+android.folders.preview.failed = impossible de lire ce dossier pour compter ses éléments.
+
+android.folders.preview.gloss = les fichiers modifiés dans un intervalle de 5 minutes partagent un segment. les fichiers sans contenu importé ne demandent aucune réflexion.
+
+android.folders.preview.header.range = { $items } · du { $start } au { $end }
+
+android.folders.preview.heading = aperçu
+
+android.folders.preview.meta.only = { $count ->
+    [one] { $count } autre fichier (détails seulement)
+    [many] { $count } d’autres fichiers (détails seulement)
+    *[other] { $count } autres fichiers (détails seulement)
+}
+
+android.folders.preview.offline = estimation indisponible tant que ton journal est hors ligne. tu peux quand même confirmer. les fichiers resteront en attente sur cet appareil.
+
+android.folders.preview.scope = les sous-dossiers sont inclus. les téléchargements attendent d’être terminés. les fichiers masqués sont ignorés.
+
+android.folders.preview.segments = { $count ->
+    [one] ~{ $count } segment
+    [many] ~{ $count } de segments
+    *[other] ~{ $count } segments
+}
+
+android.folders.preview.thoughts = { $count ->
+    [one] ~{ $count } réflexion
+    [many] ~{ $count } de réflexions
+    *[other] ~{ $count } réflexions
+}
+
+android.folders.preview.unpaired = connecte un journal pour voir l’estimation. tu peux quand même confirmer. les fichiers resteront en attente sur cet appareil.
+
+android.folders.preview.work.label = travail estimé dans ton journal
+
+android.folders.remove = retirer le dossier
+
+android.folders.remove.body = plus rien de ce dossier n’ira dans ton journal. ton journal garde ce qu’il contient déjà, et rien ne change dans { $folder }.
+
+android.folders.remove.title = retirer { $folder } de l’app solstone ?
+
+android.folders.source.label = dossiers
+
+android.folders.tile.attention.many = dossiers à vérifier : { $count }
+
+android.folders.tile.backfill = { $folder } · { $done } sur { $total } dans ton journal
+
+android.folders.tile.many = { $count ->
+    [one] { $count } dossier
+    [many] { $count } de dossiers
+    *[other] { $count } dossiers
+}
+
+android.folders.tile.split = { $on } en service · { $paused } en pause
+
+android.folders.tile.two = { $first }, { $second }
+
+android.folders.tile.waiting = { $count } en attente de synchronisation
+
+android.folders.turn.off = désactiver
+
+android.folders.turn.on = activer
+
+android.folders.unpaired = les modifications restent sur cet appareil jusqu’à ce que tu connectes un journal.
+
+android.gap.camera = appareil photo
+
+android.gap.complete.conversion.count = { $count ->
+    [one] terminé { $count }
+    [many] terminé { $count }
+    *[other] terminé { $count }
+}
+
+android.gap.failed.conversion.reason = échec { $reason }
+
+android.gap.friday = vendredi
+
+android.gap.location = localisation
+
+android.gap.marked.formatgaplocaltime.zone.exact = { $space }signalé { $zone }
+
+android.gap.monday = lundi
+
+android.gap.not.run = non exécuté
+
+android.gap.saturday = samedi
+
+android.gap.seen = vu
+
+android.gap.some.what.shared.didn.t = une partie de ce que tu as partagé n’est pas arrivée dans ton journal.
+
+android.gap.some.what.shared.since.weekdayname = une partie de ce que tu as partagé depuis { $earliest } n’est pas arrivée dans ton journal.
+
+android.gap.some.what.shared.since.yesterday = une partie de ce que tu as partagé depuis hier n’est pas arrivée dans ton journal.
+
+android.gap.some.what.shared.today.didn = une partie de ce que tu as partagé aujourd’hui n’est pas arrivée dans ton journal.
+
+android.gap.some.what.shared.weekdayname.day = une partie de ce que tu as partagé le { $day } n’est pas arrivée dans ton journal.
+
+android.gap.some.what.shared.yesterday.didn = une partie de ce que tu as partagé hier n’est pas arrivée dans ton journal.
+
+android.gap.sunday = dimanche
+
+android.gap.there.s.gap.journal = il y a un manque dans ton journal
+
+android.gap.thursday = jeudi
+
+android.gap.tuesday = mardi
+
+android.gap.unknown = inconnu
+
+android.gap.unseen = non vu
+
+android.gap.value.row.kind.row.source = { $zone } { $kind } { $source } { $reason } { $material } reçu { $captured } { $seen } nombre { $count }{ $marked }
+
+android.gap.wednesday = mercredi
+
+android.import.add.journal = ajouter à ton journal ?
+
+android.import.add.journal.n2 = ajouter à ton journal
+
+android.import.adds.pdfs.audio.images.text = ajoute les fichiers choisis ici ou partagés depuis d’autres apps. ton journal détermine leur type.
+
+android.import.cancel.row.name = annuler { $name }
+
+android.import.checking.journal = vérification de ton journal en cours.
+
+android.import.copy.already.gone.so.only = la copie a déjà disparu. cette action la retire seulement d’ici.
+
+android.import.copy.device.missing = la copie sur cet appareil est introuvable
+
+android.import.couldn.t.be.read = lecture impossible
+
+android.import.couldn.t.be.read.add = lecture impossible. ajoute-le à nouveau
+
+android.import.device = sur cet appareil
+
+android.import.device.can.t.convert.photo = cet appareil ne peut pas convertir cette photo
+
+android.import.device.not.paired.with.journal = cet appareil n’est pas associé à ton journal. les importations restent ici en attendant que tu connectes un journal.
+
+android.import.done = terminé
+
+android.import.error.expired = cette importation inachevée a expiré après une attente trop longue. réessaie pour recommencer.
+
+android.import.error.integrity = le fichier n’est pas arrivé intact. essaie de le renvoyer.
+
+android.import.error.journal.full = le stockage de ton journal n’a pas assez de place pour ce fichier de { $total }. libère de l’espace à cet endroit, puis réessaie.
+
+android.import.error.unreadable = impossible de lire ce fichier sur cet appareil. retire-le, puis choisis-le à nouveau.
+
+android.import.files = fichiers
+
+android.import.imports.wait.device.until.connect = les importations restent sur cet appareil jusqu’à ce que tu connectes un journal.
+
+android.import.imports.wait.until.confirm.journal = les importations attendent que tu confirmes la marque de ton journal.
+
+android.import.imports.wait.until.journal.updated = les importations attendent la mise à jour de ton journal.
+
+android.import.journal = dans ton journal.
+
+android.import.journal.couldn.t.accept = ton journal n’a pas pu accepter cet élément.
+
+android.import.journal.stopped.accepting.device.imports = ton journal n’accepte plus cet appareil. les importations restent ici jusqu’à une nouvelle association.
+
+android.import.keeps.saving.if.close = l’enregistrement continue si tu fermes cette vue.
+
+android.import.line.label.refusaltext.line.reason = { $label } : { $reason }
+
+android.import.moreimports = autres importations
+
+android.import.moreimports.subline = guides, options et historique des importations dans ton journal
+
+android.import.notgoingjournalright = ces éléments ne vont pas dans ton journal pour l’instant. chacun indique pourquoi.
+
+android.import.nothing.changed.may.have.moved = rien n’a changé. l’élément a peut-être progressé. vérifie la liste.
+
+android.import.nothing.yet = rien pour l’instant.
+
+android.import.nothingwassaved = rien n’a été enregistré sur cet appareil.
+
+android.import.notify.channel = envoi des importations
+
+android.import.notify.checking = { $filename } · vérification du fichier
+
+android.import.notify.paused = en pause à { $sent } sur { $total } · en attente de ton journal
+
+android.import.notify.sending = { $filename } · { $sent } sur { $total }
+
+android.import.notify.title = envoi vers ton journal
+
+android.import.ok = ok
+
+android.import.openscreenshots = ouvrir les captures d’écran
+
+android.import.queue.offline = en attente de la reconnexion de ton journal.
+
+android.import.recent = récent
+
+android.import.recent.all.history = tout l’historique des importations dans ton journal
+
+android.import.recent.in.journal = dans ton journal · { $relative }
+
+android.import.recent.open.a11y = { $name }, dans ton journal, { $relative }. ouvrir dans ton journal.
+
+android.import.remove = retirer
+
+android.import.remove.row.name = retirer { $name } ?
+
+android.import.remove.row.name.n2 = retirer { $name }
+
+android.import.removes.copy.device.journal.may = la copie sur cet appareil est supprimée. celle en attente dans ton journal y reste jusqu’à ce que tu la supprimes ou qu’elle expire.
+
+android.import.removes.copy.device.so.won = la copie sur cet appareil est supprimée. elle n’arrivera donc pas dans ton journal.
+
+android.import.review.detail.general = enregistré dans ton journal. consulte l’aperçu et confirme pour commencer.
+
+android.import.review.detail.hour = enregistré dans ton journal. vérifie sous une heure avant que ton journal supprime la copie en attente.
+
+android.import.review.expired.detail = la copie en attente dans ton journal a expiré. cet appareil conserve encore le fichier.
+
+android.import.review.expired.label = expiré
+
+android.import.review.in.journal = vérifier dans ton journal
+
+android.import.review.in.journal.a11y = vérifier { $name } dans ton journal
+
+android.import.row.checking = vérification du fichier complet en cours
+
+android.import.row.paused = en pause à { $sent } sur { $total }. l’envoi reprend à partir de là.
+
+android.import.row.progress = { $sent } sur { $total } ({ $percent } %)
+
+android.import.row.resuming = reprise à { $sent } sur { $total }
+
+android.import.row.sending.detail = envoi vers ton journal…
+
+android.import.row.waiting.detail = en attente d’envoi vers ton journal
+
+android.import.s.already.gone.from.device = cet élément n’est déjà plus sur cet appareil.
+
+android.import.s.already.journal = cet élément est déjà dans ton journal.
+
+android.import.s.larger.than.journal.takes = cet élément dépasse la taille acceptée par ton journal
+
+android.import.s.sending.now.so.nothing = l’envoi est en cours, donc rien n’a changé.
+
+android.import.saving.device.line.done.n1 = { $done ->
+    [one] enregistrement sur cet appareil : { $done } sur { $total }
+    [many] enregistrement sur cet appareil : { $done } sur { $total }
+    *[other] enregistrement sur cet appareil : { $done } sur { $total }
+}
+
+android.import.screenshotscometheirown = les captures d’écran arrivent automatiquement.
+
+android.import.send.again.review = renvoyer pour vérification
+
+android.import.send.again.review.a11y = renvoyer { $name } pour vérification
+
+android.import.sending = envoi en cours
+
+android.import.sending.journal = envoi vers ton journal.
+
+android.import.setupscreenshots = configurer les captures d’écran
+
+android.import.something.were.adding.didn.t = un élément que tu ajoutais n’a pas été enregistré jusqu’au bout. ajoute-le de nouveau.
+
+android.import.state.items.size.share.sheet = { $count ->
+    [one] et { $count } de plus
+    [many] et { $count } de plus
+    *[other] et { $count } de plus
+}
+
+android.import.there.isn.t.enough.room = il n’y a pas assez de place sur cet appareil
+
+android.import.tile.attention.count = { $count ->
+    [one] { $count } élément
+    [many] { $count } d’éléments
+    *[other] { $count } éléments
+}
+
+android.import.tile.checking = vérification du fichier en cours
+
+android.import.tile.paused = en pause
+
+android.import.tile.progress = { $sent } sur { $total }
+
+android.import.tile.progress.queued = { $queued ->
+    [one] { $sent } sur { $total } · { $queued } de plus en attente
+    [many] { $sent } sur { $total } · { $queued } de plus en attente
+    *[other] { $sent } sur { $total } · { $queued } de plus en attente
+}
+
+android.import.tile.ready.count = { $count ->
+    [one] { $count } à vérifier dans ton journal
+    [many] { $count } à vérifier dans ton journal
+    *[other] { $count } à vérifier dans ton journal
+}
+
+android.import.tile.ready.to.review = à vérifier
+
+android.import.tile.sending.count = { $count ->
+    [one] { $count } fichier
+    [many] { $count } de fichiers
+    *[other] { $count } fichiers
+}
+
+android.import.tile.waiting.count = { $count ->
+    [one] { $count } en attente
+    [many] { $count } en attente
+    *[other] { $count } en attente
+}
+
+android.import.tile.waiting.journal = en attente de ton journal
+
+android.import.try.now.row.name = réessayer maintenant pour { $name }
+
+android.import.waiting = en attente
+
+android.import.waiting.for.review = en attente de ta vérification
+
+android.import.waiting.go.journal = en attente d’envoi vers ton journal.
+
+android.intake.events = { $count ->
+    [one] { $count } événement
+    [many] { $count } d’événements
+    *[other] { $count } événements
+}
+
+android.intake.hours = { $count ->
+    [one] { $count } heure
+    [many] { $count } d’heures
+    *[other] { $count } heures
+}
+
+android.intake.items = { $count ->
+    [one] { $count } élément
+    [many] { $count } d’éléments
+    *[other] { $count } éléments
+}
+
+android.intake.kilometers = { $count ->
+    [one] { $count } kilomètre
+    [many] { $count } de kilomètres
+    *[other] { $count } kilomètres
+}
+
+android.intake.lasttaken = dernière réception
+
+android.intake.lessthankilometer = moins d’un kilomètre
+
+android.intake.lessthanmile = moins d’un mile
+
+android.intake.lessthanminute = moins d’une minute
+
+android.intake.miles = { $count ->
+    [one] { $count } mile
+    [many] { $count } de miles
+    *[other] { $count } miles
+}
+
+android.intake.minago = { $count ->
+    [one] il y a { $count } min
+    [many] il y a { $count } min
+    *[other] il y a { $count } min
+}
+
+android.intake.minutes = { $count ->
+    [one] { $count } minute
+    [many] { $count } de minutes
+    *[other] { $count } minutes
+}
+
+android.intake.notes = { $count ->
+    [one] { $count } note
+    [many] { $count } de notes
+    *[other] { $count } notes
+}
+
+android.intake.nothingyet = rien pour l’instant
+
+android.intake.photos = { $count ->
+    [one] { $count } photo
+    [many] { $count } de photos
+    *[other] { $count } photos
+}
+
+android.intake.screenshots = { $count ->
+    [one] { $count } capture d’écran
+    [many] { $count } de captures d’écran
+    *[other] { $count } captures d’écran
+}
+
+android.intake.sofar = jusqu’ici
+
+android.intake.startedthismonth = { $month ->
+    *[january] { $day } janvier
+    [february] { $day } février
+    [march] { $day } mars
+    [april] { $day } avril
+    [may] { $day } mai
+    [june] { $day } juin
+    [july] { $day } juillet
+    [august] { $day } août
+    [september] { $day } septembre
+    [october] { $day } octobre
+    [november] { $day } novembre
+    [december] { $day } décembre
+}
+
+android.intake.startedyear = { $month ->
+    *[january] { $day } janvier { $year }
+    [february] { $day } février { $year }
+    [march] { $day } mars { $year }
+    [april] { $day } avril { $year }
+    [may] { $day } mai { $year }
+    [june] { $day } juin { $year }
+    [july] { $day } juillet { $year }
+    [august] { $day } août { $year }
+    [september] { $day } septembre { $year }
+    [october] { $day } octobre { $year }
+    [november] { $day } novembre { $year }
+    [december] { $day } décembre { $year }
+}
+
+android.intake.totalsince = { $total }, depuis le { $started }
+
+android.intake.yesterday = hier
+
+android.journal.close = fermer
+
+android.journal.couldn.t.reach.journal.keep = impossible de joindre ton journal. laisse l’app solstone ouverte et réessaie.
+
+android.journal.couldn.t.save.that.try = impossible d’enregistrer cet élément. réessaie.
+
+android.journal.dismiss = fermer
+
+android.journal.file.selection.isn.t.available = pour ajouter un fichier ici, utilise la tuile d’importation ou partage le fichier avec ton journal.
+
+android.journal.lost.connection.journal.keep.solstone = connexion à ton journal perdue. laisse l’app solstone ouverte et réessaie.
+
+android.journal.that.link.isn.t.available = ce lien n’est pas disponible dans l’app.
+
+android.journalmark.cancel.pairing = annuler l’association
+
+android.journalmark.cancel.pairing.discard.attempt = annuler l’association et abandonner cette tentative
+
+android.journalmark.check.journal.s.mark.didn = la vérification de la marque de ton journal n’a pas abouti. ça ne veut pas dire que les marques diffèrent.
+
+android.journalmark.connecting = connexion en cours…
+
+android.journalmark.continue.anyway = continuer quand même
+
+android.journalmark.continue.pairing.without.verifying.journal = poursuivre l’association sans vérifier la marque du journal
+
+android.journalmark.couldn.t.disconnect.phone.try = impossible de déconnecter ce téléphone. réessaie.
+
+android.journalmark.couldn.t.verify = vérification impossible
+
+android.journalmark.couldntsaveanswer = impossible d’enregistrer ta réponse. réessaie.
+
+android.journalmark.disconnecting.phone = déconnexion de ce téléphone en cours…
+
+android.journalmark.does.match.journal = est-ce que ça correspond à ton journal ?
+
+android.journalmark.fallbackjournal = journal
+
+android.journalmark.fallbackmark = marque
+
+android.journalmark.fallbackunavailable = indisponible
+
+android.journalmark.fallbackyour = ton
+
+android.journalmark.journal.not.set.up.yet = ton journal, pas encore configuré
+
+android.journalmark.journal.s.mark.unavailable.right = la marque de ton journal, indisponible pour l’instant
+
+android.journalmark.journal.shows.same.mark.its = ton journal affiche cette même marque dans son app réseau. elle doit correspondre exactement.
+
+android.journalmark.noidentity = aucune identité présentée
+
+android.journalmark.notchanged = aucun changement
+
+android.journalmark.notconfirmed = ton journal, marque non confirmée
+
+android.journalmark.notreadyet = ton journal, marque pas encore lue
+
+android.journalmark.pairingstaysnothingwaiting = ton association reste comme avant. ce lien n’a rien transféré de ce qui attend sur ce téléphone à ce journal.
+
+android.journalmark.phone.connected.journal = ce téléphone est connecté à ton journal.
+
+android.journalmark.phone.no.longer.connected.that = ce téléphone n’est plus connecté à ce journal.
+
+android.journalmark.scan.again = scanner à nouveau
+
+android.journalmark.that.doesn.t.match = ça ne correspond pas
+
+android.journalmark.wordnot = non
+
+android.journalmark.wordpresented = présentée
+
+android.journalmark.yes.my.journal = oui, c’est mon journal
+
+android.licences.agpl30only = AGPL-3.0-only
+
+android.licences.cc30us = CC BY 3.0 US
+
+android.licences.comfortaa = Comfortaa
+
+android.licences.efflongwordlist = longue liste de mots de l’EFF
+
+android.licences.effwordlist = la longue liste de mots de l’EFF est publiée par l’Electronic Frontier Foundation sous licence { $licenseurl }
+
+android.licences.iscmit = ISC et MIT
+
+android.licences.lucide = Lucide
+
+android.licences.markuses = la marque de ton journal utilise des icônes de Lucide et des mots de la longue liste de mots de l’EFF.
+
+android.migration.anything.waiting.send.stays.device = tout ce qui est en attente d’envoi reste sur cet appareil jusqu’à ce qu’il soit prêt.
+
+android.migration.anything.waiting.send.stays.device.n2 = tout ce qui est en attente d’envoi reste sur cet appareil. réessaie quand ton journal sera joignable.
+
+android.migration.can.keep.both.or.choose = tu peux garder les deux ou choisir l’appareil que celui-ci remplacera.
+
+android.migration.can.t.reach.journal = impossible de joindre ton journal
+
+android.migration.check.again = vérifier à nouveau
+
+android.migration.checking.choice = vérification de ton choix en cours
+
+android.migration.choice.needs.attention = choix à vérifier
+
+android.migration.choose.device = choisir un appareil
+
+android.migration.couldn.t.load.devices.journal = impossible de charger les appareils de ton journal. réessaie quand ton journal sera joignable.
+
+android.migration.device.continues.its.name.history = cet appareil reprend son nom et son historique. l’appareil choisi perdra l’accès à ton journal.
+
+android.migration.device.couldn.t.open.its = cet appareil n’a pas pu ouvrir sa connexion enregistrée à ton journal. tout ce qui est en attente d’envoi est encore ici. associe-le à nouveau pour rétablir la connexion.
+
+android.migration.device.couldn.t.read.its = cet appareil n’a pas pu lire sa connexion enregistrée. rien de ce qui est en attente d’envoi n’a été supprimé.
+
+android.migration.device.last.reached = dernier contact avec ton journal { $relative }
+
+android.migration.device.no.longer.available = appareil devenu indisponible
+
+android.migration.device.paired = associé { $relative }
+
+android.migration.devices.unavailable = appareils indisponibles
+
+android.migration.getting.device.ready = préparation de cet appareil en cours
+
+android.migration.journal.couldn.t.apply.choice = ton journal n’a pas pu appliquer ce choix. ta connexion actuelle fonctionne toujours.
+
+android.migration.journal.doesn.t.support.move = ton journal ne permet pas encore ce transfert. tout ce qui est en attente d’envoi reste sur cet appareil. mets ton journal à jour, puis réessaie.
+
+android.migration.journal.hasn.t.confirmed.result = ton journal n’a pas encore confirmé le résultat.
+
+android.migration.journal.update.needed = mise à jour du journal nécessaire
+
+android.migration.no.other.paired.devices = aucun autre appareil associé
+
+android.migration.pair.again = associer à nouveau
+
+android.migration.replace = remplacer "{ $it }" ?
+
+android.migration.replace.selected.device = remplacer l’appareil choisi ?
+
+android.migration.replacing.one.devices = est-ce que cet appareil en remplace un autre ?
+
+android.migration.saved.connection.unavailable = connexion enregistrée indisponible
+
+android.migration.saving.choice = enregistrement de ton choix en cours
+
+android.migration.technical.details = détails techniques
+
+android.migration.that.device.no.longer.listed = cet appareil ne figure plus dans ton journal. choisis un autre appareil ou garde les deux.
+
+android.migration.try.again = réessayer
+
+android.native.close.drawer = Fermer le menu de navigation
+
+android.native.close.sheet = Fermer le panneau
+
+android.native.default.popup.window.title = Fenêtre Pop-up
+
+android.native.in.progress = En cours
+
+android.native.m3c.dialog = Boîte de dialogue
+
+android.native.navigation.menu = Menu de navigation
+
+android.native.not.selected = Non sélectionné
+
+android.native.selected = Sélectionné
+
+android.native.state.off = Désactivé
+
+android.native.state.on = Activé
+
+android.native.switch.role = Interrupteur
+
+android.obsidian.accessvaultlostchoose = l’accès à ce coffre a été perdu. choisis le coffre à nouveau.
+
+android.obsidian.androidmaydelaybackground = android peut retarder les vérifications en arrière-plan. si tu forces l’arrêt de l’app, ouvre-la pour relancer les vérifications.
+
+android.obsidian.anotherdevice = un autre appareil
+
+android.obsidian.anotherdevicehassynced = un autre appareil a synchronisé un coffre portant ce nom.
+
+android.obsidian.bringingnotes = { $done ->
+    [one] importation de notes : { $done } sur { $total }
+    [many] importation de notes : { $done } sur { $total }
+    *[other] importation de notes : { $done } sur { $total }
+}
+
+android.obsidian.changes = { $count ->
+    [one] { $count } modification
+    [many] { $count } de modifications
+    *[other] { $count } modifications
+}
+
+android.obsidian.checkscontinuechangeswait = les vérifications continuent. les modifications restent sur ce téléphone jusqu’à la reprise.
+
+android.obsidian.choicecouldntsaved = impossible d’enregistrer ton choix. réessaie.
+
+android.obsidian.chooseanotherfolder = choisir un autre dossier
+
+android.obsidian.choosefolder = choisir un dossier
+
+android.obsidian.choosevaultagain = choisir à nouveau le coffre
+
+android.obsidian.choosevaultdevicestorage = choisis un coffre dans le stockage de l’appareil. les coffres conservés uniquement dans Obsidian sont indisponibles ici.
+
+android.obsidian.continue = continuer
+
+android.obsidian.earlierdate = une date antérieure
+
+android.obsidian.firstsync = première synchronisation
+
+android.obsidian.folderisntobsidian = ce dossier n’est pas un coffre Obsidian. choisis le dossier de ton coffre.
+
+android.obsidian.journalneedsupdatebefore = ton journal doit être mis à jour avant de pouvoir recevoir ces notes. les modifications restent sur ce téléphone.
+
+android.obsidian.lastchecked = dernière vérification
+
+android.obsidian.markdownnotesvaultchoose = les notes markdown du coffre choisi vont dans ton journal. le coffre reste intact.
+
+android.obsidian.notavailable = indisponible
+
+android.obsidian.notes = { $count ->
+    [one] { $count } note
+    [many] { $count } de notes
+    *[other] { $count } notes
+}
+
+android.obsidian.pauseobsidian = mettre Obsidian en pause
+
+android.obsidian.resumeobsidian = reprendre Obsidian
+
+android.obsidian.sinitialdonesinitialtotal = { $initialdone } sur { $initialtotal } notes
+
+android.obsidian.somechangescouldnt = certaines modifications n’ont pas pu atteindre ton journal. elles restent sur ce téléphone.
+
+android.obsidian.somenotescouldnt = certaines notes n’ont pas pu être lues. elles seront vérifiées à nouveau.
+
+android.obsidian.toolarge = { $count ->
+    [one] { $count } note est trop volumineuse pour être importée.
+    [many] { $count } de notes sont trop volumineuses pour être importées.
+    *[other] { $count } notes sont trop volumineuses pour être importées.
+}
+
+android.obsidian.turningoffremovesnothing = désactiver cette source ne retire rien de ton journal. les modifications en attente restent sur ce téléphone.
+
+android.obsidian.turnobsidian = activer Obsidian
+
+android.obsidian.turnoffbeforechoosing = désactive cette source avant de choisir un autre coffre.
+
+android.obsidian.turnoffobsidian = désactiver Obsidian
+
+android.obsidian.vault = coffre
+
+android.obsidian.vaultcouldntchecked = impossible de vérifier le coffre. réessaie.
+
+android.obsidian.vaultsnamecan = ce nom de coffre ne peut pas être utilisé. choisis un autre coffre.
+
+android.obsidian.waitingjournalupdate = en attente d’une mise à jour du journal
+
+android.obsidian.warningvault = le coffre "{ $warningvault }" a été synchronisé pour la dernière fois depuis { $warningdevice } le { $date }. continuer aussi depuis ce téléphone ?
+
+android.ownerfacts.line = —
+
+android.pairing.already.pairing.give.moment = association déjà en cours. attends un instant.
+
+android.pairing.app.busy.give.moment = l’app est occupée. attends un instant.
+
+android.pairing.camera.couldn.t.start.try = l’appareil photo n’a pas démarré. réessaie. si une autre app l’utilise, ferme-la d’abord.
+
+android.pairing.camera.off.solstone.app.so = l’appareil photo est désactivé pour l’app solstone, qui ne peut donc pas lire de code d’association. active-le dans les paramètres android ou ouvre le lien d’association de ton journal sur ce téléphone.
+
+android.pairing.connect = connecter
+
+android.pairing.couldn.t.check.journal.phone = impossible de vérifier le journal auquel ce téléphone est déjà connecté. rien n’a donc changé. vérifie que ton journal est joignable, puis réessaie.
+
+android.pairing.couldn.t.find.journal.at = journal introuvable à l’adresse { $endpointhost }. vérifie l’adresse, puis réessaie avec un nouveau code d’association.
+
+android.pairing.couldn.t.reach.journal.at = impossible de joindre ton journal à l’adresse { $outcome }. vérifie qu’il fonctionne, puis réessaie.
+
+android.pairing.couldn.t.reach.journal.at.n2 = impossible de joindre ton journal à l’adresse { $outcome }. vérifie qu’il fonctionne et qu’il est sur le même wi-fi, puis réessaie. certains réseaux bloquent les connexions directes entre appareils. tu peux aussi passer ton journal au réseau privé pour l’associer où que tu sois.
+
+android.pairing.device.isn.t.network.get = cet appareil n’est connecté à aucun réseau. reconnecte-le, puis réessaie. ce que l’app solstone a reçu reste sur cet appareil et va dans ton journal dès qu’elle peut le joindre.
+
+android.pairing.enter.valid.pairing.link.from = saisis un lien d’association valide provenant de ton journal.
+
+android.pairing.journal.s.computer.open.network = sur l’ordinateur de ton journal, ouvre "{ $networklabel }" et choisis "{ $pairadevice }". scanne ensuite le code affiché.
+
+android.pairing.looking.code = recherche d’un code
+
+android.pairing.open.android.settings = ouvrir les paramètres android
+
+android.pairing.paired = associé
+
+android.pairing.pairing.didn.t.go.through = l’association n’a pas abouti. affiche un nouveau code d’association dans ton journal, puis réessaie.
+
+android.pairing.pairing.link = lien d’association
+
+android.pairing.pairing.window.closed.show.new = la fenêtre d’association s’est fermée. affiche un nouveau code d’association dans ton journal, puis réessaie.
+
+android.pairing.paste.link = coller un lien
+
+android.pairing.phone.already.connected.working.journal = ce téléphone est déjà connecté à un journal qui fonctionne. dissocie ce téléphone, puis réessaie pour connecter un autre journal.
+
+android.pairing.scan.code = scanner un code
+
+android.pairing.solstone.app.using.camera.right = l’app solstone utilise actuellement l’appareil photo. réessaie ou désactive la source appareil photo pour scanner le code.
+
+android.pairing.something.answered.at.value.but = quelque chose a répondu à l’adresse { $endpointport } sans pouvoir prouver qu’il s’agit de ton journal. vérifie que tu es sur le réseau de ton journal, directement ou via ton vpn, puis réessaie.
+
+android.pairing.that.pairing.link.isn.t = l’app solstone ne peut pas lire ce lien d’association. affiche un nouveau code d’association dans ton journal, puis réessaie.
+
+android.phone.about = à propos
+
+android.phone.already.home = déjà sur l’accueil
+
+android.phone.audio = audio
+
+android.phone.calendar = calendrier
+
+android.phone.cancel = annuler
+
+android.phone.event.log.couldn.t.be = impossible de lire le log des événements.
+
+android.phone.file = fichier
+
+android.phone.from.journal = de ton journal
+
+android.phone.google.play.services = services Google Play
+
+android.phone.help = aide
+
+android.phone.image = image
+
+android.phone.import.saved = { $count ->
+    [one] enregistré sur cet appareil : { $count }
+    [many] enregistré sur cet appareil : { $count }
+    *[other] enregistré sur cet appareil : { $count }
+}
+
+android.phone.item = élément
+
+android.phone.keep.both = garder les deux
+
+android.phone.not.home = absent de l’accueil
+
+android.phone.not.now = pas maintenant
+
+android.phone.notifications = notifications
+
+android.phone.open.any.source.change.what = ouvre une source pour modifier son fonctionnement et ajouter ou retirer sa tuile.
+
+android.phone.pdf = PDF
+
+android.phone.replace.device = remplacer l’appareil
+
+android.phone.screen = écran
+
+android.phone.solstone.phone = solstone sur téléphone
+
+android.phone.some.events.couldn.t.be = certains événements n’ont pas pu être lus.
+
+android.phone.source.obsidian = Obsidian
+
+android.phone.source.route.fixed = { $route ->
+    [direct] directement à ton journal
+    [both-sol] directement à ton journal ou via le relais exploité par { $company }
+    [both-other] directement à ton journal ou via un relais
+    [relay-sol] via le relais exploité par { $company }
+    *[relay-other] via un relais
+}
+
+android.phone.source.watch = montre
+
+android.phone.status.unavailable = état indisponible
+
+android.phone.text = texte
+
+android.phone.try.now = essayer maintenant
+
+android.phone.up = actif
+
+android.phone.watch.start = démarrer sur ta montre
+
+android.push.fallbackbody = tu as une nouvelle notification.
+
+android.push.intake = réception
+
+android.push.needs.attention = à vérifier
+
+android.push.off = désactivé
+
+android.push.on = activé
+
+android.push.setting.up = configuration en cours
+
+android.push.short.heads.up.never.content = un bref signal, jamais le contenu
+
+android.push.start.intake = démarrer la réception
+
+android.push.stop.intake = arrêter la réception
+
+android.push.test.notification = notification de test
+
+android.push.title = solstone
+
+android.screenshots.addsscreenshotstakejournal = ajoute à ton journal les captures d’écran que tu prends pendant l’activation.
+
+android.screenshots.all = la totalité
+
+android.screenshots.allowaccess = à l’écran suivant, utilise ce dossier et autorise l’accès.
+
+android.screenshots.backfillinyourjournal = { $done ->
+    [one] { $done } sur { $total } dans ton journal
+    [many] { $done } sur { $total } dans ton journal
+    *[other] { $done } sur { $total } dans ton journal
+}
+
+android.screenshots.backfillscreenshots = { $done ->
+    [one] captures d’écran dans ton journal : { $done } sur { $total }
+    [many] captures d’écran dans ton journal : { $done } sur { $total }
+    *[other] captures d’écran dans ton journal : { $done } sur { $total }
+}
+
+android.screenshots.beforetoday = d’avant aujourd’hui
+
+android.screenshots.bringin = { $count ->
+    [one] importer { $count } capture d’écran
+    [many] importer { $count } de captures d’écran
+    *[other] importer { $count } captures d’écran
+}
+
+android.screenshots.cantreadanymore = l’app solstone ne peut plus lire le dossier { $foldername }. il a peut-être été déplacé. choisis-le à nouveau pour continuer à recevoir les captures d’écran.
+
+android.screenshots.cantreadfolder = impossible de lire le dossier { $foldername }.
+
+android.screenshots.choosefolder = choisir le dossier { $foldername }
+
+android.screenshots.choosefolder2 = choisir le dossier
+
+android.screenshots.choosehowfarback = choisis jusqu’où remonter, puis importe-les.
+
+android.screenshots.couldntcountscreenshots = impossible de compter tes captures d’écran.
+
+android.screenshots.folder = dossier
+
+android.screenshots.foldername = { $foldername }
+
+android.screenshots.foldername2 = { $foldername }
+
+android.screenshots.last30days = les 30 derniers jours
+
+android.screenshots.last6months = les 6 derniers mois
+
+android.screenshots.lastyear = les 12 derniers mois
+
+android.screenshots.llseehowmany = tu verras le nombre de captures d’écran avant qu’elles soient importées.
+
+android.screenshots.nothingbeforetoday = rien d’avant aujourd’hui
+
+android.screenshots.onlywhatsolstoneapp = seules les images que l’app solstone reconnaît comme captures d’écran sont importées.
+
+android.screenshots.pause = mettre en pause
+
+android.screenshots.pausedscreenshotstakewhile = tu as mis cette source en pause. les captures d’écran faites pendant la pause ne sont pas importées.
+
+android.screenshots.resume = reprendre
+
+android.screenshots.screenshotalreadyjournalstays = une capture d’écran déjà dans ton journal y reste si tu la supprimes du dossier.
+
+android.screenshots.screenshotcouldntcome = cette capture d’écran n’a pas pu être importée et reste dans le dossier.
+
+android.screenshots.screenshotcouldntread = cette capture d’écran n’a pas pu être lue.
+
+android.screenshots.screenshots = captures d’écran
+
+android.screenshots.screenshotsalreadyjournalaren = les captures d’écran déjà dans ton journal ne sont pas réimportées.
+
+android.screenshots.screenshotstakewaitdevice = tes captures d’écran restent sur cet appareil jusqu’à ce que tu connectes un journal.
+
+android.screenshots.screenshottoobigcome = cette capture d’écran est trop volumineuse pour être importée et reste dans le dossier.
+
+android.screenshots.solstoneapplooksnew = l’app solstone cherche de nouvelles captures d’écran à l’ouverture. elles peuvent mettre du temps à arriver dans ton journal.
+
+android.screenshots.solstoneapplooksnew2 = l’app solstone cherche de nouvelles captures d’écran à l’ouverture et parfois en arrière-plan. elles peuvent mettre du temps à arriver dans ton journal.
+
+android.screenshots.solstoneappreadsonly = l’app solstone ne lit que le dossier que tu choisis.
+
+android.screenshots.startfromtoday = commencer à partir d’aujourd’hui
+
+android.screenshots.waitinggojournal = en attente d’envoi vers ton journal
+
+android.screenshots.waitingjournalupdatescreenshots = en attente d’une mise à jour du journal. tes captures d’écran restent sur cet appareil.
+
+android.screenshots.whatsalreadyjournal = ton journal garde son contenu si tu mets cette source en pause ou la désactives.
+
+android.screenshots.whilesolstoneapptakes = tant que cette source est activée, l’app solstone reçoit tes captures d’écran et ton journal garde chacune à la minute où tu l’as prise.
+
+android.setup.add.more = ajouter d’autres sources
+
+android.setup.good.afternoon = bon après-midi
+
+android.setup.good.evening = bonsoir
+
+android.setup.good.morning = bonjour
+
+android.setup.i.already.have.one = j’en ai déjà un
+
+android.setup.import = importation
+
+android.setup.journal.always.private.only.yours = ton journal est toujours privé et n’appartient qu’à toi.
+
+android.setup.opensetuppage = ouvrir la page de configuration
+
+android.setup.photos.files = photos et fichiers
+
+android.setup.scanpairingcode = scanner son code d’association
+
+android.setup.send.yourself.link = envoie-toi le lien
+
+android.setup.setupjournal = configurer un journal
+
+android.setup.solstone.app.takes.what.share = l’app solstone reçoit ce que tu partages avec elle, et tout va dans ton journal.
+
+android.setup.sources = sources
+
+android.setup.today.journal.lives.computer.own = pour l’instant, il se trouve sur un ordinateur qui t’appartient.
+
+android.setup.welcome.solstone = bienvenue dans solstone.
+
+android.setup.what.share.stays.device.isn = ce que tu partages reste sur cet appareil et n’est pas traité avant que tu connectes un journal.
+
+android.shelf.address = adresse
+
+android.shelf.android.decides.whether.solstone.app = android décide si l’app solstone peut t’envoyer des notifications
+
+android.shelf.app.installed.but.needs.be = { $app } est installée. ouvre-la une fois pour qu’elle puisse transmettre les notifications de ton journal, puis reviens ici.
+
+android.shelf.app.permissions = autorisations de l’app
+
+android.shelf.app.that.delivers.notifications.uses = le serveur de l’app de notifications a une adresse qui ne commence pas par { $httpsword }. les notifications de ton journal n’arrivent qu’aux adresses qui commencent par { $httpsword }. change le serveur de l’app, puis reviens ici.
+
+android.shelf.check.connection = vérifier la connexion
+
+android.shelf.checking = vérification en cours…
+
+android.shelf.choose.app.deliver.notifications = choisir une app pour transmettre les notifications
+
+android.shelf.connect.journal = connecter un journal
+
+android.shelf.connection = connexion
+
+android.shelf.couldn.t.forget.journal.try = impossible de dissocier ce journal. réessaie.
+
+android.shelf.couldn.t.reach.journal = impossible de joindre ton journal
+
+android.shelf.couldn.t.reach.journal.at = impossible de joindre ton journal à l’adresse { $it }
+
+android.shelf.couldn.t.send.test.notification = impossible d’envoyer une notification de test. vérifie les paramètres de notification, puis réessaie.
+
+android.shelf.couldn.t.unpair.device.try = impossible de dissocier cet appareil. réessaie.
+
+android.shelf.delivered.by = transmis par
+
+android.shelf.device.choice = choix de l’appareil
+
+android.shelf.email.support = contacter l’assistance par e-mail
+
+android.shelf.event.log = log des événements
+
+android.shelf.fingerprint = empreinte
+
+android.shelf.forget = dissocier
+
+android.shelf.forget.journal = dissocier ce journal
+
+android.shelf.forget.journal.n2 = dissocier ce journal ?
+
+android.shelf.free.open.source.from.f = gratuit et open source, disponible sur F-Droid
+
+android.shelf.gap.record = relevé des données manquantes
+
+android.shelf.get.help = obtenir de l’aide
+
+android.shelf.get.ntfy = obtenir ntfy
+
+android.shelf.haptics = vibrations
+
+android.shelf.journal.holds.what.share.with = ton journal garde ce que tu partages avec l’app solstone sur cet appareil.
+
+android.shelf.manufacturer.model = { $manufacturer } { $model }
+
+android.shelf.microphone.location.camera.android.settings = microphone, localisation et appareil photo, dans les paramètres android
+
+android.shelf.more.than.one.app.phone = plusieurs apps sur ce téléphone peuvent transmettre les notifications
+
+android.shelf.name = nom
+
+android.shelf.not.answered = sans réponse
+
+android.shelf.not.reaching.phone = n’arrive pas sur ce téléphone
+
+android.shelf.nothing.more.from.device.goes = ce journal ne reçoit plus rien de cet appareil. ce qui y est arrivé y reste, et les éléments encore en attente iront dans le prochain journal que tu associeras.
+
+android.shelf.nothing.yet.fills.as.app = rien pour l’instant. cette liste se remplit à mesure que l’app fonctionne.
+
+android.shelf.notifications.from.journal.need.separate = une autre app est nécessaire pour que les notifications de ton journal arrivent sur ce téléphone. aucune n’est installée. installe ntfy, ouvre-la une fois, puis reviens ici.
+
+android.shelf.off.until.turn.journal.encrypts = désactivé jusqu’à ce que tu l’actives. ton journal chiffre chaque notification pour la clé propre à ce téléphone.
+
+android.shelf.open.notification.settings = ouvrir les paramètres de notification
+
+android.shelf.pair.new.journal = associer un nouveau journal
+
+android.shelf.privacy = confidentialité
+
+android.shelf.problem.reports = rapports de problème
+
+android.shelf.reached.journal = arrivé dans ton journal
+
+android.shelf.report.problem = signaler un problème
+
+android.shelf.review.send.support.site = vérifier et envoyer sur le site d’assistance
+
+android.shelf.save.problem.report = enregistrer un rapport de problème
+
+android.shelf.saved = enregistré
+
+android.shelf.saved.device = enregistré sur cet appareil
+
+android.shelf.send.test.notification = envoyer une notification de test
+
+android.shelf.settings = paramètres
+
+android.shelf.status = état
+
+android.shelf.support.solstone.app = { $url }
+
+android.shelf.unpair = dissocier
+
+android.shelf.unpair.device = dissocier cet appareil ?
+
+android.shelf.when.there.s.something.worth = quand il y a quelque chose à voir
+
+android.shellactivity.confirmjournalsmark = confirme la marque de ton journal pour envoyer les éléments en attente.
+
+android.shellactivity.connectagain = reconnecter
+
+android.shellactivity.copyfulllinkchat = copie le lien complet depuis ta conversation et ouvre-le à nouveau.
+
+android.shellactivity.googleplayservicesneeds = les services Google Play sont à vérifier. active-les ou mets-les à jour dans les paramètres du téléphone pour reprendre le transfert depuis la montre.
+
+android.shellactivity.heldmaterialcouldnot = impossible de lire les éléments en attente. vérifie le stockage dans les paramètres du téléphone et rouvre solstone.
+
+android.shellactivity.journaldeliverywaitingcheck = l’envoi vers ton journal est en attente. vérifie la connexion depuis sa carte. les éléments restent sur ce téléphone.
+
+android.shellactivity.journallinkisnt = ce lien de journal n’est pas valide.
+
+android.shellactivity.journalnolongeraccepts = ton journal n’accepte plus ce téléphone. reconnecte-le et confirme la marque du journal. les éléments en attente restent sur tes appareils.
+
+android.shellactivity.norecentcontactkeep = aucun contact récent. garde ta montre et ton téléphone connectés et ouvre solstone sur ta montre. les éléments en attente restent sur tes appareils.
+
+android.shellactivity.openjournal = ouvrir le journal
+
+android.shellactivity.updatesolstonephonecontinue = mets à jour solstone sur ce téléphone pour poursuivre le transfert.
+
+android.shellactivity.updatesolstonewatchcontinue = mets à jour solstone sur ta montre pour poursuivre le transfert.
+
+android.source.about.solstone = à propos de solstone
+
+android.source.access.journal.was.revoked = l’accès à ton journal a été révoqué
+
+android.source.android.asks.each.time.turn = android demande à chaque activation. l’audio et l’appareil photo ont chacun leur propre réglage.
+
+android.source.another.app.has.microphone.or = une autre app utilise le microphone, ou l’accès est désactivé. l’audio reprend dès que le microphone se libère ou que l’accès est rétabli.
+
+android.source.audio.intake.may.resume.after = la réception audio peut reprendre après le redémarrage
+
+android.source.audio.off.setting.may.not = la désactivation de l’audio n’a peut-être pas été enregistrée
+
+android.source.checked = dernier contact { $it }
+
+android.source.connected = connecté
+
+android.source.couldn.t.confirm.stop.was = impossible de confirmer l’enregistrement de l’arrêt
+
+android.source.couldn.t.save.journal.access = impossible d’enregistrer l’accès au journal sur ce téléphone
+
+android.source.details = détails
+
+android.source.device = cet appareil
+
+android.source.device.low.storage.free.up = cet appareil manque d’espace. libère de la place avant de réactiver cette source.
+
+android.source.device.not.processed.until.connect = sur cet appareil, sans traitement avant que tu connectes un journal.
+
+android.source.device.restarted.intake.didn.t = cet appareil a redémarré et la réception n’a pas repris automatiquement
+
+android.source.firstreceived = première réception
+
+android.source.garmin.appmissing = solstone n’est plus sur ta montre. installe-le depuis le Connect IQ Store pour l’utiliser à nouveau.
+
+android.source.garmin.connectmissing = solstone communique avec ta montre Garmin via l’app Garmin Connect. installe-la et connecte-toi pour poursuivre le transfert.
+
+android.source.garmin.connectold = mets à jour Garmin Connect pour poursuivre le transfert.
+
+android.source.garmin.getconnect = obtenir Garmin Connect
+
+android.source.garmin.heldminutes = { $count ->
+    [one] environ { $count } min au dernier contact
+    [many] environ { $count } min au dernier contact
+    *[other] environ { $count } min au dernier contact
+}
+
+android.source.garmin.hop = l’audio passe de ta montre à Garmin Connect sur ce téléphone, puis à ton journal.
+
+android.source.garmin.norecent = aucun contact récent. garde ta montre près de ce téléphone avec Garmin Connect ouvert et ouvre solstone sur ta montre. les éléments en attente restent sur tes appareils.
+
+android.source.garmin.notpaired = connecte-toi à Garmin Connect et associe-y ta montre pour poursuivre le transfert.
+
+android.source.garmin.openconnect = ouvrir Garmin Connect
+
+android.source.garmin.updateconnect = mettre à jour Garmin Connect
+
+android.source.garmin.watchfull = le stockage de ta montre est plein. garde ta montre près de ce téléphone pour que l’audio enregistré puisse être transféré.
+
+android.source.getting.ready = préparation en cours…
+
+android.source.getting.ready.connecting.journal = préparation en cours. connexion à ton journal.
+
+android.source.give.tile.home = ajouter une tuile à l’accueil
+
+android.source.grant.permissions = accorder les autorisations
+
+android.source.heardwatch = reçu de ta montre
+
+android.source.heldphone = conservé sur ce téléphone
+
+android.source.heldwatch = conservé sur ta montre
+
+android.source.home = sur l’accueil
+
+android.source.intake.couldn.t.start = la réception n’a pas pu démarrer
+
+android.source.intake.couldn.t.start.from = la réception n’a pas pu démarrer en arrière-plan
+
+android.source.intake.off.turn.any.time = le système a arrêté la réception
+
+android.source.intake.was.stopped.by.system = la réception est désactivée. tu peux l’activer à tout moment.
+
+android.source.journal = ton journal
+
+android.source.journalconfirmed = journal confirmé
+
+android.source.lastcheck = dernier contact
+
+android.source.lastcheck2 = { $it } au dernier contact
+
+android.source.licenses = licences
+
+android.source.manage.local.storage = gérer le stockage local
+
+android.source.managephonestorage = gérer le stockage du téléphone
+
+android.source.materialstaysdevicesuntil = les éléments restent sur tes appareils jusqu’à ce que tu connectes un journal et confirmes sa marque.
+
+android.source.not.paired = non associé
+
+android.source.not.paired.with.journal = non associé à ton journal
+
+android.source.notcheckedyet = aucun contact pour l’instant
+
+android.source.nothing.has.come.recently = rien reçu récemment
+
+android.source.offline = hors ligne
+
+android.source.other.sources.stopped.unexpectedly = d’autres sources se sont arrêtées de façon inattendue
+
+android.source.paused = en pause
+
+android.source.paused.resume.start.intake.again = tu as mis cette source en pause. reprends-la pour relancer la réception.
+
+android.source.permissions.needed = autorisations nécessaires
+
+android.source.phonestoragealmostfull = le stockage du téléphone est presque plein. libère de l’espace dans les paramètres du téléphone.
+
+android.source.ready.set.up = prêt à configurer
+
+android.source.reason.couldn.t.reach.journal = on ne sait pas pourquoi ton journal n’a pas pu être joint.
+
+android.source.recording.couldn.t.be.saved = impossible d’enregistrer la séquence
+
+android.source.resume.intake = reprendre la réception
+
+android.source.right.now = en ce moment
+
+android.source.session.ended.turn.again.choose = cette session est terminée. réactive-la pour choisir ce que tu partages.
+
+android.source.sessioncontrolswatchphone = les commandes de session sont sur ta montre. ce téléphone ne peut pas savoir si le microphone de ta montre reçoit du son.
+
+android.source.setting = ton réglage
+
+android.source.shared.also = aussi sur
+
+android.source.shared.devices = { $count ->
+    [one] depuis { $count } autre appareil
+    [many] depuis { $count } d’autres appareils
+    *[other] depuis { $count } autres appareils
+}
+
+android.source.shared.pair = { $first } · { $second }
+
+android.source.shared.triple = { $first } · { $state } · { $relative }
+
+android.source.source.needs.intake.restart = la réception de cette source doit redémarrer
+
+android.source.start.intake.again = relancer la réception
+
+android.source.state.label = { $label } : { $it }
+
+android.source.statecopysubline = { $statecopy }. { $subline }
+
+android.source.stateword.subline = { $stateword }. { $subline }
+
+android.source.storage.full = le stockage est plein
+
+android.source.taking = réception en cours
+
+android.source.taking.tile.off.home.does = retirer une tuile de l’accueil ne désactive pas la source. l’accueil affiche seulement les tuiles que tu consultes.
+
+android.source.turn.again = réactiver
+
+android.source.turn.any.time = tu peux l’activer à tout moment.
+
+android.source.unknownjournal = journal inconnu
+
+android.source.waitingwatch = en attente de ta montre
+
+android.source.while.solstone.app.takes.photo = tant que cette source est activée, l’app solstone prend une photo par minute avec ton appareil photo arrière et l’ajoute à ton journal.
+
+android.source.while.solstone.app.takes.video = tant que cette source est activée, l’app solstone reçoit la vidéo de l’app ou de l’écran choisi, même si tu utilises d’autres apps. la vidéo reste sur cet appareil jusqu’à ce qu’elle puisse arriver dans ton journal.
+
+android.status.all.caught.up = tout est à jour
+
+android.status.anythingwaitingstayshere = tout ce qui est en attente reste ici jusqu’à une nouvelle association.
+
+android.status.calendar.notes.stay.phone.until = les notes de calendrier restent sur ce téléphone jusqu’à ce que ton journal puisse les recevoir.
+
+android.status.confirm.mark = confirmer la marque
+
+android.status.confirm.mark.model.pendingcount.waiting = { $count ->
+    [one] confirmer la marque · { $count } en attente
+    [many] confirmer la marque · { $count } en attente
+    *[other] confirmer la marque · { $count } en attente
+}
+
+android.status.everything.journal = tout est dans ton journal
+
+android.status.how.phone.connects = comment ton téléphone se connecte
+
+android.status.imports.need = importations à vérifier
+
+android.status.journal.needs.update = ton journal doit être mis à jour
+
+android.status.journal.version = version du journal
+
+android.status.journalstoppedacceptingdevice = ton journal n’accepte plus cet appareil
+
+android.status.model.pendingcount.syncing = { $count ->
+    [one] { $count } en cours de synchronisation
+    [many] { $count } en cours de synchronisation
+    *[other] { $count } en cours de synchronisation
+}
+
+android.status.n0.syncing = { $count ->
+    [one] { $count } en cours de synchronisation
+    [many] { $count } en cours de synchronisation
+    *[other] { $count } en cours de synchronisation
+}
+
+android.status.nothing.waiting.goes.into.journal = rien de ce qui est en attente n’arrive dans ton journal avant ta confirmation.
+
+android.status.nothing.waiting.sync = rien en attente de synchronisation
+
+android.status.offline.model.pendingcount.waiting = { $count ->
+    [one] hors ligne · { $count } en attente
+    [many] hors ligne · { $count } en attente
+    *[other] hors ligne · { $count } en attente
+}
+
+android.status.open.import.review.start = ouvre les importations pour vérifier et démarrer.
+
+android.status.open.import.see.why = ouvre les importations pour voir pourquoi
+
+android.status.pairagainwaiting = { $count ->
+    [one] associer à nouveau · { $count } en attente
+    [many] associer à nouveau · { $count } en attente
+    *[other] associer à nouveau · { $count } en attente
+}
+
+android.status.reading.version.last.known = { $freshness ->
+    [last-known] { $version } (dernière version connue)
+    *[current] { $version }
+}
+
+android.status.ready.to.review.lead = { $count ->
+    [one] { $count } importation à vérifier
+    [many] { $count } d’importations à vérifier
+    *[other] { $count } importations à vérifier
+}
+
+android.status.ready.to.review.pill = { $count ->
+    [one] { $count } à vérifier
+    [many] { $count } à vérifier
+    *[other] { $count } à vérifier
+}
+
+android.status.syncing.journal = synchronisation avec ton journal en cours…
+
+android.status.unfinished.item.couldn.t.be = impossible de vérifier un élément inachevé
+
+android.status.waiting.confirm.journal.s.mark = en attente de la confirmation de la marque de ton journal
+
+android.status.waiting.sync = en attente de synchronisation
+
+android.unknownjournal.bodyaddress = quelque chose a répondu à cet appareil à l’adresse { $address }, mais ce n’est pas le journal auquel il est associé. un autre appareil utilise peut-être cette adresse, ou l’identité de ton journal a été réinitialisée. si la marque sous "{ $whatanswered }" correspond à celle que ton journal affiche maintenant, associe cet appareil à nouveau.
+
+android.unknownjournal.bodyrelay = quelque chose a répondu à cet appareil via le relais, mais ce n’est pas le journal auquel il est associé. le résultat est moins certain qu’avec une connexion directe.
+
+android.unknownjournal.claimednotverified = déclaré, non vérifié
+
+android.unknownjournal.seenat = journal inconnu détecté à { $it }
+
+android.unknownjournal.somethingansweredinsteadjournal = quelque chose a répondu à la place de ton journal
+
+android.unknownjournal.unknownjournalseenthrough = journal inconnu détecté via le relais
+
+android.unknownjournal.viewdetails = voir les détails
+
+android.unknownjournal.whatanswered = ce qui a répondu
+
+android.wear.allow.microphone.access.in.settings.then.start.again = autorise l’accès au microphone dans les paramètres, puis recommence.
+
+android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = une autre app utilise peut-être le microphone. la session réessaie jusqu’à ce que tu l’arrêtes.
+
+android.wear.app.name = solstone
+
+android.wear.audio.interrupted = audio interrompu
+
+android.wear.audio.needs.attention = audio à vérifier
+
+android.wear.complication.spoken = état de la session inconnu. ouvre solstone
+
+android.wear.complication.unknown = ?
+
+android.wear.couldn.t.check = vérification impossible
+
+android.wear.count = { $count }
+
+android.wear.details = détails
+
+android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = libère de l’espace dans les paramètres de la montre ou ouvre solstone sur ton téléphone pour que l’audio enregistré puisse être transféré. puis recommence.
+
+android.wear.header.spoken = { $status }, { $duration }
+
+android.wear.held.on.your.watch = conservé sur ta montre
+
+android.wear.hours.minutes.short = { $hours } h { $minutes } min
+
+android.wear.hours.minutes.spoken = { $hours } { $minutes }
+
+android.wear.hours.spoken = { $count ->
+    [one] { $count } heure
+    [many] { $count } d’heures
+    *[other] { $count } heures
+}
+
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = si rien ne se transfère, mets à jour solstone et les services Google Play sur les deux appareils.
+
+android.wear.just.now = à l’instant
+
+android.wear.location.is.off.sessions.still.work.without.it = la localisation est désactivée. les sessions fonctionnent quand même.
+
+android.wear.microphone.access.needed = accès au microphone nécessaire
+
+android.wear.microphone.stopped = microphone arrêté
+
+android.wear.minutes.ago = il y a { $count } min
+
+android.wear.minutes.short = { $count } min
+
+android.wear.minutes.spoken = { $count ->
+    [one] { $count } minute
+    [many] { $count } de minutes
+    *[other] { $count } minutes
+}
+
+android.wear.next.steps = { $session }{ $gap }{ $delivery }
+
+android.wear.not.yet = pas encore
+
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = les notifications sont désactivées, donc solstone peut ne pas apparaître sur le cadran de ta montre pendant son exécution.
+
+android.wear.open = ouvrir
+
+android.wear.open.settings = ouvrir les paramètres
+
+android.wear.open.solstone = ouvrir solstone
+
+android.wear.open.watch.settings = ouvrir les paramètres de la montre
+
+android.wear.phone.checked.in = le téléphone a répondu
+
+android.wear.ready = prêt
+
+android.wear.relay.notice.full = ta montre → ton téléphone → ton journal. Google indique que son relais est chiffré de bout en bout.
+
+android.wear.relay.notice.short = le transfert de la montre au téléphone peut passer par le relais chiffré de Google quand le Bluetooth est indisponible.
+
+android.wear.row.spoken = { $label } : { $value }
+
+android.wear.running = en cours
+
+android.wear.seconds.short = { $count } s
+
+android.wear.seconds.spoken = { $count ->
+    [one] { $count } seconde
+    [many] { $count } de secondes
+    *[other] { $count } secondes
+}
+
+android.wear.session.ended.unexpectedly = la session s’est terminée de façon inattendue
+
+android.wear.shows.what.happened = indique ce qui s’est passé
+
+android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = solstone sur ton téléphone reçoit ce que ta montre enregistre. installe ou ouvre l’app sur ton téléphone.
+
+android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = une partie de l’audio n’a pas pu être préparée pour l’envoi. ce qui est enregistré reste sur ta montre.
+
+android.wear.start = démarrer
+
+android.wear.start.a.session = démarrer une session
+
+android.wear.start.again = recommencer
+
+android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = recommence. si le microphone s’arrête une deuxième fois, redémarre ta montre.
+
+android.wear.starting = démarrage en cours
+
+android.wear.starts.a.session = démarre une session
+
+android.wear.stop = arrêter
+
+android.wear.stopped = arrêté
+
+android.wear.stops.the.session = arrête la session
+
+android.wear.taking.it.in = réception en cours
+
+android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = l’app s’est fermée ou ta montre a redémarré. les dernières minutes peuvent être incomplètes.
+
+android.wear.tile.spoken = solstone. démarrer une session. ouvrir
+
+android.wear.update.solstone.on.your.phone = mettre à jour solstone sur ton téléphone
+
+android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = mets à jour solstone sur ton téléphone pour que le contenu enregistré puisse être transféré.
+
+android.wear.update.solstone.on.your.watch = mettre à jour solstone sur ta montre
+
+android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = mets à jour solstone sur ta montre pour que le contenu enregistré puisse être transféré.
+
+android.wear.watch.storage.is.full = stockage de la montre plein
+
+android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = ce qui est enregistré reste ici jusqu’à ce que ton téléphone le reçoive. garde à proximité ton téléphone avec solstone installé.
+
+android.widget.label.model.stateword = { $label }, { $stateword }
+
+android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
