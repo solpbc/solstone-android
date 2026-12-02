@@ -16,6 +16,34 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ShareSelectionRuntimeTest {
+    @Test fun stalledProviderRefusesOnlyItsItemAndReleasesTheStream() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val intake = ImportIntake.get(context)
+        val closed = java.util.concurrent.CountDownLatch(1)
+        val completed = java.util.concurrent.CompletableFuture<IntakeOutcome>()
+        val stalled = IntakeItem.Stream("paused.txt", "text/plain", "content", null, open = {
+            providerStream(200) {
+                object : java.io.InputStream() {
+                    override fun read(): Int {
+                        closed.await()
+                        return -1
+                    }
+                    override fun close() = closed.countDown()
+                }
+            }
+        })
+        intake.submit(listOf(stalled, IntakeItem.Text("healthy sibling")), onDone = { completed.complete(it) })
+        val result = completed.get(10, java.util.concurrent.TimeUnit.SECONDS)
+        try {
+            assertEquals(1, result.accepted)
+            assertEquals(listOf("paused.txt"), result.refused.map { it.label })
+            assertEquals(app.solstone.core.observer.IntakeRefusal.UNREADABLE, result.refused.single().reason)
+            assertTrue(closed.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        } finally {
+            result.saved.forEach { intake.store.remove(it.id) }
+        }
+    }
+
     @Test fun typedVirtualRenditionsUseTheirOwnFormatAndPermitUnknownLength() {
         val resolver = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
         val offered = resolver.intakeItemFor(TestExportDocumentsProvider.documentUri("virtual/notebook.native"))
@@ -43,6 +71,20 @@ class ShareSelectionRuntimeTest {
         val selection = readSelection(intent)!!
         assertEquals(listOf(first, second), selection.uris)
         assertEquals(listOf("first", "second"), selection.texts.map(CharSequence::toString))
+    }
+
+    @Test fun aClipOnlyImageReferencedByRichTextIsKeptAlongsideTheBody() {
+        val uri = Uri.parse("content://documents/drawing")
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").apply {
+            putExtra(Intent.EXTRA_TEXT, "field drawing")
+            clipData = ClipData(ClipDescription("", arrayOf("image/png")), ClipData.Item(uri)).apply {
+                addItem(ClipData.Item("field drawing", "before<img src='$uri'>after"))
+            }
+        }
+        val selection = readSelection(intent)!!
+        assertEquals(listOf(uri), selection.uris)
+        val body = selection.texts.single() as android.text.Spanned
+        assertEquals(uri.toString(), body.getSpans(0, body.length, android.text.style.ImageSpan::class.java).single().source)
     }
 
     @Test fun observedBrowserThumbnailAndSelectionAreOneLink() {

@@ -161,23 +161,41 @@ internal fun readSelection(intent: Intent): ShareSelection? {
     val streams = values(extras?.get(Intent.EXTRA_STREAM)).filterIsInstance<Uri>().toMutableSet()
     val plainTexts = strings(extras?.get(Intent.EXTRA_TEXT))
     val htmlTexts = strings(extras?.get(Intent.EXTRA_HTML_TEXT)).map(::rich)
-    val texts = if (plainTexts.isEmpty()) htmlTexts.toMutableList<CharSequence>() else plainTexts.mapIndexed { i, plain ->
-        htmlTexts.getOrNull(i)?.takeIf(::hasImages) ?: plain
-    }.toMutableList()
-    val mirrors = (plainTexts.ifEmpty { texts }).map { it.toString() }.toMutableList()
-    val clip = intent.clipData
-    val textual = intent.type?.startsWith("text/") == true
-    for (index in 0 until (clip?.itemCount ?: 0)) {
-        val item = clip!!.getItemAt(index)
-        if (item.intent != null) continue
-        val uri = item.uri
-        if (uri != null && !(textual && plainTexts.isNotEmpty() && streams.isEmpty() && intent.action == Intent.ACTION_SEND &&
-                (clip.description.hasMimeType("image/*") || (uri.authority?.substringAfterLast('@') == "com.android.chrome.FileProvider" &&
-                    clip.description.hasMimeType("text/uri-list") && plainTexts.singleOrNull()?.let { it.startsWith("https://") || it.startsWith("http://") } == true)))) streams.add(uri)
-        val text = item.htmlText?.let(::rich)?.takeIf(::hasImages) ?: item.text?.takeIf(CharSequence::isNotBlank)
-            ?: item.htmlText?.let(::rich)?.takeIf(CharSequence::isNotBlank)
-        if (text != null && !mirrors.remove(item.text?.toString() ?: text.toString())) texts.add(text)
+    val texts = MutableList(maxOf(plainTexts.size, htmlTexts.size)) { i ->
+        val html = htmlTexts.getOrNull(i)
+        html?.takeIf(::hasImages) ?: plainTexts.getOrNull(i) ?: checkNotNull(html)
     }
+    val unmatched = texts.indices.toMutableList()
+    val clip = intent.clipData
+    val clipUris = mutableSetOf<Uri>()
+    for (i in 0 until (clip?.itemCount ?: 0)) {
+        val item = clip!!.getItemAt(i)
+        if (item.intent != null) continue
+        item.uri?.let(clipUris::add)
+        val html = item.htmlText?.let(::rich)
+        val text = html?.takeIf(::hasImages) ?: item.text?.takeIf(CharSequence::isNotBlank)
+            ?: html?.takeIf(CharSequence::isNotBlank) ?: continue
+        val spelling = item.text?.toString() ?: text.toString()
+        val mirrored = unmatched.firstOrNull { index ->
+            (plainTexts.getOrNull(index) ?: texts[index]).toString() == spelling
+        }
+        if (mirrored == null) texts.add(text) else {
+            unmatched.remove(mirrored)
+            if (hasImages(text) && !hasImages(texts[mirrored])) texts[mirrored] = text
+        }
+    }
+    // A sender can attach either a chooser thumbnail or the drawing named in its HTML.
+    // Inspect all the text alternatives before suppressing a single preview URI.
+    val preview = clipUris.singleOrNull()?.takeIf { uri ->
+        val text = plainTexts.singleOrNull()?.toString()
+        val chromePreview = uri.authority?.substringAfterLast('@') == "com.android.chrome.FileProvider" &&
+            clip!!.description.hasMimeType("text/uri-list") && text != null &&
+            (text.startsWith("https://") || text.startsWith("http://"))
+        intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true &&
+            plainTexts.isNotEmpty() && streams.isEmpty() && texts.none(::hasImages) &&
+            (clip!!.description.hasMimeType("image/*") || chromePreview)
+    }
+    streams.addAll(clipUris.filterNot { it == preview })
     if (streams.isEmpty() && texts.isEmpty()) return null
     val title = strings(extras?.get(Intent.EXTRA_SUBJECT)).firstOrNull() ?: strings(extras?.get(Intent.EXTRA_TITLE)).firstOrNull()
     return ShareSelection(streams.toList(), texts, title?.toString())

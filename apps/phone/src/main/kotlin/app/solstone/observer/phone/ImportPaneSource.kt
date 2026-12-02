@@ -144,13 +144,21 @@ internal fun importChangeText(change: ImportChange): String? =
 
 /** Describe one granted item. Content bytes are opened later by the intake worker. */
 internal fun ContentResolver.intakeItemFor(uri: Uri, hint: String? = null): IntakeItem.Stream {
+    return try {
+        providerMetadata { signal -> describeImport(uri, hint, signal) }
+    } catch (_: java.io.IOException) {
+        IntakeItem.Stream(null, hint, uri.scheme, null, refusal = app.solstone.core.observer.IntakeRefusal.UNREADABLE)
+    }
+}
+
+private fun ContentResolver.describeImport(uri: Uri, hint: String?, signal: android.os.CancellationSignal): IntakeItem.Stream {
     val baseType = runCatching { getType(uri) }.getOrNull()
     val projection = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE, android.provider.DocumentsContract.Document.COLUMN_FLAGS)
     var name: String? = null
     var size: Long? = null
     var virtual = false
     fun describe(columns: Array<String>) {
-        query(uri, columns, null, null, null)?.use { cursor ->
+        query(uri, columns, null, null, null, signal)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(cursor::getString)
                 size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getLong)?.takeIf { it >= 0 }
@@ -164,7 +172,7 @@ internal fun ContentResolver.intakeItemFor(uri: Uri, hint: String? = null): Inta
     }
     val rendition = if (virtual) runCatching { getStreamTypes(uri, "*/*") }.getOrNull()?.let { app.solstone.core.observer.importRendition(it) } else null
     val capturedAt = if (uri.authority?.substringAfterLast('@') == "media" && baseType?.startsWith("image/") == true) runCatching {
-        query(uri, arrayOf(android.provider.MediaStore.Images.Media.DATE_TAKEN), null, null, null)?.use {
+        query(uri, arrayOf(android.provider.MediaStore.Images.Media.DATE_TAKEN), null, null, null, signal)?.use {
             if (it.moveToFirst()) it.getLong(0).takeIf { value -> value > 0 }?.let(java.time.Instant::ofEpochMilli)?.toString() else null
         }
     }.getOrNull() else null
@@ -182,8 +190,8 @@ internal fun ContentResolver.intakeItemFor(uri: Uri, hint: String? = null): Inta
         } else null,
         open = {
             when {
-                !virtual -> openInputStream(uri)
-                rendition != null -> openTypedAssetFileDescriptor(uri, rendition, null)?.createInputStream()
+                !virtual -> openProviderImport(uri)
+                rendition != null -> openProviderImport(uri, rendition)
                 else -> null
             }
         },

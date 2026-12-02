@@ -26,23 +26,25 @@ internal fun ContentResolver.prepareExport(root: Uri, scratch: File, reserve: (L
         val listing = if (tree) DocumentsContract.buildChildDocumentsUriUsingTree(root, id)
             else DocumentsContract.buildChildDocumentsUri(authority, id)
         val cols = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
-        return query(listing, cols, null, null, null)?.use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    if (size >= maximum) throw IntakeFailure(IntakeRefusal.FOLDER)
-                    val childId = cursor.getString(0) ?: incomplete()
-                    val name = cursor.getString(1) ?: incomplete()
-                    if (!validNoteLeaf(name)) incomplete()
-                    val child = if (tree) DocumentsContract.buildDocumentUriUsingTree(root, childId)
-                        else DocumentsContract.buildDocumentUri(authority, childId)
-                    add(ExportEntry(child, name, cursor.getString(2) ?: "application/octet-stream"))
+        return providerMetadata { signal ->
+            query(listing, cols, null, null, null, signal)?.use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        if (size >= maximum) throw IntakeFailure(IntakeRefusal.FOLDER)
+                        val childId = cursor.getString(0) ?: incomplete()
+                        val name = cursor.getString(1) ?: incomplete()
+                        if (!validNoteLeaf(name)) incomplete()
+                        val child = if (tree) DocumentsContract.buildDocumentUriUsingTree(root, childId)
+                            else DocumentsContract.buildDocumentUri(authority, childId)
+                        add(ExportEntry(child, name, cursor.getString(2) ?: "application/octet-stream"))
+                    }
                 }
-            }
-        } ?: throw IntakeFailure(IntakeRefusal.UNREADABLE)
+            } ?: throw IntakeFailure(IntakeRefusal.UNREADABLE)
+        }
     }
     fun stream(entry: ExportEntry): IntakeItem.Stream {
         if (entry.directory) incomplete()
-        return IntakeItem.Stream(entry.name, entry.type, "content", null, open = { openInputStream(entry.uri) })
+        return IntakeItem.Stream(entry.name, entry.type, "content", null, open = { openProviderImport(entry.uri) })
     }
     var entries = children(root, 256)
     entries.singleOrNull()?.takeIf { it.name == "AppleJournalEntries" && it.directory }?.let { entries = children(it.uri, 16) }
