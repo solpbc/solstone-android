@@ -472,7 +472,8 @@ internal fun classifyMobileImportResponse(
     } ?: return MobileImportOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
 
     if (httpStatus == 400 && root["reason_code"] == "invalid_operation_for_state" && root["kind"] == "already_imported") {
-        return MobileImportOutcome.Delivered()
+        val original = (root["import_id"] as? String)?.takeIf(::isValidImportId)
+        return MobileImportOutcome.Delivered(original)
     }
 
     val error = root["error"] as? String

@@ -127,6 +127,17 @@ class MobileImportClientTest {
     }
 
     @Test
+    fun duplicateResponsesKeepOnlyValidatedOriginalJournalReceiptIds() {
+        for ((value, expected) in listOf("20240517_052000" to "20240517_052000", "original" to null)) {
+            val body = """{"reason_code":"invalid_operation_for_state","kind":"already_imported","import_id":"$value"}""".toByteArray()
+            for (operation in listOf(MobileImportOperation.SAVE, MobileImportOperation.START)) {
+                assertEquals(MobileImportOutcome.Delivered(expected), classifyMobileImportResponse(operation, 400, body))
+            }
+            assertEquals(ResumableCreateOutcome.AlreadyImported(expected), classifyResumableCreateResponse(400, body))
+        }
+    }
+
+    @Test
     fun vectorKeySetMatches() {
         val vectorsDoc = json("mobile-import-v1/v1.vectors.json")
         val vectors = vectorsDoc["vectors"] as Map<*, *>

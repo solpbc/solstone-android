@@ -412,7 +412,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray): 
         return ResumableCreateOutcome.Retry("http-409-journal_busy")
     }
     if (httpStatus == 400 && reasonCode == "invalid_operation_for_state" && kind == "already_imported") {
-        return ResumableCreateOutcome.AlreadyImported()
+        return ResumableCreateOutcome.AlreadyImported((root["import_id"] as? String)?.takeIf(::isValidImportId))
     }
     return if (error != null && reasonCode != null) {
         ResumableCreateOutcome.NeedsAttention(error, reasonCode, kind)
