@@ -42,9 +42,14 @@ internal fun IntakeItem.Stream.copyBounded(target: File, limit: Long, reserve: (
 }
 
 /** Resolve only Markdown references. No URI from the document is ever opened. */
-private fun references(body: String): Set<String> {
+internal fun possibleAttachment(text: String) = text.contains("Attachments/") || (text.contains('[') && text.contains("]("))
+
+private data class NoteBody(val markdown: String, val refs: Set<String>)
+
+private fun references(body: String, allowRootFiles: Boolean = false): NoteBody {
     val root = Parser.builder().build().parse(body)
     val result = mutableSetOf<String>()
+    var rewritten = false
     var count = 0
     var node: Node? = root
     while (node != null) {
@@ -60,8 +65,18 @@ private fun references(body: String): Set<String> {
                 if (node is Image) incomplete()
             } else {
                 val path = URLDecoder.decode(dest.replace("+", "%2B"), "UTF-8")
-                if (!path.startsWith("Attachments/") || !validNoteLeaf(path.removePrefix("Attachments/"))) incomplete()
-                result.add(path.removePrefix("Attachments/"))
+                val name = when {
+                    path.startsWith("Attachments/") -> path.removePrefix("Attachments/")
+                    allowRootFiles -> path.removePrefix("./")
+                    else -> incomplete()
+                }
+                if (!validNoteLeaf(name)) incomplete()
+                if (!path.startsWith("Attachments/")) {
+                    val normalized = "Attachments/" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+                    if (node is Link) node.destination = normalized else (node as Image).destination = normalized
+                    rewritten = true
+                }
+                result.add(name)
             }
         }
         if (node.firstChild != null) node = node.firstChild else {
@@ -69,7 +84,8 @@ private fun references(body: String): Set<String> {
             node = node?.next
         }
     }
-    return result
+    val markdown = if (rewritten) org.commonmark.renderer.markdown.MarkdownRenderer.builder().build().render(root) else body
+    return NoteBody(markdown, result)
 }
 
 internal fun fileItem(file: File, name: String, mime: String) =
@@ -80,7 +96,7 @@ internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean
     val bodyItem = items.filter { item ->
         when (item) {
             is IntakeItem.Stream -> item.label.endsWith(".md", true)
-            is IntakeItem.Text -> item.text.contains("Attachments/")
+            is IntakeItem.Text -> possibleAttachment(item.text)
             else -> false
         }
     }.singleOrNull() ?: if (folder) throw IntakeFailure(IntakeRefusal.FOLDER) else return items
@@ -104,9 +120,17 @@ internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean
             else -> incomplete()
         }
         if (bodyItem is IntakeItem.Stream) fallback = fileItem(bodyFile, title, "text/markdown").copy(handoff = bodyItem.handoff)
-        val markdown = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bodyFile.readBytes())).toString()
-        if (!folder && !markdown.contains("Attachments/")) return items.map { if (it === bodyItem) fallback else it }
-        val refs = references(markdown)
+        val original = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bodyFile.readBytes())).toString()
+        if (!folder && !possibleAttachment(original) && !original.contains("]:")) return items.map { if (it === bodyItem) fallback else it }
+        val parsed = references(original, allowRootFiles = !folder)
+        val refs = parsed.refs
+        val markdown = parsed.markdown
+        if (markdown != original) {
+            val bytes = markdown.toByteArray()
+            if (bytes.size > BODY_LIMIT) incomplete()
+            reserve(bytes.size.toLong())
+            bodyFile.writeBytes(bytes)
+        }
         val assets = items.filterIsInstance<IntakeItem.Stream>().filter { it !== bodyItem && it.label in refs }
         claimed.addAll(assets)
         if (folder && claimed.size != items.size || refs.size != assets.size ||
@@ -153,7 +177,7 @@ internal fun prepareNote(items: List<IntakeItem>, scratch: File, folder: Boolean
             })
             val rewritten = org.commonmark.renderer.markdown.MarkdownRenderer.builder().build().render(doc)
             val data = rewritten.toByteArray()
-            if (data.size > BODY_LIMIT || references(rewritten) != assetsByPath.keys.map { it.removePrefix("Attachments/") }.toSet()) incomplete()
+            if (data.size > BODY_LIMIT || references(rewritten).refs != assetsByPath.keys.map { it.removePrefix("Attachments/") }.toSet()) incomplete()
             total += data.size - bodyFile.length()
             reserve(data.size.toLong())
             bodyFile.writeBytes(data)

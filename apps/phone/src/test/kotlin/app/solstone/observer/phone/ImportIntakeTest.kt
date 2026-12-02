@@ -88,6 +88,57 @@ class ImportIntakeTest {
     }
 
     @Test
+    fun relatedMarkdownAndDrawingBecomeOnePackageAndOtherFilesStayIndependent() {
+        for (folderPrefix in listOf("", "Attachments/")) {
+            val title = if (folderPrefix.isEmpty()) "flat" else "export"
+            val body = "before\n\n![the sketch](${folderPrefix}sketch.png)\n\nafter"
+            val drawing = byteArrayOf(12, 34, 56)
+            val outcome = take(intake(), stream("$title.md", "text/markdown", body.toByteArray()),
+                stream("sketch.png", "image/png", drawing), stream("$title.pdf", "application/pdf", byteArrayOf(1)))
+            assertEquals(2, outcome.accepted)
+            assertTrue(outcome.refused.isEmpty())
+            val data = java.io.DataInputStream(payloadOf("$title.solnote").inputStream())
+            val magic = ByteArray(8).also(data::readFully)
+            assertEquals("SOLNOTE1", String(magic))
+            val manifest = ByteArray(data.readInt()).also(data::readFully).decodeToString()
+            val files = (app.solstone.core.pl.parseJson(manifest) as Map<*, *>)["files"] as List<*>
+            val bodySize = ((files.first() as Map<*, *>)["size"] as Number).toInt()
+            val markdown = ByteArray(bodySize).also(data::readFully).decodeToString()
+            assertTrue(markdown.indexOf("before") < markdown.indexOf("Attachments/sketch.png"))
+            assertTrue(markdown.indexOf("Attachments/sketch.png") < markdown.indexOf("after"))
+            assertTrue(data.readBytes().contentEquals(drawing))
+        }
+    }
+
+    @Test
+    fun incompleteNoteKeepsItsUnrelatedSiblingAndNeverPublishesHalfANote() {
+        val body = "![one](Attachments/present.png) ![two](Attachments/absent.png)"
+        val outcome = take(intake(), stream("diary.md", "text/markdown", body.toByteArray()),
+            stream("present.png", "image/png", byteArrayOf(1)), stream("choice.csv", "text/csv", byteArrayOf(2)))
+        assertEquals(listOf("choice.csv"), outcome.saved.map { it.label })
+        assertEquals(IntakeRefusal.INCOMPLETE_NOTE, outcome.refused.single().reason)
+    }
+
+    @Test
+    fun unrelatedIdenticallyNamedPhotosAndIndependentTextAllSurvive() {
+        val items = PendingShare(listOf(stream("photo.jpg", "image/jpeg", byteArrayOf(1)),
+            stream("photo.jpg", "image/jpeg", byteArrayOf(2))), listOf("their own note"), null).items()
+        val outcome = take(intake(), *items.toTypedArray())
+        assertEquals(3, outcome.accepted)
+        assertTrue(dao.rows.values.none { File(File(root, it.id), "caption.txt").exists() })
+    }
+
+    @Test
+    fun revokedImageRetainsOwnerTextAndAFailedItemResult() {
+        val image = IntakeItem.Stream("picture.jpg", "image/jpeg", "content", null, open = { throw SecurityException() })
+        val items = PendingShare(listOf(image), listOf("a caption"), null).items()
+        val outcome = take(intake(), *items.toTypedArray())
+        assertEquals(1, outcome.accepted)
+        assertEquals(IntakeRefusal.UNREADABLE, outcome.refused.single().reason)
+        assertEquals("a caption", payloadOf("a caption.txt").decodeToString())
+    }
+
+    @Test
     fun aSharedFileIsSavedOnTheDeviceWithItsBytesAndASyncIsAskedFor() {
         val outcome = take(intake(), stream("notes.pdf", "application/pdf", "pdf-bytes".toByteArray()))
         assertEquals(1, outcome.accepted)

@@ -107,6 +107,7 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <service android:name=".ShareCopyService" android:exported="false" />
         <service
             android:name="app.solstone.platform.fgs.ObserverForegroundService"
             android:exported="false"

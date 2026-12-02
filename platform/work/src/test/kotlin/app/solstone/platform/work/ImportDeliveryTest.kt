@@ -137,6 +137,23 @@ class ImportDeliveryTest {
     )
 
     @Test
+    fun anOlderJournalHoldsCompleteNoteAndAnUnrelatedFileStillArrives() {
+        setUp()
+        val note = share("drawing.solnote", "application/octet-stream")
+        val pdf = share()
+        val journal = Journal(json(200, """{"capabilities":[]}"""), saved(), started())
+        deliver(journal)
+        assertEquals(listOf("/api/system/status", save, start), journal.paths)
+        assertEquals("attached_note_update", dao.byId(note)?.attentionReasonCode)
+        assertTrue(Files.exists(root.resolve(note).resolve("payload")))
+        assertNull(dao.byId(pdf))
+        val upgraded = Journal(json(200, """{"capabilities":["attached_note_import"]}"""), saved(), started())
+        deliver(upgraded, version = "3.1")
+        assertEquals(listOf("/api/system/status", save, start), upgraded.paths)
+        assertNull(dao.byId(note))
+    }
+
+    @Test
     fun aSharedFileIsSavedThenStartedAndItsCopyRemovedOnlyAfter() {
         setUp()
         val id = share()

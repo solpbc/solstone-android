@@ -88,7 +88,13 @@ class ShareToJournalActivity : ComponentActivity() {
         val share = model.share ?: return
         val items = share.items()
         if (!model.startCopy(items.size)) return
-        ImportIntake.get(this).submit(items, onProgress = model::progress, onDone = model::finished)
+        val intake = ImportIntake.get(applicationContext)
+        val owner = model
+        ShareCopyService.copy(this, share.grants) { release ->
+            intake.submit(items, onProgress = owner::progress) { outcome ->
+                try { owner.finished(outcome) } finally { release() }
+            }
+        }
     }
 
     private fun readShare(intent: Intent?): PendingShare? {
@@ -100,18 +106,23 @@ class ShareToJournalActivity : ComponentActivity() {
             null
         } ?: return null
         val resolver = applicationContext.contentResolver
+        val grants = mutableListOf<Uri>()
         val streams = selection.uris.map { uri ->
             val authority = uri.authority?.substringAfterLast('@')
             val granted = uri.scheme == "content" && authority != null &&
                 packageManager.resolveContentProvider(authority, 0)?.applicationInfo?.uid != Process.myUid() &&
                 checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
-            if (granted) resolver.intakeItemFor(uri, intent.type.takeIf { selection.uris.size == 1 })
+            if (granted) {
+                grants.add(uri)
+                resolver.intakeItemFor(uri, intent.type.takeIf { selection.uris.size == 1 })
+            }
             else IntakeItem.Stream(null, null, null, null)
         }
-        val texts = selection.texts.filterNot { text ->
-            streams.isNotEmpty() && streams.any { it.displayName == text }
+        val attachments = selection.uris.zip(streams).associate { (uri, stream) -> uri.toString() to stream.displayName }
+        val texts = selection.texts.map { renderSharedText(it, attachments) }.filterNot { text ->
+            intent.action == Intent.ACTION_SEND && streams.size == 1 && streams[0].displayName == text
         }
-        return PendingShare(streams, texts, selection.title)
+        return PendingShare(streams, texts, selection.title, grants)
     }
 
     /** A refusal the item's type alone already decides, before anything is opened. */
@@ -131,7 +142,7 @@ internal fun ownerTypeWord(mime: String?): String {
     }
 }
 
-internal data class ShareSelection(val uris: List<Uri>, val texts: List<String>, val title: String?)
+internal data class ShareSelection(val uris: List<Uri>, val texts: List<CharSequence>, val title: String?)
 
 @Suppress("DEPRECATION")
 internal fun readSelection(intent: Intent): ShareSelection? {
@@ -143,13 +154,17 @@ internal fun readSelection(intent: Intent): ShareSelection? {
         null -> emptyList()
         else -> listOf(value)
     }
-    fun strings(value: Any?): List<String> = values(value).filterIsInstance<CharSequence>()
-        .map(CharSequence::toString).filter(String::isNotBlank)
-    fun plain(html: String): String = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().trim()
+    fun strings(value: Any?) = values(value).filterIsInstance<CharSequence>().filter(CharSequence::isNotBlank)
+    fun rich(html: CharSequence) = Html.fromHtml(html.toString(), Html.FROM_HTML_MODE_COMPACT)
+    fun hasImages(text: CharSequence?) = text is android.text.Spanned &&
+        text.getSpans(0, text.length, android.text.style.ImageSpan::class.java).isNotEmpty()
     val streams = values(extras?.get(Intent.EXTRA_STREAM)).filterIsInstance<Uri>().toMutableSet()
     val plainTexts = strings(extras?.get(Intent.EXTRA_TEXT))
-    val texts = plainTexts.ifEmpty { strings(extras?.get(Intent.EXTRA_HTML_TEXT)).map(::plain) }.toMutableList()
-    val mirrors = texts.toMutableList()
+    val htmlTexts = strings(extras?.get(Intent.EXTRA_HTML_TEXT)).map(::rich)
+    val texts = if (plainTexts.isEmpty()) htmlTexts.toMutableList<CharSequence>() else plainTexts.mapIndexed { i, plain ->
+        htmlTexts.getOrNull(i)?.takeIf(::hasImages) ?: plain
+    }.toMutableList()
+    val mirrors = (plainTexts.ifEmpty { texts }).map { it.toString() }.toMutableList()
     val clip = intent.clipData
     val textual = intent.type?.startsWith("text/") == true
     for (index in 0 until (clip?.itemCount ?: 0)) {
@@ -159,19 +174,35 @@ internal fun readSelection(intent: Intent): ShareSelection? {
         if (uri != null && !(textual && plainTexts.isNotEmpty() && streams.isEmpty() && intent.action == Intent.ACTION_SEND &&
                 (clip.description.hasMimeType("image/*") || (uri.authority?.substringAfterLast('@') == "com.android.chrome.FileProvider" &&
                     clip.description.hasMimeType("text/uri-list") && plainTexts.singleOrNull()?.let { it.startsWith("https://") || it.startsWith("http://") } == true)))) streams.add(uri)
-        val text = item.text?.toString()?.takeIf(String::isNotBlank) ?: item.htmlText?.let(::plain)?.takeIf(String::isNotBlank)
-        if (text != null && !mirrors.remove(text)) texts.add(text)
+        val text = item.htmlText?.let(::rich)?.takeIf(::hasImages) ?: item.text?.takeIf(CharSequence::isNotBlank)
+            ?: item.htmlText?.let(::rich)?.takeIf(CharSequence::isNotBlank)
+        if (text != null && !mirrors.remove(item.text?.toString() ?: text.toString())) texts.add(text)
     }
     if (streams.isEmpty() && texts.isEmpty()) return null
     val title = strings(extras?.get(Intent.EXTRA_SUBJECT)).firstOrNull() ?: strings(extras?.get(Intent.EXTRA_TITLE)).firstOrNull()
-    return ShareSelection(streams.toList(), texts, title)
+    return ShareSelection(streams.toList(), texts, title?.toString())
 }
 
-internal data class PendingShare(val streams: List<IntakeItem.Stream>, val texts: List<String>, val title: String?) {
+/** Only a position whose image source names a selected item can bind that attachment to a note. */
+private fun renderSharedText(text: CharSequence, names: Map<String, String?>): String {
+    if (text !is android.text.Spanned) return text.toString()
+    val spans = text.getSpans(0, text.length, android.text.style.ImageSpan::class.java)
+    val body = StringBuilder(text)
+    for (span in spans.sortedByDescending(text::getSpanStart)) {
+        val source = span.source ?: continue
+        val name = names[source] ?: source.removePrefix("Attachments/").takeIf { it in names.values } ?: continue
+        if (!validNoteLeaf(name)) continue
+        val path = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        body.replace(text.getSpanStart(span), text.getSpanEnd(span), "![](Attachments/" + path + ")")
+    }
+    return body.toString()
+}
+
+internal data class PendingShare(val streams: List<IntakeItem.Stream>, val texts: List<String>, val title: String?, val grants: List<Uri> = emptyList()) {
     fun items(): List<IntakeItem> {
         val caption = texts.singleOrNull()?.takeIf { it.toByteArray().size <= 256 * 1024 && streams.size == 1 &&
             streams.single().mime?.startsWith("image/") == true }
-        if (caption != null && !caption.contains("Attachments/")) return listOf(streams.single().copy(caption = caption))
+        if (caption != null && !possibleAttachment(caption)) return listOf(streams.single().copy(caption = caption))
         return streams + texts.map { IntakeItem.Text(it, title.takeIf { texts.size == 1 }) }
     }
 }
