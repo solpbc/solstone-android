@@ -88,6 +88,19 @@ class ImportIntakeTest {
     }
 
     @Test
+    fun dismissingOldResultCannotHideTheNextRefusal() {
+        val intake = intake()
+        take(intake, IntakeItem.Text("before"))
+        val old = intake.state.value as IntakeState.Finished
+        take(intake, IntakeItem.Refused("missing.md", IntakeRefusal.INCOMPLETE_NOTE))
+        intake.consumeFinished(old.submission)
+        val current = intake.state.value as IntakeState.Finished
+        assertEquals(IntakeRefusal.INCOMPLETE_NOTE, current.outcome.refused.single().reason)
+        intake.consumeFinished(current.submission)
+        assertEquals(IntakeState.Idle, intake.state.value)
+    }
+
+    @Test
     fun relatedMarkdownAndDrawingBecomeOnePackageAndOtherFilesStayIndependent() {
         for (folderPrefix in listOf("", "Attachments/")) {
             val title = if (folderPrefix.isEmpty()) "flat" else "export"

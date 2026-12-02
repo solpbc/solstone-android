@@ -80,7 +80,7 @@ internal data class IntakeOutcome(val saved: List<IntakeSaved>, val refused: Lis
 internal sealed interface IntakeState {
     data object Idle : IntakeState
     data class Copying(val done: Int, val total: Int) : IntakeState
-    data class Finished(val outcome: IntakeOutcome) : IntakeState
+    data class Finished(val outcome: IntakeOutcome, val submission: Long) : IntakeState
 }
 
 /**
@@ -101,6 +101,7 @@ internal class ImportIntake(
     private val convertHeic: (File, File) -> Unit = ::heicToJpeg,
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "import-intake").apply { isDaemon = true } },
 ) {
+    private val submissions = java.util.concurrent.atomic.AtomicLong()
     private val running = File(root, ".intake-running")
     private val interruptedMarker = File(root, ".intake-interrupted")
     private val _state = MutableStateFlow<IntakeState>(IntakeState.Idle)
@@ -128,13 +129,14 @@ internal class ImportIntake(
     /** Copy [items] on the intake thread; [onDone] receives the outcome there. */
     fun submit(items: List<IntakeItem>, onProgress: (Int, Int) -> Unit = { _, _ -> }, onDone: (IntakeOutcome) -> Unit = {}) {
         if (items.isEmpty()) return
+        val submission = submissions.incrementAndGet()
         executor.execute {
             val outcome = try {
                 run(items, onProgress)
             } catch (e: Exception) {
                 IntakeOutcome(emptyList(), items.map { IntakeRefused(it.label, (e as? IntakeFailure)?.reason ?: IntakeRefusal.UNREADABLE) })
             }
-            _state.value = IntakeState.Finished(outcome)
+            _state.value = IntakeState.Finished(outcome, submission)
             runCatching { onDone(outcome) }
         }
     }
@@ -331,9 +333,9 @@ internal class ImportIntake(
     }
 
     /** The finished intake's result has been seen; the pane stops showing it. */
-    fun consumeFinished() {
+    fun consumeFinished(submission: Long) {
         val finished = _state.value as? IntakeState.Finished ?: return
-        _state.compareAndSet(finished, IntakeState.Idle)
+        if (submission == finished.submission) _state.compareAndSet(finished, IntakeState.Idle)
     }
 
     companion object {

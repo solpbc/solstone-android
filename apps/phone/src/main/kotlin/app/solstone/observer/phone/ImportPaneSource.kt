@@ -99,7 +99,7 @@ internal fun readImportPane(
     val delivered = intake.store.lastDelivery()?.instanceId?.let { it == identity?.instanceId } ?: false
     val line = when (val state = intake.state.value) {
         is IntakeState.Copying -> PhoneIntakeLine.Copying(state.done, state.total)
-        is IntakeState.Finished -> PhoneIntakeLine.Finished(state.outcome.accepted, state.outcome.refused.map { IntakeRefusalLine(it.label, it.reason.toLine()) })
+        is IntakeState.Finished -> PhoneIntakeLine.Finished(state.outcome.accepted, state.outcome.refused.map { IntakeRefusalLine(it.label, it.reason.toLine()) }, state.submission)
         IntakeState.Idle -> null
     }
     val journalOpenable = pairingFact == PairingFact.PAIRED && !awaitingConfirmation && !refused

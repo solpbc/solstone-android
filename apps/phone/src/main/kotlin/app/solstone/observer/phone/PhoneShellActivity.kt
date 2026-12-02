@@ -493,8 +493,8 @@ class PhoneShellActivity : ComponentActivity() {
                 ImportIntake.get(this).dismissInterrupted()
                 refreshImports()
             },
-            onIntakeSeen = {
-                ImportIntake.get(this).consumeFinished()
+            onIntakeSeen = { submission ->
+                ImportIntake.get(this).consumeFinished(submission)
                 refreshImports()
             },
             onOpenScreenshots = { openScreenshots() },

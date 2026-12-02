@@ -187,7 +187,7 @@ data class IntakeRefusalLine(val label: String, val reason: IntakeRefusalReason)
 
 sealed interface PhoneIntakeLine {
     data class Copying(val done: Int, val total: Int) : PhoneIntakeLine
-    data class Finished(val accepted: Int, val refused: List<IntakeRefusalLine>) : PhoneIntakeLine
+    data class Finished(val accepted: Int, val refused: List<IntakeRefusalLine>, val submission: Long = 0) : PhoneIntakeLine
 }
 
 data class PhoneImportPaneState(
@@ -226,7 +226,7 @@ class PhoneImportActions(
     val onRetry: (String) -> Unit = {},
     val onDismissInterrupted: () -> Unit = {},
     /** The finished intake's result has been shown; it is cleared once the owner leaves it. */
-    val onIntakeSeen: () -> Unit = {},
+    val onIntakeSeen: (Long) -> Unit = {},
     val onOpenScreenshots: () -> Unit = {},
     /** Opens the journal's own import page, for the kinds it brings in from other services. */
     val onMoreImports: () -> Unit = {},
@@ -502,7 +502,7 @@ fun PhoneImportPane(
         state.intake?.let { line ->
             IntakeResult(line, Modifier.testTag("importIntake"))
             if (line is PhoneIntakeLine.Finished) {
-                DisposableEffect(line) { onDispose { actions.onIntakeSeen() } }
+                DisposableEffect(line) { onDispose { actions.onIntakeSeen(line.submission) } }
             }
         }
         if (state.interrupted) {
