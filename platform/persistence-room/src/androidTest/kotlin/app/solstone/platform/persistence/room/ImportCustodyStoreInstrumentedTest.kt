@@ -57,6 +57,48 @@ class ImportCustodyStoreInstrumentedTest {
     }
 
     @Test
+    fun failedDeliveredTransitionRollsBackReceiptAndPayloadSurvivesRestart() {
+        val dbName = "import-test-${UUID.randomUUID()}.db"
+        val root = Files.createTempDirectory(targetContext.cacheDir.toPath(), "receipt-")
+        try {
+            val id = runDb {
+                openSolstonePersistenceDatabase(targetContext, dbName).use { db ->
+                    val store = ImportCustodyStore(root, db.importDao())
+                    val id = store.begin("file")!!
+                    val size = writePayload(root, id, "original".toByteArray())
+                    assertTrue(store.publish(id, "original.txt", "text/plain", size))
+                    db.openHelper.writableDatabase.execSQL(
+                        "CREATE TRIGGER simulate_write_failure BEFORE UPDATE ON import_item " +
+                            "WHEN NEW.state = 'delivered' BEGIN SELECT RAISE(ABORT, 'storage failure'); END",
+                    )
+                    assertEquals(ImportChange.REFUSED, store.recordDelivered(id, "journal-a", "20261202_010203"))
+                    assertTrue(store.recentReceipts("journal-a").isEmpty())
+                    store.finish()
+                    assertTrue(Files.exists(root.resolve(id).resolve("payload")))
+                    db.openHelper.writableDatabase.execSQL("DROP TRIGGER simulate_write_failure")
+                    id
+                }
+            }
+            runDb {
+                openSolstonePersistenceDatabase(targetContext, dbName).use { db ->
+                    val store = ImportCustodyStore(root, db.importDao())
+                    store.recover()
+                    assertEquals(ImportChange.DONE, store.recordDelivered(id, "journal-a", "20261202_010203"))
+                    store.finish()
+                }
+                openSolstonePersistenceDatabase(targetContext, dbName).use { db ->
+                    val store = ImportCustodyStore(root, db.importDao())
+                    assertEquals("20261202_010203", store.handoffStatus(id, "journal-a").importId)
+                    assertNull(store.handoffStatus(id, "journal-b").importId)
+                }
+            }
+        } finally {
+            targetContext.deleteDatabase(dbName)
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun beginAndPublishReopenPreservesContentAndDescriptors() {
         val dbName = "import-test-${UUID.randomUUID()}.db"
         val rootDir = targetContext.cacheDir.resolve("import-root-${UUID.randomUUID()}").toPath()

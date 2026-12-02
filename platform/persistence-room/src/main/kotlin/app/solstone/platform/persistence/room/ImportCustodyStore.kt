@@ -205,6 +205,7 @@ data class ImportItemDescriptor(
     /** The page's choices for it, as the JSON object text it sent. */
     val context: String? = null,
     val capturedAt: String? = null,
+    val captionUnreadable: Boolean = false,
     val payloadSha256: String? = null,
     val uploadId: String? = null,
     val uploadInstanceId: String? = null,
@@ -1518,7 +1519,6 @@ class ImportCustodyStore(
         val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return null
         val itemDir = root.resolve(row.id)
         val caption = readCaption(itemDir)
-        if (caption == null && Files.exists(itemDir.resolve("caption.txt"), NOFOLLOW_LINKS)) return null
         return ImportItemDescriptor(
             id = row.id,
             payloadKind = row.payloadKind,
@@ -1527,6 +1527,7 @@ class ImportCustodyStore(
             mime = row.mime,
             size = row.byteSize,
             caption = caption,
+            captionUnreadable = caption == null && Files.exists(itemDir.resolve("caption.txt"), NOFOLLOW_LINKS),
             area = readSidecar(itemDir, IMPORT_AREA_FILE, 96),
             capturedAt = readSidecar(itemDir, "captured_at.txt", 64),
             context = readSidecar(itemDir, IMPORT_CONTEXT_FILE, 16 * 1024),
@@ -1636,7 +1637,7 @@ class ImportCustodyStore(
     private fun readCaption(itemDir: Path): String? {
         val captionPath = itemDir.resolve("caption.txt")
         return try {
-            if (Files.isRegularFile(captionPath, NOFOLLOW_LINKS) && Files.size(captionPath) <= 256 * 1024L) {
+            if (Files.isRegularFile(captionPath, NOFOLLOW_LINKS) && Files.size(captionPath) <= 1024 * 1024L) {
                 String(Files.readAllBytes(captionPath), Charsets.UTF_8).trim().takeIf { it.isNotEmpty() }
             } else {
                 null

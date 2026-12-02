@@ -128,7 +128,11 @@ internal class ImportIntake(
     fun submit(items: List<IntakeItem>, onProgress: (Int, Int) -> Unit = { _, _ -> }, onDone: (IntakeOutcome) -> Unit = {}) {
         if (items.isEmpty()) return
         executor.execute {
-            val outcome = run(items, onProgress)
+            val outcome = try {
+                run(items, onProgress)
+            } catch (e: Exception) {
+                IntakeOutcome(emptyList(), items.map { IntakeRefused(it.label, (e as? IntakeFailure)?.reason ?: IntakeRefusal.UNREADABLE) })
+            }
             _state.value = IntakeState.Finished(outcome)
             runCatching { onDone(outcome) }
         }

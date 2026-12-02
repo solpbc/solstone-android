@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import app.solstone.core.i18n.JOURNAL_LOCALE_HEADER
 import app.solstone.core.i18n.journalLocaleHeaderValue
+import app.solstone.platform.persistence.room.ImportHandoffStatus
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.platform.work.JournalBrowserUpstreamAdapter
@@ -1253,13 +1254,18 @@ private fun installJournalImportHost(
     } else {
         null
     }
+    val identityStore = syncStores(app).identityStore
+    val documentJournal = identityStore.load()?.instanceId
     val host = JournalImportHost(
         origin = origin,
         contract = contract,
         openPicker = openPicker,
         itemFor = { uri: Uri -> app.contentResolver.intakeItemFor(uri) },
         submit = { items, done -> intake.submit(items, onDone = done) },
-        status = { id -> intake.store.handoffStatus(id, syncStores(app).identityStore.load()?.instanceId) },
+        status = { id ->
+            if (identityStore.load()?.instanceId == documentJournal) intake.store.handoffStatus(id, documentJournal)
+            else ImportHandoffStatus("gone")
+        },
         background = { work -> importHostReads.execute(work) },
         authHost = authHost,
         exportHost = exportHost,

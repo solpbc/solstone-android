@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- share a note with its drawings, or choose an export folder to import it once.
+- shared links and photo captions keep their text. queued files stay on your phone if the app temporarily can't read its import list.
+
 ## [2.1.61] - 2026-12-01
 
 ### Fixed

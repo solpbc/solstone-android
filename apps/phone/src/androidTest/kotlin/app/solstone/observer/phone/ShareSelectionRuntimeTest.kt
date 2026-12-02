@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.observer.phone
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.Intent
+import android.net.Uri
+import android.text.SpannableString
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ShareSelectionRuntimeTest {
+    @Test fun mirrorsUseUriIdentityAndClipOnlyFilesAndOrderedTextSurvive() {
+        val first = Uri.parse("content://documents/a")
+        val second = Uri.parse("content://documents/b")
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").apply {
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(first))
+            putCharSequenceArrayListExtra(Intent.EXTRA_TEXT, arrayListOf(SpannableString("first"), "second"))
+            clipData = ClipData(ClipDescription("", arrayOf("*/*")), ClipData.Item(first)).apply {
+                addItem(ClipData.Item(second))
+                addItem(ClipData.Item("first"))
+                addItem(ClipData.Item("second"))
+            }
+        }
+        val selection = readSelection(intent)!!
+        assertEquals(listOf(first, second), selection.uris)
+        assertEquals(listOf("first", "second"), selection.texts.map(CharSequence::toString))
+    }
+
+    @Test fun observedBrowserThumbnailAndSelectionAreOneLink() {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").apply {
+            putExtra(Intent.EXTRA_TEXT, "https://example.org/note")
+            putExtra(Intent.EXTRA_SUBJECT, "my page")
+            clipData = ClipData(ClipDescription("", arrayOf("text/uri-list")),
+                ClipData.Item(Uri.parse("content://com.android.chrome.FileProvider/preview.png")))
+        }
+        val selection = readSelection(intent)!!
+        assertTrue(selection.uris.isEmpty())
+        assertEquals(listOf("https://example.org/note"), selection.texts)
+        assertEquals("my page", selection.title)
+    }
+}

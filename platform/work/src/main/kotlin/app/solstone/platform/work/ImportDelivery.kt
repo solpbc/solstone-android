@@ -390,6 +390,9 @@ private fun deliverOne(
     var progress = saved
     if (progress == null) {
         val descriptor = store.item(id) ?: return ItemStep.RETRY
+        if (descriptor.captionUnreadable) {
+            return if (store.markLocalUnreadable(id) == ImportChange.DONE) ItemStep.DONE else ItemStep.RETRY
+        }
         if (descriptor.payloadKind == "file") {
             when (val configOutcome = probeResumableConfig()) {
                 ResumableConfigOutcome.AuthStop -> return ItemStep.AUTH_STOP
