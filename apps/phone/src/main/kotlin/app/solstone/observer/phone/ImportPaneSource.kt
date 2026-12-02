@@ -162,9 +162,7 @@ internal fun ContentResolver.intakeItemFor(uri: Uri, hint: String? = null): Inta
     runCatching { describe(projection) }.onFailure {
         runCatching { describe(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)) }
     }
-    val rendition = if (virtual) runCatching { getStreamTypes(uri, "*/*") }.getOrNull()?.let { offered ->
-        offered.firstOrNull { it == "application/pdf" } ?: offered.firstOrNull { it.startsWith("text/") || it.startsWith("image/") }
-    } else null
+    val rendition = if (virtual) runCatching { getStreamTypes(uri, "*/*") }.getOrNull()?.let { app.solstone.core.observer.importRendition(it) } else null
     val capturedAt = if (uri.authority?.substringAfterLast('@') == "media" && baseType?.startsWith("image/") == true) runCatching {
         query(uri, arrayOf(android.provider.MediaStore.Images.Media.DATE_TAKEN), null, null, null)?.use {
             if (it.moveToFirst()) it.getLong(0).takeIf { value -> value > 0 }?.let(java.time.Instant::ofEpochMilli)?.toString() else null

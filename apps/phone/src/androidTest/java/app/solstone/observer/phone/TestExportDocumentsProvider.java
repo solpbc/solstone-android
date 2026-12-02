@@ -104,6 +104,8 @@ public final class TestExportDocumentsProvider extends ContentProvider {
                 row.add(displayName);
             } else if (OpenableColumns.SIZE.equals(col)) {
                 row.add(size);
+            } else if (DocumentsContract.Document.COLUMN_FLAGS.equals(col) && docId.startsWith("virtual/")) {
+                row.add(DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT);
             } else if (DocumentsContract.Document.COLUMN_DOCUMENT_ID.equals(col)) {
                 row.add(docId);
             } else if (DocumentsContract.Document.COLUMN_MIME_TYPE.equals(col)) {
@@ -113,6 +115,30 @@ public final class TestExportDocumentsProvider extends ContentProvider {
             }
         }
         return cursor;
+    }
+
+    @Override
+    public String[] getStreamTypes(Uri uri, String filter) {
+        if (DocumentsContract.getDocumentId(uri).startsWith("virtual/")) {
+            return new String[] { DocumentsContract.getDocumentId(uri).endsWith(".unsupported") ?
+                    "application/x-unavailable" : "text/markdown" };
+        }
+        return super.getStreamTypes(uri, filter);
+    }
+
+    @Override
+    public android.content.res.AssetFileDescriptor openTypedAssetFile(Uri uri, String type, Bundle opts)
+            throws FileNotFoundException {
+        if (DocumentsContract.getDocumentId(uri).startsWith("virtual/") && "text/markdown".equals(type)) {
+            File rendition = new File(getContext().getCacheDir(), "fixture-rendition.md");
+            try (FileOutputStream out = new FileOutputStream(rendition)) {
+                out.write("virtual note body".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (IOException e) { throw new FileNotFoundException(e.toString()); }
+            return new android.content.res.AssetFileDescriptor(
+                    ParcelFileDescriptor.open(rendition, ParcelFileDescriptor.MODE_READ_ONLY), 0,
+                    android.content.res.AssetFileDescriptor.UNKNOWN_LENGTH);
+        }
+        return super.openTypedAssetFile(uri, type, opts);
     }
 
     @Override

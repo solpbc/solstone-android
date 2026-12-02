@@ -111,6 +111,12 @@ private val EXTENSION_FOR_MIME = mapOf(
     INTAKE_UNKNOWN_MIME to "bin",
 )
 
+/** Pick a file the journal can read from the renditions a virtual document actually offers. */
+fun importRendition(offered: Array<String>): String? =
+    offered.firstOrNull { it == "application/pdf" } ?: offered.firstOrNull {
+        it in EXTENSION_FOR_MIME && it != INTAKE_UNKNOWN_MIME
+    }
+
 /** Prefer a concrete per-item type, then a single-item sender hint, then the actual name. */
 fun intakeMime(provider: String?, hint: String?, name: String?): String {
     val offered = listOfNotNull(provider, hint).map { it.substringBefore(';').trim().lowercase() }

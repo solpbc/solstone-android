@@ -16,6 +16,17 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ShareSelectionRuntimeTest {
+    @Test fun typedVirtualRenditionsUseTheirOwnFormatAndPermitUnknownLength() {
+        val resolver = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        val offered = resolver.intakeItemFor(TestExportDocumentsProvider.documentUri("virtual/notebook.native"))
+        assertEquals("text/markdown", offered.mime)
+        assertEquals(null, offered.reportedSize)
+        assertEquals("notebook", offered.displayName)
+        assertEquals("virtual note body", offered.open!!.invoke()!!.use { it.readBytes().decodeToString() })
+        val absent = resolver.intakeItemFor(TestExportDocumentsProvider.documentUri("virtual/notebook.unsupported"))
+        assertEquals(null, absent.open!!.invoke())
+    }
+
     @Test fun mirrorsUseUriIdentityAndClipOnlyFilesAndOrderedTextSurvive() {
         val first = Uri.parse("content://documents/a")
         val second = Uri.parse("content://documents/b")
