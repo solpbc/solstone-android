@@ -181,7 +181,7 @@ data class PhoneImportRecentReceipt(
 )
 
 /** Why an item wasn't taken in, for the owner. */
-enum class IntakeRefusalReason { CANNOT_CONVERT, NOT_SHAREABLE, UNREADABLE, TOO_LARGE, NO_SPACE, FOLDER, INCOMPLETE_NOTE }
+enum class IntakeRefusalReason { CANNOT_CONVERT, NOT_SHAREABLE, UNREADABLE, TOO_LARGE, NO_SPACE, FOLDER, INCOMPLETE_NOTE, UNAVAILABLE_RENDITION }
 
 data class IntakeRefusalLine(val label: String, val reason: IntakeRefusalReason)
 
@@ -374,6 +374,7 @@ fun refusalText(reason: IntakeRefusalReason): String =
         IntakeRefusalReason.NOT_SHAREABLE -> phoneText("android.import.couldn.t.be.read")
         IntakeRefusalReason.UNREADABLE -> phoneText("android.import.couldn.t.be.read.add")
         IntakeRefusalReason.TOO_LARGE -> phoneText("android.import.s.larger.than.journal.takes")
+        IntakeRefusalReason.UNAVAILABLE_RENDITION -> phoneText("android.import.rendition.unavailable")
         IntakeRefusalReason.FOLDER -> phoneText("android.import.folder.individual")
         IntakeRefusalReason.INCOMPLETE_NOTE -> phoneText("android.import.note.incomplete")
         IntakeRefusalReason.NO_SPACE -> phoneText("android.import.there.isn.t.enough.room")

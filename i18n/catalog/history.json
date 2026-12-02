@@ -4373,6 +4373,18 @@
       "selector": null
     },
     {
+      "id": "android.import.rendition.unavailable",
+      "resource": "m616e64726f69642e696d706f72742e72656e646974696f6e2e756e617661696c61626c65",
+      "namespace": "android.import.rendition",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.import.review.detail.general",
       "resource": "m616e64726f69642e696d706f72742e7265766965772e64657461696c2e67656e6572616c",
       "namespace": "android.import.review.detail",

@@ -24,6 +24,7 @@ class ShareSelectionRuntimeTest {
         assertEquals("notebook", offered.displayName)
         assertEquals("virtual note body", offered.open!!.invoke()!!.use { it.readBytes().decodeToString() })
         val absent = resolver.intakeItemFor(TestExportDocumentsProvider.documentUri("virtual/notebook.unsupported"))
+        assertEquals(app.solstone.core.observer.IntakeRefusal.UNAVAILABLE_RENDITION, absent.refusal)
         assertEquals(null, absent.open!!.invoke())
     }
 

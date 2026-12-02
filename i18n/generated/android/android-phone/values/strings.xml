@@ -287,6 +287,7 @@
   <string name="m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d652e6e32">"remove %1$s"</string>
   <string name="m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e6a6f75726e616c2e6d6179">"this removes the copy on this device. the waiting copy in your journal stays there until you discard it or it expires."</string>
   <string name="m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e736f2e776f6e">"this removes the copy on this device, so it won't reach your journal."</string>
+  <string name="m616e64726f69642e696d706f72742e72656e646974696f6e2e756e617661696c61626c65">"your journal can't read this format. open the document in its original app and export a copy as a PDF or another supported file."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e67656e6572616c">"saved in your journal. preview and confirm to start."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e686f7572">"saved in your journal. review within an hour before your journal removes the waiting copy."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c">"the waiting copy in your journal expired. this device still holds the file."</string>

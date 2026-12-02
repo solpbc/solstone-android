@@ -1937,3 +1937,4 @@ android.import.export.folder = import an export folder
 android.import.folder.individual = choose individual files to import from this folder. for ongoing updates, open folders in the solstone app.
 android.import.note.incomplete = this note has missing or unreadable attachments. include all the attachments and try again.
 android.import.note.update = this note is saved on your phone. update your journal to import it with its attachments.
+android.import.rendition.unavailable = your journal can't read this format. open the document in its original app and export a copy as a PDF or another supported file.

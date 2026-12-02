@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
     "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
     "android.phone.notifications" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications"))),
     "android.phone.open.any.source.change.what" to PhoneMessage("m616e64726f69642e70686f6e652e6f70656e2e616e792e736f757263652e6368616e67652e77686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open any source to change what it does, and to add or remove its tile."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.screenshotsalreadyjournalaren" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots already in your journal aren't brought in again."))),
     "android.screenshots.screenshotstakewaitdevice" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the screenshots you take wait on this device until you connect a journal."))),
     "android.screenshots.screenshottoobigcome" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this screenshot is too big to come in, so it stays in the folder."))),
-    "android.screenshots.solstoneapplooksnew" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for new screenshots when you open it, so one can take a while to reach your journal."))),
 )

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.screenshots.solstoneapplooksnew" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for new screenshots when you open it, so one can take a while to reach your journal."))),
     "android.screenshots.solstoneapplooksnew2" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e657732", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for new screenshots when you open it and from time to time in the background, so one can take a while to reach your journal."))),
     "android.screenshots.solstoneappreadsonly" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e6561707072656164736f6e6c79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app reads only the folder you choose."))),
     "android.screenshots.startfromtoday" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e737461727466726f6d746f646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start from today"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
     "android.shelf.not.answered" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not answered"))),
     "android.shelf.not.reaching.phone" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e7265616368696e672e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not reaching this phone"))),
-    "android.shelf.nothing.more.from.device.goes" to PhoneMessage("m616e64726f69642e7368656c662e6e6f7468696e672e6d6f72652e66726f6d2e6465766963652e676f6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing more from this device goes into your journal. what already reached it stays there, and anything still waiting goes to the journal you pair next."))),
 )

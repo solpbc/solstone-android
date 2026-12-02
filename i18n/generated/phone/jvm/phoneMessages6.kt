@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.licences.iscmit" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6973636d6974", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ISC and MIT"))),
     "android.licences.lucide" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6c7563696465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Lucide"))),
     "android.licences.markuses" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6d61726b75736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal's mark uses icons from Lucide and words from the EFF long wordlist."))),
     "android.migration.anything.waiting.send.stays.device" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e616e797468696e672e77616974696e672e73656e642e73746179732e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "anything waiting to send stays on this device until it's ready."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.obsidian.continue" to PhoneMessage("m616e64726f69642e6f6273696469616e2e636f6e74696e7565", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue"))),
     "android.obsidian.earlierdate" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6561726c69657264617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "an earlier date"))),
     "android.obsidian.firstsync" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666972737473796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first sync"))),
-    "android.obsidian.folderisntobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this folder isn't an Obsidian vault. choose your vault's folder."))),
 )

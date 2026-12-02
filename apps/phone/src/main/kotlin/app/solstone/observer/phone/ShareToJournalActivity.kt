@@ -64,7 +64,7 @@ class ShareToJournalActivity : ComponentActivity() {
                         name = stream.displayName ?: phoneText("android.phone.item"),
                         type = ownerTypeWord(stream.mime),
                         size = stream.reportedSize?.let { Formatter.formatShortFileSize(this@ShareToJournalActivity, it) },
-                        refusal = knownRefusal(stream.scheme, stream.mime)?.toLine(),
+                        refusal = (stream.refusal ?: knownRefusal(stream.scheme, stream.mime))?.toLine(),
                     )
                 })
             }

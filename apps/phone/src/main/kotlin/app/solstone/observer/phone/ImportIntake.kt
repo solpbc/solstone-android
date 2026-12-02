@@ -52,6 +52,7 @@ internal sealed interface IntakeItem {
         val handoff: IntakeHandoff? = null,
         val open: (() -> InputStream?)? = null,
         val capturedAt: String? = null,
+        val refusal: IntakeRefusal? = null,
         val folder: ((File, (Long) -> Unit) -> List<IntakeItem>)? = null,
     ) : IntakeItem {
         override val label: String get() = displayName ?: "item"
@@ -224,6 +225,7 @@ internal class ImportIntake(
     }
 
     private fun takeStream(item: IntakeItem.Stream, began: (String) -> Unit): IntakeRefusal? {
+        item.refusal?.let { return it }
         val decision = intakeDecision(item.scheme, item.mime, canConvertHeic)
         if (decision is IntakeDecision.Refuse) return decision.reason
 

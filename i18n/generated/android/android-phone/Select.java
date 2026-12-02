@@ -250,6 +250,7 @@ public final class Select {
             case "android.import.remove.row.name.n2": return "m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d652e6e32";
             case "android.import.removes.copy.device.journal.may": return "m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e6a6f75726e616c2e6d6179";
             case "android.import.removes.copy.device.so.won": return "m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e736f2e776f6e";
+            case "android.import.rendition.unavailable": return "m616e64726f69642e696d706f72742e72656e646974696f6e2e756e617661696c61626c65";
             case "android.import.review.detail.general": return "m616e64726f69642e696d706f72742e7265766965772e64657461696c2e67656e6572616c";
             case "android.import.review.detail.hour": return "m616e64726f69642e696d706f72742e7265766965772e64657461696c2e686f7572";
             case "android.import.review.expired.detail": return "m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c";
