@@ -1,0 +1,16 @@
+{
+  "description": "journal sheet held invite status line after rechecking when the journal is still setting up or restoring",
+  "context": "journal sheet held invite status line after rechecking when the journal is still setting up or restoring",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "7ffe0f4a42aad328d476b50d473233a1a05e609bbb72d3a206d0fc454d8472aa",
+  "risk": "routine",
+  "auto_merge": true
+}

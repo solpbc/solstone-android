@@ -1,0 +1,16 @@
+{
+  "description": "journal sheet held invite button to open the journal home page while keeping the invite saved",
+  "context": "journal sheet held invite button to open the journal home page while keeping the invite saved",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "53eb791a3a6e5cacfb9ca3525170989f5f15ad4d1fbbc7ce2128d3dd92a48dc8",
+  "risk": "routine",
+  "auto_merge": true
+}

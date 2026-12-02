@@ -42,14 +42,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +66,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +75,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -88,8 +95,12 @@ import app.solstone.observer.formfactor.phone.PhoneJournalMarkPill
 import app.solstone.observer.formfactor.phone.PhonePane
 import app.solstone.observer.formfactor.phone.ShellMetrics
 import app.solstone.observer.formfactor.phone.shellHairline
+import app.solstone.observer.formfactor.phone.shellSecondaryInk
 import app.solstone.observer.formfactor.phone.shellSurface
 import app.solstone.observer.formfactor.phone.spokenPaneTitle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
@@ -102,6 +113,37 @@ private val SAVE_FAILURE get() = phoneText("android.journal.couldn.t.save.that.t
 private val FILE_SELECTION_UNAVAILABLE get() = phoneText("android.journal.file.selection.isn.t.available")
 private val LINK_UNAVAILABLE get() = phoneText("android.journal.that.link.isn.t.available")
 
+internal sealed interface JournalSheetTarget {
+    data class Normal(val heldSpaceRef: String? = null) : JournalSheetTarget {
+        override fun toString(): String = if (heldSpaceRef != null) "Normal(held=<redacted>)" else "Normal"
+    }
+
+    data class Path(val path: String) : JournalSheetTarget {
+        override fun toString(): String = "Path(<redacted>)"
+    }
+
+    data class SocialJoin(val spaceRef: String) : JournalSheetTarget {
+        override fun toString(): String = "SocialJoin(<redacted>)"
+    }
+}
+
+internal enum class JoinHeldStatusLine {
+    Checking,
+    StillNeedsUpdate,
+    StillNotReady,
+    Unreachable,
+}
+
+internal enum class JoinHeldButtonRole {
+    Primary,
+    Secondary,
+    Quiet,
+}
+
+internal val JoinHeldButtonRoleKey = SemanticsPropertyKey<JoinHeldButtonRole>(
+    name = "JoinHeldButtonRole",
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JournalSheet(
@@ -109,14 +151,17 @@ internal fun JournalSheet(
     sessionFactory: () -> JournalSheetSession,
     onClose: () -> Unit,
     onPairingRepair: () -> Unit,
-    initialPath: String? = null,
+    target: JournalSheetTarget = JournalSheetTarget.Normal(),
     navigationSequence: Long = 0L,
     onVisitedUrl: (String) -> Unit = {},
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
+    probeSocialStatus: () -> SocialStatusProbeResult = { SocialStatusProbeResult.Unreachable },
+    onSocialJoinHandedOff: (spaceRef: String, joinPath: String) -> Unit = { _, _ -> },
+    onOpenedJournalRoot: () -> Unit = {},
+    onDiscardHeldInvite: (spaceRef: String) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var retryGeneration by remember { mutableIntStateOf(0) }
-    val validatedPath = validJournalOpenPath(initialPath) ?: validSocialJoinPath(initialPath)
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = sheetState,
@@ -154,7 +199,7 @@ internal fun JournalSheet(
             // the pill: `weight(1f, fill = false)` caps it at its share of the row, which squeezes
             // a long two-word mark rather than letting `close` move over.
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onClose) { Text(phoneText("android.journal.close")) }
+            TextButton(onClick = onClose, modifier = Modifier.testTag("journalSheetClose")) { Text(phoneText("android.journal.close")) }
         }
         // The sheet asks for no window insets so its surface can paint under the
         // navigation bar, which means the journal itself has to stop above it. Without
@@ -164,12 +209,16 @@ internal fun JournalSheet(
             key(retryGeneration) {
                 JournalBrowserPane(
                     sessionFactory = sessionFactory,
-                    path = validatedPath,
+                    target = target,
                     navigationSequence = navigationSequence,
                     onRetry = { retryGeneration += 1 },
                     onPairingRepair = onPairingRepair,
                     onVisitedUrl = onVisitedUrl,
                     openAuthBrowser = openAuthBrowser,
+                    probeSocialStatus = probeSocialStatus,
+                    onSocialJoinHandedOff = onSocialJoinHandedOff,
+                    onOpenedJournalRoot = onOpenedJournalRoot,
+                    onDiscardHeldInvite = onDiscardHeldInvite,
                 )
             }
         }
@@ -180,6 +229,14 @@ private sealed interface BrowserPaneState {
     data object Loading : BrowserPaneState
     data class Showing(val origin: String, val loadTarget: String) : BrowserPaneState
     data class Failed(val message: String) : BrowserPaneState
+    data class JoinHeld(
+        val reason: JoinHeldReason,
+        val spaceRef: String,
+        val rechecking: Boolean = false,
+        val statusLine: JoinHeldStatusLine? = null,
+    ) : BrowserPaneState {
+        override fun toString(): String = "JoinHeld(reason=$reason, rechecking=$rechecking, statusLine=$statusLine)"
+    }
 }
 
 private fun journalTargetUrl(origin: String, path: String?): String =
@@ -197,29 +254,50 @@ private fun WebView.loadJournalUrl(url: String, localeTag: String?) {
     }
 }
 
+private class ActiveSessionHolder {
+    var session: JournalSheetSession? = null
+    var listener: JournalBrowserLifecycleListener? = null
+
+    fun stop() {
+        val current = session ?: return
+        session = null
+        val currentListener = listener
+        listener = null
+        if (currentListener != null) {
+            runCatching { current.removeLifecycleListener(currentListener) }
+        }
+        runCatching { current.stop() }
+    }
+}
+
 @Composable
 private fun JournalBrowserPane(
     sessionFactory: () -> JournalSheetSession,
-    path: String? = null,
+    target: JournalSheetTarget = JournalSheetTarget.Normal(),
     navigationSequence: Long = 0L,
     onRetry: () -> Unit,
     onPairingRepair: () -> Unit,
     onVisitedUrl: (String) -> Unit,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
+    probeSocialStatus: () -> SocialStatusProbeResult = { SocialStatusProbeResult.Unreachable },
+    onSocialJoinHandedOff: (spaceRef: String, joinPath: String) -> Unit = { _, _ -> },
+    onOpenedJournalRoot: () -> Unit = {},
+    onDiscardHeldInvite: (spaceRef: String) -> Unit = {},
 ) {
     val hostView = LocalView.current
     val context = LocalContext.current
     val density = LocalDensity.current
+    val paneScope = rememberCoroutineScope()
     var state by remember { mutableStateOf<BrowserPaneState>(BrowserPaneState.Loading) }
     var committed by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var liveWebView by remember { mutableStateOf<WebView?>(null) }
     var liveImportHost by remember { mutableStateOf<JournalImportHost<Uri>?>(null) }
     var observedCanGoBack by remember { mutableStateOf(false) }
-    var handledNavigationSequence by remember { mutableStateOf(navigationSequence) }
-    var pendingNavigation by remember { mutableStateOf<Pair<Long, String?>?>(null) }
-    val session = remember { sessionFactory() }
+    var probeGeneration by remember { mutableIntStateOf(0) }
+    val sessionHolder = remember { ActiveSessionHolder() }
     val alive = remember { AtomicBoolean(true) }
+
     // The journal's import page hands file picking to the app. One pick is open at a time; the
     // system picker's answer goes to whichever pick asked for it.
     val pickAnswer = remember { arrayOfNulls<(List<Uri>?) -> Unit>(1) }
@@ -313,15 +391,39 @@ private fun JournalBrowserPane(
         }
     }
 
-    DisposableEffect(session) {
-        alive.set(true)
+    fun stopActiveSession() {
+        liveWebView = null
+        observedCanGoBack = false
+        committed = false
+        sessionHolder.stop()
+    }
+
+    fun openSessionAndShow(validatedPath: String?): Boolean {
+        val current = state
+        if (current is BrowserPaneState.Showing && sessionHolder.session != null) {
+            val nextTarget = journalTargetUrl(current.origin, validatedPath)
+            notice = null
+            state = current.copy(loadTarget = nextTarget)
+            val webView = liveWebView
+            if (webView != null) {
+                PhoneJournalTestHooks.onLoadUrl?.invoke(nextTarget)
+                webView.loadJournalUrl(nextTarget, journalLocaleHeaderValue())
+            }
+            return true
+        }
+        stopActiveSession()
+        val session = try {
+            sessionFactory()
+        } catch (_: Throwable) {
+            return false
+        }
         val listener = JournalBrowserLifecycleListener { lifecycle ->
             if (!alive.get() || lifecycle !is JournalBrowserLifecycle.Terminal) return@JournalBrowserLifecycleListener
             if (lifecycle.reason.classification == BrowserTerminalClass.EXPLICIT_STOP) {
                 return@JournalBrowserLifecycleListener
             }
             hostView.post {
-                if (!alive.get()) return@post
+                if (!alive.get() || sessionHolder.session !== session) return@post
                 when (lifecycle.reason.classification) {
                     BrowserTerminalClass.UNPAIRED_FORGOTTEN,
                     BrowserTerminalClass.PAIRING_REPLACED,
@@ -330,61 +432,118 @@ private fun JournalBrowserPane(
                     BrowserTerminalClass.IDENTITY_AUTH_REFUSAL,
                     -> onPairingRepair()
                     else -> {
-                        liveWebView = null
-                        observedCanGoBack = false
+                        val wasCommitted = committed
+                        stopActiveSession()
                         state = BrowserPaneState.Failed(
-                            if (committed) LOST_CONNECTION else INITIAL_FAILURE,
+                            if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
                         )
                     }
                 }
             }
         }
+        sessionHolder.session = session
+        sessionHolder.listener = listener
         session.addLifecycleListener(listener)
-        state = try {
+        return try {
             val origin = session.start().url
-            val pending = pendingNavigation
-            val effectivePath = if (pending != null) pending.second else path
-            if (pending != null) {
-                handledNavigationSequence = pending.first
-                pendingNavigation = null
-            } else {
-                handledNavigationSequence = navigationSequence
-            }
-            BrowserPaneState.Showing(origin, journalTargetUrl(origin, effectivePath))
+            notice = null
+            state = BrowserPaneState.Showing(origin, journalTargetUrl(origin, validatedPath))
+            true
         } catch (_: Throwable) {
-            BrowserPaneState.Failed(INITIAL_FAILURE)
-        }
-        onDispose {
-            alive.set(false)
-            session.removeLifecycleListener(listener)
-            session.stop()
+            stopActiveSession()
+            false
         }
     }
 
-    // Navigate an open sheet in place when a new deep-link / review path arrives across Showing,
-    // Loading, and Failed states without tearing down ModalBottomSheet or recreating the WebView.
-    LaunchedEffect(navigationSequence, path, state, liveWebView) {
-        if (navigationSequence == handledNavigationSequence) return@LaunchedEffect
-        when (val current = state) {
-            is BrowserPaneState.Showing -> {
-                val nextTarget = journalTargetUrl(current.origin, path)
-                handledNavigationSequence = navigationSequence
-                pendingNavigation = null
-                notice = null
-                state = current.copy(loadTarget = nextTarget)
-                val webView = liveWebView
-                if (webView != null) {
-                    PhoneJournalTestHooks.onLoadUrl?.invoke(nextTarget)
-                    webView.loadJournalUrl(nextTarget, journalLocaleHeaderValue())
+    DisposableEffect(Unit) {
+        alive.set(true)
+        onDispose {
+            alive.set(false)
+            probeGeneration += 1
+            sessionHolder.stop()
+        }
+    }
+
+    // Resolve the current target whenever the pane opens, retries, or receives a new navigation
+    // sequence. Explicit non-social paths navigate an open WebView in place without recreating it.
+    LaunchedEffect(navigationSequence) {
+        when (val currentTarget = target) {
+            is JournalSheetTarget.Path -> {
+                probeGeneration += 1
+                val validated = validJournalOpenPath(currentTarget.path) ?: validSocialJoinPath(currentTarget.path)
+                if (!openSessionAndShow(validated)) {
+                    state = BrowserPaneState.Failed(INITIAL_FAILURE)
                 }
             }
-            BrowserPaneState.Loading -> {
-                pendingNavigation = navigationSequence to path
+            is JournalSheetTarget.Normal -> {
+                val heldRef = currentTarget.heldSpaceRef?.takeIf(::isValidSpaceRef)
+                val joinPath = heldRef?.let(::socialJoinPathForSpaceRef)
+                if (heldRef == null || joinPath == null) {
+                    probeGeneration += 1
+                    if (!openSessionAndShow(null)) {
+                        state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                    }
+                } else {
+                    val gen = ++probeGeneration
+                    stopActiveSession()
+                    notice = null
+                    state = BrowserPaneState.Loading
+                    val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+                    if (!alive.get() || gen != probeGeneration) return@LaunchedEffect
+                    when (result) {
+                        SocialStatusProbeResult.Supported -> {
+                            if (openSessionAndShow(joinPath)) {
+                                onSocialJoinHandedOff(heldRef, joinPath)
+                            } else {
+                                state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                            }
+                        }
+                        is SocialStatusProbeResult.Held -> {
+                            // Never block normal journal use: keep the held invite on disk and open `/`.
+                            onOpenedJournalRoot()
+                            if (!openSessionAndShow(null)) {
+                                state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                            }
+                        }
+                        SocialStatusProbeResult.Unreachable -> {
+                            state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                        }
+                    }
+                }
             }
-            is BrowserPaneState.Failed -> {
-                handledNavigationSequence = navigationSequence
-                pendingNavigation = null
-                onRetry()
+            is JournalSheetTarget.SocialJoin -> {
+                val spaceRef = currentTarget.spaceRef.takeIf(::isValidSpaceRef)
+                val joinPath = spaceRef?.let(::socialJoinPathForSpaceRef)
+                if (spaceRef == null || joinPath == null) {
+                    probeGeneration += 1
+                    stopActiveSession()
+                    state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                    return@LaunchedEffect
+                }
+                val gen = ++probeGeneration
+                stopActiveSession()
+                notice = null
+                state = BrowserPaneState.Loading
+                val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+                if (!alive.get() || gen != probeGeneration) return@LaunchedEffect
+                when (result) {
+                    SocialStatusProbeResult.Supported -> {
+                        if (openSessionAndShow(joinPath)) {
+                            onSocialJoinHandedOff(spaceRef, joinPath)
+                        } else {
+                            state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                        }
+                    }
+                    is SocialStatusProbeResult.Held -> {
+                        state = BrowserPaneState.JoinHeld(
+                            reason = result.reason,
+                            spaceRef = spaceRef,
+                        )
+                    }
+                    SocialStatusProbeResult.Unreachable -> {
+                        state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                    }
+                }
             }
         }
     }
@@ -396,18 +555,85 @@ private fun JournalBrowserPane(
 
     when (val current = state) {
         BrowserPaneState.Loading -> Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("journalSheetLoading"),
             contentAlignment = Alignment.Center,
         ) { CircularProgressIndicator() }
         is BrowserPaneState.Failed -> Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(24.dp)
+                .testTag("journalSheetFailed"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(current.message)
-            Button(onClick = onRetry) { Text(phoneText("android.migration.try.again")) }
+            Button(
+                onClick = onRetry,
+                modifier = Modifier.testTag("journalSheetFailedRetry"),
+            ) { Text(phoneText("android.migration.try.again")) }
         }
+        is BrowserPaneState.JoinHeld -> JournalJoinHeldPane(
+            reason = current.reason,
+            rechecking = current.rechecking,
+            statusLine = current.statusLine,
+            onTryAgain = {
+                val held = state as? BrowserPaneState.JoinHeld ?: return@JournalJoinHeldPane
+                if (held.rechecking) return@JournalJoinHeldPane
+                val joinPath = socialJoinPathForSpaceRef(held.spaceRef) ?: return@JournalJoinHeldPane
+                val gen = ++probeGeneration
+                state = held.copy(
+                    rechecking = true,
+                    statusLine = JoinHeldStatusLine.Checking,
+                )
+                paneScope.launch {
+                    val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+                    if (!alive.get() || gen != probeGeneration) return@launch
+                    when (result) {
+                        SocialStatusProbeResult.Supported -> {
+                            if (openSessionAndShow(joinPath)) {
+                                onSocialJoinHandedOff(held.spaceRef, joinPath)
+                            } else {
+                                state = held.copy(
+                                    rechecking = false,
+                                    statusLine = JoinHeldStatusLine.Unreachable,
+                                )
+                            }
+                        }
+                        is SocialStatusProbeResult.Held -> {
+                            val nextStatus = when (result.reason) {
+                                JoinHeldReason.NeedsUpdate -> JoinHeldStatusLine.StillNeedsUpdate
+                                JoinHeldReason.NotReady -> JoinHeldStatusLine.StillNotReady
+                            }
+                            state = held.copy(
+                                reason = result.reason,
+                                rechecking = false,
+                                statusLine = nextStatus,
+                            )
+                        }
+                        SocialStatusProbeResult.Unreachable -> {
+                            state = held.copy(
+                                rechecking = false,
+                                statusLine = JoinHeldStatusLine.Unreachable,
+                            )
+                        }
+                    }
+                }
+            },
+            onOpenJournal = {
+                if (state !is BrowserPaneState.JoinHeld) return@JournalJoinHeldPane
+                probeGeneration += 1
+                onOpenedJournalRoot()
+                if (!openSessionAndShow(null)) {
+                    state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                }
+            },
+            onDiscardInvite = {
+                val held = state as? BrowserPaneState.JoinHeld ?: return@JournalJoinHeldPane
+                probeGeneration += 1
+                onDiscardHeldInvite(held.spaceRef)
+            },
+        )
         is BrowserPaneState.Showing -> Box(Modifier.fillMaxSize()) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -432,11 +658,10 @@ private fun JournalBrowserPane(
                         },
                         onRetryableFailure = {
                             if (alive.get()) {
-                                liveWebView = null
-                                observedCanGoBack = false
-                                session.stop()
+                                val wasCommitted = committed
+                                stopActiveSession()
                                 state = BrowserPaneState.Failed(
-                                    if (committed) LOST_CONNECTION else INITIAL_FAILURE,
+                                    if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
                                 )
                             }
                         },
@@ -492,6 +717,157 @@ private fun JournalBrowserPane(
                         .fillMaxWidth()
                         .padding(16.dp),
                 )
+            }
+        }
+    }
+}
+
+internal fun joinHeldTitleKey(reason: JoinHeldReason): String = when (reason) {
+    JoinHeldReason.NeedsUpdate -> "android.journal.join.held.needs.update.title"
+    JoinHeldReason.NotReady -> "android.journal.join.held.not.ready.title"
+}
+
+internal fun joinHeldBodyKey(reason: JoinHeldReason): String = when (reason) {
+    JoinHeldReason.NeedsUpdate -> "android.journal.join.held.needs.update.body"
+    JoinHeldReason.NotReady -> "android.journal.join.held.not.ready.body"
+}
+
+internal fun joinHeldStatusKey(statusLine: JoinHeldStatusLine): String = when (statusLine) {
+    JoinHeldStatusLine.Checking -> "android.journal.join.held.checking"
+    JoinHeldStatusLine.StillNeedsUpdate -> "android.journal.join.held.still.needs.update"
+    JoinHeldStatusLine.StillNotReady -> "android.journal.join.held.still.not.ready"
+    JoinHeldStatusLine.Unreachable -> "android.journal.join.held.unreachable"
+}
+
+@Composable
+internal fun JournalJoinHeldPane(
+    reason: JoinHeldReason,
+    rechecking: Boolean,
+    statusLine: JoinHeldStatusLine?,
+    onTryAgain: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onDiscardInvite: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tryAgainLabel = if (rechecking) {
+        phoneText("android.journal.join.held.checking")
+    } else {
+        phoneText("android.journal.join.held.try.again")
+    }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = ShellMetrics.screenMargin, vertical = 24.dp)
+            .testTag("journalJoinHeldPane"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .testTag("journalJoinHeldCard"),
+            shape = ShellMetrics.cardShape,
+            color = shellSurface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(ShellMetrics.hairline, shellHairline),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(ShellMetrics.surfacePadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = phoneText(joinHeldTitleKey(reason)),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .testTag("journalJoinHeldTitle")
+                        .semantics { heading() },
+                )
+                Text(
+                    text = phoneText(joinHeldBodyKey(reason)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("journalJoinHeldBody"),
+                )
+                if (statusLine != null) {
+                    Text(
+                        text = phoneText(joinHeldStatusKey(statusLine)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = shellSecondaryInk,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("journalJoinHeldStatus")
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when (reason) {
+                        JoinHeldReason.NeedsUpdate -> {
+                            Button(
+                                onClick = onTryAgain,
+                                enabled = !rechecking,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("journalJoinHeldTryAgain")
+                                    .semantics { this[JoinHeldButtonRoleKey] = JoinHeldButtonRole.Primary },
+                            ) {
+                                Text(tryAgainLabel)
+                            }
+                            OutlinedButton(
+                                onClick = onOpenJournal,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("journalJoinHeldOpenJournal")
+                                    .semantics { this[JoinHeldButtonRoleKey] = JoinHeldButtonRole.Secondary },
+                            ) {
+                                Text(phoneText("android.journal.join.held.open.journal"))
+                            }
+                        }
+                        JoinHeldReason.NotReady -> {
+                            Button(
+                                onClick = onOpenJournal,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("journalJoinHeldOpenJournal")
+                                    .semantics { this[JoinHeldButtonRoleKey] = JoinHeldButtonRole.Primary },
+                            ) {
+                                Text(phoneText("android.journal.join.held.open.journal"))
+                            }
+                            OutlinedButton(
+                                onClick = onTryAgain,
+                                enabled = !rechecking,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("journalJoinHeldTryAgain")
+                                    .semantics { this[JoinHeldButtonRoleKey] = JoinHeldButtonRole.Secondary },
+                            ) {
+                                Text(tryAgainLabel)
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = onDiscardInvite,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("journalJoinHeldDiscard")
+                            .semantics { this[JoinHeldButtonRoleKey] = JoinHeldButtonRole.Quiet },
+                    ) {
+                        Text(phoneText("android.journal.join.held.discard"))
+                    }
+                }
             }
         }
     }

@@ -2,6 +2,17 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.privacy" to PhoneMessage("m616e64726f69642e7368656c662e70726976616379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "privacy"))),
+    "android.shelf.problem.reports" to PhoneMessage("m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "problem reports"))),
+    "android.shelf.reached.journal" to PhoneMessage("m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reached your journal"))),
+    "android.shelf.report.problem" to PhoneMessage("m616e64726f69642e7368656c662e7265706f72742e70726f626c656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "report a problem"))),
+    "android.shelf.review.send.support.site" to PhoneMessage("m616e64726f69642e7368656c662e7265766965772e73656e642e737570706f72742e73697465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "review and send on the support site"))),
+    "android.shelf.save.problem.report" to PhoneMessage("m616e64726f69642e7368656c662e736176652e70726f626c656d2e7265706f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "save a problem report"))),
+    "android.shelf.saved.device" to PhoneMessage("m616e64726f69642e7368656c662e73617665642e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved on this device"))),
+    "android.shelf.saved" to PhoneMessage("m616e64726f69642e7368656c662e7361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved"))),
+    "android.shelf.send.test.notification" to PhoneMessage("m616e64726f69642e7368656c662e73656e642e746573742e6e6f74696669636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send test notification"))),
+    "android.shelf.settings" to PhoneMessage("m616e64726f69642e7368656c662e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "settings"))),
+    "android.shelf.status" to PhoneMessage("m616e64726f69642e7368656c662e737461747573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "status"))),
     "android.shelf.support.solstone.app" to PhoneMessage("m616e64726f69642e7368656c662e737570706f72742e736f6c73746f6e652e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "support.solstone.app"))),
     "android.shelf.unpair.device" to PhoneMessage("m616e64726f69642e7368656c662e756e706169722e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair this device?"))),
     "android.shelf.unpair" to PhoneMessage("m616e64726f69642e7368656c662e756e70616972", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair"))),
@@ -51,15 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.source.grant.permissions" to PhoneMessage("m616e64726f69642e736f757263652e6772616e742e7065726d697373696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "grant permissions"))),
     "android.source.heardwatch" to PhoneMessage("m616e64726f69642e736f757263652e68656172647761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "heard from your watch"))),
     "android.source.heldphone" to PhoneMessage("m616e64726f69642e736f757263652e68656c6470686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "held on this phone"))),
-    "android.source.heldwatch" to PhoneMessage("m616e64726f69642e736f757263652e68656c647761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "held on your watch"))),
-    "android.source.home" to PhoneMessage("m616e64726f69642e736f757263652e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on home"))),
-    "android.source.intake.couldn.t.start.from" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e636f756c646e2e742e73746172742e66726f6d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake couldn't start from the background"))),
-    "android.source.intake.couldn.t.start" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e636f756c646e2e742e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake couldn't start"))),
-    "android.source.intake.off.turn.any.time" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e6f66662e7475726e2e616e792e74696d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake is off. turn it on any time."))),
-    "android.source.intake.was.stopped.by.system" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e7761732e73746f707065642e62792e73797374656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake was stopped by the system"))),
-    "android.source.journal" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal"))),
-    "android.source.journalconfirmed" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c636f6e6669726d6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal confirmed"))),
-    "android.source.lastcheck" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last check-in"))),
-    "android.source.lastcheck2" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b32", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s at last check-in"))),
-    "android.source.licenses" to PhoneMessage("m616e64726f69642e736f757263652e6c6963656e736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "licenses"))),
 )

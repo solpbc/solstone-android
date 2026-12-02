@@ -421,6 +421,17 @@
   <string name="m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e736176652e746861742e747279">"couldn't save that. try again."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"dismiss"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"to add a file here, use the import tile, or share it to your journal."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"checking…"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"discard invite"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"this invite needs a newer version of your journal that supports sharing. the invite stays saved on this device, so you won't need it re-sent. once your journal is updated, try again."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e7469746c65">"your journal can't open this invite yet"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e626f6479">"your journal is still being set up or restored. the invite stays saved on this device, so you won't need it re-sent. finish in your journal, then try again."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e7469746c65">"your journal isn't ready yet"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c">"open your journal"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e656564732e757064617465">"checked just now. your journal still can't open this invite."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e6f742e7265616479">"checked just now. your journal is still being set up or restored."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7472792e616761696e">"try again"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e756e726561636861626c65">"couldn't check your journal right now. the invite is still saved on this device. try again in a moment."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6c6f73742e636f6e6e656374696f6e2e6a6f75726e616c2e6b6565702e736f6c73746f6e65">"lost the connection to your journal. keep the solstone app open and try again."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e746861742e6c696e6b2e69736e2e742e617661696c61626c65">"that link isn't available in the app."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e63616e63656c2e70616972696e67">"cancel pairing"</string>

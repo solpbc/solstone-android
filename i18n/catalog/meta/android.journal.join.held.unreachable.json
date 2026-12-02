@@ -1,0 +1,16 @@
+{
+  "description": "journal sheet held invite status line after rechecking when the journal cannot be reached",
+  "context": "journal sheet held invite status line after rechecking when the journal cannot be reached",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "23b7fb38da4ba974b5f7b8d8cadad8aba09de571d85cc27d9e969e43815164a1",
+  "risk": "routine",
+  "auto_merge": true
+}

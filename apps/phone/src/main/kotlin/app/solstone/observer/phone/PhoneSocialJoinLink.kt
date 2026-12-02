@@ -45,23 +45,19 @@ internal fun phoneSocialJoinLink(raw: String): PhoneJournalLink? {
     val query = tail.substring(queryStart + 1)
     if ('&' in query || !query.startsWith(SPACE_PARAM)) return PhoneJournalLink.Invalid
     val ref = percentDecode(query.substring(SPACE_PARAM.length)) ?: return PhoneJournalLink.Invalid
-    if (!isSpaceRef(ref)) return PhoneJournalLink.Invalid
-    return PhoneJournalLink.Open(JOIN_JOURNAL_PATH + encodeUriComponent(ref))
+    val path = socialJoinPathForSpaceRef(ref) ?: return PhoneJournalLink.Invalid
+    return PhoneJournalLink.Open(path)
 }
 
 /**
  * The journal path a join link opens, or null. Accepts only the exact form [phoneSocialJoinLink]
  * produces: one space ref, encoded the one way.
  */
-internal fun validSocialJoinPath(path: String?): String? {
-    if (path == null || !path.startsWith(JOIN_JOURNAL_PATH)) return null
-    val encoded = path.substring(JOIN_JOURNAL_PATH.length)
-    val ref = percentDecode(encoded) ?: return null
-    if (!isSpaceRef(ref) || encodeUriComponent(ref) != encoded) return null
-    return path
-}
+internal fun validSocialJoinPath(path: String?): String? =
+    if (spaceRefFromSocialJoinPath(path) != null) path else null
 
-private fun isSpaceRef(ref: String): Boolean {
+/** Validates a canonical space reference (`at:space/did:...`). */
+internal fun isValidSpaceRef(ref: String): Boolean {
     if (ref.toByteArray(Charsets.UTF_8).size > MAX_SPACE_REF_BYTES) return false
     val match = spaceRef.matchEntire(ref) ?: return false
     val webHost = match.groupValues[1]
@@ -69,6 +65,19 @@ private fun isSpaceRef(ref: String): Boolean {
     webHost.forEachIndexed { i, c -> if (c == '%' && !webHost.startsWith("%3A", i)) return false }
     val key = match.groupValues[2]
     return key != "." && key != ".."
+}
+
+/** Encodes a validated space ref into the journal's `/app/experiences/?join=...` path, or null. */
+internal fun socialJoinPathForSpaceRef(ref: String): String? =
+    if (isValidSpaceRef(ref)) JOIN_JOURNAL_PATH + encodeUriComponent(ref) else null
+
+/** Extracts and strictly validates the space ref from a canonical join journal path, or null. */
+internal fun spaceRefFromSocialJoinPath(path: String?): String? {
+    if (path == null || !path.startsWith(JOIN_JOURNAL_PATH)) return null
+    val encoded = path.substring(JOIN_JOURNAL_PATH.length)
+    val ref = percentDecode(encoded) ?: return null
+    if (!isValidSpaceRef(ref) || encodeUriComponent(ref) != encoded) return null
+    return ref
 }
 
 /** Strict percent-decoding to UTF-8: a stray `%` or a malformed byte sequence is refused. */

@@ -175,4 +175,19 @@ class PhoneSocialJoinLinkTest {
             "/app/open/abc",
         ).forEach { assertNull(validSocialJoinPath(it), it.toString()) }
     }
+
+    @Test
+    fun spaceRefHelpersRoundTripValidRefsAndRejectInvalidOnes() {
+        listOf(plcRef, webRef, webPortRef).forEach { ref ->
+            assertEquals(true, isValidSpaceRef(ref))
+            val path = socialJoinPathForSpaceRef(ref)
+            assertEquals("/app/experiences/?join=" + component(ref), path)
+            assertEquals(ref, spaceRefFromSocialJoinPath(path))
+        }
+        assertFalse(isValidSpaceRef(""))
+        assertFalse(isValidSpaceRef("at:space/did:plc:short/app.solstone.memory.shared/key"))
+        assertNull(socialJoinPathForSpaceRef("not-a-space-ref"))
+        assertNull(spaceRefFromSocialJoinPath("/app/open/token123"))
+        assertNull(spaceRefFromSocialJoinPath(null))
+    }
 }

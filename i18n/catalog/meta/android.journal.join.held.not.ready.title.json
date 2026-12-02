@@ -1,0 +1,16 @@
+{
+  "description": "journal sheet held invite heading when the journal is still being set up or restored",
+  "context": "journal sheet held invite heading when the journal is still being set up or restored",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "19dea560907e3cf5dd4f30c383f5cf352911a95723dda39eb4aca8882c58d19b",
+  "risk": "routine",
+  "auto_merge": true
+}

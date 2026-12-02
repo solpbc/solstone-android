@@ -1,0 +1,16 @@
+{
+  "description": "journal sheet held invite button to clear the saved invite",
+  "context": "journal sheet held invite button to clear the saved invite",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "8c85a60eaa4decb9a47c3b5ea2fea3043a683a2d3aec9639dec7114090d144d7",
+  "risk": "routine",
+  "auto_merge": true
+}

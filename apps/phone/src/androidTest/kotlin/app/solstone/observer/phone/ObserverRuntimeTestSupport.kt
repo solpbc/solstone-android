@@ -64,6 +64,7 @@ internal fun resetPersistence(context: Context) {
     context.filesDir.resolve("screenshots").deleteRecursively()
     context.filesDir.resolve("mock-export").deleteRecursively()
     context.filesDir.resolve("source-wishes").delete()
+    context.filesDir.resolve(PhoneHeldSocialJoinStore.FILE_NAME).delete()
     context.getSharedPreferences("desired-observing-persistence-test", Context.MODE_PRIVATE)
         .edit()
         .clear()
