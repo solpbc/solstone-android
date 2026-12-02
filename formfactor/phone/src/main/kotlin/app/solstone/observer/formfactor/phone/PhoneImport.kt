@@ -181,7 +181,7 @@ data class PhoneImportRecentReceipt(
 )
 
 /** Why an item wasn't taken in, for the owner. */
-enum class IntakeRefusalReason { CANNOT_CONVERT, NOT_SHAREABLE, UNREADABLE, TOO_LARGE, NO_SPACE }
+enum class IntakeRefusalReason { CANNOT_CONVERT, NOT_SHAREABLE, UNREADABLE, TOO_LARGE, NO_SPACE, FOLDER, INCOMPLETE_NOTE }
 
 data class IntakeRefusalLine(val label: String, val reason: IntakeRefusalReason)
 
@@ -220,6 +220,7 @@ data class PhoneImportPaneState(
 
 class PhoneImportActions(
     val onPickPhotos: () -> Unit = {},
+    val onPickFolder: () -> Unit = {},
     val onPickFiles: () -> Unit = {},
     val onRemove: (String) -> Unit = {},
     val onRetry: (String) -> Unit = {},
@@ -373,6 +374,8 @@ fun refusalText(reason: IntakeRefusalReason): String =
         IntakeRefusalReason.NOT_SHAREABLE -> phoneText("android.import.couldn.t.be.read")
         IntakeRefusalReason.UNREADABLE -> phoneText("android.import.couldn.t.be.read.add")
         IntakeRefusalReason.TOO_LARGE -> phoneText("android.import.s.larger.than.journal.takes")
+        IntakeRefusalReason.FOLDER -> phoneText("android.import.folder.individual")
+        IntakeRefusalReason.INCOMPLETE_NOTE -> phoneText("android.import.note.incomplete")
         IntakeRefusalReason.NO_SPACE -> phoneText("android.import.there.isn.t.enough.room")
     }
 
@@ -470,6 +473,10 @@ fun PhoneImportPane(
                 onClick = actions.onPickFiles,
                 modifier = Modifier.testTag("importRow-files"),
             )
+            PaneRowDivider()
+            PaneNavRow(label = phoneText("android.import.visuals"), onClick = actions.onPickPhotos, modifier = Modifier.testTag("importRow-visuals"))
+            PaneRowDivider()
+            PaneNavRow(label = phoneText("android.import.export.folder"), onClick = actions.onPickFolder, modifier = Modifier.testTag("importRow-export"))
             if (state.journalOpenable) {
                 PaneRowDivider()
                 PaneNavRow(
@@ -914,6 +921,7 @@ internal fun importRowDetailText(
         }
     }
     ImportRowKind.REFUSED -> when (row.reasonCode) {
+        "attached_note_update" -> phoneText("android.import.note.update")
         "insufficient_journal_space" -> if (row.bytesTotal > 0L) {
             phoneText("android.import.error.journal.full", "total" to formatBytes(row.bytesTotal))
         } else {

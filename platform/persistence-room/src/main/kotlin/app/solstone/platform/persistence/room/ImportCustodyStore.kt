@@ -106,6 +106,7 @@ data class ImportCandidate(
     val hasCaption: Boolean = false,
     val byteSize: Long = 0L,
     val uploadSession: ImportUploadSession? = null,
+    val attachedNote: Boolean = false,
 )
 data class ImportReviewCandidate(
     val id: String,
@@ -560,7 +561,7 @@ class ImportCustodyStore(
             val nextAttempt = row.nextAttemptAt ?: continue
             if (nextAttempt <= now) continue
             val hasSavedProgress = row.progressPath != null && row.progressTimestamp != null
-            val hasCaption = readCaption(root.resolve(row.id)) != null
+            val hasCaption = Files.exists(root.resolve(row.id).resolve("caption.txt"), NOFOLLOW_LINKS)
             if (!isDeliverable(hasCaption, hasSavedProgress)) continue
             if (earliest == null || nextAttempt < earliest) {
                 earliest = nextAttempt
@@ -719,9 +720,10 @@ class ImportCustodyStore(
                     ImportCandidate(
                         id = row.id,
                         progress = progress,
-                        hasCaption = readCaption(root.resolve(row.id)) != null,
+                        hasCaption = Files.exists(root.resolve(row.id).resolve("caption.txt"), NOFOLLOW_LINKS),
                         byteSize = row.byteSize,
                         uploadSession = uploadSession,
+                        attachedNote = row.displayName.endsWith(".solnote", true),
                     ),
                 )
                 if (candidates.size == limit) break
@@ -1489,7 +1491,7 @@ class ImportCustodyStore(
                 scope = scope,
                 inFlight = itemInFlight,
                 hasSavedProgress = row.progressPath != null && row.progressTimestamp != null,
-                hasCaption = readCaption(root.resolve(row.id)) != null,
+                hasCaption = Files.exists(root.resolve(row.id).resolve("caption.txt"), NOFOLLOW_LINKS),
                 reviewImportId = row.reviewImportId?.takeIf(::isValidAsciiImportId),
                 reviewReasonCode = row.reviewReasonCode,
                 reviewKind = row.reviewKind,
@@ -1515,6 +1517,7 @@ class ImportCustodyStore(
         val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return null
         val itemDir = root.resolve(row.id)
         val caption = readCaption(itemDir)
+        if (caption == null && Files.exists(itemDir.resolve("caption.txt"), NOFOLLOW_LINKS)) return null
         return ImportItemDescriptor(
             id = row.id,
             payloadKind = row.payloadKind,

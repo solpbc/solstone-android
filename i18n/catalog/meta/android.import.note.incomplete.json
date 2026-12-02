@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "One-time import in the Android phone app.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "e95fc605670093d15f5157bee9d3e407b2551600367198a2c55be56548a23a33",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -390,6 +390,7 @@ tasks.matching { it.name == "compileRealReleaseKotlin" }.configureEach {
 }
 
 dependencies {
+    implementation("org.commonmark:commonmark:0.33.0")
     api(project(":core:i18n"))
     implementation(project(":apps:observer-scaffold"))
     implementation(project(":core:diagnostics"))

@@ -30,6 +30,8 @@ enum class IntakeRefusal {
 
     /** Not enough room on this device to hold a copy. */
     NO_SPACE,
+    FOLDER,
+    INCOMPLETE_NOTE,
 }
 
 private val HEIC = setOf("image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence")

@@ -157,7 +157,8 @@ internal fun readSelection(intent: Intent): ShareSelection? {
         if (item.intent != null) continue
         val uri = item.uri
         if (uri != null && !(textual && plainTexts.isNotEmpty() && streams.isEmpty() && intent.action == Intent.ACTION_SEND &&
-                clip.description.hasMimeType("image/*"))) streams.add(uri)
+                (clip.description.hasMimeType("image/*") || (uri.authority?.substringAfterLast('@') == "com.android.chrome.FileProvider" &&
+                    clip.description.hasMimeType("text/uri-list") && plainTexts.singleOrNull()?.let { it.startsWith("https://") || it.startsWith("http://") } == true)))) streams.add(uri)
         val text = item.text?.toString()?.takeIf(String::isNotBlank) ?: item.htmlText?.let(::plain)?.takeIf(String::isNotBlank)
         if (text != null && !mirrors.remove(text)) texts.add(text)
     }
@@ -170,7 +171,7 @@ internal data class PendingShare(val streams: List<IntakeItem.Stream>, val texts
     fun items(): List<IntakeItem> {
         val caption = texts.singleOrNull()?.takeIf { it.toByteArray().size <= 256 * 1024 && streams.size == 1 &&
             streams.single().mime?.startsWith("image/") == true }
-        if (caption != null) return listOf(streams.single().copy(caption = caption))
+        if (caption != null && !caption.contains("Attachments/")) return listOf(streams.single().copy(caption = caption))
         return streams + texts.map { IntakeItem.Text(it, title.takeIf { texts.size == 1 }) }
     }
 }

@@ -50,9 +50,12 @@ internal sealed interface IntakeItem {
         /** The journal page's card and choices, when the page handed this pick over. */
         val handoff: IntakeHandoff? = null,
         val open: (() -> InputStream?)? = null,
+        val folder: ((File, (Long) -> Unit) -> List<IntakeItem>)? = null,
     ) : IntakeItem {
         override val label: String get() = displayName ?: "item"
     }
+
+    data class Refused(override val label: String, val reason: IntakeRefusal) : IntakeItem
 
     data class Text(val text: String, val title: String? = null) : IntakeItem {
         override val label: String get() = title ?: intakeTextName(text)
@@ -111,6 +114,7 @@ internal class ImportIntake(
             root.mkdirs()
             runCatching { interruptedMarker.createNewFile() }
             File(root, ".staging").listFiles()?.forEach { store.abandon(it.name) }
+            File(root, ".intake-scratch").deleteRecursively()
             running.delete()
         }
     }
@@ -129,12 +133,26 @@ internal class ImportIntake(
         }
     }
 
-    private fun run(items: List<IntakeItem>, onProgress: (Int, Int) -> Unit): IntakeOutcome {
+    private fun run(selected: List<IntakeItem>, onProgress: (Int, Int) -> Unit): IntakeOutcome {
         root.mkdirs()
         runCatching { running.createNewFile() }
         val saved = mutableListOf<IntakeSaved>()
         val refused = mutableListOf<IntakeRefused>()
+        val scratch = File(root, ".intake-scratch")
+        scratch.mkdirs()
+        val reserve: (Long) -> Unit = { size ->
+            if (usableSpace() - size < minFree) throw IntakeFailure(IntakeRefusal.NO_SPACE)
+        }
         try {
+            val group = prepareNote(selected, scratch, false, reserve)
+            val items = group.flatMap { item ->
+                val folder = (item as? IntakeItem.Stream)?.folder
+                if (folder == null) listOf(item) else try {
+                    folder(scratch, reserve)
+                } catch (e: Exception) {
+                    listOf(IntakeItem.Refused(item.label, (e as? IntakeFailure)?.reason ?: IntakeRefusal.FOLDER))
+                }
+            }
             items.forEachIndexed { index, item ->
                 _state.value = IntakeState.Copying(index, items.size)
                 onProgress(index, items.size)
@@ -161,7 +179,8 @@ internal class ImportIntake(
                 }
             }
         } finally {
-            items.forEach { (it as? IntakeItem.Stream)?.input?.let { input -> runCatching { input.close() } } }
+            scratch.deleteRecursively()
+            selected.forEach { (it as? IntakeItem.Stream)?.input?.let { input -> runCatching { input.close() } } }
             running.delete()
         }
         if (saved.isNotEmpty()) runCatching(requestRun)
@@ -177,6 +196,7 @@ internal class ImportIntake(
     private fun take(item: IntakeItem): Taken {
         var id: String? = null
         val refusal = when (item) {
+            is IntakeItem.Refused -> item.reason
             is IntakeItem.Text -> takeText(item) { id = it }
             is IntakeItem.Stream -> takeStream(item) { id = it }
         }

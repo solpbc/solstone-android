@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.nothing.yet.fills.as.app" to PhoneMessage("m616e64726f69642e7368656c662e6e6f7468696e672e7965742e66696c6c732e61732e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing yet. this fills as the app runs."))),
+    "android.shelf.notifications.from.journal.need.separate" to PhoneMessage("m616e64726f69642e7368656c662e6e6f74696669636174696f6e732e66726f6d2e6a6f75726e616c2e6e6565642e7365706172617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications from your journal need a separate app to reach this phone, and none is installed. install ntfy, open it once, then come back here."))),
+    "android.shelf.off.until.turn.journal.encrypts" to PhoneMessage("m616e64726f69642e7368656c662e6f66662e756e74696c2e7475726e2e6a6f75726e616c2e656e637279707473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off until you turn it on. your journal encrypts each one to this phone's own key."))),
+    "android.shelf.open.notification.settings" to PhoneMessage("m616e64726f69642e7368656c662e6f70656e2e6e6f74696669636174696f6e2e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open notification settings"))),
+    "android.shelf.pair.new.journal" to PhoneMessage("m616e64726f69642e7368656c662e706169722e6e65772e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair a new journal"))),
     "android.shelf.privacy" to PhoneMessage("m616e64726f69642e7368656c662e70726976616379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "privacy"))),
     "android.shelf.problem.reports" to PhoneMessage("m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "problem reports"))),
     "android.shelf.reached.journal" to PhoneMessage("m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reached your journal"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.source.garmin.updateconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e757064617465636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect"))),
     "android.source.garmin.watchfull" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch's storage is full. keep your watch near this phone so saved audio can move."))),
     "android.source.getting.ready.connecting.journal" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e72656164792e636f6e6e656374696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready. connecting to your journal."))),
-    "android.source.getting.ready" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e7265616479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready…"))),
-    "android.source.give.tile.home" to PhoneMessage("m616e64726f69642e736f757263652e676976652e74696c652e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "give this a tile on home"))),
-    "android.source.grant.permissions" to PhoneMessage("m616e64726f69642e736f757263652e6772616e742e7065726d697373696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "grant permissions"))),
-    "android.source.heardwatch" to PhoneMessage("m616e64726f69642e736f757263652e68656172647761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "heard from your watch"))),
-    "android.source.heldphone" to PhoneMessage("m616e64726f69642e736f757263652e68656c6470686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "held on this phone"))),
 )

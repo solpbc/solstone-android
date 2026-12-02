@@ -233,6 +233,7 @@ internal fun deliverImports(
     run.stoppedByCap = false
     run.yieldedByBudget = false
 
+    var attachedNoteSupport: Boolean? = null
     var cachedConfigOutcome: ResumableConfigOutcome? = null
     val probeResumableConfig: () -> ResumableConfigOutcome = {
         cachedConfigOutcome ?: run {
@@ -261,6 +262,30 @@ internal fun deliverImports(
             if (shouldYield()) {
                 run.yieldedByBudget = true
                 break
+            }
+            if (candidate.attachedNote && candidate.progress == null) {
+                if (!pairingCurrent()) return ImportStageResult.PAIRING_LEFT
+                if (attachedNoteSupport == null) {
+                    val status = try {
+                        app.solstone.core.pl.readSystemStatus(http, clientCertFingerprint)
+                    } catch (_: java.io.IOException) { null }
+                    if (status?.status == 401 || status?.status == 403) return ImportStageResult.AUTH_STOP
+                    attachedNoteSupport = status?.let {
+                        app.solstone.core.pl.parseJournalCapability(it.status, it.bodyText(), "attached_note_import")
+                    }
+                }
+                if (!pairingCurrent()) return ImportStageResult.PAIRING_LEFT
+                if (attachedNoteSupport == null) {
+                    anyRetry = true
+                    continue
+                }
+                if (attachedNoteSupport == false) {
+                    if (store.beginExchange(candidate.id, instanceId, journalVersion) == ImportChange.DONE) {
+                        if (store.recordAttention(candidate.id, "", "attached_note_update", null, instanceId, journalVersion) != ImportChange.DONE) anyRetry = true
+                    }
+                    anyHeldForVersion = true
+                    continue
+                }
             }
             if (!run.mayTake(candidate.id)) {
                 run.stoppedByCap = true
@@ -364,7 +389,7 @@ private fun deliverOne(
 ): ItemStep {
     var progress = saved
     if (progress == null) {
-        val descriptor = store.item(id) ?: return ItemStep.DONE
+        val descriptor = store.item(id) ?: return ItemStep.RETRY
         if (descriptor.payloadKind == "file") {
             when (val configOutcome = probeResumableConfig()) {
                 ResumableConfigOutcome.AuthStop -> return ItemStep.AUTH_STOP

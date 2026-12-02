@@ -140,6 +140,7 @@ import app.solstone.observer.formfactor.phone.checkConnectionResult
 import app.solstone.observer.formfactor.phone.heldWhileCovered
 import app.solstone.platform.work.revokeThisDeviceOnJournal
 import app.solstone.observer.harness.HarnessPlStatus
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -423,12 +424,14 @@ class PhoneShellActivity : ComponentActivity() {
     private val lastImportProgressPhase = java.util.concurrent.atomic.AtomicReference<String?>(null)
     private var importProgressListener: ((ImportUploadProgressEvent) -> Unit)? = null
     private val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris -> takePicked(uris) }
+    private val pickExport = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { takePicked(listOf(it)) } }
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> takePicked(uris) }
     private val importActions by lazy {
         PhoneImportActions(
             onPickPhotos = {
                 pickPhotos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             },
+            onPickFolder = { pickExport.launch(null) },
             onPickFiles = { pickFiles.launch(arrayOf("*/*")) },
             onMoreImports = { openJournalAt(JOURNAL_IMPORT_PATH) },
             onReviewInJournal = { importId ->
@@ -527,7 +530,7 @@ class PhoneShellActivity : ComponentActivity() {
     /** Picking is the owner's own act, so picked items go straight to intake. */
     private fun takePicked(uris: List<android.net.Uri>) {
         if (uris.isEmpty()) return
-        shellScope.launch {
+        lifecycleScope.launch {
             val items = withContext(Dispatchers.IO) { uris.distinct().map { contentResolver.intakeItemFor(it) } }
             ImportIntake.get(applicationContext).submit(items) { refreshImports() }
         }

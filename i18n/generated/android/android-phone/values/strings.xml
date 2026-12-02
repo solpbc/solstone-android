@@ -251,7 +251,9 @@
   <string name="m616e64726f69642e696d706f72742e6572726f722e696e74656772697479">"the file didn't arrive intact. try sending it again."</string>
   <string name="m616e64726f69642e696d706f72742e6572726f722e6a6f75726e616c2e66756c6c">"not enough space where your journal lives for this %1$s file. free up space there and try again."</string>
   <string name="m616e64726f69642e696d706f72742e6572726f722e756e7265616461626c65">"this file could no longer be read on this device. remove it and choose the file again."</string>
+  <string name="m616e64726f69642e696d706f72742e6578706f72742e666f6c646572">"import an export folder"</string>
   <string name="m616e64726f69642e696d706f72742e66696c6573">"files"</string>
+  <string name="m616e64726f69642e696d706f72742e666f6c6465722e696e646976696475616c">"choose individual files to import from this folder. for ongoing updates, open folders in the solstone app."</string>
   <string name="m616e64726f69642e696d706f72742e696d706f7274732e776169742e6465766963652e756e74696c2e636f6e6e656374">"imports wait on this device until you connect a journal."</string>
   <string name="m616e64726f69642e696d706f72742e696d706f7274732e776169742e756e74696c2e636f6e6669726d2e6a6f75726e616c">"imports wait until you confirm your journal's mark."</string>
   <string name="m616e64726f69642e696d706f72742e696d706f7274732e776169742e756e74696c2e6a6f75726e616c2e75706461746564">"imports wait until your journal is updated."</string>
@@ -262,6 +264,8 @@
   <string name="m616e64726f69642e696d706f72742e6c696e652e6c6162656c2e7265667573616c746578742e6c696e652e726561736f6e">"%1$s: %2$s"</string>
   <string name="m616e64726f69642e696d706f72742e6d6f7265696d706f727473">"more imports"</string>
   <string name="m616e64726f69642e696d706f72742e6d6f7265696d706f7274732e7375626c696e65">"guides, options, and import history in your journal"</string>
+  <string name="m616e64726f69642e696d706f72742e6e6f74652e696e636f6d706c657465">"this note has missing or unreadable attachments. include all the attachments and try again."</string>
+  <string name="m616e64726f69642e696d706f72742e6e6f74652e757064617465">"this note is saved on your phone. update your journal to import it with its attachments."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f74676f696e676a6f75726e616c7269676874">"not going to your journal right now. each one says why."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f7468696e672e6368616e6765642e6d61792e686176652e6d6f766564">"nothing changed. it may have moved on; check the list."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f7468696e672e796574">"nothing yet."</string>
@@ -341,6 +345,7 @@
   </plurals>
   <string name="m616e64726f69642e696d706f72742e74696c652e77616974696e672e6a6f75726e616c">"waiting for your journal"</string>
   <string name="m616e64726f69642e696d706f72742e7472792e6e6f772e726f772e6e616d65">"try now, %1$s"</string>
+  <string name="m616e64726f69642e696d706f72742e76697375616c73">"photos and videos"</string>
   <string name="m616e64726f69642e696d706f72742e77616974696e67">"waiting"</string>
   <string name="m616e64726f69642e696d706f72742e77616974696e672e666f722e726576696577">"waiting for your review"</string>
   <string name="m616e64726f69642e696d706f72742e77616974696e672e676f2e6a6f75726e616c">"waiting to go to your journal."</string>

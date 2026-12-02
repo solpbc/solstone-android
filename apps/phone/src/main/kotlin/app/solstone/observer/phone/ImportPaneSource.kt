@@ -171,6 +171,10 @@ internal fun ContentResolver.intakeItemFor(uri: Uri, hint: String? = null): Inta
         mime = mime,
         scheme = uri.scheme,
         reportedSize = if (virtual) null else size,
+        folder = if (baseType == android.provider.DocumentsContract.Document.MIME_TYPE_DIR ||
+            (android.provider.DocumentsContract.isTreeUri(uri) && uri.pathSegments.size == 2)) {
+            { scratch, reserve -> prepareExport(uri, scratch, reserve) }
+        } else null,
         open = {
             when {
                 !virtual -> openInputStream(uri)

@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.licences.lucide" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6c7563696465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Lucide"))),
+    "android.licences.markuses" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6d61726b75736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal's mark uses icons from Lucide and words from the EFF long wordlist."))),
+    "android.migration.anything.waiting.send.stays.device" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e616e797468696e672e77616974696e672e73656e642e73746179732e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "anything waiting to send stays on this device until it's ready."))),
+    "android.migration.anything.waiting.send.stays.device.n2" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e616e797468696e672e77616974696e672e73656e642e73746179732e6465766963652e6e32", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "anything waiting to send stays on this device. try again when your journal is reachable."))),
+    "android.migration.can.keep.both.or.choose" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e63616e2e6b6565702e626f74682e6f722e63686f6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you can keep both, or choose a device for this one to replace."))),
     "android.migration.can.t.reach.journal" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e63616e2e742e72656163682e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "can't reach your journal"))),
     "android.migration.check.again" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e636865636b2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "check again"))),
     "android.migration.checking.choice" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e636865636b696e672e63686f696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking your choice"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.obsidian.earlierdate" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6561726c69657264617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "an earlier date"))),
     "android.obsidian.firstsync" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666972737473796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first sync"))),
     "android.obsidian.folderisntobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this folder isn't an Obsidian vault. choose your vault's folder."))),
-    "android.obsidian.journalneedsupdatebefore" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal needs an update before these notes can go in. changes wait on this phone."))),
-    "android.obsidian.lastchecked" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6c617374636865636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last checked"))),
-    "android.obsidian.markdownnotesvaultchoose" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6d61726b646f776e6e6f7465737661756c7463686f6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "markdown notes from the vault you choose go into your journal. the vault stays unchanged."))),
-    "android.obsidian.notavailable" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f74617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not available"))),
-    "android.obsidian.notes" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note", "other" to "%1\$s notes"))),
 )
