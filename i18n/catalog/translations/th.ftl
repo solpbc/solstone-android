@@ -303,7 +303,7 @@ android.folders.preview.estimate.line = { $segments } · { $days } · { $thought
 
 android.folders.preview.failed = อ่านโฟลเดอร์นี้เพื่อนับรายการข้างในไม่ได้
 
-android.folders.preview.gloss = ไฟล์ที่มีการเปลี่ยนแปลงภายใน 5 นาทีจะอยู่ในช่วงเดียวกัน ไฟล์ที่รับเฉพาะรายละเอียดไม่ต้องใช้การคิด
+android.folders.preview.gloss = ไฟล์ที่มีการเปลี่ยนแปลงภายใน 5 นาทีจะอยู่ในช่วงเดียวกัน ไฟล์ที่รับเฉพาะรายละเอียดไม่ใช้งานคิด
 
 android.folders.preview.header.range = { $items } · { $start } ถึง { $end }
 
@@ -639,7 +639,7 @@ android.intake.notes = { $count ->
        *[other] โน้ต { $count } รายการ
     }
 
-android.intake.nothingyet = ยังไม่มีรายการ
+android.intake.nothingyet = ยังไม่มี
 
 android.intake.photos = { $count ->
        *[other] รูปภาพ { $count } รูป
@@ -1646,7 +1646,7 @@ android.wear.minutes.spoken = { $count ->
 
 android.wear.next.steps = { $session }{ $gap }{ $delivery }
 
-android.wear.not.yet = ยังไม่
+android.wear.not.yet = ยังไม่มี
 
 android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = การแจ้งเตือนปิดอยู่ ขณะทำงาน solstone จึงอาจไม่ปรากฏบนหน้าปัดนาฬิกาของคุณ
 
