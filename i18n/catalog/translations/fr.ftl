@@ -1247,7 +1247,7 @@ android.screenshots.whatsalreadyjournal = ce qui est déjà dans ton journal y r
 
 android.screenshots.whilesolstoneapptakes = tant que cette source est activée, l’app solstone reçoit tes captures d’écran et ton journal garde chacune à la minute où tu l’as prise.
 
-android.setup.add.more = ajouter d’autres
+android.setup.add.more = ajouter d’autres sources
 
 android.setup.good.afternoon = bonjour
 
@@ -1477,7 +1477,7 @@ android.source.garmin.watchfull = le stockage de ta montre est plein. garde ta m
 
 android.source.getting.ready = préparation en cours…
 
-android.source.getting.ready.connecting.journal = préparation en cours. connexion en cours à ton journal.
+android.source.getting.ready.connecting.journal = préparation en cours. connexion à ton journal.
 
 android.source.give.tile.home = ajouter une tuile à l’accueil
 
