@@ -73,6 +73,15 @@ public final class Select {
             case "android.calendar.six.months": return "m616e64726f69642e63616c656e6461722e7369782e6d6f6e746873";
             case "android.calendar.what.s.already.journal.stays": return "m616e64726f69642e63616c656e6461722e776861742e732e616c72656164792e6a6f75726e616c2e7374617973";
             case "android.calendar.while.calendar.solstone.app.checks": return "m616e64726f69642e63616c656e6461722e7768696c652e63616c656e6461722e736f6c73746f6e652e6170702e636865636b73";
+            case "android.dashboard.cancelled": return "m616e64726f69642e64617368626f6172642e63616e63656c6c6564";
+            case "android.dashboard.confirm": return "m616e64726f69642e64617368626f6172642e636f6e6669726d";
+            case "android.dashboard.credential": return "m616e64726f69642e64617368626f6172642e63726564656e7469616c";
+            case "android.dashboard.locked": return "m616e64726f69642e64617368626f6172642e6c6f636b6564";
+            case "android.dashboard.settings": return "m616e64726f69642e64617368626f6172642e73657474696e6773";
+            case "android.dashboard.setup": return "m616e64726f69642e64617368626f6172642e7365747570";
+            case "android.dashboard.switch": return "m616e64726f69642e64617368626f6172642e737769746368";
+            case "android.dashboard.title": return "m616e64726f69642e64617368626f6172642e7469746c65";
+            case "android.dashboard.unlock": return "m616e64726f69642e64617368626f6172642e756e6c6f636b";
             case "android.export.notify.channel": return "m616e64726f69642e6578706f72742e6e6f746966792e6368616e6e656c";
             case "android.export.notify.checking": return "m616e64726f69642e6578706f72742e6e6f746966792e636865636b696e67";
             case "android.export.notify.pause": return "m616e64726f69642e6578706f72742e6e6f746966792e7061757365";

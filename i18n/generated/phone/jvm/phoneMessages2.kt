@@ -2,6 +2,15 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
+    "android.folders.kind.notes" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e6e6f746573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notes"))),
+    "android.folders.kind.other.desc" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e6f746865722e64657363", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "installers, audio, video, and other files. only names, sizes, and file details come in, never the file contents."))),
+    "android.folders.kind.other" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e6f74686572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "other files (names and details only)"))),
+    "android.folders.kind.photos.desc" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e70686f746f732e64657363", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "photos and other images."))),
+    "android.folders.kind.photos" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e70686f746f73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "photos"))),
+    "android.folders.kind.screenshots.desc" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e73637265656e73686f74732e64657363", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots saved in this folder."))),
+    "android.folders.kind.screenshots" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots"))),
+    "android.folders.kind.transcripts.desc" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e7472616e736372697074732e64657363", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "subtitles and saved transcripts."))),
+    "android.folders.kind.transcripts" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e7472616e73637269707473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "transcripts"))),
     "android.folders.kinds.edit.note" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e64732e656469742e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "changes to these kinds apply going forward. what's already in your journal stays."))),
     "android.folders.kinds.heading" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e64732e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what comes in"))),
     "android.folders.kinds.validation" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose at least one kind to bring in."))),
@@ -53,13 +62,4 @@ internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
     "android.gap.friday" to PhoneMessage("m616e64726f69642e6761702e667269646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "friday"))),
     "android.gap.location" to PhoneMessage("m616e64726f69642e6761702e6c6f636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "location"))),
     "android.gap.marked.formatgaplocaltime.zone.exact" to PhoneMessage("m616e64726f69642e6761702e6d61726b65642e666f726d61746761706c6f63616c74696d652e7a6f6e652e6578616374", listOf(PhoneArgument("zone", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to " marked %1\$s"))),
-    "android.gap.monday" to PhoneMessage("m616e64726f69642e6761702e6d6f6e646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "monday"))),
-    "android.gap.not.run" to PhoneMessage("m616e64726f69642e6761702e6e6f742e72756e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not run"))),
-    "android.gap.saturday" to PhoneMessage("m616e64726f69642e6761702e7361747572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saturday"))),
-    "android.gap.seen" to PhoneMessage("m616e64726f69642e6761702e7365656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "seen"))),
-    "android.gap.some.what.shared.didn.t" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e6469646e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared didn't reach it."))),
-    "android.gap.some.what.shared.since.weekdayname" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e7765656b6461796e616d65", listOf(PhoneArgument("earliest", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared since %1\$s didn't reach it."))),
-    "android.gap.some.what.shared.since.yesterday" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared since yesterday didn't reach it."))),
-    "android.gap.some.what.shared.today.didn" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared today didn't reach it."))),
-    "android.gap.some.what.shared.weekdayname.day" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179", listOf(PhoneArgument("day", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared on %1\$s didn't reach it."))),
 )

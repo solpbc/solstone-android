@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- turn on dashboard lock under "this device" in the solstone app. when the dashboard is locked, use your fingerprint, face, or screen lock to open it. on a journal that supports device unlock, this takes the place of the journal PIN.
+
 ### Changed
 
 - share a note with its drawings, or choose an export folder to import it once.

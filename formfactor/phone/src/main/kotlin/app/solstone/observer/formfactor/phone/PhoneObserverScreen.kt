@@ -128,6 +128,7 @@ fun PhoneObserverScreen(
     onConfirmMark: () -> Unit,
     paneStatus: PhoneStatusModel? = status,
     onStatusContentVisible: (Boolean) -> Unit = {},
+    onDashboardLock: (() -> Unit)? = null,
 ) {
     val windowAdaptiveInfo = currentWindowAdaptiveInfo(
         supportLargeAndXLargeWidth = true,
@@ -169,6 +170,7 @@ fun PhoneObserverScreen(
         onHapticsChanged = onHapticsChanged,
         onCheckConnection = onCheckConnection,
         onForgetJournal = onForgetJournal,
+        onDashboardLock = onDashboardLock,
         onUnpairThisDevice = onUnpairThisDevice,
         deviceChoicePending = deviceChoicePending,
         onDeviceChoice = onDeviceChoice,
@@ -264,6 +266,7 @@ internal fun PhoneObserverScreen(
     onConfirmMark: () -> Unit,
     paneStatus: PhoneStatusModel? = status,
     onStatusContentVisible: (Boolean) -> Unit = {},
+    onDashboardLock: (() -> Unit)? = null,
 ) {
     var paneStates by rememberPaneStates(
         initial = PaneStates.Empty
@@ -628,6 +631,7 @@ internal fun PhoneObserverScreen(
                                 onHapticsChanged = onHapticsChanged,
                                 onCheckConnection = onCheckConnection,
                                 onForgetJournal = onForgetJournal,
+                                onDashboardLock = onDashboardLock,
                                 onUnpairThisDevice = onUnpairThisDevice,
                                 deviceChoicePending = deviceChoicePending,
                                 onDeviceChoice = onDeviceChoice,
@@ -720,6 +724,7 @@ internal fun PhoneObserverScreen(
                     onHapticsChanged = onHapticsChanged,
                     onCheckConnection = onCheckConnection,
                     onForgetJournal = onForgetJournal,
+                    onDashboardLock = onDashboardLock,
                     onUnpairThisDevice = onUnpairThisDevice,
                     deviceChoicePending = deviceChoicePending,
                     onDeviceChoice = onDeviceChoice,

@@ -2,6 +2,15 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
+    "android.import.openscreenshots" to PhoneMessage("m616e64726f69642e696d706f72742e6f70656e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open screenshots"))),
+    "android.import.queue.offline" to PhoneMessage("m616e64726f69642e696d706f72742e71756575652e6f66666c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your journal to reconnect."))),
+    "android.import.recent.all.history" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e616c6c2e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all import history in your journal"))),
+    "android.import.recent.in.journal" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c", listOf(PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "in your journal · %1\$s"))),
+    "android.import.recent" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "recent"))),
+    "android.import.recent.open.a11y" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179", listOf(PhoneArgument("name", "string", ""), PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s, in your journal, %2\$s. open in your journal."))),
+    "android.import.remove" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove"))),
+    "android.import.remove.row.name" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d65", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove %1\$s?"))),
+    "android.import.remove.row.name.n2" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d652e6e32", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove %1\$s"))),
     "android.import.removes.copy.device.journal.may" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e6a6f75726e616c2e6d6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes the copy on this device. the waiting copy in your journal stays there until you discard it or it expires."))),
     "android.import.removes.copy.device.so.won" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e736f2e776f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes the copy on this device, so it won't reach your journal."))),
     "android.import.rendition.unavailable" to PhoneMessage("m616e64726f69642e696d706f72742e72656e646974696f6e2e756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal can't read this format. open the document in its original app and export a copy as a PDF or another supported file."))),
@@ -53,13 +62,4 @@ internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
     "android.intake.lasttaken" to PhoneMessage("m616e64726f69642e696e74616b652e6c61737474616b656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last taken in"))),
     "android.intake.lessthankilometer" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6b696c6f6d65746572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a kilometer"))),
     "android.intake.lessthanmile" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6d696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a mile"))),
-    "android.intake.lessthanminute" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6d696e757465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a minute"))),
-    "android.intake.miles" to PhoneMessage("m616e64726f69642e696e74616b652e6d696c6573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s mile", "other" to "%1\$s miles"))),
-    "android.intake.minago" to PhoneMessage("m616e64726f69642e696e74616b652e6d696e61676f", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s min ago", "other" to "%1\$s min ago"))),
-    "android.intake.minutes" to PhoneMessage("m616e64726f69642e696e74616b652e6d696e75746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s minute", "other" to "%1\$s minutes"))),
-    "android.intake.notes" to PhoneMessage("m616e64726f69642e696e74616b652e6e6f746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note", "other" to "%1\$s notes"))),
-    "android.intake.nothingyet" to PhoneMessage("m616e64726f69642e696e74616b652e6e6f7468696e67796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing yet"))),
-    "android.intake.photos" to PhoneMessage("m616e64726f69642e696e74616b652e70686f746f73", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s photo", "other" to "%1\$s photos"))),
-    "android.intake.screenshots" to PhoneMessage("m616e64726f69642e696e74616b652e73637265656e73686f7473", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s screenshot", "other" to "%1\$s screenshots"))),
-    "android.intake.sofar" to PhoneMessage("m616e64726f69642e696e74616b652e736f666172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "so far"))),
 )

@@ -137,6 +137,7 @@ fun PhoneThisDevicePane(
     onDeviceChoice: () -> Unit = {},
     mutationFailed: Boolean = false,
     modifier: Modifier = Modifier,
+    onDashboardLock: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var confirmingUnpair by remember { mutableStateOf(false) }
@@ -159,6 +160,10 @@ fun PhoneThisDevicePane(
         if (mutationFailed) PaneNote(phoneText("android.shelf.couldn.t.unpair.device.try"))
         PaneSectionTitle(phoneText("android.shelf.settings"))
         PaneCard {
+            if (onDashboardLock != null) {
+                PaneNavRow(label = phoneText("android.dashboard.title"), onClick = onDashboardLock)
+                PaneRowDivider()
+            }
             PaneSwitchRow(
                 label = phoneText("android.shelf.haptics"),
                 checked = hapticsEnabled,

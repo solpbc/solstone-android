@@ -2,6 +2,15 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
+    "android.obsidian.checkscontinuechangeswait" to PhoneMessage("m616e64726f69642e6f6273696469616e2e636865636b73636f6e74696e75656368616e67657377616974", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checks continue. changes wait on this phone until you resume."))),
+    "android.obsidian.choicecouldntsaved" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f696365636f756c646e747361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your choice couldn't be saved. try again."))),
+    "android.obsidian.chooseanotherfolder" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f7365616e6f74686572666f6c646572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose another folder"))),
+    "android.obsidian.choosefolder" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f7365666f6c646572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose a folder"))),
+    "android.obsidian.choosevaultagain" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f73657661756c74616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose the vault again"))),
+    "android.obsidian.choosevaultdevicestorage" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f73657661756c7464657669636573746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose a vault in device storage. vaults kept only inside Obsidian aren't available here."))),
+    "android.obsidian.continue" to PhoneMessage("m616e64726f69642e6f6273696469616e2e636f6e74696e7565", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue"))),
+    "android.obsidian.earlierdate" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6561726c69657264617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "an earlier date"))),
+    "android.obsidian.firstsync" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666972737473796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first sync"))),
     "android.obsidian.folderisntobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this folder isn't an Obsidian vault. choose your vault's folder."))),
     "android.obsidian.journalneedsupdatebefore" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal needs an update before these notes can go in. changes wait on this phone."))),
     "android.obsidian.lastchecked" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6c617374636865636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last checked"))),
@@ -53,13 +62,4 @@ internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
     "android.phone.audio" to PhoneMessage("m616e64726f69642e70686f6e652e617564696f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "audio"))),
     "android.phone.calendar" to PhoneMessage("m616e64726f69642e70686f6e652e63616c656e646172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar"))),
     "android.phone.cancel" to PhoneMessage("m616e64726f69642e70686f6e652e63616e63656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "cancel"))),
-    "android.phone.event.log.couldn.t.be" to PhoneMessage("m616e64726f69642e70686f6e652e6576656e742e6c6f672e636f756c646e2e742e6265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the event log couldn't be read."))),
-    "android.phone.file" to PhoneMessage("m616e64726f69642e70686f6e652e66696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "file"))),
-    "android.phone.from.journal" to PhoneMessage("m616e64726f69642e70686f6e652e66726f6d2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from your journal"))),
-    "android.phone.google.play.services" to PhoneMessage("m616e64726f69642e70686f6e652e676f6f676c652e706c61792e7365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Google Play services"))),
-    "android.phone.help" to PhoneMessage("m616e64726f69642e70686f6e652e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "help"))),
-    "android.phone.image" to PhoneMessage("m616e64726f69642e70686f6e652e696d616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "image"))),
-    "android.phone.import.saved" to PhoneMessage("m616e64726f69642e70686f6e652e696d706f72742e7361766564", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "saved on this device: %1\$s", "other" to "saved on this device: %1\$s"))),
-    "android.phone.item" to PhoneMessage("m616e64726f69642e70686f6e652e6974656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "item"))),
-    "android.phone.keep.both" to PhoneMessage("m616e64726f69642e70686f6e652e6b6565702e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep both"))),
 )
