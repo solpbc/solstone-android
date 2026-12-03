@@ -24,8 +24,9 @@ internal class DashboardViewAdmission {
         return true
     }
 
-    fun resetPolicy() {
-        timeoutMs = 300_000L
+    fun newDocument() {
+        // A replacement page must confirm its own PIN before it can serve as a fallback.
+        // Keep the last known interval for this sheet while that page reads the policy.
         hasPin = false
     }
 
@@ -55,7 +56,8 @@ internal class DashboardViewAdmission {
 
     fun endView() {
         awayAt = null
-        resetPolicy()
+        newDocument()
+        timeoutMs = 300_000L
         invalidateChallenge()
         admitted = false
     }

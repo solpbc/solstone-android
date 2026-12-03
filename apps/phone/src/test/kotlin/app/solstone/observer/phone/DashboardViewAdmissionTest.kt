@@ -42,12 +42,23 @@ class DashboardViewAdmissionTest {
         assertFalse(view.setPolicy(true, -1))
     }
 
+    @Test fun replacementDocumentKeepsTheIntervalButMustConfirmItsOwnPin() {
+        view.setPolicy(true, 0)
+        view.setAdmission(true)
+        view.newDocument()
+        assertFalse(view.hasPin)
+        assertTrue(view.leave(100))
+        view.endView()
+        view.setAdmission(true)
+        assertFalse(view.leave(200))
+    }
+
     @Test fun freshSystemChallengeCanReturnAfterImmediateExpiry() {
         view.setPolicy(true, 0)
         view.setAdmission(true)
+        val prompt = view.beginChallenge()
         assertTrue(view.leave(100))
         view.setAdmission(false)
-        val prompt = view.beginChallenge()
         assertFalse(view.leave(200))
         assertTrue(view.completeChallenge(prompt, true))
         view.setAdmission(true)

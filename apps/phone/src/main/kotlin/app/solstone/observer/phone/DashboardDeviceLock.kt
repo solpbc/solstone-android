@@ -95,7 +95,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         if (documentStarted) invalidatePrompt()
         documentStarted = true
         send = null
-        view.resetPolicy()
+        view.newDocument()
     }
 
     fun policy(pin: Boolean, seconds: Int, reply: (String) -> Unit) {
@@ -117,7 +117,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     fun onPause() {
         resumed = false
-        if (sheetOpen && view.leave(SystemClock.elapsedRealtime())) lock()
+        if (sheetOpen && view.leave(SystemClock.elapsedRealtime())) expireAdmission()
     }
 
     fun onResume() {
@@ -129,7 +129,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             available = secure
             state()
         }
-        if (sheetOpen && view.resume(SystemClock.elapsedRealtime())) lock()
+        if (sheetOpen && view.resume(SystemClock.elapsedRealtime())) expireAdmission()
     }
 
     private fun screenLocked() {
@@ -138,11 +138,17 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         send?.invoke("screenLocked")
     }
 
+    private fun expireAdmission() {
+        // Confirming the setting can launch a separate system activity. Time away
+        // expires the old admission, while its new challenge can still complete.
+        view.setAdmission(false)
+        state()
+    }
+
     fun lock() {
         invalidatePrompt()
-        view.setAdmission(false)
         failed = false
-        state()
+        expireAdmission()
     }
 
     private fun invalidatePrompt() {

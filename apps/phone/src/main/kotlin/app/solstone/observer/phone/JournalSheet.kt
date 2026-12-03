@@ -176,9 +176,9 @@ internal fun JournalSheet(
     val covered = deviceLock?.covered == true
     // Prompt once per lock. A canceled prompt leaves the explicit unlock action available.
     var asked by remember { mutableStateOf(false) }
-    LaunchedEffect(covered, deviceLock?.resumed) {
+    LaunchedEffect(covered, deviceLock?.resumed, deviceLock?.settingsOpen) {
         if (!covered) asked = false
-        else if (!asked && deviceLock?.resumed == true && deviceLock.available) {
+        else if (!asked && deviceLock?.resumed == true && deviceLock.available && !deviceLock.settingsOpen) {
             asked = true
             deviceLock.unlock()
         }
