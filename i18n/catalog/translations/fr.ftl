@@ -175,7 +175,7 @@ android.folders.android.cant.read.tile = impossible de lire { $folder }.
 
 android.folders.android.download.helper = android ne permet pas de choisir le dossier principal Téléchargements. choisis un sous-dossier à la place.
 
-android.folders.backfill.note = les jours anciens sont traités après les jours récents. suis la progression dans "état" dans ton journal.
+android.folders.backfill.note = les jours plus anciens sont traités après les jours récents. suis la progression dans "état" de ton journal.
 
 android.folders.bring.older = importer les fichiers plus anciens
 
@@ -495,7 +495,7 @@ android.import.moreimports.subline = guides, options et historique des importati
 
 android.import.notgoingjournalright = ces éléments ne vont pas dans ton journal pour l’instant. chacun indique pourquoi.
 
-android.import.nothing.changed.may.have.moved = rien n’a changé. cet élément a peut-être avancé ; vérifie la liste.
+android.import.nothing.changed.may.have.moved = rien n’a changé. cet élément a peut-être changé d’état ; vérifie la liste.
 
 android.import.nothing.yet = rien pour l’instant.
 
@@ -503,7 +503,7 @@ android.import.nothingwassaved = rien n’a été enregistré sur cet appareil.
 
 android.import.notify.channel = envoi des importations
 
-android.import.notify.checking = { $filename } · vérification du fichier
+android.import.notify.checking = { $filename } · vérification du fichier en cours
 
 android.import.notify.paused = en pause à { $sent } sur { $total } · en attente de ton journal
 
@@ -531,9 +531,9 @@ android.import.remove.row.name = retirer { $name } ?
 
 android.import.remove.row.name.n2 = retirer { $name }
 
-android.import.removes.copy.device.journal.may = cette action supprime la copie sur cet appareil. la copie en attente dans ton journal y reste jusqu’à ce que tu l’abandonnes ou qu’elle expire.
+android.import.removes.copy.device.journal.may = cette action retire la copie de cet appareil. la copie en attente dans ton journal y reste jusqu’à ce que tu l’abandonnes ou qu’elle expire.
 
-android.import.removes.copy.device.so.won = cette action supprime la copie sur cet appareil. elle n’arrivera donc pas dans ton journal.
+android.import.removes.copy.device.so.won = cette action retire la copie de cet appareil. elle n’arrivera donc pas dans ton journal.
 
 android.import.review.detail.general = enregistré dans ton journal. consulte l’aperçu et confirme pour commencer.
 
@@ -897,7 +897,7 @@ android.migration.saving.choice = enregistrement de ton choix en cours
 
 android.migration.technical.details = détails techniques
 
-android.migration.that.device.no.longer.listed = cet appareil ne figure plus dans ton journal. choisis-en un autre ou garde les deux.
+android.migration.that.device.no.longer.listed = l’appareil choisi ne figure plus dans ton journal. choisis-en un autre ou garde les deux.
 
 android.migration.try.again = réessayer
 
@@ -1047,7 +1047,7 @@ android.pairing.pairing.didn.t.go.through = l’association n’a pas abouti. af
 
 android.pairing.pairing.link = lien d’association
 
-android.pairing.pairing.window.closed.show.new = la fenêtre d’association s’est fermée. affiche un nouveau code d’association dans ton journal, puis réessaie.
+android.pairing.pairing.window.closed.show.new = la période d’association est terminée. affiche un nouveau code d’association dans ton journal, puis réessaie.
 
 android.pairing.paste.link = coller un lien
 
