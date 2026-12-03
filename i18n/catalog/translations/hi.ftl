@@ -40,7 +40,7 @@ android.about.journal.name = जर्नल
 
 android.about.journal.unknown = जर्नल की जानकारी नहीं है
 
-android.about.last.seen.phrase = आख़िरी बार { $relative } दिखा
+android.about.last.seen.phrase = आखिरी बार { $relative } दिखा
 
 android.about.line.arch.exact = { $space }· { $arch }
 
@@ -109,9 +109,9 @@ android.calendar.history.with.one.year.ahead = इतिहास और आन�
 
 android.calendar.journal.needs.update.before.these = इन नोट को जोड़ने से पहले आपके जर्नल को अपडेट करना ज़रूरी है।
 
-android.calendar.last.check.checkedat = आख़िरी जाँच { $checkedat }
+android.calendar.last.check.checkedat = आखिरी जाँच { $checkedat }
 
-android.calendar.last.check.couldn.t.finish = आख़िरी जाँच पूरी नहीं हो सकी। कैलेंडर की अनुमति और खाली जगह जाँचें, फिर कोशिश करें।
+android.calendar.last.check.couldn.t.finish = आखिरी जाँच पूरी नहीं हो सकी। कैलेंडर की अनुमति और खाली जगह जाँचें, फिर कोशिश करें।
 
 android.calendar.last.n30.days = पिछले 30 दिन
 
@@ -641,7 +641,7 @@ android.intake.kilometers = { $count ->
    *[other] { $count } किलोमीटर
     }
 
-android.intake.lasttaken = आख़िरी बार लिया गया
+android.intake.lasttaken = आखिरी बार लिया गया
 
 android.intake.lessthankilometer = एक किलोमीटर से कम
 
@@ -831,7 +831,7 @@ android.migration.device.couldn.t.open.its = यह डिवाइस आपक
 
 android.migration.device.couldn.t.read.its = यह डिवाइस अपना सहेजा हुआ कनेक्शन पढ़ नहीं सका। भेजने की प्रतीक्षा में जो कुछ है, उसे हटाया नहीं गया है।
 
-android.migration.device.last.reached = आख़िरी बार आपके जर्नल तक { $relative } पहुँचा
+android.migration.device.last.reached = आखिरी बार आपके जर्नल तक { $relative } पहुँचा
 
 android.migration.device.no.longer.available = डिवाइस अब उपलब्ध नहीं
 
@@ -931,7 +931,7 @@ android.obsidian.folderisntobsidian = यह फ़ोल्डर Obsidian व�
 
 android.obsidian.journalneedsupdatebefore = इन नोट को जोड़ने से पहले आपके जर्नल को अपडेट करना ज़रूरी है। बदलाव इसी फ़ोन पर इंतज़ार में हैं।
 
-android.obsidian.lastchecked = आख़िरी जाँच
+android.obsidian.lastchecked = आखिरी जाँच
 
 android.obsidian.markdownnotesvaultchoose = आप जो वॉल्ट चुनते हैं, उसके Markdown नोट आपके जर्नल में जाते हैं। वॉल्ट में कोई बदलाव नहीं होता।
 
@@ -1389,7 +1389,7 @@ android.source.audio.intake.may.resume.after = रीस्टार्ट क�
 
 android.source.audio.off.setting.may.not = हो सकता है ऑडियो बंद करने की सेटिंग सहेजी न गई हो
 
-android.source.checked = आख़िरी संपर्क: { $it }
+android.source.checked = आखिरी संपर्क: { $it }
 
 android.source.connected = कनेक्शन है
 
@@ -1417,9 +1417,10 @@ android.source.garmin.connectold = भेजना जारी रखने क
 
 android.source.garmin.getconnect = Garmin Connect लें
 
-android.source.garmin.heldminutes = { $count ->
-    [one] आख़िरी संपर्क पर लगभग { $count } मिनट
-   *[other] आख़िरी संपर्क पर लगभग { $count } मिनट
+android.source.garmin.heldminutes =
+    { $count ->
+    [one] आखिरी संपर्क पर लगभग { $count } मिनट
+   *[other] आखिरी संपर्क पर लगभग { $count } मिनट
     }
 
 android.source.garmin.hop = ऑडियो आपकी घड़ी से इस फ़ोन पर Garmin Connect के ज़रिए आपके जर्नल तक जाता है।
@@ -1462,9 +1463,9 @@ android.source.journal = आपका जर्नल
 
 android.source.journalconfirmed = जर्नल की पुष्टि हुई
 
-android.source.lastcheck = आख़िरी बार संपर्क
+android.source.lastcheck = आखिरी बार संपर्क
 
-android.source.lastcheck2 = आख़िरी संपर्क पर { $it }
+android.source.lastcheck2 = आखिरी संपर्क पर { $it }
 
 android.source.licenses = लाइसेंस
 
@@ -1602,8 +1603,9 @@ android.status.pairagainwaiting = { $count ->
    *[other] फिर से जोड़ी बनाएँ · { $count } इंतज़ार में
     }
 
-android.status.reading.version.last.known = { $freshness ->
-    [last-known] { $version } (आख़िरी ज्ञात वर्शन)
+android.status.reading.version.last.known =
+    { $freshness ->
+    [last-known] { $version } (आखिरी ज्ञात वर्शन)
    *[current] { $version }
     }
 
