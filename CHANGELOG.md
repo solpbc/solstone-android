@@ -6,14 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.62] - 2026-12-03
+
 ### Added
 
-- turn on dashboard lock under "this device" in the solstone app. when the dashboard is locked, use your fingerprint, face, or screen lock to open it. on a journal that supports device unlock, this takes the place of the journal PIN.
+- turn on dashboard lock under "this device" in the solstone app. when the dashboard is locked, use your fingerprint, face, or screen lock to open it.
+- you can now share a Markdown note with its attachments.
 
-### Changed
+### Fixed
 
-- share a note with its drawings, or choose an export folder to import it once.
-- shared links and photo captions keep their text. queued files stay on your phone if the app temporarily can't read its import list.
+- if the app briefly couldn't read its list of waiting imports, it could discard its copy of an import that hadn't reached your journal yet. those copies now stay on your phone until they arrive.
+- shared links and photo captions keep their text.
 
 ## [2.1.61] - 2026-12-01
 
