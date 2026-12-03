@@ -242,7 +242,7 @@ android.folders.kind.notes.desc = markdown နှင့် စာသား မ�
 
 android.folders.kind.other = အခြားဖိုင်များ (အမည်နှင့် အသေးစိတ်အချက်အလက်သာ)
 
-android.folders.kind.other.desc = ထည့်သွင်းရေးပရိုဂရမ်များ၊ အသံ၊ ဗီဒီယိုနှင့် အခြားဖိုင်များ။ အမည်၊ အရွယ်အစားနှင့် ဖိုင်အသေးစိတ်အချက်အလက်များသာ ရောက်သည်။ ဖိုင်အကြောင်းအရာ ဘယ်တော့မှ မရောက်ပါ။
+android.folders.kind.other.desc = ထည့်သွင်းရေးပရိုဂရမ်များ၊ အသံ၊ ဗီဒီယိုနှင့် အခြားဖိုင်များ။ အမည်၊ အရွယ်အစားနှင့် ဖိုင်အသေးစိတ်အချက်အလက်များသာ ရောက်သည်။ ဖိုင်အကြောင်းအရာ မည်သည့်အခါမျှ မရောက်ပါ။
 
 android.folders.kind.photos = ဓာတ်ပုံများ
 
@@ -512,7 +512,7 @@ android.import.review.detail.hour = ဂျာနယ်ထဲတွင် သိ�
 
 android.import.review.expired.detail = ဂျာနယ်ထဲရှိ စောင့်နေသည့် မိတ္တူ သက်တမ်းကုန်သွားသည်။ ဤစက်တွင် ဖိုင် ရှိနေဆဲဖြစ်သည်။
 
-android.import.review.expired.label = သက်တမ်းကုန်
+android.import.review.expired.label = သက်တမ်းကုန်ပြီ
 
 android.import.review.in.journal = ဂျာနယ်ထဲတွင် ပြန်စစ်
 
@@ -864,7 +864,7 @@ android.obsidian.accessvaultlostchoose = ဤ vault ကို ဝင်သုံ�
 
 android.obsidian.androidmaydelaybackground = နောက်ကွယ်မှ စစ်ဆေးမှုကို android က နှောင့်နှေးစေနိုင်သည်။ အက်ပ်ကို အတင်းရပ်ပြီးနောက် ပြန်စစ်ဆေးရန် ဖွင့်ပါ။
 
-android.obsidian.anotherdevice = အခြားစက်တစ်လုံး
+android.obsidian.anotherdevice = အခြားစက်
 
 android.obsidian.anotherdevicehassynced = အခြားစက်က ဤအမည်နှင့် vault တစ်ခုကို ထပ်တူညှိပြီးပါပြီ။
 
@@ -1240,7 +1240,7 @@ android.shelf.email.support = အကူအညီအဖွဲ့ထံ အီး�
 
 android.shelf.event.log = ဖြစ်ရပ်မှတ်တမ်း
 
-android.shelf.fingerprint = လက်ဗွေအမှတ်
+android.shelf.fingerprint = လက်ဗွေ
 
 android.shelf.forget = တွဲဖြုတ်
 
@@ -1508,7 +1508,7 @@ android.source.while.solstone.app.takes.photo = ဖွင့်ထားစဉ�
 
 android.source.while.solstone.app.takes.video = ဖွင့်ထားစဉ် အခြားအက်ပ်များ သုံးနေချိန်တွင်လည်း ရွေးထားသည့် အက်ပ် သို့မဟုတ် မျက်နှာပြင်၏ ဗီဒီယိုကို solstone အက်ပ်က လက်ခံသည်။ ဂျာနယ်သို့ မရောက်နိုင်သေးသရွေ့ ဤစက်တွင်သာ ရှိနေမည်။
 
-android.status.all.caught.up = ပို့ရန် ကျန်ရှိသည် မရှိပါ
+android.status.all.caught.up = ပို့ရန် ကျန်သည် မရှိပါ
 
 android.status.anythingwaitingstayshere = ပြန်မတွဲချိတ်မချင်း စောင့်နေသမျှ ဤနေရာတွင်သာ ရှိနေမည်။
 
