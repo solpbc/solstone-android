@@ -81,7 +81,7 @@
   <string name="m616e64726f69642e64617368626f6172642e636f6e6669726d">"confirm it's you"</string>
   <string name="m616e64726f69642e64617368626f6172642e63726564656e7469616c">"use screen lock"</string>
   <string name="m616e64726f69642e64617368626f6172642e6c6f636b6564">"your journal dashboard is locked"</string>
-  <string name="m616e64726f69642e64617368626f6172642e706175736564">"dashboard lock is on, but this device has no screen lock right now, so it isn't locking your dashboard. set up a screen lock in android settings, or turn off dashboard lock here."</string>
+  <string name="m616e64726f69642e64617368626f6172642e706175736564">"dashboard lock is on, but this device has no screen lock right now, so this app can't lock your dashboard. your journal PIN still does, if you set one. set up a screen lock in Settings, or turn off dashboard lock here."</string>
   <string name="m616e64726f69642e64617368626f6172642e73657474696e6773">"open device settings"</string>
   <string name="m616e64726f69642e64617368626f6172642e7365747570">"set up a screen lock in android settings to use device unlock here."</string>
   <string name="m616e64726f69642e64617368626f6172642e737769746368">"use device unlock"</string>
