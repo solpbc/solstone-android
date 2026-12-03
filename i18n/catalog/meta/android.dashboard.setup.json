@@ -1,0 +1,16 @@
+{
+  "description": "Dashboard device unlock",
+  "context": "Android native dashboard lock setting and authentication prompt.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 150,
+  "source_revision": "e2784a438f9c576154a64bd07ae4ef701532ec594d78973bf22bda086ce3193c",
+  "risk": "routine",
+  "auto_merge": true
+}

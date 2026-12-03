@@ -11,6 +11,7 @@ import android.webkit.WebView
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -116,6 +117,96 @@ class JournalSheetOriginRuntimeTest {
         PhoneJournalTestHooks.reset()
         sessions.forEach { runCatching { it.stop() } }
         keeper.clear()
+    }
+
+    @Test
+    fun compatibleJournalOpensNativeLockSettingsWithoutAPin() {
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            openAndAwaitLiveChannel()
+            val web = requireNotNull(findDialogWebView())
+            scenario.onActivity {
+                web.evaluateJavascript(
+                    """window.solDashboardLock = {deviceState(state) {
+                        if (state.supported && !state.enabled && !state.unlocked) {
+                            window.solstoneJournalHost.send({type:'dashboardLock.openSettings', id:'settings', version:1});
+                        }
+                    }};
+                    window.solstoneJournalHost.send({type:'dashboardLock.policy', id:'policy', version:1,
+                        pinEnabled:false, timeoutSeconds:300});""", null,
+                )
+            }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("dashboard lock").fetchSemanticsNodes().isNotEmpty()
+            }
+            // A trip to the native setting retains the original page and its live request.
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            assertEquals(web, findDialogWebView())
+            assertEquals(1, streamsOpened.get())
+            closeSheet()
+        }
+    }
+
+    /** Interactive proof on an isolated emulator with a screen lock. Confirm the three system prompts. */
+    @Test
+    fun systemConfirmationEnablesRelocksAndDisablesTheSameLiveView() {
+        org.junit.Assume.assumeTrue(
+            InstrumentationRegistry.getArguments().getString("interactiveDashboardLock") == "1" &&
+                context.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure,
+        )
+        val prefs = context.getSharedPreferences("dashboard-lock", Context.MODE_PRIVATE)
+        org.junit.Assume.assumeFalse(prefs.getBoolean("enabled", false))
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            openAndAwaitLiveChannel()
+            val web = requireNotNull(findDialogWebView())
+            fun js(script: String) = scenario.onActivity { web.evaluateJavascript(script, null) }
+            fun state(expected: String) = composeRule.waitUntil(60_000) {
+                var title: String? = null
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { title = web.title }
+                title == expected
+            }
+            fun openSetting() {
+                js("window.solstoneJournalHost.send({type:'dashboardLock.openSettings', id:'settings', version:1})")
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithText("dashboard lock").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.onNodeWithContentDescription("use device unlock").performClick()
+            }
+            js("""window.solDashboardLock = {deviceState(s) {
+                    document.title = [s.supported,s.enabled,s.unlocked].join('/');
+                }};
+                window.solstoneJournalHost.send({type:'dashboardLock.policy', id:'policy', version:1,
+                    pinEnabled:true, timeoutSeconds:60});""")
+            state("true/false/false")
+            openSetting()
+            state("true/true/true")
+            js("window.solstoneJournalHost.send({type:'dashboardLock.lock', id:'manual', version:1})")
+            state("true/true/false")
+            state("true/true/true")
+            openSetting()
+            state("true/false/false")
+            assertEquals(web, findDialogWebView())
+            assertFalse(prefs.getBoolean("enabled", false))
+        }
+    }
+
+    @Test
+    fun deviceOnlyLockCoversALegacyJournalAfterCredentialRemoval() {
+        org.junit.Assume.assumeFalse(context.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure)
+        val prefs = context.getSharedPreferences("dashboard-lock", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("enabled", true).commit()
+        try {
+            ActivityScenario.launch(PhoneShellActivity::class.java).use {
+                openAndAwaitLiveChannel()
+                composeRule.onNodeWithText("your journal dashboard is locked").assertExists()
+                composeRule.onNodeWithText("open device settings").assertExists()
+                val web = requireNotNull(findDialogWebView())
+                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, web.importantForAccessibility)
+                closeSheet()
+            }
+        } finally {
+            prefs.edit().remove("enabled").commit()
+        }
     }
 
     @Test

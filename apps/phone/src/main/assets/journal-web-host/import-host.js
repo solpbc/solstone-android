@@ -40,6 +40,18 @@
         exportContract.deviceSpace,
       ]
     : [];
+  const dashboard = window.solstoneDashboardPort;
+  const dashboardTypes = dashboard ? ['dashboardLock.policy', 'dashboardLock.lock', 'dashboardLock.openSettings'] : [];
+  if (dashboard) dashboard.onmessage = event => {
+    const lock = window.solDashboardLock;
+    if (event.data === 'screenLocked') {
+      if (lock) {
+        lock.deviceScreenLocked();
+        dashboard.postMessage(JSON.stringify({type:'dashboardLock.pinCovered', id:String(++sequence), version:1}));
+      }
+    }
+    else lock?.deviceState(JSON.parse(event.data));
+  };
   const items = new Map();
   let timer;
   async function update() {
@@ -69,9 +81,13 @@
   }
   const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
   Object.defineProperty(window, contract.capability, {value:Object.freeze({
-    version:contract.version, types:Object.freeze([contract.pick, ...authTypes, ...exportTypes]),
+    version:contract.version, types:Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes]),
     async send(message) {
       if (!message || typeof message.id !== 'string' || typeof message.type !== 'string') throw new TypeError();
+      if (dashboardTypes.includes(message.type)) {
+        dashboard.postMessage(JSON.stringify(message));
+        return;
+      }
       if (authTypes.includes(message.type) || exportTypes.includes(message.type)) return await post(message, null);
       if (message.type !== contract.pick) return {type:contract.unsupported, id:message.id};
       const request = {type:message.type, id:message.id, area:message.area, multiple:message.multiple,

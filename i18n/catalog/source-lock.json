@@ -4032,6 +4032,69 @@
       ]
     },
     {
+      "id": "android.dashboard.cancelled",
+      "source": "67857f3b5877bd97b8e7a573035f356fc9c5d77108c0f7384e36dfe10c283dde",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.confirm",
+      "source": "6e499ce3295a80a3ca6a5a646609b5c835327bf100cb486742c071c630990e69",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.credential",
+      "source": "727603dcd74d37d6dcde29662561e721a194b8890e391c3c0e8b1a3da980f442",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.locked",
+      "source": "a1a7fde339b2f74dbed9ac2c0cef4769c6a42a13351fe32b44ddae0271db8b0a",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.settings",
+      "source": "4b49dccc3530e1bc332bb3157abd74860dbae9948845ecf3af653b590ba828ac",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.setup",
+      "source": "e2784a438f9c576154a64bd07ae4ef701532ec594d78973bf22bda086ce3193c",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.switch",
+      "source": "fba8ab788c7c14ee7e97973b5f9a6377fccdf55800d8983119daa90330983c64",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.title",
+      "source": "e3be8565e40b2b9f326fba7730f7283a1ef651cd106d7cdd6eb9f5c3dfe9cf9d",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.dashboard.unlock",
+      "source": "c20ec46590e362cbb1a76e28d82100f474dccea8fde481326c95219849cc93d6",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.export.notify.channel",
       "source": "6a34b32cb247b2d454e69a3088d3b71383eaba9266ffce9658ac92aa10c3e80c",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",

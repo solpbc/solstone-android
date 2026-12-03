@@ -99,6 +99,7 @@ internal fun PhoneDetailPane(
     onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     unknownJournals: UnknownJournalsBinding = UnknownJournalsBinding(),
+    onDashboardLock: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize()) {
         leadingSlot?.let { slot ->
@@ -133,6 +134,7 @@ internal fun PhoneDetailPane(
             onHapticsChanged = onHapticsChanged,
             onCheckConnection = onCheckConnection,
             onForgetJournal = onForgetJournal,
+            onDashboardLock = onDashboardLock,
             onUnpairThisDevice = onUnpairThisDevice,
             deviceChoicePending = deviceChoicePending,
             onDeviceChoice = onDeviceChoice,
@@ -228,6 +230,7 @@ private fun PhoneDetailContent(
     onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     unknownJournals: UnknownJournalsBinding = UnknownJournalsBinding(),
+    onDashboardLock: (() -> Unit)? = null,
 ) {
     when (top) {
         null -> PhoneDefaultDetailPane(
@@ -302,6 +305,7 @@ private fun PhoneDetailContent(
             onOpenEventLog = onOpenEventLog,
             onOpenProblemReports = onOpenProblemReports,
             paired = journalPaired,
+            onDashboardLock = onDashboardLock,
             onUnpair = onUnpairThisDevice,
             deviceChoicePending = deviceChoicePending,
             onDeviceChoice = onDeviceChoice,

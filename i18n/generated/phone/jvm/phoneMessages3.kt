@@ -2,6 +2,15 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
+    "android.gap.monday" to PhoneMessage("m616e64726f69642e6761702e6d6f6e646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "monday"))),
+    "android.gap.not.run" to PhoneMessage("m616e64726f69642e6761702e6e6f742e72756e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not run"))),
+    "android.gap.saturday" to PhoneMessage("m616e64726f69642e6761702e7361747572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saturday"))),
+    "android.gap.seen" to PhoneMessage("m616e64726f69642e6761702e7365656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "seen"))),
+    "android.gap.some.what.shared.didn.t" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e6469646e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared didn't reach it."))),
+    "android.gap.some.what.shared.since.weekdayname" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e7765656b6461796e616d65", listOf(PhoneArgument("earliest", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared since %1\$s didn't reach it."))),
+    "android.gap.some.what.shared.since.yesterday" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared since yesterday didn't reach it."))),
+    "android.gap.some.what.shared.today.didn" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared today didn't reach it."))),
+    "android.gap.some.what.shared.weekdayname.day" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179", listOf(PhoneArgument("day", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared on %1\$s didn't reach it."))),
     "android.gap.some.what.shared.yesterday.didn" to PhoneMessage("m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some of what you shared yesterday didn't reach it."))),
     "android.gap.sunday" to PhoneMessage("m616e64726f69642e6761702e73756e646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sunday"))),
     "android.gap.there.s.gap.journal" to PhoneMessage("m616e64726f69642e6761702e74686572652e732e6761702e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "there's a gap in your journal"))),
@@ -53,13 +62,4 @@ internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
     "android.import.notify.sending" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e73656e64696e67", listOf(PhoneArgument("filename", "string", ""), PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s of %3\$s"))),
     "android.import.notify.title" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending to your journal"))),
     "android.import.ok" to PhoneMessage("m616e64726f69642e696d706f72742e6f6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ok"))),
-    "android.import.openscreenshots" to PhoneMessage("m616e64726f69642e696d706f72742e6f70656e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open screenshots"))),
-    "android.import.queue.offline" to PhoneMessage("m616e64726f69642e696d706f72742e71756575652e6f66666c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your journal to reconnect."))),
-    "android.import.recent.all.history" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e616c6c2e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all import history in your journal"))),
-    "android.import.recent.in.journal" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c", listOf(PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "in your journal · %1\$s"))),
-    "android.import.recent" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "recent"))),
-    "android.import.recent.open.a11y" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179", listOf(PhoneArgument("name", "string", ""), PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s, in your journal, %2\$s. open in your journal."))),
-    "android.import.remove" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove"))),
-    "android.import.remove.row.name" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d65", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove %1\$s?"))),
-    "android.import.remove.row.name.n2" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d652e6e32", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove %1\$s"))),
 )

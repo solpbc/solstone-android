@@ -69,6 +69,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -148,6 +153,7 @@ internal val JoinHeldButtonRoleKey = SemanticsPropertyKey<JoinHeldButtonRole>(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JournalSheet(
+    deviceLock: DashboardDeviceLock? = null,
     presentation: JournalMarkPresentation,
     sessionFactory: () -> JournalSheetSession,
     onClose: () -> Unit,
@@ -163,7 +169,26 @@ internal fun JournalSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var retryGeneration by remember { mutableIntStateOf(0) }
+    DisposableEffect(deviceLock) {
+        deviceLock?.setSheet(true)
+        onDispose { deviceLock?.setSheet(false) }
+    }
+    val covered = deviceLock?.covered == true
+    // Prompt once per lock. A canceled prompt leaves the explicit unlock action available.
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(covered, deviceLock?.resumed) {
+        if (!covered) asked = false
+        else if (!asked && deviceLock?.resumed == true && deviceLock.available) {
+            asked = true
+            deviceLock.unlock()
+        }
+    }
     ModalBottomSheet(
+        properties = ModalBottomSheetProperties(
+            securePolicy = if (deviceLock?.enabled == true && Build.VERSION.SDK_INT < 33) {
+                SecureFlagPolicy.SecureOn
+            } else SecureFlagPolicy.Inherit,
+        ),
         onDismissRequest = onClose,
         sheetState = sheetState,
         modifier = Modifier
@@ -207,21 +232,30 @@ internal fun JournalSheet(
         // this the journal's own bottom tab bar lands under Android's navigation bar and
         // cannot be tapped at all — a tap on `search` reaches the system bar instead.
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
-            key(retryGeneration) {
-                JournalBrowserPane(
-                    sessionFactory = sessionFactory,
-                    target = target,
-                    navigationSequence = navigationSequence,
-                    onRetry = { retryGeneration += 1 },
-                    onPairingRepair = onPairingRepair,
-                    onVisitedUrl = onVisitedUrl,
-                    openAuthBrowser = openAuthBrowser,
-                    probeSocialStatus = probeSocialStatus,
-                    onSocialJoinHandedOff = onSocialJoinHandedOff,
-                    onOpenedJournalRoot = onOpenedJournalRoot,
-                    onDiscardHeldInvite = onDiscardHeldInvite,
-                )
+            // The document must remain visible to the WebView lifecycle to publish its lock
+            // policy and finish a picker or sign-in. Only the native presentation is covered.
+            val content = if (covered) Modifier.alpha(0f).clearAndSetSemantics {}.focusProperties {
+                canFocus = false
+            } else Modifier
+            Box(content) {
+                key(retryGeneration) {
+                    JournalBrowserPane(
+                        deviceLock = deviceLock,
+                        sessionFactory = sessionFactory,
+                        target = target,
+                        navigationSequence = navigationSequence,
+                        onRetry = { retryGeneration += 1 },
+                        onPairingRepair = onPairingRepair,
+                        onVisitedUrl = onVisitedUrl,
+                        openAuthBrowser = openAuthBrowser,
+                        probeSocialStatus = probeSocialStatus,
+                        onSocialJoinHandedOff = onSocialJoinHandedOff,
+                        onOpenedJournalRoot = onOpenedJournalRoot,
+                        onDiscardHeldInvite = onDiscardHeldInvite,
+                    )
+                }
             }
+            if (covered && deviceLock != null) DashboardCover(deviceLock)
         }
     }
 }
@@ -273,6 +307,7 @@ private class ActiveSessionHolder {
 
 @Composable
 private fun JournalBrowserPane(
+    deviceLock: DashboardDeviceLock?,
     sessionFactory: () -> JournalSheetSession,
     target: JournalSheetTarget = JournalSheetTarget.Normal(),
     navigationSequence: Long = 0L,
@@ -640,6 +675,7 @@ private fun JournalBrowserPane(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
                     createJournalWebView(
+                        deviceLock = deviceLock,
                         context = context,
                         origin = current.origin,
                         loadTarget = current.loadTarget,
@@ -689,7 +725,16 @@ private fun JournalBrowserPane(
                         },
                     )
                 },
+                update = { webView ->
+                    val hidden = deviceLock?.covered == true
+                    webView.importantForAccessibility = if (hidden) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                    webView.isFocusable = !hidden
+                    webView.isFocusableInTouchMode = !hidden
+                    if (hidden && webView.hasFocus()) webView.clearFocus()
+                },
                 onRelease = { webView ->
+                    deviceLock?.releaseView(webView)
                     if (liveWebView === webView) {
                         liveWebView = null
                         observedCanGoBack = false
@@ -931,6 +976,7 @@ internal fun createJournalWebView(
     onSameOriginDownload: ((url: String, contentDisposition: String?, mimeType: String?) -> Unit)? = null,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
     onImportHost: ((JournalImportHost<Uri>?) -> Unit)? = null,
+    deviceLock: DashboardDeviceLock? = null,
     localeTagProvider: () -> String? = { journalLocaleHeaderValue() },
 ): WebView {
     val policy = JournalWebPolicy(origin)
@@ -945,6 +991,7 @@ internal fun createJournalWebView(
             ByteArrayInputStream(ByteArray(0)),
         )
     }
+    var dashboardPort: DashboardDocumentPort? = null
     var importHost: JournalImportHost<Uri>? = null
     return WebView(journalWebViewContext(context)).apply {
         onLiveView(this)
@@ -1045,6 +1092,7 @@ internal fun createJournalWebView(
             ): WebResourceResponse? = if (policy.allows(request.url.toString())) null else blocked()
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                dashboardPort?.documentStarted()
                 importHost?.documentStarted()
                 if (!policy.allows(url)) view.stopLoading()
             }
@@ -1132,6 +1180,7 @@ internal fun createJournalWebView(
                 onUnsupportedTransfer()
             }
         }
+        dashboardPort = deviceLock?.let { installDashboardPort(this, origin, it) }
         applyJournalWebHostUserAgent(context, settings)
         importHost = openPicker?.let {
             installJournalImportHost(context, this, origin, it, pickExportDestination, openAuthBrowser)

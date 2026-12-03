@@ -236,6 +236,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var pendingJournalLinkPath by mutableStateOf<String?>(null)
     private var pendingSocialJoinOpen by mutableStateOf(false)
     private var invalidJournalLink by mutableStateOf(false)
+    private lateinit var dashboardLock: DashboardDeviceLock
     private var journalOpen by mutableStateOf(false)
     private var journalOpenSequence by mutableStateOf(0L)
     private var journalVisitedPath: String? = null
@@ -865,6 +866,7 @@ class PhoneShellActivity : ComponentActivity() {
             ageHeld = true
             return
         }
+        dashboardLock = DashboardDeviceLock(this)
         // The held instance's state is not this one's: after the check clears, start cold.
         val restored = savedInstanceState?.takeUnless { it.getBoolean(STATE_AGE_HELD) }
         initialPairingTask = restored?.getBoolean(STATE_INITIAL_PAIRING_TASK, false)
@@ -1749,6 +1751,7 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 },
                 onForgetJournal = { unpairFrom(false) },
+                onDashboardLock = { dashboardLock.settingsOpen = true },
                 onUnpairThisDevice = { unpairFrom(true) },
                 deviceChoicePending = phoneDeviceChoicePending(
                     journalConfirmed = journalConfirmed,
@@ -1862,54 +1865,58 @@ class PhoneShellActivity : ComponentActivity() {
                 // rather than a child — so it had been drawing on Material's stock scheme: a
                 // lavender header, a purple `close`, a purple `try again`. The journal is the
                 // app's content half and cannot be the one surface in a different palette.
-                PhoneTheme {
-                    JournalSheet(
-                        presentation = currentMarkPresentation,
-                        sessionFactory = {
-                            PhoneJournalTestHooks.sessionOverride?.invoke()
-                                ?: LiveJournalSheetSession(
-                                    JournalBrowserSession(
-                                        publisher = stores.publisher,
-                                        upstreamFactory = JournalBrowserUpstreamAdapter(stores.publisher, stores.handshakeGuard),
-                                        diag = { PhoneDiagLog.emit(it) },
-                                        originKeeper = stores.journalBrowserOrigins,
-                                        requestLocale = { journalLocaleHeaderValue() },
-                                    ),
-                                )
-                        },
-                        onClose = {
-                            journalOpen = false
-                            triggerImportReconciliation()
-                        },
-                        onPairingRepair = {
-                            journalOpen = false
-                            pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
-                        },
-                        target = journalTarget,
-                        navigationSequence = journalOpenSequence,
-                        onVisitedUrl = { url ->
-                            journalVisitedPath = validJournalOpenPath(android.net.Uri.parse(url).encodedPath)
-                        },
-                        openAuthBrowser = ::launchAuthBrowser,
-                        probeSocialStatus = {
-                            PhoneJournalTestHooks.socialStatusProbeOverride?.invoke()
-                                ?: probePairedSocialStatus(stores)
-                        },
-                        onSocialJoinHandedOff = { spaceRef, joinPath ->
-                            heldSocialJoinStore.clearIfMatches(spaceRef)
-                            journalTarget = JournalSheetTarget.Path(joinPath)
-                        },
-                        onOpenedJournalRoot = {
-                            journalTarget = JournalSheetTarget.Normal(heldSpaceRef = null)
-                        },
-                        onDiscardHeldInvite = { spaceRef ->
-                            heldSocialJoinStore.clearIfMatches(spaceRef)
-                            journalOpen = false
-                            triggerImportReconciliation()
-                        },
-                    )
+                androidx.compose.runtime.key((pairingSnapshot as PairingGraphSnapshot.Committed).pairing) {
+                    PhoneTheme {
+                        JournalSheet(
+                            deviceLock = dashboardLock,
+                            presentation = currentMarkPresentation,
+                            sessionFactory = {
+                                PhoneJournalTestHooks.sessionOverride?.invoke()
+                                    ?: LiveJournalSheetSession(
+                                        JournalBrowserSession(
+                                            publisher = stores.publisher,
+                                            upstreamFactory = JournalBrowserUpstreamAdapter(stores.publisher, stores.handshakeGuard),
+                                            diag = { PhoneDiagLog.emit(it) },
+                                            originKeeper = stores.journalBrowserOrigins,
+                                            requestLocale = { journalLocaleHeaderValue() },
+                                        ),
+                                    )
+                            },
+                            onClose = {
+                                journalOpen = false
+                                triggerImportReconciliation()
+                            },
+                            onPairingRepair = {
+                                journalOpen = false
+                                pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
+                            },
+                            target = journalTarget,
+                            navigationSequence = journalOpenSequence,
+                            onVisitedUrl = { url ->
+                                journalVisitedPath = validJournalOpenPath(android.net.Uri.parse(url).encodedPath)
+                            },
+                            openAuthBrowser = ::launchAuthBrowser,
+                            probeSocialStatus = {
+                                PhoneJournalTestHooks.socialStatusProbeOverride?.invoke()
+                                    ?: probePairedSocialStatus(stores)
+                            },
+                            onSocialJoinHandedOff = { spaceRef, joinPath ->
+                                heldSocialJoinStore.clearIfMatches(spaceRef)
+                                journalTarget = JournalSheetTarget.Path(joinPath)
+                            },
+                            onOpenedJournalRoot = {
+                                journalTarget = JournalSheetTarget.Normal(heldSpaceRef = null)
+                            },
+                            onDiscardHeldInvite = { spaceRef ->
+                                heldSocialJoinStore.clearIfMatches(spaceRef)
+                                journalOpen = false
+                                triggerImportReconciliation()
+                            },
+                        )
+                    }
                 }
             }
+            if (dashboardLock.settingsOpen) PhoneTheme { DashboardDeviceSettings(dashboardLock) }
             val migrationNeedsAnswer = migrationRecord?.stage in setOf(
                 PairingMigrationStage.OFFER_NOT_SHOWN,
                 PairingMigrationStage.SHOWN_DEFERRED,
@@ -2259,8 +2266,14 @@ class PhoneShellActivity : ComponentActivity() {
         requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
     }
 
+    override fun onPause() {
+        if (::dashboardLock.isInitialized) dashboardLock.onPause()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (::dashboardLock.isInitialized) dashboardLock.onResume()
         if (ageHeld) return
         (application as PhoneApplication).sharedSources.refresh(detail = false)
         hasCameraPermission = hasCamera()
@@ -2285,6 +2298,7 @@ class PhoneShellActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::dashboardLock.isInitialized) dashboardLock.close()
         super.onDestroy()
         importProgressListener?.let {
             ImportCustodyStore.removeProgressListener(it)

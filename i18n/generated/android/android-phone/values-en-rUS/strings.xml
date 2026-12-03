@@ -77,6 +77,15 @@
   <string name="m616e64726f69642e63616c656e6461722e7369782e6d6f6e746873">"six months"</string>
   <string name="m616e64726f69642e63616c656e6461722e776861742e732e616c72656164792e6a6f75726e616c2e7374617973">"what's already in your journal stays when you pause or switch a calendar off."</string>
   <string name="m616e64726f69642e63616c656e6461722e7768696c652e63616c656e6461722e736f6c73746f6e652e6170702e636865636b73">"while calendar is on, the solstone app checks it in the background. android may delay those checks."</string>
+  <string name="m616e64726f69642e64617368626f6172642e63616e63656c6c6564">"unlock didn't finish. try again."</string>
+  <string name="m616e64726f69642e64617368626f6172642e636f6e6669726d">"confirm it's you"</string>
+  <string name="m616e64726f69642e64617368626f6172642e63726564656e7469616c">"use screen lock"</string>
+  <string name="m616e64726f69642e64617368626f6172642e6c6f636b6564">"your journal dashboard is locked"</string>
+  <string name="m616e64726f69642e64617368626f6172642e73657474696e6773">"open device settings"</string>
+  <string name="m616e64726f69642e64617368626f6172642e7365747570">"set up a screen lock in android settings to use device unlock here."</string>
+  <string name="m616e64726f69642e64617368626f6172642e737769746368">"use device unlock"</string>
+  <string name="m616e64726f69642e64617368626f6172642e7469746c65">"dashboard lock"</string>
+  <string name="m616e64726f69642e64617368626f6172642e756e6c6f636b">"unlock"</string>
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e6368616e6e656c">"saving journal copy"</string>
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e636865636b696e67">"%1$s · checking file"</string>
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e7061757365">"pause"</string>
