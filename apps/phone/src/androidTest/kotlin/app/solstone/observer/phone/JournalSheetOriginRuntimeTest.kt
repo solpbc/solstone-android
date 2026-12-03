@@ -8,6 +8,8 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -139,8 +141,11 @@ class JournalSheetOriginRuntimeTest {
                 composeRule.onAllNodesWithText("dashboard lock").fetchSemanticsNodes().isNotEmpty()
             }
             // A trip to the native setting retains the original page and its live request.
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            // The settings dialog and the retained journal sheet each have a close button.
+            composeRule.onNode(hasText("close") and !hasTestTag("journalSheetClose")).performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("dashboard lock").fetchSemanticsNodes().isEmpty()
+            }
             assertEquals(web, findDialogWebView())
             assertEquals(1, streamsOpened.get())
             closeSheet()
