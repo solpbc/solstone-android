@@ -20,8 +20,9 @@ android.about.freshnessdays = { $count ->
    *[other] { $count } दिन पहले
     }
 
-android.about.freshnesshours = { $count ->
-    [one] { $count } घंटा पहले
+android.about.freshnesshours =
+    { $count ->
+    [one] { $count } घंटे पहले
    *[other] { $count } घंटे पहले
     }
 
