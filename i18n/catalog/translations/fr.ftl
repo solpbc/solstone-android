@@ -91,7 +91,7 @@ android.calendar.all.phone = tout sur ce téléphone
 
 android.calendar.allow.calendar = autoriser le calendrier
 
-android.calendar.allow.calendar.access.preview.events = autorise l’accès au calendrier pour prévisualiser tes événements. rien n’est ajouté avant ta confirmation.
+android.calendar.allow.calendar.access.preview.events = autorise l’accès au calendrier pour prévisualiser tes évènements. rien n’est ajouté avant ta confirmation.
 
 android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
     [one] importation en cours : { $done } sur { $total }
@@ -99,15 +99,15 @@ android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
     *[other] importation en cours : { $done } sur { $total }
 }
 
-android.calendar.calendar.brings.events.phone.can = la source calendrier reçoit les événements que ce téléphone peut lire, avec les notes, lieux, personnes invitées, jours fériés et anniversaires. ils vont dans ton journal.
+android.calendar.calendar.brings.events.phone.can = la source calendrier reçoit les évènements que ce téléphone peut lire, avec les notes, lieux, personnes invitées, jours fériés et anniversaires. ils vont dans ton journal.
 
 android.calendar.check.now = vérifier maintenant
 
-android.calendar.counting.events = comptage des événements en cours…
+android.calendar.counting.events = comptage des évènements en cours…
 
 android.calendar.dates.preview = dates dans cet aperçu
 
-android.calendar.events.check = événements dans cette vérification
+android.calendar.events.check = évènements dans cette vérification
 
 android.calendar.history.with.one.year.ahead = historique et un an à venir
 
@@ -614,12 +614,12 @@ android.import.tile.progress.queued = { $queued ->
 }
 
 android.import.tile.ready.count = { $count ->
-    [one] { $count } à vérifier dans ton journal
-    [many] { $count } à vérifier dans ton journal
-    *[other] { $count } à vérifier dans ton journal
+    [one] { $count } à examiner dans ton journal
+    [many] { $count } à examiner dans ton journal
+    *[other] { $count } à examiner dans ton journal
 }
 
-android.import.tile.ready.to.review = à vérifier
+android.import.tile.ready.to.review = à examiner
 
 android.import.tile.sending.count = { $count ->
     [one] { $count } fichier
@@ -644,9 +644,9 @@ android.import.waiting.for.review = en attente de ta vérification
 android.import.waiting.go.journal = en attente d’envoi vers ton journal.
 
 android.intake.events = { $count ->
-    [one] { $count } événement
-    [many] { $count } d’événements
-    *[other] { $count } événements
+    [one] { $count } évènement
+    [many] { $count } d’évènements
+    *[other] { $count } évènements
 }
 
 android.intake.hours = { $count ->
@@ -1071,7 +1071,7 @@ android.phone.calendar = calendrier
 
 android.phone.cancel = annuler
 
-android.phone.event.log.couldn.t.be = impossible de lire le log des événements.
+android.phone.event.log.couldn.t.be = impossible de lire le log des évènements.
 
 android.phone.file = fichier
 
@@ -1109,7 +1109,7 @@ android.phone.screen = écran
 
 android.phone.solstone.phone = solstone sur téléphone
 
-android.phone.some.events.couldn.t.be = certains événements n’ont pas pu être lus.
+android.phone.some.events.couldn.t.be = certains évènements n’ont pas pu être lus.
 
 android.phone.source.obsidian = Obsidian
 
@@ -1317,7 +1317,7 @@ android.shelf.device.choice = choix de l’appareil
 
 android.shelf.email.support = contacter l’assistance par e-mail
 
-android.shelf.event.log = log des événements
+android.shelf.event.log = log des évènements
 
 android.shelf.fingerprint = empreinte
 
@@ -1655,15 +1655,15 @@ android.status.reading.version.last.known = { $freshness ->
 }
 
 android.status.ready.to.review.lead = { $count ->
-    [one] { $count } importation à vérifier
-    [many] { $count } d’importations à vérifier
-    *[other] { $count } importations à vérifier
+    [one] { $count } importation prête à examiner
+    [many] { $count } d’importations prêtes à examiner
+    *[other] { $count } importations prêtes à examiner
 }
 
 android.status.ready.to.review.pill = { $count ->
-    [one] { $count } à vérifier
-    [many] { $count } à vérifier
-    *[other] { $count } à vérifier
+    [one] { $count } à examiner
+    [many] { $count } à examiner
+    *[other] { $count } à examiner
 }
 
 android.status.syncing.journal = synchronisation vers ton journal en cours…
