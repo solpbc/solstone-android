@@ -640,7 +640,7 @@ android.intake.notes = { $count ->
     *[other] မှတ်စု { $count } ခု
 }
 
-android.intake.nothingyet = ဘာမှ မရှိသေးပါ
+android.intake.nothingyet = မည်သည့်အရာမျှ မရှိသေးပါ
 
 android.intake.photos = { $count ->
     *[other] ဓာတ်ပုံ { $count } ပုံ
@@ -1128,7 +1128,7 @@ android.screenshots.lastyear = လွန်ခဲ့သည့် တစ်နှ
 
 android.screenshots.llseehowmany = တစ်ပုံမျှ မရောက်မီ မျက်နှာပြင်ပုံ မည်မျှရှိသည်ကို မြင်ရမည်။
 
-android.screenshots.nothingbeforetoday = ယနေ့ မတိုင်မီက ဘာမှမရှိပါ
+android.screenshots.nothingbeforetoday = ယနေ့ မတိုင်မီက မည်သည့်အရာမျှ မရှိပါ
 
 android.screenshots.onlywhatsolstoneapp = solstone အက်ပ်က မျက်နှာပြင်ပုံဟု ခွဲခြားနိုင်သည့် အရာကိုသာ လက်ခံသည်။
 
@@ -1180,7 +1180,7 @@ android.setup.i.already.have.one = တစ်ခု ရှိပြီးသာ�
 
 android.setup.import = ထည့်သွင်း
 
-android.setup.journal.always.private.only.yours = သင့်ဂျာနယ်သည် အမြဲ သီးသန့်ဖြစ်ပြီး သင်တစ်ဦးတည်းပိုင် ဖြစ်ပါသည်။
+android.setup.journal.always.private.only.yours = သင့်ဂျာနယ်သည် အမြဲ သီးသန့်ဖြစ်ပြီး သင်တစ်ဦးတည်းသာ ပိုင်ဆိုင်ပါသည်။
 
 android.setup.opensetuppage = ကနဦး စီစဉ်သတ်မှတ်မှု စာမျက်နှာ ဖွင့်
 
@@ -1661,7 +1661,7 @@ android.wear.open.watch.settings = နာရီဆက်တင်များ �
 
 android.wear.phone.checked.in = ဖုန်းမှ အခြေအနေပြန်ပို့ပြီး
 
-android.wear.ready = အသင့်
+android.wear.ready = အဆင်သင့်
 
 android.wear.relay.notice.full = လက်ပတ်နာရီ → ဖုန်း → ဂျာနယ်။ ၎င်း၏ ရီလေးကို အစမှအဆုံး ကုဒ်ဝှက်ထားကြောင်း Google က ဖော်ပြထားသည်။
 
@@ -1669,7 +1669,7 @@ android.wear.relay.notice.short = Bluetooth သုံးမရလျှင် �
 
 android.wear.row.spoken = { $label }: { $value }
 
-android.wear.running = လုပ်ဆောင်နေသည်
+android.wear.running = လည်ပတ်နေသည်
 
 android.wear.seconds.short = { $count } စက္ကန့်
 
