@@ -185,7 +185,7 @@ internal fun JournalSheet(
     }
     ModalBottomSheet(
         properties = ModalBottomSheetProperties(
-            securePolicy = if (deviceLock?.enabled == true && Build.VERSION.SDK_INT < 33) {
+            securePolicy = if (deviceLock?.shouldApplySecureFlag(Build.VERSION.SDK_INT) == true) {
                 SecureFlagPolicy.SecureOn
             } else SecureFlagPolicy.Inherit,
         ),

@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
+    "android.import.notify.title" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending to your journal"))),
+    "android.import.ok" to PhoneMessage("m616e64726f69642e696d706f72742e6f6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ok"))),
     "android.import.openscreenshots" to PhoneMessage("m616e64726f69642e696d706f72742e6f70656e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open screenshots"))),
     "android.import.queue.offline" to PhoneMessage("m616e64726f69642e696d706f72742e71756575652e6f66666c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your journal to reconnect."))),
     "android.import.recent.all.history" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e616c6c2e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all import history in your journal"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
     "android.intake.items" to PhoneMessage("m616e64726f69642e696e74616b652e6974656d73", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s item", "other" to "%1\$s items"))),
     "android.intake.kilometers" to PhoneMessage("m616e64726f69642e696e74616b652e6b696c6f6d6574657273", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s kilometer", "other" to "%1\$s kilometers"))),
     "android.intake.lasttaken" to PhoneMessage("m616e64726f69642e696e74616b652e6c61737474616b656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last taken in"))),
-    "android.intake.lessthankilometer" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6b696c6f6d65746572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a kilometer"))),
-    "android.intake.lessthanmile" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6d696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a mile"))),
 )

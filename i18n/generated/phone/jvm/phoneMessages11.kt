@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.source.garmin.appmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6170706d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone isn't on your watch anymore. install it from the Connect IQ Store to use it again."))),
+    "android.source.garmin.connectmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone reaches your Garmin watch through the Garmin Connect app. install it and sign in to continue delivery."))),
     "android.source.garmin.connectold" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746f6c64", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect to continue delivery."))),
     "android.source.garmin.getconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e676574636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get Garmin Connect"))),
     "android.source.garmin.heldminutes" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e68656c646d696e75746573", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "about %1\$s min at last check-in", "other" to "about %1\$s min at last check-in"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.source.stateword.subline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465776f72642e7375626c696e65", listOf(PhoneArgument("stateword", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
     "android.source.storage.full" to PhoneMessage("m616e64726f69642e736f757263652e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "storage is full"))),
     "android.source.taking" to PhoneMessage("m616e64726f69642e736f757263652e74616b696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "taking it in"))),
-    "android.source.taking.tile.off.home.does" to PhoneMessage("m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "taking a tile off home does not turn the source off. it just keeps home to the ones you actually look at."))),
-    "android.source.turn.again" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn this on again"))),
 )

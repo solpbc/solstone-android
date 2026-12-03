@@ -1,0 +1,16 @@
+{
+  "description": "Dashboard device unlock paused notice",
+  "context": "Android native dashboard lock settings when dashboard lock is on but no screen lock is set.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 240,
+  "source_revision": "7684c3cb631d574ce4bb8833c1b16947c25e66db326fce32e11639c738f90cd2",
+  "risk": "routine",
+  "auto_merge": true
+}

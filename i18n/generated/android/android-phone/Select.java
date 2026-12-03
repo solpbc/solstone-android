@@ -77,10 +77,12 @@ public final class Select {
             case "android.dashboard.confirm": return "m616e64726f69642e64617368626f6172642e636f6e6669726d";
             case "android.dashboard.credential": return "m616e64726f69642e64617368626f6172642e63726564656e7469616c";
             case "android.dashboard.locked": return "m616e64726f69642e64617368626f6172642e6c6f636b6564";
+            case "android.dashboard.paused": return "m616e64726f69642e64617368626f6172642e706175736564";
             case "android.dashboard.settings": return "m616e64726f69642e64617368626f6172642e73657474696e6773";
             case "android.dashboard.setup": return "m616e64726f69642e64617368626f6172642e7365747570";
             case "android.dashboard.switch": return "m616e64726f69642e64617368626f6172642e737769746368";
             case "android.dashboard.title": return "m616e64726f69642e64617368626f6172642e7469746c65";
+            case "android.dashboard.turnoff": return "m616e64726f69642e64617368626f6172642e7475726e6f6666";
             case "android.dashboard.unlock": return "m616e64726f69642e64617368626f6172642e756e6c6f636b";
             case "android.export.notify.channel": return "m616e64726f69642e6578706f72742e6e6f746966792e6368616e6e656c";
             case "android.export.notify.checking": return "m616e64726f69642e6578706f72742e6e6f746966792e636865636b696e67";

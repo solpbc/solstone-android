@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
+    "android.gap.location" to PhoneMessage("m616e64726f69642e6761702e6c6f636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "location"))),
+    "android.gap.marked.formatgaplocaltime.zone.exact" to PhoneMessage("m616e64726f69642e6761702e6d61726b65642e666f726d61746761706c6f63616c74696d652e7a6f6e652e6578616374", listOf(PhoneArgument("zone", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to " marked %1\$s"))),
     "android.gap.monday" to PhoneMessage("m616e64726f69642e6761702e6d6f6e646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "monday"))),
     "android.gap.not.run" to PhoneMessage("m616e64726f69642e6761702e6e6f742e72756e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not run"))),
     "android.gap.saturday" to PhoneMessage("m616e64726f69642e6761702e7361747572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saturday"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
     "android.import.notify.checking" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e636865636b696e67", listOf(PhoneArgument("filename", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · checking file"))),
     "android.import.notify.paused" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e706175736564", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "paused at %1\$s of %2\$s · waiting for your journal"))),
     "android.import.notify.sending" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e73656e64696e67", listOf(PhoneArgument("filename", "string", ""), PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s of %3\$s"))),
-    "android.import.notify.title" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending to your journal"))),
-    "android.import.ok" to PhoneMessage("m616e64726f69642e696d706f72742e6f6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ok"))),
 )

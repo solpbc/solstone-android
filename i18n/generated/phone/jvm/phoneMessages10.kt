@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.gap.record" to PhoneMessage("m616e64726f69642e7368656c662e6761702e7265636f7264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "gap record"))),
+    "android.shelf.get.help" to PhoneMessage("m616e64726f69642e7368656c662e6765742e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get help"))),
     "android.shelf.get.ntfy" to PhoneMessage("m616e64726f69642e7368656c662e6765742e6e746679", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get ntfy"))),
     "android.shelf.haptics" to PhoneMessage("m616e64726f69642e7368656c662e68617074696373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "haptics"))),
     "android.shelf.journal.holds.what.share.with" to PhoneMessage("m616e64726f69642e7368656c662e6a6f75726e616c2e686f6c64732e776861742e73686172652e77697468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal holds what you share with the solstone app on this device."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.source.device.not.processed.until.connect" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device and not processed until you connect a journal."))),
     "android.source.device.restarted.intake.didn.t" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e7265737461727465642e696e74616b652e6469646e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device restarted and intake didn't resume on its own"))),
     "android.source.firstreceived" to PhoneMessage("m616e64726f69642e736f757263652e66697273747265636569766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first received"))),
-    "android.source.garmin.appmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6170706d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone isn't on your watch anymore. install it from the Connect IQ Store to use it again."))),
-    "android.source.garmin.connectmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone reaches your Garmin watch through the Garmin Connect app. install it and sign in to continue delivery."))),
 )

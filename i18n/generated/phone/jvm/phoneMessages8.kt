@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.calendar" to PhoneMessage("m616e64726f69642e70686f6e652e63616c656e646172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar"))),
+    "android.phone.cancel" to PhoneMessage("m616e64726f69642e70686f6e652e63616e63656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "cancel"))),
     "android.phone.event.log.couldn.t.be" to PhoneMessage("m616e64726f69642e70686f6e652e6576656e742e6c6f672e636f756c646e2e742e6265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the event log couldn't be read."))),
     "android.phone.file" to PhoneMessage("m616e64726f69642e70686f6e652e66696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "file"))),
     "android.phone.from.journal" to PhoneMessage("m616e64726f69642e70686f6e652e66726f6d2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from your journal"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.lastyear" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c61737479656172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the last year"))),
     "android.screenshots.llseehowmany" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c6c736565686f776d616e79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you'll see how many screenshots there are before any come in."))),
     "android.screenshots.nothingbeforetoday" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6e6f7468696e676265666f7265746f646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing from before today"))),
-    "android.screenshots.onlywhatsolstoneapp" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6f6e6c7977686174736f6c73746f6e65617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "only what the solstone app can tell is a screenshot comes in."))),
-    "android.screenshots.pause" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e7061757365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pause"))),
 )

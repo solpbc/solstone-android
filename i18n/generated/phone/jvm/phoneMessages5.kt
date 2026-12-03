@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
+    "android.intake.lessthankilometer" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6b696c6f6d65746572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a kilometer"))),
+    "android.intake.lessthanmile" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6d696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a mile"))),
     "android.intake.lessthanminute" to PhoneMessage("m616e64726f69642e696e74616b652e6c6573737468616e6d696e757465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "less than a minute"))),
     "android.intake.miles" to PhoneMessage("m616e64726f69642e696e74616b652e6d696c6573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s mile", "other" to "%1\$s miles"))),
     "android.intake.minago" to PhoneMessage("m616e64726f69642e696e74616b652e6d696e61676f", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s min ago", "other" to "%1\$s min ago"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.journalmark.phone.no.longer.connected.that" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e6e6f2e6c6f6e6765722e636f6e6e65637465642e74686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this phone is no longer connected to that journal."))),
     "android.journalmark.scan.again" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e7363616e2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scan again"))),
     "android.journalmark.that.doesn.t.match" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e746861742e646f65736e2e742e6d61746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "that doesn't match"))),
-    "android.journalmark.wordnot" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e776f72646e6f74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not"))),
-    "android.journalmark.wordpresented" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e776f726470726573656e746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "presented"))),
 )

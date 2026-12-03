@@ -39,7 +39,6 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     private var sheetOpen = false
     private var documentStarted = false
     private var pendingScreenLock = false
-    private var pinCoverReady by mutableStateOf(false)
     var resumed by mutableStateOf(false)
         private set
     private var activePrompt: Long? = null
@@ -52,7 +51,11 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         credentialResult = null
         callback?.invoke(it.resultCode == Activity.RESULT_OK)
     }
-    val covered: Boolean get() = enabled && !view.admitted && (available || !view.hasPin || !pinCoverReady)
+    val covered: Boolean get() = view.isCovered(enabled, available)
+    val settingsUiMode: DashboardSettingsUiMode get() = view.settingsUiMode(enabled, available)
+
+    fun shouldApplySecureFlag(sdkInt: Int): Boolean =
+        view.shouldProtectRecents(sheetOpen = true, enabled = enabled, available = available) && sdkInt < 33
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -71,7 +74,6 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         send = null
         view.endView()
         documentStarted = false
-        pinCoverReady = false
         invalidatePrompt()
         failed = false
         protectRecents()
@@ -79,7 +81,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     private fun protectRecents() {
         if (Build.VERSION.SDK_INT >= 33) {
-            activity.setRecentsScreenshotEnabled(!(sheetOpen && enabled))
+            activity.setRecentsScreenshotEnabled(!view.shouldProtectRecents(sheetOpen, enabled, available))
         }
     }
 
@@ -91,7 +93,6 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     }
 
     fun newDocument() {
-        pinCoverReady = false
         if (documentStarted) invalidatePrompt()
         documentStarted = true
         send = null
@@ -101,13 +102,13 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     fun policy(pin: Boolean, seconds: Int, reply: (String) -> Unit) {
         if (!sheetOpen || !view.setPolicy(pin, seconds)) return
         send = reply
-        if (pendingScreenLock || (enabled && !available && pin)) reply("screenLocked")
+        if (pendingScreenLock || (enabled && !available && pin && view.pinHandoffPending)) reply("screenLocked")
         state()
     }
 
     fun pageCoveredForPin() {
         pendingScreenLock = false
-        if (enabled && !available && view.hasPin) pinCoverReady = true
+        view.pinHandoffPending = false
     }
 
     private fun state() {
@@ -124,12 +125,53 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         resumed = true
         val secure = keyguard.isDeviceSecure
         if (available != secure) {
-            pinCoverReady = false
-            if (!secure) screenLocked()
+            val lostLock = available && !secure
             available = secure
-            state()
+            if (lostLock && enabled) {
+                val needsPinHandoff = view.hasPin
+                view.pinHandoffPending = needsPinHandoff
+                if (needsPinHandoff) {
+                    screenLocked()
+                } else {
+                    invalidatePrompt()
+                    failed = false
+                    view.setAdmission(false)
+                    state()
+                }
+            } else {
+                view.pinHandoffPending = false
+                lock()
+            }
+            protectRecents()
         }
         if (sheetOpen && view.resume(SystemClock.elapsedRealtime())) expireAdmission()
+    }
+
+    fun disableWhenUnavailable() {
+        val liveSecure = keyguard.isDeviceSecure
+        when (view.evaluateDisableWhenUnavailable(enabled, liveSecure)) {
+            DisableUnavailableOutcome.REFUSED_LOCK_PRESENT -> {
+                available = true
+                view.pinHandoffPending = false
+                failed = false
+                protectRecents()
+                state()
+            }
+            DisableUnavailableOutcome.DISABLED -> {
+                prefs.edit().putBoolean("enabled", false).apply()
+                enabled = false
+                available = false
+                view.pinHandoffPending = false
+                view.setAdmission(false)
+                failed = false
+                protectRecents()
+                state()
+                dismissSettings()
+            }
+            DisableUnavailableOutcome.NO_OP -> {
+                available = liveSecure
+            }
+        }
     }
 
     private fun screenLocked() {

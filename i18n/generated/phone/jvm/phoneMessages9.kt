@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.screenshots.onlywhatsolstoneapp" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6f6e6c7977686174736f6c73746f6e65617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "only what the solstone app can tell is a screenshot comes in."))),
+    "android.screenshots.pause" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e7061757365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pause"))),
     "android.screenshots.pausedscreenshotstakewhile" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e70617573656473637265656e73686f747374616b657768696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you paused this. screenshots you take while it's paused don't come in."))),
     "android.screenshots.resume" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e726573756d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "resume"))),
     "android.screenshots.screenshotalreadyjournalstays" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74616c72656164796a6f75726e616c7374617973", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a screenshot already in your journal stays there if you delete it from the folder."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.forget.journal.n2" to PhoneMessage("m616e64726f69642e7368656c662e666f726765742e6a6f75726e616c2e6e32", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "forget this journal?"))),
     "android.shelf.forget" to PhoneMessage("m616e64726f69642e7368656c662e666f72676574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "forget"))),
     "android.shelf.free.open.source.from.f" to PhoneMessage("m616e64726f69642e7368656c662e667265652e6f70656e2e736f757263652e66726f6d2e66", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "free and open source, from F-Droid"))),
-    "android.shelf.gap.record" to PhoneMessage("m616e64726f69642e7368656c662e6761702e7265636f7264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "gap record"))),
-    "android.shelf.get.help" to PhoneMessage("m616e64726f69642e7368656c662e6765742e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get help"))),
 )

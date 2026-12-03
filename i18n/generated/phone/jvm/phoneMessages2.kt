@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
+    "android.folders.kind.documents" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e646f63756d656e7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "documents"))),
+    "android.folders.kind.notes.desc" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e6e6f7465732e64657363", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "markdown and text notes. changes come in as you edit them."))),
     "android.folders.kind.notes" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e6e6f746573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notes"))),
     "android.folders.kind.other.desc" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e6f746865722e64657363", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "installers, audio, video, and other files. only names, sizes, and file details come in, never the file contents."))),
     "android.folders.kind.other" to PhoneMessage("m616e64726f69642e666f6c646572732e6b696e642e6f74686572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "other files (names and details only)"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
     "android.gap.complete.conversion.count" to PhoneMessage("m616e64726f69642e6761702e636f6d706c6574652e636f6e76657273696f6e2e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "complete %1\$s", "other" to "complete %1\$s"))),
     "android.gap.failed.conversion.reason" to PhoneMessage("m616e64726f69642e6761702e6661696c65642e636f6e76657273696f6e2e726561736f6e", listOf(PhoneArgument("reason", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "failed %1\$s"))),
     "android.gap.friday" to PhoneMessage("m616e64726f69642e6761702e667269646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "friday"))),
-    "android.gap.location" to PhoneMessage("m616e64726f69642e6761702e6c6f636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "location"))),
-    "android.gap.marked.formatgaplocaltime.zone.exact" to PhoneMessage("m616e64726f69642e6761702e6d61726b65642e666f726d61746761706c6f63616c74696d652e7a6f6e652e6578616374", listOf(PhoneArgument("zone", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to " marked %1\$s"))),
 )

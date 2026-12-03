@@ -29,11 +29,15 @@ internal fun DashboardDeviceSettings(lock: DashboardDeviceLock) {
         title = { Text(phoneText("android.dashboard.title")) },
         text = {
             Column {
-                if (lock.available) {
-                    Text(label)
-                    Switch(checked = lock.enabled, onCheckedChange = { lock.toggle() },
-                        modifier = Modifier.semantics { contentDescription = label })
-                } else SetupDeviceLock(lock)
+                when (lock.settingsUiMode) {
+                    DashboardSettingsUiMode.TOGGLE -> {
+                        Text(label)
+                        Switch(checked = lock.enabled, onCheckedChange = { lock.toggle() },
+                            modifier = Modifier.semantics { contentDescription = label })
+                    }
+                    DashboardSettingsUiMode.PAUSED -> PausedDeviceLock(lock)
+                    DashboardSettingsUiMode.SETUP -> SetupDeviceLock(lock)
+                }
                 if (lock.failed) Text(phoneText("android.dashboard.cancelled"))
             }
         },
@@ -41,6 +45,13 @@ internal fun DashboardDeviceSettings(lock: DashboardDeviceLock) {
             TextButton(onClick = lock::dismissSettings) { Text(phoneText("android.journal.close")) }
         },
     )
+}
+
+@Composable
+private fun PausedDeviceLock(lock: DashboardDeviceLock) {
+    Text(phoneText("android.dashboard.paused"))
+    TextButton(onClick = lock::openSystemSettings) { Text(phoneText("android.dashboard.settings")) }
+    TextButton(onClick = lock::disableWhenUnavailable) { Text(phoneText("android.dashboard.turnoff")) }
 }
 
 @Composable
@@ -55,10 +66,14 @@ internal fun DashboardCover(lock: DashboardDeviceLock) {
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
             Text(phoneText("android.dashboard.locked"))
-            if (lock.available) {
-                if (lock.failed) Text(phoneText("android.dashboard.cancelled"))
-                Button(onClick = lock::unlock) { Text(phoneText("android.dashboard.unlock")) }
-            } else SetupDeviceLock(lock)
+            when (lock.settingsUiMode) {
+                DashboardSettingsUiMode.TOGGLE -> {
+                    if (lock.failed) Text(phoneText("android.dashboard.cancelled"))
+                    Button(onClick = lock::unlock) { Text(phoneText("android.dashboard.unlock")) }
+                }
+                DashboardSettingsUiMode.PAUSED -> PausedDeviceLock(lock)
+                DashboardSettingsUiMode.SETUP -> SetupDeviceLock(lock)
+            }
         }
     }
 }

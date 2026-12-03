@@ -196,17 +196,16 @@ class JournalSheetOriginRuntimeTest {
     }
 
     @Test
-    fun deviceOnlyLockCoversALegacyJournalAfterCredentialRemoval() {
+    fun deviceOnlyLockPausesForALegacyJournalAfterCredentialRemoval() {
         org.junit.Assume.assumeFalse(context.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure)
         val prefs = context.getSharedPreferences("dashboard-lock", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("enabled", true).commit()
         try {
             ActivityScenario.launch(PhoneShellActivity::class.java).use {
                 openAndAwaitLiveChannel()
-                composeRule.onNodeWithText("your journal dashboard is locked").assertExists()
-                composeRule.onNodeWithText("open device settings").assertExists()
+                composeRule.onNodeWithText("your journal dashboard is locked").assertDoesNotExist()
                 val web = requireNotNull(findDialogWebView())
-                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, web.importantForAccessibility)
+                assertFalse(web.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)
                 closeSheet()
             }
         } finally {

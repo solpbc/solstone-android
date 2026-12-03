@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.source.taking.tile.off.home.does" to PhoneMessage("m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "taking a tile off home does not turn the source off. it just keeps home to the ones you actually look at."))),
+    "android.source.turn.again" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn this on again"))),
     "android.source.turn.any.time" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616e792e74696d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn it on any time."))),
     "android.source.unknownjournal" to PhoneMessage("m616e64726f69642e736f757263652e756e6b6e6f776e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unknown journal"))),
     "android.source.waitingwatch" to PhoneMessage("m616e64726f69642e736f757263652e77616974696e677761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your watch"))),
