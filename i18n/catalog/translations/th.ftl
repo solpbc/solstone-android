@@ -167,7 +167,7 @@ android.folders.android.cant.read.tile = อ่าน { $folder } ไม่ไ�
 
 android.folders.android.download.helper = android ไม่อนุญาตให้เลือกโฟลเดอร์ Download หลัก ให้เลือกโฟลเดอร์ย่อยแทน
 
-android.folders.backfill.note = ระบบจะประมวลผลวันเก่าหลังจากวันล่าสุด ดูความคืบหน้าได้ใน "สถานะระบบ" ใน journal ของคุณ
+android.folders.backfill.note = ระบบจะประมวลผลวันเก่าหลังจากวันล่าสุด ดูความคืบหน้าได้ใน "สถานะ" ใน journal ของคุณ
 
 android.folders.bring.older = นำเข้าไฟล์ก่อนหน้านี้
 
