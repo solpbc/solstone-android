@@ -1292,7 +1292,7 @@ android.shelf.reached.journal = ဂျာနယ်သို့ ရောက်�
 
 android.shelf.report.problem = ပြဿနာ တင်ပြ
 
-android.shelf.review.send.support.site = အကူအညီဝဘ်ဆိုက်တွင် ပြန်စစ်ပြီး ပို့
+android.shelf.review.send.support.site = ပံ့ပိုးကူညီမှု ဝဘ်ဆိုက်တွင် ပြန်စစ်ပြီး ပို့
 
 android.shelf.save.problem.report = ပြဿနာတင်ပြချက် သိမ်း
 
