@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.63] - 2026-12-04
+
+### Changed
+
+- if dashboard lock is on but your phone has no screen lock, the solstone app now tells you that your journal PIN still locks the dashboard, if you set one.
+
 ## [2.1.62] - 2026-12-03
 
 ### Added
