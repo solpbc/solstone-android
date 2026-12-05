@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
@@ -73,7 +74,7 @@ class PhoneTwoPaneLayoutTest {
 
         composeRule.onNodeWithTag("importTile").performClick()
         composeRule.onNodeWithTag("addMoreTile").performClick()
-        composeRule.onNodeWithTag("addMoreRow-audio", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("addMoreRow-audio", useUnmergedTree = true).performScrollTo().performClick()
         composeRule.onNodeWithTag(VERDICT_TEST_TAG).assertExists()
         composeRule.onNodeWithTag("deck").assertIsDisplayed()
         composeRule.onNodeWithTag("phoneShelfOpener").performClick()

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "bottom row in the import section of add more opening the full catalog in the journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "f9d1e9dd9cfb1434726f0818ff5f63fef644667e07c09b1cfe06506b94b57bda",
+  "risk": "routine",
+  "auto_merge": true
+}

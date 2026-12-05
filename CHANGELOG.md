@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- home now focuses on what is active on your phone: audio, camera, and screen stay ready on home, while background sources that are off live in "add more" until you turn them on. when several sources are running, background sources running normally fold into a collapsible "running quietly" card; anything that needs attention stays visible on home.
+- "add more" now includes search across sources on this phone. once your journal is updated, it also searches journal syncs (like email, Granola, and Plaud), imports from other apps, and sources on your other paired devices, opening journal syncs and import guides in one tap.
+- tapping "import" on home opens a waiting journal review in one tap when one review is ready and nothing else is waiting on your phone; otherwise import shows waiting reviews at the top above your file pickers and what's waiting on this device.
+
 ## [2.1.63] - 2026-12-04
 
 ### Changed

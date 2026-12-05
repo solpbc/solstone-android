@@ -78,11 +78,23 @@ appId: app.solstone.observer.phone
 - pressKey: Back
 - assertVisible: "add more"
 
-# --- add more: the not-on-home / already-on-home split, and every row opens a source. ---
+# --- add more: universal 4-section discovery sheet, local Android sources first. ---
 - tapOn: "add more"
-- assertVisible: "already on home"
+- assertVisible: "on this phone"
+- scrollUntilVisible:
+    element:
+      text: "audio"
+    direction: DOWN
 - assertVisible: "audio"
+- scrollUntilVisible:
+    element:
+      text: "location"
+    direction: DOWN
 - assertVisible: "location"
+- scrollUntilVisible:
+    element:
+      text: "camera"
+    direction: DOWN
 - assertVisible: "camera"
 - takeScreenshot: artifacts/hitl/add-more
 - pressKey: Back
@@ -100,9 +112,13 @@ appId: app.solstone.observer.phone
     direction: UP
 - tapOn: "audio"
 - assertVisible: "taking it in"
-# `give this a tile on home` is the LAST control on the screen, so asserting it proves the whole
-# pane is reachable rather than just its top.
-- assertVisible: "give this a tile on home"
+# `details` / `right now` sit in the last card on the screen, proving the whole pane is reachable.
+- scrollUntilVisible:
+    element:
+      text: "right now"
+    direction: DOWN
+- assertVisible: "details"
+- assertVisible: "right now"
 - takeScreenshot: artifacts/hitl/source-audio
 - pressKey: Back
 - scrollUntilVisible:

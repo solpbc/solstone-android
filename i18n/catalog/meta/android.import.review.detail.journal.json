@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, on the import review card",
+  "context": "detail line for a staged import waiting in the journal that did not originate on this phone.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "cfa9cb223ca31d6236b154fbe504f352a85547e83fd15bb708fb76af4d229c82",
+  "risk": "routine",
+  "auto_merge": true
+}

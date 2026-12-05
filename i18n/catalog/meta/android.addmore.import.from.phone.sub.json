@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "sub-line under the phone import row in add more.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "4322cb742d84b1c793d93697d9c264cb51c4425ff207b08b15cb3a19d5f2010d",
+  "risk": "routine",
+  "auto_merge": true
+}

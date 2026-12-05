@@ -41,6 +41,26 @@
   <string name="m616e64726f69642e61626f75742e736f6c73746f6e652e636f6d65732e776974682e6e6f2e77617272616e7479">"solstone comes with no warranty, to the extent the law allows."</string>
   <string name="m616e64726f69642e61626f75742e736f6c73746f6e652e6f70656e2e736f757263652e756e6465722e6167706c">"solstone is open source, under the AGPL."</string>
   <string name="m616e64726f69642e61626f75742e776861742e617070">"what is in this app"</string>
+  <string name="m616e64726f69642e6164646d6f72652e626573742e6f6e2e636f6d7075746572">"best on a computer"</string>
+  <string name="m616e64726f69642e6164646d6f72652e62726f7773652e616c6c2e696d706f7274657273">"browse all importers in your journal"</string>
+  <string name="m616e64726f69642e6164646d6f72652e646576696365732e756e617661696c61626c65">"couldn't read your other paired devices right now."</string>
+  <string name="m616e64726f69642e6164646d6f72652e66616c6c6261636b2e696d706f7274">"import in your journal"</string>
+  <string name="m616e64726f69642e6164646d6f72652e66616c6c6261636b2e736f7572636573">"sources in your journal"</string>
+  <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65">"files, photos, or an export folder"</string>
+  <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562">"pick from this phone"</string>
+  <string name="m616e64726f69642e6164646d6f72652e6c6f6164696e67">"checking your journal…"</string>
+  <string name="m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465">"your journal isn't reachable right now. sources on this phone still work, and you can open your journal when it's back."</string>
+  <string name="m616e64726f69642e6164646d6f72652e7365617263682e636c656172">"clear search"</string>
+  <string name="m616e64726f69642e6164646d6f72652e7365617263682e656d707479">"nothing matched \"%1$s\"."</string>
+  <string name="m616e64726f69642e6164646d6f72652e7365617263682e706c616365686f6c646572">"search sources, apps, or formats"</string>
+  <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e696d706f7274">"import from another app"</string>
+  <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e6a6f75726e616c2e73796e6373">"connect to your journal"</string>
+  <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e6f746865722e64657669636573">"available on your other devices"</string>
+  <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e746869732e70686f6e65">"on this phone"</string>
+  <string name="m616e64726f69642e6164646d6f72652e7374616c652e6e6f7465">"showing your last saved list while your journal is offline."</string>
+  <string name="m616e64726f69642e6164646d6f72652e756e7061697265642e6e6f7465">"connect a journal to browse email, app syncs, and imports from other apps."</string>
+  <string name="m616e64726f69642e6164646d6f72652e756e737570706f727465642e6e6f7465">"update your journal to browse syncs and importers here. you can still open them in your journal."</string>
+  <string name="m616e64726f69642e6164646d6f72652e757365642e6f6e">"used on %1$s"</string>
   <string name="m616e64726f69642e6167657369676e616c2e6f70656e706c6179">"open Google Play"</string>
   <string name="m616e64726f69642e6167657369676e616c2e706172656e74617070726f76616c">"a parent or guardian needs to approve this version of solstone before you can keep using it."</string>
   <string name="m616e64726f69642e6167657369676e616c2e706c6179766572696669636174696f6e">"Google Play needs to confirm your age before you can use solstone."</string>
@@ -88,6 +108,12 @@
   <string name="m616e64726f69642e64617368626f6172642e7469746c65">"dashboard lock"</string>
   <string name="m616e64726f69642e64617368626f6172642e7475726e6f6666">"turn off dashboard lock"</string>
   <string name="m616e64726f69642e64617368626f6172642e756e6c6f636b">"unlock"</string>
+  <plurals name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c79">
+    <item quantity="one">"running quietly (1)"</item>
+    <item quantity="other">"running quietly (%1$s)"</item>
+  </plurals>
+  <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e636f6c6c6170736564">"collapsed"</string>
+  <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e657870616e646564">"expanded"</string>
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e6368616e6e656c">"saving journal copy"</string>
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e636865636b696e67">"%1$s · checking file"</string>
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e7061757365">"pause"</string>
@@ -299,12 +325,22 @@
   <string name="m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e6a6f75726e616c2e6d6179">"this removes the copy on this device. the waiting copy in your journal stays there until you discard it or it expires."</string>
   <string name="m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e736f2e776f6e">"this removes the copy on this device, so it won't reach your journal."</string>
   <string name="m616e64726f69642e696d706f72742e72656e646974696f6e2e756e617661696c61626c65">"your journal can't read this format. open the document in its original app and export a copy as a PDF or another supported file."</string>
+  <plurals name="m616e64726f69642e696d706f72742e7265766965772e64617973">
+    <item quantity="one">"1 day"</item>
+    <item quantity="other">"%1$s days"</item>
+  </plurals>
   <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e67656e6572616c">"saved in your journal. preview and confirm to start."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e686f7572">"saved in your journal. review within an hour before your journal removes the waiting copy."</string>
+  <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e6a6f75726e616c">"waiting in your journal. preview and confirm to start."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c">"the waiting copy in your journal expired. this device still holds the file."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e657870697265642e6c6162656c">"expired"</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c">"review in your journal"</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c2e61313179">"review %1$s in your journal"</string>
+  <string name="m616e64726f69642e696d706f72742e7265766965772e73636f70652e70616972">"%1$s · %2$s"</string>
+  <plurals name="m616e64726f69642e696d706f72742e7265766965772e74686f7567687473">
+    <item quantity="one">"~1 thought"</item>
+    <item quantity="other">"~%1$s thoughts"</item>
+  </plurals>
   <string name="m616e64726f69642e696d706f72742e726f772e636865636b696e67">"checking the complete file"</string>
   <string name="m616e64726f69642e696d706f72742e726f772e706175736564">"paused at %1$s of %2$s. picks up from here."</string>
   <string name="m616e64726f69642e696d706f72742e726f772e70726f6772657373">"%1$s of %2$s (%3$s%%)"</string>

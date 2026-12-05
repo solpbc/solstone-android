@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app to the owner, on the home deck",
+  "context": "collapsible header on the home deck folding healthy background sources.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 60,
+  "source_revision": "dba6cef6eeeb1222f8fa90252bd602cf749b6714cf1ba362337253488b857e21",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

@@ -5,6 +5,8 @@ package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.phoneText
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,19 +17,23 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,11 +52,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
+import app.solstone.core.pl.CatalogStagedReview
 import app.solstone.core.watch.courier.WatchCourierStrings
 import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.SourceStatus
 import app.solstone.observer.harness.SourceWish
 import app.solstone.observer.harness.SourcesReadModel
+import java.time.ZoneId
 
 private const val NON_SOURCE_TILE_COUNT = 2
 
@@ -72,7 +80,6 @@ fun PhoneDeck(
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     hour: Int,
     modifier: Modifier = Modifier,
-    isOnHome: (String) -> Boolean = { true },
     extraSourceIds: List<String> = emptyList(),
 ) {
     val hide = if (paneOpen) Modifier.clearAndSetSemantics { } else Modifier
@@ -87,6 +94,8 @@ fun PhoneDeck(
     val greetingInset = contentPadding.calculateTopPadding()
     val readModel = (loadState as? LoadState.Loaded)?.value
     val paired = readModel?.observer?.paired == true
+    val foldersState = LocalPhoneFolders.current.state
+    val watchPage = LocalPhoneWatchSource.current
     Column(
         modifier
             .fillMaxSize()
@@ -103,10 +112,16 @@ fun PhoneDeck(
             listOf(SourceStatus(sourceId = WatchCourierStrings.WATCH, wish = SourceWish.On, state = SourceState.ON, reason = ReasonCode.NONE))
         } else emptyList()
         val combinedSources = (allSources + extraSources).distinctBy { it.sourceId }
-        val sources = combinedSources.filter { isOnHome(it.sourceId) }
+        val foldersEffective = if (foldersState.folders.isNotEmpty()) foldersTileState(foldersState) else null
+        val partition = partitionDeckSources(
+            sources = combinedSources,
+            foldersEffectiveState = foldersEffective,
+            watchPage = watchPage,
+        )
         Box(Modifier.fillMaxSize().padding(top = ShellMetrics.sectionSpacing)) {
             PhoneSourceGrid(
-                sources = sources,
+                sources = partition.gridSources,
+                quietSources = partition.quietSources,
                 columns = columns,
                 paired = paired,
                 // The greeting above already consumes the top inset for this column.
@@ -160,6 +175,7 @@ internal fun PhoneSourceGrid(
     onToggle: (String, SourceWish) -> Unit,
     onOpenImport: () -> Unit,
     onOpenAddMore: () -> Unit,
+    quietSources: List<SourceStatus> = emptyList(),
     paired: Boolean = false,
     showWelcome: Boolean = false,
     onConnectJournal: () -> Unit = {},
@@ -167,12 +183,11 @@ internal fun PhoneSourceGrid(
     onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
 ) {
+    var quietExpanded by rememberSaveable { mutableStateOf(false) }
+    val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
+
     LazyVerticalGrid(
-        // ⚠ Fixed, never `GridCells.Adaptive`. An adaptive grid lets each row pick its
-        // own column count, which is what left the iOS deck ragged. Evenness is § 2.1's
-        // whole point: a surface whose job is parity between N configurable things must
-        // not promote one of them structurally, and a row of three beside a row of two
-        // does exactly that.
+        // Fixed column count keeps rows balanced across all breakpoints.
         columns = GridCells.Fixed(columns),
         state = gridState,
         modifier = Modifier
@@ -191,10 +206,6 @@ internal fun PhoneSourceGrid(
                 )
             }
         }
-        // 🔴 Sources first, destinations after. § 2.1 reads "one tile per source the owner has,
-        // PLUS `import` and `add more`", and the shipped iOS deck puts them in that order, so
-        // opening home on Android led with two destinations and pushed the owner's own sources
-        // below them.
         itemsIndexed(sources, key = { _, item -> item.sourceId }) { index, status ->
             if (status.sourceId == WatchCourierStrings.WATCH) {
                 val watch = LocalPhoneWatchSource.current
@@ -220,6 +231,7 @@ internal fun PhoneSourceGrid(
         item(key = "importTile") {
             PhoneImportHomeTile(
                 state = LocalPhoneImport.current.state,
+                catalogReviews = catalogReviews,
                 index = sources.size,
                 count = sources.size + NON_SOURCE_TILE_COUNT,
                 onOpen = onOpenImport,
@@ -228,19 +240,6 @@ internal fun PhoneSourceGrid(
         item(key = "addMoreTile") {
             PhoneNonSourceTile(
                 label = phoneText("android.setup.add.more"),
-                // ⚠ Was `sources and devices`. `devices` is a category the product's
-                // taxonomy has on NEITHER platform -- iOS's watch is a *source* in
-                // § 5.2's source-label table, and `grep '"devices"'` over solstone-swift
-                // returns nothing. The word had a home once and lost it: the pane's
-                // original section headers were `on this phone` / `devices` / `not set
-                // up yet`, replaced at v3/v5 by `not on home` / `already on home`
-                // (copy-deck.md), and this sub-line survived the grouping's deletion.
-                //
-                // § 5's rule: a sub-line enumerates a set's members only when that set
-                // is fixed and identical on every platform; where § 5.2 varies it by
-                // platform, the sub-line names the CATEGORY. `photos and files`
-                // enumerates because the import paths are shared and fixed; this one
-                // categorizes. The non-parallelism is the rule working.
                 subLine = phoneText("android.setup.sources"),
                 glyph = R.drawable.phone_add_more,
                 index = sources.size + 1,
@@ -249,6 +248,134 @@ internal fun PhoneSourceGrid(
                 dashed = true,
                 onOpen = onOpenAddMore,
             )
+        }
+        if (quietSources.isNotEmpty()) {
+            item(key = "quietFold", span = { GridItemSpan(maxLineSpan) }) {
+                PhoneQuietSourcesFold(
+                    quietSources = quietSources,
+                    expanded = quietExpanded,
+                    onToggleExpanded = { quietExpanded = !quietExpanded },
+                    onOpenSource = onOpenSource,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneQuietSourcesFold(
+    quietSources: List<SourceStatus>,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onOpenSource: (String) -> Unit,
+) {
+    val green = LocalStatusOnGreen.current
+    val intake = LocalPhoneIntake.current
+    val now = LocalPhoneStatusNow.current.nowEpochMs()
+    val watchPage = LocalPhoneWatchSource.current
+    val zone = ZoneId.systemDefault()
+    val headerLabel = phoneText("android.deck.running.quietly", "count" to quietSources.size)
+    val foldStateDesc = phoneText(
+        if (expanded) "android.deck.running.quietly.expanded" else "android.deck.running.quietly.collapsed",
+    )
+    PaneCard(Modifier.testTag("quietFoldCard")) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ShellMetrics.rowMinHeight)
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    stateDescription = foldStateDesc
+                }
+                .clickable(onClick = onToggleExpanded)
+                .padding(horizontal = ShellMetrics.surfacePadding, vertical = 10.dp)
+                .testTag("quietFoldToggle"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Canvas(
+                    Modifier
+                        .size(10.dp)
+                        .clearAndSetSemantics { },
+                ) {
+                    drawCircle(color = green, radius = size.minDimension / 2f)
+                }
+                Text(
+                    text = headerLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                painter = painterResource(
+                    if (expanded) R.drawable.phone_chevron_down else R.drawable.phone_chevron_right,
+                ),
+                contentDescription = null,
+                tint = shellSecondaryInk,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        if (expanded) {
+            quietSources.forEach { status ->
+                PaneRowDivider()
+                val freshness = if (status.sourceId == WatchCourierStrings.WATCH) {
+                    watchTileSubLine(watchPage)
+                } else {
+                    formatLastTakenIn(intake.bySource[status.sourceId], now, zone)
+                        ?: sourceStateCopy(SourceState.ON)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ShellMetrics.rowMinHeight)
+                        .semantics(mergeDescendants = true) { role = Role.Button }
+                        .clickable { onOpenSource(status.sourceId) }
+                        .padding(horizontal = ShellMetrics.surfacePadding, vertical = 10.dp)
+                        .testTag("quietRow-${status.sourceId}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            painter = painterResource(sourceGlyph(status.sourceId)),
+                            contentDescription = null,
+                            tint = shellSecondaryInk,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            WholeWordText(
+                                text = sourceLabel(status.sourceId),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = freshness,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = shellSecondaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.phone_chevron_right),
+                        contentDescription = null,
+                        tint = shellSecondaryInk,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -259,7 +386,6 @@ private fun PhoneWelcomeCard(
     onSendLink: () -> Unit,
     onAlreadyHaveOne: () -> Unit,
 ) {
-    // The doors are tiles of their own, so they sit beside the welcome card rather than in it.
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -311,15 +437,17 @@ internal data class ImportTileActiveSummary(
 
 internal fun importTileActiveSummary(
     state: PhoneImportPaneState,
+    catalogReviews: List<CatalogStagedReview> = emptyList(),
     formatBytes: (Long) -> String = { formatPhoneByteSize(it) },
 ): ImportTileActiveSummary? {
-    if (state.rows.isEmpty()) return null
+    val mergedReviews = mergedStagedReviews(state, catalogReviews)
+    if (state.rows.isEmpty() && mergedReviews.isEmpty()) return null
     val attentionRows = state.rows.filter {
         it.kind == ImportRowKind.REFUSED ||
             it.kind == ImportRowKind.MISSING_COPY ||
             it.kind == ImportRowKind.REVIEW_EXPIRED
     }
-    val queueFaultHold = state.recent in setOf(
+    val queueFaultHold = state.rows.isNotEmpty() && state.recent in setOf(
         ImportRecentState.PAIRING_REFUSED,
         ImportRecentState.PAIRING_INCOMPLETE,
         ImportRecentState.JOURNAL_TOO_OLD,
@@ -336,12 +464,11 @@ internal fun importTileActiveSummary(
             subLine = sub,
         )
     }
-    val reviewRows = state.rows.filter { it.kind == ImportRowKind.READY_TO_REVIEW }
-    if (reviewRows.isNotEmpty()) {
-        val sub = if (reviewRows.size == 1) {
-            reviewRows.single().name
+    if (mergedReviews.isNotEmpty()) {
+        val sub = if (mergedReviews.size == 1) {
+            mergedReviews.single().displayName
         } else {
-            phoneText("android.import.tile.ready.count", "count" to reviewRows.size)
+            phoneText("android.import.tile.ready.count", "count" to mergedReviews.size)
         }
         return ImportTileActiveSummary(
             marker = ImportMarkerKind.READY_TO_REVIEW,
@@ -444,12 +571,13 @@ internal fun importTileActiveSummary(
 @Composable
 private fun PhoneImportHomeTile(
     state: PhoneImportPaneState,
+    catalogReviews: List<CatalogStagedReview>,
     index: Int,
     count: Int,
     onOpen: () -> Unit,
 ) {
     val context = LocalContext.current
-    val active = importTileActiveSummary(state) { formatPhoneByteSize(it, context) }
+    val active = importTileActiveSummary(state, catalogReviews) { formatPhoneByteSize(it, context) }
     val label = phoneText("android.setup.import")
     val iconTint = when (active?.marker) {
         ImportMarkerKind.NEEDS_ATTENTION -> MaterialTheme.colorScheme.error
@@ -521,9 +649,7 @@ private fun PhoneImportHomeTile(
 /**
  * `add more` and non-switch destination tiles.
  *
- * ⛔ **Neither carries a state word or a control**, and that is § 2.4 rather than a
- * layout choice: they are destinations, not sources — nothing about them can be on or
- * off, so a state or a switch here would claim something untrue. They share
+ * Neither carries a state word or a control: they are destinations, not sources. They share
  * [PhoneTileSurface] with a source tile so the grid stays one set of peers.
  */
 @Composable

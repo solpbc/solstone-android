@@ -48,7 +48,6 @@ class PhoneSourceDetailTest {
         ),
     )
     private var contentSet = false
-    private val homeTileStore = TestPhoneHomeTileStore()
 
     @Test
     fun failedStartAndSaveActionsEnableOnlyTheirOwnSource() {
@@ -161,18 +160,18 @@ class PhoneSourceDetailTest {
     }
 
     @Test
-    fun loadingFailedAndMissingRowsShowOnlyHomeTileControl() {
+    fun loadingFailedAndMissingRowsShowNoTemplateControls() {
         render(loadState = LoadState.Loading)
-        assertOnlyHomeTileControl()
+        assertNoTemplateControls()
 
         render(loadState = LoadState.Failed(IllegalStateException("failed")))
-        assertOnlyHomeTileControl()
+        assertNoTemplateControls()
 
         render(
             sourceId = "camera",
             loadState = loaded(source("audio", ReasonCode.PERMISSION_REVOKED)),
         )
-        assertOnlyHomeTileControl()
+        assertNoTemplateControls()
     }
 
     @Test
@@ -276,15 +275,6 @@ class PhoneSourceDetailTest {
     }
 
     @Test
-    fun homeTileControlReflectsStoredValueOnFirstComposition() {
-        homeTileStore.setHasTile("audio", true)
-
-        render(loadState = loaded(source("audio", ReasonCode.NONE)))
-
-        composeRule.onNodeWithTag(HOME_TILE_CONTROL_TEST_TAG).assertIsDisplayed().assertIsOn()
-    }
-
-    @Test
     fun settingUpSubLineReadsUnpairedWhenAHigherPriorityReasonMasksUnpaired() {
         // The unpaired sub-line was selected as `observer.reason != UNPAIRED`, so any
         // higher-priority reason — here a stale heartbeat — made an unpaired device claim it was
@@ -339,7 +329,6 @@ class PhoneSourceDetailTest {
                     PhoneSourceDetail(
                         loadState = detailInput.loadState,
                         sourceId = detailInput.sourceId,
-                        homeTileStore = homeTileStore,
                         onStartObserving = detailInput.onStartObserving,
                         onGrantPermissions = detailInput.onGrantPermissions,
                         onConnectJournal = detailInput.onConnectJournal,
@@ -353,8 +342,8 @@ class PhoneSourceDetailTest {
         composeRule.waitForIdle()
     }
 
-    private fun assertOnlyHomeTileControl() {
-        composeRule.onNodeWithText("give this a tile on home").assertIsDisplayed()
+    private fun assertNoTemplateControls() {
+        composeRule.onNodeWithTag("sourceDetailHomeTile").assertDoesNotExist()
         composeRule.onNodeWithTag(VERDICT_TEST_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(REASON_TEST_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(ACTION_TEST_TAG).assertDoesNotExist()
@@ -371,16 +360,6 @@ private data class DetailInput(
     val onManageLocalStorage: () -> Unit = {},
     val onToggle: (SourceWish) -> Unit = {},
 )
-
-private class TestPhoneHomeTileStore : PhoneHomeTileStore {
-    private val tiles = mutableMapOf<String, Boolean>()
-
-    override fun hasTile(sourceId: String): Boolean = tiles[sourceId] ?: false
-
-    override fun setHasTile(sourceId: String, hasTile: Boolean) {
-        tiles[sourceId] = hasTile
-    }
-}
 
 private fun source(sourceId: String, reason: ReasonCode) = SourceStatus(
     sourceId = sourceId,

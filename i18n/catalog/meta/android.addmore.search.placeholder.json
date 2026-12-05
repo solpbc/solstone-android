@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "placeholder text in the unified search field at the top of add more.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "29f9cd5942ec6c9a45b7d3d52874c93f1beb4445c0a20b4151dc86a178994dc8",
+  "risk": "routine",
+  "auto_merge": true
+}

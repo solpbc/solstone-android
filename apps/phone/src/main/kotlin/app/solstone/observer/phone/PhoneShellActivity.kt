@@ -45,7 +45,16 @@ import app.solstone.observer.formfactor.phone.measurementSystemNameBeforeApi28
 
 import androidx.compose.runtime.collectAsState
 import app.solstone.observer.formfactor.phone.LocalPhoneSharedSources
+import app.solstone.observer.formfactor.phone.LocalPhoneSourcesCatalog
+import app.solstone.observer.formfactor.phone.PhoneCatalogStatus
+import app.solstone.observer.formfactor.phone.PhoneCatalogUiState
+import app.solstone.observer.formfactor.phone.PhoneDefaultDetailStatus
 import app.solstone.observer.formfactor.phone.PhoneSharedSourceInfo
+import app.solstone.observer.formfactor.phone.PhoneSourcesCatalogBinding
+import app.solstone.observer.formfactor.phone.PhoneStatusModel
+import app.solstone.observer.formfactor.phone.mergedStagedReviews
+import app.solstone.core.pl.validInAppJournalOpenPath
+import app.solstone.core.pl.visitedInAppJournalPathFromUrl
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -361,7 +370,7 @@ class PhoneShellActivity : ComponentActivity() {
     )
     /** Open the journal at [path]; refuses unpaired, mark-unconfirmed, or refused pairings without sticking [journalOpen]. */
     internal fun openJournalAt(path: String): Boolean {
-        val validated = app.solstone.core.push.validJournalOpenPath(path) ?: return false
+        val validated = validInAppJournalOpenPath(path) ?: return false
         val committed = (PhoneJournalTestHooks.pairingSnapshotOverride ?: stores.publisher.currentSnapshot())
             as? PairingGraphSnapshot.Committed ?: return false
         val confirmed = confirmedFor(
@@ -1545,6 +1554,37 @@ class PhoneShellActivity : ComponentActivity() {
             val known by shared.known.collectAsState()
             val visibleSources = known?.takeIf { journalConfirmed && snapshot?.status?.refused != true &&
                 it.first == currentPairing?.clientCertFingerprint }?.second
+            val catalogClient = (application as PhoneApplication).sourcesCatalog
+            val catalogEntry by catalogClient.state.collectAsState()
+            val journalOpenableNow = pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused
+            val visibleCatalogState = catalogEntry
+                .takeIf { journalOpenableNow && it.first == currentPairing?.clientCertFingerprint }
+                ?.second
+                ?: PhoneCatalogUiState(status = PhoneCatalogStatus.UNPAIRED)
+            LaunchedEffect(snapshot?.status?.online, journalOpenableNow, currentPairing) {
+                if (journalOpenableNow) {
+                    catalogClient.onConnectivityChanged(snapshot?.status?.online == true)
+                }
+            }
+            val selfClientIds = buildSet {
+                currentPairing?.clientCertFingerprint?.takeIf { it.isNotBlank() }?.let(::add)
+                visibleSources?.selfCid?.takeIf { it.isNotBlank() }?.let(::add)
+            }
+            val mergedReviewCount = mergedStagedReviews(importBinding.state, visibleCatalogState.stagedReviews).size
+            fun PhoneStatusModel.withMergedCatalogReviews(): PhoneStatusModel =
+                if (paired && !refused && !awaitingMarkConfirmation && mergedReviewCount > importReviewCount) {
+                    copy(importReviewCount = mergedReviewCount)
+                } else {
+                    this
+                }
+            val mergedStatus = snapshot?.status?.withMergedCatalogReviews()
+            val mergedPaneStatus = paneSnapshot?.status?.withMergedCatalogReviews()
+            val mergedDefaultDetailStatus = when (val raw = phoneDefaultDetailStatusOf(paneState)) {
+                is PhoneDefaultDetailStatus.Paired -> raw.copy(
+                    snapshot = raw.snapshot.copy(status = raw.snapshot.status.withMergedCatalogReviews()),
+                )
+                else -> raw
+            }
             val calendarBinding = PhoneCalendarBinding(
                 state = calendarPaneState,
                 heldForJournal = snapshot?.status?.calendarHeldForJournal == true,
@@ -1563,6 +1603,13 @@ class PhoneShellActivity : ComponentActivity() {
                 LocalPhoneImport provides importBinding,
                 LocalPhoneCalendar provides calendarBinding,
                 LocalPhoneSharedSources provides PhoneSharedSourceInfo(visibleSources) { shared.refresh(detail = true) },
+                LocalPhoneSourcesCatalog provides PhoneSourcesCatalogBinding(
+                    state = visibleCatalogState,
+                    selfClientIds = selfClientIds,
+                    journalOpenable = journalOpenableNow,
+                    onRefresh = { catalogClient.refresh(force = true) },
+                    onOpenJournalPath = { path -> openJournalAt(path) },
+                ),
                 LocalPhoneWatchSource provides watchPage?.let { page ->
                     when {
                         snapshot?.status?.refused == true -> page.copy(notice = phoneText("android.shellactivity.journalnolongeraccepts"), actionLabel = phoneText("android.shellactivity.connectagain"), onAction = null)
@@ -1620,13 +1667,13 @@ class PhoneShellActivity : ComponentActivity() {
             PhoneObserverScreen(
                 loadState = sourcesViewModel.sourcesState,
                 extraSourceIds = if (watchPage != null) listOf(WatchCourierStrings.WATCH) else emptyList(),
-                status = heldWhileCovered(snapshot?.status, covered = pairingOpen),
-                paneStatus = paneSnapshot?.status,
+                status = heldWhileCovered(mergedStatus, covered = pairingOpen),
+                paneStatus = mergedPaneStatus,
                 onStatusContentVisible = statusViewModel::onStatusForeground,
                 aboutBlock = aboutBlock,
                 onAboutOpened = { aboutSnapshotEpoch++ },
                 waiting = snapshot?.waiting.orEmpty(),
-                defaultDetailStatus = phoneDefaultDetailStatusOf(paneState),
+                defaultDetailStatus = mergedDefaultDetailStatus,
                 onRefreshStatus = statusViewModel::refresh,
                 onToggle = { id, wish ->
                     when (screenToggleRoute(id, wish, fromDetail = true)) {
@@ -1885,6 +1932,7 @@ class PhoneShellActivity : ComponentActivity() {
                             onClose = {
                                 journalOpen = false
                                 triggerImportReconciliation()
+                                (application as PhoneApplication).sourcesCatalog.refresh(force = true)
                             },
                             onPairingRepair = {
                                 journalOpen = false
@@ -1893,7 +1941,7 @@ class PhoneShellActivity : ComponentActivity() {
                             target = journalTarget,
                             navigationSequence = journalOpenSequence,
                             onVisitedUrl = { url ->
-                                journalVisitedPath = validJournalOpenPath(android.net.Uri.parse(url).encodedPath)
+                                journalVisitedPath = visitedInAppJournalPathFromUrl(url)
                             },
                             openAuthBrowser = ::launchAuthBrowser,
                             probeSocialStatus = {
@@ -1911,6 +1959,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 heldSocialJoinStore.clearIfMatches(spaceRef)
                                 journalOpen = false
                                 triggerImportReconciliation()
+                                (application as PhoneApplication).sourcesCatalog.refresh(force = true)
                             },
                         )
                     }
@@ -2276,6 +2325,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (::dashboardLock.isInitialized) dashboardLock.onResume()
         if (ageHeld) return
         (application as PhoneApplication).sharedSources.refresh(detail = false)
+        (application as PhoneApplication).sourcesCatalog.refresh(force = false)
         hasCameraPermission = hasCamera()
         migrationRefreshEpoch += 1
         // ⚠ A capture permission the owner allowed in system Settings is an affirmative grant, and

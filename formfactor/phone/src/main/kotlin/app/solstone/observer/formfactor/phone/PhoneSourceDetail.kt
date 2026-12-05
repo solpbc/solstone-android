@@ -186,7 +186,6 @@ fun resolveSourceDetailReason(
 internal fun PhoneSourceDetail(
     loadState: LoadState<SourcesReadModel>,
     sourceId: String,
-    homeTileStore: PhoneHomeTileStore,
     onStartObserving: () -> Unit,
     onGrantPermissions: (String) -> Unit,
     onConnectJournal: () -> Unit,
@@ -221,13 +220,6 @@ internal fun PhoneSourceDetail(
                 }
             }
         }
-        PaneSectionTitle(phoneText("android.source.home"))
-        PaneCard {
-            HomeTileControl(sourceId = sourceId, homeTileStore = homeTileStore)
-        }
-        PaneNote(
-            phoneText("android.source.taking.tile.off.home.does"),
-        )
     }
 }
 
@@ -489,47 +481,10 @@ private fun SourceDetailActionControl(
     }
 }
 
-@Composable
-private fun HomeTileControl(sourceId: String, homeTileStore: PhoneHomeTileStore) {
-    var hasTile by remember(sourceId, homeTileStore) {
-        mutableStateOf(homeTileStore.hasTile(sourceId))
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = ShellMetrics.rowMinHeight)
-            .padding(horizontal = ShellMetrics.surfacePadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = phoneText("android.source.give.tile.home"),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Box(
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Switch(
-                checked = hasTile,
-                onCheckedChange = { checked ->
-                    hasTile = checked
-                    homeTileStore.setHasTile(sourceId, checked)
-                },
-                modifier = Modifier.testTag(HOME_TILE_CONTROL_TEST_TAG),
-                colors = solstoneSwitchColors(),
-            )
-        }
-    }
-}
-
 internal const val VERDICT_TEST_TAG = "sourceDetailVerdict"
 internal const val REASON_TEST_TAG = "sourceDetailReason"
 internal const val ACTION_TEST_TAG = "sourceDetailAction"
 internal const val FACTS_TEST_TAG = "sourceDetailFacts"
-internal const val HOME_TILE_CONTROL_TEST_TAG = "sourceDetailHomeTile"
 internal const val SOURCE_SWITCH_TEST_TAG = "sourceDetailSwitch"
 internal const val ACTIVE_LINE_TEST_TAG = "sourceDetailActiveLine"
 

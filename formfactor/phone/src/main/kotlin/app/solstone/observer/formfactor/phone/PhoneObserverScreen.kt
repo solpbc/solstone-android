@@ -293,12 +293,11 @@ internal fun PhoneObserverScreen(
     val scope = rememberCoroutineScope()
     val applicationContext = LocalContext.current.applicationContext
     val view = LocalView.current
+    val importState = LocalPhoneImport.current.state
+    val catalogBinding = LocalPhoneSourcesCatalog.current
     fun withHaptic(action: () -> Unit): () -> Unit = {
         if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         action()
-    }
-    val homeTileStore = remember(applicationContext) {
-        SharedPreferencesPhoneHomeTileStore(applicationContext)
     }
     val openerFocusRequester = remember { FocusRequester() }
     val journalFocusRequester = remember { FocusRequester() }
@@ -567,7 +566,10 @@ internal fun PhoneObserverScreen(
                         }
                     },
                     onOpenImport = withHaptic {
-                        detailStack = detailStack.showInDetail(PhoneRoute.Import)
+                        when (val action = importTileTapAction(importState, catalogBinding.state.stagedReviews)) {
+                            is ImportTileTapAction.OpenStagedReview -> catalogBinding.onOpenJournalPath(action.path)
+                            ImportTileTapAction.OpenImportPane -> detailStack = detailStack.showInDetail(PhoneRoute.Import)
+                        }
                     },
                     onOpenAddMore = withHaptic {
                         detailStack = detailStack.showInDetail(PhoneRoute.AddMore)
@@ -578,7 +580,6 @@ internal fun PhoneObserverScreen(
                     onSendLink = withHaptic(onSendLink),
                     onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
                     hour = hour,
-                    isOnHome = homeTileStore::hasTile,
                     extraSourceIds = extraSourceIds,
                     modifier = deckModifier,
                 )
@@ -606,7 +607,6 @@ internal fun PhoneObserverScreen(
                             PhoneDetailPane(
                                 top = top,
                                 loadState = loadState,
-                                homeTileStore = homeTileStore,
                                 extraSourceIds = extraSourceIds,
                                 onStartObserving = onStartObserving,
                                 onGrantPermissions = onGrantPermissions,
@@ -661,12 +661,17 @@ internal fun PhoneObserverScreen(
                                 },
                                 onPopDetail = popDetail,
                                 onConfirmMark = onConfirmMark,
-                                onOpenImport = { detailStack = detailStack.showInDetail(PhoneRoute.Import) },
+                                onOpenImport = {
+                                    detailStack = if (top == PhoneRoute.AddMore) {
+                                        detailStack.pushInDetail(PhoneRoute.Import)
+                                    } else {
+                                        detailStack.showInDetail(PhoneRoute.Import)
+                                    }
+                                },
                                 defaultDetailStatus = defaultDetailStatus,
                                 onRefreshStatus = onRefreshStatus,
                                 version = version,
                                 journalVersion = status?.journalVersion,
-                                isOnHome = homeTileStore::hasTile,
                                 onToggle = onToggle,
                                 onSetOneUp = withHaptic(onSetOneUp),
                                 onSendLink = withHaptic(onSendLink),
@@ -699,7 +704,6 @@ internal fun PhoneObserverScreen(
                 PhoneDetailPane(
                     top = top,
                     loadState = loadState,
-                    homeTileStore = homeTileStore,
                     extraSourceIds = extraSourceIds,
                     onStartObserving = onStartObserving,
                     onGrantPermissions = onGrantPermissions,
@@ -755,11 +759,16 @@ internal fun PhoneObserverScreen(
                     onPopDetail = popDetail,
                     onConfirmMark = onConfirmMark,
                     defaultDetailStatus = defaultDetailStatus,
-                    onOpenImport = { detailStack = detailStack.showInDetail(PhoneRoute.Import) },
+                    onOpenImport = {
+                        detailStack = if (top == PhoneRoute.AddMore) {
+                            detailStack.pushInDetail(PhoneRoute.Import)
+                        } else {
+                            detailStack.showInDetail(PhoneRoute.Import)
+                        }
+                    },
                     onRefreshStatus = onRefreshStatus,
                     version = version,
                     journalVersion = status?.journalVersion,
-                    isOnHome = homeTileStore::hasTile,
                     onToggle = onToggle,
                     onSetOneUp = withHaptic(onSetOneUp),
                     onSendLink = withHaptic(onSendLink),

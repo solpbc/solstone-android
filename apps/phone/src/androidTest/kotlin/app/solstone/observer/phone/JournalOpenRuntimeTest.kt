@@ -684,6 +684,41 @@ class JournalOpenRuntimeTest {
         }
     }
 
+    @Test
+    fun openJournalAtPreservesHashFragmentsAcrossColdWarmAndNonEnglishLocale() {
+        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        val originalLocale = app.solstone.core.i18n.PhoneText.locale
+        try {
+            ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertTrue(activity.openJournalAt("/app/sources/#add"))
+                }
+                composeRule.waitUntil(10_000) {
+                    loadedUrls.contains("http://127.0.0.1:8080/app/sources/#add")
+                }
+
+                scenario.onActivity { activity ->
+                    assertTrue(activity.openJournalAt("/app/import/#guide/day_one"))
+                }
+                composeRule.waitUntil(10_000) {
+                    loadedUrls.contains("http://127.0.0.1:8080/app/import/#guide/day_one")
+                }
+
+                // Non-English locale adds X-Solstone-Locale header on loadUrl(url, headers).
+                app.solstone.core.i18n.PhoneText.locale = { java.util.Locale.GERMAN }
+                scenario.onActivity { activity ->
+                    assertTrue(activity.openJournalAt("/app/import/#guide/old_blogs"))
+                }
+                composeRule.waitUntil(10_000) {
+                    loadedUrls.contains("http://127.0.0.1:8080/app/import/#guide/old_blogs")
+                }
+            }
+        } finally {
+            app.solstone.core.i18n.PhoneText.locale = originalLocale
+        }
+    }
+
     private fun journalLinkIntent(token: String): Intent = Intent.parseUri(
         "intent://go.solstone.app/j#$token#Intent;scheme=https;package=app.solstone.observer.phone;end",
         Intent.URI_INTENT_SCHEME,

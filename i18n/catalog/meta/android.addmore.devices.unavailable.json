@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "calm note above the other-devices section when the journal could not read its device list.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "29e177e942df901545f23b6a14b48eaf3e5ca2dbb4580c04d5a775818799b2bd",
+  "risk": "routine",
+  "auto_merge": true
+}

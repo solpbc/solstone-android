@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, TalkBack state on home",
+  "context": "accessible state when the running quietly fold on home is expanded.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "33f0bddf1d493a72c727a6768d486ea5646f983cc039fb3f31e9fb124adbf20e",
+  "risk": "routine",
+  "auto_merge": true
+}

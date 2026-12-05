@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "fallback navigation row opening /app/sources/ in the journal when catalog is offline or unsupported.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "dd41bf9dca0edf441db08622dba75233c8399286160e3f17ed7ab983e3a46b2d",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, section heading in add more",
+  "context": "first section heading in add more listing local Android sources on this phone.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "6c878090c3a4c8b7ac17c8b02c6bd820d2c90cfa3f4a60c91348033c4e3487e1",
+  "risk": "routine",
+  "auto_merge": true
+}

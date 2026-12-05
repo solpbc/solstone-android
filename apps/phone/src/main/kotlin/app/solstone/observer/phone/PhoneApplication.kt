@@ -87,6 +87,7 @@ class PhoneApplication : ObserverApplication(
     },
 ), app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
     internal val sharedSources by lazy { phoneSharedSources(this) }
+    internal val sourcesCatalog by lazy { phoneSourcesCatalog(this) }
 
     // ⚠ A source check the system starts in a fresh process brings the whole runtime up, so a closed
     // age gate refuses it here, before anything is created.
@@ -148,6 +149,7 @@ class PhoneApplication : ObserverApplication(
         // The widget fits its lines to the text scale and bold-text setting, so a change to either
         // re-fits it; the host would otherwise redraw the old line set at the new size.
         if (::widgetCoordinator.isInitialized) refreshWidgetAndUpdate()
+        if (runtime.containerIfInitialized != null) sourcesCatalog.refresh(force = false)
     }
 
     override fun attachBaseContext(base: Context) {
@@ -703,6 +705,7 @@ class PhoneApplication : ObserverApplication(
     private fun onContainerInitialized(container: ObserverRuntimeContainer) {
         inactiveNotificationRequested = false
         sharedSources // Restore or retire the pairing-bound view before showing the shell.
+        sourcesCatalog // Subscribe to pairing/confirmation changes before showing the shell.
         followPairing()
         // ⚠ Installed here rather than passed in, because the container is shared with surfaces that
         // have no stop control. Without it a stopped source reads `setting up / getting ready…`

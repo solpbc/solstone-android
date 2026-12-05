@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, section heading in add more",
+  "context": "second section heading in add more listing live sync connections managed in the journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "b8f17d93f9adfe05f28601304eb836590125cb95d4942b0d289e90b39b4c06a2",
+  "risk": "routine",
+  "auto_merge": true
+}

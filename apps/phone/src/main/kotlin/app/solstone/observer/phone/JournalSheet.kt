@@ -111,7 +111,7 @@ import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-import app.solstone.core.push.validJournalOpenPath
+import app.solstone.core.pl.validInAppJournalOpenPath
 
 private val INITIAL_FAILURE get() = phoneText("android.journal.couldn.t.reach.journal.keep")
 private val LOST_CONNECTION get() = phoneText("android.journal.lost.connection.journal.keep.solstone")
@@ -506,8 +506,8 @@ private fun JournalBrowserPane(
         when (val currentTarget = target) {
             is JournalSheetTarget.Path -> {
                 probeGeneration += 1
-                val validated = validJournalOpenPath(currentTarget.path) ?: validSocialJoinPath(currentTarget.path)
-                if (!openSessionAndShow(validated)) {
+                val validated = validInAppJournalOpenPath(currentTarget.path) ?: validSocialJoinPath(currentTarget.path)
+                if (validated == null || !openSessionAndShow(validated)) {
                     state = BrowserPaneState.Failed(INITIAL_FAILURE)
                 }
             }

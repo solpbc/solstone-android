@@ -58,7 +58,7 @@ class PhoneShellActivityRuntimeTest {
     }
 
     @Test
-    fun launchesResumedAndRendersLiveSourceTiles() {
+    fun launchesResumedAndRendersActiveHomeSourceTiles() {
         val container = obtainObserverContainer()
         assertTrue(waitForRecovery(container))
         ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
@@ -66,14 +66,16 @@ class PhoneShellActivityRuntimeTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodes(sourceTileMatcher()).fetchSemanticsNodes().isNotEmpty()
             }
+            // Interactive audio and permission-backfilled active location appear on Home;
+            // unconfigured steady background feeders stay tucked inside add more until enabled.
             composeRule.onNodeWithTag("sourceTile-audio").assertIsDisplayed()
             composeRule.onNodeWithTag("sourceTile-location").assertIsDisplayed()
-            composeRule.onNodeWithTag("sourceTile-calendar").assertIsDisplayed()
-            composeRule.onNodeWithTag("sourceTile-obsidian").assertIsDisplayed()
-            composeRule.onNodeWithTag("sourceTile-screenshots").assertExists()
-            composeRule.onNodeWithTag("sourceTile-folders").assertExists()
+            composeRule.onNodeWithTag("sourceTile-calendar").assertDoesNotExist()
+            composeRule.onNodeWithTag("sourceTile-obsidian").assertDoesNotExist()
+            composeRule.onNodeWithTag("sourceTile-screenshots").assertDoesNotExist()
+            composeRule.onNodeWithTag("sourceTile-folders").assertDoesNotExist()
             composeRule.onNodeWithTag("sourceTile-watch").assertDoesNotExist()
-            assertEquals(6, composeRule.onAllNodes(sourceTileMatcher()).fetchSemanticsNodes().size)
+            assertEquals(2, composeRule.onAllNodes(sourceTileMatcher()).fetchSemanticsNodes().size)
         }
     }
 

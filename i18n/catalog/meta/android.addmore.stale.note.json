@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "quiet banner when displaying the cached catalog while a refresh failed offline.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "79060401a483d8b80590e953b6942df4bb68e413e3970e4722aaf9f52af66fdd",
+  "risk": "routine",
+  "auto_merge": true
+}

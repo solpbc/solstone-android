@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "top row in the import section of add more that opens the phone import pane.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "b8c7fea33514f9e5682328316e96f1acb2d9cca1b171f7b6b49f95048daf88fa",
+  "risk": "routine",
+  "auto_merge": true
+}

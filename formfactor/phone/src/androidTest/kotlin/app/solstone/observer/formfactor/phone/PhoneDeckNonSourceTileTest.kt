@@ -147,7 +147,7 @@ class PhoneDeckNonSourceTileTest {
 
         composeRule.onNode(paneTitleMatcher(spokenPaneTitle(PhoneRoute.SourceDetail("camera"))))
             .assertIsDisplayed()
-        composeRule.onNodeWithText("give this a tile on home").assertIsDisplayed()
+        composeRule.onNodeWithTag("sourceDetailHomeTile").assertDoesNotExist()
         composeRule.onNodeWithTag(VERDICT_TEST_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(REASON_TEST_TAG).assertDoesNotExist()
         composeRule.onNodeWithTag(ACTION_TEST_TAG).assertDoesNotExist()

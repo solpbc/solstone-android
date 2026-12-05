@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "fallback message in add more when paired with an older journal without the discovery catalog API.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "7dd4bd11f883c45575826f7bfeeac8dc6b030094fa389b6bdcfbdf9971d26fee",
+  "risk": "routine",
+  "auto_merge": true
+}

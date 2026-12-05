@@ -44,7 +44,6 @@ internal fun shouldRenderSplit(
 internal fun PhoneDetailPane(
     top: PhoneRoute?,
     loadState: LoadState<SourcesReadModel>,
-    homeTileStore: PhoneHomeTileStore,
     onStartObserving: () -> Unit,
     onGrantPermissions: (String) -> Unit,
     onConnectJournal: () -> Unit,
@@ -93,7 +92,6 @@ internal fun PhoneDetailPane(
     leadingSlot: (@Composable () -> Unit)? = null,
     version: String = "",
     journalVersion: JournalVersionReading? = null,
-    isOnHome: (String) -> Boolean = { true },
     onToggle: (String, app.solstone.observer.harness.SourceWish) -> Unit = { _, _ -> },
     onSetOneUp: () -> Unit = {},
     onSendLink: () -> Unit = {},
@@ -110,7 +108,6 @@ internal fun PhoneDetailPane(
         PhoneDetailContent(
             top = top,
             loadState = loadState,
-            homeTileStore = homeTileStore,
             onStartObserving = onStartObserving,
             onGrantPermissions = onGrantPermissions,
             onConnectJournal = onConnectJournal,
@@ -158,7 +155,6 @@ internal fun PhoneDetailPane(
             onRefreshStatus = onRefreshStatus,
             version = version,
             journalVersion = journalVersion,
-            isOnHome = isOnHome,
             onToggle = onToggle,
             onSetOneUp = onSetOneUp,
             onSendLink = onSendLink,
@@ -176,7 +172,6 @@ internal fun PhoneDetailPane(
 private fun PhoneDetailContent(
     top: PhoneRoute?,
     loadState: LoadState<SourcesReadModel>,
-    homeTileStore: PhoneHomeTileStore,
     onStartObserving: () -> Unit,
     onGrantPermissions: (String) -> Unit,
     onConnectJournal: () -> Unit,
@@ -224,7 +219,6 @@ private fun PhoneDetailContent(
     modifier: Modifier,
     version: String = "",
     journalVersion: JournalVersionReading? = null,
-    isOnHome: (String) -> Boolean = { true },
     onToggle: (String, app.solstone.observer.harness.SourceWish) -> Unit = { _, _ -> },
     onSetOneUp: () -> Unit = {},
     onSendLink: () -> Unit = {},
@@ -267,9 +261,10 @@ private fun PhoneDetailContent(
         PhoneRoute.Import -> LocalPhoneImport.current.let { PhoneImportPane(modifier = modifier, state = it.state, actions = it.actions) }
         PhoneRoute.AddMore -> PhoneAddMorePane(
             onOpenSource = onOpenSource,
-            isOnHome = isOnHome,
             extraSourceIds = extraSourceIds,
             sources = (loadState as? LoadState.Loaded)?.value?.sources.orEmpty(),
+            onOpenImport = onOpenImport,
+            onConnectJournal = onConnectJournal,
             modifier = modifier,
         )
         PhoneRoute.YourJournal -> PhoneYourJournalPane(
@@ -375,7 +370,6 @@ private fun PhoneDetailContent(
             PhoneSourceDetail(
                 loadState = loadState,
                 sourceId = top.sourceId,
-                homeTileStore = homeTileStore,
                 onStartObserving = onStartObserving,
                 onGrantPermissions = onGrantPermissions,
                 onConnectJournal = onConnectJournal,

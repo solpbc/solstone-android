@@ -1949,3 +1949,42 @@ android.dashboard.turnoff = turn off dashboard lock
 android.dashboard.settings = open device settings
 android.dashboard.cancelled = unlock didn't finish. try again.
 android.dashboard.credential = use screen lock
+android.deck.running.quietly =
+    { $count ->
+        [one] running quietly (1)
+       *[other] running quietly ({ $count })
+    }
+android.deck.running.quietly.expanded = expanded
+android.deck.running.quietly.collapsed = collapsed
+android.addmore.search.placeholder = search sources, apps, or formats
+android.addmore.search.clear = clear search
+android.addmore.search.empty = nothing matched "{ $query }".
+android.addmore.section.this.phone = on this phone
+android.addmore.section.journal.syncs = connect to your journal
+android.addmore.section.import = import from another app
+android.addmore.section.other.devices = available on your other devices
+android.addmore.import.from.phone = files, photos, or an export folder
+android.addmore.import.from.phone.sub = pick from this phone
+android.addmore.best.on.computer = best on a computer
+android.addmore.browse.all.importers = browse all importers in your journal
+android.addmore.used.on = used on { $devices }
+android.addmore.devices.unavailable = couldn't read your other paired devices right now.
+android.addmore.loading = checking your journal…
+android.addmore.stale.note = showing your last saved list while your journal is offline.
+android.addmore.offline.note = your journal isn't reachable right now. sources on this phone still work, and you can open your journal when it's back.
+android.addmore.unsupported.note = update your journal to browse syncs and importers here. you can still open them in your journal.
+android.addmore.unpaired.note = connect a journal to browse email, app syncs, and imports from other apps.
+android.addmore.fallback.sources = sources in your journal
+android.addmore.fallback.import = import in your journal
+android.import.review.days =
+    { $count ->
+        [one] 1 day
+       *[other] { $count } days
+    }
+android.import.review.thoughts =
+    { $count ->
+        [one] ~1 thought
+       *[other] ~{ $count } thoughts
+    }
+android.import.review.scope.pair = { $days } · { $thoughts }
+android.import.review.detail.journal = waiting in your journal. preview and confirm to start.

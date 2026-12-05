@@ -1,0 +1,25 @@
+{
+  "description": "the solstone app to the owner, on the import review card",
+  "context": "combines preview day count and estimated thought count on a staged import waiting for review.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "days",
+      "type": "string"
+    },
+    {
+      "name": "thoughts",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 100,
+  "source_revision": "639ef54653125a922dfd166f8e24144d6e2249476329d32b0a61847da08f1e1f",
+  "risk": "routine",
+  "auto_merge": true
+}

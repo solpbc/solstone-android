@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "non-blocking status row while fetching the journal discovery catalog.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "f8c86582baa90596195050412343e8f601363bcb62294e6cb03e3fa96d8274b3",
+  "risk": "routine",
+  "auto_merge": true
+}

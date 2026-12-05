@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, section heading in add more",
+  "context": "third section heading in add more for phone file import and journal importer guides.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "9343a7df648919697c17bbefad38c6c0c6434c1be576896be7043c88a5c737c6",
+  "risk": "routine",
+  "auto_merge": true
+}

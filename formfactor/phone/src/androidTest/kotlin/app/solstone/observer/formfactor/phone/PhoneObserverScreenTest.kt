@@ -128,7 +128,7 @@ class PhoneObserverScreenTest {
     fun syntheticWatchIdHasNoSwitch() {
         composeRule.setContent {
             PhoneObserverScreen(
-                loadState = loaded(status("watch", SourceState.OFF, SourceWish.Off)),
+                loadState = loaded(status("watch", SourceState.ON, SourceWish.On)),
                 status = connected(),
                 onToggle = { _, _ -> },
                 onStartObserving = {},

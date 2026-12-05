@@ -104,7 +104,7 @@ class PhoneShellDetailRuntimeTest {
 
     private fun assertDeckWithoutSourceDetail() {
         composeRule.onNodeWithTag("deck").assertIsDisplayed()
-        composeRule.onNodeWithTag("sourceDetailHomeTile", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("sourceDetailVerdict", useUnmergedTree = true).assertDoesNotExist()
     }
 
     private fun openAudioDetail() {
@@ -125,7 +125,7 @@ class PhoneShellDetailRuntimeTest {
 
     private fun sourceDetailPaneMatcher() = SemanticsMatcher("audio source detail pane") { node ->
         node.config.getOrNull(SemanticsProperties.PaneTitle) == "audio" &&
-            node.hasDescendantWithTag("sourceDetailHomeTile")
+            node.hasDescendantWithTag("sourceDetailVerdict")
     }
 
     private fun audioHeadingMatcher() = SemanticsMatcher("audio heading") { node ->

@@ -9,7 +9,11 @@ import java.util.concurrent.FutureTask
 
 data class SharedSourceRow(val detail: String?, val state: String?, val at: Instant?)
 data class SharedSourceDevice(val cid: String, val label: String, val type: String?, val rows: List<SharedSourceRow>)
-data class KnownSources(val revision: String, val sources: Map<String, List<SharedSourceDevice>>) {
+data class KnownSources(
+    val revision: String,
+    val sources: Map<String, List<SharedSourceDevice>>,
+    val selfCid: String = "",
+) {
     companion object {
         fun parse(body: String): KnownSources {
             val root = parseJson(body) as Map<*, *>
@@ -37,7 +41,11 @@ data class KnownSources(val revision: String, val sources: Map<String, List<Shar
             }
             val order = compareByDescending<SharedSourceDevice> { it.rows.first().at }
                 .thenBy { it.label }.thenBy { it.cid }
-            return KnownSources(root["sources_rev"] as String, sources.mapValues { (_, devices) -> devices.sortedWith(order).distinctBy { it.cid } })
+            return KnownSources(
+                revision = root["sources_rev"] as String,
+                sources = sources.mapValues { (_, devices) -> devices.sortedWith(order).distinctBy { it.cid } },
+                selfCid = self,
+            )
         }
 
         private fun timestamp(raw: Any?): Instant? = (raw as? String)?.let(Instant::parse)

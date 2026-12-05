@@ -453,9 +453,9 @@ fun PhoneImportPane(
         previousSheetOpen = journalSheetOpen
     }
 
-    val reviewRows = state.rows.filter {
-        it.kind == ImportRowKind.READY_TO_REVIEW || it.kind == ImportRowKind.REVIEW_EXPIRED
-    }
+    val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
+    val stagedReviews = mergedStagedReviews(state, catalogReviews)
+    val expiredRows = state.rows.filter { it.kind == ImportRowKind.REVIEW_EXPIRED }
     val deviceRows = state.rows
         .filter { it.kind != ImportRowKind.READY_TO_REVIEW && it.kind != ImportRowKind.REVIEW_EXPIRED }
         .sortedBy { deviceRowSortRank(it.kind) }
@@ -468,6 +468,48 @@ fun PhoneImportPane(
         Spacer(Modifier.height(ShellMetrics.sectionGap))
         PaneNote(phoneText("android.import.adds.pdfs.audio.images.text"))
         PhoneIntakeFactRows("import")
+        if (stagedReviews.isNotEmpty() || expiredRows.isNotEmpty()) {
+            PaneSectionTitle(phoneText("android.import.waiting.for.review"))
+            ImportReviewCard(Modifier.testTag("importReviewCard")) {
+                var printed = 0
+                stagedReviews.forEach { review ->
+                    if (printed > 0) PaneRowDivider()
+                    printed++
+                    val rowKey = review.localRow?.id ?: review.importId
+                    val triggerKey = "review:$rowKey"
+                    val requester = triggerFocusRequesters.getOrPut(triggerKey) { FocusRequester() }
+                    ImportStagedReviewRow(
+                        review = review,
+                        rowTagId = rowKey,
+                        journalOpenable = state.journalOpenable,
+                        focusRequester = requester,
+                        onReview = { importId ->
+                            lastJournalTrigger = triggerKey
+                            actions.onReviewInJournal(importId)
+                        },
+                        onAskRemove = review.localRow?.let { local -> { confirmingRemove = local } },
+                    )
+                }
+                expiredRows.forEach { row ->
+                    if (printed > 0) PaneRowDivider()
+                    printed++
+                    val triggerKey = "review:${row.id}"
+                    val requester = triggerFocusRequesters.getOrPut(triggerKey) { FocusRequester() }
+                    ImportReviewRow(
+                        row = row,
+                        journalOpenable = state.journalOpenable,
+                        focusRequester = requester,
+                        onReview = { importId ->
+                            lastJournalTrigger = triggerKey
+                            actions.onReviewInJournal(importId)
+                        },
+                        onSendAgain = { actions.onSendAgain(row.id) },
+                        onAskRemove = { confirmingRemove = row },
+                    )
+                }
+            }
+            Spacer(Modifier.height(ShellMetrics.sectionGap))
+        }
         PaneCard {
             PaneNavRow(
                 label = phoneText("android.import.files"),
@@ -524,27 +566,6 @@ fun PhoneImportPane(
                         onClick = actions.onDismissInterrupted,
                         modifier = Modifier.testTag("importInterrupted-dismiss"),
                     ) { Text(phoneText("android.import.ok")) }
-                }
-            }
-        }
-        if (reviewRows.isNotEmpty()) {
-            PaneSectionTitle(phoneText("android.import.waiting.for.review"))
-            ImportReviewCard(Modifier.testTag("importReviewCard")) {
-                reviewRows.forEachIndexed { index, row ->
-                    if (index > 0) PaneRowDivider()
-                    val triggerKey = "review:${row.id}"
-                    val requester = triggerFocusRequesters.getOrPut(triggerKey) { FocusRequester() }
-                    ImportReviewRow(
-                        row = row,
-                        journalOpenable = state.journalOpenable,
-                        focusRequester = requester,
-                        onReview = { importId ->
-                            lastJournalTrigger = triggerKey
-                            actions.onReviewInJournal(importId)
-                        },
-                        onSendAgain = { actions.onSendAgain(row.id) },
-                        onAskRemove = { confirmingRemove = row },
-                    )
                 }
             }
         }
@@ -673,6 +694,120 @@ private fun ImportReviewCard(
             .padding(vertical = 4.dp),
         content = content,
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ImportStagedReviewRow(
+    review: MergedStagedReview,
+    rowTagId: String,
+    journalOpenable: Boolean,
+    focusRequester: FocusRequester,
+    onReview: (String) -> Unit,
+    onAskRemove: (() -> Unit)?,
+) {
+    val daysText = review.days?.let { count ->
+        phoneText("android.import.review.days", "count" to count)
+    }
+    val thoughtsText = review.thoughts?.let { count ->
+        phoneText("android.import.review.thoughts", "count" to count)
+    }
+    val scopeLine = when {
+        daysText != null && thoughtsText != null -> phoneText(
+            "android.import.review.scope.pair",
+            "days" to daysText,
+            "thoughts" to thoughtsText,
+        )
+        daysText != null -> daysText
+        thoughtsText != null -> thoughtsText
+        else -> null
+    }
+    val detailText = when {
+        review.localRow?.reviewKind == "body_confirmation_required" -> phoneText("android.import.review.detail.hour")
+        review.localRow != null -> phoneText("android.import.review.detail.general")
+        else -> phoneText("android.import.review.detail.journal")
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = ShellMetrics.rowMinHeight)
+            .padding(horizontal = ShellMetrics.surfacePadding, vertical = 12.dp)
+            .testTag("importItem-$rowTagId"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = review.displayName,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (review.fileName.isNotEmpty() && review.fileName != review.displayName) {
+            Text(
+                text = review.fileName,
+                style = MaterialTheme.typography.bodySmall,
+                color = shellSecondaryInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ImportStateMarker(kind = ImportMarkerKind.READY_TO_REVIEW)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = phoneText("android.import.tile.ready.to.review"),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.outline,
+            )
+        }
+        if (scopeLine != null) {
+            Text(
+                text = scopeLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Text(
+            text = detailText,
+            style = MaterialTheme.typography.bodySmall,
+            color = shellSecondaryInk,
+        )
+        Spacer(Modifier.height(4.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Button(
+                onClick = { onReview(review.importId) },
+                enabled = journalOpenable,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier
+                    .focusRequester(focusRequester)
+                    .testTag("importItem-$rowTagId-review")
+                    .semantics {
+                        contentDescription = phoneText("android.import.review.in.journal.a11y", "name" to review.displayName)
+                    },
+            ) {
+                Text(phoneText("android.import.review.in.journal"))
+            }
+            if (onAskRemove != null) {
+                TextButton(
+                    onClick = onAskRemove,
+                    modifier = Modifier
+                        .testTag("importItem-$rowTagId-remove")
+                        .semantics {
+                            contentDescription = phoneText("android.import.remove.row.name.n2", "name" to review.displayName)
+                        },
+                ) {
+                    Text(phoneText("android.import.remove"))
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

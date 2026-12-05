@@ -200,12 +200,14 @@ private fun PhonePairedStatusSummary(
     onPairAgain: () -> Unit,
 ) {
     val imports = LocalPhoneImport.current.state
+    val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
+    val mergedReviewCount = mergedStagedReviews(imports, catalogReviews).size
     val copy = statusPaneCopy(
         model = model,
         nowEpochMs = LocalPhoneStatusNow.current.nowEpochMs(),
         zone = java.time.ZoneId.systemDefault(),
         importsNeedYou = imports.hasNeedsAttention || imports.recent.needsOwner,
-        importsReadyToReview = imports.readyToReviewCount,
+        importsReadyToReview = mergedReviewCount,
     ) ?: return
     if (copy.count) PaneCount(model.pendingCount)
     copy.lead?.let { PaneLead(it) }
@@ -235,11 +237,13 @@ private fun PhoneStatusWaitingRows(
     onOpenImport: (() -> Unit)? = null,
 ) {
     val imports = LocalPhoneImport.current.state
-    if (waiting.isEmpty() && imports.rows.isEmpty()) return
+    val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
+    val mergedReviewCount = mergedStagedReviews(imports, catalogReviews).size
+    val hasImportWaiting = imports.rows.isNotEmpty() || mergedReviewCount > 0
+    if (waiting.isEmpty() && !hasImportWaiting) return
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-    // Imports still on this device get one row of their own, saying why they wait, and it opens
-    // the import pane: the count includes them, so a row has to account for them.
-    if (imports.rows.isNotEmpty()) {
+    // Imports waiting on this device or staged in the journal get one row opening the import pane.
+    if (hasImportWaiting) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -253,9 +257,9 @@ private fun PhoneStatusWaitingRows(
                 Text(text = phoneText("android.setup.import"), style = MaterialTheme.typography.bodyLarge)
                 val importSubLine = when {
                     imports.hasNeedsAttention -> phoneText("android.status.imports.need")
-                    imports.readyToReviewCount > 0 -> phoneText(
+                    mergedReviewCount > 0 -> phoneText(
                         "android.status.ready.to.review.pill",
-                        "count" to imports.readyToReviewCount,
+                        "count" to mergedReviewCount,
                     )
                     else -> recentText(imports.recent)
                 }

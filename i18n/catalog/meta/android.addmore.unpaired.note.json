@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "note shown in add more when no journal is paired yet.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 160,
+  "source_revision": "95f72afccf19227e15713100c16f4689ddd0117a44f7787bd4752566e7bc545e",
+  "risk": "routine",
+  "auto_merge": true
+}

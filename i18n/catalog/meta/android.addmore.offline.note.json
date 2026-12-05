@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more",
+  "context": "fallback message in add more when the paired journal cannot be reached.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "a79f65deca3af79554f442d861af529548318b56502e431082fdc57fbd978ce3",
+  "risk": "routine",
+  "auto_merge": true
+}

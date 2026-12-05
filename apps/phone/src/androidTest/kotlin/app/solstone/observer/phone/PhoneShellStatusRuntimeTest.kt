@@ -260,7 +260,7 @@ class PhoneShellStatusRuntimeTest {
 
     private fun sourceDetailPaneMatcher() = SemanticsMatcher("audio source detail pane") { node ->
         node.config.getOrNull(SemanticsProperties.PaneTitle) == "audio" &&
-            node.hasDescendantWithTag("sourceDetailHomeTile")
+            node.hasDescendantWithTag("sourceDetailVerdict")
     }
 
     private fun audioHeadingMatcher() = SemanticsMatcher("audio heading") { node ->
