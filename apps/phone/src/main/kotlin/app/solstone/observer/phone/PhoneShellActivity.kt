@@ -822,9 +822,11 @@ class PhoneShellActivity : ComponentActivity() {
             return
         }
         outState.putBoolean(STATE_INITIAL_PAIRING_TASK, initialPairingTask)
-        // A rotation or an appearance change rebuilds this activity, and the journal stays open on
-        // the page it was showing. Only then: a journal reopening by itself after the process was
-        // gone is not something the owner asked for.
+        // Turning, unfolding or resizing the screen keeps this activity (the manifest's
+        // configChanges), so an open journal and its dashboard-lock unlock stay as they were. An
+        // appearance or language change still rebuilds it, and the journal stays open on the page
+        // it was showing. Only then: a journal reopening by itself after the process was gone is
+        // not something the owner asked for.
         if (isChangingConfigurations) {
             outState.putString(STATE_PENDING_JOURNAL_LINK, pendingJournalLinkPath)
             outState.putBoolean(STATE_PENDING_SOCIAL_JOIN, pendingSocialJoinOpen)
