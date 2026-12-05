@@ -248,6 +248,109 @@ class JournalOpenRuntimeTest {
         }
     }
 
+    /**
+     * Turning the phone, unfolding it or resizing its window keeps the screen that holds the
+     * journal. Rebuilding it would reload the page and, with dashboard lock on, ask for device
+     * unlock again. The twin above shows what a real rebuild does: a second load.
+     */
+    @Test
+    fun turningOrResizingTheScreen_keepsTheSameJournalOpen() {
+        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+
+        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
+            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val application = context.applicationContext as Application
+        val created = CopyOnWriteArrayList<PhoneShellActivity>()
+        val callbacks = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, state: Bundle?) {
+                if (activity is PhoneShellActivity) created.add(activity)
+            }
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        }
+        // Read from whichever screen exists now, so a rebuild fails on the count, not a timeout.
+        fun configuration(): android.content.res.Configuration {
+            lateinit var current: android.content.res.Configuration
+            instrumentation.runOnMainSync {
+                current = android.content.res.Configuration(created.last().resources.configuration)
+            }
+            return current
+        }
+        fun rotation(): Int = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+            .getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation
+        fun orient(requested: Int) {
+            instrumentation.runOnMainSync { created.last().requestedOrientation = requested }
+        }
+        fun assertKept(shell: PhoneShellActivity, after: String) {
+            instrumentation.waitForIdleSync()
+            composeRule.waitForIdle()
+            assertEquals("the screen was rebuilt after $after", listOf(shell), created.toList())
+            assertFalse("the screen was destroyed after $after", shell.isDestroyed)
+            assertEquals("the journal reloaded after $after", 1, loadedUrls.size)
+            assertEquals(1, composeRule.onAllNodesWithTag("journalSheetClose").fetchSemanticsNodes().size)
+        }
+
+        application.registerActivityLifecycleCallbacks(callbacks)
+        var failure: Throwable? = null
+        try {
+            ActivityScenario.launch<PhoneShellActivity>(launchIntent).use {
+                composeRule.waitUntil(10_000) { loadedUrls.size == 1 }
+                val shell = created.single()
+                val portraitRotation = rotation()
+                val portraitWidth = configuration().screenWidthDp
+                try {
+                    orient(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+                    waitUntil("landscape", 15_000) {
+                        configuration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    }
+                    assertNotEquals("the display did not turn", portraitRotation, rotation())
+                    assertKept(shell, "turning to landscape")
+
+                    orient(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+                    waitUntil("portrait", 15_000) {
+                        configuration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+                    }
+                    assertKept(shell, "turning back")
+
+                    // An unfold: a wider, squarer screen at the same density.
+                    shellCommand("wm size 1600x1800")
+                    waitUntil("the unfolded size", 15_000) { configuration().screenWidthDp > portraitWidth }
+                    assertKept(shell, "unfolding")
+                } catch (thrown: Throwable) {
+                    failure = thrown
+                    throw thrown
+                } finally {
+                    try {
+                        shellCommand("wm size reset")
+                        orient(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+                        waitUntil("the screen restored", 15_000) {
+                            configuration().screenWidthDp == portraitWidth &&
+                                configuration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+                        }
+                        orient(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+                    } catch (cleanup: Throwable) {
+                        failure?.addSuppressed(cleanup) ?: throw cleanup
+                    }
+                }
+            }
+        } finally {
+            application.unregisterActivityLifecycleCallbacks(callbacks)
+        }
+    }
+
+    private fun shellCommand(command: String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
+        ).use { it.readBytes() }
+    }
+
     @Test
     fun journalWebViewContext_followsTheSystemAppearance() {
         fun isLight(nightMode: Int): Boolean {
