@@ -12,6 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - "add more" now includes search across sources on this phone. once your journal is updated, it also searches journal syncs (like email, Granola, and Plaud), imports from other apps, and sources on your other paired devices, opening journal syncs and import guides in one tap.
 - tapping "import" on home opens a waiting journal review in one tap when one review is ready and nothing else is waiting on your phone; otherwise import shows waiting reviews at the top above your file pickers and what's waiting on this device.
 
+### Fixed
+
+- with dashboard lock on, turning your phone no longer asks you to unlock the dashboard again.
+
 ## [2.1.63] - 2026-12-04
 
 ### Changed
