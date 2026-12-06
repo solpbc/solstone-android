@@ -128,6 +128,32 @@ class JournalBrowserAdmissionHostTest {
         assertTrue(resUpstream403.contains("UPSTREAM_FORBIDDEN"))
         assertNoMarker(resUpstream403)
 
+        // 21. Single-character token mismatches (first and last char) and prefix/suffix tokens
+        val token = validHost.removeSuffix(".localhost")
+        val flipFirst = (if (token.first() == 'a') 'b' else 'a') + token.drop(1)
+        val flipLast = token.dropLast(1) + (if (token.last() == 'a') 'b' else 'a')
+        val shorterToken = token.dropLast(1)
+        val longerToken = token + "0"
+        for (badToken in listOf(flipFirst, flipLast, shorterToken, longerToken)) {
+            val badHost = "$badToken.localhost"
+            assertRefused(
+                sendRawHttpRequest(port, "GET / HTTP/1.1\r\nHost: $badHost:$port\r\n\r\n"),
+                "mismatch",
+            )
+            assertRefused(
+                sendRawHttpRequest(port, "GET / HTTP/1.1\r\nHost: $badHost\r\n\r\n"),
+                "mismatch",
+            )
+            assertRefused(
+                sendRawHttpRequest(port, "GET http://$badHost:$port/abs HTTP/1.1\r\nHost: $validHost:$port\r\n\r\n"),
+                "mismatch",
+            )
+        }
+
+        // 22. Whitespace-only Host header is refused as missing
+        val resBlankHost = sendRawHttpRequest(port, "GET / HTTP/1.1\r\nHost:    \r\n\r\n")
+        assertRefused(resBlankHost, "missing")
+
         session.stop()
     }
 

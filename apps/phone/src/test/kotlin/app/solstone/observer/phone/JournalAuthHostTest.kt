@@ -128,6 +128,8 @@ class JournalAuthHostTest {
 
         // Stray/malicious callbacks MUST be refused WITHOUT consuming the session.
         assertFalse(auth.onCallbackUrl("solstone://oauth/callback?code=c&state=wrong"))
+        assertFalse(auth.onCallbackUrl("solstone://oauth/callback?code=c&state=state_one_124"))
+        assertFalse(auth.onCallbackUrl("solstone://oauth/callback?code=c&state=state_one_12"))
         assertFalse(auth.onCallbackUrl("solstone://oauth/callback?code=c&state=state_one_123&state=state_one_123"))
         assertFalse(auth.onCallbackUrl("solstone://oauth/callback?code=c1&code=c2&state=state_one_123"))
         assertFalse(auth.onCallbackUrl("solstone://oauth/other?code=c&state=state_one_123"))

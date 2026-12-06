@@ -3,6 +3,7 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.pl.constantTimeEquals
 import app.solstone.core.pl.parseJson
 import java.math.BigDecimal
 import java.net.URI
@@ -201,17 +202,6 @@ internal object JournalAuthValidation {
             }
         }
         else -> AuthParseResult.Err("invalid_timeout")
-    }
-
-    fun constantTimeEquals(a: String, b: String): Boolean {
-        val ab = a.toByteArray(Charsets.UTF_8)
-        val bb = b.toByteArray(Charsets.UTF_8)
-        if (ab.size != bb.size) return false
-        var diff = 0
-        for (i in ab.indices) {
-            diff = diff or ((ab[i].toInt() and 0xFF) xor (bb[i].toInt() and 0xFF))
-        }
-        return diff == 0
     }
 
     fun percentDecode(input: String): String? {

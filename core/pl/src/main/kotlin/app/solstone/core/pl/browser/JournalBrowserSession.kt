@@ -5,6 +5,7 @@ package app.solstone.core.pl.browser
 
 import app.solstone.core.diagnostics.DiagEvent
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.pl.constantTimeEquals
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -838,7 +839,9 @@ class JournalBrowserSession(
         if (trimmed.contains("@")) return false // reject userinfo
         val expectedWithPort = "$expectedToken.localhost:$boundPort"
         val expectedNoPort = "$expectedToken.localhost"
-        return trimmed == expectedWithPort || trimmed == expectedNoPort
+        val matchesWithPort = constantTimeEquals(trimmed, expectedWithPort)
+        val matchesNoPort = constantTimeEquals(trimmed, expectedNoPort)
+        return matchesWithPort or matchesNoPort
     }
 
     private fun findHeaderEnd(bytes: ByteArray): Int {
