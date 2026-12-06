@@ -615,8 +615,7 @@ class SolstoneTileHost private constructor(
             )
         }
 
-        @SuppressLint("SetJavaScriptEnabled")
-        @OptIn(WebSettingsCompat.ExperimentalSpeculativeLoading::class)
+        @SuppressLint("SetJavaScriptEnabled", "UnsafeOptInUsageError")
         fun open(
             context: Context,
             pkg: TilePackage,
