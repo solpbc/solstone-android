@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.platform.tilehost
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
+
+class TileHostFoundationTest {
+    @Test
+    fun webViewMajorParsesQualifiedVersionsAndRefusesMalformed() {
+        assertEquals(152, SolstoneTileHost.parseWebViewMajorVersion("152.0.0.0"))
+        assertEquals(157, SolstoneTileHost.parseWebViewMajorVersion("157.0.8103.50"))
+        assertEquals(151, SolstoneTileHost.parseWebViewMajorVersion("151.0.0.0"))
+        assertNull(SolstoneTileHost.parseWebViewMajorVersion(null))
+        assertNull(SolstoneTileHost.parseWebViewMajorVersion(""))
+        assertNull(SolstoneTileHost.parseWebViewMajorVersion("malformed"))
+        assertNull(SolstoneTileHost.parseWebViewMajorVersion("nope.1"))
+    }
+
+    @Test
+    fun processGateRefusesOldSdkAndOldWebView() {
+        assertFalse(SolstoneTileHost.isProcessGateSatisfied(26, "157.0.8103.50"))
+        assertFalse(SolstoneTileHost.isProcessGateSatisfied(29, "152.0.0.0"))
+        assertFalse(SolstoneTileHost.isProcessGateSatisfied(30, "151.0.0.0"))
+        assertFalse(SolstoneTileHost.isProcessGateSatisfied(36, null))
+        assertFalse(SolstoneTileHost.isProcessGateSatisfied(36, "malformed"))
+        assertTrue(SolstoneTileHost.isProcessGateSatisfied(30, "152.0.0.0"))
+        assertTrue(SolstoneTileHost.isProcessGateSatisfied(36, "157.0.8103.50"))
+        assertTrue(SolstoneTileHost.isProcessGateSatisfied(37, "157.0.8103.50"))
+    }
+
+    @Test
+    fun cidV1AcceptsRawAndDrislAndRejectsTamperOrMismatch() {
+        val bytes = "tile-bytes".toByteArray()
+        val raw = TilePackage.computeCidV1(0x55, bytes)
+        val drisl = TilePackage.computeCidV1(0x71, bytes)
+        assertTrue(TilePackage.verifyCidV1(raw, bytes, allowDrisl = false))
+        assertTrue(TilePackage.verifyCidV1(drisl, bytes, allowDrisl = true))
+        assertFalse(TilePackage.verifyCidV1(drisl, bytes, allowDrisl = false))
+        assertFalse(TilePackage.verifyCidV1(raw, bytes + byteArrayOf(1), allowDrisl = false))
+
+        val manifest = "manifest".toByteArray()
+        val manifestCid = TilePackage.computeCidV1(0x71, manifest)
+        val body = "<p>ok</p>".toByteArray()
+        val bodyCid = TilePackage.computeCidV1(0x55, body)
+        val loaded = TilePackage.fromVerifiedInputs(
+            manifest,
+            manifestCid,
+            listOf(TilePackageInput("/", "text/html; charset=utf-8", body, bodyCid)),
+        )
+        assertEquals(manifestCid, loaded.manifestCid)
+        assertEquals(bodyCid, loaded.get("/")?.cid)
+
+        val mismatch = assertFailsWith<TileHostException> {
+            TilePackage.fromVerifiedInputs(
+                manifest,
+                TilePackage.computeCidV1(0x71, "other".toByteArray()),
+                listOf(TilePackageInput("/", "text/html", body, bodyCid)),
+            )
+        }
+        assertEquals("bad_manifest_cid", mismatch.code)
+
+        val tamperedBlob = assertFailsWith<TileHostException> {
+            TilePackage.fromVerifiedInputs(
+                manifest,
+                manifestCid,
+                listOf(TilePackageInput("/", "text/html", body + byteArrayOf(9), bodyCid)),
+            )
+        }
+        assertEquals("bad_blob_cid", tamperedBlob.code)
+    }
+
+    @Test
+    fun pathsRejectTraversalReservedAndInvalidForms() {
+        val rejected = listOf(
+            "/../secret",
+            "/foo/../bar",
+            "/./here",
+            "/a/../../b",
+            "relative",
+            "/has?query",
+            "/has#fragment",
+            "/has\\backslash",
+            "/has\u0000null",
+            "/double//slash",
+            "/.well-known/web-tiles/data.js",
+            "/.WELL-KNOWN/web-tiles/pin-store.js",
+        )
+        for (path in rejected) {
+            val error = assertFailsWith<TileHostException>("path $path") {
+                TilePackage.validatePath(path)
+            }
+            assertTrue(
+                error.code == "invalid_path" || error.code == "reserved_well_known",
+                "path $path code ${error.code}",
+            )
+        }
+        TilePackage.validatePath("/")
+        TilePackage.validatePath("/index.html")
+    }
+
+    @Test
+    fun extraCspRejectsControlsAndReportingAndKeepsAValidPolicy() {
+        for (bad in listOf("script-src 'self'\r", "script-src 'self'\n", "script-src 'self'\u0000")) {
+            val error = assertFailsWith<TileHostException> { TilePackage.validateExtraCsp(bad) }
+            assertEquals("bad_csp", error.code)
+        }
+        for (bad in listOf(
+            "report-uri https://example.invalid",
+            "default-src 'none'; report-to csp-group",
+            "script-src 'self'; Report-URI https://example.invalid",
+        )) {
+            val error = assertFailsWith<TileHostException> { TilePackage.validateExtraCsp(bad) }
+            assertEquals("forbidden_csp_reporting", error.code)
+        }
+        assertNull(TilePackage.validateExtraCsp(null))
+        assertNull(TilePackage.validateExtraCsp("   "))
+        assertEquals("script-src 'self'", TilePackage.validateExtraCsp("  script-src 'self'  "))
+    }
+
+    @Test
+    fun hostCspAndResponseHeadersStayClosed() {
+        assertTrue(SolstoneTileHost.HOST_CSP.contains("script-src 'self' 'unsafe-inline'"))
+        assertTrue(SolstoneTileHost.HOST_CSP.contains("worker-src 'none'"))
+        val headers = SolstoneTileHost.synthesizedHeaders("text/html; charset=utf-8", null)
+        assertEquals("(response-origin)", headers["Connection-Allowlist"])
+        assertEquals("no-referrer", headers["Referrer-Policy"])
+        assertEquals("off", headers["X-DNS-Prefetch-Control"])
+        assertEquals("no-store", headers["Cache-Control"])
+        assertFalse(headers.keys.any { it.equals("Report-To", ignoreCase = true) })
+        assertFalse(headers.keys.any { it.equals("Reporting-Endpoints", ignoreCase = true) })
+        assertFalse(headers.keys.any { it.equals("NEL", ignoreCase = true) })
+        val csp = headers["Content-Security-Policy"] ?: error("missing CSP")
+        assertTrue(csp.contains("script-src 'self' 'unsafe-inline'"))
+        assertTrue(csp.contains("worker-src 'none'"))
+    }
+
+    @Test
+    fun payloadAndPreferenceLimitsUseTheExistingConstants() {
+        val messageLimit = SolstoneTileHost.MAX_MESSAGE_BYTES
+        val exact = "a".repeat(messageLimit)
+        assertTrue(SolstoneTileHost.fitsMessagePayload(exact))
+        assertFalse(SolstoneTileHost.fitsMessagePayload(exact + "a"))
+        val under = "a".repeat(messageLimit - 2)
+        assertTrue(SolstoneTileHost.fitsMessagePayload(under + "é"))
+        assertFalse(SolstoneTileHost.fitsMessagePayload(under + "éé"))
+
+        val keyLimit = SolstoneTileHost.MAX_PREF_KEY_BYTES
+        val valueLimit = SolstoneTileHost.MAX_PREF_VALUE_BYTES
+        assertTrue(SolstoneTileHost.fitsPreference("k", "v"))
+        assertFalse(SolstoneTileHost.fitsPreference("", "v"))
+        assertTrue(SolstoneTileHost.fitsPreference("k".repeat(keyLimit), "v".repeat(valueLimit)))
+        assertFalse(SolstoneTileHost.fitsPreference("k".repeat(keyLimit + 1), "v"))
+        assertFalse(SolstoneTileHost.fitsPreference("k", "v".repeat(valueLimit + 1)))
+    }
+
+    @Test
+    fun tileProcessNameMatchesTheExactSuffix() {
+        assertTrue(TileProcessSupport.isTileProcessName("app.solstone.observer.phone:tile"))
+        assertFalse(TileProcessSupport.isTileProcessName("app.solstone.observer.phone"))
+        assertFalse(TileProcessSupport.isTileProcessName("app.solstone.observer.phone:tile2"))
+        assertFalse(TileProcessSupport.isTileProcessName(null))
+        assertTrue(TileProcessSupport.isTileProcessName(":tile"))
+    }
+}

@@ -40,6 +40,28 @@
         android:localeConfig="@xml/phone_locales_config"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/PhoneShellTheme">
+        <!-- API 30+ per-process permission strip. The tile process cannot open
+             network sockets. Fine location is not declared by this app. -->
+        <processes tools:targetApi="30">
+            <process android:process="${applicationId}" />
+            <process android:process=":tile">
+                <deny-permission android:name="android.permission.INTERNET" />
+                <deny-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+                <deny-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+                <deny-permission android:name="android.permission.CAMERA" />
+                <deny-permission android:name="android.permission.RECORD_AUDIO" />
+            </process>
+        </processes>
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
+        <activity
+            android:name="app.solstone.platform.tilehost.SolstoneTileActivity"
+            android:exported="false"
+            android:process=":tile" />
         <activity
             android:name="app.solstone.observer.scaffold.ObserverActivity"
             android:exported="false" />

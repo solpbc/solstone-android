@@ -21,8 +21,12 @@ open class ObserverApplication(
     lateinit var runtime: ObserverRuntime
         private set
 
+    /** Phone overrides this for the networkless `:tile` process. Watch stays on the default. */
+    protected open fun isIsolatedSecondaryProcess(): Boolean = false
+
     override fun onCreate() {
         super.onCreate()
+        if (isIsolatedSecondaryProcess()) return
         ObserverForegroundService.declaredCaptureForegroundTypes =
             captureForegroundTypesFromTokens(spec.declaredCaptureForegroundTypes)
         val stores = syncStores(applicationContext)

@@ -62,6 +62,8 @@ import app.solstone.observer.formfactor.phone.encodePhoneRoute
 
 import app.solstone.platform.calendar.CalendarRuntimes
 import app.solstone.platform.calendar.CalendarSession
+import app.solstone.platform.tilehost.SolstoneTileHost
+import app.solstone.platform.tilehost.TileProcessSupport
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.installPushRegistration
 import app.solstone.platform.work.syncStores
@@ -137,7 +139,13 @@ class PhoneApplication : ObserverApplication(
         statusListeners -= listener
     }
 
+    override fun isIsolatedSecondaryProcess(): Boolean = TileProcessSupport.isTileProcess(this)
+
     override fun onConfigurationChanged(newConfig: Configuration) {
+        if (isIsolatedSecondaryProcess()) {
+            super.onConfigurationChanged(newConfig)
+            return
+        }
         super.onConfigurationChanged(newConfig)
         ObserverNotification.ensureChannel(this)
         JournalPushPoster(this).renameChannelIfPresent()
@@ -154,8 +162,13 @@ class PhoneApplication : ObserverApplication(
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
-        // Before any content provider or component of this process can run.
-        AgeSignalGate.install(this)
+        // Application.getProcessName() is filled in at process start on API 28+,
+        // so this read is valid here, after super.attachBaseContext. The tile
+        // process does not install the age gate. Below API 28 the helper returns
+        // false and the gate still installs; tiles are not admitted that low.
+        if (!TileProcessSupport.isTileProcess(this)) {
+            AgeSignalGate.install(this)
+        }
         app.solstone.observer.formfactor.shared.AndroidPhoneText(this).install()
         // Field initializers run before attachment; resolve their display placeholders again.
         cachedWidgetModel = emptyWidgetModel()
@@ -163,6 +176,11 @@ class PhoneApplication : ObserverApplication(
     }
 
     override fun onCreate() {
+        if (isIsolatedSecondaryProcess()) {
+            super.onCreate()
+            SolstoneTileHost.initTileProcess(this)
+            return
+        }
         PhoneDiagLog.install(applicationContext.filesDir)
         ObserverForegroundService.lifecycleDiag = { PhoneDiagLog.appendRaw(it) }
         SyncWorker.syncDiag = { PhoneDiagLog.appendRaw(it) }

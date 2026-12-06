@@ -65,5 +65,6 @@ include(":formfactor:glasses")
 include(":formfactor:phone")
 include(":platform:wearable")
 include(":platform:garmin")
+include(":platform:tile-host")
 
 include(":core:i18n")

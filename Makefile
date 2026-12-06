@@ -52,6 +52,7 @@ ci: test-release check-i18n
 	  :platform:power:assembleDebug :platform:power:testDebugUnitTest \
 	  :platform:wearable:testDebugUnitTest \
 	  :platform:garmin:assembleDebug :platform:garmin:testDebugUnitTest \
+	  :platform:tile-host:assembleDebug :platform:tile-host:testDebugUnitTest \
 	  :apps:observer-scaffold:testMockDebugUnitTest :apps:observer-scaffold:testRealDebugUnitTest \
 	  :apps:phone:checkRealDebugMicrophoneManifest :apps:phone:checkRealDebugLauncherManifest :apps:phone:checkPhoneLauncherCountManifest :apps:phone:checkRealDebugAppLinksManifest :apps:phone:checkRealReleaseAppLinksManifest :apps:phone:checkPhoneShellExportManifest :apps:phone:checkRealDebugOnBackInvokedCallbackManifest :apps:phone:checkRealReleasePushManifest :apps:phone:checkRealReleasePushDex :apps:phone:checkNoPushGateway :apps:phone:checkAndroidApiSurface :apps:phone:testMockDebugUnitTest :apps:phone:assembleMockDebug :apps:phone:assembleMockDebugAndroidTest :apps:phone:assembleRealDebug :apps:phone:assembleRealDebugAndroidTest :apps:phone:verifyJournalWebHostContractAsset :apps:phone:checkPushPresentationPackaging :apps:phone:verifySolstoneGateBuildReceipts :apps:phone:lintRealDebug \
 	  :apps:wear:testDebugUnitTest :apps:wear:assembleDebug :apps:wear:assembleDebugAndroidTest :apps:wear:lintDebug
