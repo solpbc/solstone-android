@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.65] - 2026-12-05
+
+### Changed
+
+- as a precaution, your journal in the app now checks the random address it uses on your phone in a way that takes the same time however close a wrong guess is.
+
 ## [2.1.64] - 2026-12-05
 
 ### Changed
