@@ -920,6 +920,6 @@
   "i18n/previews/res/drawable-en-rUS-nodpi/wear_tile_preview.png": "0ca088d74d0270846e42d7d6bf30c8ebfef92f10d4c9969ba30b943ee5e3157a",
   "i18n/previews/res/drawable-nodpi/wear_tile_preview.png": "0ca088d74d0270846e42d7d6bf30c8ebfef92f10d4c9969ba30b943ee5e3157a",
   "scripts/i18n.py": "59f9a5a4d7eaa89909ab5df483510f06e466f4ece02f67d550cd939b2e560657",
-  "scripts/i18n_phone.py": "d3190d5624595b1981948ceaff4c50707fcd3ba27e4451e7bc1bea0d25a9feb8",
+  "scripts/i18n_phone.py": "dad7c42b68d8e45c894d7984b703b184912d02664ad41aa4c88a28a18c9a207e",
   "scripts/i18n_preview.py": "e800368bc0584152d4b480145829289625f6cc6299de4757ed4cd0695a6a4efd"
 }

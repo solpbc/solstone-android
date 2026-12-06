@@ -30,7 +30,7 @@ def generate(root, native_text, quote):
     push=generated/'push-locales/res'
     source=json.loads((root/'contracts/push-i18n/production/ir.json').read_text())
     for tag in source['locales']:
-        parts=tag.split('-');q='b+'+'+'.join(parts) if len(parts)>2 or (len(parts)>1 and parts[1].isdigit()) else parts[0]+('-r'+parts[1] if len(parts)>1 else '')
+        parts=tag.split('-');q='b+'+'+'.join(parts) if len(parts)>2 or (len(parts)>1 and (parts[1].isdigit() or len(parts[1])==4)) else parts[0]+('-r'+parts[1] if len(parts)>1 else '')
         for folder in (['values'] if tag==source['source_locale'] else [])+['values-'+q]:
             d=push/folder;d.mkdir(parents=True,exist_ok=True)
             (d/'push_catalog_locale.xml').write_text('<resources><string name="push_catalog_locale" translatable="false">'+tag+'</string></resources>\n')
