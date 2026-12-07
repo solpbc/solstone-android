@@ -616,13 +616,13 @@ android.journal.that.link.isn.t.available = ဤလင့်ခ်ကို အ�
 
 android.journal.join.held.checking = စစ်ဆေးနေသည်…
 
-android.journal.join.held.discard = ဖိတ်ကြားချက် ဖယ်ရှား
+android.journal.join.held.discard = ဖိတ်ကြားချက် ဖယ်ပစ်
 
 android.journal.join.held.needs.update.body = ဤဖိတ်ကြားချက်အတွက် မျှဝေမှု ပံ့ပိုးပေးသည့် ဂျာနယ် ဗားရှင်းအသစ် လိုအပ်သည်။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားသဖြင့် ပြန်ပို့ခိုင်းရန် မလိုပါ။ ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပြီးသည်နှင့် ထပ်စမ်းပါ။
 
 android.journal.join.held.needs.update.title = ဂျာနယ်က ဤဖိတ်ကြားချက်ကို ဖွင့်၍မရသေးပါ
 
-android.journal.join.held.not.ready.body = ဂျာနယ်ကို ကနဦး စီစဉ်သတ်မှတ်နေဆဲ သို့မဟုတ် ပြန်လည်ရယူနေဆဲ ဖြစ်သည်။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားသဖြင့် ပြန်ပို့ခိုင်းရန် မလိုပါ။ ဂျာနယ်ထဲတွင် အပြီးသတ်ပြီးနောက် ထပ်စမ်းပါ။
+android.journal.join.held.not.ready.body = ဂျာနယ်ကို ကနဦး စီစဉ်သတ်မှတ်နေဆဲ သို့မဟုတ် ပြန်ယူနေဆဲ ဖြစ်သည်။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားသဖြင့် ပြန်ပို့ခိုင်းရန် မလိုပါ။ ဂျာနယ်ထဲတွင် အပြီးသတ်ပြီးနောက် ထပ်စမ်းပါ။
 
 android.journal.join.held.not.ready.title = ဂျာနယ် အဆင်သင့် မဖြစ်သေးပါ
 
@@ -630,9 +630,9 @@ android.journal.join.held.open.journal = ဂျာနယ် ဖွင့်
 
 android.journal.join.held.still.needs.update = ယခုလေးတင် စစ်ဆေးပြီး။ ဂျာနယ်က ဤဖိတ်ကြားချက်ကို ဖွင့်၍မရသေးပါ။
 
-android.journal.join.held.still.not.ready = ယခုလေးတင် စစ်ဆေးပြီး။ ဂျာနယ်ကို ကနဦး စီစဉ်သတ်မှတ်နေဆဲ သို့မဟုတ် ပြန်လည်ရယူနေဆဲ ဖြစ်သည်။
+android.journal.join.held.still.not.ready = ယခုလေးတင် စစ်ဆေးပြီး။ ဂျာနယ်ကို ကနဦး စီစဉ်သတ်မှတ်နေဆဲ သို့မဟုတ် ပြန်ယူနေဆဲ ဖြစ်သည်။
 
-android.journal.join.held.try.again = ထပ်စမ်း
+android.journal.join.held.try.again = ထပ်စမ်းပါ
 
 android.journal.join.held.unreachable = ဂျာနယ်ကို ယခု စစ်ဆေးမရခဲ့ပါ။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားဆဲ ဖြစ်သည်။ ခဏကြာလျှင် ထပ်စမ်းပါ။
 
