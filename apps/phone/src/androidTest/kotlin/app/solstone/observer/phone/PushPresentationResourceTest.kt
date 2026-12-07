@@ -43,12 +43,19 @@ class PushPresentationResourceTest {
         val root = parseJson(casesJson) as Map<*, *>
         val cases = root["cases"] as List<*>
 
+        val rendererByLocale = mutableMapOf<String, PushPresentationRenderer>()
         for (c in cases) {
             val caseMap = c as Map<*, *>
+            val localeTag = (caseMap["locale"] as? String) ?: "en-US"
             val messageId = caseMap["message_id"] as String
             val inputs = caseMap["inputs"] as? Map<*, *> ?: emptyMap<String, Any?>()
             val expected = (caseMap["expected"] as? String) ?: (caseMap["logical_expected"] as? String) ?: continue
 
+            val localizedRenderer = rendererByLocale.getOrPut(localeTag) {
+                val config = Configuration(targetContext.resources.configuration)
+                config.setLocale(Locale.forLanguageTag(localeTag))
+                PushPresentationRenderer(targetContext.createConfigurationContext(config), catalog)
+            }
             val presentation = mapOf(
                 "body" to mapOf(
                     "v" to BigDecimal.ONE,
@@ -58,8 +65,8 @@ class PushPresentationResourceTest {
                     "fallback_en" to "SENTINEL_FALLBACK",
                 ),
             )
-            val (_, rendered) = renderer.renderPresentation("LEGACY_T", "LEGACY_B", presentation)
-            assertEquals("Message $messageId mismatch", expected, rendered)
+            val (_, rendered) = localizedRenderer.renderPresentation("LEGACY_T", "LEGACY_B", presentation)
+            assertEquals("Message $localeTag/$messageId mismatch", expected, rendered)
         }
     }
 
@@ -91,7 +98,9 @@ class PushPresentationResourceTest {
         val casesJson = testContext.assets.open("cases.json").bufferedReader().use { it.readText() }
         val root = parseJson(casesJson) as Map<*, *>
         val cases = root["cases"] as List<*>
-        val waitingCase = cases.map { it as Map<*, *> }.first { it["message_id"] == "push.proof.state" }
+        val waitingCase = cases.map { it as Map<*, *> }.first {
+            it["locale"] == "en-US" && it["message_id"] == "push.proof.state"
+        }
         val expectedWaiting = (waitingCase["expected"] as? String) ?: (waitingCase["logical_expected"] as String)
 
         val pres = mapOf(
@@ -147,19 +156,26 @@ class PushPresentationResourceTest {
     }
 
     @Test
-    fun unpackagedFrenchLocaleConfigurationUsesEnglishPlurals() {
+    fun unpackagedPortugueseLocaleConfigurationUsesEnglishPlurals() {
         val casesJson = testContext.assets.open("cases.json").bufferedReader().use { it.readText() }
         val root = parseJson(casesJson) as Map<*, *>
         val cases = root["cases"] as List<*>
-        val titleCase = cases.map { it as Map<*, *> }.first { it["message_id"] == "push.test.title" }
-        val count0Case = cases.map { it as Map<*, *> }.first { it["message_id"] == "push.proof.count" }
+        val caseMaps = cases.map { it as Map<*, *> }
+        val titleCase = caseMaps.first { it["locale"] == "en-US" && it["message_id"] == "push.test.title" }
+        val count0Case = caseMaps.first {
+            val inputs = it["inputs"] as? Map<*, *>
+            it["locale"] == "en-US" &&
+                it["message_id"] == "push.proof.count" &&
+                (inputs?.get("count") as? BigDecimal)?.compareTo(BigDecimal.ZERO) == 0
+        }
         val expectedTitle = (titleCase["expected"] as? String) ?: (titleCase["logical_expected"] as String)
         val expectedCount0 = (count0Case["expected"] as? String) ?: (count0Case["logical_expected"] as String)
 
-        val frConfig = Configuration(targetContext.resources.configuration)
-        frConfig.setLocale(Locale.forLanguageTag("fr-FR"))
-        val frContext = targetContext.createConfigurationContext(frConfig)
-        val frRenderer = PushPresentationRenderer(frContext, catalog)
+        // pt-BR is unpackaged and selects `one` for zero in CLDR; fallback English must still use `other`.
+        val ptConfig = Configuration(targetContext.resources.configuration)
+        ptConfig.setLocale(Locale.forLanguageTag("pt-BR"))
+        val ptContext = targetContext.createConfigurationContext(ptConfig)
+        val ptRenderer = PushPresentationRenderer(ptContext, catalog)
 
         val titlePres = mapOf(
             "title" to mapOf(
@@ -170,7 +186,7 @@ class PushPresentationResourceTest {
                 "fallback_en" to "FALLBACK_SENTINEL",
             ),
         )
-        assertEquals(expectedTitle, frRenderer.renderPresentation("T", "B", titlePres).first)
+        assertEquals(expectedTitle, ptRenderer.renderPresentation("T", "B", titlePres).first)
 
         val count0Pres = mapOf(
             "body" to mapOf(
@@ -181,6 +197,6 @@ class PushPresentationResourceTest {
                 "fallback_en" to "FALLBACK_SENTINEL",
             ),
         )
-        assertEquals(expectedCount0, frRenderer.renderPresentation("T", "B", count0Pres).second)
+        assertEquals(expectedCount0, ptRenderer.renderPresentation("T", "B", count0Pres).second)
     }
 }

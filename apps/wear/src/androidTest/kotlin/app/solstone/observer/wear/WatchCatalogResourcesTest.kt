@@ -11,7 +11,7 @@ import org.junit.Test
 class WatchCatalogResourcesTest {
     @Test fun nativeResourcesMatchTheEnglishReaderAndFallbackOnUnsupportedLanguages() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (locale in listOf("en-US", "en-GB", "es-MX", "ar-EG")) {
+        for (locale in listOf("en-US", "en-GB", "nl-NL", "ar-EG")) {
             val config = Configuration(context.resources.configuration)
             config.setLocales(LocaleList.forLanguageTags(locale))
             val copy = AndroidWatchCopy(context.createConfigurationContext(config).resources)

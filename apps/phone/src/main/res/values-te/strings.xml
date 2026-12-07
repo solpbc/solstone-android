@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ అంశం సిద్ధంగా ఉంది."</item>
+    <item quantity="other">"⁨%1$s⁩ అంశాలు సిద్ధంగా ఉన్నాయి."</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"కొత్త పరీక్ష సందేశం సిద్ధంగా ఉంది."</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"పరీక్షకు సిద్ధంగా ఉంది."</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"పరీక్ష కోసం వేచి ఉంది."</string>
+  <string name="m707573682e746573742e626f6479">"మీ జర్నల్ నుంచి పరీక్ష నోటిఫికేషన్."</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>

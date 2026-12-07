@@ -1,12 +1,30 @@
 {
   "version": 1,
   "inputs": {
-    "en-US": "70852d521f6dc1a348a722d4c9d094e12213d2265406235d870350ea9a3978d9"
+    "es-419": "d9bc7fe2ead8687579ccc3d8515d880ed1b0293046af7673a3e7ebeb19068622",
+    "zh-Hans": "c0a44727dcc7b5f7780751f4a39d045959c5d5ca8b8dbcc4070cf924a91ed93d",
+    "de": "ef4034490ef3f2f87e13385482c0f343b4d0b19ecc8912c2131b6fc46e953008",
+    "en-US": "70852d521f6dc1a348a722d4c9d094e12213d2265406235d870350ea9a3978d9",
+    "fr": "44a61034c623c3a3cfc0dd1cca73d075e2bce16f2d191f9194ed9e1be425e3bf",
+    "hi": "ab097b87dd777745ab62af38687f32d2d9953731e732c8f36b21a434c9a84d26",
+    "it": "22608bd1d8735c7dc9de85439512f6b4f0405b6dbdbbcd80ff8d21315b1777db",
+    "my": "5bbd6adcc23fe204ecf7553ecc747a8efac80a6c33a7117e4f9a632b6d3f6a04",
+    "te": "447b2f6310dbe74c84d7903636adb48dbbd9101140de027989290276d9acb780",
+    "th": "0f386aee8e8b31f71c5ef2f62db1c90fc4a94d5e736288b0083b2cda855e1c20"
   },
   "images": {
-    "res/drawable-en-rUS-nodpi/wear_tile_preview.png": "0ca088d74d0270846e42d7d6bf30c8ebfef92f10d4c9969ba30b943ee5e3157a",
-    "res/drawable-nodpi/wear_tile_preview.png": "0ca088d74d0270846e42d7d6bf30c8ebfef92f10d4c9969ba30b943ee5e3157a"
+    "res/drawable-b+es+419-nodpi/wear_tile_preview.png": "3bdebaff64e04e56359e998669b76c913d706ec5b8b83faa1e592de3c508d310",
+    "res/drawable-b+zh+Hans-nodpi/wear_tile_preview.png": "859b51f35631c09de93646e09c3a7af7cb733c0cbca689e3e6e1923640586ad3",
+    "res/drawable-de-nodpi/wear_tile_preview.png": "b6cbfe92751d4fb1792c5d25d07fda62420daa12b3e4f74ee23df999c89ec6b5",
+    "res/drawable-en-rUS-nodpi/wear_tile_preview.png": "14311c1ef5141fd358abb8c3f6a1698ce777a4b243e0cf9637d3a690db486b68",
+    "res/drawable-nodpi/wear_tile_preview.png": "14311c1ef5141fd358abb8c3f6a1698ce777a4b243e0cf9637d3a690db486b68",
+    "res/drawable-fr-nodpi/wear_tile_preview.png": "d410e05f9b75749e50971ba09a1142fa47e7f2f916956130765143415b967fde",
+    "res/drawable-hi-nodpi/wear_tile_preview.png": "b4f02f62050caadd393727689a3542f90b4beafabd645eb403fb952141c197f7",
+    "res/drawable-it-nodpi/wear_tile_preview.png": "138a8d5266ecf1e2001ff3ba59e374ae49ce5c5337bcbbe8081f9d458a6165b8",
+    "res/drawable-my-nodpi/wear_tile_preview.png": "28df1992e458a4ac1ff96208d15c9d89895ddaed1b00d337a7dcf859a240dae7",
+    "res/drawable-te-nodpi/wear_tile_preview.png": "128a27a1125caf3aba07d0598a76bf60745426199166d5bab22879d0ae66d208",
+    "res/drawable-th-nodpi/wear_tile_preview.png": "8e3b162d0f894ee86b93663d9a51f569bca370b1bcb76241875bfe50ad980b0b"
   },
   "renderer": "native Wear OS tile host; 480px to 400px, Lanczos",
-  "pillow": "10.2.0"
+  "pillow": "12.3.0"
 }

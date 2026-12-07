@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="other">"အရာ ⁨%1$s⁩ ခု အဆင်သင့်ဖြစ်သည်။"</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"စမ်းသပ်စာ အသစ်တစ်စောင် အဆင်သင့်ဖြစ်သည်။"</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"စမ်းသပ်ရန် အဆင်သင့်ဖြစ်သည်။"</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"စမ်းသပ်မှုကို စောင့်နေသည်။"</string>
+  <string name="m707573682e746573742e626f6479">"ဂျာနယ်မှ စမ်းသပ် အသိပေးချက်။"</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>

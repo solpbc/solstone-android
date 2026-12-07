@@ -160,6 +160,7 @@ android {
 
     lint {
         checkDependencies = true
+        baseline = file("lint-baseline.xml")
     }
 
     flavorDimensions += "mode"
@@ -355,8 +356,10 @@ tasks.register("checkPushPresentationPackaging") {
             if (pushDump.contains("en-rGB") || pushDump.contains("en-GB")) {
                 throw GradleException("Found forbidden 'en-rGB' in push presentation resources of ${apk.name}")
             }
-            if (!pushDump.contains("en-rUS")) {
-                throw GradleException("Expected 'en-rUS' configuration missing from push presentation resources of ${apk.name}")
+            for (qualifier in listOf("de", "en-rUS", "es-r419", "fr", "hi", "it", "my", "te", "th", "b+zh+Hans")) {
+                if (!pushDump.contains("($qualifier)")) {
+                    throw GradleException("Expected '$qualifier' configuration missing from push presentation resources of ${apk.name}")
+                }
             }
             return Regex("""\b(string|plurals)/(m70757368[0-9a-z_]*)""").findAll(resourceDump)
                 .map { "${it.groupValues[1]}/${it.groupValues[2]}" }

@@ -9,6 +9,7 @@ public final class Select {
     public static String resolveResourceKey(String messageId, String enumArg) {
         switch (messageId) {
             case "push.proof.count": return "m707573682e70726f6f662e636f756e74";
+            case "push.proof.new": return "m707573682e70726f6f662e6e6577";
             case "push.proof.state":
                 if (enumArg == null) throw new IllegalArgumentException("Missing enum argument");
                 switch (enumArg) {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="other">"พร้อมแล้ว ⁨%1$s⁩ รายการ"</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"มีข้อความทดสอบใหม่พร้อมแล้ว"</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"พร้อมทดสอบแล้ว"</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"กำลังรอการทดสอบ"</string>
+  <string name="m707573682e746573742e626f6479">"การแจ้งเตือนทดสอบจาก journal ของคุณ"</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>

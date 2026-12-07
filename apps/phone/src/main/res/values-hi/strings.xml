@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ आइटम तैयार"</item>
+    <item quantity="other">"⁨%1$s⁩ आइटम तैयार"</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"एक नया परीक्षण संदेश तैयार है।"</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"परीक्षण के लिए तैयार है।"</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"परीक्षण की प्रतीक्षा है।"</string>
+  <string name="m707573682e746573742e626f6479">"आपके जर्नल से परीक्षण की सूचना।"</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>

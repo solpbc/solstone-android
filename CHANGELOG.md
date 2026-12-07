@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- the solstone app on android and wear os (including notifications) now follows your device's language across nine additional languages: Latin American Spanish, German, Italian, French, Thai, Hindi, Telugu, Burmese, and Simplified Chinese. legal notices and anything not yet translated stay in English.
+
 ## [2.1.66] - 2026-12-06
 
 ### Changed

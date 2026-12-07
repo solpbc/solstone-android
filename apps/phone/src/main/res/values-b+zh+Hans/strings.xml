@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="other">"⁨%1$s⁩ 项已准备好。"</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"一条新的测试消息已准备好。"</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"可以开始测试了。"</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"正在等待测试。"</string>
+  <string name="m707573682e746573742e626f6479">"来自你的 journal 的测试通知。"</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>

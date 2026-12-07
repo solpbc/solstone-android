@@ -25,11 +25,12 @@ class PhoneCatalogNativeTest {
         val savedReader = PhoneText.reader
         val savedLocale = PhoneText.locale
         try {
+            val ptBr = Locale.forLanguageTag("pt-BR")
             val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply {
-                setLocales(LocaleList(Locale.FRANCE, Locale.US))
+                setLocales(LocaleList(ptBr, Locale.US))
             })
             AndroidPhoneText(context).install()
-            // French selects one for zero; fallback English must still use its other category.
+            // pt-BR is unpackaged and selects one for zero; fallback English must still use its other category.
             assertEquals("0 photos", phoneText("android.intake.photos", "count" to 0))
             assertEquals("1 photo", phoneText("android.intake.photos", "count" to 1))
             assertEquals("2 photos", phoneText("android.intake.photos", "count" to 2))
@@ -83,7 +84,7 @@ class PhoneCatalogNativeTest {
 
     @Test fun pushFallbackUsesSourceQuantityRulesAndHandlesMissingSelector() {
         val catalog = parsePushCatalog(app.assets.open("ir.json").bufferedReader().use { it.readText() })
-        val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.FRANCE) })
+        val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("pt-BR")) })
         val renderer = PushPresentationRenderer(context, catalog)
         assertEquals("\u20680\u2069 items are ready.", renderer.render(PushRenderCall("push.proof.count", true, 0, null, "ungrouped")))
         val presentation = mapOf("body" to mapOf("v" to java.math.BigDecimal.ONE, "catalog_epoch" to java.math.BigDecimal.ONE,

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ élément est prêt."</item>
+    <item quantity="many">"⁨%1$s⁩ d’éléments sont prêts."</item>
+    <item quantity="other">"⁨%1$s⁩ éléments sont prêts."</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"un nouveau message de test est prêt."</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"prêt pour le test."</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"en attente du test."</string>
+  <string name="m707573682e746573742e626f6479">"notification de test de ton journal."</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>
