@@ -43,7 +43,7 @@ data class PhoneTilesBinding(
     val offline: Boolean get() = journalOffline || state.unreachable
 
     /** Arranging is part of tiles: while tiles are dark `home` is exactly what it was. */
-    val arrangeable: Boolean get() = !state.dark
+    val arrangeable: Boolean get() = !state.dark && !(state.unreachable && state.pins.isEmpty())
 }
 
 val LocalPhoneTiles = staticCompositionLocalOf { PhoneTilesBinding() }

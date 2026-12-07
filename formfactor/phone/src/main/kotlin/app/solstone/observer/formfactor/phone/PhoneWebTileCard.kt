@@ -212,7 +212,7 @@ internal fun PhoneWebTileCard(
                 text = subLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
-                maxLines = 1,
+                maxLines = if (offline) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("tileSubLine-${pin.tileId}"),
             )

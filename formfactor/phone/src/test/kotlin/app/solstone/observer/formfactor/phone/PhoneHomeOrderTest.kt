@@ -94,6 +94,8 @@ class PhoneHomeOrderTest {
         val dark = PhoneTilesBinding(state = PhoneTilesUiState(pairing = "fp", availability = TilesAvailability.Off, pins = stored))
         assertTrue(dark.state.visiblePins.isEmpty())
         assertFalse(dark.arrangeable)
+        val unknownEmpty = PhoneTilesBinding(state = PhoneTilesUiState(pairing = "fp", availability = TilesAvailability.Unknown))
+        assertFalse(unknownEmpty.arrangeable)
         val on = PhoneTilesBinding(state = dark.state.copy(availability = TilesAvailability.On("r")))
         assertEquals(stored, on.state.visiblePins)
         assertTrue(on.arrangeable)
