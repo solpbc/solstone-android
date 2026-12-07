@@ -1827,3 +1827,128 @@ android.folders.check.now = controlla ora
 android.folders.turn.off = disattiva
 
 android.folders.turn.on = attiva
+
+android.addmore.best.on.computer = meglio da un computer
+
+android.addmore.browse.all.importers = sfoglia tutti gli importatori nel tuo diario
+
+android.addmore.devices.unavailable = non è stato possibile leggere gli altri tuoi dispositivi abbinati ora.
+
+android.addmore.fallback.import = importa nel tuo diario
+
+android.addmore.fallback.sources = fonti nel tuo diario
+
+android.addmore.import.from.phone = file, foto o una cartella di esportazione
+
+android.addmore.import.from.phone.sub = scegli da questo telefono
+
+android.addmore.loading = controllo del tuo diario in corso…
+
+android.addmore.offline.note = non ci si può connettere al tuo diario ora. le fonti su questo telefono funzionano ancora e puoi aprire il tuo diario quando torna disponibile.
+
+android.addmore.search.clear = cancella ricerca
+
+android.addmore.search.empty = nulla corrisponde a "{ $query }".
+
+android.addmore.search.placeholder = cerca fonti, app o formati
+
+android.addmore.section.import = importa da un'altra app
+
+android.addmore.section.journal.syncs = connetti al tuo diario
+
+android.addmore.section.other.devices = disponibili sugli altri tuoi dispositivi
+
+android.addmore.section.this.phone = su questo telefono
+
+android.addmore.stale.note = mostra l'ultimo elenco salvato mentre il tuo diario è non in linea.
+
+android.addmore.unpaired.note = connetti un diario per sfogliare email, sincronizzazioni di app e importazioni da altre app.
+
+android.addmore.unsupported.note = aggiorna il tuo diario per sfogliare qui sincronizzazioni e importatori. puoi comunque aprirli nel tuo diario.
+
+android.addmore.used.on = usato su { $devices }
+
+android.dashboard.cancelled = sblocco non completato. riprova.
+
+android.dashboard.confirm = conferma che sei tu
+
+android.dashboard.credential = usa il blocco schermo
+
+android.dashboard.locked = il pannello del tuo diario è bloccato
+
+android.dashboard.paused = il blocco del pannello è attivo, ma questo dispositivo ora non ha un blocco schermo, quindi questa app non può bloccarlo. il PIN del diario lo fa, se l'hai impostato. imposta un blocco schermo in Impostazioni o disattiva il blocco qui.
+
+android.dashboard.settings = apri le impostazioni del dispositivo
+
+android.dashboard.setup = imposta un blocco schermo nelle impostazioni di android per usare lo sblocco del dispositivo qui.
+
+android.dashboard.switch = usa lo sblocco del dispositivo
+
+android.dashboard.title = blocco del pannello
+
+android.dashboard.turnoff = disattiva il blocco del pannello
+
+android.dashboard.unlock = sblocca
+
+android.deck.running.quietly =
+    { $count ->
+         [one] in esecuzione in silenzio (1)
+         [many] in esecuzione in silenzio ({ $count })
+        *[other] in esecuzione in silenzio ({ $count })
+        }
+
+android.deck.running.quietly.collapsed = compresso
+
+android.deck.running.quietly.expanded = espanso
+
+android.import.export.folder = importa una cartella di esportazione
+
+android.import.folder.individual = scegli singoli file da importare da questa cartella. per aggiornamenti continui, apri cartelle nell'app di solstone.
+
+android.import.note.incomplete = questa nota ha allegati mancanti o illeggibili. includi tutti gli allegati e riprova.
+
+android.import.note.update = questa nota è salvata sul tuo telefono. aggiorna il tuo diario per importarla con i suoi allegati.
+
+android.import.rendition.unavailable = il tuo diario non può leggere questo formato. apri il documento nella sua app originale ed esportane una copia in PDF o in un altro file supportato.
+
+android.import.review.days =
+    { $count ->
+         [one] 1 giorno
+         [many] { $count } di giorni
+        *[other] { $count } giorni
+        }
+
+android.import.review.detail.journal = in attesa nel tuo diario. mostra l'anteprima e conferma per iniziare.
+
+android.import.review.scope.pair = { $days } · { $thoughts }
+
+android.import.review.thoughts =
+    { $count ->
+         [one] ~1 ragionamento
+         [many] ~{ $count } di ragionamenti
+        *[other] ~{ $count } ragionamenti
+        }
+
+android.import.visuals = foto e video
+
+android.journal.join.held.checking = controllo in corso…
+
+android.journal.join.held.discard = scarta invito
+
+android.journal.join.held.needs.update.body = questo invito richiede una versione più recente del tuo diario che supporti la condivisione. l'invito resta salvato su questo dispositivo, così non dovrai fartelo inviare di nuovo. una volta aggiornato il tuo diario, riprova.
+
+android.journal.join.held.needs.update.title = il tuo diario non può ancora aprire questo invito
+
+android.journal.join.held.not.ready.body = il tuo diario è ancora in fase di configurazione iniziale o ripristino. l'invito resta salvato su questo dispositivo, così non dovrai fartelo inviare di nuovo. termina nel tuo diario, poi riprova.
+
+android.journal.join.held.not.ready.title = il tuo diario non è ancora pronto
+
+android.journal.join.held.open.journal = apri il tuo diario
+
+android.journal.join.held.still.needs.update = controllato proprio ora. il tuo diario non può ancora aprire questo invito.
+
+android.journal.join.held.still.not.ready = controllato proprio ora. il tuo diario è ancora in fase di configurazione iniziale o ripristino.
+
+android.journal.join.held.try.again = riprova
+
+android.journal.join.held.unreachable = non è stato possibile controllare il tuo diario ora. l'invito è ancora salvato su questo dispositivo. riprova tra poco.
