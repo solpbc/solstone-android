@@ -55,6 +55,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
@@ -216,12 +219,12 @@ internal fun PhoneSourceGrid(
     val order = arrange.liveOrder?.takeIf { live -> live.toSet() == arranged.toSet() } ?: arranged
     val cardCount = order.size + NON_SOURCE_TILE_COUNT
     val chipPx = with(LocalDensity.current) { TILE_CHIP_DP.dp.roundToPx() }
+    // Spoken through a polite live region after each move.
+    var moveAnnouncement by remember { mutableStateOf("") }
     fun commit(next: List<String>, moved: String) {
         if (next == arranged) return
         tiles.onSaveOrder(next)
-        val text = phoneText("android.deck.tile.a11y.moved", "position" to next.indexOf(moved) + 1, "count" to next.size)
-        @Suppress("DEPRECATION")
-        view.announceForAccessibility(text)
+        moveAnnouncement = phoneText("android.deck.tile.a11y.moved", "position" to next.indexOf(moved) + 1, "count" to next.size)
     }
     fun movesFor(key: String): HomeCardMoves {
         val at = order.indexOf(key)
@@ -238,138 +241,150 @@ internal fun PhoneSourceGrid(
     val orderNow by rememberUpdatedState(order)
     val dropNow by rememberUpdatedState<(String, List<String>) -> Unit>({ moved, landed -> commit(landed, moved) })
 
-    LazyVerticalGrid(
-        // Fixed column count keeps rows balanced across all breakpoints.
-        columns = GridCells.Fixed(columns),
-        state = gridState,
-        modifier = Modifier
-            .fillMaxSize()
-            .deckArrangeGestures(
-                enabled = tiles.arrangeable,
-                grid = gridState,
-                movable = { orderNow },
-                state = arrange,
-                onLongPress = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) },
-                onMenu = { key -> arrange.menuKey = key },
-                onDropped = { moved, landed -> dropNow(moved, landed) },
-            )
-            .testTag("sourceGrid"),
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
-        verticalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
-    ) {
-        if (showWelcome) {
-            item(key = "welcome", span = { GridItemSpan(maxLineSpan) }) {
-                PhoneWelcomeCard(
-                    onSetOneUp = onSetOneUp,
-                    onSendLink = onSendLink,
-                    onAlreadyHaveOne = onAlreadyHaveOne,
-                )
-            }
-        }
-        itemsIndexed(order, key = { _, key -> key }) { index, key ->
-            val lifted = arrange.draggingKey == key
-            val moves = if (tiles.arrangeable) movesFor(key) else null
+    Box(Modifier.fillMaxSize()) {
+        if (moveAnnouncement.isNotEmpty()) {
             Box(
                 Modifier
-                    .animateItem()
-                    .zIndex(if (lifted) 1f else 0f)
-                    .then(if (lifted) Modifier.shellDashedSurface(MaterialTheme.colorScheme.primary, ShellMetrics.tileRadius).testTag("dropSlot") else Modifier),
-            ) {
-                val cardModifier = if (lifted) {
-                    Modifier
-                        .graphicsLayer {
-                            val t = arrange.translation(gridState, key)
-                            translationX = t.x
-                            translationY = t.y
-                            rotationZ = -1.2f
-                            scaleX = 1.03f
-                            scaleY = 1.03f
-                            shadowElevation = 8.dp.toPx()
-                            shape = ShellMetrics.tileShape
-                        }
-                        .border(1.dp, MaterialTheme.colorScheme.primary, ShellMetrics.tileShape)
-                } else {
-                    Modifier
-                }
-                val pin = HomeCardKey.tileId(key)?.let(pinsById::get)
-                val status = HomeCardKey.sourceId(key)?.let(sourcesById::get)
-                when {
-                    pin != null -> PhoneWebTileCard(
-                        pin = pin,
-                        iconBytes = TilePins.chooseIcon(pin.icons, chipPx)?.let { tiles.state.icons[it.cid] },
-                        offline = tiles.offline,
-                        index = index,
-                        count = cardCount,
-                        onOpen = { tiles.onOpenTile(pin) },
-                        actions = moves?.accessibilityActions().orEmpty(),
-                        modifier = cardModifier,
+                    .size(1.dp)
+                    .clearAndSetSemantics {
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = moveAnnouncement
+                    },
+            )
+        }
+        LazyVerticalGrid(
+            // Fixed column count keeps rows balanced across all breakpoints.
+            columns = GridCells.Fixed(columns),
+            state = gridState,
+            modifier = Modifier
+                .fillMaxSize()
+                .deckArrangeGestures(
+                    enabled = tiles.arrangeable,
+                    grid = gridState,
+                    movable = { orderNow },
+                    state = arrange,
+                    onLongPress = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) },
+                    onMenu = { key -> arrange.menuKey = key },
+                    onDropped = { moved, landed -> dropNow(moved, landed) },
+                )
+                .testTag("sourceGrid"),
+            contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
+            verticalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
+        ) {
+            if (showWelcome) {
+                item(key = "welcome", span = { GridItemSpan(maxLineSpan) }) {
+                    PhoneWelcomeCard(
+                        onSetOneUp = onSetOneUp,
+                        onSendLink = onSendLink,
+                        onAlreadyHaveOne = onAlreadyHaveOne,
                     )
-                    status?.sourceId == WatchCourierStrings.WATCH -> {
-                        val watch = LocalPhoneWatchSource.current
-                        PhoneNonSourceTile(
-                            label = sourceLabel(WatchCourierStrings.WATCH),
-                            subLine = watchTileSubLine(watch),
-                            glyph = R.drawable.phone_source_watch,
+                }
+            }
+            itemsIndexed(order, key = { _, key -> key }) { index, key ->
+                val lifted = arrange.draggingKey == key
+                val moves = if (tiles.arrangeable) movesFor(key) else null
+                Box(
+                    Modifier
+                        .animateItem()
+                        .zIndex(if (lifted) 1f else 0f)
+                        .then(if (lifted) Modifier.shellDashedSurface(MaterialTheme.colorScheme.primary, ShellMetrics.tileRadius).testTag("dropSlot") else Modifier),
+                ) {
+                    val cardModifier = if (lifted) {
+                        Modifier
+                            .graphicsLayer {
+                                val t = arrange.translation(gridState, key)
+                                translationX = t.x
+                                translationY = t.y
+                                rotationZ = -1.2f
+                                scaleX = 1.03f
+                                scaleY = 1.03f
+                                shadowElevation = 8.dp.toPx()
+                                shape = ShellMetrics.tileShape
+                            }
+                            .border(1.dp, MaterialTheme.colorScheme.primary, ShellMetrics.tileShape)
+                    } else {
+                        Modifier
+                    }
+                    val pin = HomeCardKey.tileId(key)?.let(pinsById::get)
+                    val status = HomeCardKey.sourceId(key)?.let(sourcesById::get)
+                    when {
+                        pin != null -> PhoneWebTileCard(
+                            pin = pin,
+                            iconBytes = TilePins.chooseIcon(pin.icons, chipPx)?.let { tiles.state.icons[it.cid] },
+                            offline = tiles.offline,
                             index = index,
                             count = cardCount,
-                            testTag = "sourceTile-${WatchCourierStrings.WATCH}",
-                            onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
-                            dashed = false,
+                            onOpen = { tiles.onOpenTile(pin) },
                             actions = moves?.accessibilityActions().orEmpty(),
                             modifier = cardModifier,
                         )
+                        status?.sourceId == WatchCourierStrings.WATCH -> {
+                            val watch = LocalPhoneWatchSource.current
+                            PhoneNonSourceTile(
+                                label = sourceLabel(WatchCourierStrings.WATCH),
+                                subLine = watchTileSubLine(watch),
+                                glyph = R.drawable.phone_source_watch,
+                                index = index,
+                                count = cardCount,
+                                testTag = "sourceTile-${WatchCourierStrings.WATCH}",
+                                onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
+                                dashed = false,
+                                actions = moves?.accessibilityActions().orEmpty(),
+                                modifier = cardModifier,
+                            )
+                        }
+                        status != null -> PhoneSourceTile(
+                            status = status,
+                            index = index,
+                            count = cardCount,
+                            onOpen = { onOpenSource(status.sourceId) },
+                            onToggle = { wish -> onToggle(status.sourceId, wish) },
+                            paired = paired,
+                            extraActions = moves?.accessibilityActions().orEmpty(),
+                            modifier = cardModifier,
+                        )
                     }
-                    status != null -> PhoneSourceTile(
-                        status = status,
-                        index = index,
-                        count = cardCount,
-                        onOpen = { onOpenSource(status.sourceId) },
-                        onToggle = { wish -> onToggle(status.sourceId, wish) },
-                        paired = paired,
-                        extraActions = moves?.accessibilityActions().orEmpty(),
-                        modifier = cardModifier,
-                    )
-                }
-                if (moves != null) {
-                    HomeCardMenu(
-                        key = key,
-                        expanded = arrange.menuKey == key,
-                        moves = moves,
-                        onDismiss = { arrange.menuKey = null },
-                    )
+                    if (moves != null) {
+                        HomeCardMenu(
+                            key = key,
+                            expanded = arrange.menuKey == key,
+                            moves = moves,
+                            onDismiss = { arrange.menuKey = null },
+                        )
+                    }
                 }
             }
-        }
-        item(key = "importTile") {
-            PhoneImportHomeTile(
-                state = LocalPhoneImport.current.state,
-                catalogReviews = catalogReviews,
-                index = order.size,
-                count = cardCount,
-                onOpen = onOpenImport,
-            )
-        }
-        item(key = "addMoreTile") {
-            PhoneNonSourceTile(
-                label = phoneText("android.setup.add.more"),
-                subLine = phoneText("android.setup.sources"),
-                glyph = R.drawable.phone_add_more,
-                index = order.size + 1,
-                count = cardCount,
-                testTag = "addMoreTile",
-                dashed = true,
-                onOpen = onOpenAddMore,
-            )
-        }
-        if (quietSources.isNotEmpty()) {
-            item(key = "quietFold", span = { GridItemSpan(maxLineSpan) }) {
-                PhoneQuietSourcesFold(
-                    quietSources = quietSources,
-                    expanded = quietExpanded,
-                    onToggleExpanded = { quietExpanded = !quietExpanded },
-                    onOpenSource = onOpenSource,
+            item(key = "importTile") {
+                PhoneImportHomeTile(
+                    state = LocalPhoneImport.current.state,
+                    catalogReviews = catalogReviews,
+                    index = order.size,
+                    count = cardCount,
+                    onOpen = onOpenImport,
                 )
+            }
+            item(key = "addMoreTile") {
+                PhoneNonSourceTile(
+                    label = phoneText("android.setup.add.more"),
+                    subLine = phoneText("android.setup.sources"),
+                    glyph = R.drawable.phone_add_more,
+                    index = order.size + 1,
+                    count = cardCount,
+                    testTag = "addMoreTile",
+                    dashed = true,
+                    onOpen = onOpenAddMore,
+                )
+            }
+            if (quietSources.isNotEmpty()) {
+                item(key = "quietFold", span = { GridItemSpan(maxLineSpan) }) {
+                    PhoneQuietSourcesFold(
+                        quietSources = quietSources,
+                        expanded = quietExpanded,
+                        onToggleExpanded = { quietExpanded = !quietExpanded },
+                        onOpenSource = onOpenSource,
+                    )
+                }
             }
         }
     }

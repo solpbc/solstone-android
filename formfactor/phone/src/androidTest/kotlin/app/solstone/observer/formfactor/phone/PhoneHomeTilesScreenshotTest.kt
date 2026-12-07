@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DarkMode
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -253,6 +254,10 @@ class PhoneHomeTilesScreenshotTest {
             save("home-tiles-phone-drag-$suffix.png")
             composeRule.onNodeWithTag("tileCard-$gib").performTouchInput { up() }
             composeRule.waitForIdle()
+            // The move is spoken through a polite live region.
+            val spokenMove = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
+            composeRule.onAllNodes(spokenMove).assertCountEquals(1)
         }
         // Each drag landed somewhere new and was saved as this device's order.
         assertEquals(2, savedOrders.size)
