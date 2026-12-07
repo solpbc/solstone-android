@@ -1952,3 +1952,23 @@ android.import.review.thoughts =
 android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = en attente dans ton journal. consulte l’aperçu et confirme pour commencer.
+
+android.deck.tile.a11y.kind = tuile
+
+android.deck.tile.a11y.moved = déplacée en { $position } sur { $count }
+
+android.deck.tile.menu.earlier = déplacer vers l’avant
+
+android.deck.tile.menu.later = déplacer vers l’arrière
+
+android.deck.tile.menu.unpin = retirer de l’accueil
+
+android.deck.tile.offline = s’ouvre à la reconnexion
+
+android.deck.tile.origin.agent = faite par { $agent }
+
+android.deck.tile.origin.file = ajoutée depuis un fichier
+
+android.deck.tile.origin.record = de @{ $handle }
+
+android.deck.tile.origin.record.nohandle = une tuile publique
