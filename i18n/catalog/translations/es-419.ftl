@@ -659,6 +659,28 @@ android.journal.lost.connection.journal.keep.solstone = se perdió la conexión 
 
 android.journal.that.link.isn.t.available = ese enlace no está disponible en la app.
 
+android.journal.join.held.checking = revisando…
+
+android.journal.join.held.discard = descartar invitación
+
+android.journal.join.held.needs.update.body = esta invitación necesita una versión más reciente de tu diario que admita compartir. la invitación se queda guardada en este dispositivo, así que no necesitarás que te la vuelvan a enviar. cuando tu diario esté actualizado, vuelve a intentarlo.
+
+android.journal.join.held.needs.update.title = tu diario todavía no puede abrir esta invitación
+
+android.journal.join.held.not.ready.body = tu diario todavía se está configurando o restaurando. la invitación se queda guardada en este dispositivo, así que no necesitarás que te la vuelvan a enviar. termina en tu diario y luego vuelve a intentarlo.
+
+android.journal.join.held.not.ready.title = tu diario todavía no está listo
+
+android.journal.join.held.open.journal = abrir tu diario
+
+android.journal.join.held.still.needs.update = revisado justo ahora. tu diario todavía no puede abrir esta invitación.
+
+android.journal.join.held.still.not.ready = revisado justo ahora. tu diario todavía se está configurando o restaurando.
+
+android.journal.join.held.try.again = reintentar
+
+android.journal.join.held.unreachable = no se pudo revisar tu diario en este momento. la invitación sigue guardada en este dispositivo. vuelve a intentarlo en un momento.
+
 android.journalmark.cancel.pairing = cancelar la vinculación
 
 android.journalmark.cancel.pairing.discard.attempt = cancelar la vinculación y descartar este intento
@@ -1860,3 +1882,106 @@ android.folders.check.now = revisar ahora
 android.folders.turn.off = desactivar
 
 android.folders.turn.on = activar
+
+android.import.visuals = fotos y videos
+
+android.import.export.folder = importar una carpeta de exportación
+
+android.import.folder.individual = elige archivos individuales para importar desde esta carpeta. para actualizaciones continuas, abre carpetas en la app de solstone.
+
+android.import.note.incomplete = a esta nota le faltan adjuntos o no se pueden leer. incluye todos los adjuntos y vuelve a intentarlo.
+
+android.import.note.update = esta nota está guardada en tu teléfono. actualiza tu diario para importarla con sus adjuntos.
+
+android.import.rendition.unavailable = tu diario no puede leer este formato. abre el documento en su app original y exporta una copia como PDF u otro archivo compatible.
+
+android.dashboard.title = bloqueo del panel
+
+android.dashboard.switch = usar desbloqueo del dispositivo
+
+android.dashboard.confirm = confirma que eres tú
+
+android.dashboard.locked = el panel de tu diario está bloqueado
+
+android.dashboard.unlock = desbloquear
+
+android.dashboard.setup = configura un bloqueo de pantalla en la configuración de android para usar aquí el desbloqueo del dispositivo.
+
+android.dashboard.paused = el bloqueo del panel está activado, pero este dispositivo no tiene bloqueo de pantalla ahora, así que esta app no puede bloquear tu panel. el PIN de tu diario sí lo hace, si configuraste uno. configura un bloqueo de pantalla en Configuración o desactiva aquí el bloqueo del panel.
+
+android.dashboard.turnoff = desactivar bloqueo del panel
+
+android.dashboard.settings = abrir configuración del dispositivo
+
+android.dashboard.cancelled = no se completó el desbloqueo. vuelve a intentarlo.
+
+android.dashboard.credential = usar bloqueo de pantalla
+
+android.deck.running.quietly =
+    { $count ->
+        [one] en curso discretamente (1)
+        [many] en curso discretamente ({ $count })
+       *[other] en curso discretamente ({ $count })
+    }
+
+android.deck.running.quietly.expanded = expandido
+
+android.deck.running.quietly.collapsed = contraído
+
+android.addmore.search.placeholder = buscar fuentes, apps o formatos
+
+android.addmore.search.clear = limpiar búsqueda
+
+android.addmore.search.empty = nada coincidió con "{ $query }".
+
+android.addmore.section.this.phone = en este teléfono
+
+android.addmore.section.journal.syncs = conectar con tu diario
+
+android.addmore.section.import = importar desde otra app
+
+android.addmore.section.other.devices = disponibles en tus otros dispositivos
+
+android.addmore.import.from.phone = archivos, fotos o una carpeta de exportación
+
+android.addmore.import.from.phone.sub = elige desde este teléfono
+
+android.addmore.best.on.computer = mejor en una computadora
+
+android.addmore.browse.all.importers = explorar todos los importadores en tu diario
+
+android.addmore.used.on = usado en { $devices }
+
+android.addmore.devices.unavailable = no se pudieron leer tus otros dispositivos vinculados en este momento.
+
+android.addmore.loading = revisando tu diario…
+
+android.addmore.stale.note = mostrando tu última lista guardada mientras tu diario está sin conexión.
+
+android.addmore.offline.note = no se puede conectar con tu diario en este momento. las fuentes de este teléfono siguen funcionando, y puedes abrir tu diario cuando vuelva.
+
+android.addmore.unsupported.note = actualiza tu diario para explorar aquí las sincronizaciones y los importadores. todavía puedes abrirlos en tu diario.
+
+android.addmore.unpaired.note = conecta un diario para explorar el correo, las sincronizaciones de apps y las importaciones de otras apps.
+
+android.addmore.fallback.sources = fuentes en tu diario
+
+android.addmore.fallback.import = importar en tu diario
+
+android.import.review.days =
+    { $count ->
+        [one] 1 día
+        [many] { $count } de días
+       *[other] { $count } días
+    }
+
+android.import.review.thoughts =
+    { $count ->
+        [one] ~1 pensamiento
+        [many] ~{ $count } de pensamientos
+       *[other] ~{ $count } pensamientos
+    }
+
+android.import.review.scope.pair = { $days } · { $thoughts }
+
+android.import.review.detail.journal = en espera en tu diario. previsualiza y confirma para empezar.
