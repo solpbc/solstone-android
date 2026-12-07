@@ -1853,3 +1853,4 @@ android.deck.tile.origin.agent = สร้างโดย { $agent }
 android.deck.tile.origin.file = เพิ่มจากไฟล์
 android.deck.tile.origin.record = จาก @{ $handle }
 android.deck.tile.origin.record.nohandle = ไทล์สาธารณะ
+android.legal.english.notice = นโยบายความเป็นส่วนตัวเป็นภาษาอังกฤษ หากคุณมีคำถาม ถามได้ที่ support.solstone.app

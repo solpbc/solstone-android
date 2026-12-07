@@ -1972,3 +1972,4 @@ android.deck.tile.origin.file = ajoutée depuis un fichier
 android.deck.tile.origin.record = de @{ $handle }
 
 android.deck.tile.origin.record.nohandle = une tuile publique
+android.legal.english.notice = la politique de confidentialité est en anglais. si tu as des questions, pose-les sur support.solstone.app.

@@ -1911,3 +1911,4 @@ android.deck.tile.menu.later = बाद में ले जाएँ
 android.deck.tile.menu.unpin = होम से हटाएँ
 android.deck.tile.a11y.kind = टाइल
 android.deck.tile.a11y.moved = { $count } में से { $position } पर
+android.legal.english.notice = निजता नीति अंग्रेज़ी में है। अगर आपका कोई सवाल हो, तो support.solstone.app पर पूछें।

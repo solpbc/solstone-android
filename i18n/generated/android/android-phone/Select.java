@@ -440,6 +440,7 @@ public final class Select {
             case "android.journalmark.wordnot": return "m616e64726f69642e6a6f75726e616c6d61726b2e776f72646e6f74";
             case "android.journalmark.wordpresented": return "m616e64726f69642e6a6f75726e616c6d61726b2e776f726470726573656e746564";
             case "android.journalmark.yes.my.journal": return "m616e64726f69642e6a6f75726e616c6d61726b2e7965732e6d792e6a6f75726e616c";
+            case "android.legal.english.notice": return "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f74696365";
             case "android.legal.license.agpl.exact": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6167706c2e6578616374";
             case "android.legal.license.lucide": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6c7563696465";
             case "android.legal.license.ofl": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6f666c";

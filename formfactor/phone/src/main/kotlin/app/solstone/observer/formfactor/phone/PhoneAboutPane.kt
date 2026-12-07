@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.core.i18n.phoneText
 
 import android.content.ActivityNotFoundException
@@ -91,6 +92,12 @@ fun PhoneAboutPane(
             )
         }
         if (copyFailed) PaneNote(phoneText("android.about.couldn.t.copy.select.text"))
+        if (journalLocaleHeaderValue() != null) {
+            PaneNote(
+                text = phoneText("android.legal.english.notice"),
+                modifier = Modifier.testTag("aboutPrivacyEnglishNotice"),
+            )
+        }
         PaneNote(phoneText("android.about.solstone.open.source.under.agpl"))
     }
 }

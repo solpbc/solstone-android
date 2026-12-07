@@ -7115,6 +7115,18 @@
       "selector": null
     },
     {
+      "id": "android.legal.english.notice",
+      "resource": "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f74696365",
+      "namespace": "android.legal.english",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.legal.license.agpl",
       "resource": "m616e64726f69642e6c6567616c2e6c6963656e73652e6167706c",
       "namespace": "android.legal.license",

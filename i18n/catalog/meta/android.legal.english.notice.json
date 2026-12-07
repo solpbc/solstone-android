@@ -1,0 +1,16 @@
+{
+  "description": "One-line notice shown only in non-English locales beside links to the English privacy policy.",
+  "context": "Phone About pane and phone Shelf footer, rendered only when the packaged catalog locale is not en-US. Do not summarize any term; keep support.solstone.app verbatim.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "bd298c87f20a8800c4a8d57489c150730f3799b42acc58924e9c27633a3eaedd",
+  "risk": "consent",
+  "auto_merge": false
+}

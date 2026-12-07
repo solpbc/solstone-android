@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.source.watch" to PhoneMessage("m616e64726f69642e70686f6e652e736f757263652e7761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "watch"))),
     "android.phone.status.unavailable" to PhoneMessage("m616e64726f69642e70686f6e652e7374617475732e756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "status unavailable"))),
     "android.phone.text" to PhoneMessage("m616e64726f69642e70686f6e652e74657874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "text"))),
     "android.phone.try.now" to PhoneMessage("m616e64726f69642e70686f6e652e7472792e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try now"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.setup.add.more" to PhoneMessage("m616e64726f69642e73657475702e6164642e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add more"))),
     "android.setup.good.afternoon" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good afternoon"))),
     "android.setup.good.evening" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e6576656e696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good evening"))),
-    "android.setup.good.morning" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e6d6f726e696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good morning"))),
 )

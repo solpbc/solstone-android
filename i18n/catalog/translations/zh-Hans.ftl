@@ -1896,3 +1896,4 @@ android.import.review.thoughts =
 android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = 正在你的 journal 里等待。预览并确认后即可开始。
+android.legal.english.notice = 隐私政策为英语。如果你有问题，请在 support.solstone.app 提问。

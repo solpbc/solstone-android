@@ -1969,3 +1969,4 @@ android.deck.tile.origin.file = ఫైల్ నుండి చేర్చా�
 android.deck.tile.origin.record = @{ $handle } నుండి
 
 android.deck.tile.origin.record.nohandle = పబ్లిక్ టైల్
+android.legal.english.notice = గోప్యతా విధానం ఇంగ్లీష్‌లో ఉంది. మీకు ప్రశ్నలు ఉంటే, support.solstone.app లో అడగండి.

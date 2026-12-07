@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
+    "android.migration.couldn.t.load.devices.journal" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e636f756c646e2e742e6c6f61642e646576696365732e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't load the devices in your journal. try again when your journal is reachable."))),
     "android.migration.device.continues.its.name.history" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device continues its name and history. the selected device will lose access to your journal."))),
     "android.migration.device.couldn.t.open.its" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e6f70656e2e697473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device couldn't open its saved connection to your journal. anything waiting to send is still here. pair again to reconnect."))),
     "android.migration.device.couldn.t.read.its" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e726561642e697473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device couldn't read its saved connection. anything waiting to send hasn't been removed."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
     "android.obsidian.sinitialdonesinitialtotal" to PhoneMessage("m616e64726f69642e6f6273696469616e2e73696e697469616c646f6e6573696e697469616c746f74616c", listOf(PhoneArgument("initialdone", "string", ""), PhoneArgument("initialtotal", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s of %2\$s notes"))),
     "android.obsidian.somechangescouldnt" to PhoneMessage("m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some changes couldn't go into your journal. they stay on this phone."))),
     "android.obsidian.somenotescouldnt" to PhoneMessage("m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some notes couldn't be read. they will be checked again."))),
-    "android.obsidian.toolarge" to PhoneMessage("m616e64726f69642e6f6273696469616e2e746f6f6c61726765", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note is too large to bring in.", "other" to "%1\$s notes are too large to bring in."))),
 )

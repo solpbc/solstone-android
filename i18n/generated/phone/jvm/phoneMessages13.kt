@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.status.offline.model.pendingcount.waiting" to PhoneMessage("m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "offline · %1\$s waiting", "other" to "offline · %1\$s waiting"))),
     "android.status.open.import.review.start" to PhoneMessage("m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open import to review and start."))),
     "android.status.open.import.see.why" to PhoneMessage("m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open import to see why"))),
     "android.status.pairagainwaiting" to PhoneMessage("m616e64726f69642e7374617475732e70616972616761696e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "pair again · %1\$s waiting", "other" to "pair again · %1\$s waiting"))),

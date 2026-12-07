@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.source.intake.was.stopped.by.system" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e7761732e73746f707065642e62792e73797374656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake was stopped by the system"))),
     "android.source.journal" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal"))),
     "android.source.journalconfirmed" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c636f6e6669726d6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal confirmed"))),
     "android.source.lastcheck" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last check-in"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.status.n0.syncing" to PhoneMessage("m616e64726f69642e7374617475732e6e302e73796e63696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s syncing", "other" to "%1\$s syncing"))),
     "android.status.nothing.waiting.goes.into.journal" to PhoneMessage("m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e676f65732e696e746f2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing waiting goes into your journal until you do."))),
     "android.status.nothing.waiting.sync" to PhoneMessage("m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e73796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing waiting to sync"))),
-    "android.status.offline.model.pendingcount.waiting" to PhoneMessage("m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "offline · %1\$s waiting", "other" to "offline · %1\$s waiting"))),
 )

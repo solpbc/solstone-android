@@ -1906,3 +1906,4 @@ android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.n
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+android.legal.english.notice = die Datenschutzerklärung ist auf Englisch. wenn du Fragen hast, frag unter support.solstone.app.

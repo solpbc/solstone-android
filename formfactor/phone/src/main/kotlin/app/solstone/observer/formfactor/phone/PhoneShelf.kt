@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.core.i18n.phoneText
 
 import androidx.compose.foundation.clickable
@@ -186,6 +187,17 @@ internal fun PhoneShelfContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
                 modifier = Modifier.testTag("shelfVersion"),
+            )
+        }
+        if (journalLocaleHeaderValue() != null) {
+            Text(
+                text = phoneText("android.legal.english.notice"),
+                style = MaterialTheme.typography.bodySmall,
+                color = shellSecondaryInk,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = shelfRowHorizontalPadding)
+                    .testTag("shelfPrivacyEnglishNotice"),
             )
         }
         Spacer(Modifier.height(20.dp))

@@ -1911,3 +1911,4 @@ android.deck.tile.origin.agent = { $agent } ပြုလုပ်သည်
 android.deck.tile.origin.file = ဖိုင်မှ ထည့်ထားသည်
 android.deck.tile.origin.record = @{ $handle } မှ
 android.deck.tile.origin.record.nohandle = အများသုံး tile
+android.legal.english.notice = ကိုယ်ရေးကိုယ်တာ လုံခြုံမှု မူဝါဒသည် အင်္ဂလိပ်ဘာသာဖြင့် ဖြစ်သည်။ မေးခွန်းများ ရှိပါက support.solstone.app တွင် မေးမြန်းပါ။

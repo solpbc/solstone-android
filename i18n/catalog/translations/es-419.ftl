@@ -1995,3 +1995,4 @@ android.deck.tile.origin.agent = creado por { $agent }
 android.deck.tile.origin.file = agregado desde un archivo
 android.deck.tile.origin.record = de @{ $handle }
 android.deck.tile.origin.record.nohandle = un mosaico público
+android.legal.english.notice = la política de privacidad está en inglés. si tienes preguntas, consulta en support.solstone.app.
