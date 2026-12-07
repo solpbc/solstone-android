@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.66] - 2026-12-06
+
+### Changed
+
+- the view that shows your journal inside the solstone app now opts out of the usage statistics android's built-in web view can send to Google.
+
 ## [2.1.65] - 2026-12-05
 
 ### Changed
