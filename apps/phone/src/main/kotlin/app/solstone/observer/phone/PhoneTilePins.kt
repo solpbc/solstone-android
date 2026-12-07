@@ -72,8 +72,11 @@ internal class PhoneTilePins(
     private var revision: String? = null
     private val iconMisses = HashSet<String>()
     private var online = false
-    private var foreground = false
-    private var homeVisible = false
+    // Counts, not flags. When the shell hands over to a new activity (a pairing link's cold
+    // start does), the new one starts and shows `home` before the old one stops and leaves it,
+    // so a flag would end false with `home` on screen and the poll would never run.
+    private var foregrounds = 0
+    private var homeViews = 0
     private var tileOpen = false
     private var queued = false
     private var running = false
@@ -120,16 +123,18 @@ internal class PhoneTilePins(
         }
     }
 
+    /** Paired per activity: each `true` (onStart) is matched by one `false` (onStop). */
     fun setForeground(inFront: Boolean) = synchronized(this) {
-        val came = inFront && !foreground
-        foreground = inFront
-        if (came) schedule()
+        val was = foregrounds > 0
+        foregrounds = (foregrounds + if (inFront) 1 else -1).coerceAtLeast(0)
+        if (!was && foregrounds > 0) schedule()
     }
 
+    /** Paired per `home` on screen: each `true` is matched by one `false` when it goes. */
     fun setHomeVisible(visible: Boolean) = synchronized(this) {
-        val came = visible && !homeVisible
-        homeVisible = visible
-        if (came) schedule()
+        val was = homeViews > 0
+        homeViews = (homeViews + if (visible) 1 else -1).coerceAtLeast(0)
+        if (!was && homeViews > 0) schedule()
     }
 
     /** The tile view says a tile is open, so the poll keeps running while it covers `home`. */
@@ -139,7 +144,7 @@ internal class PhoneTilePins(
 
     /** The periodic check: runs only while it is worth running. */
     fun tick() = synchronized(this) {
-        if (online && foreground && (homeVisible || tileOpen)) schedule()
+        if (online && foregrounds > 0 && (homeViews > 0 || tileOpen)) schedule()
     }
 
     fun refresh() = synchronized(this) { schedule() }

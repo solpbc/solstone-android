@@ -113,9 +113,14 @@ fun PhoneDeck(
     val watchPage = LocalPhoneWatchSource.current
     // `home` on screen is what keeps the pin list fresh; the tiles client polls only then.
     val homeVisible by rememberUpdatedState(LocalPhoneTiles.current.onHomeVisible)
+    // One `true` and one matching `false` per `home` on screen.
     DisposableEffect(paneOpen) {
-        homeVisible(!paneOpen)
-        onDispose { homeVisible(false) }
+        if (paneOpen) {
+            onDispose { }
+        } else {
+            homeVisible(true)
+            onDispose { homeVisible(false) }
+        }
     }
     Column(
         modifier

@@ -144,6 +144,32 @@ class PhoneTilePinsTest {
     }
 
     @Test
+    fun aNewActivityTakingOverKeepsThePollRunning() {
+        // A pairing link's cold start replaces the shell: the new activity starts and shows
+        // `home` before the old one stops and leaves it.
+        val tiles = started()
+        tiles.setForeground(true)
+        tiles.setHomeVisible(true)
+        tiles.setForeground(true)
+        tiles.setHomeVisible(true)
+        tiles.setHomeVisible(false)
+        tiles.setForeground(false)
+        drain()
+        requests.clear()
+        tiles.tick()
+        drain()
+        assertEquals(listOf("/api/system/status"), requests.map { it.second })
+
+        tiles.setHomeVisible(false)
+        tiles.setForeground(false)
+        drain()
+        requests.clear()
+        tiles.tick()
+        drain()
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
     fun changedRevisionAsksWithIfNoneMatchAndA304ChangesNothing() {
         val tiles = started()
         status = { ok(statusBody(REV_2)) }
