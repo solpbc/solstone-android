@@ -1827,7 +1827,7 @@ android.folders.turn.off = ఆఫ్ చేయండి
 
 android.folders.turn.on = ఆన్ చేయండి
 
-android.addmore.best.on.computer = కంప్యూటర్‌లో సులభం
+android.addmore.best.on.computer = కంప్యూటర్‌లోనే బాగుంటుంది
 
 android.addmore.browse.all.importers = మీ జర్నల్‌లో అన్ని ఇంపోర్టర్‌లను చూడండి
 
@@ -1903,7 +1903,7 @@ android.import.export.folder = ఎక్స్‌పోర్ట్ ఫోల్
 
 android.import.folder.individual = ఈ ఫోల్డర్ నుండి ఇంపోర్ట్ చేయడానికి విడి ఫైళ్లను ఎంచుకోండి. నిరంతర అప్‌డేట్‌ల కోసం, solstone యాప్‌లో ఫోల్డర్‌లను తెరవండి.
 
-android.import.note.incomplete = ఈ నోట్‌లో అటాచ్‌మెంట్‌లు లేవు లేదా వాటిని చదవడం సాధ్యం కాలేదు. అన్ని అటాచ్‌మెంట్‌లను చేర్చి మళ్ళీ ప్రయత్నించండి.
+android.import.note.incomplete = ఈ నోట్‌లో లేని లేదా చదవలేని అటాచ్‌మెంట్‌లు ఉన్నాయి. అన్ని అటాచ్‌మెంట్‌లను చేర్చి మళ్ళీ ప్రయత్నించండి.
 
 android.import.note.update = ఈ నోట్ మీ ఫోన్‌లో సేవ్ అయి ఉంది. దీని అటాచ్‌మెంట్‌లతో సహా ఇంపోర్ట్ చేయడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
 
