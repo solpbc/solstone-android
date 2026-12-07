@@ -1842,3 +1842,14 @@ android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.n
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.deck.tile.a11y.kind = ไทล์
+android.deck.tile.a11y.moved = ย้ายไปลำดับที่ { $position } จาก { $count }
+android.deck.tile.menu.earlier = เลื่อนไปก่อนหน้า
+android.deck.tile.menu.later = เลื่อนไปถัดไป
+android.deck.tile.menu.unpin = นำออกจากหน้าหลัก
+android.deck.tile.offline = เปิดเมื่อเชื่อมต่อแล้ว
+android.deck.tile.origin.agent = สร้างโดย { $agent }
+android.deck.tile.origin.file = เพิ่มจากไฟล์
+android.deck.tile.origin.record = จาก @{ $handle }
+android.deck.tile.origin.record.nohandle = ไทล์สาธารณะ
