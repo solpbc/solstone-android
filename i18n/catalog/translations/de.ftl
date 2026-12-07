@@ -104,7 +104,7 @@ android.addmore.section.other.devices = auf deinen anderen Geräten verfügbar
 
 android.addmore.section.this.phone = auf diesem Telefon
 
-android.addmore.stale.note = zeigt deine zuletzt gespeicherte Liste, während dein Journal offline ist.
+android.addmore.stale.note = deine zuletzt gespeicherte Liste wird angezeigt, während dein Journal offline ist.
 
 android.addmore.unpaired.note = verbinde ein Journal, um E-Mail, App-Abgleiche und Importe aus anderen Apps zu durchsuchen.
 
@@ -189,7 +189,7 @@ android.dashboard.credential = Bildschirmsperre verwenden
 
 android.dashboard.locked = dein Journal-Dashboard ist gesperrt
 
-android.dashboard.paused = Dashboard-Sperre ist an, aber dieses Gerät hat gerade keine Bildschirmsperre, sodass diese App dein Dashboard nicht sperren kann. deine Journal-PIN gilt weiter, falls du eine festgelegt hast. richte in den Einstellungen eine Bildschirmsperre ein, oder schalte die Dashboard-Sperre hier aus.
+android.dashboard.paused = Dashboard-Sperre ist an, aber dieses Gerät hat gerade keine Bildschirmsperre, sodass diese App dein Dashboard nicht sperren kann. deine Journal-PIN sperrt dein Dashboard immer noch, falls du eine festgelegt hast. richte in den Einstellungen eine Bildschirmsperre ein, oder schalte die Dashboard-Sperre hier aus.
 
 android.dashboard.settings = Geräteeinstellungen öffnen
 
@@ -537,7 +537,7 @@ android.import.error.journal.full = am Speicherort deines Journals reicht der Pl
 
 android.import.error.unreadable = diese Datei konnte auf diesem Gerät nicht mehr gelesen werden. Entferne sie und wähle die Datei erneut aus.
 
-android.import.export.folder = einen Export-Ordner importieren
+android.import.export.folder = Export-Ordner importieren
 
 android.import.files = Dateien
 
@@ -609,7 +609,7 @@ android.import.removes.copy.device.journal.may = das entfernt die Kopie auf dies
 
 android.import.removes.copy.device.so.won = das entfernt die Kopie auf diesem Gerät, also erreicht sie dein Journal nicht.
 
-android.import.rendition.unavailable = dein Journal kann dieses Format nicht lesen. öffne das Dokument in seiner ursprünglichen App und exportiere eine Kopie als PDF oder in einem anderen unterstützten Format.
+android.import.rendition.unavailable = dein Journal kann dieses Format nicht lesen. öffne das Dokument in seiner ursprünglichen App und exportiere eine Kopie als PDF oder eine andere unterstützte Datei.
 
 android.import.review.days = { $count ->
     [one] 1 Tag
@@ -620,7 +620,7 @@ android.import.review.detail.general = in deinem Journal gespeichert. Vorschau a
 
 android.import.review.detail.hour = in deinem Journal gespeichert. prüfe innerhalb einer Stunde, bevor dein Journal die wartende Kopie entfernt.
 
-android.import.review.detail.journal = wartet in deinem Journal. sieh es dir an und bestätige, um zu starten.
+android.import.review.detail.journal = wartet in deinem Journal. Vorschau anzeigen und bestätigen, um zu starten.
 
 android.import.review.expired.detail = die wartende Kopie in deinem Journal ist abgelaufen. dieses Gerät hält die Datei noch.
 
@@ -839,7 +839,7 @@ android.journal.join.held.checking = wird geprüft…
 
 android.journal.join.held.discard = Einladung verwerfen
 
-android.journal.join.held.needs.update.body = diese Einladung braucht eine neuere Version deines Journals, die Teilen unterstützt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. sobald dein Journal aktualisiert ist, versuch es noch einmal.
+android.journal.join.held.needs.update.body = diese Einladung braucht eine neuere Version deines Journals, die das Teilen unterstützt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. sobald dein Journal aktualisiert ist, versuch es noch einmal.
 
 android.journal.join.held.needs.update.title = dein Journal kann diese Einladung noch nicht öffnen
 
