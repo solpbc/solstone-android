@@ -163,7 +163,7 @@ class PhoneHomeTilesScreenshotTest {
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .testTag("t5Shot")
+                                .testTag("homeTilesShot")
                                 .background(MaterialTheme.colorScheme.background),
                         ) {
                             androidx.compose.runtime.key(shotKey) { shot() }
@@ -201,7 +201,7 @@ class PhoneHomeTilesScreenshotTest {
         }
 
         fun save(name: String) {
-            val image = composeRule.onNodeWithTag("t5Shot").captureToImage()
+            val image = composeRule.onNodeWithTag("homeTilesShot").captureToImage()
             FileOutputStream(File(dir, name)).use { image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
 
@@ -220,18 +220,18 @@ class PhoneHomeTilesScreenshotTest {
                 // On: sources, then three pins in pin order, then import and add more.
                 show(isDark, tablet, binding(on))
                 composeRule.onAllNodes(tileCards).assertCountEquals(3)
-                save("t5-$form-on-$suffix.png")
+                save("home-tiles-$form-on-$suffix.png")
 
                 // Offline: the cards stay and go quieter.
                 show(isDark, tablet, binding(on, offline = true), connected.copy(online = false))
                 composeRule.onAllNodes(tileCards).assertCountEquals(3)
-                save("t5-$form-offline-$suffix.png")
+                save("home-tiles-$form-offline-$suffix.png")
 
                 // Dark: the journal doesn't advertise tiles. Nothing stored is drawn.
                 show(isDark, tablet, binding(on.copy(availability = TilesAvailability.Off)))
                 composeRule.onAllNodes(tileCards).assertCountEquals(0)
                 composeRule.onAllNodesWithTag("cardMenu-${HomeCardKey.source("audio")}").assertCountEquals(0)
-                save("t5-$form-dark-$suffix.png")
+                save("home-tiles-$form-dark-$suffix.png")
             }
 
             // The card menu: a long press with no movement.
@@ -239,7 +239,7 @@ class PhoneHomeTilesScreenshotTest {
             composeRule.onNodeWithTag("tileCard-$talk").performTouchInput { longClick() }
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("cardMenuUnpin-${HomeCardKey.tile(talk)}").fetchSemanticsNode()
-            saveScreen("t5-phone-menu-$suffix.png")
+            saveScreen("home-tiles-phone-menu-$suffix.png")
 
             // A drag in progress: the card lifts and the slot it will land in is dashed.
             show(isDark, tablet = false, tiles = binding(on))
@@ -250,7 +250,7 @@ class PhoneHomeTilesScreenshotTest {
             }
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("dropSlot").fetchSemanticsNode()
-            save("t5-phone-drag-$suffix.png")
+            save("home-tiles-phone-drag-$suffix.png")
             composeRule.onNodeWithTag("tileCard-$gib").performTouchInput { up() }
             composeRule.waitForIdle()
         }
