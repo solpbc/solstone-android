@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, on a pinned tile card on home",
+  "context": "sub-line on a pinned tile card: the owner added this tile from a .tile file.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "ea92f9268ab90c2dca840d22c398be8dced65ce61fa8f734260537d0b633b1f5",
+  "risk": "routine",
+  "auto_merge": true
+}

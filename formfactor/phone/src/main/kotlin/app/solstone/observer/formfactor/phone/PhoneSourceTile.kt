@@ -73,6 +73,7 @@ fun PhoneSourceTile(
     onToggle: (SourceWish) -> Unit,
     modifier: Modifier = Modifier,
     paired: Boolean = false,
+    extraActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val label = sourceLabel(status.sourceId)
     val effectiveState = if (status.sourceId == "folders") foldersTileState(LocalPhoneFolders.current.state) else status.state
@@ -125,6 +126,7 @@ fun PhoneSourceTile(
                             },
                         )
                     }
+                    addAll(extraActions)
                 }
             },
         onClick = onOpen,

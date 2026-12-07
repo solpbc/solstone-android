@@ -1,0 +1,21 @@
+{
+  "description": "the solstone app to the owner, on a pinned tile card on home",
+  "context": "sub-line on a pinned tile card: the owner added a public tile by its address, and handle is the publisher's confirmed handle without the leading @, which this string adds.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "handle",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "08020c7fc2631fcd97084509dc0897b23b11f9bd9809874909d3ce5463909f81",
+  "risk": "routine",
+  "auto_merge": true
+}

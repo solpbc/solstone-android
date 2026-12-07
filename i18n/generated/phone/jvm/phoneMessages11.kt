@@ -2,6 +2,16 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.saved.device" to PhoneMessage("m616e64726f69642e7368656c662e73617665642e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved on this device"))),
+    "android.shelf.saved" to PhoneMessage("m616e64726f69642e7368656c662e7361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved"))),
+    "android.shelf.send.test.notification" to PhoneMessage("m616e64726f69642e7368656c662e73656e642e746573742e6e6f74696669636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send test notification"))),
+    "android.shelf.settings" to PhoneMessage("m616e64726f69642e7368656c662e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "settings"))),
+    "android.shelf.status" to PhoneMessage("m616e64726f69642e7368656c662e737461747573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "status"))),
+    "android.shelf.support.solstone.app" to PhoneMessage("m616e64726f69642e7368656c662e737570706f72742e736f6c73746f6e652e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "support.solstone.app"))),
+    "android.shelf.unpair.device" to PhoneMessage("m616e64726f69642e7368656c662e756e706169722e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair this device?"))),
+    "android.shelf.unpair" to PhoneMessage("m616e64726f69642e7368656c662e756e70616972", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair"))),
+    "android.shelf.when.there.s.something.worth" to PhoneMessage("m616e64726f69642e7368656c662e7768656e2e74686572652e732e736f6d657468696e672e776f727468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "when there's something worth a look"))),
+    "android.shellactivity.confirmjournalsmark" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e636f6e6669726d6a6f75726e616c736d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm your journal's mark to send held material."))),
     "android.shellactivity.connectagain" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e636f6e6e656374616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect again"))),
     "android.shellactivity.copyfulllinkchat" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e636f707966756c6c6c696e6b63686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "copy the full link from your chat and open it again."))),
     "android.shellactivity.googleplayservicesneeds" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e676f6f676c65706c617973657276696365736e65656473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Google Play services needs attention. enable or update it in phone settings to resume watch delivery."))),
@@ -52,14 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.source.intake.couldn.t.start" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e636f756c646e2e742e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake couldn't start"))),
     "android.source.intake.off.turn.any.time" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e6f66662e7475726e2e616e792e74696d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake is off. turn it on any time."))),
     "android.source.intake.was.stopped.by.system" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e7761732e73746f707065642e62792e73797374656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake was stopped by the system"))),
-    "android.source.journal" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal"))),
-    "android.source.journalconfirmed" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c636f6e6669726d6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal confirmed"))),
-    "android.source.lastcheck" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last check-in"))),
-    "android.source.lastcheck2" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b32", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s at last check-in"))),
-    "android.source.licenses" to PhoneMessage("m616e64726f69642e736f757263652e6c6963656e736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "licenses"))),
-    "android.source.manage.local.storage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage local storage"))),
-    "android.source.managephonestorage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e61676570686f6e6573746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage phone storage"))),
-    "android.source.materialstaysdevicesuntil" to PhoneMessage("m616e64726f69642e736f757263652e6d6174657269616c737461797364657669636573756e74696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "material stays on your devices until you connect a journal and confirm its mark."))),
-    "android.source.not.paired" to PhoneMessage("m616e64726f69642e736f757263652e6e6f742e706169726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not paired"))),
-    "android.source.not.paired.with.journal" to PhoneMessage("m616e64726f69642e736f757263652e6e6f742e7061697265642e776974682e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not paired with your journal"))),
 )

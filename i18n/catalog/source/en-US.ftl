@@ -1956,6 +1956,16 @@ android.deck.running.quietly =
     }
 android.deck.running.quietly.expanded = expanded
 android.deck.running.quietly.collapsed = collapsed
+android.deck.tile.origin.agent = made by { $agent }
+android.deck.tile.origin.file = added from a file
+android.deck.tile.origin.record = from @{ $handle }
+android.deck.tile.origin.record.nohandle = a public tile
+android.deck.tile.offline = opens when connected
+android.deck.tile.menu.earlier = move earlier
+android.deck.tile.menu.later = move later
+android.deck.tile.menu.unpin = remove from home
+android.deck.tile.a11y.kind = tile
+android.deck.tile.a11y.moved = moved to { $position } of { $count }
 android.addmore.search.placeholder = search sources, apps, or formats
 android.addmore.search.clear = clear search
 android.addmore.search.empty = nothing matched "{ $query }".

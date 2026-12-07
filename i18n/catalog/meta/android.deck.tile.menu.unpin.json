@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in a pinned tile card's menu on home",
+  "context": "menu item and accessibility action that unpins a tile so its card leaves home. the tile stays in the journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "bf0d4dfa18f8591e775c0344eb5e9595ebf32fb3a8b0eed62766129a22bd3135",
+  "risk": "routine",
+  "auto_merge": true
+}

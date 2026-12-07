@@ -107,6 +107,16 @@ public final class Select {
             case "android.deck.running.quietly": return "m616e64726f69642e6465636b2e72756e6e696e672e71756965746c79";
             case "android.deck.running.quietly.collapsed": return "m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e636f6c6c6170736564";
             case "android.deck.running.quietly.expanded": return "m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e657870616e646564";
+            case "android.deck.tile.a11y.kind": return "m616e64726f69642e6465636b2e74696c652e613131792e6b696e64";
+            case "android.deck.tile.a11y.moved": return "m616e64726f69642e6465636b2e74696c652e613131792e6d6f766564";
+            case "android.deck.tile.menu.earlier": return "m616e64726f69642e6465636b2e74696c652e6d656e752e6561726c696572";
+            case "android.deck.tile.menu.later": return "m616e64726f69642e6465636b2e74696c652e6d656e752e6c61746572";
+            case "android.deck.tile.menu.unpin": return "m616e64726f69642e6465636b2e74696c652e6d656e752e756e70696e";
+            case "android.deck.tile.offline": return "m616e64726f69642e6465636b2e74696c652e6f66666c696e65";
+            case "android.deck.tile.origin.agent": return "m616e64726f69642e6465636b2e74696c652e6f726967696e2e6167656e74";
+            case "android.deck.tile.origin.file": return "m616e64726f69642e6465636b2e74696c652e6f726967696e2e66696c65";
+            case "android.deck.tile.origin.record": return "m616e64726f69642e6465636b2e74696c652e6f726967696e2e7265636f7264";
+            case "android.deck.tile.origin.record.nohandle": return "m616e64726f69642e6465636b2e74696c652e6f726967696e2e7265636f72642e6e6f68616e646c65";
             case "android.export.notify.channel": return "m616e64726f69642e6578706f72742e6e6f746966792e6368616e6e656c";
             case "android.export.notify.checking": return "m616e64726f69642e6578706f72742e6e6f746966792e636865636b696e67";
             case "android.export.notify.pause": return "m616e64726f69642e6578706f72742e6e6f746966792e7061757365";

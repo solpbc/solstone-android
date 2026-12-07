@@ -46,6 +46,9 @@ import app.solstone.observer.formfactor.phone.measurementSystemNameBeforeApi28
 import androidx.compose.runtime.collectAsState
 import app.solstone.observer.formfactor.phone.LocalPhoneSharedSources
 import app.solstone.observer.formfactor.phone.LocalPhoneSourcesCatalog
+import app.solstone.observer.formfactor.phone.LocalPhoneTiles
+import app.solstone.observer.formfactor.phone.PhoneTilesBinding
+import app.solstone.observer.formfactor.phone.PhoneTilesUiState
 import app.solstone.observer.formfactor.phone.PhoneCatalogStatus
 import app.solstone.observer.formfactor.phone.PhoneCatalogUiState
 import app.solstone.observer.formfactor.phone.PhoneDefaultDetailStatus
@@ -1568,6 +1571,18 @@ class PhoneShellActivity : ComponentActivity() {
                     catalogClient.onConnectivityChanged(snapshot?.status?.online == true)
                 }
             }
+            val tilesClient = (application as PhoneApplication).tilePins
+            val homeOrderStore = (application as PhoneApplication).homeOrder
+            val tilesEntry by tilesClient.state.collectAsState()
+            // Only the confirmed pairing's own list reaches `home`.
+            val visibleTilesState = tilesEntry
+                .takeIf { journalOpenableNow && it.pairing == currentPairing?.clientCertFingerprint }
+                ?: PhoneTilesUiState()
+            val orderPairing = currentPairing?.clientCertFingerprint
+            var homeOrderKeys by remember(orderPairing) { mutableStateOf(homeOrderStore.read(orderPairing)) }
+            LaunchedEffect(snapshot?.status?.online, journalOpenableNow, currentPairing) {
+                if (journalOpenableNow) tilesClient.onConnectivityChanged(snapshot?.status?.online == true)
+            }
             val selfClientIds = buildSet {
                 currentPairing?.clientCertFingerprint?.takeIf { it.isNotBlank() }?.let(::add)
                 visibleSources?.selfCid?.takeIf { it.isNotBlank() }?.let(::add)
@@ -1605,6 +1620,20 @@ class PhoneShellActivity : ComponentActivity() {
                 LocalPhoneImport provides importBinding,
                 LocalPhoneCalendar provides calendarBinding,
                 LocalPhoneSharedSources provides PhoneSharedSourceInfo(visibleSources) { shared.refresh(detail = true) },
+                LocalPhoneTiles provides PhoneTilesBinding(
+                    state = visibleTilesState,
+                    journalOffline = snapshot?.status?.online == false,
+                    savedOrder = homeOrderKeys,
+                    onSaveOrder = { keys ->
+                        homeOrderKeys = keys
+                        homeOrderStore.write(orderPairing, keys)
+                    },
+                    onOpenTile = { pin ->
+                        WebTileLauncher.open(this@PhoneShellActivity, pin.tileId, pin.manifestCid, pin.title)
+                    },
+                    onUnpin = { id -> tilesClient.unpin(id) },
+                    onHomeVisible = tilesClient::setHomeVisible,
+                ),
                 LocalPhoneSourcesCatalog provides PhoneSourcesCatalogBinding(
                     state = visibleCatalogState,
                     selfClientIds = selfClientIds,
@@ -2529,6 +2558,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (ageHeld) return
         activityStarted = true
         container.onOwnerForeground(true)
+        (application as? PhoneApplication)?.tilePins?.setForeground(true)
         (application as? PhoneApplication)?.addStatusListener(statusListener)
         if (::statusHost.isInitialized) statusHost.onStart()
         attachCalendarUi()
@@ -2597,6 +2627,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (ageHeld) return
         activityStarted = false
         mainHandler.removeCallbacks(midnightTick)
+        (application as? PhoneApplication)?.tilePins?.setForeground(false)
         if (::statusHost.isInitialized) statusHost.onStop(isChangingConfigurations)
         if (!isChangingConfigurations) container.onOwnerForeground(false)
         (application as? PhoneApplication)?.removeStatusListener(statusListener)

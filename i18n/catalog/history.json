@@ -1656,6 +1656,157 @@
       "selector": null
     },
     {
+      "id": "android.deck.tile.a11y.kind",
+      "resource": "m616e64726f69642e6465636b2e74696c652e613131792e6b696e64",
+      "namespace": "android.deck.tile.a11y",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.a11y.moved",
+      "resource": "m616e64726f69642e6465636b2e74696c652e613131792e6d6f766564",
+      "namespace": "android.deck.tile.a11y",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [
+        {
+          "name": "position",
+          "type": "integer",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.menu.earlier",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6d656e752e6561726c696572",
+      "namespace": "android.deck.tile.menu",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.menu.later",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6d656e752e6c61746572",
+      "namespace": "android.deck.tile.menu",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.menu.unpin",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6d656e752e756e70696e",
+      "namespace": "android.deck.tile.menu",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.offline",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6f66666c696e65",
+      "namespace": "android.deck.tile",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.origin.agent",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6f726967696e2e6167656e74",
+      "namespace": "android.deck.tile.origin",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [
+        {
+          "name": "agent",
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.origin.file",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6f726967696e2e66696c65",
+      "namespace": "android.deck.tile.origin",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.origin.record",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6f726967696e2e7265636f7264",
+      "namespace": "android.deck.tile.origin",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [
+        {
+          "name": "handle",
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.deck.tile.origin.record.nohandle",
+      "resource": "m616e64726f69642e6465636b2e74696c652e6f726967696e2e7265636f72642e6e6f68616e646c65",
+      "namespace": "android.deck.tile.origin.record",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.export.notify.channel",
       "resource": "m616e64726f69642e6578706f72742e6e6f746966792e6368616e6e656c",
       "namespace": "android.export.notify",

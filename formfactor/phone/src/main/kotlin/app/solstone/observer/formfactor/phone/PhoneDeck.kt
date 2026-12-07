@@ -5,6 +5,18 @@ package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.phoneText
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.border
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import app.solstone.core.pl.TilePins
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +108,12 @@ fun PhoneDeck(
     val paired = readModel?.observer?.paired == true
     val foldersState = LocalPhoneFolders.current.state
     val watchPage = LocalPhoneWatchSource.current
+    // `home` on screen is what keeps the pin list fresh; the tiles client polls only then.
+    val homeVisible by rememberUpdatedState(LocalPhoneTiles.current.onHomeVisible)
+    DisposableEffect(paneOpen) {
+        homeVisible(!paneOpen)
+        onDispose { homeVisible(false) }
+    }
     Column(
         modifier
             .fillMaxSize()
@@ -185,6 +203,40 @@ internal fun PhoneSourceGrid(
 ) {
     var quietExpanded by rememberSaveable { mutableStateOf(false) }
     val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
+    val tiles = LocalPhoneTiles.current
+    val view = LocalView.current
+    val arrange = remember { DeckArrangeState() }
+    val pins = tiles.state.visiblePins
+    val pinsById = pins.associateBy { it.tileId }
+    val sourcesById = sources.associateBy { it.sourceId }
+    // Default order: today's sources, then pins in the journal's order. While tiles are dark the
+    // deck is exactly today's: no pins, no saved ranking applied, nothing to arrange.
+    val defaultOrder = sources.map { HomeCardKey.source(it.sourceId) } + pins.map { HomeCardKey.tile(it.tileId) }
+    val arranged = if (tiles.arrangeable) arrangeHomeCards(defaultOrder, tiles.savedOrder) else defaultOrder
+    val order = arrange.liveOrder?.takeIf { live -> live.toSet() == arranged.toSet() } ?: arranged
+    val cardCount = order.size + NON_SOURCE_TILE_COUNT
+    val chipPx = with(LocalDensity.current) { TILE_CHIP_DP.dp.roundToPx() }
+    fun commit(next: List<String>, moved: String) {
+        if (next == arranged) return
+        tiles.onSaveOrder(next)
+        val text = phoneText("android.deck.tile.a11y.moved", "position" to next.indexOf(moved) + 1, "count" to next.size)
+        @Suppress("DEPRECATION")
+        view.announceForAccessibility(text)
+    }
+    fun movesFor(key: String): HomeCardMoves {
+        val at = order.indexOf(key)
+        val tileId = HomeCardKey.tileId(key)
+        return HomeCardMoves(
+            canEarlier = at > 0,
+            canLater = at in 0 until order.lastIndex,
+            onEarlier = { commit(moveHomeCard(order, key, -1), key) },
+            onLater = { commit(moveHomeCard(order, key, 1), key) },
+            onUnpin = tileId?.let { id -> { tiles.onUnpin(id) } },
+        )
+    }
+    // The grid's gesture detector outlives a composition, so it reads these through state.
+    val orderNow by rememberUpdatedState(order)
+    val dropNow by rememberUpdatedState<(String, List<String>) -> Unit>({ moved, landed -> commit(landed, moved) })
 
     LazyVerticalGrid(
         // Fixed column count keeps rows balanced across all breakpoints.
@@ -192,6 +244,15 @@ internal fun PhoneSourceGrid(
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
+            .deckArrangeGestures(
+                enabled = tiles.arrangeable,
+                grid = gridState,
+                movable = { orderNow },
+                state = arrange,
+                onLongPress = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) },
+                onMenu = { key -> arrange.menuKey = key },
+                onDropped = { moved, landed -> dropNow(moved, landed) },
+            )
             .testTag("sourceGrid"),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
@@ -206,34 +267,86 @@ internal fun PhoneSourceGrid(
                 )
             }
         }
-        itemsIndexed(sources, key = { _, item -> item.sourceId }) { index, status ->
-            if (status.sourceId == WatchCourierStrings.WATCH) {
-                val watch = LocalPhoneWatchSource.current
-                PhoneNonSourceTile(
-                    label = sourceLabel(WatchCourierStrings.WATCH),
-                    subLine = watchTileSubLine(watch),
-                    glyph = R.drawable.phone_source_watch,
-                    index = index,
-                    count = sources.size + NON_SOURCE_TILE_COUNT,
-                    testTag = "sourceTile-${WatchCourierStrings.WATCH}",
-                    onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
-                    dashed = false,
-                )
-            } else PhoneSourceTile(
-                status = status,
-                index = index,
-                count = sources.size + NON_SOURCE_TILE_COUNT,
-                onOpen = { onOpenSource(status.sourceId) },
-                onToggle = { wish -> onToggle(status.sourceId, wish) },
-                paired = paired,
-            )
+        itemsIndexed(order, key = { _, key -> key }) { index, key ->
+            val lifted = arrange.draggingKey == key
+            val moves = if (tiles.arrangeable) movesFor(key) else null
+            Box(
+                Modifier
+                    .animateItem()
+                    .zIndex(if (lifted) 1f else 0f)
+                    .then(if (lifted) Modifier.shellDashedSurface(MaterialTheme.colorScheme.primary, ShellMetrics.tileRadius).testTag("dropSlot") else Modifier),
+            ) {
+                val cardModifier = if (lifted) {
+                    Modifier
+                        .graphicsLayer {
+                            val t = arrange.translation(gridState, key)
+                            translationX = t.x
+                            translationY = t.y
+                            rotationZ = -1.2f
+                            scaleX = 1.03f
+                            scaleY = 1.03f
+                            shadowElevation = 8.dp.toPx()
+                            shape = ShellMetrics.tileShape
+                        }
+                        .border(1.dp, MaterialTheme.colorScheme.primary, ShellMetrics.tileShape)
+                } else {
+                    Modifier
+                }
+                val pin = HomeCardKey.tileId(key)?.let(pinsById::get)
+                val status = HomeCardKey.sourceId(key)?.let(sourcesById::get)
+                when {
+                    pin != null -> PhoneWebTileCard(
+                        pin = pin,
+                        iconBytes = TilePins.chooseIcon(pin.icons, chipPx)?.let { tiles.state.icons[it.cid] },
+                        offline = tiles.offline,
+                        index = index,
+                        count = cardCount,
+                        onOpen = { tiles.onOpenTile(pin) },
+                        actions = moves?.accessibilityActions().orEmpty(),
+                        modifier = cardModifier,
+                    )
+                    status?.sourceId == WatchCourierStrings.WATCH -> {
+                        val watch = LocalPhoneWatchSource.current
+                        PhoneNonSourceTile(
+                            label = sourceLabel(WatchCourierStrings.WATCH),
+                            subLine = watchTileSubLine(watch),
+                            glyph = R.drawable.phone_source_watch,
+                            index = index,
+                            count = cardCount,
+                            testTag = "sourceTile-${WatchCourierStrings.WATCH}",
+                            onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
+                            dashed = false,
+                            actions = moves?.accessibilityActions().orEmpty(),
+                            modifier = cardModifier,
+                        )
+                    }
+                    status != null -> PhoneSourceTile(
+                        status = status,
+                        index = index,
+                        count = cardCount,
+                        onOpen = { onOpenSource(status.sourceId) },
+                        onToggle = { wish -> onToggle(status.sourceId, wish) },
+                        paired = paired,
+                        extraActions = moves?.accessibilityActions().orEmpty(),
+                        modifier = cardModifier,
+                    )
+                }
+                if (moves != null) {
+                    HomeCardMenu(
+                        key = key,
+                        expanded = arrange.menuKey == key,
+                        moves = moves,
+                        onDismiss = { arrange.menuKey = null },
+                    )
+                }
+            }
         }
         item(key = "importTile") {
             PhoneImportHomeTile(
                 state = LocalPhoneImport.current.state,
                 catalogReviews = catalogReviews,
-                index = sources.size,
-                count = sources.size + NON_SOURCE_TILE_COUNT,
+                index = order.size,
+                count = cardCount,
                 onOpen = onOpenImport,
             )
         }
@@ -242,8 +355,8 @@ internal fun PhoneSourceGrid(
                 label = phoneText("android.setup.add.more"),
                 subLine = phoneText("android.setup.sources"),
                 glyph = R.drawable.phone_add_more,
-                index = sources.size + 1,
-                count = sources.size + NON_SOURCE_TILE_COUNT,
+                index = order.size + 1,
+                count = cardCount,
                 testTag = "addMoreTile",
                 dashed = true,
                 onOpen = onOpenAddMore,
@@ -662,12 +775,15 @@ private fun PhoneNonSourceTile(
     testTag: String,
     onOpen: () -> Unit,
     dashed: Boolean = true,
+    actions: List<CustomAccessibilityAction> = emptyList(),
+    modifier: Modifier = Modifier,
 ) {
     PhoneTileSurface(
-        modifier = Modifier
+        modifier = modifier
             .semantics {
                 role = Role.Button
                 collectionItemInfo = CollectionItemInfo(index, count, 0, 1)
+                if (actions.isNotEmpty()) customActions = actions
             }
             .testTag(testTag),
         onClick = onOpen,

@@ -90,6 +90,8 @@ class PhoneApplication : ObserverApplication(
 ), app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
     internal val sharedSources by lazy { phoneSharedSources(this) }
     internal val sourcesCatalog by lazy { phoneSourcesCatalog(this) }
+    internal val tilePins by lazy { phoneTilePins(this) }
+    internal val homeOrder by lazy { PhoneHomeOrderStore(noBackupFilesDir.resolve("home-order.json")) }
 
     // ⚠ A source check the system starts in a fresh process brings the whole runtime up, so a closed
     // age gate refuses it here, before anything is created.
@@ -724,6 +726,7 @@ class PhoneApplication : ObserverApplication(
         inactiveNotificationRequested = false
         sharedSources // Restore or retire the pairing-bound view before showing the shell.
         sourcesCatalog // Subscribe to pairing/confirmation changes before showing the shell.
+        tilePins // Restore or clear the pairing's stored pin list before showing the shell.
         followPairing()
         // ⚠ Installed here rather than passed in, because the container is shared with surfaces that
         // have no stop control. Without it a stopped source reads `setting up / getting ready…`
@@ -829,6 +832,7 @@ class PhoneApplication : ObserverApplication(
                 }.getOrNull()
             }
             sharedSources.update(model.online, advertised)
+            tilePins.onConnectivityChanged(model.online)
         }
         // The alarm follows the line the widget shows, which leaves the link out with no service running.
         syncGapAlarm(

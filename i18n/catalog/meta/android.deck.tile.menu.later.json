@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in a card's menu on home",
+  "context": "menu item and accessibility action that moves a card on home one place later in the grid.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "b89b09d7e1f5e35ab5fecd3c82b06bbf44689809fcf87ff89a6ab5feb0f5c2d1",
+  "risk": "routine",
+  "auto_merge": true
+}
