@@ -1985,3 +1985,13 @@ android.import.review.thoughts =
 android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = en espera en tu diario. previsualiza y confirma para empezar.
+android.deck.tile.a11y.kind = mosaico
+android.deck.tile.a11y.moved = pasó al { $position } de { $count }
+android.deck.tile.menu.earlier = mover antes
+android.deck.tile.menu.later = mover después
+android.deck.tile.menu.unpin = quitar de inicio
+android.deck.tile.offline = se abre al conectar
+android.deck.tile.origin.agent = creado por { $agent }
+android.deck.tile.origin.file = agregado desde un archivo
+android.deck.tile.origin.record = de @{ $handle }
+android.deck.tile.origin.record.nohandle = un mosaico público
