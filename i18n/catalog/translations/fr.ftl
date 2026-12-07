@@ -637,7 +637,7 @@ android.journal.that.link.isn.t.available = ce lien n’est pas disponible dans 
 
 android.journal.join.held.checking = vérification en cours…
 
-android.journal.join.held.discard = retirer l’invitation
+android.journal.join.held.discard = abandonner l’invitation
 
 android.journal.join.held.needs.update.body = cette invitation nécessite une version plus récente de ton journal prenant en charge le partage. l’invitation reste enregistrée sur cet appareil ; inutile de te la renvoyer. une fois ton journal mis à jour, réessaie.
 
@@ -1874,7 +1874,7 @@ android.dashboard.unlock = déverrouiller
 
 android.dashboard.setup = configure un verrouillage de l’écran dans les paramètres android pour utiliser le déverrouillage de l’appareil ici.
 
-android.dashboard.paused = le verrouillage du tableau de bord est activé, sans verrouillage de l’écran sur cet appareil. ton code PIN du journal fonctionne toujours s’il est défini. configure un verrouillage dans Paramètres ou désactive cette option ici.
+android.dashboard.paused = le verrouillage du tableau de bord activé, sans verrouillage d’écran sur cet appareil, donc cette app ne peut pas le verrouiller. ton code PIN du journal fonctionne toujours s’il est défini. configure-en un dans Paramètres ou désactive ici.
 
 android.dashboard.turnoff = désactiver le verrouillage du tableau de bord
 
