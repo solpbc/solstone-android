@@ -1,10 +1,142 @@
+android.wear.allow.microphone.access.in.settings.then.start.again = ဆက်တင်များတွင် မိုက်ခရိုဖုန်း သုံးခွင့်ပေးပြီး ပြန်စပါ။
+
+android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = အခြားအက်ပ်တစ်ခုက မိုက်ခရိုဖုန်းကို သုံးနေခြင်း ဖြစ်နိုင်သည်။ ဆက်ရှင်ကို မရပ်မချင်း ဆက်ကြိုးစားနေမည်။
+
+android.wear.app.name = solstone
+
+android.wear.audio.interrupted = အသံ ပြတ်တောက်သွားသည်
+
+android.wear.audio.needs.attention = အသံ စစ်ဆေးရန်လိုသည်
+
+android.wear.complication.spoken = ဆက်ရှင်အခြေအနေ မသိရပါ။ solstone ကို ဖွင့်ပါ။
+
+android.wear.complication.unknown = ?
+
+android.wear.couldn.t.check = စစ်ဆေးမရပါ
+
+android.wear.count = { $count }
+
+android.wear.details = အသေးစိတ်
+
+android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = နာရီဆက်တင်များတွင် နေရာလွတ်အောင်လုပ်ပါ၊ သို့မဟုတ် သိမ်းထားသည့်အသံ လွှဲပေးနိုင်ရန် ဖုန်းတွင် solstone ကို ဖွင့်ပါ။ ပြီးလျှင် ပြန်စပါ။
+
+android.wear.header.spoken = { $status }၊ { $duration }
+
+android.wear.held.on.your.watch = လက်ပတ်နာရီတွင် သိမ်းထားသည်
+
+android.wear.hours.minutes.short = { $hours } နာရီ { $minutes } မိနစ်
+
+android.wear.hours.minutes.spoken = { $hours } { $minutes }
+
+android.wear.hours.spoken =
+    { $count ->
+        *[other] { $count } နာရီ
+    }
+
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = ဘာမှ မလွှဲရသေးလျှင် စက်နှစ်လုံးစလုံးတွင် solstone နှင့် Google Play services ကို အပ်ဒိတ်လုပ်ပါ။
+
+android.wear.just.now = ခုနက
+
+android.wear.location.is.off.sessions.still.work.without.it = တည်နေရာ ပိတ်ထားသည်။ တည်နေရာမပါဘဲ ဆက်ရှင်များ အလုပ်လုပ်ဆဲဖြစ်သည်။
+
+android.wear.microphone.access.needed = မိုက်ခရိုဖုန်း အသုံးပြုခွင့် လိုသည်
+
+android.wear.microphone.stopped = မိုက်ခရိုဖုန်း ရပ်သွားသည်
+
+android.wear.minutes.ago = လွန်ခဲ့သည့် { $count } မိနစ်
+
+android.wear.minutes.short = { $count } မိနစ်
+
+android.wear.minutes.spoken =
+    { $count ->
+        *[other] { $count } မိနစ်
+    }
+
+android.wear.next.steps = { $session }{ $gap }{ $delivery }
+
+android.wear.not.yet = မရသေးပါ
+
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = အသိပေးချက်များ ပိတ်ထားသဖြင့် လုပ်ဆောင်နေစဉ် နာရီမျက်နှာပြင်တွင် solstone ပေါ်ချင်မှ ပေါ်မည်။
+
+android.wear.open = ဖွင့်
+
+android.wear.open.settings = ဆက်တင်များ ဖွင့်
+
+android.wear.open.solstone = solstone ဖွင့်
+
+android.wear.open.watch.settings = နာရီဆက်တင်များ ဖွင့်
+
+android.wear.phone.checked.in = ဖုန်းမှ အခြေအနေပြန်ပို့ပြီး
+
+android.wear.ready = အဆင်သင့်
+
+android.wear.relay.notice.full = လက်ပတ်နာရီ → ဖုန်း → ဂျာနယ်။ ၎င်း၏ ရီလေးကို အစမှအဆုံး ကုဒ်ဝှက်ထားကြောင်း Google က ဖော်ပြထားသည်။
+
+android.wear.relay.notice.short = Bluetooth သုံးမရလျှင် လက်ပတ်နာရီမှ ဖုန်းသို့ လွှဲပေးရာတွင် Google ၏ ကုဒ်ဝှက်ထားသော ရီလေးကို သုံးနိုင်သည်။
+
+android.wear.row.spoken = { $label }: { $value }
+
+android.wear.running = လည်ပတ်နေသည်
+
+android.wear.seconds.short = { $count } စက္ကန့်
+
+android.wear.seconds.spoken =
+    { $count ->
+        *[other] { $count } စက္ကန့်
+    }
+
+android.wear.session.ended.unexpectedly = ဆက်ရှင် ရုတ်တရက် ပြီးဆုံးသွားသည်
+
+android.wear.shows.what.happened = ဖြစ်ခဲ့သည့်အရာကို ပြသည်
+
+android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = လက်ပတ်နာရီတွင် သိမ်းထားသည့်အရာကို ဖုန်းပေါ်ရှိ solstone က လက်ခံသည်။ ဖုန်းတွင် အက်ပ်ကို ထည့်သွင်းပါ သို့မဟုတ် ဖွင့်ပါ။
+
+android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = အသံအချို့ကို ပို့ရန် မပြင်ဆင်နိုင်ခဲ့ပါ။ သိမ်းထားသည့်အသံက လက်ပတ်နာရီတွင်သာ ရှိနေသည်။
+
+android.wear.start = စတင်
+
+android.wear.start.a.session = ဆက်ရှင် စတင်
+
+android.wear.start.again = ပြန်စတင်
+
+android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = ပြန်စပါ။ မိုက်ခရိုဖုန်း ဒုတိယအကြိမ် ရပ်သွားလျှင် လက်ပတ်နာရီကို ပြန်စက်နှိုးပါ။
+
+android.wear.starting = စတင်နေသည်
+
+android.wear.starts.a.session = ဆက်ရှင် စတင်သည်
+
+android.wear.stop = ရပ်
+
+android.wear.stopped = ရပ်ထားသည်
+
+android.wear.stops.the.session = ဆက်ရှင်ကို ရပ်သည်
+
+android.wear.taking.it.in = လက်ခံနေသည်
+
+android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = အက်ပ် ပိတ်သွားသည် သို့မဟုတ် လက်ပတ်နာရီ ပြန်စတင်ခဲ့သည်။ နောက်ဆုံးမိနစ်အနည်းငယ် မပြည့်စုံဘဲ ရှိနေနိုင်သည်။
+
+android.wear.tile.spoken = solstone။ ဆက်ရှင် စတင်။ ဖွင့်။
+
+android.wear.update.solstone.on.your.phone = ဖုန်းတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ
+
+android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = သိမ်းထားသည့်အရာ လွှဲပေးနိုင်ရန် ဖုန်းတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ။
+
+android.wear.update.solstone.on.your.watch = လက်ပတ်နာရီတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ
+
+android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = သိမ်းထားသည့်အရာ လွှဲပေးနိုင်ရန် လက်ပတ်နာရီတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ။
+
+android.wear.watch.storage.is.full = နာရီသိုလှောင်နေရာ ပြည့်နေသည်
+
+android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = ဖုန်းက လက်မခံမချင်း သိမ်းထားသည့်အရာ ဤနေရာတွင်သာ ရှိနေမည်။ solstone ထည့်ထားသည့် ဖုန်းကို အနီးတွင် ထားပါ။
+
 android.about.android = android
 
 android.about.android.app = android အက်ပ်
 
 android.about.appline.journalline =
-    { $appline }
-    { $journalline }
+
+        { $appline }
+        { $journalline }
 
 android.about.comfortaa.typeface.solstone.set.by = solstone တွင် သုံးထားသည့် Comfortaa ဖောင့်ကို Johan Aakerlund ဖန်တီးထားသည်။
 
@@ -16,17 +148,20 @@ android.about.copyright.n2026.sol.pbc.fixed = မူပိုင်ခွင့�
 
 android.about.couldn.t.copy.select.text = ကူးယူမရပါ။ စာသားကို ရွေးပြီး ကူးယူပါ။
 
-android.about.freshnessdays = { $count ->
-    *[other] လွန်ခဲ့သည့် { $count } ရက်
-}
+android.about.freshnessdays =
+    { $count ->
+        *[other] လွန်ခဲ့သည့် { $count } ရက်
+    }
 
-android.about.freshnesshours = { $count ->
-    *[other] လွန်ခဲ့သည့် { $count } နာရီ
-}
+android.about.freshnesshours =
+    { $count ->
+        *[other] လွန်ခဲ့သည့် { $count } နာရီ
+    }
 
-android.about.freshnessminutes = { $count ->
-    *[other] လွန်ခဲ့သည့် { $count } မိနစ်
-}
+android.about.freshnessminutes =
+    { $count ->
+        *[other] လွန်ခဲ့သည့် { $count } မိနစ်
+    }
 
 android.about.freshnessnow = ခုနက
 
@@ -34,23 +169,9 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = ဂျာနယ်
-
 android.about.journal.unknown = ဂျာနယ်ကို မသိရသေးပါ
 
 android.about.last.seen.phrase = နောက်ဆုံးတွေ့ရှိချိန် { $relative }
-
-android.about.line.arch.exact = { $space }· { $arch }
-
-android.about.line.build.exact = { $space }({ $build })
-
-android.about.line.nameversion = { $name } { $version }
-
-android.about.line.os.exact = { $space }· { $os }
-
-android.about.line.osversion.exact = { $space }· { $os } { $version }
-
-android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
 
 android.about.may.share.change.under.terms = GNU Affero General Public License ဗားရှင်း 3 ပါ စည်းကမ်းများအတိုင်း မျှဝေနိုင်ပြီး ပြင်နိုင်သည်။ စာအပြည့်အစုံကို အောက်တွင် ဖတ်နိုင်သည်။
 
@@ -70,14 +191,6 @@ android.about.solstone.open.source.under.agpl = solstone သည် AGPL အေ�
 
 android.about.what.app = ဤအက်ပ်ထဲတွင် ပါဝင်သည့်အရာများ
 
-android.agesignal.openplay = Google Play ဖွင့်
-
-android.agesignal.parentapproval = solstone ၏ ဤဗားရှင်းကို ဆက်သုံးရန် မိဘ သို့မဟုတ် အုပ်ထိန်းသူ၏ ခွင့်ပြုချက် လိုသည်။
-
-android.agesignal.playverification = solstone ကို မသုံးမီ Google Play က အသက်ကို အတည်ပြုရန် လိုသည်။
-
-android.agesignal.under13 = solstone ကို အသက် 13 နှစ်နှင့်အထက် သုံးနိုင်သည်။
-
 android.calendar.add.these.journal = ယင်းတို့ကို ဂျာနယ်ထဲ ထည့်
 
 android.calendar.all.only.history.phone.s = အားလုံးဆိုသည်မှာ ဤဖုန်းပြက္ခဒိန်တွင် သိမ်းထားသမျှသာ ဖြစ်သည်။ အကောင့်ထဲရှိ အားလုံး မပါပါ။
@@ -88,9 +201,10 @@ android.calendar.allow.calendar = ပြက္ခဒိန် သုံးခွ
 
 android.calendar.allow.calendar.access.preview.events = ဖြစ်ရပ်များကို အစမ်းကြည့်ရန် ပြက္ခဒိန် သုံးခွင့်ပေးပါ။ အတည်မပြုမချင်း ဘာမှ မထည့်ပါ။
 
-android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
-    *[other] { $total } ခုအနက် { $done } ခု လက်ခံပြီး · ဆက်လက်ခံနေသည်
-}
+android.calendar.bringing.state.importcompleted.state.importtotal =
+    { $done ->
+        *[other] { $total } ခုအနက် { $done } ခု လက်ခံပြီး · ဆက်လက်ခံနေသည်
+    }
 
 android.calendar.calendar.brings.events.phone.can = ပြက္ခဒိန်က ဤဖုန်း ဖတ်နိုင်သည့် ဖြစ်ရပ်များကို လက်ခံသည်။ မှတ်စုများ၊ နေရာများ၊ ဖိတ်ထားသူများ၊ အားလပ်ရက်များနှင့် မွေးနေ့များ ပါဝင်သည်။ အားလုံး ဂျာနယ်ထဲ ရောက်သည်။
 
@@ -138,231 +252,12 @@ android.calendar.what.s.already.journal.stays = ခဏရပ်လျှင် �
 
 android.calendar.while.calendar.solstone.app.checks = ပြက္ခဒိန် ဖွင့်ထားစဉ် solstone အက်ပ်က နောက်ကွယ်တွင် စစ်ဆေးသည်။ android ကြောင့် စစ်ဆေးမှု နောက်ကျနိုင်သည်။
 
-android.export.notify.channel = ဂျာနယ်မိတ္တူ သိမ်းနေသည်
-
-android.export.notify.checking = { $filename } · ဖိုင် စစ်ဆေးနေသည်
-
-android.export.notify.pause = ခဏရပ်
-
-android.export.notify.paused = { $total } အနက် { $saved } တွင် ခဏရပ်ထားသည်
-
-android.export.notify.resume = ဆက်လုပ်
-
-android.export.notify.saving = { $filename } · { $total } အနက် { $saved }
-
-android.export.notify.starting = သိမ်းရန် ပြင်ဆင်နေသည်…
-
-android.export.notify.title = ဂျာနယ်မိတ္တူ သိမ်းနေသည်
-
-android.folders.add = ဖိုင်တွဲ ထည့်
-
-android.folders.already.added = { $folder } ကို ထည့်ပြီးသား ဖြစ်သည်။
-
-android.folders.android.bg.default = solstone အက်ပ်ကို ဖွင့်ချိန်တွင် ပြောင်းလဲမှုများကို ရှာသဖြင့် ဂျာနယ်ထဲ ရောက်ရန် အချိန်ကြာနိုင်သည်။
-
-android.folders.android.bg.proven = solstone အက်ပ်ကို ဖွင့်ချိန်နှင့် နောက်ကွယ်တွင် အခါအားလျော်စွာ ပြောင်းလဲမှုများကို ရှာသည်။ ဂျာနယ်ထဲ ရောက်ရန် အချိန်ကြာနိုင်သည်။ အက်ပ်ကို အတင်းရပ်ပြီးနောက် ပြန်စစ်ဆေးရန် ဖွင့်ပါ။
-
-android.folders.android.cant.read.page = solstone အက်ပ်က { $folder } ကို ဖတ်မရတော့ပါ။ ဖိုင်တွဲ ရွှေ့သွားခြင်း ဖြစ်နိုင်သည်။ ပြောင်းလဲမှုများ ဆက်ဝင်ရန် ဖိုင်တွဲကို ပြန်ရွေးပါ။
-
-android.folders.android.cant.read.tile = { $folder } ကို ဖတ်မရပါ။
-
-android.folders.android.download.helper = android က ပင်မ Download ဖိုင်တွဲကို ရွေးခွင့်မပြုပါ။ ဖိုင်တွဲခွဲတစ်ခုကို ရွေးပါ။
-
-android.folders.backfill.note = ရက်အဟောင်းများကို လတ်တလောရက်များပြီးမှ စီမံလုပ်ဆောင်သည်။ သင့်ဂျာနယ်၏ အခြေအနေစာမျက်နှာတွင် တိုးတက်မှုကို ကြည့်ပါ။
-
-android.folders.bring.older = ဖိုင်အဟောင်းများ ထည့်သွင်း
-
-android.folders.check.now = ယခု စစ်ဆေးပါ
-
-android.folders.choose = ဖိုင်တွဲ ရွေး
-
-android.folders.choose.another = အခြားဖိုင်တွဲ ရွေး
-
-android.folders.choose.this = ဖိုင်တွဲကို ရွေး
-
-android.folders.confirm.bring.in = { $count ->
-    *[other] { $count } ခု ထည့်
-}
-
-android.folders.confirm.start.today = ယနေ့မှ စတင်
-
-android.folders.detail.intro = ယင်းကို ဖွင့်ထားချိန်တွင် solstone အက်ပ်က { $folder } မှ ပြောင်းလဲမှုများကို လက်ခံပြီး ဂျာနယ်ထဲ 5 မိနစ်စာ အပိုင်းများအဖြစ် ထည့်သည်။
-
-android.folders.error.cant.open = solstone အက်ပ်က ဤဖိုင်တွဲကို ဖွင့်မရပါ။ အခြားဖိုင်တွဲ ရွေးပါ။
-
-android.folders.error.cant.read.files = { $count ->
-    *[other] ဖိုင် { $count } ဖိုင် ဖတ်မရခဲ့ပါ။
-}
-
-android.folders.error.fallback.details = { $count ->
-    *[other] ဖိုင် { $count } ဖိုင်၏ အကြောင်းအရာကို မထည့်နိုင်ခဲ့ပါ။ ၎င်းတို့၏ အသေးစိတ်သာ ဝင်လာသည်။
-}
-
-android.folders.error.storage.refused = ထိုသိုလှောင်ရေးအက်ပ်က solstone အက်ပ်ကို ဤဖိုင်တွဲ ဖွင့်ခွင့်မပေးပါ။ ဤစက်ပေါ်ရှိ ဖိုင်တွဲတစ်ခု ရွေးပါ။
-
-android.folders.facet.active.help = ဤဖိုင်တွဲမှ အပိုင်းအသစ်များ { $facet } ထဲ ရောက်မည်။
-
-android.folders.facet.heading = ကဏ္ဍ (မရွေးလည်းရသည်)
-
-android.folders.facet.journal.update = ကဏ္ဍ ရွေးရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။
-
-android.folders.facet.none = မရှိပါ
-
-android.folders.facet.none.help = ဤဖိုင်တွဲမှ အပိုင်းတိုင်းကို ထည့်မည့် ကဏ္ဍကို ရွေးပါ။
-
-android.folders.facet.offline = ဂျာနယ် အော့ဖ်လိုင်းဖြစ်နေချိန် ကဏ္ဍများ မရနိုင်ပါ။
-
-android.folders.facet.setup.help = ဤဖိုင်တွဲမှ အပိုင်းတိုင်း { $facet } ထဲ ရောက်မည်။
-
-android.folders.facet.unpaired = ကဏ္ဍ ရွေးရန် ဂျာနယ်တစ်ခု ချိတ်ဆက်ပါ။
-
-android.folders.fact.other.off = ရွေးထားသည့် အမျိုးအစားများသာ ဂျာနယ်ထဲ ရောက်သည်။ ထိုဖိုင်များထဲမှ တစ်ခုခု ကြီးလွန်းလျှင် သို့မဟုတ် ဖတ်မရလျှင် အမည်နှင့် အသေးစိတ်အချက်အလက်သာ ရောက်သည်။
-
-android.folders.fact.other.on = ရွေးထားသည့် အမျိုးအစားများထဲ မပါသော ဖိုင်များအတွက် အမျိုးအစား မသိသည့် ဖိုင်များ အပါအဝင် အမည်နှင့် အသေးစိတ်အချက်အလက်သာ ဂျာနယ်ထဲ ရောက်သည်။ ရွေးထားသည့် အမျိုးအစားများထဲရှိ ကြီးလွန်းသည့် သို့မဟုတ် ဖတ်မရသည့် ဖိုင်များလည်း အမည်နှင့် အသေးစိတ်အချက်အလက်အဖြစ်သာ ရောက်သည်။
-
-android.folders.fact.stays = ဖိုင်တွဲမှ ဖိုင်တစ်ခု ဖျက်လျှင်၊ ခဏရပ်လျှင် သို့မဟုတ် ယင်းကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
-
-android.folders.finish.setup = { $folder } ကို စီစဉ်သတ်မှတ်ခြင်း အပြီးသတ်ပါ။
-
-android.folders.intro = ယင်းကို ဖွင့်ထားချိန်တွင် solstone အက်ပ်က ရွေးထားသည့် ဖိုင်တွဲများမှ ပြောင်းလဲမှုများကို လက်ခံပြီး ဂျာနယ်ထဲ 5 မိနစ်စာ အပိုင်းများအဖြစ် ထည့်သည်။
-
-android.folders.items.count = { $count ->
-    *[other] { $count } ခု
-}
-
-android.folders.journal.update = ဂျာနယ် အပ်ဒိတ်ကို စောင့်နေသည်။ ပြောင်းလဲမှုများ ဤစက်တွင် စောင့်နေမည်။
-
-android.folders.kind.documents = စာရွက်စာတမ်းများ
-
-android.folders.kind.documents.desc = PDF ဖိုင်များနှင့် ပိုရှည်သည့် စာရွက်စာတမ်းများ။ တစ်နာရီကြာ ထပ်မသိမ်းသည့်အခါ ပြင်ဆင်ချက်များ ဝင်လာသည်။
-
-android.folders.kind.notes = မှတ်စုများ
-
-android.folders.kind.notes.desc = markdown နှင့် စာသား မှတ်စုများ။ တည်းဖြတ်သည့်အတိုင်း ပြောင်းလဲမှုများ ဝင်လာသည်။
-
-android.folders.kind.other = အခြားဖိုင်များ (အမည်နှင့် အသေးစိတ်အချက်အလက်သာ)
-
-android.folders.kind.other.desc = ထည့်သွင်းရေးပရိုဂရမ်များ၊ အသံ၊ ဗီဒီယိုနှင့် အခြားဖိုင်များ။ အမည်၊ အရွယ်အစားနှင့် ဖိုင်အသေးစိတ်အချက်အလက်များသာ ရောက်သည်။ ဖိုင်အကြောင်းအရာ မည်သည့်အခါမျှ မရောက်ပါ။
-
-android.folders.kind.photos = ဓာတ်ပုံများ
-
-android.folders.kind.photos.desc = ဓာတ်ပုံများနှင့် အခြားပုံများ။
-
-android.folders.kind.screenshots = မျက်နှာပြင်ပုံများ
-
-android.folders.kind.screenshots.desc = ဤဖိုင်တွဲတွင် သိမ်းထားသည့် မျက်နှာပြင်ပုံများ။
-
-android.folders.kind.transcripts = အသံမှ ကူးထားသည့်စာများ
-
-android.folders.kind.transcripts.desc = စာတန်းထိုးများနှင့် သိမ်းထားသည့် အသံမှ ကူးထားသည့်စာများ။
-
-android.folders.kinds.edit.note = ဤအမျိုးအစားများ၏ အပြောင်းအလဲများက ယခုမှစ၍ သက်ရောက်သည်။ သင့်ဂျာနယ်ထဲ ရောက်ပြီးသမျှ ထိုနေရာတွင် ဆက်ရှိမည်။
-
-android.folders.kinds.heading = ဝင်လာမည့် အရာများ
-
-android.folders.kinds.validation = ထည့်သွင်းရန် အနည်းဆုံး အမျိုးအစားတစ်ခု ရွေးပါ။
-
-android.folders.off.reason = ဤဖိုင်တွဲကို ပိတ်ထားသည်။ ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
-
-android.folders.open.folder = { $folder } ဖွင့်
-
-android.folders.overlap.body = နှစ်နေရာစလုံးတွင်ရှိသည့် ဖိုင်များ ဂျာနယ်ထဲ နှစ်ကြိမ် ရောက်နိုင်သည်။ အခြားဖိုင်တွဲတစ်ခု ရွေးနိုင်သလို ဤဖိုင်တွဲကိုသာ သုံးနိုင်သည်။
-
-android.folders.overlap.fact = { $other } နှင့် ထပ်နေသည်။
-
-android.folders.overlap.folder = { $name } ဖိုင်တွဲ
-
-android.folders.overlap.heading = ဤဖိုင်တွဲက { $other } နှင့် ထပ်နေသည်။
-
-android.folders.overlap.obsidian = Obsidian vault ({ $name })
-
-android.folders.overlap.override = ဤဖိုင်တွဲကိုသာ ဆက်သုံး
-
-android.folders.overlap.screenshots = မျက်နှာပြင်ပုံ ဖိုင်တွဲ ({ $name })
-
-android.folders.page.backfill = { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
-
-android.folders.paused.reason = ဤဖိုင်တွဲအတွက် ထပ်တူညှိမှုကို ခဏရပ်ထားသည်။ ဆက်မလုပ်မချင်း ပြောင်းလဲမှုများ ဤစက်တွင် စောင့်နေမည်။
-
-android.folders.preview.already.note = ဂျာနယ်ထဲတွင် ရှိပြီးသားအရာများကို ထပ်မံ ထည့်သွင်းမည် မဟုတ်ပါ။
-
-android.folders.preview.before.confirm = အတည်မပြုမချင်း ဤဖိုင်တွဲမှ ဘာမှ ဝင်မလာပါ။
-
-android.folders.preview.both = { $content } · { $meta }
-
-android.folders.preview.checking = ဤဖိုင်တွဲကို စစ်ဆေးနေသည်…
-
-android.folders.preview.content.only = { $count ->
-    *[other] အကြောင်းအရာပါ ဖိုင် { $count } ဖိုင် ({ $size })
-}
-
-android.folders.preview.days = { $count ->
-    *[other] { $count } ရက်
-}
-
-android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
-
-android.folders.preview.failed = အထဲတွင် ရှိသမျှကို ရေတွက်ရန် ဤဖိုင်တွဲကို ဖတ်မရပါ။
-
-android.folders.preview.gloss = 5 မိနစ်အတွင်း ပြောင်းလဲခဲ့သည့် ဖိုင်များသည် အပိုင်းတစ်ခုတည်းတွင် အတူရှိသည်။ အသေးစိတ်သာပါသည့် ဖိုင်များအတွက် စဉ်းစားချက် မလိုပါ။
-
-android.folders.preview.header.range = { $items } · { $start } မှ { $end } အထိ
-
-android.folders.preview.heading = အစမ်းကြည့်
-
-android.folders.preview.meta.only = { $count ->
-    *[other] အခြားဖိုင် { $count } ဖိုင် (အသေးစိတ်သာ)
-}
-
-android.folders.preview.offline = ဂျာနယ် အော့ဖ်လိုင်းဖြစ်နေချိန် ခန့်မှန်းချက် မရနိုင်ပါ။ အတည်ပြုနိုင်သေးပြီး ဖိုင်များ ဤစက်တွင် စောင့်နေမည်။
-
-android.folders.preview.scope = ဖိုင်တွဲခွဲများလည်း ပါဝင်သည်။ မပြီးသေးသည့် ဒေါင်းလုဒ်များကို ပြီးသည်အထိ စောင့်သည်။ ဝှက်ထားသည့် ဖိုင်များကို ကျော်သည်။
-
-android.folders.preview.segments = { $count ->
-    *[other] အပိုင်း { $count } ပိုင်းခန့်
-}
-
-android.folders.preview.thoughts = { $count ->
-    *[other] စဉ်းစားချက် { $count } ခုခန့်
-}
-
-android.folders.preview.unpaired = ခန့်မှန်းချက် ကြည့်ရန် ဂျာနယ်တစ်ခု ချိတ်ဆက်ပါ။ အတည်ပြုနိုင်သေးပြီး ဖိုင်များ ဤစက်တွင် စောင့်နေမည်။
-
-android.folders.preview.work.label = ဂျာနယ်ထဲတွင် လုပ်ဆောင်ရမည့် အလုပ်ပမာဏ ခန့်မှန်းချက်
-
-android.folders.remove = ဖိုင်တွဲ ဖယ်ရှား
-
-android.folders.remove.body = ဤဖိုင်တွဲမှ ဘာမှ ဂျာနယ်ထဲ ထပ်မရောက်တော့ပါ။ ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။ { $folder } ထဲတွင် ဘာမှ မပြောင်းလဲပါ။
-
-android.folders.remove.title = solstone အက်ပ်မှ { $folder } ကို ဖယ်ရှားမည်လား။
-
-android.folders.source.label = ဖိုင်တွဲများ
-
-android.folders.tile.attention.many = ဖိုင်တွဲ { $count } ခု စစ်ဆေးရန်လိုသည်
-
-android.folders.tile.backfill = { $folder } · { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
-
-android.folders.tile.many = { $count ->
-    *[other] ဖိုင်တွဲ { $count } ခု
-}
-
-android.folders.tile.split = { $on } ခု ဖွင့်ထား · { $paused } ခု ခဏရပ်ထား
-
-android.folders.tile.two = { $first }၊ { $second }
-
-android.folders.tile.waiting = { $count } ခု ထပ်တူညှိရန် စောင့်နေသည်
-
-android.folders.turn.off = ပိတ်
-
-android.folders.turn.on = ဖွင့်
-
-android.folders.unpaired = ဂျာနယ် မချိတ်ဆက်မချင်း အပြောင်းအလဲများ ဤစက်တွင် စောင့်နေသည်။
-
 android.gap.camera = ကင်မရာ
 
-android.gap.complete.conversion.count = { $count ->
-    *[other] ပြီးစီး { $count } ခု
-}
+android.gap.complete.conversion.count =
+    { $count ->
+        *[other] ပြီးစီး { $count } ခု
+    }
 
 android.gap.failed.conversion.reason = မအောင်မြင် { $reason }
 
@@ -538,9 +433,10 @@ android.import.s.larger.than.journal.takes = ဂျာနယ် လက်ခံ�
 
 android.import.s.sending.now.so.nothing = ယခု ပို့နေသဖြင့် ဘာမှ မပြောင်းလဲပါ။
 
-android.import.saving.device.line.done.n1 = { $done ->
-    *[other] ဤစက်တွင် သိမ်းနေသည်: { $total } ခုအနက် { $done } ခု
-}
+android.import.saving.device.line.done.n1 =
+    { $done ->
+        *[other] ဤစက်တွင် သိမ်းနေသည်: { $total } ခုအနက် { $done } ခု
+    }
 
 android.import.screenshotscometheirown = မျက်နှာပြင်ပုံများ အလိုအလျောက် ဝင်လာသည်။
 
@@ -556,15 +452,17 @@ android.import.setupscreenshots = မျက်နှာပြင်ပုံမ�
 
 android.import.something.were.adding.didn.t = ထည့်နေသည့် အရာတစ်ခုကို သိမ်းမပြီးခဲ့ပါ။ ပြန်ထည့်ပါ။
 
-android.import.state.items.size.share.sheet = { $count ->
-    *[other] နောက်ထပ် { $count } ခု
-}
+android.import.state.items.size.share.sheet =
+    { $count ->
+        *[other] နောက်ထပ် { $count } ခု
+    }
 
 android.import.there.isn.t.enough.room = ဤစက်ပေါ်တွင် နေရာလွတ် မလောက်ပါ
 
-android.import.tile.attention.count = { $count ->
-    *[other] { $count } ခု
-}
+android.import.tile.attention.count =
+    { $count ->
+        *[other] { $count } ခု
+    }
 
 android.import.tile.checking = ဖိုင်ကို စစ်ဆေးနေသည်
 
@@ -572,23 +470,27 @@ android.import.tile.paused = ခဏရပ်ထားသည်
 
 android.import.tile.progress = { $total } အနက် { $sent }
 
-android.import.tile.progress.queued = { $queued ->
-    *[other] { $total } အနက် { $sent } · နောက်ထပ် { $queued } ခု စောင့်နေသည်
-}
+android.import.tile.progress.queued =
+    { $queued ->
+        *[other] { $total } အနက် { $sent } · နောက်ထပ် { $queued } ခု စောင့်နေသည်
+    }
 
-android.import.tile.ready.count = { $count ->
-    *[other] ဂျာနယ်ထဲတွင် { $count } ခု အသင့်ရှိသည်
-}
+android.import.tile.ready.count =
+    { $count ->
+        *[other] ဂျာနယ်ထဲတွင် { $count } ခု အသင့်ရှိသည်
+    }
 
 android.import.tile.ready.to.review = ပြန်စစ်နိုင်ပြီ
 
-android.import.tile.sending.count = { $count ->
-    *[other] ဖိုင် { $count } ဖိုင်
-}
+android.import.tile.sending.count =
+    { $count ->
+        *[other] ဖိုင် { $count } ဖိုင်
+    }
 
-android.import.tile.waiting.count = { $count ->
-    *[other] { $count } ခု စောင့်နေသည်
-}
+android.import.tile.waiting.count =
+    { $count ->
+        *[other] { $count } ခု စောင့်နေသည်
+    }
 
 android.import.tile.waiting.journal = ဂျာနယ်ကို စောင့်နေသည်
 
@@ -600,21 +502,25 @@ android.import.waiting.for.review = ပြန်စစ်ရန် စောင�
 
 android.import.waiting.go.journal = ဂျာနယ်ထဲ ပို့ရန် စောင့်နေသည်။
 
-android.intake.events = { $count ->
-    *[other] ဖြစ်ရပ် { $count } ခု
-}
+android.intake.events =
+    { $count ->
+        *[other] ဖြစ်ရပ် { $count } ခု
+    }
 
-android.intake.hours = { $count ->
-    *[other] { $count } နာရီ
-}
+android.intake.hours =
+    { $count ->
+        *[other] { $count } နာရီ
+    }
 
-android.intake.items = { $count ->
-    *[other] { $count } ခု
-}
+android.intake.items =
+    { $count ->
+        *[other] { $count } ခု
+    }
 
-android.intake.kilometers = { $count ->
-    *[other] { $count } ကီလိုမီတာ
-}
+android.intake.kilometers =
+    { $count ->
+        *[other] { $count } ကီလိုမီတာ
+    }
 
 android.intake.lasttaken = နောက်ဆုံး လက်ခံရရှိချိန်
 
@@ -624,63 +530,71 @@ android.intake.lessthanmile = တစ်မိုင်အောက်
 
 android.intake.lessthanminute = တစ်မိနစ်အောက်
 
-android.intake.miles = { $count ->
-    *[other] { $count } မိုင်
-}
+android.intake.miles =
+    { $count ->
+        *[other] { $count } မိုင်
+    }
 
-android.intake.minago = { $count ->
-    *[other] လွန်ခဲ့သည့် { $count } မိနစ်
-}
+android.intake.minago =
+    { $count ->
+        *[other] လွန်ခဲ့သည့် { $count } မိနစ်
+    }
 
-android.intake.minutes = { $count ->
-    *[other] { $count } မိနစ်
-}
+android.intake.minutes =
+    { $count ->
+        *[other] { $count } မိနစ်
+    }
 
-android.intake.notes = { $count ->
-    *[other] မှတ်စု { $count } ခု
-}
+android.intake.notes =
+    { $count ->
+        *[other] မှတ်စု { $count } ခု
+    }
 
 android.intake.nothingyet = မည်သည့်အရာမျှ မရှိသေးပါ
 
-android.intake.photos = { $count ->
-    *[other] ဓာတ်ပုံ { $count } ပုံ
-}
+android.intake.photos =
+    { $count ->
+        *[other] ဓာတ်ပုံ { $count } ပုံ
+    }
 
-android.intake.screenshots = { $count ->
-    *[other] မျက်နှာပြင်ပုံ { $count } ပုံ
-}
+android.intake.screenshots =
+    { $count ->
+        *[other] မျက်နှာပြင်ပုံ { $count } ပုံ
+    }
 
 android.intake.sofar = ယခုအထိ
 
-android.intake.startedthismonth = { $month ->
-    *[january] ဇန်နဝါရီ { $day } ရက်
-     [february] ဖေဖော်ဝါရီ { $day } ရက်
-     [march] မတ် { $day } ရက်
-     [april] ဧပြီ { $day } ရက်
-     [may] မေ { $day } ရက်
-     [june] ဇွန် { $day } ရက်
-     [july] ဇူလိုင် { $day } ရက်
-     [august] ဩဂုတ် { $day } ရက်
-     [september] စက်တင်ဘာ { $day } ရက်
-     [october] အောက်တိုဘာ { $day } ရက်
-     [november] နိုဝင်ဘာ { $day } ရက်
-     [december] ဒီဇင်ဘာ { $day } ရက်
-}
+android.intake.startedthismonth =
+    { $month ->
+        *[january] ဇန်နဝါရီ { $day } ရက်
+         [february] ဖေဖော်ဝါရီ { $day } ရက်
+         [march] မတ် { $day } ရက်
+         [april] ဧပြီ { $day } ရက်
+         [may] မေ { $day } ရက်
+         [june] ဇွန် { $day } ရက်
+         [july] ဇူလိုင် { $day } ရက်
+         [august] ဩဂုတ် { $day } ရက်
+         [september] စက်တင်ဘာ { $day } ရက်
+         [october] အောက်တိုဘာ { $day } ရက်
+         [november] နိုဝင်ဘာ { $day } ရက်
+         [december] ဒီဇင်ဘာ { $day } ရက်
+    }
 
-android.intake.startedyear = { $month ->
-    *[january] { $year } ခုနှစ် ဇန်နဝါရီ { $day } ရက်
-     [february] { $year } ခုနှစ် ဖေဖော်ဝါရီ { $day } ရက်
-     [march] { $year } ခုနှစ် မတ် { $day } ရက်
-     [april] { $year } ခုနှစ် ဧပြီ { $day } ရက်
-     [may] { $year } ခုနှစ် မေ { $day } ရက်
-     [june] { $year } ခုနှစ် ဇွန် { $day } ရက်
-     [july] { $year } ခုနှစ် ဇူလိုင် { $day } ရက်
-     [august] { $year } ခုနှစ် ဩဂုတ် { $day } ရက်
-     [september] { $year } ခုနှစ် စက်တင်ဘာ { $day } ရက်
-     [october] { $year } ခုနှစ် အောက်တိုဘာ { $day } ရက်
-     [november] { $year } ခုနှစ် နိုဝင်ဘာ { $day } ရက်
-     [december] { $year } ခုနှစ် ဒီဇင်ဘာ { $day } ရက်
-}
+android.intake.startedyear =
+    { $month ->
+        *[january] { $year } ခုနှစ် ဇန်နဝါရီ { $day } ရက်
+         [february] { $year } ခုနှစ် ဖေဖော်ဝါရီ { $day } ရက်
+         [march] { $year } ခုနှစ် မတ် { $day } ရက်
+         [april] { $year } ခုနှစ် ဧပြီ { $day } ရက်
+         [may] { $year } ခုနှစ် မေ { $day } ရက်
+         [june] { $year } ခုနှစ် ဇွန် { $day } ရက်
+         [july] { $year } ခုနှစ် ဇူလိုင် { $day } ရက်
+         [august] { $year } ခုနှစ် ဩဂုတ် { $day } ရက်
+         [september] { $year } ခုနှစ် စက်တင်ဘာ { $day } ရက်
+         [october] { $year } ခုနှစ် အောက်တိုဘာ { $day } ရက်
+         [november] { $year } ခုနှစ် နိုဝင်ဘာ { $day } ရက်
+         [december] { $year } ခုနှစ် ဒီဇင်ဘာ { $day } ရက်
+    }
 
 android.intake.totalsince = { $started } ကတည်းက { $total }
 
@@ -699,6 +613,28 @@ android.journal.file.selection.isn.t.available = ဤနေရာတွင် ဖ
 android.journal.lost.connection.journal.keep.solstone = သင့်ဂျာနယ်နှင့် ချိတ်ဆက်မှုပြတ်သွားသည်။ solstone အက်ပ်ကို ဖွင့်ထားပြီး ထပ်စမ်းပါ။
 
 android.journal.that.link.isn.t.available = ဤလင့်ခ်ကို အက်ပ်ထဲတွင် သုံး၍ မရပါ။
+
+android.journal.join.held.checking = စစ်ဆေးနေသည်…
+
+android.journal.join.held.discard = ဖိတ်ကြားချက် ဖယ်ရှား
+
+android.journal.join.held.needs.update.body = ဤဖိတ်ကြားချက်အတွက် မျှဝေမှု ပံ့ပိုးပေးသည့် ဂျာနယ် ဗားရှင်းအသစ် လိုအပ်သည်။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားသဖြင့် ပြန်ပို့ခိုင်းရန် မလိုပါ။ ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပြီးသည်နှင့် ထပ်စမ်းပါ။
+
+android.journal.join.held.needs.update.title = ဂျာနယ်က ဤဖိတ်ကြားချက်ကို ဖွင့်၍မရသေးပါ
+
+android.journal.join.held.not.ready.body = ဂျာနယ်ကို ကနဦး စီစဉ်သတ်မှတ်နေဆဲ သို့မဟုတ် ပြန်လည်ရယူနေဆဲ ဖြစ်သည်။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားသဖြင့် ပြန်ပို့ခိုင်းရန် မလိုပါ။ ဂျာနယ်ထဲတွင် အပြီးသတ်ပြီးနောက် ထပ်စမ်းပါ။
+
+android.journal.join.held.not.ready.title = ဂျာနယ် အဆင်သင့် မဖြစ်သေးပါ
+
+android.journal.join.held.open.journal = ဂျာနယ် ဖွင့်
+
+android.journal.join.held.still.needs.update = ယခုလေးတင် စစ်ဆေးပြီး။ ဂျာနယ်က ဤဖိတ်ကြားချက်ကို ဖွင့်၍မရသေးပါ။
+
+android.journal.join.held.still.not.ready = ယခုလေးတင် စစ်ဆေးပြီး။ ဂျာနယ်ကို ကနဦး စီစဉ်သတ်မှတ်နေဆဲ သို့မဟုတ် ပြန်လည်ရယူနေဆဲ ဖြစ်သည်။
+
+android.journal.join.held.try.again = ထပ်စမ်း
+
+android.journal.join.held.unreachable = ဂျာနယ်ကို ယခု စစ်ဆေးမရခဲ့ပါ။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားဆဲ ဖြစ်သည်။ ခဏကြာလျှင် ထပ်စမ်းပါ။
 
 android.journalmark.cancel.pairing = တွဲချိတ်မှု ရပ်
 
@@ -838,28 +774,6 @@ android.migration.that.device.no.longer.listed = ထိုစက်ကို ဂ
 
 android.migration.try.again = ထပ်စမ်းပါ
 
-android.native.close.drawer = လမ်းညွှန်မီနူး ပိတ်
-
-android.native.close.sheet = အောက်ဘက် အကန့် ပိတ်
-
-android.native.default.popup.window.title = ပေါ်လာသည့် ဝင်းဒိုး
-
-android.native.in.progress = လုပ်ဆောင်နေဆဲ
-
-android.native.m3c.dialog = ဒိုင်ယာလော့ဂ်
-
-android.native.navigation.menu = လမ်းညွှန်မီနူး
-
-android.native.not.selected = မရွေးထားပါ
-
-android.native.selected = ရွေးထားသည်
-
-android.native.state.off = ပိတ်
-
-android.native.state.on = ဖွင့်
-
-android.native.switch.role = အဖွင့်အပိတ်ခလုတ်
-
 android.obsidian.accessvaultlostchoose = ဤ vault ကို ဝင်သုံးခွင့် မရှိတော့ပါ။ vault ကို ပြန်ရွေးပါ။
 
 android.obsidian.androidmaydelaybackground = နောက်ကွယ်မှ စစ်ဆေးမှုကို android က နှောင့်နှေးစေနိုင်သည်။ အက်ပ်ကို အတင်းရပ်ပြီးနောက် ပြန်စစ်ဆေးရန် ဖွင့်ပါ။
@@ -868,13 +782,15 @@ android.obsidian.anotherdevice = အခြားစက်
 
 android.obsidian.anotherdevicehassynced = အခြားစက်က ဤအမည်နှင့် vault တစ်ခုကို ထပ်တူညှိပြီးပါပြီ။
 
-android.obsidian.bringingnotes = { $done ->
-    *[other] မှတ်စု { $total } ခုအနက် { $done } ခု လက်ခံနေသည်
-}
+android.obsidian.bringingnotes =
+    { $done ->
+        *[other] မှတ်စု { $total } ခုအနက် { $done } ခု လက်ခံနေသည်
+    }
 
-android.obsidian.changes = { $count ->
-    *[other] ပြောင်းလဲမှု { $count } ခု
-}
+android.obsidian.changes =
+    { $count ->
+        *[other] ပြောင်းလဲမှု { $count } ခု
+    }
 
 android.obsidian.checkscontinuechangeswait = ဆက်စစ်ဆေးနေမည်။ ပြန်မစမချင်း ပြောင်းလဲမှုများ ဤဖုန်းတွင် စောင့်နေမည်။
 
@@ -904,9 +820,10 @@ android.obsidian.markdownnotesvaultchoose = ရွေးထားသည့် va
 
 android.obsidian.notavailable = မရနိုင်ပါ
 
-android.obsidian.notes = { $count ->
-    *[other] မှတ်စု { $count } ခု
-}
+android.obsidian.notes =
+    { $count ->
+        *[other] မှတ်စု { $count } ခု
+    }
 
 android.obsidian.pauseobsidian = Obsidian ခဏရပ်
 
@@ -918,9 +835,10 @@ android.obsidian.somechangescouldnt = အချို့ ပြောင်း�
 
 android.obsidian.somenotescouldnt = မှတ်စုအချို့ကို ဖတ်မရခဲ့ပါ။ ပြန်စစ်ဆေးမည်။
 
-android.obsidian.toolarge = { $count ->
-    *[other] မှတ်စု { $count } ခုက လက်ခံရန် ကြီးလွန်းသည်။
-}
+android.obsidian.toolarge =
+    { $count ->
+        *[other] မှတ်စု { $count } ခုက လက်ခံရန် ကြီးလွန်းသည်။
+    }
 
 android.obsidian.turningoffremovesnothing = ယင်းကို ပိတ်လိုက်လျှင် ဂျာနယ်ထဲရှိ ဘာမှ မဖယ်ရှားပါ။ စောင့်နေပြီးသား ပြောင်းလဲမှုများ ဤဖုန်းတွင်သာ ရှိနေမည်။
 
@@ -1012,9 +930,10 @@ android.phone.help = အကူအညီ
 
 android.phone.image = ပုံ
 
-android.phone.import.saved = { $count ->
-    *[other] ဤစက်တွင် သိမ်းပြီးသား: { $count } ခု
-}
+android.phone.import.saved =
+    { $count ->
+        *[other] ဤစက်တွင် သိမ်းပြီးသား: { $count } ခု
+    }
 
 android.phone.item = အရာ
 
@@ -1038,17 +957,14 @@ android.phone.solstone.phone = ဖုန်းအတွက် solstone အက်
 
 android.phone.some.events.couldn.t.be = ဖြစ်ရပ်အချို့ကို ဖတ်မရခဲ့ပါ။
 
-android.phone.source.obsidian = Obsidian
-
-android.phone.source.route.fixed = { $route ->
-     [direct] ဂျာနယ်သို့ တိုက်ရိုက်
-     [both-sol] ဂျာနယ်သို့ တိုက်ရိုက် သို့မဟုတ် { $company } လည်ပတ်ပေးသည့် ရီလေးမှတစ်ဆင့်
-     [both-other] ဂျာနယ်သို့ တိုက်ရိုက် သို့မဟုတ် ရီလေးတစ်ခုမှတစ်ဆင့်
-     [relay-sol] { $company } လည်ပတ်ပေးသည့် ရီလေးမှတစ်ဆင့်
-    *[relay-other] ရီလေးတစ်ခုမှတစ်ဆင့်
-}
-
-android.phone.source.watch = လက်ပတ်နာရီ
+android.phone.source.route.fixed =
+    { $route ->
+         [direct] ဂျာနယ်သို့ တိုက်ရိုက်
+         [both-sol] ဂျာနယ်သို့ တိုက်ရိုက် သို့မဟုတ် { $company } လည်ပတ်ပေးသည့် ရီလေးမှတစ်ဆင့်
+         [both-other] ဂျာနယ်သို့ တိုက်ရိုက် သို့မဟုတ် ရီလေးတစ်ခုမှတစ်ဆင့်
+         [relay-sol] { $company } လည်ပတ်ပေးသည့် ရီလေးမှတစ်ဆင့်
+        *[relay-other] ရီလေးတစ်ခုမှတစ်ဆင့်
+    }
 
 android.phone.status.unavailable = အခြေအနေ မရနိုင်ပါ
 
@@ -1057,8 +973,6 @@ android.phone.text = စာသား
 android.phone.try.now = ယခု စမ်းပါ
 
 android.phone.up = အပေါ်
-
-android.phone.watch.start = လက်ပတ်နာရီတွင် စတင်
 
 android.push.fallbackbody = အသိပေးချက်အသစ် ရှိသည်။
 
@@ -1088,19 +1002,22 @@ android.screenshots.all = အားလုံး
 
 android.screenshots.allowaccess = နောက်မျက်နှာပြင်တွင် ဤဖိုင်တွဲကို သုံးပြီး ဝင်သုံးခွင့် ပေးပါ။
 
-android.screenshots.backfillinyourjournal = { $done ->
-    *[other] { $total } ခုအနက် { $done } ခု ဂျာနယ်ထဲတွင် ရှိသည်
-}
+android.screenshots.backfillinyourjournal =
+    { $done ->
+        *[other] { $total } ခုအနက် { $done } ခု ဂျာနယ်ထဲတွင် ရှိသည်
+    }
 
-android.screenshots.backfillscreenshots = { $done ->
-    *[other] မျက်နှာပြင်ပုံ { $total } ပုံအနက် { $done } ပုံ ဂျာနယ်ထဲတွင် ရှိသည်
-}
+android.screenshots.backfillscreenshots =
+    { $done ->
+        *[other] မျက်နှာပြင်ပုံ { $total } ပုံအနက် { $done } ပုံ ဂျာနယ်ထဲတွင် ရှိသည်
+    }
 
 android.screenshots.beforetoday = ယနေ့ မတိုင်မီက
 
-android.screenshots.bringin = { $count ->
-    *[other] မျက်နှာပြင်ပုံ { $count } ပုံ ထည့်
-}
+android.screenshots.bringin =
+    { $count ->
+        *[other] မျက်နှာပြင်ပုံ { $count } ပုံ ထည့်
+    }
 
 android.screenshots.cantreadanymore = solstone အက်ပ်က { $foldername } ဖိုင်တွဲကို ဖတ်မရတော့ပါ။ ဖိုင်တွဲ ရွှေ့သွားခြင်း ဖြစ်နိုင်သည်။ မျက်နှာပြင်ပုံများ ဆက်ဝင်ရန် ဖိုင်တွဲကို ပြန်ရွေးပါ။
 
@@ -1370,30 +1287,6 @@ android.source.device.restarted.intake.didn.t = ဤစက် ပြန်စတ�
 
 android.source.firstreceived = ပထမဆုံး လက်ခံခဲ့ချိန်
 
-android.source.garmin.appmissing = လက်ပတ်နာရီတွင် solstone မရှိတော့ပါ။ ပြန်သုံးရန် Connect IQ Store မှ ထည့်သွင်းပါ။
-
-android.source.garmin.connectmissing = solstone က Garmin Connect အက်ပ်မှတစ်ဆင့် Garmin လက်ပတ်နာရီသို့ ချိတ်ဆက်သည်။ ဆက်ပို့နိုင်ရန် ထိုအက်ပ်ကို ထည့်သွင်းပြီး လက်မှတ်ထိုးဝင်ပါ။
-
-android.source.garmin.connectold = ဆက်ပို့နိုင်ရန် Garmin Connect ကို အပ်ဒိတ်လုပ်ပါ။
-
-android.source.garmin.getconnect = Garmin Connect ရယူ
-
-android.source.garmin.heldminutes = { $count ->
-    *[other] နောက်ဆုံး အခြေအနေ ပို့ခဲ့စဉ် { $count } မိနစ်ခန့်
-}
-
-android.source.garmin.hop = အသံက လက်ပတ်နာရီမှ ဤဖုန်းပေါ်ရှိ Garmin Connect မှတစ်ဆင့် ဂျာနယ်သို့ ရောက်သည်။
-
-android.source.garmin.norecent = မကြာသေးမီက ဆက်သွယ်မှု မရှိပါ။ Garmin Connect ကို ဖွင့်ထားသည့် ဤဖုန်းအနီးတွင် လက်ပတ်နာရီကို ထားပြီး လက်ပတ်နာရီတွင် solstone ကို ဖွင့်ပါ။ သိမ်းထားသည့်အရာများ စက်များတွင်သာ ရှိနေမည်။
-
-android.source.garmin.notpaired = ဆက်ပို့နိုင်ရန် Garmin Connect တွင် လက်မှတ်ထိုးဝင်ပြီး လက်ပတ်နာရီကို ထိုနေရာတွင် တွဲချိတ်ပါ။
-
-android.source.garmin.openconnect = Garmin Connect ဖွင့်
-
-android.source.garmin.updateconnect = Garmin Connect အပ်ဒိတ်လုပ်
-
-android.source.garmin.watchfull = လက်ပတ်နာရီ သိုလှောင်နေရာ ပြည့်နေသည်။ သိမ်းထားသည့် အသံ လွှဲပေးနိုင်ရန် လက်ပတ်နာရီကို ဤဖုန်းအနီးတွင် ထားပါ။
-
 android.source.getting.ready = ပြင်ဆင်နေသည်…
 
 android.source.getting.ready.connecting.journal = ပြင်ဆင်နေသည်။ ဂျာနယ်နှင့် ချိတ်ဆက်နေသည်။
@@ -1470,16 +1363,6 @@ android.source.sessioncontrolswatchphone = ဆက်ရှင် ထိန်း
 
 android.source.setting = သတ်မှတ်ထားသည့် ဆက်တင်
 
-android.source.shared.also = ဖွင့်ထားသည့် အခြားစက်များ
-
-android.source.shared.devices = { $count ->
-    *[other] အခြားစက် { $count } လုံးမှ
-}
-
-android.source.shared.pair = { $first } · { $second }
-
-android.source.shared.triple = { $first } · { $state } · { $relative }
-
 android.source.source.needs.intake.restart = ဤရင်းမြစ်က လက်ခံမှု ပြန်စရန် လိုသည်
 
 android.source.start.intake.again = ပြန်လက်ခံ
@@ -1516,9 +1399,10 @@ android.status.calendar.notes.stay.phone.until = ဂျာနယ်က လက်
 
 android.status.confirm.mark = အမှတ်အသား အတည်ပြု
 
-android.status.confirm.mark.model.pendingcount.waiting = { $count ->
-    *[other] အမှတ်အသား အတည်ပြု · { $count } ခု စောင့်နေသည်
-}
+android.status.confirm.mark.model.pendingcount.waiting =
+    { $count ->
+        *[other] အမှတ်အသား အတည်ပြု · { $count } ခု စောင့်နေသည်
+    }
 
 android.status.everything.journal = အားလုံး သင့်ဂျာနယ်ထဲတွင် ရှိသည်
 
@@ -1532,42 +1416,49 @@ android.status.journal.version = ဂျာနယ် ဗားရှင်း
 
 android.status.journalstoppedacceptingdevice = ဂျာနယ်က ဤစက်ကို လက်မခံတော့ပါ
 
-android.status.model.pendingcount.syncing = { $count ->
-    *[other] { $count } ခု ထပ်တူညှိနေသည်
-}
+android.status.model.pendingcount.syncing =
+    { $count ->
+        *[other] { $count } ခု ထပ်တူညှိနေသည်
+    }
 
-android.status.n0.syncing = { $count ->
-    *[other] { $count } ခု ထပ်တူညှိနေသည်
-}
+android.status.n0.syncing =
+    { $count ->
+        *[other] { $count } ခု ထပ်တူညှိနေသည်
+    }
 
 android.status.nothing.waiting.goes.into.journal = အတည်မပြုမချင်း စောင့်နေသည့်အရာများ သင့်ဂျာနယ်ထဲ မရောက်ပါ။
 
 android.status.nothing.waiting.sync = ထပ်တူညှိရန် စောင့်နေသည့်အရာ မရှိပါ
 
-android.status.offline.model.pendingcount.waiting = { $count ->
-    *[other] အော့ဖ်လိုင်း · { $count } ခု စောင့်နေသည်
-}
+android.status.offline.model.pendingcount.waiting =
+    { $count ->
+        *[other] အော့ဖ်လိုင်း · { $count } ခု စောင့်နေသည်
+    }
 
 android.status.open.import.review.start = ပြန်စစ်ပြီး စတင်ရန် ထည့်သွင်းမှုကို ဖွင့်ပါ။
 
 android.status.open.import.see.why = အကြောင်းရင်း ကြည့်ရန် ထည့်သွင်းမှု ဖွင့်
 
-android.status.pairagainwaiting = { $count ->
-    *[other] ပြန်တွဲချိတ် · { $count } ခု စောင့်နေသည်
-}
+android.status.pairagainwaiting =
+    { $count ->
+        *[other] ပြန်တွဲချိတ် · { $count } ခု စောင့်နေသည်
+    }
 
-android.status.reading.version.last.known = { $freshness ->
-     [last-known] { $version } (နောက်ဆုံး သိထားသည့် ဗားရှင်း)
-    *[current] { $version }
-}
+android.status.ready.to.review.lead =
+    { $count ->
+        *[other] ထည့်သွင်းမှု { $count } ခု ပြန်စစ်နိုင်ပြီ
+    }
 
-android.status.ready.to.review.lead = { $count ->
-    *[other] ထည့်သွင်းမှု { $count } ခု ပြန်စစ်နိုင်ပြီ
-}
+android.status.ready.to.review.pill =
+    { $count ->
+        *[other] { $count } ခု ပြန်စစ်နိုင်ပြီ
+    }
 
-android.status.ready.to.review.pill = { $count ->
-    *[other] { $count } ခု ပြန်စစ်နိုင်ပြီ
-}
+android.status.reading.version.last.known =
+    { $freshness ->
+         [last-known] { $version } (နောက်ဆုံး သိထားသည့် ဗားရှင်း)
+        *[current] { $version }
+    }
 
 android.status.syncing.journal = ဂျာနယ်ထဲ ပို့နေသည်…
 
@@ -1593,134 +1484,419 @@ android.unknownjournal.viewdetails = အသေးစိတ် ကြည့်
 
 android.unknownjournal.whatanswered = တုံ့ပြန်ခဲ့သည့်အရာ
 
-android.wear.allow.microphone.access.in.settings.then.start.again = ဆက်တင်များတွင် မိုက်ခရိုဖုန်း သုံးခွင့်ပေးပြီး ပြန်စပါ။
-
-android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = အခြားအက်ပ်တစ်ခုက မိုက်ခရိုဖုန်းကို သုံးနေခြင်း ဖြစ်နိုင်သည်။ ဆက်ရှင်ကို မရပ်မချင်း ဆက်ကြိုးစားနေမည်။
-
-android.wear.app.name = solstone
-
-android.wear.audio.interrupted = အသံ ပြတ်တောက်သွားသည်
-
-android.wear.audio.needs.attention = အသံ စစ်ဆေးရန်လိုသည်
-
-android.wear.complication.spoken = ဆက်ရှင်အခြေအနေ မသိရပါ။ solstone ကို ဖွင့်ပါ။
-
-android.wear.complication.unknown = ?
-
-android.wear.couldn.t.check = စစ်ဆေးမရပါ
-
-android.wear.count = { $count }
-
-android.wear.details = အသေးစိတ်
-
-android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = နာရီဆက်တင်များတွင် နေရာလွတ်အောင်လုပ်ပါ၊ သို့မဟုတ် သိမ်းထားသည့်အသံ လွှဲပေးနိုင်ရန် ဖုန်းတွင် solstone ကို ဖွင့်ပါ။ ပြီးလျှင် ပြန်စပါ။
-
-android.wear.header.spoken = { $status }၊ { $duration }
-
-android.wear.held.on.your.watch = လက်ပတ်နာရီတွင် သိမ်းထားသည်
-
-android.wear.hours.minutes.short = { $hours } နာရီ { $minutes } မိနစ်
-
-android.wear.hours.minutes.spoken = { $hours } { $minutes }
-
-android.wear.hours.spoken = { $count ->
-    *[other] { $count } နာရီ
-}
-
-android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = ဘာမှ မလွှဲရသေးလျှင် စက်နှစ်လုံးစလုံးတွင် solstone နှင့် Google Play services ကို အပ်ဒိတ်လုပ်ပါ။
-
-android.wear.just.now = ခုနက
-
-android.wear.location.is.off.sessions.still.work.without.it = တည်နေရာ ပိတ်ထားသည်။ တည်နေရာမပါဘဲ ဆက်ရှင်များ အလုပ်လုပ်ဆဲဖြစ်သည်။
-
-android.wear.microphone.access.needed = မိုက်ခရိုဖုန်း အသုံးပြုခွင့် လိုသည်
-
-android.wear.microphone.stopped = မိုက်ခရိုဖုန်း ရပ်သွားသည်
-
-android.wear.minutes.ago = လွန်ခဲ့သည့် { $count } မိနစ်
-
-android.wear.minutes.short = { $count } မိနစ်
-
-android.wear.minutes.spoken = { $count ->
-    *[other] { $count } မိနစ်
-}
-
-android.wear.next.steps = { $session }{ $gap }{ $delivery }
-
-android.wear.not.yet = မရသေးပါ
-
-android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = အသိပေးချက်များ ပိတ်ထားသဖြင့် လုပ်ဆောင်နေစဉ် နာရီမျက်နှာပြင်တွင် solstone ပေါ်ချင်မှ ပေါ်မည်။
-
-android.wear.open = ဖွင့်
-
-android.wear.open.settings = ဆက်တင်များ ဖွင့်
-
-android.wear.open.solstone = solstone ဖွင့်
-
-android.wear.open.watch.settings = နာရီဆက်တင်များ ဖွင့်
-
-android.wear.phone.checked.in = ဖုန်းမှ အခြေအနေပြန်ပို့ပြီး
-
-android.wear.ready = အဆင်သင့်
-
-android.wear.relay.notice.full = လက်ပတ်နာရီ → ဖုန်း → ဂျာနယ်။ ၎င်း၏ ရီလေးကို အစမှအဆုံး ကုဒ်ဝှက်ထားကြောင်း Google က ဖော်ပြထားသည်။
-
-android.wear.relay.notice.short = Bluetooth သုံးမရလျှင် လက်ပတ်နာရီမှ ဖုန်းသို့ လွှဲပေးရာတွင် Google ၏ ကုဒ်ဝှက်ထားသော ရီလေးကို သုံးနိုင်သည်။
-
-android.wear.row.spoken = { $label }: { $value }
-
-android.wear.running = လည်ပတ်နေသည်
-
-android.wear.seconds.short = { $count } စက္ကန့်
-
-android.wear.seconds.spoken = { $count ->
-    *[other] { $count } စက္ကန့်
-}
-
-android.wear.session.ended.unexpectedly = ဆက်ရှင် ရုတ်တရက် ပြီးဆုံးသွားသည်
-
-android.wear.shows.what.happened = ဖြစ်ခဲ့သည့်အရာကို ပြသည်
-
-android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = လက်ပတ်နာရီတွင် သိမ်းထားသည့်အရာကို ဖုန်းပေါ်ရှိ solstone က လက်ခံသည်။ ဖုန်းတွင် အက်ပ်ကို ထည့်သွင်းပါ သို့မဟုတ် ဖွင့်ပါ။
-
-android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = အသံအချို့ကို ပို့ရန် မပြင်ဆင်နိုင်ခဲ့ပါ။ သိမ်းထားသည့်အသံက လက်ပတ်နာရီတွင်သာ ရှိနေသည်။
-
-android.wear.start = စတင်
-
-android.wear.start.a.session = ဆက်ရှင် စတင်
-
-android.wear.start.again = ပြန်စတင်
-
-android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = ပြန်စပါ။ မိုက်ခရိုဖုန်း ဒုတိယအကြိမ် ရပ်သွားလျှင် လက်ပတ်နာရီကို ပြန်စက်နှိုးပါ။
-
-android.wear.starting = စတင်နေသည်
-
-android.wear.starts.a.session = ဆက်ရှင် စတင်သည်
-
-android.wear.stop = ရပ်
-
-android.wear.stopped = ရပ်ထားသည်
-
-android.wear.stops.the.session = ဆက်ရှင်ကို ရပ်သည်
-
-android.wear.taking.it.in = လက်ခံနေသည်
-
-android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = အက်ပ် ပိတ်သွားသည် သို့မဟုတ် လက်ပတ်နာရီ ပြန်စတင်ခဲ့သည်။ နောက်ဆုံးမိနစ်အနည်းငယ် မပြည့်စုံဘဲ ရှိနေနိုင်သည်။
-
-android.wear.tile.spoken = solstone။ ဆက်ရှင် စတင်။ ဖွင့်။
-
-android.wear.update.solstone.on.your.phone = ဖုန်းတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ
-
-android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = သိမ်းထားသည့်အရာ လွှဲပေးနိုင်ရန် ဖုန်းတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ။
-
-android.wear.update.solstone.on.your.watch = လက်ပတ်နာရီတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ
-
-android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = သိမ်းထားသည့်အရာ လွှဲပေးနိုင်ရန် လက်ပတ်နာရီတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ။
-
-android.wear.watch.storage.is.full = နာရီသိုလှောင်နေရာ ပြည့်နေသည်
-
-android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = ဖုန်းက လက်မခံမချင်း သိမ်းထားသည့်အရာ ဤနေရာတွင်သာ ရှိနေမည်။ solstone ထည့်ထားသည့် ဖုန်းကို အနီးတွင် ထားပါ။
-
 android.widget.label.model.stateword = { $label }၊ { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.about.line.nameversion = { $name } { $version }
+
+android.about.line.build.exact = { $space }({ $build })
+
+android.about.line.os.exact = { $space }· { $os }
+
+android.about.line.osversion.exact = { $space }· { $os } { $version }
+
+android.about.line.arch.exact = { $space }· { $arch }
+
+android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
+
+android.phone.source.obsidian = Obsidian
+
+android.phone.source.watch = လက်ပတ်နာရီ
+
+android.phone.watch.start = လက်ပတ်နာရီတွင် စတင်
+
+android.about.journal.name = ဂျာနယ်
+
+android.native.close.drawer = လမ်းညွှန်မီနူး ပိတ်
+
+android.native.navigation.menu = လမ်းညွှန်မီနူး
+
+android.native.m3c.dialog = ဒိုင်ယာလော့ဂ်
+
+android.native.close.sheet = အောက်ဘက် အကန့် ပိတ်
+
+android.native.in.progress = လုပ်ဆောင်နေဆဲ
+
+android.native.switch.role = အဖွင့်အပိတ်ခလုတ်
+
+android.native.state.on = ဖွင့်
+
+android.native.state.off = ပိတ်
+
+android.native.selected = ရွေးထားသည်
+
+android.native.not.selected = မရွေးထားပါ
+
+android.native.default.popup.window.title = ပေါ်လာသည့် ဝင်းဒိုး
+
+android.source.shared.devices =
+    { $count ->
+        *[other] အခြားစက် { $count } လုံးမှ
+    }
+
+android.source.shared.also = ဖွင့်ထားသည့် အခြားစက်များ
+
+android.source.shared.pair = { $first } · { $second }
+
+android.source.shared.triple = { $first } · { $state } · { $relative }
+
+android.agesignal.under13 = solstone ကို အသက် 13 နှစ်နှင့်အထက် သုံးနိုင်သည်။
+
+android.agesignal.parentapproval = solstone ၏ ဤဗားရှင်းကို ဆက်သုံးရန် မိဘ သို့မဟုတ် အုပ်ထိန်းသူ၏ ခွင့်ပြုချက် လိုသည်။
+
+android.agesignal.playverification = solstone ကို မသုံးမီ Google Play က အသက်ကို အတည်ပြုရန် လိုသည်။
+
+android.agesignal.openplay = Google Play ဖွင့်
+
+android.export.notify.channel = ဂျာနယ်မိတ္တူ သိမ်းနေသည်
+
+android.export.notify.title = ဂျာနယ်မိတ္တူ သိမ်းနေသည်
+
+android.export.notify.saving = { $filename } · { $total } အနက် { $saved }
+
+android.export.notify.checking = { $filename } · ဖိုင် စစ်ဆေးနေသည်
+
+android.export.notify.paused = { $total } အနက် { $saved } တွင် ခဏရပ်ထားသည်
+
+android.export.notify.starting = သိမ်းရန် ပြင်ဆင်နေသည်…
+
+android.export.notify.pause = ခဏရပ်
+
+android.export.notify.resume = ဆက်လုပ်
+
+android.source.garmin.hop = အသံက လက်ပတ်နာရီမှ ဤဖုန်းပေါ်ရှိ Garmin Connect မှတစ်ဆင့် ဂျာနယ်သို့ ရောက်သည်။
+
+android.source.garmin.connectmissing = solstone က Garmin Connect အက်ပ်မှတစ်ဆင့် Garmin လက်ပတ်နာရီသို့ ချိတ်ဆက်သည်။ ဆက်ပို့နိုင်ရန် ထိုအက်ပ်ကို ထည့်သွင်းပြီး လက်မှတ်ထိုးဝင်ပါ။
+
+android.source.garmin.getconnect = Garmin Connect ရယူ
+
+android.source.garmin.connectold = ဆက်ပို့နိုင်ရန် Garmin Connect ကို အပ်ဒိတ်လုပ်ပါ။
+
+android.source.garmin.updateconnect = Garmin Connect အပ်ဒိတ်လုပ်
+
+android.source.garmin.notpaired = ဆက်ပို့နိုင်ရန် Garmin Connect တွင် လက်မှတ်ထိုးဝင်ပြီး လက်ပတ်နာရီကို ထိုနေရာတွင် တွဲချိတ်ပါ။
+
+android.source.garmin.openconnect = Garmin Connect ဖွင့်
+
+android.source.garmin.appmissing = လက်ပတ်နာရီတွင် solstone မရှိတော့ပါ။ ပြန်သုံးရန် Connect IQ Store မှ ထည့်သွင်းပါ။
+
+android.source.garmin.watchfull = လက်ပတ်နာရီ သိုလှောင်နေရာ ပြည့်နေသည်။ သိမ်းထားသည့် အသံ လွှဲပေးနိုင်ရန် လက်ပတ်နာရီကို ဤဖုန်းအနီးတွင် ထားပါ။
+
+android.source.garmin.norecent = မကြာသေးမီက ဆက်သွယ်မှု မရှိပါ။ Garmin Connect ကို ဖွင့်ထားသည့် ဤဖုန်းအနီးတွင် လက်ပတ်နာရီကို ထားပြီး လက်ပတ်နာရီတွင် solstone ကို ဖွင့်ပါ။ သိမ်းထားသည့်အရာများ စက်များတွင်သာ ရှိနေမည်။
+
+android.source.garmin.heldminutes =
+    { $count ->
+        *[other] နောက်ဆုံး အခြေအနေ ပို့ခဲ့စဉ် { $count } မိနစ်ခန့်
+    }
+
+android.folders.source.label = ဖိုင်တွဲများ
+
+android.folders.add = ဖိုင်တွဲ ထည့်
+
+android.folders.choose = ဖိုင်တွဲ ရွေး
+
+android.folders.choose.this = ဖိုင်တွဲကို ရွေး
+
+android.folders.choose.another = အခြားဖိုင်တွဲ ရွေး
+
+android.folders.intro = ယင်းကို ဖွင့်ထားချိန်တွင် solstone အက်ပ်က ရွေးထားသည့် ဖိုင်တွဲများမှ ပြောင်းလဲမှုများကို လက်ခံပြီး ဂျာနယ်ထဲ 5 မိနစ်စာ အပိုင်းများအဖြစ် ထည့်သည်။
+
+android.folders.detail.intro = ယင်းကို ဖွင့်ထားချိန်တွင် solstone အက်ပ်က { $folder } မှ ပြောင်းလဲမှုများကို လက်ခံပြီး ဂျာနယ်ထဲ 5 မိနစ်စာ အပိုင်းများအဖြစ် ထည့်သည်။
+
+android.folders.tile.two = { $first }၊ { $second }
+
+android.folders.tile.many =
+    { $count ->
+        *[other] ဖိုင်တွဲ { $count } ခု
+    }
+
+android.folders.tile.split = { $on } ခု ဖွင့်ထား · { $paused } ခု ခဏရပ်ထား
+
+android.folders.tile.backfill = { $folder } · { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
+
+android.folders.page.backfill = { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
+
+android.folders.tile.waiting = { $count } ခု ထပ်တူညှိရန် စောင့်နေသည်
+
+android.folders.unpaired = ဂျာနယ် မချိတ်ဆက်မချင်း အပြောင်းအလဲများ ဤစက်တွင် စောင့်နေသည်။
+
+android.folders.journal.update = ဂျာနယ် အပ်ဒိတ်ကို စောင့်နေသည်။ ပြောင်းလဲမှုများ ဤစက်တွင် စောင့်နေမည်။
+
+android.folders.finish.setup = { $folder } ကို စီစဉ်သတ်မှတ်ခြင်း အပြီးသတ်ပါ။
+
+android.folders.paused.reason = ဤဖိုင်တွဲအတွက် ထပ်တူညှိမှုကို ခဏရပ်ထားသည်။ ဆက်မလုပ်မချင်း ပြောင်းလဲမှုများ ဤစက်တွင် စောင့်နေမည်။
+
+android.folders.off.reason = ဤဖိုင်တွဲကို ပိတ်ထားသည်။ ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
+
+android.folders.fact.stays = ဖိုင်တွဲမှ ဖိုင်တစ်ခု ဖျက်လျှင်၊ ခဏရပ်လျှင် သို့မဟုတ် ယင်းကို ပိတ်လျှင် ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။
+
+android.folders.fact.other.on = ရွေးထားသည့် အမျိုးအစားများထဲ မပါသော ဖိုင်များအတွက် အမျိုးအစား မသိသည့် ဖိုင်များ အပါအဝင် အမည်နှင့် အသေးစိတ်အချက်အလက်သာ ဂျာနယ်ထဲ ရောက်သည်။ ရွေးထားသည့် အမျိုးအစားများထဲရှိ ကြီးလွန်းသည့် သို့မဟုတ် ဖတ်မရသည့် ဖိုင်များလည်း အမည်နှင့် အသေးစိတ်အချက်အလက်အဖြစ်သာ ရောက်သည်။
+
+android.folders.fact.other.off = ရွေးထားသည့် အမျိုးအစားများသာ ဂျာနယ်ထဲ ရောက်သည်။ ထိုဖိုင်များထဲမှ တစ်ခုခု ကြီးလွန်းလျှင် သို့မဟုတ် ဖတ်မရလျှင် အမည်နှင့် အသေးစိတ်အချက်အလက်သာ ရောက်သည်။
+
+android.folders.items.count =
+    { $count ->
+        *[other] { $count } ခု
+    }
+
+android.folders.tile.attention.many = ဖိုင်တွဲ { $count } ခု စစ်ဆေးရန်လိုသည်
+
+android.folders.already.added = { $folder } ကို ထည့်ပြီးသား ဖြစ်သည်။
+
+android.folders.open.folder = { $folder } ဖွင့်
+
+android.folders.remove = ဖိုင်တွဲ ဖယ်ရှား
+
+android.folders.remove.title = solstone အက်ပ်မှ { $folder } ကို ဖယ်ရှားမည်လား။
+
+android.folders.remove.body = ဤဖိုင်တွဲမှ ဘာမှ ဂျာနယ်ထဲ ထပ်မရောက်တော့ပါ။ ဂျာနယ်ထဲ ရှိပြီးသားအရာများ ဆက်ရှိနေမည်။ { $folder } ထဲတွင် ဘာမှ မပြောင်းလဲပါ။
+
+android.folders.overlap.heading = ဤဖိုင်တွဲက { $other } နှင့် ထပ်နေသည်။
+
+android.folders.overlap.body = နှစ်နေရာစလုံးတွင်ရှိသည့် ဖိုင်များ ဂျာနယ်ထဲ နှစ်ကြိမ် ရောက်နိုင်သည်။ အခြားဖိုင်တွဲတစ်ခု ရွေးနိုင်သလို ဤဖိုင်တွဲကိုသာ သုံးနိုင်သည်။
+
+android.folders.overlap.override = ဤဖိုင်တွဲကိုသာ ဆက်သုံး
+
+android.folders.overlap.fact = { $other } နှင့် ထပ်နေသည်။
+
+android.folders.overlap.obsidian = Obsidian vault ({ $name })
+
+android.folders.overlap.screenshots = မျက်နှာပြင်ပုံ ဖိုင်တွဲ ({ $name })
+
+android.folders.overlap.folder = { $name } ဖိုင်တွဲ
+
+android.folders.kinds.heading = ဝင်လာမည့် အရာများ
+
+android.folders.kind.notes = မှတ်စုများ
+
+android.folders.kind.notes.desc = markdown နှင့် စာသား မှတ်စုများ။ တည်းဖြတ်သည့်အတိုင်း ပြောင်းလဲမှုများ ဝင်လာသည်။
+
+android.folders.kind.documents = စာရွက်စာတမ်းများ
+
+android.folders.kind.documents.desc = PDF ဖိုင်များနှင့် ပိုရှည်သည့် စာရွက်စာတမ်းများ။ တစ်နာရီကြာ ထပ်မသိမ်းသည့်အခါ ပြင်ဆင်ချက်များ ဝင်လာသည်။
+
+android.folders.kind.transcripts = အသံမှ ကူးထားသည့်စာများ
+
+android.folders.kind.transcripts.desc = စာတန်းထိုးများနှင့် သိမ်းထားသည့် အသံမှ ကူးထားသည့်စာများ။
+
+android.folders.kind.screenshots = မျက်နှာပြင်ပုံများ
+
+android.folders.kind.screenshots.desc = ဤဖိုင်တွဲတွင် သိမ်းထားသည့် မျက်နှာပြင်ပုံများ။
+
+android.folders.kind.photos = ဓာတ်ပုံများ
+
+android.folders.kind.photos.desc = ဓာတ်ပုံများနှင့် အခြားပုံများ။
+
+android.folders.kind.other = အခြားဖိုင်များ (အမည်နှင့် အသေးစိတ်အချက်အလက်သာ)
+
+android.folders.kind.other.desc = ထည့်သွင်းရေးပရိုဂရမ်များ၊ အသံ၊ ဗီဒီယိုနှင့် အခြားဖိုင်များ။ အမည်၊ အရွယ်အစားနှင့် ဖိုင်အသေးစိတ်အချက်အလက်များသာ ရောက်သည်။ ဖိုင်အကြောင်းအရာ မည်သည့်အခါမျှ မရောက်ပါ။
+
+android.folders.kinds.validation = ထည့်သွင်းရန် အနည်းဆုံး အမျိုးအစားတစ်ခု ရွေးပါ။
+
+android.folders.kinds.edit.note = ဤအမျိုးအစားများ၏ အပြောင်းအလဲများက ယခုမှစ၍ သက်ရောက်သည်။ သင့်ဂျာနယ်ထဲ ရောက်ပြီးသမျှ ထိုနေရာတွင် ဆက်ရှိမည်။
+
+android.folders.facet.heading = ကဏ္ဍ (မရွေးလည်းရသည်)
+
+android.folders.facet.none = မရှိပါ
+
+android.folders.facet.none.help = ဤဖိုင်တွဲမှ အပိုင်းတိုင်းကို ထည့်မည့် ကဏ္ဍကို ရွေးပါ။
+
+android.folders.facet.setup.help = ဤဖိုင်တွဲမှ အပိုင်းတိုင်း { $facet } ထဲ ရောက်မည်။
+
+android.folders.facet.active.help = ဤဖိုင်တွဲမှ အပိုင်းအသစ်များ { $facet } ထဲ ရောက်မည်။
+
+android.folders.facet.unpaired = ကဏ္ဍ ရွေးရန် ဂျာနယ်တစ်ခု ချိတ်ဆက်ပါ။
+
+android.folders.facet.journal.update = ကဏ္ဍ ရွေးရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။
+
+android.folders.facet.offline = ဂျာနယ် အော့ဖ်လိုင်းဖြစ်နေချိန် ကဏ္ဍများ မရနိုင်ပါ။
+
+android.folders.preview.heading = အစမ်းကြည့်
+
+android.folders.preview.checking = ဤဖိုင်တွဲကို စစ်ဆေးနေသည်…
+
+android.folders.preview.header.range = { $items } · { $start } မှ { $end } အထိ
+
+android.folders.preview.both = { $content } · { $meta }
+
+android.folders.preview.content.only =
+    { $count ->
+        *[other] အကြောင်းအရာပါ ဖိုင် { $count } ဖိုင် ({ $size })
+    }
+
+android.folders.preview.meta.only =
+    { $count ->
+        *[other] အခြားဖိုင် { $count } ဖိုင် (အသေးစိတ်သာ)
+    }
+
+android.folders.preview.work.label = ဂျာနယ်ထဲတွင် လုပ်ဆောင်ရမည့် အလုပ်ပမာဏ ခန့်မှန်းချက်
+
+android.folders.preview.segments =
+    { $count ->
+        *[other] အပိုင်း { $count } ပိုင်းခန့်
+    }
+
+android.folders.preview.days =
+    { $count ->
+        *[other] { $count } ရက်
+    }
+
+android.folders.preview.thoughts =
+    { $count ->
+        *[other] စဉ်းစားချက် { $count } ခုခန့်
+    }
+
+android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
+
+android.folders.preview.gloss = 5 မိနစ်အတွင်း ပြောင်းလဲခဲ့သည့် ဖိုင်များသည် အပိုင်းတစ်ခုတည်းတွင် အတူရှိသည်။ အသေးစိတ်သာပါသည့် ဖိုင်များအတွက် စဉ်းစားချက် မလိုပါ။
+
+android.folders.preview.unpaired = ခန့်မှန်းချက် ကြည့်ရန် ဂျာနယ်တစ်ခု ချိတ်ဆက်ပါ။ အတည်ပြုနိုင်သေးပြီး ဖိုင်များ ဤစက်တွင် စောင့်နေမည်။
+
+android.folders.preview.offline = ဂျာနယ် အော့ဖ်လိုင်းဖြစ်နေချိန် ခန့်မှန်းချက် မရနိုင်ပါ။ အတည်ပြုနိုင်သေးပြီး ဖိုင်များ ဤစက်တွင် စောင့်နေမည်။
+
+android.folders.preview.scope = ဖိုင်တွဲခွဲများလည်း ပါဝင်သည်။ မပြီးသေးသည့် ဒေါင်းလုဒ်များကို ပြီးသည်အထိ စောင့်သည်။ ဝှက်ထားသည့် ဖိုင်များကို ကျော်သည်။
+
+android.folders.preview.before.confirm = အတည်မပြုမချင်း ဤဖိုင်တွဲမှ ဘာမှ ဝင်မလာပါ။
+
+android.folders.preview.already.note = ဂျာနယ်ထဲတွင် ရှိပြီးသားအရာများကို ထပ်မံ ထည့်သွင်းမည် မဟုတ်ပါ။
+
+android.folders.confirm.bring.in =
+    { $count ->
+        *[other] { $count } ခု ထည့်
+    }
+
+android.folders.confirm.start.today = ယနေ့မှ စတင်
+
+android.folders.preview.failed = အထဲတွင် ရှိသမျှကို ရေတွက်ရန် ဤဖိုင်တွဲကို ဖတ်မရပါ။
+
+android.folders.bring.older = ဖိုင်အဟောင်းများ ထည့်သွင်း
+
+android.folders.backfill.note = ရက်အဟောင်းများကို လတ်တလောရက်များပြီးမှ စီမံလုပ်ဆောင်သည်။ သင့်ဂျာနယ်၏ အခြေအနေစာမျက်နှာတွင် တိုးတက်မှုကို ကြည့်ပါ။
+
+android.folders.error.cant.read.files =
+    { $count ->
+        *[other] ဖိုင် { $count } ဖိုင် ဖတ်မရခဲ့ပါ။
+    }
+
+android.folders.error.fallback.details =
+    { $count ->
+        *[other] ဖိုင် { $count } ဖိုင်၏ အကြောင်းအရာကို မထည့်နိုင်ခဲ့ပါ။ ၎င်းတို့၏ အသေးစိတ်သာ ဝင်လာသည်။
+    }
+
+android.folders.error.cant.open = solstone အက်ပ်က ဤဖိုင်တွဲကို ဖွင့်မရပါ။ အခြားဖိုင်တွဲ ရွေးပါ။
+
+android.folders.error.storage.refused = ထိုသိုလှောင်ရေးအက်ပ်က solstone အက်ပ်ကို ဤဖိုင်တွဲ ဖွင့်ခွင့်မပေးပါ။ ဤစက်ပေါ်ရှိ ဖိုင်တွဲတစ်ခု ရွေးပါ။
+
+android.folders.android.download.helper = android က ပင်မ Download ဖိုင်တွဲကို ရွေးခွင့်မပြုပါ။ ဖိုင်တွဲခွဲတစ်ခုကို ရွေးပါ။
+
+android.folders.android.bg.proven = solstone အက်ပ်ကို ဖွင့်ချိန်နှင့် နောက်ကွယ်တွင် အခါအားလျော်စွာ ပြောင်းလဲမှုများကို ရှာသည်။ ဂျာနယ်ထဲ ရောက်ရန် အချိန်ကြာနိုင်သည်။ အက်ပ်ကို အတင်းရပ်ပြီးနောက် ပြန်စစ်ဆေးရန် ဖွင့်ပါ။
+
+android.folders.android.bg.default = solstone အက်ပ်ကို ဖွင့်ချိန်တွင် ပြောင်းလဲမှုများကို ရှာသဖြင့် ဂျာနယ်ထဲ ရောက်ရန် အချိန်ကြာနိုင်သည်။
+
+android.folders.android.cant.read.tile = { $folder } ကို ဖတ်မရပါ။
+
+android.folders.android.cant.read.page = solstone အက်ပ်က { $folder } ကို ဖတ်မရတော့ပါ။ ဖိုင်တွဲ ရွှေ့သွားခြင်း ဖြစ်နိုင်သည်။ ပြောင်းလဲမှုများ ဆက်ဝင်ရန် ဖိုင်တွဲကို ပြန်ရွေးပါ။
+
+android.folders.check.now = ယခု စစ်ဆေးပါ
+
+android.folders.turn.off = ပိတ်
+
+android.folders.turn.on = ဖွင့်
+
+android.import.visuals = ဓာတ်ပုံနှင့် ဗီဒီယိုများ
+
+android.import.export.folder = ထုတ်ယူဖိုင်တွဲ ထည့်သွင်း
+
+android.import.folder.individual = ဤဖိုင်တွဲမှ ထည့်သွင်းရန် ဖိုင်တစ်ခုချင်း ရွေးပါ။ ဆက်တိုက် အပ်ဒိတ်များ ရရန် solstone အက်ပ်တွင် ဖိုင်တွဲများ ဖွင့်ပါ။
+
+android.import.note.incomplete = ဤမှတ်စုတွင် ပျောက်ဆုံးနေသော သို့မဟုတ် ဖတ်၍မရသည့် ပူးတွဲဖိုင်များ ပါနေသည်။ ပူးတွဲဖိုင် အားလုံး ထည့်သွင်းပြီး ထပ်စမ်းပါ။
+
+android.import.note.update = ဤမှတ်စုကို ဖုန်းပေါ်တွင် သိမ်းထားသည်။ ပူးတွဲဖိုင်များနှင့်အတူ ထည့်သွင်းရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။
+
+android.import.rendition.unavailable = ဂျာနယ်က ဤဖိုင်ပုံစံကို မဖတ်နိုင်ပါ။ စာရွက်စာတမ်းကို မူရင်းအက်ပ်တွင် ဖွင့်ပြီး PDF သို့မဟုတ် ပံ့ပိုးထားသည့် အခြားဖိုင်တစ်ခုအဖြစ် မိတ္တူ ထုတ်ယူပါ။
+
+android.dashboard.title = ဒက်ရှ်ဘုတ် လော့ခ်
+
+android.dashboard.switch = စက်လော့ခ်ဖွင့်စနစ် သုံး
+
+android.dashboard.confirm = သင်ဖြစ်ကြောင်း အတည်ပြုပါ
+
+android.dashboard.locked = ဂျာနယ် ဒက်ရှ်ဘုတ်ကို လော့ခ်ချထားသည်
+
+android.dashboard.unlock = လော့ခ်ဖွင့်
+
+android.dashboard.setup = ဤနေရာတွင် စက်လော့ခ်ဖွင့်စနစ် သုံးရန် android ဆက်တင်များတွင် မျက်နှာပြင် လော့ခ် သတ်မှတ်ပါ။
+
+android.dashboard.paused = ဒက်ရှ်ဘုတ် လော့ခ်ကို ဖွင့်ထားသော်လည်း ဤစက်တွင် မျက်နှာပြင် လော့ခ် မရှိသေးသဖြင့် ဤအက်ပ်က ဒက်ရှ်ဘုတ်ကို လော့ခ်ချ၍မရပါ။ ဂျာနယ် PIN သတ်မှတ်ထားလျှင် ယင်းက ဆက်လက် အလုပ်လုပ်မည်။ ဆက်တင်များတွင် မျက်နှာပြင် လော့ခ် သတ်မှတ်ပါ၊ သို့မဟုတ် ဤနေရာတွင် ဒက်ရှ်ဘုတ် လော့ခ် ပိတ်ပါ။
+
+android.dashboard.turnoff = ဒက်ရှ်ဘုတ် လော့ခ် ပိတ်
+
+android.dashboard.settings = စက်ဆက်တင်များ ဖွင့်
+
+android.dashboard.cancelled = လော့ခ်ဖွင့်ခြင်း မပြီးဆုံးပါ။ ထပ်စမ်းပါ။
+
+android.dashboard.credential = မျက်နှာပြင် လော့ခ် သုံး
+
+android.deck.running.quietly =
+    { $count ->
+       *[other] တိတ်တဆိတ် လည်ပတ်နေသည် ({ $count })
+    }
+
+android.deck.running.quietly.expanded = ဖြန့်ထားသည်
+
+android.deck.running.quietly.collapsed = ကျုံ့ထားသည်
+
+android.addmore.search.placeholder = ရင်းမြစ်များ၊ အက်ပ်များ သို့မဟုတ် ပုံစံများ ရှာဖွေ
+
+android.addmore.search.clear = ရှာဖွေမှု ရှင်း
+
+android.addmore.search.empty = "{ $query }" နှင့် ကိုက်ညီသည့်အရာ မရှိခဲ့ပါ။
+
+android.addmore.section.this.phone = ဤဖုန်းပေါ်တွင်
+
+android.addmore.section.journal.syncs = ဂျာနယ်သို့ ချိတ်ဆက်ရန်
+
+android.addmore.section.import = အခြားအက်ပ်မှ ထည့်သွင်းရန်
+
+android.addmore.section.other.devices = အခြားစက်များတွင် ရနိုင်သည်
+
+android.addmore.import.from.phone = ဖိုင်များ၊ ဓာတ်ပုံများ သို့မဟုတ် ထုတ်ယူဖိုင်တွဲ
+
+android.addmore.import.from.phone.sub = ဤဖုန်းမှ ရွေးချယ်
+
+android.addmore.best.on.computer = ကွန်ပျူတာတွင် ပိုအဆင်ပြေသည်
+
+android.addmore.browse.all.importers = ဂျာနယ်ထဲရှိ ထည့်သွင်းကိရိယာ အားလုံး ကြည့်
+
+android.addmore.used.on = { $devices } တွင် သုံးနေသည်
+
+android.addmore.devices.unavailable = တွဲချိတ်ထားသည့် အခြားစက်များကို ယခု ဖတ်မရခဲ့ပါ။
+
+android.addmore.loading = ဂျာနယ်ကို စစ်ဆေးနေသည်…
+
+android.addmore.stale.note = ဂျာနယ် အော့ဖ်လိုင်း ဖြစ်နေစဉ် နောက်ဆုံး သိမ်းထားသည့် စာရင်းကို ပြသနေသည်။
+
+android.addmore.offline.note = ဂျာနယ်ကို ယခု ချိတ်ဆက်မရပါ။ ဤဖုန်းပေါ်ရှိ ရင်းမြစ်များ ဆက်လက် အလုပ်လုပ်နေပြီး ပြန်ချိတ်ဆက်နိုင်သည့်အခါ ဂျာနယ်ကို ဖွင့်နိုင်သည်။
+
+android.addmore.unsupported.note = ထပ်တူညှိမှုများနှင့် ထည့်သွင်းကိရိယာများကို ဤနေရာတွင် ကြည့်ရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။ ဂျာနယ်ထဲတွင် ဆက်လက် ဖွင့်နိုင်သေးသည်။
+
+android.addmore.unpaired.note = အီးမေးလ်၊ အက်ပ် ထပ်တူညှိမှုများနှင့် အခြားအက်ပ်များမှ ထည့်သွင်းမှုများကို ကြည့်ရန် ဂျာနယ်တစ်ခု ချိတ်ဆက်ပါ။
+
+android.addmore.fallback.sources = ဂျာနယ်ထဲရှိ ရင်းမြစ်များ
+
+android.addmore.fallback.import = ဂျာနယ်ထဲတွင် ထည့်သွင်း
+
+android.import.review.days =
+    { $count ->
+       *[other] { $count } ရက်
+    }
+
+android.import.review.thoughts =
+    { $count ->
+       *[other] ~အတွေး { $count } ခု
+    }
+
+android.import.review.scope.pair = { $days } · { $thoughts }
+
+android.import.review.detail.journal = ဂျာနယ်ထဲတွင် စောင့်နေသည်။ စတင်ရန် အကြိုကြည့်၍ အတည်ပြုပါ။
