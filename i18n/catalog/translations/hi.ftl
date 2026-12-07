@@ -1900,3 +1900,14 @@ android.import.review.thoughts =
 android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = आपके जर्नल में प्रतीक्षा में है। शुरू करने के लिए प्रीव्यू देखें और पुष्टि करें।
+
+android.deck.tile.origin.agent = { $agent } ने बनाई
+android.deck.tile.origin.file = एक फ़ाइल से जोड़ी गई
+android.deck.tile.origin.record = @{ $handle } से
+android.deck.tile.origin.record.nohandle = एक सार्वजनिक टाइल
+android.deck.tile.offline = कनेक्ट होने पर खुलती है
+android.deck.tile.menu.earlier = पहले ले जाएँ
+android.deck.tile.menu.later = बाद में ले जाएँ
+android.deck.tile.menu.unpin = होम से हटाएँ
+android.deck.tile.a11y.kind = टाइल
+android.deck.tile.a11y.moved = { $count } में से { $position } पर
