@@ -1860,7 +1860,7 @@ android.addmore.section.other.devices = disponibili sugli altri tuoi dispositivi
 
 android.addmore.section.this.phone = su questo telefono
 
-android.addmore.stale.note = mostra l'ultimo elenco salvato mentre il tuo diario è non in linea.
+android.addmore.stale.note = è visibile l'ultimo elenco salvato mentre il tuo diario non è in linea.
 
 android.addmore.unpaired.note = connetti un diario per sfogliare email, sincronizzazioni di app e importazioni da altre app.
 
@@ -1876,7 +1876,7 @@ android.dashboard.credential = usa il blocco schermo
 
 android.dashboard.locked = il pannello del tuo diario è bloccato
 
-android.dashboard.paused = il blocco del pannello è attivo, ma questo dispositivo ora non ha un blocco schermo, quindi questa app non può bloccarlo. il PIN del diario lo fa, se l'hai impostato. imposta un blocco schermo in Impostazioni o disattiva il blocco qui.
+android.dashboard.paused = il blocco del pannello è attivo, ma questo dispositivo ora non ha un blocco schermo, quindi questa app non può bloccare il pannello. il PIN del diario sì, se impostato. imposta un blocco schermo in Impostazioni o disattiva il blocco qui.
 
 android.dashboard.settings = apri le impostazioni del dispositivo
 
@@ -1903,7 +1903,7 @@ android.deck.running.quietly.expanded = espanso
 
 android.import.export.folder = importa una cartella di esportazione
 
-android.import.folder.individual = scegli singoli file da importare da questa cartella. per aggiornamenti continui, apri cartelle nell'app di solstone.
+android.import.folder.individual = scegli singoli file da importare da questa cartella. per aggiornamenti continui, apri le cartelle nell'app di solstone.
 
 android.import.note.incomplete = questa nota ha allegati mancanti o illeggibili. includi tutti gli allegati e riprova.
 
@@ -1918,7 +1918,7 @@ android.import.review.days =
         *[other] { $count } giorni
         }
 
-android.import.review.detail.journal = in attesa nel tuo diario. mostra l'anteprima e conferma per iniziare.
+android.import.review.detail.journal = in attesa nel tuo diario. vedi l'anteprima e conferma per iniziare.
 
 android.import.review.scope.pair = { $days } · { $thoughts }
 
