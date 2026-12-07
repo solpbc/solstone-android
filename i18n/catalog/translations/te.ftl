@@ -1826,3 +1826,125 @@ android.folders.check.now = ఇప్పుడు సరిచూడండి
 android.folders.turn.off = ఆఫ్ చేయండి
 
 android.folders.turn.on = ఆన్ చేయండి
+
+android.addmore.best.on.computer = కంప్యూటర్‌లో సులభం
+
+android.addmore.browse.all.importers = మీ జర్నల్‌లో అన్ని ఇంపోర్టర్‌లను చూడండి
+
+android.addmore.devices.unavailable = ప్రస్తుతం మీ ఇతర పెయిర్ అయిన పరికరాలను చదవలేకపోయింది.
+
+android.addmore.fallback.import = మీ జర్నల్‌లో ఇంపోర్ట్ చేయండి
+
+android.addmore.fallback.sources = మీ జర్నల్‌లో మూలాలు
+
+android.addmore.import.from.phone = ఫైళ్లు, ఫోటోలు లేదా ఎక్స్‌పోర్ట్ ఫోల్డర్
+
+android.addmore.import.from.phone.sub = ఈ ఫోన్ నుండి ఎంచుకోండి
+
+android.addmore.loading = మీ జర్నల్‌ను సరిచూస్తోంది…
+
+android.addmore.offline.note = ప్రస్తుతం మీ జర్నల్ అందుబాటులో లేదు. ఈ ఫోన్‌లోని మూలాలు ఇంకా పనిచేస్తాయి, అది తిరిగి వచ్చాక మీ జర్నల్‌ను తెరవవచ్చు.
+
+android.addmore.search.clear = శోధన క్లియర్ చేయండి
+
+android.addmore.search.empty = "{ $query }" తో ఏదీ సరిపోలలేదు.
+
+android.addmore.search.placeholder = మూలాలు, యాప్‌లు లేదా ఆకృతులను వెతకండి
+
+android.addmore.section.import = మరో యాప్ నుండి ఇంపోర్ట్ చేయండి
+
+android.addmore.section.journal.syncs = మీ జర్నల్‌కు కనెక్ట్ చేయండి
+
+android.addmore.section.other.devices = మీ ఇతర పరికరాల్లో అందుబాటులో ఉన్నాయి
+
+android.addmore.section.this.phone = ఈ ఫోన్‌లో
+
+android.addmore.stale.note = మీ జర్నల్ ఆఫ్‌లైన్‌లో ఉన్నందున చివరిగా సేవ్ చేసిన జాబితాను చూపిస్తోంది.
+
+android.addmore.unpaired.note = ఈమెయిల్, యాప్ సింక్‌లు, ఇతర యాప్‌ల నుండి ఇంపోర్ట్‌లను చూడటానికి జర్నల్‌ను కనెక్ట్ చేయండి.
+
+android.addmore.unsupported.note = సింక్‌లు, ఇంపోర్టర్‌లను ఇక్కడే చూడటానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి. వాటిని మీ జర్నల్‌లో ఇంకా తెరవవచ్చు.
+
+android.addmore.used.on = { $devices } లో వాడుకలో ఉంది
+
+android.dashboard.cancelled = అన్‌లాక్ పూర్తి కాలేదు. మళ్ళీ ప్రయత్నించండి.
+
+android.dashboard.confirm = ఇది మీరేనని నిర్ధారించండి
+
+android.dashboard.credential = స్క్రీన్ లాక్ వాడండి
+
+android.dashboard.locked = మీ జర్నల్ డాష్‌బోర్డ్ లాక్ అయి ఉంది
+
+android.dashboard.paused = డాష్‌బోర్డ్ లాక్ ఆన్‌లో ఉంది, కానీ ఈ పరికరంలో ప్రస్తుతం స్క్రీన్ లాక్ లేదు కాబట్టి ఈ యాప్ మీ డాష్‌బోర్డ్‌ను లాక్ చేయలేకపోతోంది. మీరు జర్నల్ PIN సెట్ చేసి ఉంటే, అది ఇంకా లాక్ చేస్తుంది. సెట్టింగ్‌లలో స్క్రీన్ లాక్ సెటప్ చేయండి, లేదా ఇక్కడ డాష్‌బోర్డ్ లాక్ ఆఫ్ చేయండి.
+
+android.dashboard.settings = పరికర సెట్టింగ్‌లు తెరవండి
+
+android.dashboard.setup = ఇక్కడ పరికర అన్‌లాక్ వాడటానికి android సెట్టింగ్‌లలో స్క్రీన్ లాక్ సెటప్ చేయండి.
+
+android.dashboard.switch = పరికర అన్‌లాక్ వాడండి
+
+android.dashboard.title = డాష్‌బోర్డ్ లాక్
+
+android.dashboard.turnoff = డాష్‌బోర్డ్ లాక్ ఆఫ్ చేయండి
+
+android.dashboard.unlock = అన్‌లాక్ చేయండి
+
+android.deck.running.quietly = {
+    $count ->
+        [one] నిశ్శబ్దంగా నడుస్తోంది (1)
+       *[other] నిశ్శబ్దంగా నడుస్తున్నాయి ({ $count })
+}
+
+android.deck.running.quietly.collapsed = కుదించి ఉంది
+
+android.deck.running.quietly.expanded = విస్తరించి ఉంది
+
+android.import.export.folder = ఎక్స్‌పోర్ట్ ఫోల్డర్‌ను ఇంపోర్ట్ చేయండి
+
+android.import.folder.individual = ఈ ఫోల్డర్ నుండి ఇంపోర్ట్ చేయడానికి విడి ఫైళ్లను ఎంచుకోండి. నిరంతర అప్‌డేట్‌ల కోసం, solstone యాప్‌లో ఫోల్డర్‌లను తెరవండి.
+
+android.import.note.incomplete = ఈ నోట్‌లో అటాచ్‌మెంట్‌లు లేవు లేదా వాటిని చదవడం సాధ్యం కాలేదు. అన్ని అటాచ్‌మెంట్‌లను చేర్చి మళ్ళీ ప్రయత్నించండి.
+
+android.import.note.update = ఈ నోట్ మీ ఫోన్‌లో సేవ్ అయి ఉంది. దీని అటాచ్‌మెంట్‌లతో సహా ఇంపోర్ట్ చేయడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
+
+android.import.rendition.unavailable = మీ జర్నల్ ఈ ఆకృతిని చదవలేకపోతోంది. డాక్యుమెంట్‌ను దాని అసలు యాప్‌లో తెరిచి PDF లేదా మద్దతు ఉన్న మరో ఫైల్‌గా కాపీని ఎక్స్‌పోర్ట్ చేయండి.
+
+android.import.review.days = {
+    $count ->
+        [one] 1 రోజు
+       *[other] { $count } రోజులు
+}
+
+android.import.review.detail.journal = మీ జర్నల్‌లో వేచి ఉంది. ప్రారంభించడానికి ప్రివ్యూ చూసి నిర్ధారించండి.
+
+android.import.review.scope.pair = { $days } · { $thoughts }
+
+android.import.review.thoughts = {
+    $count ->
+        [one] ~1 ఆలోచన
+       *[other] ~{ $count } ఆలోచనలు
+}
+
+android.import.visuals = ఫోటోలు, వీడియోలు
+
+android.journal.join.held.checking = సరిచూస్తోంది…
+
+android.journal.join.held.discard = ఆహ్వానాన్ని వదలండి
+
+android.journal.join.held.needs.update.body = ఈ ఆహ్వానానికి పంచుకోవడానికి మద్దతు ఇచ్చే మీ జర్నల్ కొత్త వెర్షన్ అవసరం. ఆహ్వానం ఈ పరికరంలోనే సేవ్ అయి ఉంటుంది, కాబట్టి దాన్ని మళ్ళీ పంపాల్సిన అవసరం లేదు. మీ జర్నల్ అప్‌డేట్ అయిన తర్వాత మళ్ళీ ప్రయత్నించండి.
+
+android.journal.join.held.needs.update.title = మీ జర్నల్ ఈ ఆహ్వానాన్ని ఇంకా తెరవలేకపోతోంది
+
+android.journal.join.held.not.ready.body = మీ జర్నల్ ఇంకా సెటప్ అవుతోంది లేదా రీస్టోర్ అవుతోంది. ఆహ్వానం ఈ పరికరంలోనే సేవ్ అయి ఉంటుంది, కాబట్టి దాన్ని మళ్ళీ పంపాల్సిన అవసరం లేదు. మీ జర్నల్‌లో పూర్తి చేసి, తర్వాత మళ్ళీ ప్రయత్నించండి.
+
+android.journal.join.held.not.ready.title = మీ జర్నల్ ఇంకా సిద్ధంగా లేదు
+
+android.journal.join.held.open.journal = మీ జర్నల్ తెరవండి
+
+android.journal.join.held.still.needs.update = ఇప్పుడే సరిచూసింది. మీ జర్నల్ ఈ ఆహ్వానాన్ని ఇంకా తెరవలేకపోతోంది.
+
+android.journal.join.held.still.not.ready = ఇప్పుడే సరిచూసింది. మీ జర్నల్ ఇంకా సెటప్ అవుతోంది లేదా రీస్టోర్ అవుతోంది.
+
+android.journal.join.held.try.again = మళ్ళీ ప్రయత్నించండి
+
+android.journal.join.held.unreachable = ఇప్పుడు మీ జర్నల్‌ను సరిచూడలేకపోయింది. ఆహ్వానం ఇంకా ఈ పరికరంలోనే సేవ్ అయి ఉంది. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
