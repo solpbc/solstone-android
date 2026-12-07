@@ -73,7 +73,7 @@ android.addmore.best.on.computer = เหมาะทำบนคอมพิว
 
 android.addmore.browse.all.importers = เลือกดูตัวนำเข้าทั้งหมดใน journal ของคุณ
 
-android.addmore.devices.unavailable = โหลดรายการอุปกรณ์อื่นที่จับคู่ไว้ไม่ได้ในตอนนี้
+android.addmore.devices.unavailable = อ่านรายการอุปกรณ์อื่นที่จับคู่ไว้ไม่ได้ในตอนนี้
 
 android.addmore.fallback.import = นำเข้าใน journal ของคุณ
 
@@ -177,7 +177,7 @@ android.calendar.what.s.already.journal.stays = สิ่งที่อยู�
 
 android.calendar.while.calendar.solstone.app.checks = เมื่อเปิดใช้ปฏิทิน แอป solstone จะตรวจในเบื้องหลัง การตรวจอาจล่าช้าบน android
 
-android.dashboard.cancelled = การปลดล็อกยังไม่เสร็จ ลองอีกครั้ง
+android.dashboard.cancelled = การปลดล็อกไม่เสร็จ ลองอีกครั้ง
 
 android.dashboard.confirm = ยืนยันว่าเป็นคุณ
 
@@ -516,7 +516,7 @@ android.import.export.folder = นำเข้าโฟลเดอร์ข้�
 
 android.import.files = ไฟล์
 
-android.import.folder.individual = เลือกนำเข้าทีละไฟล์จากโฟลเดอร์นี้ หากต้องการอัปเดตต่อเนื่อง ให้เปิดโฟลเดอร์ในแอป solstone
+android.import.folder.individual = เลือกไฟล์จากโฟลเดอร์นี้เพื่อนำเข้า หากต้องการอัปเดตต่อเนื่อง ให้เปิดโฟลเดอร์ในแอป solstone
 
 android.import.imports.wait.device.until.connect = รายการนำเข้าจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะเชื่อมต่อกับ journal
 
