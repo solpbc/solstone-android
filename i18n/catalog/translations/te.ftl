@@ -1948,3 +1948,24 @@ android.journal.join.held.still.not.ready = ఇప్పుడే సరిచ�
 android.journal.join.held.try.again = మళ్ళీ ప్రయత్నించండి
 
 android.journal.join.held.unreachable = ఇప్పుడు మీ జర్నల్‌ను సరిచూడలేకపోయింది. ఆహ్వానం ఇంకా ఈ పరికరంలోనే సేవ్ అయి ఉంది. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
+
+
+android.deck.tile.a11y.kind = టైల్
+
+android.deck.tile.a11y.moved = { $count }లో { $position } స్థానానికి జరిపాం
+
+android.deck.tile.menu.earlier = ముందుకు జరపండి
+
+android.deck.tile.menu.later = తర్వాతికి జరపండి
+
+android.deck.tile.menu.unpin = హోమ్ నుండి తీసివేయండి
+
+android.deck.tile.offline = కనెక్ట్ అయాక తెరుస్తుంది
+
+android.deck.tile.origin.agent = { $agent } చేసింది
+
+android.deck.tile.origin.file = ఫైల్ నుండి చేర్చాం
+
+android.deck.tile.origin.record = @{ $handle } నుండి
+
+android.deck.tile.origin.record.nohandle = పబ్లిక్ టైల్
