@@ -1900,3 +1900,14 @@ android.import.review.thoughts =
 android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = ဂျာနယ်ထဲတွင် စောင့်နေသည်။ စတင်ရန် အကြိုကြည့်၍ အတည်ပြုပါ။
+
+android.deck.tile.a11y.kind = tile
+android.deck.tile.a11y.moved = { $position } ({ $count }) သို့ ရွှေ့
+android.deck.tile.menu.earlier = အရှေ့သို့ ရွှေ့
+android.deck.tile.menu.later = အနောက်သို့ ရွှေ့
+android.deck.tile.menu.unpin = ပင်မမှ ဖယ်ရှား
+android.deck.tile.offline = ချိတ်ဆက်သောအခါ ဖွင့်သည်
+android.deck.tile.origin.agent = { $agent } ပြုလုပ်သည်
+android.deck.tile.origin.file = ဖိုင်မှ ထည့်ထားသည်
+android.deck.tile.origin.record = @{ $handle } မှ
+android.deck.tile.origin.record.nohandle = အများသုံး tile
