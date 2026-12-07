@@ -72,6 +72,46 @@ android.about.solstone.open.source.under.agpl = solstone ist quelloffen und steh
 
 android.about.what.app = was in dieser App ist
 
+android.addmore.best.on.computer = am besten auf einem Computer
+
+android.addmore.browse.all.importers = alle Importer in deinem Journal durchsuchen
+
+android.addmore.devices.unavailable = deine anderen gekoppelten Geräte konnten gerade nicht gelesen werden.
+
+android.addmore.fallback.import = in deinem Journal importieren
+
+android.addmore.fallback.sources = Quellen in deinem Journal
+
+android.addmore.import.from.phone = Dateien, Fotos oder ein Export-Ordner
+
+android.addmore.import.from.phone.sub = von diesem Telefon auswählen
+
+android.addmore.loading = dein Journal wird geprüft…
+
+android.addmore.offline.note = dein Journal ist gerade nicht erreichbar. Quellen auf diesem Telefon funktionieren weiterhin, und du kannst dein Journal öffnen, sobald es wieder da ist.
+
+android.addmore.search.clear = Suche leeren
+
+android.addmore.search.empty = keine Treffer für "{ $query }".
+
+android.addmore.search.placeholder = Quellen, Apps oder Formate suchen
+
+android.addmore.section.import = aus einer anderen App importieren
+
+android.addmore.section.journal.syncs = mit deinem Journal verbinden
+
+android.addmore.section.other.devices = auf deinen anderen Geräten verfügbar
+
+android.addmore.section.this.phone = auf diesem Telefon
+
+android.addmore.stale.note = zeigt deine zuletzt gespeicherte Liste, während dein Journal offline ist.
+
+android.addmore.unpaired.note = verbinde ein Journal, um E-Mail, App-Abgleiche und Importe aus anderen Apps zu durchsuchen.
+
+android.addmore.unsupported.note = aktualisiere dein Journal, um Abgleiche und Importer hier zu durchsuchen. du kannst sie weiterhin in deinem Journal öffnen.
+
+android.addmore.used.on = genutzt auf { $devices }
+
 android.agesignal.openplay = Google Play öffnen
 
 android.agesignal.parentapproval = ein Elternteil oder ein Vormund muss diese Version von solstone genehmigen, bevor du sie weiter nutzen kannst.
@@ -140,6 +180,37 @@ android.calendar.six.months = sechs Monate
 android.calendar.what.s.already.journal.stays = was schon in deinem Journal ist, bleibt, wenn du einen Kalender pausierst oder ausschaltest.
 
 android.calendar.while.calendar.solstone.app.checks = solange der Kalender an ist, prüft die solstone-App ihn im Hintergrund. Android kann diese Prüfungen verzögern.
+
+android.dashboard.cancelled = Entsperrung nicht abgeschlossen. versuch es noch einmal.
+
+android.dashboard.confirm = bestätige, dass du es bist
+
+android.dashboard.credential = Bildschirmsperre verwenden
+
+android.dashboard.locked = dein Journal-Dashboard ist gesperrt
+
+android.dashboard.paused = Dashboard-Sperre ist an, aber dieses Gerät hat gerade keine Bildschirmsperre, sodass diese App dein Dashboard nicht sperren kann. deine Journal-PIN gilt weiter, falls du eine festgelegt hast. richte in den Einstellungen eine Bildschirmsperre ein, oder schalte die Dashboard-Sperre hier aus.
+
+android.dashboard.settings = Geräteeinstellungen öffnen
+
+android.dashboard.setup = richte eine Bildschirmsperre in den Android-Einstellungen ein, um hier die Geräteentsperrung zu nutzen.
+
+android.dashboard.switch = Geräteentsperrung verwenden
+
+android.dashboard.title = Dashboard-Sperre
+
+android.dashboard.turnoff = Dashboard-Sperre ausschalten
+
+android.dashboard.unlock = entsperren
+
+android.deck.running.quietly = { $count ->
+    [one] läuft ruhig (1)
+   *[other] laufen ruhig ({ $count })
+}
+
+android.deck.running.quietly.collapsed = eingeklappt
+
+android.deck.running.quietly.expanded = ausgeklappt
 
 android.export.notify.channel = Kopie des Journals wird gespeichert
 
@@ -466,7 +537,11 @@ android.import.error.journal.full = am Speicherort deines Journals reicht der Pl
 
 android.import.error.unreadable = diese Datei konnte auf diesem Gerät nicht mehr gelesen werden. Entferne sie und wähle die Datei erneut aus.
 
+android.import.export.folder = einen Export-Ordner importieren
+
 android.import.files = Dateien
+
+android.import.folder.individual = wähle einzelne Dateien aus diesem Ordner für den Import. für laufende Aktualisierungen öffne Ordner in der solstone-App.
 
 android.import.imports.wait.device.until.connect = Importe warten auf diesem Gerät, bis du ein Journal verbindest.
 
@@ -487,6 +562,10 @@ android.import.line.label.refusaltext.line.reason = { $label }: { $reason }
 android.import.moreimports = weitere Importe
 
 android.import.moreimports.subline = Anleitungen, Optionen und der Importverlauf in deinem Journal
+
+android.import.note.incomplete = dieser Notiz fehlen Anhänge oder sie sind unlesbar. füge alle Anhänge hinzu und versuch es noch einmal.
+
+android.import.note.update = diese Notiz ist auf deinem Telefon gespeichert. aktualisiere dein Journal, um sie mit ihren Anhängen zu importieren.
 
 android.import.notgoingjournalright = geht gerade nicht ins Journal. der Grund steht dabei.
 
@@ -530,9 +609,18 @@ android.import.removes.copy.device.journal.may = das entfernt die Kopie auf dies
 
 android.import.removes.copy.device.so.won = das entfernt die Kopie auf diesem Gerät, also erreicht sie dein Journal nicht.
 
+android.import.rendition.unavailable = dein Journal kann dieses Format nicht lesen. öffne das Dokument in seiner ursprünglichen App und exportiere eine Kopie als PDF oder in einem anderen unterstützten Format.
+
+android.import.review.days = { $count ->
+    [one] 1 Tag
+   *[other] { $count } Tage
+}
+
 android.import.review.detail.general = in deinem Journal gespeichert. Vorschau anzeigen und bestätigen, um zu starten.
 
 android.import.review.detail.hour = in deinem Journal gespeichert. prüfe innerhalb einer Stunde, bevor dein Journal die wartende Kopie entfernt.
+
+android.import.review.detail.journal = wartet in deinem Journal. sieh es dir an und bestätige, um zu starten.
 
 android.import.review.expired.detail = die wartende Kopie in deinem Journal ist abgelaufen. dieses Gerät hält die Datei noch.
 
@@ -541,6 +629,13 @@ android.import.review.expired.label = abgelaufen
 android.import.review.in.journal = in deinem Journal prüfen
 
 android.import.review.in.journal.a11y = { $name } in deinem Journal prüfen
+
+android.import.review.scope.pair = { $days } · { $thoughts }
+
+android.import.review.thoughts = { $count ->
+    [one] ~1 Gedanke
+   *[other] ~{ $count } Gedanken
+}
 
 android.import.row.checking = die vollständige Datei wird geprüft
 
@@ -625,6 +720,8 @@ android.import.tile.waiting.count = { $count ->
 android.import.tile.waiting.journal = wartet auf dein Journal
 
 android.import.try.now.row.name = jetzt versuchen, { $name }
+
+android.import.visuals = Fotos und Videos
 
 android.import.waiting = wartet
 
@@ -737,6 +834,28 @@ android.journal.couldn.t.save.that.try = das konnte nicht gespeichert werden. ve
 android.journal.dismiss = verwerfen
 
 android.journal.file.selection.isn.t.available = um hier eine Datei hinzuzufügen, nimm die Import-Kachel oder teile sie mit deinem Journal.
+
+android.journal.join.held.checking = wird geprüft…
+
+android.journal.join.held.discard = Einladung verwerfen
+
+android.journal.join.held.needs.update.body = diese Einladung braucht eine neuere Version deines Journals, die Teilen unterstützt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. sobald dein Journal aktualisiert ist, versuch es noch einmal.
+
+android.journal.join.held.needs.update.title = dein Journal kann diese Einladung noch nicht öffnen
+
+android.journal.join.held.not.ready.body = dein Journal wird gerade noch eingerichtet oder wiederhergestellt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. schließ das in deinem Journal ab und versuch es dann noch einmal.
+
+android.journal.join.held.not.ready.title = dein Journal ist noch nicht bereit
+
+android.journal.join.held.open.journal = dein Journal öffnen
+
+android.journal.join.held.still.needs.update = gerade eben geprüft. dein Journal kann diese Einladung immer noch nicht öffnen.
+
+android.journal.join.held.still.not.ready = gerade eben geprüft. dein Journal wird immer noch eingerichtet oder wiederhergestellt.
+
+android.journal.join.held.try.again = erneut versuchen
+
+android.journal.join.held.unreachable = dein Journal konnte gerade nicht geprüft werden. die Einladung bleibt auf diesem Gerät gespeichert. versuch es in einem Moment noch einmal.
 
 android.journal.lost.connection.journal.keep.solstone = Verbindung zum Journal verloren. lass die solstone-App offen und versuch es erneut.
 
