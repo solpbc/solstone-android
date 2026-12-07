@@ -6,11 +6,26 @@ package app.solstone.core.pl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TilesPinsTest {
     private val rev = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+
+    /** One (bytes, CID) pair computed outside every app (Python `hashlib` and `base64.b32encode`). */
+    @Test
+    fun iconCidCheckReadsAnIndependentVector() {
+        val bytes = "solstone tile icon cid vector 1".encodeToByteArray()
+        val raw = "bafkreiamwkjl4g2rn2cjsj7jc7ibor3fld6soilu2dr6su2xdgileu5mva"
+        val dagCbor = "bafyreiamwkjl4g2rn2cjsj7jc7ibor3fld6soilu2dr6su2xdgileu5mva"
+        assertTrue(TilesApi.iconMatchesCid(raw, bytes))
+        val changed = bytes.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        assertFalse(TilesApi.iconMatchesCid(raw, changed))
+        assertFalse(TilesApi.iconMatchesCid(dagCbor, bytes))
+        assertFalse(TilesApi.iconMatchesCid(raw.dropLast(4), bytes))
+        assertFalse(TilesApi.iconMatchesCid("bafkrei!!", bytes))
+    }
 
     @Test
     fun statusWithoutTheCapabilityIsOff() {

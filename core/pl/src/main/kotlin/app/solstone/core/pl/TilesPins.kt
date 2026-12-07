@@ -65,6 +65,41 @@ object TilesApi {
     fun pinBody(pinned: Boolean): ByteArray = toJson(mapOf("pinned" to pinned)).encodeToByteArray()
 
     fun etag(revision: String): String = "\"$revision\""
+
+    /**
+     * The SHA-256 digest a raw-codec CIDv1 names (`b` + lowercase base32 of `01 55 12 20` and 32 digest
+     * bytes), or null when [cid] is not one.
+     */
+    fun rawCidDigest(cid: String): ByteArray? {
+        if (!cid.startsWith("b")) return null
+        val out = java.io.ByteArrayOutputStream(cid.length * 5 / 8)
+        var buffer = 0L
+        var bits = 0
+        for (ch in cid.substring(1)) {
+            val value = when (ch) {
+                in 'a'..'z' -> ch - 'a'
+                in '2'..'7' -> ch - '2' + 26
+                else -> return null
+            }
+            buffer = (buffer shl 5) or value.toLong()
+            bits += 5
+            if (bits >= 8) {
+                bits -= 8
+                out.write(((buffer shr bits) and 0xFF).toInt())
+                buffer = buffer and ((1L shl bits) - 1)
+            }
+        }
+        val raw = out.toByteArray()
+        val prefix = byteArrayOf(0x01, 0x55, 0x12, 0x20)
+        if (raw.size != prefix.size + 32 || !raw.copyOfRange(0, prefix.size).contentEquals(prefix)) return null
+        return raw.copyOfRange(prefix.size, raw.size)
+    }
+
+    /** Whether [bytes] are the blob [cid] names. An icon that fails this is not stored or drawn. */
+    fun iconMatchesCid(cid: String, bytes: ByteArray): Boolean {
+        val digest = rawCidDigest(cid) ?: return false
+        return java.security.MessageDigest.getInstance("SHA-256").digest(bytes).contentEquals(digest)
+    }
 }
 
 /**

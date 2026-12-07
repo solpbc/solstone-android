@@ -99,6 +99,25 @@ class PhoneTilePinsTest {
     }
 
     @Test
+    fun anIconWhoseBytesAreNotItsCidIsNeitherKeptNorStored() {
+        blob = { HttpResponse(200, emptyMap(), OTHER_PNG) }
+        val tiles = started()
+        assertEquals(listOf(TILE_A, TILE_B), tiles.state.value.pins.map { it.tileId })
+        assertTrue(tiles.state.value.icons.isEmpty())
+        assertFalse(File(dir, "icons/$CID_ICON").exists())
+    }
+
+    @Test
+    fun aStoredIconWhoseBytesAreNotItsCidIsNotRestored() {
+        started()
+        File(dir, "icons/$CID_ICON").writeBytes(OTHER_PNG)
+        down = true
+        val relaunched = create().apply { followPairing() }
+        assertEquals(listOf(TILE_A, TILE_B), relaunched.state.value.pins.map { it.tileId })
+        assertTrue(relaunched.state.value.icons.isEmpty())
+    }
+
+    @Test
     fun pollRunsOnlyWhileHomeIsVisibleOrATileIsOpen() {
         val tiles = started()
         tiles.setForeground(true)
@@ -292,8 +311,30 @@ class PhoneTilePinsTest {
         const val TILE_A = "tl_0000000000000000000000a1"
         const val TILE_B = "tl_0000000000000000000000b2"
         const val MANIFEST = "bafyreimanifestaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        const val CID_ICON = "bafkreiiconaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 3)
+        val OTHER_PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 4)
+        val CID_ICON = rawCid(PNG)
+
+        /** `b` + lowercase base32 of `01 55 12 20` and the SHA-256 of [bytes]. */
+        fun rawCid(bytes: ByteArray): String {
+            val raw = byteArrayOf(0x01, 0x55, 0x12, 0x20) +
+                java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            val alphabet = "abcdefghijklmnopqrstuvwxyz234567"
+            val out = StringBuilder("b")
+            var buffer = 0
+            var bits = 0
+            for (b in raw) {
+                buffer = (buffer shl 8) or (b.toInt() and 0xFF)
+                bits += 8
+                while (bits >= 5) {
+                    bits -= 5
+                    out.append(alphabet[(buffer shr bits) and 31])
+                }
+                buffer = buffer and ((1 shl bits) - 1)
+            }
+            if (bits > 0) out.append(alphabet[(buffer shl (5 - bits)) and 31])
+            return out.toString()
+        }
 
         private val ITEM_A = """{"tile_id":"$TILE_A","manifest_cid":"$MANIFEST","name":"who i talked with this month",
             "icons":[{"src":"icon.png","cid":"$CID_ICON","content_type":"image/png","sizes":"192x192"}],

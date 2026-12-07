@@ -302,7 +302,10 @@ internal class PhoneTilePins(
             if (!current(work)) return
             val bytes = try {
                 val reply = client.request("GET", TilesApi.blobPath(cid), emptyMap(), null, TilesApi.MAX_ICON_BYTES)
-                reply.body.takeIf { reply.status == 200 && it.isNotEmpty() && it.size <= TilesApi.MAX_ICON_BYTES }
+                reply.body.takeIf {
+                    reply.status == 200 && it.isNotEmpty() && it.size <= TilesApi.MAX_ICON_BYTES &&
+                        TilesApi.iconMatchesCid(cid, it)
+                }.also { if (it == null && reply.status == 200) log("icon $cid refused") }
             } catch (e: Exception) {
                 log("icon fetch deferred (${e.javaClass.simpleName})")
                 return
@@ -361,7 +364,9 @@ internal class PhoneTilePins(
         val wanted = snapshot.items.mapNotNull { TilePins.chooseIcon(it.icons, chipPx)?.cid }.toSet()
         val icons = wanted.mapNotNull { cid ->
             File(iconsDir, cid).takeIf { it.isFile && it.length() in 1..TilesApi.MAX_ICON_BYTES.toLong() }
-                ?.let { cid to it.readBytes() }
+                ?.readBytes()
+                ?.takeIf { TilesApi.iconMatchesCid(cid, it) }
+                ?.let { cid to it }
         }.toMap()
         revision = snapshot.revision
         state.value = PhoneTilesUiState(
