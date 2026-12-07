@@ -631,7 +631,7 @@ android.journal.join.held.still.not.ready = अभी जाँच की। आ
 
 android.journal.join.held.try.again = फिर कोशिश करें
 
-android.journal.join.held.unreachable = अभी आपका जर्नल जाँचा नहीं जा सका। न्योता अब भी इस डिवाइस पर सहेजा है। थोड़ी देर में फिर कोशिश करें।
+android.journal.join.held.unreachable = अभी आपका जर्नल जाँचा नहीं जा सका। न्योता अब भी इस डिवाइस पर सहेजा हुआ है। थोड़ी देर में फिर कोशिश करें।
 
 android.journalmark.cancel.pairing = जोड़ी बनाना रद्द करें
 
@@ -1805,7 +1805,7 @@ android.import.visuals = फ़ोटो और वीडियो
 
 android.import.export.folder = एक्सपोर्ट फ़ोल्डर इंपोर्ट करें
 
-android.import.folder.individual = इस फ़ोल्डर से एक-एक करके फ़ाइलें चुनें और इंपोर्ट करें। लगातार अपडेट के लिए, solstone ऐप में फ़ोल्डर खोलें।
+android.import.folder.individual = इस फ़ोल्डर से अलग-अलग फ़ाइलें चुनें और इंपोर्ट करें। लगातार अपडेट के लिए, solstone ऐप में फ़ोल्डर खोलें।
 
 android.import.note.incomplete = इस नोट में कुछ अटैचमेंट गायब हैं या पढ़े नहीं जा सकते। सभी अटैचमेंट शामिल करें और फिर कोशिश करें।
 
@@ -1849,7 +1849,7 @@ android.addmore.search.placeholder = डेटा स्रोत, ऐप या
 
 android.addmore.search.clear = खोज साफ़ करें
 
-android.addmore.search.empty = "{ $query }" से कुछ मेल नहीं खाया।
+android.addmore.search.empty = "{ $query }" से कोई मेल नहीं मिला।
 
 android.addmore.section.this.phone = इस फ़ोन पर
 
@@ -1863,7 +1863,7 @@ android.addmore.import.from.phone = फ़ाइलें, फ़ोटो य�
 
 android.addmore.import.from.phone.sub = इस फ़ोन से चुनें
 
-android.addmore.best.on.computer = कंप्यूटर पर सबसे आसान
+android.addmore.best.on.computer = कंप्यूटर पर सबसे अच्छा
 
 android.addmore.browse.all.importers = अपने जर्नल में सभी इंपोर्टर देखें
 
@@ -1879,11 +1879,11 @@ android.addmore.offline.note = अभी आपके जर्नल से स
 
 android.addmore.unsupported.note = यहाँ सिंक और इंपोर्टर देखने के लिए अपना जर्नल अपडेट करें। आप इन्हें अब भी अपने जर्नल में खोल सकते हैं।
 
-android.addmore.unpaired.note = ईमेल, ऐप सिंक और दूसरे ऐप्स से इंपोर्ट देखने के लिए जर्नल जोड़ें।
+android.addmore.unpaired.note = ईमेल, ऐप सिंक और दूसरे ऐपों से इंपोर्ट देखने के लिए जर्नल जोड़ें।
 
 android.addmore.fallback.sources = अपने जर्नल में डेटा स्रोत
 
-android.addmore.fallback.import = अपने जर्नल में इंपोर्ट करें
+android.addmore.fallback.import = अपने जर्नल में इंपोर्ट
 
 android.import.review.days =
     { $count ->
