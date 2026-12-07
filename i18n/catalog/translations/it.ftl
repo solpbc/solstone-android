@@ -1952,3 +1952,23 @@ android.journal.join.held.still.not.ready = controllato proprio ora. il tuo diar
 android.journal.join.held.try.again = riprova
 
 android.journal.join.held.unreachable = non è stato possibile controllare il tuo diario ora. l'invito è ancora salvato su questo dispositivo. riprova tra poco.
+
+android.deck.tile.a11y.kind = riquadro
+
+android.deck.tile.a11y.moved = spostato al posto { $position } di { $count }
+
+android.deck.tile.menu.earlier = sposta prima
+
+android.deck.tile.menu.later = sposta dopo
+
+android.deck.tile.menu.unpin = rimuovi da inizio
+
+android.deck.tile.offline = si apre quando sei connesso
+
+android.deck.tile.origin.agent = creato da { $agent }
+
+android.deck.tile.origin.file = aggiunto da un file
+
+android.deck.tile.origin.record = da @{ $handle }
+
+android.deck.tile.origin.record.nohandle = un riquadro pubblico
