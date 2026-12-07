@@ -614,11 +614,11 @@ android.journal.join.held.checking = 正在检查…
 
 android.journal.join.held.discard = 丢弃邀请
 
-android.journal.join.held.needs.update.body = 这条邀请需要支持共享功能的较新版本 journal。邀请会一直保存在这台设备上，不必让对方重新发送。更新你的 journal 后再试一次。
+android.journal.join.held.needs.update.body = 这条邀请需要你的 journal 的较新版本，且该版本支持分享。邀请会一直保存在这台设备上，不必让对方重新发送。更新你的 journal 后再试一次。
 
 android.journal.join.held.needs.update.title = 你的 journal 还无法打开这条邀请
 
-android.journal.join.held.not.ready.body = 你的 journal 仍在设置或恢复中。邀请会一直保存在这台设备上，不必让对方重新发送。在你的 journal 中完成后再试一次。
+android.journal.join.held.not.ready.body = 你的 journal 仍在设置或恢复中。邀请会一直保存在这台设备上，不必让对方重新发送。在你的 journal 里完成后再试一次。
 
 android.journal.join.held.not.ready.title = 你的 journal 还没准备好
 
@@ -1804,13 +1804,13 @@ android.import.visuals = 照片和视频
 
 android.import.export.folder = 导入导出的文件夹
 
-android.import.folder.individual = 从这个文件夹中选择单个文件进行导入。若要持续导入更新，在 solstone 应用中打开“文件夹”。
+android.import.folder.individual = 从这个文件夹中选择单个文件进行导入。若要持续更新，在 solstone 应用中打开“文件夹”。
 
 android.import.note.incomplete = 这条笔记有缺失或无法读取的附件。附上全部附件后再试一次。
 
 android.import.note.update = 这条笔记已保存在你的手机上。更新你的 journal，即可连同附件一起导入。
 
-android.import.rendition.unavailable = 你的 journal 无法读取这种格式。在原应用中打开文档，并导出为 PDF 或其他受支持的文件副本。
+android.import.rendition.unavailable = 你的 journal 无法读取这种格式。在原应用中打开文档，并把一份副本导出为 PDF 或其他受支持的文件。
 
 android.dashboard.title = 仪表盘锁定
 
@@ -1863,7 +1863,7 @@ android.addmore.import.from.phone.sub = 从这台手机选择
 
 android.addmore.best.on.computer = 在电脑上操作更方便
 
-android.addmore.browse.all.importers = 在你的 journal 中浏览全部导入器
+android.addmore.browse.all.importers = 浏览你的 journal 里的全部导入器
 
 android.addmore.used.on = 已在 { $devices } 上使用
 
@@ -1875,13 +1875,13 @@ android.addmore.stale.note = 你的 journal 离线时，显示上次保存的列
 
 android.addmore.offline.note = 目前无法连上你的 journal。这台手机上的来源仍会继续工作，等它重新连接后即可打开你的 journal。
 
-android.addmore.unsupported.note = 更新你的 journal，即可在这里浏览同步和导入器。你仍可以在你的 journal 中打开它们。
+android.addmore.unsupported.note = 更新你的 journal，即可在这里浏览同步和导入器。你仍可以在你的 journal 里打开它们。
 
-android.addmore.unpaired.note = 连接 journal，即可浏览电子邮件、应用同步和从其他应用导入。
+android.addmore.unpaired.note = 连接 journal，即可浏览电子邮件、应用同步，以及来自其他应用的导入。
 
-android.addmore.fallback.sources = 你的 journal 中的来源
+android.addmore.fallback.sources = 你的 journal 里的来源
 
-android.addmore.fallback.import = 在你的 journal 中导入
+android.addmore.fallback.import = 在你的 journal 里导入
 
 android.import.review.days =
     { $count ->
@@ -1895,4 +1895,4 @@ android.import.review.thoughts =
 
 android.import.review.scope.pair = { $days } · { $thoughts }
 
-android.import.review.detail.journal = 正在你的 journal 中等待。预览并确认后即可开始。
+android.import.review.detail.journal = 正在你的 journal 里等待。预览并确认后即可开始。
