@@ -1897,3 +1897,14 @@ android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = 正在你的 journal 里等待。预览并确认后即可开始。
 android.legal.english.notice = 隐私政策为英语。如果你有问题，请在 support.solstone.app 提问。
+
+android.deck.tile.a11y.kind = 卡片
+android.deck.tile.a11y.moved = 已移到第 { $position } 个，共 { $count } 个
+android.deck.tile.menu.earlier = 往前移
+android.deck.tile.menu.later = 往后移
+android.deck.tile.menu.unpin = 从主页移除
+android.deck.tile.offline = 连接后打开
+android.deck.tile.origin.agent = 由 { $agent } 制作
+android.deck.tile.origin.file = 从文件添加
+android.deck.tile.origin.record = 来自 @{ $handle }
+android.deck.tile.origin.record.nohandle = 一张公开卡片
