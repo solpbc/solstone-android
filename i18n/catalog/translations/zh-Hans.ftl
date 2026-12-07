@@ -1,3 +1,134 @@
+android.wear.allow.microphone.access.in.settings.then.start.again = 在设置中允许使用麦克风，然后重新开始。
+
+android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = 可能有其他应用正在使用麦克风。在你停止会话之前，它会一直重试。
+
+android.wear.app.name = solstone
+
+android.wear.audio.interrupted = 音频已中断
+
+android.wear.audio.needs.attention = 音频需要处理
+
+android.wear.complication.spoken = 会话状态未知。打开 solstone
+
+android.wear.complication.unknown = ?
+
+android.wear.couldn.t.check = 无法检查
+
+android.wear.count = { $count }
+
+android.wear.details = 详细信息
+
+android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = 在手表设置中腾出空间，或在手机上打开 solstone，让已保存的音频可以传过去。然后重新开始。
+
+android.wear.header.spoken = { $status }，{ $duration }
+
+android.wear.held.on.your.watch = 暂留在你的手表上
+
+android.wear.hours.minutes.short = { $hours } 小时 { $minutes } 分钟
+
+android.wear.hours.minutes.spoken = { $hours } { $minutes }
+
+android.wear.hours.spoken =
+    { $count ->
+   *[other] { $count } 小时
+    }
+
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = 如果内容始终未能传到手机，在两台设备上更新 solstone 和 Google Play 服务。
+
+android.wear.just.now = 刚刚
+
+android.wear.location.is.off.sessions.still.work.without.it = 定位已关闭。会话仍可正常使用。
+
+android.wear.microphone.access.needed = 需要麦克风权限
+
+android.wear.microphone.stopped = 麦克风已停止
+
+android.wear.minutes.ago = { $count } 分钟前
+
+android.wear.minutes.short = { $count } 分钟
+
+android.wear.minutes.spoken =
+    { $count ->
+   *[other] { $count } 分钟
+    }
+
+android.wear.next.steps = { $session }{ $gap }{ $delivery }
+
+android.wear.not.yet = 还没有
+
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = 通知已关闭，所以 solstone 运行时可能不会显示在你的表盘上。
+
+android.wear.open = 打开
+
+android.wear.open.settings = 打开设置
+
+android.wear.open.solstone = 打开 solstone
+
+android.wear.open.watch.settings = 打开手表设置
+
+android.wear.phone.checked.in = 上次收到手机消息
+
+android.wear.ready = 就绪
+
+android.wear.relay.notice.full = 你的手表 → 你的手机 → 你的 journal。Google 的文档说明其中继采用端到端加密。
+
+android.wear.relay.notice.short = 蓝牙不可用时，手表可能会通过 Google 的加密中继把内容送到手机。
+
+android.wear.row.spoken = { $label }：{ $value }
+
+android.wear.running = 正在运行
+
+android.wear.seconds.short = { $count } 秒
+
+android.wear.seconds.spoken =
+    { $count ->
+   *[other] { $count } 秒
+    }
+
+android.wear.session.ended.unexpectedly = 会话已意外结束
+
+android.wear.shows.what.happened = 显示发生了什么
+
+android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = 手机上的 solstone 会收下手表保存的内容。在手机上安装或打开 solstone。
+
+android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = 有些音频未能准备好发送。已保存的内容留在你的手表上。
+
+android.wear.start = 开始
+
+android.wear.start.a.session = 开始会话
+
+android.wear.start.again = 再次开始
+
+android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = 重新开始。如果麦克风再次停止，重启手表。
+
+android.wear.starting = 正在启动
+
+android.wear.starts.a.session = 开始会话
+
+android.wear.stop = 停止
+
+android.wear.stopped = 已停止
+
+android.wear.stops.the.session = 停止会话
+
+android.wear.taking.it.in = 正在收下
+
+android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = 应用关闭了，或者你的手表重启了。最后几分钟可能不完整。
+
+android.wear.tile.spoken = solstone。开始会话。打开
+
+android.wear.update.solstone.on.your.phone = 在手机上更新 solstone
+
+android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = 在手机上更新 solstone，让已保存的内容可以传到手机。
+
+android.wear.update.solstone.on.your.watch = 在手表上更新 solstone
+
+android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = 在手表上更新 solstone，让已保存的内容可以传到手机。
+
+android.wear.watch.storage.is.full = 手表存储空间已满
+
+android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = 手机收到前，已保存的内容会留在手表上。把装有 solstone 的手机放在手表附近。
+
 android.about.android = android
 
 android.about.android.app = android 应用
@@ -34,23 +165,9 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = journal
-
 android.about.journal.unknown = journal 未知
 
 android.about.last.seen.phrase = { $relative }看到此版本
-
-android.about.line.arch.exact = { $space }· { $arch }
-
-android.about.line.build.exact = { $space }({ $build })
-
-android.about.line.nameversion = { $name } { $version }
-
-android.about.line.os.exact = { $space }· { $os }
-
-android.about.line.osversion.exact = { $space }· { $os } { $version }
-
-android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
 
 android.about.may.share.change.under.terms = 你可以按照 GNU Affero General Public License 第 3 版的条款分享和更改它。全文如下。
 
@@ -69,14 +186,6 @@ android.about.solstone.comes.with.no.warranty = 在法律允许的范围内，so
 android.about.solstone.open.source.under.agpl = solstone 是按照 AGPL 许可发布的开源软件。
 
 android.about.what.app = 这个应用里有什么
-
-android.agesignal.openplay = 打开 Google Play
-
-android.agesignal.parentapproval = 父母或监护人需要批准这个版本的 solstone，你才能继续使用。
-
-android.agesignal.playverification = Google Play 需要确认你的年龄，你才能使用 solstone。
-
-android.agesignal.under13 = solstone 面向 13 岁及以上的人。
 
 android.calendar.add.these.journal = 将这些添加到你的 journal
 
@@ -138,236 +247,6 @@ android.calendar.six.months = 六个月
 android.calendar.what.s.already.journal.stays = 当你暂停或关闭某个日历时，已经在你的 journal 里的内容会留着。
 
 android.calendar.while.calendar.solstone.app.checks = 日历已开启时，solstone 应用会在后台检查日历。android 可能会推迟这些检查。
-
-android.export.notify.channel = 正在保存 journal 副本
-
-android.export.notify.checking = { $filename } · 正在检查文件
-
-android.export.notify.pause = 暂停
-
-android.export.notify.paused = 已暂停（{ $saved } / { $total }）
-
-android.export.notify.resume = 继续
-
-android.export.notify.saving = { $filename } · { $saved } / { $total }
-
-android.export.notify.starting = 正在准备保存…
-
-android.export.notify.title = 正在保存 journal 副本
-
-android.folders.add = 添加文件夹
-
-android.folders.already.added = { $folder } 已添加。
-
-android.folders.android.bg.default = solstone 应用会在你打开它时查找更改，因此更改可能要过一段时间才会送到你的 journal。
-
-android.folders.android.bg.proven = 打开 solstone 应用时，它会查找更改，也会不时在后台查找。因此，更改可能要过一段时间才会送到你的 journal。强制停止应用后，重新打开即可恢复检查。
-
-android.folders.android.cant.read.page = solstone 应用已无法读取 { $folder }。文件夹可能换了位置。重新选择后即可继续导入更改。
-
-android.folders.android.cant.read.tile = 无法读取 { $folder }。
-
-android.folders.android.download.helper = android 不允许选择 Download 文件夹本身，改选它的子文件夹。
-
-android.folders.backfill.note = 较早的日期会排在最近的日期之后处理。在你的 journal 的“状态”中查看进度。
-
-android.folders.bring.older = 导入较早的文件
-
-android.folders.check.now = 立即检查
-
-android.folders.choose = 选择文件夹
-
-android.folders.choose.another = 选择另一个文件夹
-
-android.folders.choose.this = 选择文件夹
-
-android.folders.confirm.bring.in =
-    { $count ->
-   *[other] 导入 { $count } 项
-    }
-
-android.folders.confirm.start.today = 从今天开始
-
-android.folders.detail.intro = 此项开启时，solstone 应用会从 { $folder } 收下更改，并按 5 分钟一段加入你的 journal。
-
-android.folders.error.cant.open = solstone 应用无法打开这个文件夹。选择另一个文件夹。
-
-android.folders.error.cant.read.files =
-    { $count ->
-   *[other] 无法读取 { $count } 个文件。
-    }
-
-android.folders.error.fallback.details =
-    { $count ->
-   *[other] 无法添加 { $count } 个文件的内容，因此只导入了详细信息。
-    }
-
-android.folders.error.storage.refused = 那个存储应用不让 solstone 应用打开这个文件夹。在这台设备上选择一个文件夹。
-
-android.folders.facet.active.help = 这个文件夹的新段都会归入 { $facet }。
-
-android.folders.facet.heading = 分面（可选）
-
-android.folders.facet.journal.update = 更新你的 journal 以选择分面。
-
-android.folders.facet.none = 无
-
-android.folders.facet.none.help = 选择一个分面，此文件夹的每个内容段都会归入该分面。
-
-android.folders.facet.offline = 你的 journal 离线时，分面不可用。
-
-android.folders.facet.setup.help = 这个文件夹的每一段都会归入 { $facet }。
-
-android.folders.facet.unpaired = 连接 journal 以选择分面。
-
-android.folders.fact.other.off = 只有你选择的种类会进入你的 journal。如果其中一个文件太大或无法读取，就只有它的名称和详细信息会进入。
-
-android.folders.fact.other.on = 未选中的文件类型（包括无法识别的类型）只会把名称和详细信息送到你的 journal。即使属于选中的类型，文件太大或无法读取时也只会送去名称和详细信息。
-
-android.folders.fact.stays = 如果你从文件夹删除文件、暂停或关闭此项，已经在你的 journal 里的内容会留着。
-
-android.folders.finish.setup = 完成 { $folder } 的设置。
-
-android.folders.intro = 此项开启时，solstone 应用会从你选择的文件夹收下更改，并按 5 分钟一段加入你的 journal。
-
-android.folders.items.count =
-    { $count ->
-   *[other] { $count } 项
-    }
-
-android.folders.journal.update = 正在等待 journal 更新。更改留在这台设备上。
-
-android.folders.kind.documents = 文档
-
-android.folders.kind.documents.desc = PDF 和较长的文档。连续 1 小时没有保存后，修订会进来。
-
-android.folders.kind.notes = 笔记
-
-android.folders.kind.notes.desc = Markdown 和文本笔记。你编辑时，更改会进来。
-
-android.folders.kind.other = 其他文件（仅名称和详细信息）
-
-android.folders.kind.other.desc = 安装程序、音频、视频和其他文件。只导入名称、大小和文件详细信息，绝不导入文件内容。
-
-android.folders.kind.photos = 照片
-
-android.folders.kind.photos.desc = 照片和其他图片。
-
-android.folders.kind.screenshots = 截图
-
-android.folders.kind.screenshots.desc = 保存在这个文件夹里的截图。
-
-android.folders.kind.transcripts = 转写
-
-android.folders.kind.transcripts.desc = 字幕和已保存的转写。
-
-android.folders.kinds.edit.note = 对这些种类的更改此后生效。已经在你的 journal 里的内容会留着。
-
-android.folders.kinds.heading = 会进来的内容
-
-android.folders.kinds.validation = 至少选择一种要导入的文件类型。
-
-android.folders.off.reason = 这个文件夹已关闭。已经在你的 journal 里的内容会留着。
-
-android.folders.open.folder = 打开 { $folder }
-
-android.folders.overlap.body = 两处都有的文件可能会进入你的 journal 两次。你可以另选一个文件夹，或仍然使用这个。
-
-android.folders.overlap.fact = 与 { $other } 重叠。
-
-android.folders.overlap.folder = 你的 { $name } 文件夹
-
-android.folders.overlap.heading = 这个文件夹与 { $other } 重叠。
-
-android.folders.overlap.obsidian = 你的 Obsidian 仓库（{ $name }）
-
-android.folders.overlap.override = 仍然使用这个文件夹
-
-android.folders.overlap.screenshots = 你的截图文件夹（{ $name }）
-
-android.folders.page.backfill = 你的 journal 里已有 { $done } / { $total } 项
-
-android.folders.paused.reason = 你已暂停这个文件夹的同步。更改会在这台设备上等待，直到你继续。
-
-android.folders.preview.already.note = 已在你的 journal 里的项目不会重复导入。
-
-android.folders.preview.before.confirm = 在你确认之前，这个文件夹不会有内容进来。
-
-android.folders.preview.both = { $content } · { $meta }
-
-android.folders.preview.checking = 正在检查这个文件夹…
-
-android.folders.preview.content.only =
-    { $count ->
-   *[other] { $count } 个将导入内容的文件（{ $size }）
-    }
-
-android.folders.preview.days =
-    { $count ->
-   *[other] { $count } 天
-    }
-
-android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
-
-android.folders.preview.failed = 无法读取这个文件夹以统计其中的内容。
-
-android.folders.preview.gloss = 5 分钟内有改动的文件共用一段。仅导入详细信息的文件无需思考。
-
-android.folders.preview.header.range = { $items } · { $start } 至 { $end }
-
-android.folders.preview.heading = 预览
-
-android.folders.preview.meta.only =
-    { $count ->
-   *[other] { $count } 个其他文件（仅详细信息）
-    }
-
-android.folders.preview.offline = 你的 journal 离线时，journal 估算不可用。你仍可以确认，文件会在这台设备上等待。
-
-android.folders.preview.scope = 包括子文件夹。未完成的下载会等到完成后再导入，隐藏文件会跳过。
-
-android.folders.preview.segments =
-    { $count ->
-   *[other] ~{ $count } 段
-    }
-
-android.folders.preview.thoughts =
-    { $count ->
-   *[other] 约 { $count } 次思考
-    }
-
-android.folders.preview.unpaired = 连接 journal 以查看估算。你仍可以确认，文件会在这台设备上等待。
-
-android.folders.preview.work.label = 你的 journal 里的预估工作量
-
-android.folders.remove = 移除文件夹
-
-android.folders.remove.body = 此文件夹不会再有内容进入你的 journal。已经在你的 journal 里的会留着，{ $folder } 里的内容也不会改变。
-
-android.folders.remove.title = 从 solstone 应用移除 { $folder }？
-
-android.folders.source.label = 文件夹
-
-android.folders.tile.attention.many = { $count } 个文件夹需要处理
-
-android.folders.tile.backfill = { $folder } · 你的 journal 里已有 { $done } / { $total }
-
-android.folders.tile.many =
-    { $count ->
-   *[other] { $count } 个文件夹
-    }
-
-android.folders.tile.split = { $on } 个已开启 · { $paused } 个已暂停
-
-android.folders.tile.two = { $first }、{ $second }
-
-android.folders.tile.waiting = { $count } 项等待同步
-
-android.folders.turn.off = 关闭
-
-android.folders.turn.on = 打开
-
-android.folders.unpaired = 更改会在这台设备上等待，直到你连接 journal。
 
 android.gap.camera = 相机
 
@@ -731,6 +610,28 @@ android.journal.lost.connection.journal.keep.solstone = 与你的 journal 失去
 
 android.journal.that.link.isn.t.available = 这个链接在应用里不可用。
 
+android.journal.join.held.checking = 正在检查…
+
+android.journal.join.held.discard = 丢弃邀请
+
+android.journal.join.held.needs.update.body = 这条邀请需要支持共享功能的较新版本 journal。邀请会一直保存在这台设备上，不必让对方重新发送。更新你的 journal 后再试一次。
+
+android.journal.join.held.needs.update.title = 你的 journal 还无法打开这条邀请
+
+android.journal.join.held.not.ready.body = 你的 journal 仍在设置或恢复中。邀请会一直保存在这台设备上，不必让对方重新发送。在你的 journal 中完成后再试一次。
+
+android.journal.join.held.not.ready.title = 你的 journal 还没准备好
+
+android.journal.join.held.open.journal = 打开你的 journal
+
+android.journal.join.held.still.needs.update = 刚刚已检查。你的 journal 仍然无法打开这条邀请。
+
+android.journal.join.held.still.not.ready = 刚刚已检查。你的 journal 仍在设置或恢复中。
+
+android.journal.join.held.try.again = 重试
+
+android.journal.join.held.unreachable = 暂时无法检查你的 journal。邀请仍保存在这台设备上。过一会儿再试。
+
 android.journalmark.cancel.pairing = 取消配对
 
 android.journalmark.cancel.pairing.discard.attempt = 取消配对并丢弃这次尝试
@@ -868,28 +769,6 @@ android.migration.technical.details = 技术详细信息
 android.migration.that.device.no.longer.listed = 那台设备已不在你的 journal 的列表里。另选一台设备，或两台都保留。
 
 android.migration.try.again = 重试
-
-android.native.close.drawer = 关闭导航菜单
-
-android.native.close.sheet = 关闭面板
-
-android.native.default.popup.window.title = 弹出窗口
-
-android.native.in.progress = 进行中
-
-android.native.m3c.dialog = 对话框
-
-android.native.navigation.menu = 导航菜单
-
-android.native.not.selected = 未选择
-
-android.native.selected = 已选择
-
-android.native.state.off = 关
-
-android.native.state.on = 开
-
-android.native.switch.role = 开关
 
 android.obsidian.accessvaultlostchoose = 已失去对这个仓库的访问权限。再次选择仓库。
 
@@ -1074,8 +953,6 @@ android.phone.solstone.phone = 手机上的 solstone 应用
 
 android.phone.some.events.couldn.t.be = 有些事件未能读取。
 
-android.phone.source.obsidian = Obsidian
-
 android.phone.source.route.fixed =
     { $route ->
      [direct] 直接到你的 journal
@@ -1085,8 +962,6 @@ android.phone.source.route.fixed =
     *[relay-other] 通过一个中继
     }
 
-android.phone.source.watch = 手表
-
 android.phone.status.unavailable = 状态不可用
 
 android.phone.text = 文本
@@ -1094,8 +969,6 @@ android.phone.text = 文本
 android.phone.try.now = 立即重试
 
 android.phone.up = 返回上一层
-
-android.phone.watch.start = 在你的手表上开始
 
 android.push.fallbackbody = 你有一条新通知。
 
@@ -1410,31 +1283,6 @@ android.source.device.restarted.intake.didn.t = 这台设备重启了，接收�
 
 android.source.firstreceived = 首次收到
 
-android.source.garmin.appmissing = solstone 已经不在你的手表上。从 Connect IQ Store 安装它，才能再次使用。
-
-android.source.garmin.connectmissing = solstone 通过 Garmin Connect 应用连上你的 Garmin 手表。安装该应用并登录，即可继续传送。
-
-android.source.garmin.connectold = 更新 Garmin Connect，即可继续传送。
-
-android.source.garmin.getconnect = 获取 Garmin Connect
-
-android.source.garmin.heldminutes =
-    { $count ->
-   *[other] 上次收到手表消息时约有 { $count } 分钟
-    }
-
-android.source.garmin.hop = 音频从你的手表经过这台手机上的 Garmin Connect，然后送到你的 journal。
-
-android.source.garmin.norecent = 最近没有收到手表的消息。让手表靠近这台手机，保持 Garmin Connect 运行，并在手表上打开 solstone。暂存的内容仍在你的设备上。
-
-android.source.garmin.notpaired = 登录 Garmin Connect，再在应用中配对手表，即可继续传送。
-
-android.source.garmin.openconnect = 打开 Garmin Connect
-
-android.source.garmin.updateconnect = 更新 Garmin Connect
-
-android.source.garmin.watchfull = 手表的存储空间已满。让手表靠近这台手机，以便将已保存的音频传到手机上。
-
 android.source.getting.ready = 正在准备…
 
 android.source.getting.ready.connecting.journal = 正在准备。正在连接你的 journal。
@@ -1510,17 +1358,6 @@ android.source.session.ended.turn.again.choose = 这次会话已结束。再次�
 android.source.sessioncontrolswatchphone = 会话控件在你的手表上。这台手机无法判断你的手表的麦克风是否正在接收音频。
 
 android.source.setting = 你的设置项
-
-android.source.shared.also = 也在以下设备上
-
-android.source.shared.devices =
-    { $count ->
-   *[other] 来自 { $count } 台其他设备
-    }
-
-android.source.shared.pair = { $first } · { $second }
-
-android.source.shared.triple = { $first } · { $state } · { $relative }
 
 android.source.source.needs.intake.restart = 这个来源需要重新启动接收
 
@@ -1603,12 +1440,6 @@ android.status.pairagainwaiting =
    *[other] 再次配对 · { $count } 项等待
     }
 
-android.status.reading.version.last.known =
-    { $freshness ->
-    [last-known] { $version }（上次查到的版本）
-   *[current] { $version }
-    }
-
 android.status.ready.to.review.lead =
     { $count ->
    *[other] { $count } 项导入可以检查了
@@ -1617,6 +1448,12 @@ android.status.ready.to.review.lead =
 android.status.ready.to.review.pill =
     { $count ->
    *[other] { $count } 项可以检查了
+    }
+
+android.status.reading.version.last.known =
+    { $freshness ->
+    [last-known] { $version }（上次查到的版本）
+   *[current] { $version }
     }
 
 android.status.syncing.journal = 正在同步到你的 journal…
@@ -1643,137 +1480,419 @@ android.unknownjournal.viewdetails = 查看详细信息
 
 android.unknownjournal.whatanswered = 应答方
 
-android.wear.allow.microphone.access.in.settings.then.start.again = 在设置中允许使用麦克风，然后重新开始。
-
-android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.until.you.stop.it = 可能有其他应用正在使用麦克风。在你停止会话之前，它会一直重试。
-
-android.wear.app.name = solstone
-
-android.wear.audio.interrupted = 音频已中断
-
-android.wear.audio.needs.attention = 音频需要处理
-
-android.wear.complication.spoken = 会话状态未知。打开 solstone
-
-android.wear.complication.unknown = ?
-
-android.wear.couldn.t.check = 无法检查
-
-android.wear.count = { $count }
-
-android.wear.details = 详细信息
-
-android.wear.free.space.in.watch.settings.or.open.solstone.on.your.phone.so.saved.audio.can.move.then.start.again = 在手表设置中腾出空间，或在手机上打开 solstone，让已保存的音频可以传过去。然后重新开始。
-
-android.wear.header.spoken = { $status }，{ $duration }
-
-android.wear.held.on.your.watch = 暂留在你的手表上
-
-android.wear.hours.minutes.short = { $hours } 小时 { $minutes } 分钟
-
-android.wear.hours.minutes.spoken = { $hours } { $minutes }
-
-android.wear.hours.spoken =
-    { $count ->
-   *[other] { $count } 小时
-    }
-
-android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = 如果内容始终未能传到手机，在两台设备上更新 solstone 和 Google Play 服务。
-
-android.wear.just.now = 刚刚
-
-android.wear.location.is.off.sessions.still.work.without.it = 定位已关闭。会话仍可正常使用。
-
-android.wear.microphone.access.needed = 需要麦克风权限
-
-android.wear.microphone.stopped = 麦克风已停止
-
-android.wear.minutes.ago = { $count } 分钟前
-
-android.wear.minutes.short = { $count } 分钟
-
-android.wear.minutes.spoken =
-    { $count ->
-   *[other] { $count } 分钟
-    }
-
-android.wear.next.steps = { $session }{ $gap }{ $delivery }
-
-android.wear.not.yet = 还没有
-
-android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = 通知已关闭，所以 solstone 运行时可能不会显示在你的表盘上。
-
-android.wear.open = 打开
-
-android.wear.open.settings = 打开设置
-
-android.wear.open.solstone = 打开 solstone
-
-android.wear.open.watch.settings = 打开手表设置
-
-android.wear.phone.checked.in = 上次收到手机消息
-
-android.wear.ready = 就绪
-
-android.wear.relay.notice.full = 你的手表 → 你的手机 → 你的 journal。Google 的文档说明其中继采用端到端加密。
-
-android.wear.relay.notice.short = 蓝牙不可用时，手表可能会通过 Google 的加密中继把内容送到手机。
-
-android.wear.row.spoken = { $label }：{ $value }
-
-android.wear.running = 正在运行
-
-android.wear.seconds.short = { $count } 秒
-
-android.wear.seconds.spoken =
-    { $count ->
-   *[other] { $count } 秒
-    }
-
-android.wear.session.ended.unexpectedly = 会话已意外结束
-
-android.wear.shows.what.happened = 显示发生了什么
-
-android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = 手机上的 solstone 会收下手表保存的内容。在手机上安装或打开 solstone。
-
-android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = 有些音频未能准备好发送。已保存的内容留在你的手表上。
-
-android.wear.start = 开始
-
-android.wear.start.a.session = 开始会话
-
-android.wear.start.again = 再次开始
-
-android.wear.start.again.if.the.microphone.stops.a.second.time.restart.your.watch = 重新开始。如果麦克风再次停止，重启手表。
-
-android.wear.starting = 正在启动
-
-android.wear.starts.a.session = 开始会话
-
-android.wear.stop = 停止
-
-android.wear.stopped = 已停止
-
-android.wear.stops.the.session = 停止会话
-
-android.wear.taking.it.in = 正在收下
-
-android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = 应用关闭了，或者你的手表重启了。最后几分钟可能不完整。
-
-android.wear.tile.spoken = solstone。开始会话。打开
-
-android.wear.update.solstone.on.your.phone = 在手机上更新 solstone
-
-android.wear.update.solstone.on.your.phone.so.what.s.saved.can.move = 在手机上更新 solstone，让已保存的内容可以传到手机。
-
-android.wear.update.solstone.on.your.watch = 在手表上更新 solstone
-
-android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = 在手表上更新 solstone，让已保存的内容可以传到手机。
-
-android.wear.watch.storage.is.full = 手表存储空间已满
-
-android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = 手机收到前，已保存的内容会留在手表上。把装有 solstone 的手机放在手表附近。
-
 android.widget.label.model.stateword = { $label }，{ $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.about.line.nameversion = { $name } { $version }
+
+android.about.line.build.exact = { $space }({ $build })
+
+android.about.line.os.exact = { $space }· { $os }
+
+android.about.line.osversion.exact = { $space }· { $os } { $version }
+
+android.about.line.arch.exact = { $space }· { $arch }
+
+android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
+
+android.phone.source.obsidian = Obsidian
+
+android.phone.source.watch = 手表
+
+android.phone.watch.start = 在你的手表上开始
+
+android.about.journal.name = journal
+
+android.native.close.drawer = 关闭导航菜单
+
+android.native.navigation.menu = 导航菜单
+
+android.native.m3c.dialog = 对话框
+
+android.native.close.sheet = 关闭面板
+
+android.native.in.progress = 进行中
+
+android.native.switch.role = 开关
+
+android.native.state.on = 开
+
+android.native.state.off = 关
+
+android.native.selected = 已选择
+
+android.native.not.selected = 未选择
+
+android.native.default.popup.window.title = 弹出窗口
+
+android.source.shared.devices =
+    { $count ->
+   *[other] 来自 { $count } 台其他设备
+    }
+
+android.source.shared.also = 也在以下设备上
+
+android.source.shared.pair = { $first } · { $second }
+
+android.source.shared.triple = { $first } · { $state } · { $relative }
+
+android.agesignal.under13 = solstone 面向 13 岁及以上的人。
+
+android.agesignal.parentapproval = 父母或监护人需要批准这个版本的 solstone，你才能继续使用。
+
+android.agesignal.playverification = Google Play 需要确认你的年龄，你才能使用 solstone。
+
+android.agesignal.openplay = 打开 Google Play
+
+android.export.notify.channel = 正在保存 journal 副本
+
+android.export.notify.title = 正在保存 journal 副本
+
+android.export.notify.saving = { $filename } · { $saved } / { $total }
+
+android.export.notify.checking = { $filename } · 正在检查文件
+
+android.export.notify.paused = 已暂停（{ $saved } / { $total }）
+
+android.export.notify.starting = 正在准备保存…
+
+android.export.notify.pause = 暂停
+
+android.export.notify.resume = 继续
+
+android.source.garmin.hop = 音频从你的手表经过这台手机上的 Garmin Connect，然后送到你的 journal。
+
+android.source.garmin.connectmissing = solstone 通过 Garmin Connect 应用连上你的 Garmin 手表。安装该应用并登录，即可继续传送。
+
+android.source.garmin.getconnect = 获取 Garmin Connect
+
+android.source.garmin.connectold = 更新 Garmin Connect，即可继续传送。
+
+android.source.garmin.updateconnect = 更新 Garmin Connect
+
+android.source.garmin.notpaired = 登录 Garmin Connect，再在应用中配对手表，即可继续传送。
+
+android.source.garmin.openconnect = 打开 Garmin Connect
+
+android.source.garmin.appmissing = solstone 已经不在你的手表上。从 Connect IQ Store 安装它，才能再次使用。
+
+android.source.garmin.watchfull = 手表的存储空间已满。让手表靠近这台手机，以便将已保存的音频传到手机上。
+
+android.source.garmin.norecent = 最近没有收到手表的消息。让手表靠近这台手机，保持 Garmin Connect 运行，并在手表上打开 solstone。暂存的内容仍在你的设备上。
+
+android.source.garmin.heldminutes =
+    { $count ->
+   *[other] 上次收到手表消息时约有 { $count } 分钟
+    }
+
+android.folders.source.label = 文件夹
+
+android.folders.add = 添加文件夹
+
+android.folders.choose = 选择文件夹
+
+android.folders.choose.this = 选择文件夹
+
+android.folders.choose.another = 选择另一个文件夹
+
+android.folders.intro = 此项开启时，solstone 应用会从你选择的文件夹收下更改，并按 5 分钟一段加入你的 journal。
+
+android.folders.detail.intro = 此项开启时，solstone 应用会从 { $folder } 收下更改，并按 5 分钟一段加入你的 journal。
+
+android.folders.tile.two = { $first }、{ $second }
+
+android.folders.tile.many =
+    { $count ->
+   *[other] { $count } 个文件夹
+    }
+
+android.folders.tile.split = { $on } 个已开启 · { $paused } 个已暂停
+
+android.folders.tile.backfill = { $folder } · 你的 journal 里已有 { $done } / { $total }
+
+android.folders.page.backfill = 你的 journal 里已有 { $done } / { $total } 项
+
+android.folders.tile.waiting = { $count } 项等待同步
+
+android.folders.unpaired = 更改会在这台设备上等待，直到你连接 journal。
+
+android.folders.journal.update = 正在等待 journal 更新。更改留在这台设备上。
+
+android.folders.finish.setup = 完成 { $folder } 的设置。
+
+android.folders.paused.reason = 你已暂停这个文件夹的同步。更改会在这台设备上等待，直到你继续。
+
+android.folders.off.reason = 这个文件夹已关闭。已经在你的 journal 里的内容会留着。
+
+android.folders.fact.stays = 如果你从文件夹删除文件、暂停或关闭此项，已经在你的 journal 里的内容会留着。
+
+android.folders.fact.other.on = 未选中的文件类型（包括无法识别的类型）只会把名称和详细信息送到你的 journal。即使属于选中的类型，文件太大或无法读取时也只会送去名称和详细信息。
+
+android.folders.fact.other.off = 只有你选择的种类会进入你的 journal。如果其中一个文件太大或无法读取，就只有它的名称和详细信息会进入。
+
+android.folders.items.count =
+    { $count ->
+   *[other] { $count } 项
+    }
+
+android.folders.tile.attention.many = { $count } 个文件夹需要处理
+
+android.folders.already.added = { $folder } 已添加。
+
+android.folders.open.folder = 打开 { $folder }
+
+android.folders.remove = 移除文件夹
+
+android.folders.remove.title = 从 solstone 应用移除 { $folder }？
+
+android.folders.remove.body = 此文件夹不会再有内容进入你的 journal。已经在你的 journal 里的会留着，{ $folder } 里的内容也不会改变。
+
+android.folders.overlap.heading = 这个文件夹与 { $other } 重叠。
+
+android.folders.overlap.body = 两处都有的文件可能会进入你的 journal 两次。你可以另选一个文件夹，或仍然使用这个。
+
+android.folders.overlap.override = 仍然使用这个文件夹
+
+android.folders.overlap.fact = 与 { $other } 重叠。
+
+android.folders.overlap.obsidian = 你的 Obsidian 仓库（{ $name }）
+
+android.folders.overlap.screenshots = 你的截图文件夹（{ $name }）
+
+android.folders.overlap.folder = 你的 { $name } 文件夹
+
+android.folders.kinds.heading = 会进来的内容
+
+android.folders.kind.notes = 笔记
+
+android.folders.kind.notes.desc = Markdown 和文本笔记。你编辑时，更改会进来。
+
+android.folders.kind.documents = 文档
+
+android.folders.kind.documents.desc = PDF 和较长的文档。连续 1 小时没有保存后，修订会进来。
+
+android.folders.kind.transcripts = 转写
+
+android.folders.kind.transcripts.desc = 字幕和已保存的转写。
+
+android.folders.kind.screenshots = 截图
+
+android.folders.kind.screenshots.desc = 保存在这个文件夹里的截图。
+
+android.folders.kind.photos = 照片
+
+android.folders.kind.photos.desc = 照片和其他图片。
+
+android.folders.kind.other = 其他文件（仅名称和详细信息）
+
+android.folders.kind.other.desc = 安装程序、音频、视频和其他文件。只导入名称、大小和文件详细信息，绝不导入文件内容。
+
+android.folders.kinds.validation = 至少选择一种要导入的文件类型。
+
+android.folders.kinds.edit.note = 对这些种类的更改此后生效。已经在你的 journal 里的内容会留着。
+
+android.folders.facet.heading = 分面（可选）
+
+android.folders.facet.none = 无
+
+android.folders.facet.none.help = 选择一个分面，此文件夹的每个内容段都会归入该分面。
+
+android.folders.facet.setup.help = 这个文件夹的每一段都会归入 { $facet }。
+
+android.folders.facet.active.help = 这个文件夹的新段都会归入 { $facet }。
+
+android.folders.facet.unpaired = 连接 journal 以选择分面。
+
+android.folders.facet.journal.update = 更新你的 journal 以选择分面。
+
+android.folders.facet.offline = 你的 journal 离线时，分面不可用。
+
+android.folders.preview.heading = 预览
+
+android.folders.preview.checking = 正在检查这个文件夹…
+
+android.folders.preview.header.range = { $items } · { $start } 至 { $end }
+
+android.folders.preview.both = { $content } · { $meta }
+
+android.folders.preview.content.only =
+    { $count ->
+   *[other] { $count } 个将导入内容的文件（{ $size }）
+    }
+
+android.folders.preview.meta.only =
+    { $count ->
+   *[other] { $count } 个其他文件（仅详细信息）
+    }
+
+android.folders.preview.work.label = 你的 journal 里的预估工作量
+
+android.folders.preview.segments =
+    { $count ->
+   *[other] ~{ $count } 段
+    }
+
+android.folders.preview.days =
+    { $count ->
+   *[other] { $count } 天
+    }
+
+android.folders.preview.thoughts =
+    { $count ->
+   *[other] 约 { $count } 次思考
+    }
+
+android.folders.preview.estimate.line = { $segments } · { $days } · { $thoughts }
+
+android.folders.preview.gloss = 5 分钟内有改动的文件共用一段。仅导入详细信息的文件无需思考。
+
+android.folders.preview.unpaired = 连接 journal 以查看估算。你仍可以确认，文件会在这台设备上等待。
+
+android.folders.preview.offline = 你的 journal 离线时，journal 估算不可用。你仍可以确认，文件会在这台设备上等待。
+
+android.folders.preview.scope = 包括子文件夹。未完成的下载会等到完成后再导入，隐藏文件会跳过。
+
+android.folders.preview.before.confirm = 在你确认之前，这个文件夹不会有内容进来。
+
+android.folders.preview.already.note = 已在你的 journal 里的项目不会重复导入。
+
+android.folders.confirm.bring.in =
+    { $count ->
+   *[other] 导入 { $count } 项
+    }
+
+android.folders.confirm.start.today = 从今天开始
+
+android.folders.preview.failed = 无法读取这个文件夹以统计其中的内容。
+
+android.folders.bring.older = 导入较早的文件
+
+android.folders.backfill.note = 较早的日期会排在最近的日期之后处理。在你的 journal 的“状态”中查看进度。
+
+android.folders.error.cant.read.files =
+    { $count ->
+   *[other] 无法读取 { $count } 个文件。
+    }
+
+android.folders.error.fallback.details =
+    { $count ->
+   *[other] 无法添加 { $count } 个文件的内容，因此只导入了详细信息。
+    }
+
+android.folders.error.cant.open = solstone 应用无法打开这个文件夹。选择另一个文件夹。
+
+android.folders.error.storage.refused = 那个存储应用不让 solstone 应用打开这个文件夹。在这台设备上选择一个文件夹。
+
+android.folders.android.download.helper = android 不允许选择 Download 文件夹本身，改选它的子文件夹。
+
+android.folders.android.bg.proven = 打开 solstone 应用时，它会查找更改，也会不时在后台查找。因此，更改可能要过一段时间才会送到你的 journal。强制停止应用后，重新打开即可恢复检查。
+
+android.folders.android.bg.default = solstone 应用会在你打开它时查找更改，因此更改可能要过一段时间才会送到你的 journal。
+
+android.folders.android.cant.read.tile = 无法读取 { $folder }。
+
+android.folders.android.cant.read.page = solstone 应用已无法读取 { $folder }。文件夹可能换了位置。重新选择后即可继续导入更改。
+
+android.folders.check.now = 立即检查
+
+android.folders.turn.off = 关闭
+
+android.folders.turn.on = 打开
+
+android.import.visuals = 照片和视频
+
+android.import.export.folder = 导入导出的文件夹
+
+android.import.folder.individual = 从这个文件夹中选择单个文件进行导入。若要持续导入更新，在 solstone 应用中打开“文件夹”。
+
+android.import.note.incomplete = 这条笔记有缺失或无法读取的附件。附上全部附件后再试一次。
+
+android.import.note.update = 这条笔记已保存在你的手机上。更新你的 journal，即可连同附件一起导入。
+
+android.import.rendition.unavailable = 你的 journal 无法读取这种格式。在原应用中打开文档，并导出为 PDF 或其他受支持的文件副本。
+
+android.dashboard.title = 仪表盘锁定
+
+android.dashboard.switch = 使用设备解锁
+
+android.dashboard.confirm = 确认是你本人
+
+android.dashboard.locked = 你的 journal 仪表盘已锁定
+
+android.dashboard.unlock = 解锁
+
+android.dashboard.setup = 在 android 设置中设置屏幕锁定，即可在这里使用设备解锁。
+
+android.dashboard.paused = 仪表盘锁定已开启，但这台设备目前没有屏幕锁定，因此这个应用无法锁定你的仪表盘。如果你设置了 journal PIN，它仍然会锁定仪表盘。在“设置”中设置屏幕锁定，或在这里关闭仪表盘锁定。
+
+android.dashboard.turnoff = 关闭仪表盘锁定
+
+android.dashboard.settings = 打开设备设置
+
+android.dashboard.cancelled = 解锁未能完成。再试一次。
+
+android.dashboard.credential = 使用屏幕锁定
+
+android.deck.running.quietly =
+    { $count ->
+       *[other] 安静运行（{ $count }）
+    }
+
+android.deck.running.quietly.expanded = 已展开
+
+android.deck.running.quietly.collapsed = 已折叠
+
+android.addmore.search.placeholder = 搜索来源、应用或格式
+
+android.addmore.search.clear = 清除搜索
+
+android.addmore.search.empty = 没有匹配“{ $query }”的内容。
+
+android.addmore.section.this.phone = 在这台手机上
+
+android.addmore.section.journal.syncs = 连接到你的 journal
+
+android.addmore.section.import = 从其他应用导入
+
+android.addmore.section.other.devices = 在你的其他设备上可用
+
+android.addmore.import.from.phone = 文件、照片或导出文件夹
+
+android.addmore.import.from.phone.sub = 从这台手机选择
+
+android.addmore.best.on.computer = 在电脑上操作更方便
+
+android.addmore.browse.all.importers = 在你的 journal 中浏览全部导入器
+
+android.addmore.used.on = 已在 { $devices } 上使用
+
+android.addmore.devices.unavailable = 暂时无法读取你的其他已配对设备。
+
+android.addmore.loading = 正在检查你的 journal…
+
+android.addmore.stale.note = 你的 journal 离线时，显示上次保存的列表。
+
+android.addmore.offline.note = 目前无法连上你的 journal。这台手机上的来源仍会继续工作，等它重新连接后即可打开你的 journal。
+
+android.addmore.unsupported.note = 更新你的 journal，即可在这里浏览同步和导入器。你仍可以在你的 journal 中打开它们。
+
+android.addmore.unpaired.note = 连接 journal，即可浏览电子邮件、应用同步和从其他应用导入。
+
+android.addmore.fallback.sources = 你的 journal 中的来源
+
+android.addmore.fallback.import = 在你的 journal 中导入
+
+android.import.review.days =
+    { $count ->
+       *[other] { $count } 天
+    }
+
+android.import.review.thoughts =
+    { $count ->
+       *[other] 约 { $count } 次思考
+    }
+
+android.import.review.scope.pair = { $days } · { $thoughts }
+
+android.import.review.detail.journal = 正在你的 journal 中等待。预览并确认后即可开始。
