@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -88,8 +87,9 @@ internal fun decodeTileIcon(bytes: ByteArray?, targetPx: Int): ImageBitmap? {
 
 private val chipShape = RoundedCornerShape(9.dp)
 
+/** Greyscale the way a CSS `grayscale(1)` filter does: weights on the encoded channels, not linear light. */
 private fun Color.grey(): Color {
-    val l = luminance()
+    val l = 0.2126f * red + 0.7152f * green + 0.0722f * blue
     return copy(red = l, green = l, blue = l)
 }
 
@@ -124,9 +124,9 @@ internal fun TileChip(pin: TilePin, iconBytes: ByteArray?, offline: Boolean, mod
     }
     Box(
         chip
+            .alpha(if (offline) 0.55f else 1f)
             .background(ground, chipShape)
             .then(if (colors == null) Modifier.border(1.dp, shellHairline, chipShape) else Modifier)
-            .alpha(if (offline) 0.55f else 1f)
             .testTag(if (colors == null) "tileChipNeutral-${pin.tileId}" else "tileChipLetter-${pin.tileId}"),
         contentAlignment = Alignment.Center,
     ) {
