@@ -26,6 +26,7 @@ import app.solstone.core.pl.toJson
 import app.solstone.observer.formfactor.phone.PhoneTilesUiState
 import app.solstone.observer.formfactor.phone.TILE_CHIP_DP
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
+import app.solstone.platform.work.SyncStores
 import app.solstone.platform.work.syncStores
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -33,6 +34,12 @@ import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+
+/**
+ * One status read this process actually made: a 200, or a 403 refusal. [seq] grows with every read,
+ * so a reader can tell a later read from the one it already used. A failed read never lands here.
+ */
+data class TilesFresh(val seq: Long, val status: TilesStatus)
 
 /** The answer to an unpin. A refusal never touches the pairing. */
 enum class TileUnpinResult { UNPINNED, NOT_FOUND, UNAVAILABLE, FAILED }
@@ -52,8 +59,11 @@ enum class TileUnpinResult { UNPINNED, NOT_FOUND, UNAVAILABLE, FAILED }
  *   storage under [dir], tied to the pairing. Re-pair, unpair and the first status that says tiles
  *   are off all clear it, so a journal that turns tiles off leaves no cards behind.
  *
- * The tile view reads [state] (availability, `dashboard_lock_revision`, pins) and calls [unpin];
- * it runs no poller of its own and tells this client when a tile is open ([setTileOpen]).
+ * The tile view reads [fresh] (tiles on, `dashboard_lock_revision`) and calls [unpin] and
+ * [checkNow]; it runs no poller of its own and tells this client while a tile is on screen
+ * ([setTileOpen]), which keeps the poll running with `home` covered.
+ *
+ * [state] may be restored from disk before any read; [fresh] is only what this process has read.
  */
 internal class PhoneTilePins(
     private val dir: File,
@@ -66,6 +76,10 @@ internal class PhoneTilePins(
     private val log: (String) -> Unit = { Log.d("TilePins", it) },
 ) {
     val state = MutableStateFlow(PhoneTilesUiState())
+    val fresh = MutableStateFlow<TilesFresh?>(null)
+    /** Called on every change to [fresh], in order and unconflated: `null` is a pairing change. */
+    @Volatile var freshListener: ((TilesFresh?) -> Unit)? = null
+    private var freshSeq = 0L
 
     private var pairing: PairingGeneration? = null
     private var epoch = 0L
@@ -82,6 +96,9 @@ internal class PhoneTilePins(
     private var running = false
 
     private val pinsFile get() = File(dir, "pins.json")
+    /** The last good read for this pairing said tiles are on: the pins file is this pairing's. Survives a failed read. */
+    @Volatile var seenOn = false
+        private set
     private val iconsDir get() = File(dir, "icons")
 
     fun followPairing() {
@@ -93,6 +110,8 @@ internal class PhoneTilePins(
             pairing = current
             revision = null
             iconMisses.clear()
+            fresh.value = null
+            freshListener?.invoke(null)
             if (current == null) {
                 wipe()
                 state.value = PhoneTilesUiState()
@@ -137,14 +156,38 @@ internal class PhoneTilePins(
         if (!was && homeViews > 0) schedule()
     }
 
-    /** The tile view says a tile is open, so the poll keeps running while it covers `home`. */
+    /**
+     * The tile view says a tile is on screen (its activity started), so the poll keeps running while
+     * it covers `home` and the shell is stopped. An open tile that is itself stopped doesn't count.
+     */
     fun setTileOpen(open: Boolean) = synchronized(this) {
         tileOpen = open
     }
 
     /** The periodic check: runs only while it is worth running. */
     fun tick() = synchronized(this) {
-        if (online && foregrounds > 0 && (homeViews > 0 || tileOpen)) schedule()
+        if (online && ((foregrounds > 0 && homeViews > 0) || tileOpen)) schedule()
+    }
+
+    /**
+     * One status read now, for an open. It updates [state] and [fresh] like a poll; [done] gets this
+     * call's own answer, or null when its read failed: an earlier poll's [fresh] never stands in. Not a poller.
+     */
+    fun checkNow(done: (TilesFresh?) -> Unit) {
+        val work = synchronized(this) { pairing?.let { Work(it, epoch) } } ?: run {
+            done(null)
+            return
+        }
+        worker.execute {
+            val before = synchronized(this) { freshSeq }
+            try {
+                sync(work)
+            } catch (e: Exception) {
+                accept(work) { state.value = state.value.copy(availability = TilesAvailability.Unknown) }
+                log("tiles check deferred (${e.javaClass.simpleName})")
+            }
+            done(if (current(work)) fresh.value?.takeIf { it.seq > before } else null)
+        }
     }
 
     fun refresh() = synchronized(this) { schedule() }
@@ -240,6 +283,11 @@ internal class PhoneTilePins(
             if (!current(work)) return
             val reply = readSystemStatus(client, work.pairing.clientCertFingerprint)
             val status = parseTilesStatus(reply.status, reply.bodyText())
+            if (reply.status == 200 || reply.status == 403) accept(work) {
+                val next = TilesFresh(++freshSeq, status)
+                fresh.value = next
+                freshListener?.invoke(next)
+            }
             when (val availability = status.availability) {
                 TilesAvailability.Off -> accept(work) { turnOff(work.pairing, status) }
                 is TilesAvailability.On -> {
@@ -328,6 +376,7 @@ internal class PhoneTilePins(
 
     private fun store(current: PairingGeneration, snapshot: TilePinsSnapshot, raw: String, status: TilesStatus) {
         revision = snapshot.revision
+        seenOn = true
         runCatching {
             atomicWriteOwnerOnly(
                 pinsFile,
@@ -374,6 +423,7 @@ internal class PhoneTilePins(
                 ?.let { cid to it }
         }.toMap()
         revision = snapshot.revision
+        seenOn = true
         state.value = PhoneTilesUiState(
             pairing = current.clientCertFingerprint,
             // Shown as on until the first check says otherwise; offline makes the cards quieter.
@@ -385,6 +435,7 @@ internal class PhoneTilePins(
     }.getOrElse { false }
 
     private fun wipe() {
+        seenOn = false
         pinsFile.delete()
         iconsDir.deleteRecursively()
     }
@@ -398,26 +449,35 @@ internal class PhoneTilePins(
 }
 
 /** A refused or unconfirmed credential neither opens a connection nor restores the stored list. */
+private fun tilesAuthorized(stores: SyncStores): PairingGeneration? {
+    val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null
+    return snapshot.pairing.takeIf {
+        snapshot.home.state == IdentityState.PAIRED &&
+            confirmedFor(JournalConfirmationPolicy.consults, stores.journalConfirmationStore, it.clientCertFingerprint) &&
+            stores.pairingRefusalStore?.refusedFor(it) != true
+    }
+}
+
+private fun tilesClient(stores: SyncStores, expected: PairingGeneration): PlHttpClient =
+    openPairingClient(stores.publisher) { lease ->
+        if (lease.snapshot.pairing != expected || tilesAuthorized(stores) != expected) throw IOException("pairing changed")
+        openAuthenticatedLeaseClient(lease)
+    }
+
+/** A new client per tile session, on the same rules as the pins client: an unauthorized pairing opens nothing. */
+internal fun phoneTilesConnect(context: Context): () -> PlHttpClient {
+    val stores = syncStores(context)
+    return { tilesClient(stores, tilesAuthorized(stores) ?: throw IOException("not paired")) }
+}
+
 internal fun phoneTilePins(context: Context): PhoneTilePins {
     val stores = syncStores(context)
-    fun authorized(): PairingGeneration? {
-        val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null
-        return snapshot.pairing.takeIf {
-            snapshot.home.state == IdentityState.PAIRED &&
-                confirmedFor(JournalConfirmationPolicy.consults, stores.journalConfirmationStore, it.clientCertFingerprint) &&
-                stores.pairingRefusalStore?.refusedFor(it) != true
-        }
-    }
+    fun authorized(): PairingGeneration? = tilesAuthorized(stores)
     val chipPx = Math.round(TILE_CHIP_DP * context.resources.displayMetrics.density)
     val pins = PhoneTilePins(
         dir = context.noBackupFilesDir.resolve("tiles"),
         authorized = ::authorized,
-        open = { expected ->
-            openPairingClient(stores.publisher) { lease ->
-                if (lease.snapshot.pairing != expected || authorized() != expected) throw IOException("pairing changed")
-                openAuthenticatedLeaseClient(lease)
-            }
-        },
+        open = { expected -> tilesClient(stores, expected) },
         chipPx = chipPx,
     )
     stores.publisher.subscribe { pins.followPairing() }

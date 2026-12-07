@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in the more-options menu of an open tile",
+  "context": "menu item that reloads the open tile from its already-checked files.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "9f1560e460379c5e50a65e242673fbe69edf445a046fe75e4cdcc47e9d6d5259",
+  "risk": "routine",
+  "auto_merge": true
+}

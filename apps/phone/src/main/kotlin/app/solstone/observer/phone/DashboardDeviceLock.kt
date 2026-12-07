@@ -42,6 +42,19 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     var resumed by mutableStateOf(false)
         private set
     private var activePrompt: Long? = null
+        set(value) {
+            field = value
+            prompting = value != null
+        }
+    /** A challenge is on screen. A covered sheet with its prompt up still holds an open tile (the hand-off). */
+    var prompting by mutableStateOf(false)
+        private set
+    /**
+     * The sheet's page is covered by its own lock, or hidden, as its host script reports it. True until the
+     * current document says otherwise, so a page that never reports never admits a tile.
+     */
+    var pageCovered by mutableStateOf(true)
+        private set
     var activePort: DashboardDocumentPort? = null
     private var cancellation: CancellationSignal? = null
     private var credentialResult: ((Boolean) -> Unit)? = null
@@ -70,6 +83,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     fun setSheet(open: Boolean) {
         sheetOpen = open
+        pageCovered = true
         activePort = null
         send = null
         view.endView()
@@ -96,11 +110,28 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         if (documentStarted) invalidatePrompt()
         documentStarted = true
         send = null
+        pageCovered = true
         view.newDocument()
+    }
+
+    /** The current document's cover, from its host script. */
+    fun pageCover(covered: Boolean) {
+        if (sheetOpen) pageCovered = covered
+    }
+
+    /** The page really locked (`sol-dashboard-lock-engaged`): an open tile closes, as with the app's own lock. */
+    fun pageLockEngaged() {
+        if (sheetOpen) onLock?.invoke()
+    }
+
+    /** The owner's activity in the uncovered page, counted as the page counts it. */
+    fun pageActivity() {
+        if (sheetOpen && !pageCovered && !covered) onPageInput?.invoke()
     }
 
     fun policy(pin: Boolean, seconds: Int, reply: (String) -> Unit) {
         if (!sheetOpen || !view.setPolicy(pin, seconds)) return
+        onPolicy?.invoke(seconds)
         send = reply
         if (pendingScreenLock || (enabled && !available && pin && view.pinHandoffPending)) reply("screenLocked")
         state()
@@ -123,6 +154,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     fun onResume() {
         resumed = true
+        tileUnlockAwaitingResume?.let { attempt -> activity.window.decorView.post { promptForTile(attempt) } }
         val secure = keyguard.isDeviceSecure
         if (available != secure) {
             val lostLock = available && !secure
@@ -188,12 +220,14 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     }
 
     fun lock() {
+        onLock?.invoke()
         invalidatePrompt()
         failed = false
         expireAdmission()
     }
 
     private fun invalidatePrompt() {
+        tileUnlock.cancel()
         view.invalidateChallenge()
         activePrompt = null
         cancellation?.cancel()
@@ -214,6 +248,8 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         val requested = !enabled
         challenge {
             prefs.edit().putBoolean("enabled", requested).apply()
+            // A tile opened before the lock was on is outside it: turning it on closes the tile.
+            if (requested) onLock?.invoke()
             enabled = requested
             view.setAdmission(requested && sheetOpen)
             settingsOpen = false
@@ -230,9 +266,52 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         }
     }
 
+    /** The tile's unlock: completes exactly once on every exit, refused unless it succeeds. */
+    private val tileUnlock = WebTileUnlockGate()
+    /** Forwards the app's own lock to the open tile. Not the admission expiry. */
+    var onLock: (() -> Unit)? = null
+    /** Forwards each accepted `dashboardLock.policy` interval, so an open tile follows the same idle lock. */
+    var onPolicy: ((Int) -> Unit)? = null
+    /** Forwards the owner's activity in the sheet's page, so a tile the sheet holds doesn't idle out. */
+    var onPageInput: (() -> Unit)? = null
+    private var tileUnlockAwaitingResume: Long? = null
+    private val tileUnlockBound = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * Ask for the device lock before a tile opens. On a cold link launch the shell isn't resumed yet: the
+     * prompt waits for [onResume], at most [TILE_UNLOCK_WAIT_MS]. A prompt already showing, a pending
+     * credential result or a device no longer secure refuses at once.
+     */
+    fun confirmForTile(done: (Boolean) -> Unit) {
+        val attempt = tileUnlock.begin(done)
+        if (activePrompt != null || credentialResult != null || !keyguard.isDeviceSecure) {
+            tileUnlock.complete(attempt, false)
+            return
+        }
+        if (resumed) {
+            promptForTile(attempt)
+        } else {
+            tileUnlockAwaitingResume = attempt
+            tileUnlockBound.postDelayed({ tileUnlock.complete(attempt, false) }, TILE_UNLOCK_WAIT_MS)
+        }
+    }
+
+    private fun promptForTile(attempt: Long) {
+        tileUnlockAwaitingResume = null
+        tileUnlockBound.removeCallbacksAndMessages(null)
+        if (!tileUnlock.isPending(attempt)) return
+        challenge(
+            success = { tileUnlock.complete(attempt, true) },
+            failure = { tileUnlock.complete(attempt, false) },
+        )
+    }
+
     @Suppress("DEPRECATION")
-    private fun challenge(success: () -> Unit) {
-        if (!resumed || activePrompt != null || credentialResult != null || !keyguard.isDeviceSecure) return
+    private fun challenge(failure: () -> Unit = {}, success: () -> Unit) {
+        if (!resumed || activePrompt != null || credentialResult != null || !keyguard.isDeviceSecure) {
+            failure()
+            return
+        }
         val attempt = view.beginChallenge()
         activePrompt = attempt
         failed = false
@@ -242,7 +321,10 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
                 cancellation = null
                 if (view.completeChallenge(attempt, ok && keyguard.isDeviceSecure && !keyguard.isDeviceLocked && !activity.isDestroyed)) {
                     success()
-                } else failed = true
+                } else {
+                    failed = true
+                    failure()
+                }
             }
         }
         val title = phoneText("android.dashboard.confirm")
@@ -290,9 +372,14 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     }
 
     fun close() {
+        tileUnlockBound.removeCallbacksAndMessages(null)
         invalidatePrompt()
         credentialResult = null
         send = null
         activity.unregisterReceiver(screenReceiver)
+    }
+
+    companion object {
+        const val TILE_UNLOCK_WAIT_MS = 30_000L
     }
 }

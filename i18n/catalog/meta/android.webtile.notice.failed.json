@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, full screen where a tile would open",
+  "context": "one-line notice when the tile didn't open because the journal refused the open, the tile's files didn't check out, or the tile didn't start in time.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "8310113ff1dfd379aff174e046fdc8a67da2438b6c91556f96a3315c898b906f",
+  "risk": "routine",
+  "auto_merge": true
+}

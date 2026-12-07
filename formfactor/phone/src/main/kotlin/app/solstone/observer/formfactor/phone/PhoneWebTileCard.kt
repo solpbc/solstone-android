@@ -55,7 +55,7 @@ import app.solstone.core.pl.TilesApi
 const val TILE_CHIP_DP = 34
 
 /** The card's origin line, or null when the journal sent an origin this app does not know. */
-internal fun tileOriginLine(origin: TilePinOrigin): String? = when (origin) {
+fun tileOriginLine(origin: TilePinOrigin): String? = when (origin) {
     is TilePinOrigin.Agent -> phoneText("android.deck.tile.origin.agent", "agent" to origin.label)
     TilePinOrigin.OwnerFile -> phoneText("android.deck.tile.origin.file")
     is TilePinOrigin.Record -> origin.handleHint

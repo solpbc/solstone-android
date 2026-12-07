@@ -267,6 +267,7 @@ tasks.register("verifyJournalWebHostContractAsset") {
         val expectedAssets = listOf(
             "assets/journal-web-host/host-contract.json" to file("src/main/assets/journal-web-host/host-contract.json").readBytes(),
             "assets/journal-web-host/export-host-contract.json" to file("src/main/assets/journal-web-host/export-host-contract.json").readBytes(),
+            "assets/journal-web-host/tile-host-contract.json" to file("src/main/assets/journal-web-host/tile-host-contract.json").readBytes(),
         )
         ZipFile(apk).use { zip ->
             for ((assetPath, source) in expectedAssets) {

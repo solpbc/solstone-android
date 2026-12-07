@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, full screen where a tile would open",
+  "context": "one-line notice when the phone's android version is too old to open tiles. 'android' is lowercase on purpose (house style).",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "9136c5c225a811b92cd0e1eed4f6340c17020477a932def66b12f5969485d9a5",
+  "risk": "routine",
+  "auto_merge": true
+}

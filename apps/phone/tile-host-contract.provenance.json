@@ -1,0 +1,7 @@
+{
+  "spdx_license_identifier": "AGPL-3.0-only",
+  "repository": "solpbc/solstone-journal",
+  "commit": "ceb8f986e9d6a1b025cbb4596b01779f16c23c4f",
+  "path": "contracts/journal-web-host/tile-host-contract.json",
+  "sha256": "f1a7fa1de93ba253885935ac29cc6308b57cfd8f01edf5a88d73e2620094364d"
+}

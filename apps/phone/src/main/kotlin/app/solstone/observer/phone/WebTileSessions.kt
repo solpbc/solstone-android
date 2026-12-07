@@ -1,0 +1,728 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.observer.phone
+
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.TilesApi
+import app.solstone.core.pl.WebTileAction
+import app.solstone.core.pl.WebTileClose
+import app.solstone.core.pl.WebTileDescriptor
+import app.solstone.core.pl.WebTileIdleVerdict
+import app.solstone.core.pl.WebTileLockRule
+import app.solstone.core.pl.WebTileOpenFailure
+import app.solstone.core.pl.WebTileOpenPayload
+import app.solstone.core.pl.WebTileRelay
+import app.solstone.core.pl.WebTileRelayOutcome
+import app.solstone.core.pl.WebTileViewStatus
+import app.solstone.core.pl.parseJson
+import app.solstone.core.pl.parseTilesStatus
+import app.solstone.core.pl.readSystemStatus
+import app.solstone.core.pl.toJson
+import app.solstone.platform.tilehost.TilePackage
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.security.SecureRandom
+import java.util.concurrent.Executor
+
+/** What the tile view shows instead of a tile, when there is no session to show. */
+enum class WebTileNotice(val wire: String) {
+    OFFLINE("offline"),
+    FAILED("failed"),
+    ENDED("ended"),
+    BUSY("busy"),
+    ANDROID("android"),
+    WEBVIEW("webview");
+
+    companion object {
+        fun decode(text: String?): WebTileNotice? = entries.firstOrNull { it.wire == text }
+
+        fun of(close: WebTileClose): WebTileNotice? = when (close) {
+            WebTileClose.SILENT, WebTileClose.SUPERSEDED -> null
+            WebTileClose.ENDED -> ENDED
+            WebTileClose.FAILED -> FAILED
+            WebTileClose.OFFLINE -> OFFLINE
+            WebTileClose.BUSY -> BUSY
+        }
+    }
+}
+
+/** The `:tile` side of one session, as the owner reaches it. */
+internal fun interface WebTileViewSink {
+    fun revoked(token: String, close: WebTileClose)
+}
+
+/** What the owner process does outside this class: Android calls, kept out so the rules test on the JVM. */
+internal interface WebTileEffects {
+    /** Start (or bring forward) the tile view for [token]. */
+    fun startView(token: String)
+    /** Start the tile view showing only [notice]. */
+    fun showNotice(notice: WebTileNotice)
+    /** Bring the shell forward for a hand-off; it takes the path from [WebTileSessions.takeHandoff]. */
+    fun startShellHandoff()
+    fun unpin(tileId: String, done: (TileUnpinResult) -> Unit)
+    fun setTileVisible(visible: Boolean)
+    /** Ask the pins client for a status read now (a tile came back to the front). */
+    fun refreshStatus()
+    /** Run [task] after [delayMs]; the returned function cancels it. */
+    fun schedule(delayMs: Long, task: () -> Unit): () -> Unit
+}
+
+internal data class WebTileOpenRequest(
+    val tileId: String,
+    /** `dashboard_lock_revision` from this open's own status read. */
+    val revisionAtOpen: String?,
+    /** That read's sequence number: only a later read can close the tile. */
+    val statusSeq: Long,
+    /** The app's device lock: enabled and available, the rule that covers the sheet today. */
+    val deviceLock: Boolean,
+) {
+    /** Either lock covers the dashboard, so either locks the tile: drives the unlock and the stop-close. */
+    val locked: Boolean get() = WebTileLockRule.needsUnlock(revisionAtOpen) || deviceLock
+
+    /** The sheet's recents rule. Drives recents protection only. */
+    val protect: Boolean get() = deviceLock
+}
+
+/** What an attach answers: the session, or how it closed. */
+internal sealed interface WebTileAttach {
+    data class Attached(val session: WebTileSession) : WebTileAttach
+    data class Refused(val close: WebTileClose) : WebTileAttach
+}
+
+/** What `TX_OPEN` answers: the payload once the package is ready, or how the session closed. */
+internal sealed interface WebTileOpenAnswer {
+    data class Payload(val json: String) : WebTileOpenAnswer
+    data class Closed(val close: WebTileClose) : WebTileOpenAnswer
+    /** Nothing yet: the view asks again. */
+    data object Pending : WebTileOpenAnswer
+}
+
+/** One tile session in the owner process. Mutable fields are guarded by [WebTileSessions]' lock. */
+internal class WebTileSession(val token: String, val request: WebTileOpenRequest, var result: ((WebTileOpenResult) -> Unit)?) {
+    val ioLock = Any()
+    var client: PlHttpClient? = null
+    var sessionId: String? = null
+    var descriptor: WebTileDescriptor? = null
+    var readyJson: String? = null
+    var ready = false
+    var mounted = false
+    var closed: WebTileClose? = null
+    var visible = false
+    /** Counts as visible until its view first attaches; the attach reports whether the view is started. */
+    var viewPending = true
+    /** The sheet in front came from this session's hand-off: closing it brings the tile back. */
+    var handedOff = false
+    /** Hidden, and the sheet's last report while it was hidden was covered: it comes back only through the unlock. */
+    var coveredWhileHidden = false
+    var sink: WebTileViewSink? = null
+    var cancelWatchdog: (() -> Unit)? = null
+    /** With either lock on: how long without owner input before the tile closes; null with both off. */
+    var idleMs: Long? = null
+    /** The owner's last input in the tile view (or the open). */
+    var lastInput = 0L
+}
+
+/**
+ * The owner process's one tile session: it opens it, relays the tile's reads, and closes it on every
+ * lock signal. The view starts at [open] in its loading state and learns the outcome through
+ * [awaitOpen], so every outcome shows on screen. A session's token is its handle: the view may attach
+ * again (a recreated activity) for as long as the session is open, and never after.
+ */
+internal class WebTileSessions(
+    private val connect: () -> PlHttpClient,
+    private val cacheDir: File,
+    private val effects: WebTileEffects,
+    private val worker: Executor,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val newToken: () -> String = ::randomToken,
+    private val log: (String) -> Unit = {},
+) {
+    private val lock = Object()
+    private var current: WebTileSession? = null
+    private val byToken = HashMap<String, WebTileSession>()
+    private var handoffSlot: Pair<String, Long>? = null
+    /** The token of the tile the sheet in front was handed off from, until that sheet closes or a tile is in front. */
+    private var handoffToken: String? = null
+    /** The last `dashboardLock.policy` interval the app saw, with the lock revision current when it arrived. */
+    private var policySeen: Pair<Int, String?>? = null
+    /** The `dashboard_lock_revision` of the latest status read or open. */
+    private var lastRevision: String? = null
+    /** Bumped by every app lock, so an open still before `begin()` when a lock fires can see it. */
+    @Volatile var lockEpoch = 0L
+        private set
+    /** `PhoneShellActivity` is started (configuration changes aside). */
+    private var shellStarted = false
+    /** The journal sheet is composed in the shell. With [shellStarted], the app is in front showing the dashboard. */
+    private var sheetShown = false
+    /** The journal sheet's last report: under the device-lock cover or the page's own. */
+    private var sheetCovered = false
+    /** Bumped on every tile-visible or shell-started change, so a stale away check does nothing. */
+    private var awayGen = 0L
+    /** How recent tokens closed, so a late attach or `TX_VISIBLE` gets the reason, `superseded` included. */
+    private val closedTokens = object : LinkedHashMap<String, WebTileClose>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, WebTileClose>?): Boolean = size > 8
+    }
+
+    /**
+     * Open a tile, after the gate, this open's status read and the unlock. Supersedes any open
+     * session, starts the view in its loading state, then fetches on the worker.
+     */
+    fun open(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit): WebTileSession {
+        val s = WebTileSession(newToken(), request, result)
+        val old = synchronized(lock) {
+            lastRevision = request.revisionAtOpen
+            // The dashboard's idle lock (dashboard-lock.js: `timeout_seconds || 60`, in PIN and device mode
+            // alike): with either lock on, no owner input in the journal view for that long closes the tile.
+            // It arms at `mounted`: loading isn't idle.
+            s.idleMs = idleSeconds(request)?.let { it * 1000L }
+            val o = current
+            current = s
+            byToken[s.token] = s
+            o
+        }
+        // The view is one singleTask activity: the new token reaches it through onNewIntent, so the
+        // superseded session gets no revoke that could finish it first.
+        old?.let { close(it, WebTileClose.SUPERSEDED, notify = false, failure = WebTileOpenFailure.BUSY) }
+        effects.startView(s.token)
+        worker.execute { fetchAndOpen(s) }
+        return s
+    }
+
+    /** A `dashboardLock.policy` the sheet's page sent: a later open at the same lock revision uses its interval. */
+    fun notePolicy(seconds: Int) = synchronized(lock) {
+        policySeen = seconds to lastRevision
+    }
+
+    /**
+     * With the PIN off the journal's interval is always 300 s, so the device lock alone needs nothing
+     * remembered. With the PIN on, the last interval seen counts only if it was seen at this open's
+     * revision (a changed timeout is a new revision); otherwise 60 s, the page's own fallback.
+     */
+    private fun idleSeconds(r: WebTileOpenRequest): Int? {
+        if (!r.locked) return null
+        if (!WebTileLockRule.needsUnlock(r.revisionAtOpen)) return PIN_OFF_IDLE_SECONDS
+        val (seconds, revision) = policySeen ?: return DEFAULT_IDLE_SECONDS
+        return if (r.revisionAtOpen != null && revision == r.revisionAtOpen && seconds > 0) seconds else DEFAULT_IDLE_SECONDS
+    }
+
+    /** `TX_INPUT`: the owner touched or typed in the tile view, which only a visible view can take. */
+    fun input(s: WebTileSession) = synchronized(lock) {
+        if (s.closed == null && s.visible) s.lastInput = clock()
+    }
+
+    /**
+     * The owner's activity in the sheet's uncovered page, as its host script counts it (the page's own
+     * events). While the sheet holds a hidden tile (a hand-off), that keeps the tile from idling out.
+     */
+    fun sheetInput() = synchronized(lock) {
+        val s = current ?: return@synchronized
+        if (s.closed == null && !s.visible && shellStarted && sheetShown) s.lastInput = clock()
+    }
+
+    private fun scheduleIdle(s: WebTileSession, delayMs: Long) {
+        effects.schedule(delayMs) {
+            val left = synchronized(lock) {
+                val idle = s.idleMs
+                if (s.closed != null || idle == null) null else idle - (clock() - s.lastInput)
+            } ?: return@schedule
+            // Shown, not silent: the owner may be looking at it, as they'd see the dashboard's lock cover.
+            if (left <= 0) close(s, WebTileClose.ENDED, notify = true) else scheduleIdle(s, left)
+        }
+    }
+
+    private class OpenFailed(val failure: WebTileOpenFailure) : Exception(failure.reason)
+    private class Overtaken : Exception()
+
+    private fun isClosed(s: WebTileSession): Boolean = synchronized(lock) { s.closed != null }
+
+    private fun fetchAndOpen(s: WebTileSession) {
+        var client: PlHttpClient? = null
+        var sid: String? = null
+        try {
+            if (isClosed(s)) throw Overtaken()
+            client = connect()
+            synchronized(lock) { if (s.closed != null) throw Overtaken() else s.client = client }
+            var descriptor = fetchDescriptor(client, s.request.tileId)
+            fetchPackage(client, descriptor)
+            if (isClosed(s)) throw Overtaken()
+            var opened = openSession(client, s.request.tileId)
+            sid = opened.first
+            if (opened.second != descriptor.manifestCid) {
+                closeJournalSession(client, opened.first)
+                sid = null
+                descriptor = fetchDescriptor(client, s.request.tileId)
+                fetchPackage(client, descriptor)
+                if (isClosed(s)) throw Overtaken()
+                opened = openSession(client, s.request.tileId)
+                sid = opened.first
+                if (opened.second != descriptor.manifestCid) throw OpenFailed(WebTileOpenFailure.BUSY)
+            }
+            val became = synchronized(lock) {
+                if (s.closed != null) false else {
+                    s.sessionId = opened.first
+                    s.descriptor = descriptor
+                    s.readyJson = opened.third
+                    s.ready = true
+                    lock.notifyAll()
+                    true
+                }
+            }
+            if (!became) throw Overtaken()
+            s.cancelWatchdog = effects.schedule(MOUNT_TIMEOUT_MS) { watchdog(s) }
+        } catch (_: Overtaken) {
+            // A lock may already have closed this client, so a journal session it made closes on a fresh one.
+            sid?.let(::closeLater)
+            client?.closeQuietly()
+        } catch (e: OpenFailed) {
+            sid?.let(::closeLater)
+            deliver(s, WebTileOpenResult.Unavailable(e.failure.reason))
+            close(s, closeFor(e.failure), notify = true)
+        } catch (e: IOException) {
+            log("tile open deferred (${e.javaClass.simpleName})")
+            sid?.let(::closeLater)
+            deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.JOURNAL_OFFLINE.reason))
+            close(s, WebTileClose.OFFLINE, notify = true)
+        }
+    }
+
+    private fun fetchDescriptor(client: PlHttpClient, tileId: String): WebTileDescriptor {
+        val reply = client.request("GET", "/app/tiles/api/tiles/$tileId/package", NO_CACHE, null, WebTileDescriptor.MAX_DESCRIPTOR_BYTES)
+        if (reply.status != 200) throw OpenFailed(WebTileOpenFailure.fromHttp(reply.status, reply.bodyText()))
+        val d = WebTileDescriptor.parse(reply.bodyText()) ?: throw OpenFailed(WebTileOpenFailure.BUSY)
+        if (d.tileId != tileId) throw OpenFailed(WebTileOpenFailure.BUSY)
+        return d
+    }
+
+    /** Each file CID-cache-first; a fetched one is verified against its CID before it is written. */
+    private fun fetchPackage(client: PlHttpClient, d: WebTileDescriptor) {
+        cacheDir.mkdirs()
+        val wanted = linkedMapOf(d.manifestCid to WebTileDescriptor.MAX_MANIFEST_BYTES.toLong())
+        d.resources.forEach { r -> wanted.merge(r.cid, r.size) { a, b -> maxOf(a, b) } }
+        for ((cid, size) in wanted) {
+            val manifest = cid == d.manifestCid
+            val file = File(cacheDir, cid)
+            if (file.isFile && TilePackage.verifyCidV1(cid, file.readBytes(), allowDrisl = manifest)) continue
+            val path = if (manifest) "/app/tiles/api/manifests/$cid" else TilesApi.blobPath(cid)
+            val cap = minOf(size, WebTileDescriptor.MAX_RESOURCE_BYTES).toInt()
+            val reply = client.request("GET", path, emptyMap(), null, cap + RESPONSE_HEAD_SLACK)
+            if (reply.status != 200) throw OpenFailed(WebTileOpenFailure.fromHttp(reply.status, reply.bodyText()))
+            if (reply.body.size > cap || !TilePackage.verifyCidV1(cid, reply.body, allowDrisl = manifest)) {
+                throw OpenFailed(WebTileOpenFailure.BUSY)
+            }
+            val temp = File(cacheDir, ".$cid.${newToken().take(8)}.tmp")
+            try {
+                temp.writeBytes(reply.body)
+                if (!temp.renameTo(file)) throw OpenFailed(WebTileOpenFailure.BUSY)
+            } finally {
+                temp.delete()
+            }
+        }
+    }
+
+    /** `(session_id, manifest_cid, ready)`. */
+    private fun openSession(client: PlHttpClient, tileId: String): Triple<String, String, String> {
+        val reply = client.request("POST", OPEN_PATH, JSON, toJson(mapOf("tile_id" to tileId)).encodeToByteArray())
+        if (reply.status != 200) throw OpenFailed(WebTileOpenFailure.fromHttp(reply.status, reply.bodyText()))
+        val root = runCatching { parseJson(reply.bodyText()) as? Map<*, *> }.getOrNull() ?: throw OpenFailed(WebTileOpenFailure.BUSY)
+        val sid = root["session_id"] as? String
+        val cid = root["manifest_cid"] as? String
+        if (!WebTileRelay.isSessionId(sid) || cid == null || !root.containsKey("ready")) throw OpenFailed(WebTileOpenFailure.BUSY)
+        return Triple(sid!!, cid, toJson(root["ready"]))
+    }
+
+    // ---- the tile view's calls ----
+
+    /** The view presents its session's token. Any open session's token attaches; a closed or unknown one doesn't. */
+    fun attach(token: String): WebTileSession? = (attachOrWhy(token) as? WebTileAttach.Attached)?.session
+
+    /** [attach], with how a refused token closed (`silent` when it is unknown). */
+    fun attachOrWhy(token: String): WebTileAttach = synchronized(lock) {
+        byToken[token]?.takeIf { it.closed == null && current === it }?.let { WebTileAttach.Attached(it) }
+            ?: WebTileAttach.Refused(closedTokens[token] ?: WebTileClose.SILENT)
+    }
+
+    /** The latest attach owns the push sink. */
+    fun setSink(s: WebTileSession, sink: WebTileViewSink?) = synchronized(lock) { s.sink = sink }
+
+    /**
+     * `TX_OPEN`: waits until the package is ready or the session closes, at most [timeoutMs], then
+     * answers [WebTileOpenAnswer.Pending]. There is no total bound: each journal request has its own
+     * socket timeout, and a failure closes the session.
+     */
+    fun awaitOpen(s: WebTileSession, timeoutMs: Long = OPEN_POLL_MS): WebTileOpenAnswer = synchronized(lock) {
+        val deadline = clock() + timeoutMs
+        while (s.closed == null && !s.ready) {
+            val left = deadline - clock()
+            if (left <= 0) break
+            lock.wait(minOf(left, 1_000L))
+        }
+        val closed = s.closed
+        when {
+            closed != null -> WebTileOpenAnswer.Closed(closed)
+            s.ready -> WebTileOpenAnswer.Payload(
+                WebTileOpenPayload(s.descriptor!!, s.readyJson!!, s.request.protect).encode(),
+            )
+            else -> WebTileOpenAnswer.Pending
+        }
+    }
+
+    /** `TX_RESOURCE`: only a CID this session's package names, and only while it is open and cached. */
+    fun resource(s: WebTileSession, cid: String): File? {
+        val d = synchronized(lock) { if (s.closed != null) null else s.descriptor } ?: return null
+        if (cid !in d.cids) return null
+        return File(cacheDir, cid).takeIf { it.isFile }
+    }
+
+    fun viewStatus(s: WebTileSession, status: WebTileViewStatus) {
+        when (status) {
+            WebTileViewStatus.Mounted -> {
+                val idle = synchronized(lock) {
+                    if (s.closed != null || !s.ready) return
+                    val first = !s.mounted
+                    s.mounted = true
+                    s.lastInput = clock()
+                    s.idleMs?.takeIf { first }
+                }
+                s.cancelWatchdog?.invoke()
+                idle?.let { scheduleIdle(s, it) }
+                deliver(s, WebTileOpenResult.Opened)
+            }
+            is WebTileViewStatus.Refused -> {
+                deliver(s, WebTileOpenResult.Unsupported(WebTileOpenFailure.PLATFORM_GATE.reason))
+                close(s, WebTileClose.SILENT, notify = false)
+            }
+            is WebTileViewStatus.Failed -> {
+                deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.BUSY.reason))
+                close(s, WebTileClose.FAILED, notify = false)
+            }
+        }
+    }
+
+    /**
+     * `TX_VISIBLE`. Answers null while the session is open, else how it closed, so a view coming back
+     * reveals nothing for a closed session and can show its notice. Visible: the poll runs and checks at once.
+     */
+    fun visible(s: WebTileSession, visible: Boolean): WebTileClose? {
+        val refused = synchronized(lock) {
+            s.closed?.let { return it }
+            if (current !== s) return WebTileClose.SILENT
+            // Recents, or any other way back, to a tile hidden behind a covered sheet (the page's lock now,
+            // a cancelled prompt, a hand-off that landed covered): the cover is the lock, so it closes.
+            visible && s.request.locked && !s.visible && !s.viewPending && s.coveredWhileHidden
+        }
+        if (refused) {
+            close(s, WebTileClose.SILENT, notify = false)
+            return WebTileClose.SILENT
+        }
+        synchronized(lock) {
+            s.closed?.let { return it }
+            if (current !== s) return WebTileClose.SILENT
+            // The last cover report, even from a sheet already closed: fail closed.
+            if (!visible) s.coveredWhileHidden = sheetCovered
+            s.visible = visible
+            s.viewPending = false
+            if (visible) {
+                s.handedOff = false
+                handoffToken = null
+            }
+            awayGen++
+        }
+        effects.setTileVisible(visible)
+        if (visible) effects.refreshStatus() else checkAway()
+        return null
+    }
+
+    /** The shell started (not a configuration change). */
+    fun onShellStarted() {
+        synchronized(lock) {
+            shellStarted = true
+            awayGen++
+        }
+        // Home alone is away (the sheet isn't shown), so a start must re-check like every other change.
+        checkAway()
+    }
+
+    /**
+     * The journal sheet was composed or disposed in the shell, or its hold or cover changed. [shown]: it holds
+     * a tile (admitted, or covered with its own prompt up); [covered]: either lock's cover is up.
+     */
+    fun onSheetShown(shown: Boolean, covered: Boolean) {
+        synchronized(lock) {
+            sheetShown = shown
+            sheetCovered = covered
+            current?.takeIf { !it.visible && !it.viewPending }?.coveredWhileHidden = covered
+            awayGen++
+        }
+        checkAway()
+    }
+
+    /** The shell stopped (not a configuration change). */
+    fun onShellStopped() {
+        synchronized(lock) {
+            shellStarted = false
+            awayGen++
+        }
+        checkAway()
+    }
+
+    /**
+     * Lock item 5: a locked session closes once neither the tile is visible nor the shell is started with the
+     * journal sheet open, for [AWAY_GRACE_MS]. Home alone doesn't keep it, as home alone doesn't keep the
+     * dashboard admitted. Any change in between restarts it, so the order the two processes
+     * report in doesn't matter.
+     */
+    private fun checkAway() {
+        val (s, gen) = synchronized(lock) {
+            val c = current?.takeIf { it.closed == null && awayNow(it) } ?: return
+            c to awayGen
+        }
+        effects.schedule(AWAY_GRACE_MS) {
+            val still = synchronized(lock) { s.closed == null && current === s && awayGen == gen && awayNow(s) }
+            if (still) close(s, WebTileClose.SILENT, notify = true)
+        }
+    }
+
+    private fun awayNow(s: WebTileSession): Boolean =
+        s.request.locked && !s.visible && !s.viewPending && !(shellStarted && sheetShown)
+
+    /**
+     * The owner closed the sheet a tile handed off to. With [reveal] (neither the app's lock nor the page's
+     * covers that sheet) the tile comes back to the front. A tile that closed meanwhile with a notice comes
+     * forward to show it, whatever [reveal] says: its view holds nothing else.
+     */
+    fun onSheetClosed(reveal: Boolean) {
+        val token = synchronized(lock) {
+            val t = handoffToken ?: return
+            handoffToken = null
+            val c = current
+            when {
+                c != null && c.token == t -> c.takeIf { reveal && it.closed == null && it.handedOff && !it.visible }
+                    ?.also { it.handedOff = false }?.token
+                closedTokens[t]?.let(WebTileNotice::of) != null -> t
+                else -> null
+            }
+        } ?: return
+        effects.startView(token)
+    }
+
+    fun action(s: WebTileSession, action: WebTileAction) {
+        if (isClosed(s)) return
+        when (action) {
+            WebTileAction.MANAGE -> handoff(s, MANAGE_PATH)
+            WebTileAction.UNPIN -> effects.unpin(s.request.tileId) { r ->
+                if (r == TileUnpinResult.UNPINNED || r == TileUnpinResult.NOT_FOUND) close(s, WebTileClose.SILENT, notify = true)
+            }
+        }
+    }
+
+    /** `TX_CLOSE`, or `:tile` dying: the view already knows. */
+    fun closeFromView(s: WebTileSession) = close(s, WebTileClose.SILENT, notify = false)
+
+    /**
+     * `TX_READ`: one relayed read, serialised on the session's one client. Returns the `tile_reply`
+     * for the tile, or null when the session is closed (or closes because of this read).
+     */
+    fun relay(s: WebTileSession, envelope: String): String? = synchronized(s.ioLock) {
+        val client = synchronized(lock) { if (s.closed != null || !s.ready) null else s.client } ?: return null
+        if (WebTileRelay.tooLarge(envelope)) return WebTileRelay.errorReply(envelope, "invalid")
+        var retried = false
+        while (true) {
+            val outcome = try {
+                val sid = synchronized(lock) { s.sessionId } ?: return null
+                val reply = client.request("POST", WebTileRelay.dataPath(sid), JSON, envelope.encodeToByteArray(), WebTileRelay.MAX_OUT_BYTES)
+                WebTileRelay.outcome(reply.status, reply.bodyText(), envelope)
+            } catch (e: IOException) {
+                if (isClosed(s)) return null
+                log("tile read deferred (${e.javaClass.simpleName})")
+                WebTileRelay.transportFailure(envelope)
+            }
+            when (outcome) {
+                is WebTileRelayOutcome.Reply -> {
+                    if (isClosed(s)) return null
+                    outcome.recordPath?.let { handoff(s, it) }
+                    return outcome.tileReply
+                }
+                WebTileRelayOutcome.SessionGone -> {
+                    if (retried) {
+                        close(s, WebTileClose.ENDED, notify = true)
+                        return null
+                    }
+                    when (idleCheck(s, client)) {
+                        WebTileIdleVerdict.REOPEN -> retried = true
+                        WebTileIdleVerdict.CLOSE_SILENT -> { close(s, WebTileClose.SILENT, notify = true); return null }
+                        WebTileIdleVerdict.CLOSE_ENDED -> { close(s, WebTileClose.ENDED, notify = true); return null }
+                    }
+                }
+            }
+        }
+        @Suppress("UNREACHABLE_CODE")
+        null
+    }
+
+    /** `session_not_found`: one fresh status read and one descriptor read; an unchanged tile reopens. */
+    private fun idleCheck(s: WebTileSession, client: PlHttpClient): WebTileIdleVerdict {
+        val status = try {
+            val r = readSystemStatus(client)
+            if (r.status == 200) parseTilesStatus(r.status, r.bodyText()) else null
+        } catch (_: IOException) {
+            null
+        }
+        val descriptor = try { fetchDescriptor(client, s.request.tileId) } catch (_: Exception) { null }
+        val atOpen = synchronized(lock) { s.descriptor?.manifestCid } ?: return WebTileIdleVerdict.CLOSE_SILENT
+        val verdict = WebTileLockRule.idleVerdict(s.request.revisionAtOpen, status, atOpen, descriptor)
+        if (verdict != WebTileIdleVerdict.REOPEN) return verdict
+        return try {
+            val (sid, cid, _) = openSession(client, s.request.tileId)
+            val kept = synchronized(lock) {
+                if (s.closed != null || cid != atOpen) false else {
+                    s.sessionId = sid
+                    true
+                }
+            }
+            if (kept) WebTileIdleVerdict.REOPEN else {
+                closeLater(sid)
+                if (isClosed(s)) WebTileIdleVerdict.CLOSE_SILENT else WebTileIdleVerdict.CLOSE_ENDED
+            }
+        } catch (_: Exception) {
+            if (isClosed(s)) WebTileIdleVerdict.CLOSE_SILENT else WebTileIdleVerdict.CLOSE_ENDED
+        }
+    }
+
+    // ---- lock signals ----
+
+    /** Screen off, or the app's own lock: close the tile, and any open still in flight. */
+    fun onLock() {
+        lockEpoch++
+        val s = synchronized(lock) { current } ?: return
+        close(s, WebTileClose.SILENT, notify = true)
+    }
+
+    /**
+     * A status read. Only a later, successful one whose lock moved (or reads null, or tiles off) closes
+     * the tile. `null` means the pairing changed (only that clears `fresh`), which closes it too.
+     */
+    fun onFresh(fresh: TilesFresh?) {
+        val s = synchronized(lock) {
+            if (fresh != null) lastRevision = fresh.status.dashboardLockRevision
+            current
+        } ?: return
+        if (fresh == null) {
+            close(s, WebTileClose.SILENT, notify = true)
+            return
+        }
+        if (fresh.seq > s.request.statusSeq && WebTileLockRule.revokes(s.request.revisionAtOpen, fresh.status)) {
+            close(s, WebTileClose.SILENT, notify = true)
+        }
+    }
+
+    /** Whether a session is open or opening, for registering the screen-off receiver. */
+    fun active(): Boolean = synchronized(lock) { current != null }
+
+    // ---- closing ----
+
+    private fun close(
+        s: WebTileSession,
+        close: WebTileClose,
+        notify: Boolean,
+        failure: WebTileOpenFailure = WebTileOpenFailure.NOT_AVAILABLE,
+    ) {
+        val (sink, wasCurrent, client, sid) = synchronized(lock) {
+            if (s.closed != null) return
+            s.closed = close
+            byToken.remove(s.token)
+            closedTokens[s.token] = close
+            val was = current === s
+            if (was) current = null
+            lock.notifyAll()
+            Quad(s.sink.also { s.sink = null }, was, s.client, s.sessionId)
+        }
+        s.cancelWatchdog?.invoke()
+        deliver(s, WebTileOpenResult.Unavailable(failure.reason))
+        client?.closeQuietly()
+        if (notify) runCatching { sink?.revoked(s.token, close) }
+        if (wasCurrent) effects.setTileVisible(false)
+        if (sid != null) closeLater(sid)
+    }
+
+    /** Best effort `POST …/close` on a fresh client; the journal's idle TTL ends the session anyway. */
+    private fun closeLater(sid: String) {
+        worker.execute {
+            try {
+                val fresh = connect()
+                try { closeJournalSession(fresh, sid) } finally { fresh.closeQuietly() }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private data class Quad(val sink: WebTileViewSink?, val wasCurrent: Boolean, val client: PlHttpClient?, val sid: String?)
+
+    private fun watchdog(s: WebTileSession) {
+        val waiting = synchronized(lock) { s.closed == null && !s.mounted }
+        if (!waiting) return
+        deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.BUSY.reason))
+        close(s, WebTileClose.FAILED, notify = true)
+    }
+
+    private fun deliver(s: WebTileSession, r: WebTileOpenResult) {
+        val cb = synchronized(lock) { s.result.also { s.result = null } }
+        cb?.invoke(r)
+    }
+
+    /** Only from a visible tile: a record link relayed from the background never moves the sheet. */
+    private fun handoff(s: WebTileSession, path: String) {
+        synchronized(lock) {
+            if (s.closed != null || !s.visible) return
+            s.handedOff = true
+            handoffToken = s.token
+            handoffSlot = path to clock()
+        }
+        effects.startShellHandoff()
+    }
+
+    /** The shell takes the hand-off path, once, if it is fresh. */
+    fun takeHandoff(): String? = synchronized(lock) {
+        val slot = handoffSlot
+        handoffSlot = null
+        slot?.takeIf { clock() - it.second in 0..HANDOFF_SLOT_MS }?.first
+    }
+
+    private fun closeJournalSession(client: PlHttpClient, sid: String) {
+        runCatching { client.request("POST", WebTileRelay.closePath(sid), JSON, "{}".encodeToByteArray()) }
+    }
+
+    private fun PlHttpClient.closeQuietly() {
+        runCatching { (this as? Closeable)?.close() }
+    }
+
+    companion object {
+        const val MOUNT_TIMEOUT_MS = 15_000L
+        const val OPEN_POLL_MS = 20_000L
+        const val AWAY_GRACE_MS = 1_500L
+        const val HANDOFF_SLOT_MS = 10_000L
+        const val DEFAULT_IDLE_SECONDS = 60
+        const val PIN_OFF_IDLE_SECONDS = 300
+        const val OPEN_PATH = "/app/tiles/api/sessions/open"
+        const val MANAGE_PATH = "/app/tiles/"
+        private const val RESPONSE_HEAD_SLACK = 16 * 1024
+        private val JSON = mapOf("Content-Type" to "application/json")
+        private val NO_CACHE = mapOf("Cache-Control" to "no-cache")
+
+        fun closeFor(failure: WebTileOpenFailure): WebTileClose = when (failure) {
+            WebTileOpenFailure.JOURNAL_OFFLINE -> WebTileClose.OFFLINE
+            WebTileOpenFailure.NOT_AVAILABLE -> WebTileClose.ENDED
+            WebTileOpenFailure.SESSION_LIMIT -> WebTileClose.BUSY
+            WebTileOpenFailure.BUSY, WebTileOpenFailure.PLATFORM_GATE -> WebTileClose.FAILED
+        }
+
+        private val rng = SecureRandom()
+
+        fun randomToken(): String {
+            val b = ByteArray(16)
+            rng.nextBytes(b)
+            return b.joinToString("") { "%02x".format(it) }
+        }
+    }
+}

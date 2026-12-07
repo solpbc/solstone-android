@@ -51,6 +51,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
@@ -148,6 +149,67 @@ class JournalSheetOriginRuntimeTest {
             }
             assertEquals(web, findDialogWebView())
             assertEquals(1, streamsOpened.get())
+            closeSheet()
+        }
+    }
+
+    /**
+     * An open tile follows the sheet's page lock: the page's host script reports its cover and the owner's
+     * real input, counted as the page counts it (trusted events on an uncovered page), not the shell's.
+     */
+    @Test
+    fun theSheetPageReportsItsCoverAndTheOwnersRealInput() {
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            openAndAwaitLiveChannel()
+            val web = requireNotNull(findDialogWebView())
+            val inputs = AtomicInteger(0)
+            lateinit var lock: DashboardDeviceLock
+            scenario.onActivity {
+                lock = it.dashboardLock
+                lock.onPageInput = { inputs.incrementAndGet() }
+            }
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            fun covered(): Boolean {
+                var value = true
+                instrumentation.runOnMainSync { value = lock.pageCovered }
+                return value
+            }
+            fun js(script: String) = scenario.onActivity { web.evaluateJavascript(script, null) }
+            fun tap() = instrumentation.runOnMainSync {
+                val t = android.os.SystemClock.uptimeMillis()
+                val x = web.width / 2f
+                val y = web.height / 2f
+                for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                    val event = android.view.MotionEvent.obtain(t, t, action, x, y, 0)
+                    web.dispatchTouchEvent(event)
+                    event.recycle()
+                }
+            }
+            composeRule.waitUntil(10_000) { !covered() }
+            // The sheet's tile.open reaches the shell through the dialog's wrapped context.
+            scenario.onActivity { assertSame(it, web.context.phoneShell()) }
+            js("document.documentElement.setAttribute('data-dashboard-covered', '')")
+            composeRule.waitUntil(10_000) { covered() }
+            tap()
+            Thread.sleep(1_500)
+            assertEquals("a covered page counts no input", 0, inputs.get())
+            js("document.documentElement.removeAttribute('data-dashboard-covered')")
+            composeRule.waitUntil(10_000) { !covered() }
+            tap()
+            composeRule.waitUntil(10_000) { inputs.get() > 0 }
+            val counted = inputs.get()
+            Thread.sleep(1_100)
+            js("window.dispatchEvent(new PointerEvent('pointerdown')); window.dispatchEvent(new KeyboardEvent('keydown'))")
+            Thread.sleep(1_500)
+            assertEquals("a script's own events are not the owner's", counted, inputs.get())
+            // The page's real lock, which the page itself dispatches, closes an open tile.
+            val locks = AtomicInteger(0)
+            scenario.onActivity { lock.onLock = { locks.incrementAndGet() } }
+            js("window.dispatchEvent(new Event('sol-dashboard-lock-engaged'))")
+            composeRule.waitUntil(10_000) { locks.get() == 1 }
+            js("window.dispatchEvent(new Event('sol-dashboard-locked'))") // a cover alone is not a lock
+            Thread.sleep(1_500)
+            assertEquals("a cover is not a lock", 1, locks.get())
             closeSheet()
         }
     }

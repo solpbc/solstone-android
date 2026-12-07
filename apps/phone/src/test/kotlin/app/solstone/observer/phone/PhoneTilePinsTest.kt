@@ -320,6 +320,60 @@ class PhoneTilePinsTest {
     }
 
     @Test
+    fun checkNowAnswersOnlyItsOwnRead() {
+        val tiles = started()
+        val earlier = tiles.fresh.value
+        assertTrue(earlier != null, "the first poll left an answer")
+        val got = mutableListOf<TilesFresh?>()
+        tiles.checkNow { got += it }
+        drain()
+        assertTrue(got.single()!!.seq > earlier!!.seq, "a fresh read for this open")
+        status = { HttpResponse(503, emptyMap(), ByteArray(0)) }
+        tiles.checkNow { got += it }
+        drain()
+        assertNull(got.last(), "a failed read never hands back the earlier poll")
+        down = true
+        tiles.checkNow { got += it }
+        drain()
+        assertNull(got.last(), "offline: no answer")
+        pairing = null
+        tiles.followPairing()
+        val before = got.size
+        tiles.checkNow { got += it }
+        assertEquals(before + 1, got.size, "no pairing completes at once")
+        assertNull(got.last())
+    }
+
+    @Test
+    fun aPairingChangeClearsFreshThroughTheListener() {
+        val tiles = started()
+        val heard = mutableListOf<TilesFresh?>()
+        tiles.freshListener = { heard += it }
+        tiles.refresh()
+        drain()
+        assertTrue(heard.last() != null)
+        pairing = PairingGeneration("journal", "fp-b")
+        tiles.followPairing()
+        assertNull(tiles.fresh.value)
+        assertTrue(heard.contains(null), "a re-pair's null reaches the listener, unconflated")
+    }
+
+    @Test
+    fun anOpenTileKeepsThePollRunningWithTheShellStopped() {
+        val tiles = started()
+        requests.clear()
+        tiles.setTileOpen(true)
+        tiles.tick()
+        drain()
+        assertTrue(requests.any { it.second == "/api/system/status" })
+        requests.clear()
+        tiles.setTileOpen(false)
+        tiles.tick()
+        drain()
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
     fun dashboardLockRevisionPassesThrough() {
         status = { ok("""{"capabilities":["tiles"],"tiles_pins_rev":"$REV_1","dashboard_lock_revision":"lock-3"}""") }
         val tiles = started()

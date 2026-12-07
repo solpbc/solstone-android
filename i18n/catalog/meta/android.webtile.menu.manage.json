@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in the more-options menu of an open tile",
+  "context": "menu item that opens the journal's tiles page, where the owner manages their tiles. 'tiles' is the name of that page.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "e6f277de6f6a3990403d07def4bbd9a70706eb3a257f4762ebc88aa86dace891",
+  "risk": "routine",
+  "auto_merge": true
+}

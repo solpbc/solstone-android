@@ -3,7 +3,7 @@
 
 // Installed at document start in frames on the journal's origin. Only the top journal document
 // gets the host; the app also refuses any message that does not come from the main frame.
-((contract, auth, exportContract, origin, bridgeName) => {
+((contract, auth, exportContract, tileContract, origin, bridgeName) => {
   if (window !== window.top || location.origin !== origin) return;
   const bridge = window[bridgeName];
   if (!bridge) return;
@@ -40,6 +40,10 @@
         exportContract.deviceSpace,
       ]
     : [];
+  // The app passes the tile contract only when this journal's tiles are on.
+  const tileTypes = tileContract && tileContract.version === contract.version && tileContract.capability === contract.capability
+    ? [tileContract.open]
+    : [];
   const dashboard = window.solstoneDashboardPort;
   const dashboardTypes = dashboard ? ['dashboardLock.policy', 'dashboardLock.lock', 'dashboardLock.openSettings'] : [];
   if (dashboard) dashboard.onmessage = event => {
@@ -52,6 +56,45 @@
     }
     else lock?.deviceState(JSON.parse(event.data));
   };
+  if (dashboard) {
+    // The app's open tile follows this page's lock: it learns when the page is covered (a hidden page
+    // counts as covered) and the owner's activity, counted as the page counts it.
+    const coveredNow = () => document.hidden || (window.solDashboardLock
+      ? window.solDashboardLock.covered === true
+      : document.documentElement.hasAttribute('data-dashboard-covered'));
+    let reported;
+    const reportCover = () => {
+      const covered = coveredNow();
+      if (covered === reported) return;
+      reported = covered;
+      dashboard.postMessage(JSON.stringify({type:'dashboardLock.covered', covered, id:String(++sequence), version:1}));
+    };
+    let lastActivity = 0;
+    const activity = event => {
+      if (!event.isTrusted || coveredNow()) return;
+      const now = Date.now();
+      if (Math.abs(now - lastActivity) < 1000) return;
+      lastActivity = now;
+      dashboard.postMessage(JSON.stringify({type:'dashboardLock.activity', id:String(++sequence), version:1}));
+    };
+    for (const kind of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'click']) {
+      window.addEventListener(kind, activity, {capture:true, passive:true});
+    }
+    if (document.documentElement) {
+      new MutationObserver(reportCover).observe(document.documentElement, {attributes:true, attributeFilter:['data-dashboard-covered']});
+    }
+    for (const kind of ['sol-dashboard-locked', 'sol-dashboard-unlocked', 'pageshow', 'pagehide']) window.addEventListener(kind, reportCover);
+    document.addEventListener('visibilitychange', reportCover);
+    // The page really locked (lock now, the device deadline, another tab's lock), not just covered: the
+    // app closes an open tile, as its own lock does. The page dispatches it itself, so it isn't trusted.
+    window.addEventListener('sol-dashboard-lock-engaged', () => {
+      dashboard.postMessage(JSON.stringify({type:'dashboardLock.engaged', id:String(++sequence), version:1}));
+    });
+    // Once more at these two, in case the app learned of this document after its first report.
+    const restate = () => { reported = undefined; reportCover(); };
+    document.addEventListener('DOMContentLoaded', restate);
+    window.addEventListener('load', restate);
+  }
   const items = new Map();
   let timer;
   async function update() {
@@ -81,7 +124,7 @@
   }
   const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
   Object.defineProperty(window, contract.capability, {value:Object.freeze({
-    version:contract.version, types:Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes]),
+    version:contract.version, types:Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes, ...tileTypes]),
     async send(message) {
       if (!message || typeof message.id !== 'string' || typeof message.type !== 'string') throw new TypeError();
       if (dashboardTypes.includes(message.type)) {
@@ -89,6 +132,7 @@
         return;
       }
       if (authTypes.includes(message.type) || exportTypes.includes(message.type)) return await post(message, null);
+      if (tileTypes.includes(message.type)) return await post({type:message.type, id:message.id, tileId:message.tileId}, null);
       if (message.type !== contract.pick) return {type:contract.unsupported, id:message.id};
       const request = {type:message.type, id:message.id, area:message.area, multiple:message.multiple,
         accept:Array.isArray(message.accept) ? message.accept.filter(entry => typeof entry === 'string') : null};
@@ -98,4 +142,4 @@
       return reply;
     }
   })});
-})(__CONTRACT__, __AUTH_CONTRACT__, __EXPORT_CONTRACT__, __ORIGIN__, __BRIDGE__);
+})(__CONTRACT__, __AUTH_CONTRACT__, __EXPORT_CONTRACT__, __TILE_CONTRACT__, __ORIGIN__, __BRIDGE__);

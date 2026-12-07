@@ -58,10 +58,20 @@
         <meta-data
             android:name="android.webkit.WebView.EnableSafeBrowsing"
             android:value="false" />
+        <!-- The tile view, in the networkless :tile process. Its own task, so the singleTask shell
+             can't clear it; its owner session reaches it only through WebTileSessionService. -->
         <activity
-            android:name="app.solstone.platform.tilehost.SolstoneTileActivity"
+            android:name=".WebTileActivity"
             android:exported="false"
-            android:process=":tile" />
+            android:process=":tile"
+            android:taskAffinity="${applicationId}.tile"
+            android:launchMode="singleTask"
+            android:autoRemoveFromRecents="true"
+            android:theme="@style/JournalWebViewTheme"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection" />
+        <service
+            android:name=".WebTileSessionService"
+            android:exported="false" />
         <activity
             android:name="app.solstone.observer.scaffold.ObserverActivity"
             android:exported="false" />
@@ -102,6 +112,15 @@
                     android:scheme="solstone"
                     android:host="social"
                     android:path="/join" />
+            </intent-filter>
+            <!-- solstone://tile/tl_<24 hex>: opens a tile. WebTileLink checks the exact shape. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="solstone"
+                    android:host="tile" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

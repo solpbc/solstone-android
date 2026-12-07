@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, full screen where a tile would open",
+  "context": "one-line notice when the phone's Android System WebView is too old to open tiles. 'Android System WebView' is a product name: keep it as written.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "413914a3fce36e05c8c7f0f9f2b6bced4aa8021e542a04689915bf75f65824b7",
+  "risk": "routine",
+  "auto_merge": true
+}

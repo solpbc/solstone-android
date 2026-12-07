@@ -857,6 +857,17 @@ public final class Select {
             case "android.wear.not.yet": return "m616e64726f69642e776561722e6e6f742e796574";
             case "android.wear.relay.notice.full": return "m616e64726f69642e776561722e72656c61792e6e6f746963652e66756c6c";
             case "android.wear.relay.notice.short": return "m616e64726f69642e776561722e72656c61792e6e6f746963652e73686f7274";
+            case "android.webtile.bar.back": return "m616e64726f69642e77656274696c652e6261722e6261636b";
+            case "android.webtile.bar.more": return "m616e64726f69642e77656274696c652e6261722e6d6f7265";
+            case "android.webtile.menu.manage": return "m616e64726f69642e77656274696c652e6d656e752e6d616e616765";
+            case "android.webtile.menu.reload": return "m616e64726f69642e77656274696c652e6d656e752e72656c6f6164";
+            case "android.webtile.menu.unpin": return "m616e64726f69642e77656274696c652e6d656e752e756e70696e";
+            case "android.webtile.notice.android": return "m616e64726f69642e77656274696c652e6e6f746963652e616e64726f6964";
+            case "android.webtile.notice.busy": return "m616e64726f69642e77656274696c652e6e6f746963652e62757379";
+            case "android.webtile.notice.closed": return "m616e64726f69642e77656274696c652e6e6f746963652e636c6f736564";
+            case "android.webtile.notice.failed": return "m616e64726f69642e77656274696c652e6e6f746963652e6661696c6564";
+            case "android.webtile.notice.offline": return "m616e64726f69642e77656274696c652e6e6f746963652e6f66666c696e65";
+            case "android.webtile.notice.webview": return "m616e64726f69642e77656274696c652e6e6f746963652e77656276696577";
             case "android.widget.label.model.stateword": return "m616e64726f69642e7769646765742e6c6162656c2e6d6f64656c2e7374617465776f7264";
             case "android.widget.sourcelabel.model.stateword": return "m616e64726f69642e7769646765742e736f757263656c6162656c2e6d6f64656c2e7374617465776f7264";
             default: throw new IllegalArgumentException("Unknown message identity");

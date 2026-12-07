@@ -3,6 +3,7 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.core.pl.TilesAvailability
 import app.solstone.core.i18n.JOURNAL_LOCALE_HEADER
 import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.platform.persistence.room.ImportHandoffStatus
@@ -131,6 +132,11 @@ internal sealed interface JournalSheetTarget {
     data class SocialJoin(val spaceRef: String) : JournalSheetTarget {
         override fun toString(): String = "SocialJoin(<redacted>)"
     }
+
+    /** A tile's record link or `manage in tiles`: checked by the tile-record rule, which admits `?` and `#`. */
+    data class TileRecord(val path: String) : JournalSheetTarget {
+        override fun toString(): String = "TileRecord(<redacted>)"
+    }
 }
 
 internal enum class JoinHeldStatusLine {
@@ -174,6 +180,17 @@ internal fun JournalSheet(
         onDispose { deviceLock?.setSheet(false) }
     }
     val covered = deviceLock?.covered == true
+    // Only an admitted sheet keeps a locked tile: a covered one is the lock, not the dashboard. While
+    // its own unlock prompt is up it still holds the tile (every hand-off lands covered); a cancel
+    // leaves it covered with no prompt, and the tile closes.
+    val sheetTiles = (LocalContext.current.applicationContext as? PhoneApplication)?.webTiles
+    val holdsTile = !covered || deviceLock?.prompting == true
+    // Either lock's cover, the page's own included: a tile hidden behind it comes back only through the unlock.
+    val sheetCovered = covered || deviceLock?.pageCovered != false
+    DisposableEffect(sheetTiles, holdsTile, sheetCovered) {
+        sheetTiles?.onSheetShown(holdsTile, sheetCovered)
+        onDispose { sheetTiles?.onSheetShown(false, sheetCovered) }
+    }
     // Prompt once per lock. A canceled prompt leaves the explicit unlock action available.
     var asked by remember { mutableStateOf(false) }
     LaunchedEffect(covered, deviceLock?.resumed, deviceLock?.settingsOpen) {
@@ -507,6 +524,13 @@ private fun JournalBrowserPane(
             is JournalSheetTarget.Path -> {
                 probeGeneration += 1
                 val validated = validInAppJournalOpenPath(currentTarget.path) ?: validSocialJoinPath(currentTarget.path)
+                if (validated == null || !openSessionAndShow(validated)) {
+                    state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                }
+            }
+            is JournalSheetTarget.TileRecord -> {
+                probeGeneration += 1
+                val validated = app.solstone.core.pl.WebTileRecordPath.valid(currentTarget.path)
                 if (validated == null || !openSessionAndShow(validated)) {
                     state = BrowserPaneState.Failed(INITIAL_FAILURE)
                 }
@@ -1305,6 +1329,20 @@ private fun installJournalImportHost(
     }
     val identityStore = syncStores(app).identityStore
     val documentJournal = identityStore.load()?.instanceId
+    // D2: `tile.open` joins the page's types only when this journal's tiles are on as the sheet is built.
+    val phoneApp = app as? PhoneApplication
+    fun tilesOn(): Boolean = phoneApp?.tilePins?.fresh?.value?.status?.availability.let {
+        it is TilesAvailability.On || it == TilesAvailability.Unreadable
+    }
+    val tileContract = runCatching {
+        context.assets.open("journal-web-host/tile-host-contract.json").use { parseTileHostContract(it.readBytes()) }
+    }.getOrNull()?.takeIf { it.capability == contract.capability }
+    if (phoneApp != null && phoneApp.tilePins.fresh.value == null) phoneApp.tilePins.refresh()
+    val tileHost = tileContract?.let { tc ->
+        JournalTileHost(tc, ::tilesOn) { tileId, result ->
+            main.post { WebTileLauncher.open(context, tileId, "", "", WebTileEntry.DASHBOARD, result) }
+        }
+    }
     val host = JournalImportHost(
         origin = origin,
         contract = contract,
@@ -1318,6 +1356,7 @@ private fun installJournalImportHost(
         background = { work -> importHostReads.execute(work) },
         authHost = authHost,
         exportHost = exportHost,
+        tileHost = tileHost,
     )
     return try {
         val rules = setOf(origin)
@@ -1333,7 +1372,7 @@ private fun installJournalImportHost(
         }
         WebViewCompat.addDocumentStartJavaScript(
             view,
-            journalImportHostScript(template, contract, origin, authContract, exportContract),
+            journalImportHostScript(template, contract, origin, authContract, exportContract, tileContract?.takeIf { tilesOn() }),
             rules,
         )
         host

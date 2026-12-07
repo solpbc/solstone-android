@@ -91,6 +91,7 @@ class PhoneApplication : ObserverApplication(
     internal val sharedSources by lazy { phoneSharedSources(this) }
     internal val sourcesCatalog by lazy { phoneSourcesCatalog(this) }
     internal val tilePins by lazy { phoneTilePins(this) }
+    internal val webTiles by lazy { phoneWebTiles(this) }
     internal val homeOrder by lazy { PhoneHomeOrderStore(noBackupFilesDir.resolve("home-order.json")) }
 
     // ⚠ A source check the system starts in a fresh process brings the whole runtime up, so a closed

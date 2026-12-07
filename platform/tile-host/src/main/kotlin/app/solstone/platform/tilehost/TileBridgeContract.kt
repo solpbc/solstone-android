@@ -174,7 +174,7 @@ class LocalTileSession(
     }
 
     companion object {
-        const val MAX_MSG_BYTES = 256 * 1024
+        const val MAX_MSG_BYTES = 65_536
         const val MAX_QUEUED_PUSHES = 64
     }
 }

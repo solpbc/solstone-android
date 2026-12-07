@@ -23,6 +23,33 @@ class TileHostFoundationTest {
     }
 
     @Test
+    fun platformShortfallNamesThePartThatIsTooOld() {
+        assertEquals("android", SolstoneTileHost.platformShortfall(29, "157.0.0.0"))
+        assertEquals("android", SolstoneTileHost.platformShortfall(29, "151.0.0.0"))
+        assertEquals("webview", SolstoneTileHost.platformShortfall(30, "151.0.0.0"))
+        assertEquals("webview", SolstoneTileHost.platformShortfall(36, null))
+        assertNull(SolstoneTileHost.platformShortfall(30, "152.0.0.0"))
+        assertFalse(SolstoneTileHost.platformAdmits(30, "151.0.0.0"))
+        assertTrue(SolstoneTileHost.platformAdmits(30, "152.0.0.0"))
+    }
+
+    @Test
+    fun gateStatusShortfallPicksTheNotice() {
+        fun status(api: Int = 36, major: Int = 157, sockets: Boolean = true, profiles: Boolean = true) = TileProcessGateStatus(
+            apiLevel = api, processName = "app.solstone.phone:tile", isTileProcess = true,
+            inet4SocketDenied = sockets, inet4Errno = "EACCES", inet6SocketDenied = sockets, inet6Errno = "EACCES",
+            webViewPackage = "com.google.android.webview", webViewVersion = "$major.0.0.0", webViewMajor = major,
+            multiProfileSupported = profiles, proxyOverrideSupported = true, webMessageListenerSupported = true,
+            documentStartSupported = true,
+        )
+        assertNull(status().shortfall())
+        assertEquals("android", status(api = 29).shortfall())
+        assertEquals("webview", status(major = 151).shortfall())
+        assertEquals("webview", status(profiles = false).shortfall())
+        assertEquals("other", status(sockets = false).shortfall())
+    }
+
+    @Test
     fun processGateRefusesOldSdkAndOldWebView() {
         assertFalse(SolstoneTileHost.isProcessGateSatisfied(26, "157.0.8103.50"))
         assertFalse(SolstoneTileHost.isProcessGateSatisfied(29, "152.0.0.0"))
@@ -143,6 +170,10 @@ class TileHostFoundationTest {
     @Test
     fun payloadAndPreferenceLimitsUseTheExistingConstants() {
         val messageLimit = SolstoneTileHost.MAX_MESSAGE_BYTES
+        assertEquals(65_536, messageLimit)
+        assertEquals(65_536, LocalTileSession.MAX_MSG_BYTES)
+        assertTrue(SolstoneTileHost.fitsBridgeFrame("a".repeat(messageLimit + 1024)))
+        assertFalse(SolstoneTileHost.fitsBridgeFrame("a".repeat(messageLimit + 1025)))
         val exact = "a".repeat(messageLimit)
         assertTrue(SolstoneTileHost.fitsMessagePayload(exact))
         assertFalse(SolstoneTileHost.fitsMessagePayload(exact + "a"))
@@ -166,5 +197,28 @@ class TileHostFoundationTest {
         assertFalse(TileProcessSupport.isTileProcessName("app.solstone.observer.phone:tile2"))
         assertFalse(TileProcessSupport.isTileProcessName(null))
         assertTrue(TileProcessSupport.isTileProcessName(":tile"))
+    }
+
+    @Test
+    fun onlyTheOwnersOwnAccessibilityGesturesCountAsInput() {
+        // A service moves its focus by itself, following the page's own focus: that keeps nothing open.
+        for (action in listOf(
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_SELECT,
+            android.R.id.accessibilityActionShowOnScreen,
+        )) assertFalse(countsAsOwnerInput(action), "action $action")
+        for (action in listOf(
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT,
+        )) assertTrue(countsAsOwnerInput(action), "action $action")
+    }
+
+    @Test
+    fun aTileCantHoldTheScreenOn() {
+        assertTrue("screen-wake-lock=()" in SolstoneTileHost.PERMISSIONS_POLICY)
     }
 }

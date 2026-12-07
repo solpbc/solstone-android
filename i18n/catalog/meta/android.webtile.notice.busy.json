@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, full screen where a tile would open",
+  "context": "one-line notice when the journal refused to open the tile because it already has as many tiles open as it allows. the owner closes a tile they aren't using (on any device), or waits: a tile whose close never reached the journal stops counting after a while. shared wording with the other solstone apps.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "7600a58271ba7631a7e971e2c22e08496df8351ed66e73f4547e7ae2ba1dacc0",
+  "risk": "routine",
+  "auto_merge": true
+}

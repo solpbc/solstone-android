@@ -11,13 +11,17 @@ import org.json.JSONObject
 
 internal class DashboardDocumentPort(val webView: WebView, private val lock: DashboardDeviceLock) {
     private var document: JavaScriptReplyProxy? = null
+    /** The document reporting its cover and activity; it can report before it sends a policy. */
+    private var page: JavaScriptReplyProxy? = null
 
     private val retired = java.util.Collections.newSetFromMap(java.util.WeakHashMap<JavaScriptReplyProxy, Boolean>())
 
     fun documentStarted() {
         if (lock.activePort !== this) return
         document?.let(retired::add)
+        page?.let(retired::add)
         document = null
+        page = null
         lock.newDocument()
     }
 
@@ -37,6 +41,14 @@ internal class DashboardDocumentPort(val webView: WebView, private val lock: Das
             "dashboardLock.pinCovered" -> if (document === reply) lock.pageCoveredForPin()
             "dashboardLock.lock" -> if (document === reply) lock.lock()
             "dashboardLock.openSettings" -> if (document === reply) lock.settingsOpen = true
+            // Closing is always safe, so the page's lock counts from any of its live documents.
+            "dashboardLock.engaged" -> lock.pageLockEngaged()
+            "dashboardLock.covered", "dashboardLock.activity" -> {
+                if (page != null && page !== reply) return
+                page = reply
+                if (message.opt("type") == "dashboardLock.activity") lock.pageActivity()
+                else lock.pageCover(message.opt("covered") as? Boolean ?: return)
+            }
         }
     }
 }

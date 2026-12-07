@@ -46,10 +46,13 @@ internal fun journalImportHostScript(
     origin: String,
     authContract: AuthHostContract? = null,
     exportContract: ExportHostContract? = null,
+    /** Only when this journal's tiles are on: then `tile.open` joins the page's `types`. */
+    tileContract: TileHostContract? = null,
 ): String =
     template.replace("__CONTRACT__", contract.json)
         .replace("__AUTH_CONTRACT__", authContract?.json ?: "null")
         .replace("__EXPORT_CONTRACT__", exportContract?.json ?: "null")
+        .replace("__TILE_CONTRACT__", tileContract?.json ?: "null")
         .replace("__ORIGIN__", toJson(origin))
         .replace("__BRIDGE__", toJson(JOURNAL_IMPORT_BRIDGE))
 
@@ -76,6 +79,7 @@ internal class JournalImportHost<P>(
     private val background: (() -> Unit) -> Unit,
     internal val authHost: JournalAuthHost? = null,
     internal val exportHost: JournalExportHost? = null,
+    internal val tileHost: JournalTileHost? = null,
 ) {
     @Volatile private var busy = false
     @Volatile private var document = 0L
@@ -116,6 +120,7 @@ internal class JournalImportHost<P>(
             type == contract.pick -> pick(message, packet["context"], answer)
             authHost != null && authHost.handles(type) -> authHost.handle(message, answer)
             exportHost != null && exportHost.handles(type) -> exportHost.handle(message, answer)
+            tileHost != null && tileHost.handles(type) -> tileHost.handle(message, answer)
             else -> answer(mapOf("type" to contract.unsupported, "id" to message["id"]))
         }
     }

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, full screen where a tile was or would open",
+  "context": "one-line notice when a tile session ended, or the tile was removed, changed or isn't available. the tile may no longer be on home, hence 'if it's still there'.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "e9a07de3066228057010c79cd5f2ccb709c2f6a86fa6e49b805c49eb61206082",
+  "risk": "routine",
+  "auto_merge": true
+}

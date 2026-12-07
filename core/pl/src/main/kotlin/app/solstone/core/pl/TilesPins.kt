@@ -194,19 +194,7 @@ object TilePins {
             if (!TilesApi.isCid(cid) || type.isNullOrBlank()) return@mapNotNull null
             TilePinIcon(cid!!, type, icon["sizes"] as? String, icon["purpose"] as? String)
         }
-        val origin = when (val o = item["origin"] as? Map<*, *>) {
-            null -> TilePinOrigin.Other
-            else -> when (o["kind"]) {
-                "agent" -> (o["label"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
-                    ?.let { TilePinOrigin.Agent(it) } ?: TilePinOrigin.Other
-                "owner_file" -> TilePinOrigin.OwnerFile
-                "atproto_record" -> TilePinOrigin.Record(
-                    uri = o["uri"] as? String ?: "",
-                    handleHint = (o["handle_hint"] as? String)?.trim()?.removePrefix("@")?.takeIf { it.isNotEmpty() },
-                )
-                else -> TilePinOrigin.Other
-            }
-        }
+        val origin = parseOrigin(item["origin"])
         return TilePin(
             tileId = tileId!!,
             manifestCid = manifestCid!!,
@@ -218,6 +206,21 @@ object TilePins {
             origin = origin,
             pinnedAtMs = (item["pinned_at_ms"] as? Number)?.toLong() ?: 0L,
         )
+    }
+
+    /** A pin's or a package descriptor's `origin` object; anything unrecognised is [TilePinOrigin.Other]. */
+    fun parseOrigin(raw: Any?): TilePinOrigin {
+        val o = raw as? Map<*, *> ?: return TilePinOrigin.Other
+        return when (o["kind"]) {
+            "agent" -> (o["label"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { TilePinOrigin.Agent(it) } ?: TilePinOrigin.Other
+            "owner_file" -> TilePinOrigin.OwnerFile
+            "atproto_record" -> TilePinOrigin.Record(
+                uri = o["uri"] as? String ?: "",
+                handleHint = (o["handle_hint"] as? String)?.trim()?.removePrefix("@")?.takeIf { it.isNotEmpty() },
+            )
+            else -> TilePinOrigin.Other
+        }
     }
 
     private val RASTER_TYPES = setOf("image/png", "image/jpeg", "image/webp")

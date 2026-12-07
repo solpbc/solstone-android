@@ -42,7 +42,9 @@
 // Private-data tiles stay refused unless the process is API 30 or newer and the
 // WebView major version is at least 152. Qualified on Android API 36 and API 37
 // with WebView 157.0.8103.50.
-// Reference source SHA-256:
+// Reference source SHA-256 (the qualified sources; since then the gate
+// predicate went public, the gate shortfall was added and the channel was
+// clamped to the journal's 65,536-byte message bound):
 //   TilePackage.kt          8d48c1ae6662a507b57ffd50dd65ed005bb9efe98900018eadb0d2dbf6d2fc6c
 //   TileBridgeContract.kt   ac660f92dd888a5e8bb6d160fff18a30d912fa03393a8760df7326337c45192d
 //   SolstoneTileHost.kt     a15027de6a4f3c3d9b75b8273bd609dba5bfe7fae2830ec789237ae970258c00
@@ -79,6 +81,13 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.KeyEvent as ImeKeyEvent
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import androidx.webkit.ProfileStore
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
@@ -128,6 +137,17 @@ data class TileProcessGateStatus(
             inet6SocketDenied &&
             multiProfileSupported &&
             webMessageListenerSupported
+    }
+
+    /**
+     * Which part refused, for the notice: `android` (API below 30), `webview` (too old, or missing a
+     * WebView feature the host needs) or `other` (sockets not denied, wrong process). Null when admitted.
+     */
+    fun shortfall(): String? {
+        if (isAdmissible()) return null
+        SolstoneTileHost.platformShortfall(apiLevel, if (webViewMajor > 0) webViewMajor.toString() else null)?.let { return it }
+        if (!multiProfileSupported || !webMessageListenerSupported) return "webview"
+        return "other"
     }
 
     fun toJson(): JSONObject = JSONObject()
@@ -355,7 +375,7 @@ class SolstoneTileHost private constructor(
             replyErr("closed")
             return
         }
-        if (!fitsMessagePayload(raw)) {
+        if (!fitsBridgeFrame(raw)) {
             replyErr("too_large")
             return
         }
@@ -374,6 +394,10 @@ class SolstoneTileHost private constructor(
         when (action) {
             "tiles-protocol-up-data-payload" -> {
                 val payload = obj.optJSONObject("payload") ?: run { replyErr("invalid"); return }
+                if (!fitsMessagePayload(payload.toString())) {
+                    replyErr("too_large")
+                    return
+                }
                 if (inFlight.incrementAndGet() > MAX_IN_FLIGHT_READS) {
                     inFlight.decrementAndGet()
                     replyErr("unavailable")
@@ -453,11 +477,19 @@ class SolstoneTileHost private constructor(
                 webView.destroy()
             } catch (_: Throwable) {}
             if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                // Clear the profile's web storage and cookies first, so a deletion Chromium defers
+                // leaves no tile data behind meanwhile.
+                try {
+                    ProfileStore.getInstance().getProfile(profileName)?.let { profile ->
+                        profile.webStorage.deleteAllData()
+                        profile.cookieManager.removeAllCookies(null)
+                    }
+                } catch (_: Throwable) {}
                 try {
                     ProfileStore.getInstance().deleteProfile(profileName)
                 } catch (_: Throwable) {
                     // If Chromium defers profile deletion until process exit,
-                    // retireOrphanProfiles() removes it on the next `:tile` cold start.
+                    // retireOrphanProfiles() removes it at the next opening or view teardown.
                 }
             }
         }
@@ -465,7 +497,10 @@ class SolstoneTileHost private constructor(
     }
 
     companion object {
-        const val MAX_MESSAGE_BYTES = 256 * 1024
+        /** The journal's `max_message_bytes`: nothing larger crosses the bridge either way. */
+        const val MAX_MESSAGE_BYTES = 65_536
+        /** One bridge frame: the message plus its `{id, action}` wrapper. */
+        const val MAX_BRIDGE_FRAME_BYTES = MAX_MESSAGE_BYTES + 1024
         const val MAX_IN_FLIGHT_READS = 8
         const val MAX_PREF_KEY_BYTES = 128
         const val MAX_PREF_VALUE_BYTES = 4096
@@ -494,21 +529,37 @@ class SolstoneTileHost private constructor(
             "geolocation=(), camera=(), microphone=(), display-capture=(), " +
                 "clipboard-read=(), clipboard-write=(), web-share=(), payment=(), " +
                 "publickey-credentials-get=(), publickey-credentials-create=(), " +
-                "fullscreen=(), usb=(), serial=(), bluetooth=(), interest-cohort=(), browsing-topics=()"
+                "fullscreen=(), usb=(), serial=(), bluetooth=(), interest-cohort=(), browsing-topics=(), " +
+                "screen-wake-lock=()"
 
 
-        internal fun parseWebViewMajorVersion(versionName: String?): Int? {
+        fun parseWebViewMajorVersion(versionName: String?): Int? {
             if (versionName == null) return null
             return versionName.substringBefore('.').toIntOrNull()
         }
 
-        internal fun isProcessGateSatisfied(sdkInt: Int, webViewVersionName: String?): Boolean {
-            val major = parseWebViewMajorVersion(webViewVersionName) ?: return false
-            return sdkInt >= 30 && major >= TileProcessGateStatus.MIN_WEBVIEW_MAJOR
+        /**
+         * The platform floor for private-data tiles: API 30 (per-process `<deny-permission>`) and WebView
+         * 152. Public so the app process can refuse before it launches anything.
+         */
+        fun platformAdmits(sdkInt: Int, webViewVersionName: String?): Boolean =
+            platformShortfall(sdkInt, webViewVersionName) == null
+
+        /** `android` when the API is below 30, else `webview` when the WebView is below 152 or unknown, else null. */
+        fun platformShortfall(sdkInt: Int, webViewVersionName: String?): String? {
+            if (sdkInt < 30) return "android"
+            val major = parseWebViewMajorVersion(webViewVersionName) ?: return "webview"
+            return if (major >= TileProcessGateStatus.MIN_WEBVIEW_MAJOR) null else "webview"
         }
+
+        internal fun isProcessGateSatisfied(sdkInt: Int, webViewVersionName: String?): Boolean =
+            platformAdmits(sdkInt, webViewVersionName)
 
         internal fun fitsMessagePayload(payload: String): Boolean =
             payload.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES
+
+        internal fun fitsBridgeFrame(frame: String): Boolean =
+            frame.toByteArray(Charsets.UTF_8).size <= MAX_BRIDGE_FRAME_BYTES
 
         internal fun fitsPreference(key: String, value: String): Boolean {
             if (key.isEmpty()) return false
@@ -621,6 +672,7 @@ class SolstoneTileHost private constructor(
             pkg: TilePackage,
             session: TileSessionClient,
             fixedOpeningIdForTesting: String? = null,
+            onOwnerInput: (() -> Unit)? = null,
         ): SolstoneTileHost {
             if (!session.isAuthorized()) {
                 throw TileHostException("unauthorized", "session not authorized")
@@ -656,7 +708,7 @@ class SolstoneTileHost private constructor(
             val profileName = PROFILE_PREFIX + UUID.randomUUID().toString().lowercase()
             val bridgeName = "solTile_" + UUID.randomUUID().toString().replace("-", "")
 
-            val wv = WebView(context)
+            val wv = if (onOwnerInput == null) WebView(context) else OwnerInputWebView(context, onOwnerInput)
             val profile = ProfileStore.getInstance().getOrCreateProfile(profileName)
             WebViewCompat.setProfile(wv, profile.name)
             try {
@@ -874,3 +926,82 @@ class SolstoneTileHost private constructor(
         }
     }
 }
+
+/**
+ * A WebView that reports the owner's soft-keyboard input, which never passes the activity's key dispatch.
+ * Only the system IME reaches an InputConnection, so the tile can't produce these. [onInput] may run on
+ * the IME's thread.
+ */
+private class OwnerInputWebView(context: Context, private val onInput: () -> Unit) : WebView(context) {
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        val inner = super.onCreateInputConnection(outAttrs) ?: return null
+        return object : InputConnectionWrapper(inner, false) {
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                onInput()
+                return super.commitText(text, newCursorPosition)
+            }
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                onInput()
+                return super.setComposingText(text, newCursorPosition)
+            }
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                onInput()
+                return super.deleteSurroundingText(beforeLength, afterLength)
+            }
+            override fun sendKeyEvent(event: ImeKeyEvent?): Boolean {
+                onInput()
+                return super.sendKeyEvent(event)
+            }
+        }
+    }
+
+    /** TalkBack's activations and moves reach the page as accessibility actions, not touches or keys. */
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? {
+        val inner = super.getAccessibilityNodeProvider() ?: return null
+        return object : AccessibilityNodeProvider() {
+            override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? =
+                inner.createAccessibilityNodeInfo(virtualViewId)
+            override fun addExtraDataToAccessibilityNodeInfo(virtualViewId: Int, info: AccessibilityNodeInfo, extraDataKey: String, arguments: Bundle?) =
+                inner.addExtraDataToAccessibilityNodeInfo(virtualViewId, info, extraDataKey, arguments)
+            override fun findAccessibilityNodeInfosByText(text: String, virtualViewId: Int): MutableList<AccessibilityNodeInfo>? =
+                inner.findAccessibilityNodeInfosByText(text, virtualViewId)
+            override fun findFocus(focus: Int): AccessibilityNodeInfo? = inner.findFocus(focus)
+            override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+                if (countsAsOwnerInput(action)) onInput()
+                return inner.performAction(virtualViewId, action, arguments)
+            }
+        }
+    }
+}
+
+/**
+ * The accessibility actions only the owner's own gesture makes: activating, scrolling, editing, moving
+ * through the text or the page. A service moves its focus or selection by itself (following the page's
+ * own focus), so those don't count, or a tile could keep itself from idling out.
+ */
+internal fun countsAsOwnerInput(action: Int): Boolean = action in OWNER_ACTIONS
+
+private val OWNER_ACTIONS = setOf(
+    AccessibilityNodeInfo.ACTION_CLICK,
+    AccessibilityNodeInfo.ACTION_LONG_CLICK,
+    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
+    AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD,
+    AccessibilityNodeInfo.ACTION_SET_TEXT,
+    AccessibilityNodeInfo.ACTION_PASTE,
+    AccessibilityNodeInfo.ACTION_CUT,
+    AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY,
+    AccessibilityNodeInfo.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY,
+    AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT,
+    AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT,
+    AccessibilityNodeInfo.ACTION_EXPAND,
+    AccessibilityNodeInfo.ACTION_COLLAPSE,
+    android.R.id.accessibilityActionScrollUp,
+    android.R.id.accessibilityActionScrollDown,
+    android.R.id.accessibilityActionScrollLeft,
+    android.R.id.accessibilityActionScrollRight,
+    android.R.id.accessibilityActionPageUp,
+    android.R.id.accessibilityActionPageDown,
+    android.R.id.accessibilityActionPageLeft,
+    android.R.id.accessibilityActionPageRight,
+    android.R.id.accessibilityActionImeEnter,
+)

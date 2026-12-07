@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in the bar above an open tile",
+  "context": "accessibility label for the overflow button at the end of the bar over a full-screen tile. opens a menu: reload tile, manage in tiles, remove from home.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 30,
+  "source_revision": "c77b3faa848e65fc635aaf76491c2cad781ed327fe737db831bdc3a17d51bb74",
+  "risk": "routine",
+  "auto_merge": true
+}

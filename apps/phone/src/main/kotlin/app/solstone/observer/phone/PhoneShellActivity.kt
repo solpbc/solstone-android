@@ -66,6 +66,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import app.solstone.core.pl.WebTileLink
+import app.solstone.core.pl.WebTileRecordPath
+import app.solstone.platform.tilehost.SolstoneTileHost
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -232,6 +235,48 @@ class PhoneShellActivity : ComponentActivity() {
     private val ownerStopped by lazy { OwnerStoppedStore(this) }
     private val heldSocialJoinStore by lazy { PhoneHeldSocialJoinStore(this) }
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun webTiles(): WebTileSessions = (application as PhoneApplication).webTiles
+
+    /** The open order's Android side. */
+    internal val webTileOpener by lazy {
+        WebTileOpener(object : WebTileLaunchPort {
+            override fun platformShortfall(): String? = SolstoneTileHost.platformShortfall(
+                Build.VERSION.SDK_INT,
+                runCatching { androidx.webkit.WebViewCompat.getCurrentWebViewPackage(this@PhoneShellActivity)?.versionName }.getOrNull(),
+            )
+            override fun checkNow(done: (TilesFresh?) -> Unit) = (application as PhoneApplication).tilePins.checkNow(done)
+            override fun deviceLock(): Boolean = ::dashboardLock.isInitialized && dashboardLock.enabled && dashboardLock.available
+            override fun confirmUnlock(done: (Boolean) -> Unit) {
+                if (::dashboardLock.isInitialized) dashboardLock.confirmForTile(done) else done(false)
+            }
+            override fun openPinPath(): Boolean = openJournalAt(WebTileSessions.MANAGE_PATH)
+            override fun showNotice(notice: WebTileNotice) {
+                startActivity(
+                    Intent(this@PhoneShellActivity, WebTileActivity::class.java)
+                        .putExtra(WebTileActivity.EXTRA_NOTICE, notice.wire)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            override fun begin(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit) {
+                webTiles().open(request, result)
+            }
+            override fun dashboardAdmitted(): Boolean {
+                if (!journalOpen || !::dashboardLock.isInitialized || dashboardLock.covered) return false
+                // A page that never reported its cover reads covered, and every tile.open then takes the PIN path.
+                if (dashboardLock.pageCovered) PhoneDiagLog.appendRaw("tiles: dashboard open with the page covered")
+                return !dashboardLock.pageCovered
+            }
+            override fun lockEpoch(): Long = webTiles().lockEpoch
+            override fun tilesSeenOn(): Boolean = (application as PhoneApplication).tilePins.seenOn
+            override fun post(task: () -> Unit) {
+                mainHandler.post(task)
+            }
+            override fun postDelayed(delayMs: Long, task: () -> Unit) {
+                mainHandler.postDelayed(task, delayMs)
+            }
+        })
+    }
     private var activityStarted = false
     private var ageHeld = false
     private val midnightTick = Runnable {
@@ -248,7 +293,8 @@ class PhoneShellActivity : ComponentActivity() {
     private var pendingJournalLinkPath by mutableStateOf<String?>(null)
     private var pendingSocialJoinOpen by mutableStateOf(false)
     private var invalidJournalLink by mutableStateOf(false)
-    private lateinit var dashboardLock: DashboardDeviceLock
+    internal lateinit var dashboardLock: DashboardDeviceLock
+        private set
     private var journalOpen by mutableStateOf(false)
     private var journalOpenSequence by mutableStateOf(0L)
     private var journalVisitedPath: String? = null
@@ -374,6 +420,16 @@ class PhoneShellActivity : ComponentActivity() {
     /** Open the journal at [path]; refuses unpaired, mark-unconfirmed, or refused pairings without sticking [journalOpen]. */
     internal fun openJournalAt(path: String): Boolean {
         val validated = validInAppJournalOpenPath(path) ?: return false
+        return openJournalTarget(JournalSheetTarget.Path(validated))
+    }
+
+    /** A tile's record link or `manage in tiles`, through the tile-record rule, not the push rule. */
+    internal fun openJournalAtTileRecord(path: String): Boolean {
+        val validated = WebTileRecordPath.valid(path) ?: return false
+        return openJournalTarget(JournalSheetTarget.TileRecord(validated))
+    }
+
+    private fun openJournalTarget(target: JournalSheetTarget): Boolean {
         val committed = (PhoneJournalTestHooks.pairingSnapshotOverride ?: stores.publisher.currentSnapshot())
             as? PairingGraphSnapshot.Committed ?: return false
         val confirmed = confirmedFor(
@@ -385,7 +441,7 @@ class PhoneShellActivity : ComponentActivity() {
         val refused = stores.pairingRefusalStore?.refusedFor(committed.pairing) == true ||
             (::container.isInitialized && container.controller.pairingFact() == app.solstone.core.diagnostics.PairingFact.REVOKED)
         if (refused) return false
-        journalTarget = JournalSheetTarget.Path(validated)
+        journalTarget = target
         journalVisitedPath = null
         journalOpenSequence++
         journalOpen = true
@@ -725,7 +781,21 @@ class PhoneShellActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?, cold: Boolean) {
         if (intent == null) return
+        if (intent.action == ACTION_TILE_HANDOFF) {
+            intent.action = null
+            // A replay from history finds the slot already taken, so it does nothing.
+            webTiles().takeHandoff()?.let(::openJournalAtTileRecord)
+            return
+        }
         val rawData = intent.data?.toString()
+        if (isTileLink(rawData)) {
+            intent.data = null
+            if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+            val tileId = WebTileLink.tileId(rawData) ?: return
+            // After onCreate finishes: the unlock may need the shell resumed.
+            mainHandler.post { if (!isDestroyed) webTileOpener.open(WebTileEntry.LINK, tileId) {} }
+            return
+        }
         if (rawData != null) {
             if (JournalAuthValidation.isOAuthCallbackUrl(rawData)) {
                 // Consume in memory without logging; keep any open journal sheet WebView alive so
@@ -852,6 +922,12 @@ class PhoneShellActivity : ComponentActivity() {
                         outState.putString(STATE_JOURNAL_MODE, JOURNAL_MODE_PATH)
                         outState.putString(STATE_JOURNAL_PATH, journalVisitedPath ?: current.path)
                     }
+                    // Restores through the push-safe path rule: the record's query and fragment may drop
+                    // back to the day (accepted).
+                    is JournalSheetTarget.TileRecord -> {
+                        outState.putString(STATE_JOURNAL_MODE, JOURNAL_MODE_PATH)
+                        outState.putString(STATE_JOURNAL_PATH, journalVisitedPath ?: current.path)
+                    }
                 }
             }
         }
@@ -881,12 +957,16 @@ class PhoneShellActivity : ComponentActivity() {
             return
         }
         dashboardLock = DashboardDeviceLock(this)
+        dashboardLock.onLock = { webTiles().onLock() }
+        dashboardLock.onPolicy = { seconds -> webTiles().notePolicy(seconds) }
+        dashboardLock.onPageInput = { webTiles().sheetInput() }
         // The held instance's state is not this one's: after the check clears, start cold.
         val restored = savedInstanceState?.takeUnless { it.getBoolean(STATE_AGE_HELD) }
         initialPairingTask = restored?.getBoolean(STATE_INITIAL_PAIRING_TASK, false)
             ?: (isTaskRoot && intent?.action == Intent.ACTION_VIEW && intent?.data != null &&
                 !JournalAuthValidation.isOAuthCallbackUrl(intent?.data?.toString()) &&
                 !app.solstone.observer.phone.garmin.GarminEnvironmentProbe.isGarminActivationLink(intent?.data?.toString()) &&
+                !isTileLink(intent?.data?.toString()) &&
                 phoneJournalLink(intent?.data?.toString()) is PhoneJournalLink.Other)
         val app = application as ObserverApplication
         val runtime = ObserverHarnessRuntime.runtime ?: app.runtime.also {
@@ -1629,7 +1709,7 @@ class PhoneShellActivity : ComponentActivity() {
                         homeOrderStore.write(orderPairing, keys)
                     },
                     onOpenTile = { pin ->
-                        WebTileLauncher.open(this@PhoneShellActivity, pin.tileId, pin.manifestCid, pin.title)
+                        WebTileLauncher.open(this@PhoneShellActivity, pin.tileId, pin.manifestCid, pin.title, WebTileEntry.CARD)
                     },
                     onUnpin = { id -> tilesClient.unpin(id) },
                     onHomeVisible = tilesClient::setHomeVisible,
@@ -1961,7 +2041,12 @@ class PhoneShellActivity : ComponentActivity() {
                                     )
                             },
                             onClose = {
+                                // Only the owner's own close of a sheet a tile handed off to brings the tile back,
+                                // and only when neither the app's lock nor the page's own covers that sheet.
+                                val fromTile = journalTarget is JournalSheetTarget.TileRecord
+                                val reveal = ::dashboardLock.isInitialized && !dashboardLock.covered && !dashboardLock.pageCovered
                                 journalOpen = false
+                                if (fromTile) webTiles().onSheetClosed(reveal)
                                 triggerImportReconciliation()
                                 (application as PhoneApplication).sourcesCatalog.refresh(force = true)
                             },
@@ -2556,6 +2641,7 @@ class PhoneShellActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (ageHeld) return
+        webTiles().onShellStarted()
         activityStarted = true
         container.onOwnerForeground(true)
         (application as? PhoneApplication)?.tilePins?.setForeground(true)
@@ -2625,6 +2711,7 @@ class PhoneShellActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (ageHeld) return
+        if (!isChangingConfigurations) webTiles().onShellStopped()
         activityStarted = false
         mainHandler.removeCallbacks(midnightTick)
         (application as? PhoneApplication)?.tilePins?.setForeground(false)
@@ -2750,6 +2837,11 @@ class PhoneShellActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_MARK = "app.solstone.observer.phone.EXTRA_OPEN_MARK"
+        /** A tile hands off to the sheet; the path waits in the owner's in-memory slot, never in the intent. */
+        const val ACTION_TILE_HANDOFF = "app.solstone.observer.phone.action.TILE_HANDOFF"
+
+        private fun isTileLink(raw: String?): Boolean =
+            raw != null && android.net.Uri.parse(raw).let { it.scheme == "solstone" && it.host == "tile" }
         private const val CAMERA_FOR_SCAN_REQUEST = 12
         private const val STATE_INITIAL_PAIRING_TASK = "initial_pairing_task"
         private const val STATE_AGE_HELD = "age_held"
