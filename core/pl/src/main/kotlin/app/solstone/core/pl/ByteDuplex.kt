@@ -10,4 +10,8 @@ import java.io.OutputStream
 interface ByteDuplex : Closeable {
     val input: InputStream
     val output: OutputStream
+
+    /** True once the underlying transport is known closed, failed, or refused. */
+    val isClosedOrFailed: Boolean
+        get() = false
 }

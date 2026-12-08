@@ -352,6 +352,8 @@ internal object JournalAuthCallbackBus {
         val host = synchronized(lock) { activeHost } ?: return
         host.onAuthTabClosed(refusedReason)
     }
+
+    internal fun activeHostForTesting(): JournalAuthHost? = synchronized(lock) { activeHost }
 }
 
 /**

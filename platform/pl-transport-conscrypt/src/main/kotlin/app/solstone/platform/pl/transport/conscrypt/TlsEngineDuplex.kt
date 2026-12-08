@@ -21,10 +21,13 @@ class TlsEngineDuplex(
     private val outboundLock = Any()
     private var netIn = ByteBuffer.allocate(engine.session.packetBufferSize).apply { limit(0) }
     private var appIn = ByteBuffer.allocate(engine.session.applicationBufferSize).apply { limit(0) }
+    @Volatile
     private var closed = false
 
     override val input: InputStream = TlsInputStream()
     override val output: OutputStream = TlsOutputStream()
+    override val isClosedOrFailed: Boolean
+        get() = closed || raw.isClosedOrFailed || engine.isInboundDone || engine.isOutboundDone
     val peerLeafCertificateDer: ByteArray?
     val peerCertificateChainDer: List<ByteArray>?
 

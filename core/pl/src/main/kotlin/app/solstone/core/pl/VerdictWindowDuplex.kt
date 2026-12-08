@@ -41,6 +41,8 @@ class VerdictWindowDuplex(
 
     override val input: InputStream = WindowInput()
     override val output: OutputStream = WindowOutput()
+    override val isClosedOrFailed: Boolean
+        get() = refusal != null || inner.isClosedOrFailed
 
     /** Whether the journal has sent application data on this connection. */
     val accepted: Boolean

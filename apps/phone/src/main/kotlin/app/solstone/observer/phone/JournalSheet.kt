@@ -89,6 +89,9 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.solstone.core.diagnostics.DiagEvent
@@ -109,6 +112,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
+import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
@@ -340,16 +344,34 @@ private fun JournalBrowserPane(
     val hostView = LocalView.current
     val context = LocalContext.current
     val density = LocalDensity.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val paneScope = rememberCoroutineScope()
     var state by remember { mutableStateOf<BrowserPaneState>(BrowserPaneState.Loading) }
     var committed by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var liveWebView by remember { mutableStateOf<WebView?>(null) }
-    var liveImportHost by remember { mutableStateOf<JournalImportHost<Uri>?>(null) }
+    val importHosts = remember { IdentityHashMap<WebView, JournalImportHost<Uri>>() }
     var observedCanGoBack by remember { mutableStateOf(false) }
     var probeGeneration by remember { mutableIntStateOf(0) }
+    var webViewRecoveryKey by remember { mutableIntStateOf(0) }
+    var pendingRenderRecoveryUrl by remember { mutableStateOf<String?>(null) }
+    var isForegroundStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    val renderRecovery = remember {
+        JournalRenderRecoveryState { origin, candidate -> JournalWebPolicy(origin).allows(candidate) }
+    }
     val sessionHolder = remember { ActiveSessionHolder() }
     val alive = remember { AtomicBoolean(true) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            isForegroundStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        isForegroundStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // The journal's import page hands file picking to the app. One pick is open at a time; the
     // system picker's answer goes to whichever pick asked for it.
@@ -444,10 +466,25 @@ private fun JournalBrowserPane(
         }
     }
 
+    fun detachImportHost(view: WebView) {
+        importHosts.remove(view)?.let { host ->
+            host.authHost?.let(JournalAuthCallbackBus::unregister)
+            host.tearDown()
+        }
+    }
+
     fun stopActiveSession() {
         liveWebView = null
         observedCanGoBack = false
         committed = false
+        pendingRenderRecoveryUrl = null
+        renderRecovery.resetForSessionStop()
+        val remaining = importHosts.values.toList()
+        importHosts.clear()
+        remaining.forEach { host ->
+            host.authHost?.let(JournalAuthCallbackBus::unregister)
+            host.tearDown()
+        }
         sessionHolder.stop()
     }
 
@@ -456,11 +493,18 @@ private fun JournalBrowserPane(
         if (current is BrowserPaneState.Showing && sessionHolder.session != null) {
             val nextTarget = journalTargetUrl(current.origin, validatedPath)
             notice = null
+            renderRecovery.onExplicitNavigation()
+            val hadDeferredRecovery = pendingRenderRecoveryUrl != null
+            pendingRenderRecoveryUrl = null
             state = current.copy(loadTarget = nextTarget)
             val webView = liveWebView
-            if (webView != null) {
+            if (webView != null && !hadDeferredRecovery) {
                 PhoneJournalTestHooks.onLoadUrl?.invoke(nextTarget)
                 webView.loadJournalUrl(nextTarget, journalLocaleHeaderValue())
+            } else if (hadDeferredRecovery) {
+                committed = false
+                observedCanGoBack = false
+                webViewRecoveryKey += 1
             }
             return true
         }
@@ -513,8 +557,23 @@ private fun JournalBrowserPane(
         onDispose {
             alive.set(false)
             probeGeneration += 1
-            sessionHolder.stop()
+            stopActiveSession()
         }
+    }
+
+    LaunchedEffect(isForegroundStarted, deviceLock?.covered, pendingRenderRecoveryUrl) {
+        val current = state as? BrowserPaneState.Showing ?: return@LaunchedEffect
+        val recoveryUrl = renderRecovery.consumeDeferredIfReady(
+            isForegroundStarted = isForegroundStarted,
+            isDeviceLocked = deviceLock?.covered == true,
+            hasLiveSession = sessionHolder.session != null,
+            origin = current.origin,
+        ) ?: return@LaunchedEffect
+        pendingRenderRecoveryUrl = null
+        committed = false
+        observedCanGoBack = false
+        state = current.copy(loadTarget = recoveryUrl)
+        webViewRecoveryKey += 1
     }
 
     // Resolve the current target whenever the pane opens, retries, or receives a new navigation
@@ -695,86 +754,131 @@ private fun JournalBrowserPane(
             },
         )
         is BrowserPaneState.Showing -> Box(Modifier.fillMaxSize()) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = {
-                    createJournalWebView(
-                        deviceLock = deviceLock,
-                        context = context,
-                        origin = current.origin,
-                        loadTarget = current.loadTarget,
-                        textZoom = (density.fontScale * 100).roundToInt().coerceIn(50, 300),
-                        onLiveView = { view -> liveWebView = view },
-                        onVisitedHistory = { view, url, currentCanGoBack ->
-                            // alive stays true on the failure screen, so a late history callback is
-                            // accepted only for the current live view, which is cleared before destroy.
-                            if (view === liveWebView) {
-                                observedCanGoBack = currentCanGoBack
-                                onVisitedUrl(url)
-                                PhoneJournalTestHooks.onVisitedHistory?.invoke(url, currentCanGoBack)
+            if (pendingRenderRecoveryUrl == null) {
+                key(webViewRecoveryKey) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = {
+                            createJournalWebView(
+                                deviceLock = deviceLock,
+                                context = context,
+                                origin = current.origin,
+                                loadTarget = current.loadTarget,
+                                textZoom = (density.fontScale * 100).roundToInt().coerceIn(50, 300),
+                                onLiveView = { view -> liveWebView = view },
+                                onVisitedHistory = { view, url, currentCanGoBack ->
+                                    // alive stays true on the failure screen, so a late history callback is
+                                    // accepted only for the current live view, which is cleared before destroy.
+                                    if (view === liveWebView) {
+                                        observedCanGoBack = currentCanGoBack
+                                        renderRecovery.onVisitedUrl(current.origin, url)
+                                        onVisitedUrl(url)
+                                        PhoneJournalTestHooks.onVisitedHistory?.invoke(url, currentCanGoBack)
+                                    }
+                                },
+                                onPageCommitted = {},
+                                onPageCommittedForView = { view ->
+                                    if (alive.get() && view === liveWebView) {
+                                        committed = true
+                                        renderRecovery.onPageCommitted()
+                                    }
+                                },
+                                onRetryableFailure = {},
+                                onRetryableFailureForView = { view ->
+                                    if (alive.get() && view === liveWebView) {
+                                        val wasCommitted = committed
+                                        stopActiveSession()
+                                        state = BrowserPaneState.Failed(
+                                            if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
+                                        )
+                                    }
+                                },
+                                onRenderProcessGone = { view, detail ->
+                                    if (alive.get() && view === liveWebView) {
+                                        detachImportHost(view)
+                                        val showing = state as? BrowserPaneState.Showing
+                                        val foregroundStarted = lifecycleOwner.lifecycle.currentState
+                                            .isAtLeast(Lifecycle.State.STARTED)
+                                        when (
+                                            val decision = renderRecovery.onRenderProcessGone(
+                                                didCrash = detail.didCrash(),
+                                                hasLiveSession = sessionHolder.session != null,
+                                                origin = showing?.origin,
+                                                fallbackLoadTarget = showing?.loadTarget,
+                                                isForegroundStarted = foregroundStarted,
+                                                isDeviceLocked = deviceLock?.covered == true,
+                                            )
+                                        ) {
+                                            is RenderEvictionDecision.RecoverNow -> {
+                                                liveWebView = null
+                                                observedCanGoBack = false
+                                                committed = false
+                                                pendingRenderRecoveryUrl = null
+                                                state = showing!!.copy(loadTarget = decision.targetUrl)
+                                                webViewRecoveryKey += 1
+                                            }
+                                            is RenderEvictionDecision.DeferUntilForegroundUnlocked -> {
+                                                liveWebView = null
+                                                observedCanGoBack = false
+                                                committed = false
+                                                pendingRenderRecoveryUrl = decision.targetUrl
+                                            }
+                                            RenderEvictionDecision.Fail -> {
+                                                val wasCommitted = committed
+                                                stopActiveSession()
+                                                state = BrowserPaneState.Failed(
+                                                    if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                onUnsupportedTransfer = {
+                                    if (alive.get()) notice = SAVE_FAILURE
+                                },
+                                onUnsupportedFileSelection = {
+                                    if (alive.get()) notice = FILE_SELECTION_UNAVAILABLE
+                                },
+                                onUnsupportedNavigation = {
+                                    if (alive.get()) notice = LINK_UNAVAILABLE
+                                },
+                                openPicker = openPicker,
+                                pickExportDestination = pickExportDestination,
+                                onSameOriginDownload = onSameOriginDownload,
+                                openAuthBrowser = openAuthBrowser,
+                                onImportHostForView = { view, host ->
+                                    detachImportHost(view)
+                                    if (host != null) {
+                                        importHosts[view] = host
+                                        host.authHost?.let(JournalAuthCallbackBus::register)
+                                    }
+                                },
+                            )
+                        },
+                        update = { webView ->
+                            val hidden = deviceLock?.covered == true
+                            webView.importantForAccessibility = if (hidden) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                                else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                            webView.isFocusable = !hidden
+                            webView.isFocusableInTouchMode = !hidden
+                            if (hidden && webView.hasFocus()) webView.clearFocus()
+                        },
+                        onRelease = { webView ->
+                            deviceLock?.releaseView(webView)
+                            if (liveWebView === webView) {
+                                liveWebView = null
+                                observedCanGoBack = false
                             }
-                        },
-                        onPageCommitted = {
-                            if (alive.get()) committed = true
-                        },
-                        onRetryableFailure = {
-                            if (alive.get()) {
-                                val wasCommitted = committed
-                                stopActiveSession()
-                                state = BrowserPaneState.Failed(
-                                    if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
-                                )
-                            }
-                        },
-                        onUnsupportedTransfer = {
-                            if (alive.get()) notice = SAVE_FAILURE
-                        },
-                        onUnsupportedFileSelection = {
-                            if (alive.get()) notice = FILE_SELECTION_UNAVAILABLE
-                        },
-                        onUnsupportedNavigation = {
-                            if (alive.get()) notice = LINK_UNAVAILABLE
-                        },
-                        openPicker = openPicker,
-                        pickExportDestination = pickExportDestination,
-                        onSameOriginDownload = onSameOriginDownload,
-                        openAuthBrowser = openAuthBrowser,
-                        onImportHost = { host ->
-                            liveImportHost?.let { prev ->
-                                prev.authHost?.let(JournalAuthCallbackBus::unregister)
-                                prev.tearDown()
-                            }
-                            liveImportHost = host
-                            host?.authHost?.let(JournalAuthCallbackBus::register)
+                            detachImportHost(webView)
+                            webView.stopLoading()
+                            webView.webChromeClient = null
+                            webView.webViewClient = WebViewClient()
+                            webView.removeAllViews()
+                            webView.destroy()
                         },
                     )
-                },
-                update = { webView ->
-                    val hidden = deviceLock?.covered == true
-                    webView.importantForAccessibility = if (hidden) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                        else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                    webView.isFocusable = !hidden
-                    webView.isFocusableInTouchMode = !hidden
-                    if (hidden && webView.hasFocus()) webView.clearFocus()
-                },
-                onRelease = { webView ->
-                    deviceLock?.releaseView(webView)
-                    if (liveWebView === webView) {
-                        liveWebView = null
-                        observedCanGoBack = false
-                    }
-                    liveImportHost?.let { host ->
-                        host.authHost?.let(JournalAuthCallbackBus::unregister)
-                        host.tearDown()
-                    }
-                    liveImportHost = null
-                    webView.stopLoading()
-                    webView.webChromeClient = null
-                    webView.webViewClient = WebViewClient()
-                    webView.removeAllViews()
-                    webView.destroy()
-                },
-            )
+                }
+            }
             if (!committed) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
@@ -1000,6 +1104,10 @@ internal fun createJournalWebView(
     onSameOriginDownload: ((url: String, contentDisposition: String?, mimeType: String?) -> Unit)? = null,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
     onImportHost: ((JournalImportHost<Uri>?) -> Unit)? = null,
+    onImportHostForView: ((WebView, JournalImportHost<Uri>?) -> Unit)? = null,
+    onPageCommittedForView: ((WebView) -> Unit)? = null,
+    onRetryableFailureForView: ((WebView) -> Unit)? = null,
+    onRenderProcessGone: ((WebView, RenderProcessGoneDetail) -> Unit)? = null,
     deviceLock: DashboardDeviceLock? = null,
     localeTagProvider: () -> String? = { journalLocaleHeaderValue() },
 ): WebView {
@@ -1122,7 +1230,9 @@ internal fun createJournalWebView(
             }
 
             override fun onPageCommitVisible(view: WebView, url: String) {
-                if (policy.allows(url)) onPageCommitted()
+                if (policy.allows(url)) {
+                    if (onPageCommittedForView != null) onPageCommittedForView(view) else onPageCommitted()
+                }
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -1135,7 +1245,7 @@ internal fun createJournalWebView(
                 error: WebResourceError,
             ) {
                 if (request.isForMainFrame) {
-                    onRetryableFailure()
+                    if (onRetryableFailureForView != null) onRetryableFailureForView(view) else onRetryableFailure()
                 }
             }
 
@@ -1150,7 +1260,7 @@ internal fun createJournalWebView(
                     name.equals(JOURNAL_BROWSER_RESPONSE_HEADER, ignoreCase = true) && value == "1"
                 } == true
                 if (request.isForMainFrame && errorResponse.statusCode >= 500 && !fromJournal) {
-                    onRetryableFailure()
+                    if (onRetryableFailureForView != null) onRetryableFailureForView(view) else onRetryableFailure()
                 }
             }
 
@@ -1160,15 +1270,19 @@ internal fun createJournalWebView(
                 error: android.net.http.SslError,
             ) {
                 handler.cancel()
-                onRetryableFailure()
+                if (onRetryableFailureForView != null) onRetryableFailureForView(view) else onRetryableFailure()
             }
 
             override fun onRenderProcessGone(
                 view: WebView,
                 detail: RenderProcessGoneDetail,
             ): Boolean {
-                importHost?.tearDown()
-                onRetryableFailure()
+                if (onRenderProcessGone != null) {
+                    onRenderProcessGone(view, detail)
+                } else {
+                    importHost?.tearDown()
+                    onRetryableFailure()
+                }
                 return true
             }
         }
@@ -1209,7 +1323,7 @@ internal fun createJournalWebView(
         importHost = openPicker?.let {
             installJournalImportHost(context, this, origin, it, pickExportDestination, openAuthBrowser)
         }
-        onImportHost?.invoke(importHost)
+        if (onImportHostForView != null) onImportHostForView(this, importHost) else onImportHost?.invoke(importHost)
         PhoneJournalTestHooks.onLoadUrl?.invoke(loadTarget)
         loadJournalUrl(loadTarget, localeTagProvider())
     }

@@ -32,10 +32,20 @@ class MuxSession(
     private val input = duplex.input
     private val output = duplex.output
     private val dialer = FrameDialer(initialStreamId)
+    @Volatile
     private var poisoned = false
+    @Volatile
+    private var everCompletedStream = false
 
     val isPoisoned: Boolean
-        get() = poisoned
+        get() = poisoned || duplex.isClosedOrFailed
+
+    // A brand-new session that has not yet completed a stream may still be inside the
+    // TLS 1.3 verdict window: its first request must read through the duplex so a queued
+    // peer refusal alert or typed relay close error surfaces intact. Once a stream has
+    // completed, any subsequent duplex close/failure fails fast with zero bytes written.
+    private val failFastBeforeIo: Boolean
+        get() = poisoned || (everCompletedStream && duplex.isClosedOrFailed)
 
     fun request(
         method: String,
@@ -61,7 +71,7 @@ class MuxSession(
         bodySource: BrowserRequestBodySource?,
         responseSink: BrowserResponseSink,
     ) {
-        if (poisoned) {
+        if (failFastBeforeIo) {
             val ex = IOException(SESSION_UNUSABLE)
             responseSink.onError(ex)
             throw ex
@@ -109,7 +119,7 @@ class MuxSession(
         readChunk: (ByteArray, Int, Int) -> Int,
         maxResponseBytes: Int = MAX_RESPONSE_BYTES,
     ): HttpResponse {
-        if (poisoned) {
+        if (failFastBeforeIo) {
             throw IOException(SESSION_UNUSABLE)
         }
         if (contentLength < 0) {
@@ -514,6 +524,7 @@ class MuxSession(
                                 throw if (e is IOException) e else IOException("Consumer onMuxClose failed", e)
                             }
                             successful = true
+                            everCompletedStream = true
                             return result
                         }
                     }
@@ -530,6 +541,7 @@ class MuxSession(
                             throw if (e is IOException) e else IOException("Consumer onMuxClose failed", e)
                         }
                         successful = true
+                        everCompletedStream = true
                         return result
                     }
                 }
@@ -547,7 +559,7 @@ class MuxSession(
         maxResponseBytes: Int,
         parser: (ByteArray) -> T,
     ): T {
-        if (poisoned) {
+        if (failFastBeforeIo) {
             throw IOException(SESSION_UNUSABLE)
         }
         val streamId = dialer.allocate()
@@ -669,6 +681,7 @@ class MuxSession(
                             if (!requestClosed) writeFrame(streamId, FLAG_RESET, byteArrayOf(0x05))
                             val parsed = parser(response.toByteArray())
                             successful = true
+                            everCompletedStream = true
                             return parsed
                         }
                     }
@@ -676,6 +689,7 @@ class MuxSession(
                         if (!requestClosed) writeFrame(streamId, FLAG_RESET, byteArrayOf(0x05))
                         val parsed = parser(response.toByteArray())
                         successful = true
+                        everCompletedStream = true
                         return parsed
                     }
                 }
@@ -695,13 +709,18 @@ class MuxSession(
     }
 
     private fun writeFrame(streamId: Int, flags: Int, payload: ByteArray) {
-        if (poisoned) return
+        val isBestEffortControl = (flags and FLAG_RESET) != 0 || (flags and FLAG_WINDOW) != 0
+        if (isBestEffortControl && isPoisoned) return
+        if (!isBestEffortControl && failFastBeforeIo) {
+            markPoisoned()
+            throw IOException(SESSION_UNUSABLE)
+        }
         val frame = encodeFrame(streamId, flags, payload)
         try {
             output.write(frame)
             output.flush()
         } catch (e: IOException) {
-            if ((flags and FLAG_RESET) == 0 && (flags and FLAG_WINDOW) == 0) throw e
+            if (!isBestEffortControl) throw e
         }
     }
 

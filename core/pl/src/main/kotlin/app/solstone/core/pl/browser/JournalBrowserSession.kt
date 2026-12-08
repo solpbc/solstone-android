@@ -691,6 +691,9 @@ class JournalBrowserSession(
                     for ((k, v) in formatted) {
                         sb.append("$k: $v\r\n")
                     }
+                    if (status !in 100..199) {
+                        sb.append("Connection: close\r\n")
+                    }
                     sb.append("$JOURNAL_BROWSER_RESPONSE_HEADER: 1\r\n")
                     sb.append("\r\n")
                     outputStream.write(sb.toString().toByteArray(Charsets.US_ASCII))

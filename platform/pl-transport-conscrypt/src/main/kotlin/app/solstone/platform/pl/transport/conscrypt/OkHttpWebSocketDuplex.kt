@@ -78,6 +78,8 @@ class OkHttpWebSocketDuplex internal constructor(
 
     override val input: InputStream = WsInputStream()
     override val output: OutputStream = WsOutputStream()
+    override val isClosedOrFailed: Boolean
+        get() = synchronized(lock) { closed || inboundClosed || failure != null }
 
     internal fun attach(socket: BinaryWebSocket) {
         synchronized(lock) {
