@@ -1535,7 +1535,9 @@ class PhotoFolderState(
                             }
                         }
 
-                        val effectiveTransform = staged.transformReason ?: scanTransformReason
+                        val effectiveTransform = staged.transformReason
+                            ?: scanTransformReason
+                            ?: if (staged.originalSha256 == null) "unverified_original" else null
                         val renditionKind: RenditionKind
                         val originalSha: String?
                         val transformReason: String?

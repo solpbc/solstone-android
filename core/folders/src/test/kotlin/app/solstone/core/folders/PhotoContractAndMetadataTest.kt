@@ -571,6 +571,31 @@ class PhotoContractAndMetadataTest {
         val markedShot = buildSyntheticJpeg(make = null, model = null, userComment = "Screenshot")
         val shotMeta = inspectStillHeader(markedShot)!!
         assertTrue(shotMeta.hasScreenshotMark)
+
+        // 5. GPS-ASCII-only zero-filled tags (e.g. AOSP redacting GPSLatitudeRef/GPSMapDatum/GPSDateStamp without rationals)
+        //    and zero-filled APP1 XMP segments MUST both be flagged as gpsIfdRedacted = true.
+        val asciiRedacted = buildSyntheticJpeg(gpsMode = GpsMode.REDACTED_ASCII_ONLY)
+        val asciiMeta = inspectStillHeader(asciiRedacted)!!
+        assertTrue(asciiMeta.gpsIfdRedacted)
+        assertNull(asciiMeta.location)
+
+        val rawPlain = buildSyntheticJpeg(gpsMode = GpsMode.NONE)
+        val zeroApp1Payload = ByteArray(128) // all 0x00 (Samsung/OEM FUSE APP1 XMP zero-fill)
+        val zeroApp1Seg = ByteArrayOutputStream().apply {
+            write(0xFF); write(0xE1)
+            val len = 2 + zeroApp1Payload.size
+            write((len ushr 8) and 0xFF); write(len and 0xFF)
+            write(zeroApp1Payload)
+        }.toByteArray()
+        val xmpZeroedJpeg = rawPlain.copyOfRange(0, 2) + zeroApp1Seg + rawPlain.copyOfRange(2, rawPlain.size)
+        val xmpZeroMeta = inspectStillHeader(xmpZeroedJpeg)!!
+        assertTrue(xmpZeroMeta.gpsIfdRedacted)
+
+        val xmpNulWiped = buildSyntheticJpeg(
+            gpsMode = GpsMode.NONE,
+            xmpText = "<x:xmpmeta><rdf:RDF><rdf:Description exif:GPSLatitude=\"\u0000\u0000\u0000\u0000\u0000\u0000\"/></rdf:RDF></x:xmpmeta>",
+        )
+        assertTrue(inspectStillHeader(xmpNulWiped)!!.gpsIfdRedacted)
     }
 }
 
@@ -589,6 +614,7 @@ internal enum class GpsMode {
     VALID_NULL_ISLAND,
     EMPTY_GPS_IFD,
     REDACTED_ZERO_FILLED,
+    REDACTED_ASCII_ONLY,
 }
 
 private class CountingSeekableSource(private val data: ByteArray) : SeekableByteSource {
@@ -724,6 +750,12 @@ private fun buildTiffExif(
             gpsEntries.add(Entry(0x0002, 5, 3, ByteArray(24), true)) // 0/0, 0/0, 0/0 (AOSP zero-fill)
             gpsEntries.add(Entry(0x0003, 2, 2, byteArrayOf(0, 0, 0, 0), false))
             gpsEntries.add(Entry(0x0004, 5, 3, ByteArray(24), true))
+        }
+        GpsMode.REDACTED_ASCII_ONLY -> {
+            gpsEntries.add(Entry(0x0001, 2, 2, ByteArray(4), false)) // GPSLatitudeRef zeroed
+            gpsEntries.add(Entry(0x0003, 2, 2, ByteArray(4), false)) // GPSLongitudeRef zeroed
+            gpsEntries.add(Entry(0x0012, 2, 7, ByteArray(7), true))  // GPSMapDatum zeroed
+            gpsEntries.add(Entry(0x001D, 2, 11, ByteArray(11), true)) // GPSDateStamp zeroed
         }
     }
 

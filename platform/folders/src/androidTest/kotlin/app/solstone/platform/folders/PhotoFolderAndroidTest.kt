@@ -38,6 +38,8 @@ import app.solstone.core.folders.PhotoCollectionState
 import app.solstone.core.folders.PhotoCollectionStatus
 import app.solstone.core.folders.PhotoDeliveryMode
 import app.solstone.core.folders.PhotoEdgeMetadataResult
+import app.solstone.core.folders.PhotoEdgeResult
+import app.solstone.core.folders.PhotoHashOutcome
 import app.solstone.core.folders.PhotoMetadataProbeResult
 import app.solstone.core.folders.PreparedPhotoPayload
 import app.solstone.core.folders.RenditionKind
@@ -286,16 +288,40 @@ class PhotoFolderAndroidTest {
         val prep = engine.photoWantedPrepContext(folderId, false)!!
         val stageDir = temp.newFolder("orig-stage")
 
-        // Trustworthy ExternalStorageProvider JPEG -> ORIGINAL via streaming StagedFile with exact SHA-256!
+        // Fail-closed Android SAF provenance: a negative redaction detector does NOT prove unmodified
+        // original bytes on Android SAF without ACCESS_MEDIA_LOCATION, even under keep_originals!
+        // Streaming StagedFile still delivers full bytes, omitting sender_original_sha256 and labeling
+        // the rendition PROVIDER_TRANSFORMED with transform_reason = android_saf_unverified_original.
         val goodOut = prep.photoState.prepareWantedUpload(edge, extTree.toString(), goodWanted, stageDir, false, true, tNow)
         assertTrue(goodOut is WantedPreparationOutcome.Upload)
         val goodUpload = goodOut as WantedPreparationOutcome.Upload
         assertTrue(goodUpload.payload is PreparedPhotoPayload.StagedFile)
-        assertEquals(RenditionKind.ORIGINAL, goodUpload.metaPhoto.renditionKind)
-        assertEquals(sha256Hex(normalJpeg), goodUpload.metaPhoto.senderOriginalSha256)
+        assertEquals(normalJpeg.size.toLong(), goodUpload.payload.byteLength)
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, goodUpload.metaPhoto.renditionKind)
+        assertNull(goodUpload.metaPhoto.senderOriginalSha256)
+        assertEquals("android_saf_unverified_original", goodUpload.metaPhoto.rendition?.transformReason)
         goodUpload.payload.close()
 
-        // GPS-redacted JPEG -> PROVIDER_TRANSFORMED with null original SHA-256!
+        // Direct hashAccessibleOriginal on negative-detector SAF JPEG also fails closed (no Trusted SHA).
+        val goodHash = edge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ORIGINAL_MAX_BYTES, false)
+        assertTrue(goodHash is PhotoEdgeResult.Ok)
+        assertEquals(PhotoHashOutcome.Transformed("android_saf_unverified_original"), (goodHash as PhotoEdgeResult.Ok).value)
+
+        // Unknown / truncated header (inspectStillHeader == null) NEVER promotes to Trusted or non-null SHA!
+        val truncBytes = normalJpeg.copyOf(64)
+        extProvider.put("primary:DCIM/Camera/trunc.jpg", "trunc.jpg", "image/jpeg", truncBytes, oldMs, flags = 0)
+        val truncHash = edge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/trunc.jpg", "trunc.jpg", ORIGINAL_MAX_BYTES, false)
+        assertTrue(truncHash is PhotoEdgeResult.Ok)
+        assertEquals(PhotoHashOutcome.Transformed("android_saf_unverified_header"), (truncHash as PhotoEdgeResult.Ok).value)
+        val truncStage = File(stageDir, "trunc_stage.bin")
+        val truncStaged = edge.stageOriginalForUpload(extTree.toString(), "primary:DCIM/Camera/trunc.jpg", "trunc.jpg", truncStage, ORIGINAL_MAX_BYTES, false)
+        assertTrue(truncStaged is PhotoEdgeResult.Ok)
+        val truncStagedVal = (truncStaged as PhotoEdgeResult.Ok).value
+        assertNull(truncStagedVal.originalSha256)
+        assertEquals("android_saf_unverified_header", truncStagedVal.transformReason)
+        truncStagedVal.payload.close()
+
+        // GPS-redacted JPEG -> PROVIDER_TRANSFORMED with null original SHA-256 and android_gps_redacted!
         val redOut = prep.photoState.prepareWantedUpload(edge, extTree.toString(), redactedWanted, stageDir, false, true, tNow)
         assertTrue(redOut is WantedPreparationOutcome.Upload)
         val redUpload = redOut as WantedPreparationOutcome.Upload

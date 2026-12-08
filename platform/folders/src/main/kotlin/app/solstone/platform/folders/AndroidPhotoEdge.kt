@@ -8,6 +8,7 @@ import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.provider.DocumentsContract.Document
 import android.system.Os
+import app.solstone.core.folders.ExtractedPhotoMetadata
 import app.solstone.core.folders.MAX_HEADER_READ_BYTES
 import app.solstone.core.folders.MAX_SIDECAR_BYTES
 import app.solstone.core.folders.ORIGINAL_MAX_BYTES
@@ -45,9 +46,13 @@ import java.security.MessageDigest
  * - Bounded seekable header reads (`<= 256 KB`) over `FileChannel` without reading pixel payloads.
  * - Zero file opens for non-`ExternalStorageProvider` or `FLAG_VIRTUAL_DOCUMENT|FLAG_PARTIAL`
  *   placeholders while `allowRemote == false`.
- * - Verifies original-byte trustworthiness (`ExternalStorageProvider`, `S_ISREG`, non-redacted
- *   GPS) at both scan time and upload time so transformed/redacted bytes never claim a verified
- *   `sender_original_sha256`.
+ * - Fail-closed original-byte provenance: without `ACCESS_MEDIA_LOCATION` (deliberately not
+ *   requested so the app stays on SAF with zero new media permissions), Android's
+ *   `ExternalStorageProvider` / `MediaProvider` FUSE layer can transparently redact EXIF GPS,
+ *   GPS ASCII/undefined tags, XMP segments, or container boxes while preserving `S_ISREG` and
+ *   file size. A negative redaction detector or null/unknown header NEVER proves unmodified
+ *   original bytes; unproven SAF bytes always omit `sender_original_sha256` and label the
+ *   rendition `provider_transformed` (including under `keep_originals`).
  * - Streams `Original` uploads into a staged temp file (zero 64 MiB heap buffering).
  */
 class AndroidPhotoEdge(
@@ -55,6 +60,11 @@ class AndroidPhotoEdge(
     private val cacheDir: File,
     val counters: PhotoIoCounters = PhotoIoCounters(),
     private val currentSignal: () -> CancellationSignal? = { null },
+    /**
+     * Only `true` if a caller has independently proven the underlying SAF provider cannot
+     * transform bytes in-flight. Defaults to `false` (fail-closed) on Android SAF.
+     */
+    private val safOriginalBytesProven: Boolean = false,
 ) : PhotoEdge {
     private val threadSignal = ThreadLocal<CancellationSignal?>()
 
@@ -70,6 +80,19 @@ class AndroidPhotoEdge(
     }
 
     private fun activeSignal(): CancellationSignal? = threadSignal.get() ?: currentSignal()
+
+    private fun classifySafOriginalTrust(
+        isExternal: Boolean,
+        isRegular: Boolean,
+        header: ExtractedPhotoMetadata?,
+    ): String? = when {
+        !isExternal -> "non_external_storage_provider"
+        !isRegular -> "non_regular_file"
+        header == null -> "android_saf_unverified_header"
+        header.gpsIfdRedacted -> "android_gps_redacted"
+        !safOriginalBytesProven -> "android_saf_unverified_original"
+        else -> null
+    }
 
     override fun inspectMetadata(
         treeUri: String,
@@ -115,12 +138,11 @@ class AndroidPhotoEdge(
             null
         }
         val finalized = finalizeEdgeMetadata(extracted, sidecarState, sidecarBytes, counters)
-        val transformReason = when {
-            !isExternal -> "non_external_storage_provider"
-            !isRegular -> "non_regular_file"
-            finalized.gpsIfdRedacted -> "android_gps_redacted"
-            else -> null
-        }
+        val transformReason = classifySafOriginalTrust(
+            isExternal = isExternal,
+            isRegular = isRegular,
+            header = finalized,
+        )
         return PhotoEdgeMetadataResult.Extracted(
             metadata = finalized,
             sourceOriginalTrustworthy = transformReason == null,
@@ -197,8 +219,13 @@ class AndroidPhotoEdge(
             val header = runCatching {
                 inspectStillHeader(FileChannelSeekableSource(channel, firstStat.st_size))
             }.getOrNull()
-            if (header?.gpsIfdRedacted == true) {
-                return@openReadableDescriptor PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_gps_redacted"))
+            val transformReason = classifySafOriginalTrust(
+                isExternal = true,
+                isRegular = true,
+                header = header,
+            )
+            if (transformReason != null) {
+                return@openReadableDescriptor PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed(transformReason))
             }
 
             // Rewind to offset 0 and hash in 32 KB chunks without heap buffering.
@@ -348,12 +375,11 @@ class AndroidPhotoEdge(
                 counters.recordFullRead()
                 counters.recordOriginalPreparation()
                 val stagedHeader = inspectHeaderFromLocalFile(targetFile)
-                val transformReason = when {
-                    !isExternal -> "non_external_storage_provider"
-                    !streamRes.isRegularFile -> "non_regular_file"
-                    stagedHeader?.gpsIfdRedacted == true -> "android_gps_redacted"
-                    else -> null
-                }
+                val transformReason = classifySafOriginalTrust(
+                    isExternal = isExternal,
+                    isRegular = streamRes.isRegularFile,
+                    header = stagedHeader,
+                )
                 val originalSha = if (transformReason == null) {
                     counters.recordOriginalHash()
                     digest.digest().toHexString()

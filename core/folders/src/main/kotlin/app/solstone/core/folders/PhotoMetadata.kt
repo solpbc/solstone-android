@@ -450,6 +450,9 @@ fun mergeSidecarXmp(
 }
 
 private fun applyEmbeddedXmp(meta: MutableMeta, xmpBytes: ByteArray) {
+    if (xmpBytes.isNotEmpty() && (xmpBytes.all { it == 0.toByte() } || xmpBytes.containsZeroRedactionRun())) {
+        meta.gpsIfdRedacted = true
+    }
     val parsed = parseXmpBytes(xmpBytes, CaptureTimeProvenance.EMBEDDED_XMP)
     parsed.rating?.takeIf(Double::isFinite)?.let { r ->
         meta.rating = RatedValue(r, MetadataProvenance.EMBEDDED_XMP)
@@ -527,6 +530,12 @@ private fun parseJpeg(r: BoundedReader): MutableMeta? {
                 } else if (startsWith(prefix, XMP_APP1_PREFIX) && xmpBytes == null) {
                     val rest = r.readBytes(payloadLen - prefixLen)
                     if (rest != null) xmpBytes = rest
+                } else if (prefix.all { it == 0.toByte() }) {
+                    // Android MediaProvider / OEM FUSE redaction can zero-fill an entire APP1 XMP segment in-place.
+                    val rest = r.readBytes(payloadLen - prefixLen)
+                    if (rest != null && rest.all { it == 0.toByte() }) {
+                        meta.gpsIfdRedacted = true
+                    }
                 }
             }
         }
@@ -1404,6 +1413,23 @@ private fun applyExifIfdEntries(meta: MutableMeta, entries: List<TiffEntry>) {
 }
 
 private val GPS_RATIONAL_REDACTION_TAGS = setOf(2, 4, 6, 7, 13, 15, 17, 20, 22, 24, 26, 31)
+private val GPS_TEXT_OR_OPAQUE_REDACTION_TAGS = setOf(1, 3, 8, 9, 10, 12, 14, 16, 18, 19, 21, 23, 25, 27, 28, 29)
+
+private fun ByteArray.containsZeroRedactionRun(): Boolean {
+    // Ignore legitimate trailing NUL padding after </x:xmpmeta> or <?xpacket end.
+    var end = size
+    while (end > 0 && this[end - 1] == 0.toByte()) end--
+    var zeros = 0
+    for (i in 0 until end) {
+        if (this[i] == 0.toByte()) {
+            zeros++
+            if (zeros >= 4) return true
+        } else {
+            zeros = 0
+        }
+    }
+    return false
+}
 
 private fun applyGpsIfdEntries(meta: MutableMeta, entries: List<TiffEntry>, little: Boolean) {
     // An empty GPS IFD (count == 0) is commonly written by cameras without a GPS fix and is NOT redaction.
@@ -1419,6 +1445,7 @@ private fun applyGpsIfdEntries(meta: MutableMeta, entries: List<TiffEntry>, litt
 
     var latLonZeroFilled = false
     var auxZeroFilled = false
+    var asciiOrOpaqueZeroFilled = false
     for (entry in entries) {
         if (entry.tag in GPS_RATIONAL_REDACTION_TAGS && entry.hasZeroFilledRationals()) {
             if (entry.tag == 2 || entry.tag == 4) {
@@ -1426,6 +1453,12 @@ private fun applyGpsIfdEntries(meta: MutableMeta, entries: List<TiffEntry>, litt
             } else {
                 auxZeroFilled = true
             }
+        } else if (entry.tag in GPS_TEXT_OR_OPAQUE_REDACTION_TAGS &&
+            entry.count > 0 &&
+            entry.value.isNotEmpty() &&
+            entry.value.all { it == 0.toByte() }
+        ) {
+            asciiOrOpaqueZeroFilled = true
         }
         when (entry.tag) {
             1 -> latRef = entry.asTrimmedString()
@@ -1456,10 +1489,10 @@ private fun applyGpsIfdEntries(meta: MutableMeta, entries: List<TiffEntry>, litt
             )
         }
     }
-    // Only flag AOSP GPS redaction when lat/lon themselves are 0/0-filled, OR auxiliary GPS
-    // rationals are 0/0-filled while no valid coordinates survived. Valid lat/lon paired with
-    // an unset 0/0 altitude/speed tag is ordinary camera EXIF, not provider redaction.
-    if (latLonZeroFilled || (auxZeroFilled && meta.location == null)) {
+    // Flag AOSP GPS redaction when lat/lon rationals are 0/0-filled, OR GPS ASCII/undefined tags
+    // are all-NUL-filled (e.g., GPSLatitudeRef / GPSMapDatum / GPSDateStamp), OR auxiliary GPS
+    // rationals are 0/0-filled while no valid coordinates survived.
+    if (latLonZeroFilled || asciiOrOpaqueZeroFilled || (auxZeroFilled && meta.location == null)) {
         meta.gpsIfdRedacted = true
     }
 }
