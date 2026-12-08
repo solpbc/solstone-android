@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - when paired with a journal that supports photo selection in folders, the solstone app on android lets your journal choose from photo details which photos to bring in, as small previews by default. new folders start with this on for new photos, while existing folders stay as they are until you turn it on. older photos stay untouched unless you include them after reviewing your journal's estimate. in folder settings, you can also set a folder as a mixed folder or a personal photo collection and choose whether to keep the full-size photo files android makes available going forward.
+
+## [2.1.67] - 2026-12-08
+
+### Added
+
 - the solstone app on android and wear os (including notifications) now follows your device's language across nine additional languages: Latin American Spanish, German, Italian, French, Thai, Hindi, Telugu, Burmese, and Simplified Chinese. legal notices and anything not yet translated stay in English.
 
 ### Fixed
