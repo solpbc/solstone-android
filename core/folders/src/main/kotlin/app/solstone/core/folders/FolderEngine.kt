@@ -980,10 +980,14 @@ class FolderEngine(
         folders[idx] = finalRecord
         if (finalRecord.sharedPhotoPathLocal()) {
             val ps = photoStates.getOrPut(finalRecord.id) {
-                PhotoFolderState(pendingRange = RangeSpec.none())
+                PhotoFolderState(pendingInitialRange = RangeSpec.none())
             }
-            if (!ps.scanCompleted && ps.pendingRange == null && ps.pendingWidenRange == null) {
-                ps.pendingRange = RangeSpec.none()
+            if (!ps.scanCompleted &&
+                ps.pendingInitialRange == null &&
+                ps.pendingRange == null &&
+                ps.pendingWidenRange == null
+            ) {
+                ps.pendingInitialRange = RangeSpec.none()
                 ps.configDirty = true
             }
             savePhotoState(finalRecord.id)
@@ -2304,13 +2308,21 @@ class FolderEngine(
         ) {
             return null
         }
+        val wireWiden = ps.pendingWidenRange
+        val wireRange = if (wireWiden == null) ps.pendingRange else null
+        val wireInitial = if (wireWiden == null && wireRange == null) {
+            ps.pendingInitialRange?.takeIf { it == RangeSpec.none() }
+        } else {
+            null
+        }
         val request = FolderPhotoConfigureRequest(
             folderId = folder.id,
             displayName = folder.name,
             interpretation = folder.effectivePhotoInterpretation(),
             keepOriginals = folder.keepsOriginals(),
-            range = ps.pendingRange,
-            widenRange = ps.pendingWidenRange,
+            initialRange = wireInitial,
+            range = wireRange,
+            widenRange = wireWiden,
             paused = folder.mode == FolderMode.PAUSED || appPaused,
             turnOff = false,
             facet = folder.facet?.name,
@@ -2332,6 +2344,9 @@ class FolderEngine(
         }
         val ps = photoStates[folderId] ?: return false
         if (plan != null) {
+            if (ps.pendingInitialRange == plan.request.initialRange) {
+                ps.pendingInitialRange = null
+            }
             if (ps.pendingRange == plan.request.range) {
                 ps.pendingRange = null
             }
@@ -2343,6 +2358,7 @@ class FolderEngine(
             }
         } else {
             ps.configDirty = false
+            ps.pendingInitialRange = null
             ps.pendingRange = null
             ps.pendingWidenRange = null
         }
@@ -2457,12 +2473,20 @@ class FolderEngine(
         folderId: String,
         ack: PixelReceiptAck,
         expectedEpoch: Long? = null,
+        expectedCollection: PhotoCollectionRef? = null,
+        expectedCandidateId: String? = null,
+        expectedWantedRevision: String? = null,
     ): Boolean {
         if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
             return false
         }
         val ps = photoStates[folderId] ?: return false
-        val released = ps.applyPixelReceiptAck(ack)
+        val released = ps.applyPixelReceiptAck(
+            ack = ack,
+            expectedCollection = expectedCollection,
+            expectedCandidateId = expectedCandidateId,
+            expectedWantedRevision = expectedWantedRevision,
+        )
         if (released) {
             savePhotoState(folderId)
             val nowMs = clock.nowMs()

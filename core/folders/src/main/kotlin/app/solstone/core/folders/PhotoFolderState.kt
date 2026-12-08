@@ -434,6 +434,7 @@ class PhotoFolderState(
     var walkPending: Boolean = false,
     var bootstrapZeroScanPending: Boolean = false,
     var configDirty: Boolean = true,
+    var pendingInitialRange: RangeSpec? = null,
     var pendingRange: RangeSpec? = null,
     var pendingWidenRange: RangeSpec? = null,
     val pendingRemovedIds: TreeSet<String> = TreeSet(),
@@ -462,6 +463,7 @@ class PhotoFolderState(
         walkPending = walkPending,
         bootstrapZeroScanPending = bootstrapZeroScanPending,
         configDirty = configDirty,
+        pendingInitialRange = pendingInitialRange,
         pendingRange = pendingRange,
         pendingWidenRange = pendingWidenRange,
         pendingRemovedIds = TreeSet(pendingRemovedIds),
@@ -496,7 +498,11 @@ class PhotoFolderState(
         if (preOptInExcluded.isNotEmpty()) {
             root["pre_opt_in_excluded"] = preOptInExcluded.map { it.toJsonMap() }
         }
-        pendingRange?.let { root["pending_range"] = it.toJsonValue() }
+        pendingInitialRange?.let { root["pending_initial_range"] = it.toJsonValue() }
+        pendingRange?.let {
+            root["pending_range"] = it.toJsonValue()
+            root["pending_range_explicit"] = true
+        }
         pendingWidenRange?.let { root["pending_widen_range"] = it.toJsonValue() }
         if (pendingRemovedIds.isNotEmpty()) {
             root["pending_removed_ids"] = pendingRemovedIds.toList()
@@ -560,7 +566,8 @@ class PhotoFolderState(
         walkPending = false
         bootstrapZeroScanPending = true
         configDirty = true
-        pendingRange = RangeSpec.none()
+        pendingInitialRange = RangeSpec.none()
+        pendingRange = null
         pendingWidenRange = null
         runtimeCollection = null
         lastStatus = null
@@ -574,8 +581,9 @@ class PhotoFolderState(
 
     /**
      * Releases pre-opt-in exclusions for a metadata-only full scan while keeping the photo
-     * range at `none`, so the journal populates `history_estimates` without selecting or copying
-     * older photos (preserving `prospective_arrival_ids` for post-opt-in arrivals).
+     * range at automatic `initial_range = none` if uninitialized, so the journal populates
+     * `history_estimates` without selecting or copying older photos (preserving
+     * `prospective_arrival_ids` for post-opt-in arrivals).
      */
     fun scanOlderPhotos() {
         preOptInExcluded.clear()
@@ -585,7 +593,9 @@ class PhotoFolderState(
         walkPending = true
         if (!scanCompleted) {
             configDirty = true
-            pendingRange = RangeSpec.none()
+            if (pendingRange == null) {
+                pendingInitialRange = RangeSpec.none()
+            }
         }
         pendingWidenRange = null
         scanVersion += 1L
@@ -599,7 +609,9 @@ class PhotoFolderState(
         needsFullScan = true
         walkPending = true
         configDirty = true
-        if (scanCompleted) {
+        pendingInitialRange = null
+        val journalHasChosenRange = scanCompleted && (lastStatus == null || lastStatus!!.hasChosenRange())
+        if (journalHasChosenRange) {
             pendingRange = null
             pendingWidenRange = range
         } else {
@@ -615,6 +627,7 @@ class PhotoFolderState(
         needsFullScan = true
         walkPending = true
         configDirty = true
+        pendingInitialRange = null
         pendingRange = range
         pendingWidenRange = null
         scanVersion += 1L
@@ -1375,12 +1388,25 @@ class PhotoFolderState(
     /**
      * Applies a pixel receipt acknowledgment. Removes `pendingWanted[ack.candidateId]` ONLY when
      * `ack.validate()` passes, `ack.releasesPendingPixels()` (`DELIVERED` or `NOT_WANTED`),
-     * `ack.collection` matches `runtimeCollection` when hydrated, AND `wantedRevision` matches.
+     * `ack.collection` matches `runtimeCollection` (when hydrated) and any submitted
+     * [expectedCollection], `ack.candidateId` matches any submitted [expectedCandidateId], AND
+     * `ack.wantedRevision` matches both any submitted [expectedWantedRevision] and the live lease.
+     *
+     * Canonical `ack.rendition` is validated as journal evidence without requiring it to match the
+     * submitted rendition so cross-source duplicates that retain another source's rendition succeed.
      */
-    fun applyPixelReceiptAck(ack: PixelReceiptAck): Boolean {
+    fun applyPixelReceiptAck(
+        ack: PixelReceiptAck,
+        expectedCollection: PhotoCollectionRef? = null,
+        expectedCandidateId: String? = null,
+        expectedWantedRevision: String? = null,
+    ): Boolean {
         if (runCatching { ack.validate() }.isFailure || !ack.releasesPendingPixels()) return false
         val expected = runtimeCollection
         if (expected != null && ack.collection != expected) return false
+        if (expectedCollection != null && ack.collection != expectedCollection) return false
+        if (expectedCandidateId != null && ack.candidateId != expectedCandidateId) return false
+        if (expectedWantedRevision != null && ack.wantedRevision != expectedWantedRevision) return false
         val lease = pendingWanted[ack.candidateId] ?: return false
         if (lease.item.wantedRevision != ack.wantedRevision) return false
         pendingWanted.remove(ack.candidateId)
@@ -1854,6 +1880,38 @@ class PhotoFolderState(
                 wanted[ks] = lease
             }
 
+            val rawInitial = root["pending_initial_range"]
+                ?.let { RangeSpec.fromJson(it) }
+                ?.takeIf { it == RangeSpec.none() }
+            val rawRange = root["pending_range"]?.let { RangeSpec.fromJson(it) }
+            val rangeExplicit = asJsonBoolean(root["pending_range_explicit"]) == true
+            val rawWiden = root["pending_widen_range"]?.let { RangeSpec.fromJson(it) }
+            val pendingWiden: RangeSpec?
+            val pendingRange: RangeSpec?
+            val pendingInitial: RangeSpec?
+            when {
+                rawWiden != null -> {
+                    pendingWiden = rawWiden
+                    pendingRange = null
+                    pendingInitial = null
+                }
+                rawRange != null && (rangeExplicit || rawRange != RangeSpec.none()) -> {
+                    pendingWiden = null
+                    pendingRange = rawRange
+                    pendingInitial = null
+                }
+                rawInitial != null || (rawRange == RangeSpec.none() && !rangeExplicit) -> {
+                    pendingWiden = null
+                    pendingRange = null
+                    pendingInitial = RangeSpec.none()
+                }
+                else -> {
+                    pendingWiden = null
+                    pendingRange = null
+                    pendingInitial = null
+                }
+            }
+
             val state = PhotoFolderState(
                 schema = schema,
                 nextSeq = asJsonLong(root["next_seq"]) ?: 1L,
@@ -1865,8 +1923,9 @@ class PhotoFolderState(
                 walkPending = asJsonBoolean(root["walk_pending"]) ?: false,
                 bootstrapZeroScanPending = asJsonBoolean(root["bootstrap_zero_scan_pending"]) ?: false,
                 configDirty = asJsonBoolean(root["config_dirty"]) ?: false,
-                pendingRange = root["pending_range"]?.let { RangeSpec.fromJson(it) },
-                pendingWidenRange = root["pending_widen_range"]?.let { RangeSpec.fromJson(it) },
+                pendingInitialRange = pendingInitial,
+                pendingRange = pendingRange,
+                pendingWidenRange = pendingWiden,
                 pendingRemovedIds = removedIds,
                 pendingWanted = wanted,
                 recognizedExport = root["recognized_export"]?.let { RecognizedExportHint.fromJson(it) },

@@ -1446,6 +1446,12 @@ data class PhotoCollectionStatus(
     val upgradeState: FolderPhotoUpgradeState = FolderPhotoUpgradeState.NOT_APPLICABLE,
     val recognizedExport: RecognizedExportHint? = null,
 ) {
+    fun hasChosenRange(): Boolean {
+        if (historyEstimates.values.any { it.covered }) return true
+        if (substate == "choose" || substate == "never_set_up") return false
+        return state == PhotoCollectionState.ON || state == PhotoCollectionState.PAUSED
+    }
+
     fun validate() {
         if (contractVersion != PHOTO_COLLECTION_CONTRACT_VERSION) {
             throw PhotoContractException("unsupported contract_version: $contractVersion")
@@ -1784,6 +1790,7 @@ data class FolderPhotoConfigureRequest(
     val displayName: String? = null,
     val interpretation: FolderInterpretation? = null,
     val keepOriginals: Boolean? = null,
+    val initialRange: RangeSpec? = null,
     val range: RangeSpec? = null,
     val widenRange: RangeSpec? = null,
     val paused: Boolean? = null,
@@ -1798,6 +1805,7 @@ data class FolderPhotoConfigureRequest(
         displayName?.let { put("display_name", it) }
         interpretation?.let { put("interpretation", it.wire) }
         keepOriginals?.let { put("keep_originals", it) }
+        initialRange?.let { put("initial_range", it.toJsonValue()) }
         range?.let { put("range", it.toJsonValue()) }
         widenRange?.let { put("widen_range", it.toJsonValue()) }
         paused?.let { put("paused", it) }

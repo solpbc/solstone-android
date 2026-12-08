@@ -856,7 +856,9 @@ class PhotoFolderEngineTest {
         val col = PhotoCollectionRef.Folder("dev-1", folderId)
         engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
         val bootCfg = engine.nextPhotoConfigure(folderId, false)!!
-        assertEquals(RangeSpec.none(), bootCfg.range)
+        assertEquals(RangeSpec.none(), bootCfg.initialRange)
+        assertNull(bootCfg.range)
+        assertNull(bootCfg.widenRange)
         engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
 
         // Rename BOTH pre-existing photos:
@@ -1115,7 +1117,9 @@ class PhotoFolderEngineTest {
         assertNotNull(engine.nextPhotoFullScan(folderId, "Pixel"))
         engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
         val bootCfg = engine.nextPhotoConfigure(folderId, false)!!
-        assertEquals(RangeSpec.none(), bootCfg.range)
+        assertEquals(RangeSpec.none(), bootCfg.initialRange)
+        assertNull(bootCfg.range)
+        assertNull(bootCfg.widenRange)
         engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
 
         // Explicit scanOlderPhotos releases preOptInExcluded for metadata-only full scan while
@@ -1837,5 +1841,269 @@ class PhotoFolderEngineTest {
             PhotoAuthStatus.AUTHORIZED,
             resolvePhotoAuthStatus(pairingBefore = true, folderPhotosEnabled = true, actorResult = true, pairingAfter = true),
         )
+    }
+
+    @Test
+    fun automaticInitialRangeStaysDistinctFromExplicitRangeAndHandlesHFirstRetryAndPriorJournal() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:14:22")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+
+        // 1. Automatic confirmFolder bootstrap uses initial_range="none" (never ordinary range="none").
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val ps = engine.photoState(folderId)!!
+        assertEquals(RangeSpec.none(), ps.pendingInitialRange)
+        assertNull(ps.pendingRange)
+        assertNull(ps.pendingWidenRange)
+
+        assertNotNull(engine.nextPhotoFullScanPlan(folderId, "Pixel"))
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1")))
+        val autoPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(RangeSpec.none(), autoPlan.request.initialRange)
+        assertNull(autoPlan.request.range)
+        assertNull(autoPlan.request.widenRange)
+        val autoJson = autoPlan.request.toJsonMap()
+        assertEquals("none", autoJson["initial_range"])
+        assertFalse(autoJson.containsKey("range"))
+        assertFalse(autoJson.containsKey("widen_range"))
+
+        // 2. Concurrent explicit setInitialRange(RangeSpec.none()) stays 100% distinct from automatic initial_range="none"!
+        ps.setInitialRange(RangeSpec.none())
+        assertNull(ps.pendingInitialRange)
+        assertEquals(RangeSpec.none(), ps.pendingRange)
+        assertNull(ps.pendingWidenRange)
+        // Earlier automatic configure(initial_range="none") returning 200 OK must NOT clear explicit pendingRange="none"!
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = autoPlan))
+        assertTrue(ps.configDirty)
+        assertNull(ps.pendingInitialRange)
+        assertEquals(RangeSpec.none(), ps.pendingRange)
+        // Complete follow-up scan, then verify explicit RangeSpec.none() serializes as "range":"none" (NOT "initial_range").
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1")))
+        val explicitNonePlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertNull(explicitNonePlan.request.initialRange)
+        assertEquals(RangeSpec.none(), explicitNonePlan.request.range)
+        assertNull(explicitNonePlan.request.widenRange)
+        val explicitNoneJson = explicitNonePlan.request.toJsonMap()
+        assertEquals("none", explicitNoneJson["range"])
+        assertFalse(explicitNoneJson.containsKey("initial_range"))
+        assertFalse(explicitNoneJson.containsKey("widen_range"))
+
+        // 3. Persistence distinguishes explicit none vs automatic none AND migrates legacy pre-upgrade pending_range="none".
+        val reloadedExplicit = PhotoFolderState.fromJsonText(ps.toJsonText())
+        assertEquals(RangeSpec.none(), reloadedExplicit.pendingRange)
+        assertNull(reloadedExplicit.pendingInitialRange)
+
+        val autoState = PhotoFolderState(pendingInitialRange = RangeSpec.none(), configDirty = true)
+        val reloadedAuto = PhotoFolderState.fromJsonText(autoState.toJsonText())
+        assertEquals(RangeSpec.none(), reloadedAuto.pendingInitialRange)
+        assertNull(reloadedAuto.pendingRange)
+
+        val legacyPreUpgradeJson = """{"schema":1,"next_seq":1,"items":{},"scan_completed":false,"needs_full_scan":true,"config_dirty":true,"pending_range":"none"}"""
+        val migratedLegacy = PhotoFolderState.fromJsonText(legacyPreUpgradeJson)
+        assertEquals(RangeSpec.none(), migratedLegacy.pendingInitialRange)
+        assertNull(migratedLegacy.pendingRange)
+
+        val corruptHistoricalInitialJson = """{"schema":1,"next_seq":1,"items":{},"scan_completed":true,"needs_full_scan":false,"config_dirty":true,"pending_initial_range":"30d"}"""
+        val sanitizedCorrupt = PhotoFolderState.fromJsonText(corruptHistoricalInitialJson)
+        assertNull(sanitizedCorrupt.pendingInitialRange)
+        assertNull(sanitizedCorrupt.pendingRange)
+        assertNull(sanitizedCorrupt.pendingWidenRange)
+
+        // 4. Prior journal (ignores initial_range="none", returns substate="choose", hasChosenRange()==false):
+        //    clears pendingInitialRange without falling back to range="none", and explicit unlockPhotoHistory
+        //    sends explicit "range" (NOT "widen_range", which would 400 collection_no_chosen_range).
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = explicitNonePlan))
+        assertTrue(engine.optInFolderPhotos(folderId, extraExisting = emptyList()))
+        val optInScan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        val priorUnchosenStatus = PhotoCollectionStatus(
+            contractVersion = 1,
+            collection = PhotoCollectionRef.Folder("dev-1", folderId),
+            displayName = "Camera",
+            state = PhotoCollectionState.SETTING_UP,
+            substate = "choose",
+            interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+            keepOriginals = false,
+            counts = PhotoCollectionCounts(scannedTotal = 0L),
+            historyEstimates = mapOf(
+                "none" to CollectionRangeEstimate(covered = false),
+                "30d" to CollectionRangeEstimate(photos = 1L, covered = false),
+            ),
+        )
+        assertFalse(priorUnchosenStatus.hasChosenRange())
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, priorUnchosenStatus, plan = optInScan))
+        val priorAutoPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(RangeSpec.none(), priorAutoPlan.request.initialRange)
+        assertNull(priorAutoPlan.request.range)
+        assertTrue(engine.markPhotoConfigureApplied(folderId, priorUnchosenStatus, plan = priorAutoPlan))
+        assertNull(ps.pendingInitialRange)
+        assertNull(ps.pendingRange)
+        assertFalse(ps.configDirty)
+        assertNull(engine.nextPhotoConfigurePlan(folderId, appPaused = false), "must not retry or fall back to range=none on prior journal")
+
+        // Explicit unlock on unchosen prior journal emits explicit "range" (even when unlocking 30d or none).
+        assertTrue(engine.unlockPhotoHistory(folderId, RangeSpec.days30()))
+        assertNull(ps.pendingInitialRange)
+        assertEquals(RangeSpec.days30(), ps.pendingRange)
+        assertNull(ps.pendingWidenRange)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, priorUnchosenStatus))
+        val priorExplicitPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertNull(priorExplicitPlan.request.initialRange)
+        assertEquals(RangeSpec.days30(), priorExplicitPlan.request.range)
+        assertNull(priorExplicitPlan.request.widenRange)
+
+        // Once journal has a chosen range (e.g. "30d" covered), explicit unlockPhotoHistory emits "widen_range".
+        val chosen30dStatus = priorUnchosenStatus.copy(
+            state = PhotoCollectionState.ON,
+            substate = "steady",
+            historyEstimates = mapOf("30d" to CollectionRangeEstimate(photos = 1L, covered = true)),
+        )
+        assertTrue(chosen30dStatus.hasChosenRange())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, chosen30dStatus, plan = priorExplicitPlan))
+        assertTrue(engine.unlockPhotoHistory(folderId, RangeSpec.all()))
+        assertNull(ps.pendingInitialRange)
+        assertNull(ps.pendingRange)
+        assertEquals(RangeSpec.all(), ps.pendingWidenRange)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, chosen30dStatus))
+        val widenPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertNull(widenPlan.request.initialRange)
+        assertNull(widenPlan.request.range)
+        assertEquals(RangeSpec.all(), widenPlan.request.widenRange)
+
+        // 5. scanOlderPhotos before scanCompleted keeps automatic pendingInitialRange="none" (never ordinary pendingRange).
+        val freshState = PhotoFolderState(scanCompleted = false, needsFullScan = true, configDirty = false)
+        freshState.scanOlderPhotos()
+        assertEquals(RangeSpec.none(), freshState.pendingInitialRange)
+        assertNull(freshState.pendingRange)
+        assertNull(freshState.pendingWidenRange)
+    }
+
+    @Test
+    fun receiptAckBindingRejectsWrongCandidateCollectionOrRevisionAndAllowsCrossSourceDuplicateRendition() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val engine = FolderEngine(File(dir, "ledger.json"), fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val pic1 = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        val pic2 = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:01:00")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic1, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+        fs.put(PRIMARY_CAMERA_TREE, "b.jpg", pic2, modifiedMs = clock.nowMs() - 110_000L, docId = "primary:DCIM/Camera/b.jpg")
+
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        val col = PhotoCollectionRef.Folder("dev-1", folderId)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1")))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1")))
+
+        val ps = engine.photoState(folderId)!!
+        val cidA = ps.items.values.first { it.relPath == "a.jpg" }.candidateId
+        val cidB = ps.items.values.first { it.relPath == "b.jpg" }.candidateId
+        val leaseA = CollectionWantedItem(cidA, wantedRevision = "wrev-a", selectionRevision = "srev-1", deliveryMode = PhotoDeliveryMode.ORIGINAL, maxBytes = ORIGINAL_MAX_BYTES, reasonKind = "keep")
+        val leaseB = CollectionWantedItem(cidB, wantedRevision = "wrev-b", selectionRevision = "srev-1", deliveryMode = PhotoDeliveryMode.ORIGINAL, maxBytes = ORIGINAL_MAX_BYTES, reasonKind = "keep")
+        assertTrue(engine.recordPhotoWanted(folderId, col, listOf(leaseA, leaseB)))
+        val epoch = engine.photoAuthEpoch(folderId)
+
+        // 1. Upload A receiving a valid ACK naming queued item B MUST be rejected and must NOT release B or A!
+        val ackForB = PixelReceiptAck(
+            collection = col,
+            candidateId = cidB,
+            wantedRevision = "wrev-b",
+            rendition = RenditionIdentity(RenditionKind.PROVIDER_TRANSFORMED, transformReason = "android_saf_unverified_original"),
+            clientClass = PixelReceiptClientClass.DELIVERED,
+            receiptId = "rcpt-b",
+        )
+        assertFalse(
+            engine.applyPhotoReceiptAck(
+                folderId = folderId,
+                ack = ackForB,
+                expectedEpoch = epoch,
+                expectedCollection = col,
+                expectedCandidateId = cidA,
+                expectedWantedRevision = "wrev-a",
+            ),
+        )
+        assertTrue(ps.pendingWanted.containsKey(cidA))
+        assertTrue(ps.pendingWanted.containsKey(cidB))
+        assertEquals(0L, engine.folderById(folderId)!!.itemsTakenIn)
+
+        // 2. Wrong collection or wrong wantedRevision MUST be rejected!
+        val ackWrongCol = ackForB.copy(
+            collection = PhotoCollectionRef.Folder("dev-other", folderId),
+            candidateId = cidA,
+            wantedRevision = "wrev-a",
+        )
+        assertFalse(
+            engine.applyPhotoReceiptAck(
+                folderId = folderId,
+                ack = ackWrongCol,
+                expectedEpoch = epoch,
+                expectedCollection = col,
+                expectedCandidateId = cidA,
+                expectedWantedRevision = "wrev-a",
+            ),
+        )
+        val ackWrongRev = ackForB.copy(candidateId = cidA, wantedRevision = "wrev-wrong")
+        assertFalse(
+            engine.applyPhotoReceiptAck(
+                folderId = folderId,
+                ack = ackWrongRev,
+                expectedEpoch = epoch,
+                expectedCollection = col,
+                expectedCandidateId = cidA,
+                expectedWantedRevision = "wrev-a",
+            ),
+        )
+        assertEquals(2, ps.pendingWanted.size)
+        assertEquals(0L, engine.folderById(folderId)!!.itemsTakenIn)
+
+        // 3. Cross-source duplicate ACK echoing request-scoped (col, cidA, wrev-a) with canonical ORIGINAL rendition + digest SUCCEEDS!
+        val crossSourceDupAck = PixelReceiptAck(
+            collection = col,
+            candidateId = cidA,
+            wantedRevision = "wrev-a",
+            rendition = RenditionIdentity(renditionKind = RenditionKind.ORIGINAL, revision = "canonical-orig-rev"),
+            digests = DigestEvidence(
+                original = OriginalDigest(
+                    sha256 = "a".repeat(64),
+                    bytes = 12_345L,
+                    trust = OriginalDigestTrust.JOURNAL_VERIFIED_ORIGINAL,
+                ),
+                resolutionState = IdentityResolutionState.RESOLVED_BY_ORIGINAL,
+            ),
+            clientClass = PixelReceiptClientClass.DELIVERED,
+            receiptId = "rcpt-dup-a",
+        )
+        assertTrue(
+            engine.applyPhotoReceiptAck(
+                folderId = folderId,
+                ack = crossSourceDupAck,
+                expectedEpoch = epoch,
+                expectedCollection = col,
+                expectedCandidateId = cidA,
+                expectedWantedRevision = "wrev-a",
+            ),
+        )
+        assertFalse(ps.pendingWanted.containsKey(cidA))
+        assertTrue(ps.pendingWanted.containsKey(cidB), "queued item B must stay pending after A commits")
+        assertEquals(1L, engine.folderById(folderId)!!.itemsTakenIn)
     }
 }
