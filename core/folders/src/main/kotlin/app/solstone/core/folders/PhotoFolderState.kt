@@ -445,6 +445,7 @@ class PhotoFolderState(
     var retryAfterMs: Long? = null,
     var settleHoldUntilMs: Long? = null,
     var lastReportedAccess: Pair<String, String?>? = null,
+    var statusRefreshPending: Boolean = false,
 ) {
     fun deepCopy(): PhotoFolderState = PhotoFolderState(
         schema = schema,
@@ -471,6 +472,7 @@ class PhotoFolderState(
         retryAfterMs = retryAfterMs,
         settleHoldUntilMs = settleHoldUntilMs,
         lastReportedAccess = lastReportedAccess,
+        statusRefreshPending = statusRefreshPending,
     )
 
     fun toJsonText(): String {
@@ -611,6 +613,7 @@ class PhotoFolderState(
         retryAfterMs = null
         settleHoldUntilMs = null
         lastReportedAccess = null
+        statusRefreshPending = false
         for (item in items.values) {
             item.syncedRevision = null
             item.syncedRelPath = null
@@ -628,6 +631,7 @@ class PhotoFolderState(
     fun hydrateStatus(status: PhotoCollectionStatus) {
         hydrateCollection(status.collection)
         lastStatus = status
+        statusRefreshPending = false
     }
 
     fun isPreOptInExcluded(relPath: String): Boolean =
@@ -1291,6 +1295,10 @@ class PhotoFolderState(
                 boundRevision = boundRevision,
             )
         }
+        val cachedWaiting = lastStatus?.counts?.let { it.waitingOnPhone ?: it.waitingOnDevice } ?: 0L
+        if (wanted.isEmpty() && pendingWanted.isEmpty() && cachedWaiting > 0L) {
+            statusRefreshPending = true
+        }
     }
 
     /**
@@ -1316,6 +1324,7 @@ class PhotoFolderState(
         val lease = pendingWanted[ack.candidateId] ?: return false
         if (lease.item.wantedRevision != ack.wantedRevision) return false
         pendingWanted.remove(ack.candidateId)
+        statusRefreshPending = true
         return true
     }
 
@@ -1323,6 +1332,7 @@ class PhotoFolderState(
         val lease = pendingWanted[candidateId] ?: return false
         if (lease.item.wantedRevision != wantedRevision) return false
         pendingWanted.remove(candidateId)
+        statusRefreshPending = true
         return true
     }
 
@@ -1334,6 +1344,7 @@ class PhotoFolderState(
         val lease = pendingWanted[candidateId] ?: return
         if (lease.item.wantedRevision == wantedRevision) {
             pendingWanted.remove(candidateId)
+            statusRefreshPending = true
         }
     }
 

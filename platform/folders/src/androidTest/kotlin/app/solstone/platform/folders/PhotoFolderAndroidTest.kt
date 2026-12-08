@@ -27,6 +27,7 @@ import app.solstone.core.folders.ConfirmResult
 import app.solstone.core.folders.FolderClock
 import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderInterpretation
+import app.solstone.core.folders.FolderMode
 import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.ORIGINAL_MAX_BYTES
@@ -41,7 +42,10 @@ import app.solstone.core.folders.PhotoEdgeMetadataResult
 import app.solstone.core.folders.PhotoEdgeResult
 import app.solstone.core.folders.PhotoHashOutcome
 import app.solstone.core.folders.PhotoMetadataProbeResult
+import app.solstone.core.folders.PixelReceiptAck
+import app.solstone.core.folders.PixelReceiptClientClass
 import app.solstone.core.folders.PreparedPhotoPayload
+import app.solstone.core.folders.RenditionIdentity
 import app.solstone.core.folders.RenditionKind
 import app.solstone.core.folders.SidecarPairingState
 import app.solstone.core.folders.StillFormat
@@ -49,6 +53,10 @@ import app.solstone.core.folders.WantedPreparationOutcome
 import app.solstone.core.folders.inspectStillHeader
 import app.solstone.core.folders.jpegHasMetadataSegments
 import app.solstone.core.folders.sha256Hex
+import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.parseJson
+import app.solstone.core.pl.toJson
 import app.solstone.platform.foldersync.SafFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,12 +68,18 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.CRC32
 
 @RunWith(AndroidJUnit4::class)
@@ -384,6 +398,386 @@ class PhotoFolderAndroidTest {
             1,
             extProvider.openCount.get() - opensBeforeLarge,
         )
+    }
+
+    @Test
+    fun foldersSessionEstimateDerivesItemsUnderCurrentCapabilityAfterFacetsFlipAndSkipsVanishedSetup() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-session-estimate-race")
+        val treeUri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FOldPeer")
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+
+        val provider = FakeSafPhotoProvider(backingDir, "primary:DCIM/OldPeer").apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = treeUri.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val bmp = createCornerMarkedBitmap(640, 480)
+        val rawJpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        bmp.recycle()
+        provider.put(
+            "primary:DCIM/OldPeer/pic.jpg",
+            "pic.jpg",
+            "image/jpeg",
+            injectExifApp1(rawJpeg, orientation = 1, redactedGps = false),
+            oldMs,
+            flags = 0,
+        )
+
+        val advertiseFolderPhotos = AtomicBoolean(true)
+        val estimateBodies = CopyOnWriteArrayList<String>()
+        val firstEstimateDone = CountDownLatch(1)
+        val holdSecondFacets = AtomicBoolean(false)
+        val secondFacetsEntered = CountDownLatch(1)
+        val releaseSecondFacets = CountDownLatch(1)
+        val clientCloseCount = AtomicInteger(0)
+        val secondEstimateFinished = AtomicReference<CountDownLatch?>(null)
+
+        fun openClient(): PlHttpClient = object : PlHttpClient, Closeable {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                return when {
+                    path == "/api/system/status" -> {
+                        if (holdSecondFacets.compareAndSet(true, false)) {
+                            secondFacetsEntered.countDown()
+                            assertTrue(releaseSecondFacets.await(5, TimeUnit.SECONDS))
+                        }
+                        val caps = if (advertiseFolderPhotos.get()) {
+                            listOf("folder", "folder_photos")
+                        } else {
+                            listOf("folder")
+                        }
+                        HttpResponse(200, emptyMap(), toJson(mapOf("capabilities" to caps)).toByteArray(Charsets.UTF_8))
+                    }
+                    path == "/app/devices/ingest/folder/facets" ->
+                        HttpResponse(200, emptyMap(), toJson(mapOf("facets" to emptyList<Any>())).toByteArray(Charsets.UTF_8))
+                    path == "/app/devices/ingest/folder/supported" ->
+                        HttpResponse(200, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                    path == "/app/devices/ingest/folder/estimate" -> {
+                        estimateBodies.add(body?.toString(Charsets.UTF_8).orEmpty())
+                        firstEstimateDone.countDown()
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            toJson(mapOf("segments" to 1, "days" to 1, "thoughts" to 1, "already_in_journal" to 0)).toByteArray(Charsets.UTF_8),
+                        )
+                    }
+                    else -> HttpResponse(404, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                }
+            }
+
+            override fun close() {
+                clientCloseCount.incrementAndGet()
+                secondEstimateFinished.get()?.countDown()
+            }
+        }
+
+        val session = FoldersSession(
+            context = app,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopped = { false },
+            onQueued = {},
+            onChanged = {},
+            openLiveClient = ::openClient,
+            clock = TestAndroidClock(tNow),
+            ledgerFile = File(temp.newFolder("ledger-est"), "ledger.json"),
+            safFolder = SafFolder(ContentResolver.wrap(provider)) { it == treeUri },
+        )
+
+        // 1. Seed session capability to folder_photos = true (cap A).
+        assertEquals(FolderStageResult.CLEAN, session.deliverStage(openClient(), { true }, "fp-cap-a"))
+        assertEquals(true, session.ui.folderPhotosCapability)
+
+        // 2. Flip journal capability to folder_photos = false (cap B) before addFolder.
+        // addFolder builds initial preview under cap A, then enqueues refreshFacetsAsync() ahead of
+        // requestJournalEstimateAsync() on networkExecutor. refreshFacetsAsync updates
+        // folderPhotosCapability to B BEFORE requestJournalEstimateAsync starts; the estimate task
+        // must STILL derive items under cap B (has_content=true, kind_hint="photo"), never stale A.
+        advertiseFolderPhotos.set(false)
+        session.addFolder(treeUri)
+        assertTrue("expected estimate POST after capability flip", firstEstimateDone.await(5, TimeUnit.SECONDS))
+
+        assertEquals(1, estimateBodies.size)
+        val estPayload = parseJson(estimateBodies[0]) as Map<*, *>
+        val sentItems = estPayload["items"] as List<*>
+        assertEquals(1, sentItems.size)
+        val sentPic = sentItems[0] as Map<*, *>
+        assertEquals("pic.jpg", sentPic["path"])
+        assertEquals(true, sentPic["has_content"])
+        assertEquals("photos", sentPic["kind_hint"])
+
+        waitUntil("preview updates to contentItems=1 and fromJournal=true") {
+            val f = session.ui.folders.singleOrNull()
+            f?.preview?.contentItems == 1L &&
+                f.preview?.metadataOnlyItems == 0L &&
+                f.preview?.estimate?.fromJournal == true
+        }
+        val firstId = session.ui.folders.single().id
+        session.remove(firstId)
+        waitUntil("first folder removed") { session.ui.folders.isEmpty() }
+
+        // 3. Vanished setup: remove folder while refreshFacetsAsync is blocked ahead of
+        // requestJournalEstimateAsync -> estimate task must skip POST /estimate completely.
+        holdSecondFacets.set(true)
+        val closeBarrier = CountDownLatch(2) // refreshFacetsAsync + requestJournalEstimateAsync
+        secondEstimateFinished.set(closeBarrier)
+        session.addFolder(treeUri)
+        assertTrue("refreshFacetsAsync entered", secondFacetsEntered.await(5, TimeUnit.SECONDS))
+        waitUntil("second setup folder visible") { session.ui.folders.size == 1 }
+        val vanishedId = session.ui.folders.single().id
+        session.remove(vanishedId)
+        waitUntil("vanished setup folder removed") { session.ui.folders.isEmpty() }
+        releaseSecondFacets.countDown()
+        assertTrue("both network tasks finished", closeBarrier.await(5, TimeUnit.SECONDS))
+        assertEquals("estimate must be skipped when setup vanished", 1, estimateBodies.size)
+    }
+
+    @Test
+    fun foldersSessionPostUploadStatusRefreshReconcilesCountsAndRetriesOnTransientFailure() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-session-status-refresh")
+        val treeUri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera")
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+
+        val provider = FakeSafPhotoProvider(backingDir, "primary:DCIM/Camera").apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = treeUri.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val bmp = createCornerMarkedBitmap(640, 480)
+        val rawJpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        bmp.recycle()
+        val pic1 = injectExifApp1(rawJpeg, orientation = 1, redactedGps = false)
+        provider.put("primary:DCIM/Camera/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+
+        val devCid = "sha256:dev-session-test"
+        val receivedIds = LinkedHashSet<String>()
+        val knownCandidateIds = LinkedHashSet<String>()
+        val statusWaitingCounts = CopyOnWriteArrayList<Long>()
+        val eventLog = CopyOnWriteArrayList<String>()
+        val failNextStatus = AtomicBoolean(false)
+        var activeFolderId = ""
+
+        fun statusJson(folderId: String): Map<String, Any?> {
+            val selected = knownCandidateIds.size.toLong()
+            val received = receivedIds.size.toLong()
+            val waiting = (selected - received).coerceAtLeast(0L)
+            return PhotoCollectionStatus(
+                contractVersion = 1,
+                collection = PhotoCollectionRef.Folder(devCid, folderId),
+                displayName = "Camera",
+                state = PhotoCollectionState.ON,
+                substate = "ready",
+                interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+                keepOriginals = false,
+                counts = PhotoCollectionCounts(
+                    scannedTotal = selected,
+                    selected = selected,
+                    received = received,
+                    waitingOnDevice = waiting,
+                ),
+            ).toJsonMap()
+        }
+
+        val fakeClient = object : PlHttpClient {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                val bodyText = body?.toString(Charsets.UTF_8).orEmpty()
+                eventLog.add("$method $path")
+                return when {
+                    path == "/api/system/status" ->
+                        HttpResponse(200, emptyMap(), toJson(mapOf("capabilities" to listOf("folder", "folder_photos"))).toByteArray(Charsets.UTF_8))
+                    path == "/app/devices/ingest/folder/supported" ->
+                        HttpResponse(200, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                    path == "/app/devices/ingest/folder/facets" ->
+                        HttpResponse(200, emptyMap(), toJson(mapOf("facets" to emptyList<Any>())).toByteArray(Charsets.UTF_8))
+                    path == "/app/devices/ingest/folder/estimate" ->
+                        HttpResponse(200, emptyMap(), toJson(mapOf("segments" to 1, "days" to 1, "thoughts" to 0)).toByteArray(Charsets.UTF_8))
+                    path == "/app/devices/ingest/folder/photos/scan/start" -> {
+                        val req = parseJson(bodyText) as Map<*, *>
+                        activeFolderId = req["folder_id"] as String
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            toJson(mapOf("ok" to true, "collection" to PhotoCollectionRef.Folder(devCid, activeFolderId).toJsonMap())).toByteArray(Charsets.UTF_8),
+                        )
+                    }
+                    path == "/app/devices/ingest/folder/photos/scan/batch" -> {
+                        val req = parseJson(bodyText) as Map<*, *>
+                        val cands = req["candidates"] as List<*>
+                        for (c in cands) {
+                            knownCandidateIds.add((c as Map<*, *>)["candidate_id"] as String)
+                        }
+                        HttpResponse(200, emptyMap(), toJson(mapOf("ok" to true, "accepted" to cands.size)).toByteArray(Charsets.UTF_8))
+                    }
+                    path == "/app/devices/ingest/folder/photos/scan/finish" ->
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            toJson(mapOf("ok" to true, "selection_revision" to "srev-1", "status" to statusJson(activeFolderId))).toByteArray(Charsets.UTF_8),
+                        )
+                    path == "/app/devices/ingest/folder/photos/scan/changes" -> {
+                        val req = parseJson(bodyText) as Map<*, *>
+                        val added = req["added_or_updated"] as? List<*> ?: emptyList<Any?>()
+                        for (c in added) {
+                            knownCandidateIds.add((c as Map<*, *>)["candidate_id"] as String)
+                        }
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            toJson(mapOf("ok" to true, "selection_revision" to "srev-2", "status" to statusJson(activeFolderId))).toByteArray(Charsets.UTF_8),
+                        )
+                    }
+                    path == "/app/devices/ingest/folder/photos/configure" ->
+                        HttpResponse(200, emptyMap(), toJson(statusJson(activeFolderId)).toByteArray(Charsets.UTF_8))
+                    path.startsWith("/app/devices/ingest/folder/photos/wanted") -> {
+                        val pending = knownCandidateIds.filter { it !in receivedIds }.map { cid ->
+                            CollectionWantedItem(
+                                candidateId = cid,
+                                wantedRevision = "wrev-$cid",
+                                selectionRevision = "srev-1",
+                                deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+                                maxBytes = PREVIEW_512_MAX_BYTES,
+                                reasonKind = "keep",
+                            ).toJsonMap()
+                        }
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            toJson(
+                                mapOf(
+                                    "collection" to PhotoCollectionRef.Folder(devCid, activeFolderId).toJsonMap(),
+                                    "selection_revision" to "srev-1",
+                                    "remaining" to 0,
+                                    "wanted" to pending,
+                                ),
+                            ).toByteArray(Charsets.UTF_8),
+                        )
+                    }
+                    path == "/app/devices/ingest/folder/photos/status" -> {
+                        val req = parseJson(bodyText) as Map<*, *>
+                        val waiting = (req["waiting_count"] as Number).toLong()
+                        statusWaitingCounts.add(waiting)
+                        eventLog.add("status:$waiting")
+                        if (failNextStatus.compareAndSet(true, false)) {
+                            HttpResponse(503, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                        } else {
+                            HttpResponse(200, emptyMap(), toJson(mapOf("ok" to true, "status" to statusJson(activeFolderId))).toByteArray(Charsets.UTF_8))
+                        }
+                    }
+                    path == "/app/devices/ingest" -> {
+                        if (Regex("\"source\"\\s*:\\s*\"photos\"").containsMatchIn(bodyText)) {
+                            val cidMatch = Regex("\"asset_id\"\\s*:\\s*\"([^\"]+)\"").find(bodyText)
+                            val cid = cidMatch?.groupValues?.get(1) ?: error("missing asset_id in photo ingest")
+                            receivedIds.add(cid)
+                            eventLog.add("upload:$cid")
+                            val ack = PixelReceiptAck(
+                                collection = PhotoCollectionRef.Folder(devCid, activeFolderId),
+                                candidateId = cid,
+                                wantedRevision = "wrev-$cid",
+                                rendition = RenditionIdentity(
+                                    renditionKind = RenditionKind.PROVIDER_TRANSFORMED,
+                                    transformReason = "android_saf_unverified_original",
+                                ),
+                                clientClass = PixelReceiptClientClass.DELIVERED,
+                                receiptId = "rcpt-$cid",
+                            )
+                            HttpResponse(
+                                200,
+                                emptyMap(),
+                                toJson(mapOf("status" to "ok", "pixel_receipt_ack" to ack.toJsonMap())).toByteArray(Charsets.UTF_8),
+                            )
+                        } else {
+                            HttpResponse(200, emptyMap(), toJson(mapOf("status" to "ok")).toByteArray(Charsets.UTF_8))
+                        }
+                    }
+                    else -> HttpResponse(404, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                }
+            }
+        }
+
+        val clock = TestAndroidClock(tNow)
+        val session = FoldersSession(
+            context = app,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopped = { false },
+            onQueued = {},
+            onChanged = {},
+            openLiveClient = { fakeClient },
+            clock = clock,
+            ledgerFile = File(temp.newFolder("ledger-status"), "ledger.json"),
+            safFolder = SafFolder(ContentResolver.wrap(provider)) { it == treeUri },
+        )
+
+        // Seed capability = true, add & confirm DCIM/Camera folder.
+        assertEquals(FolderStageResult.CLEAN, session.deliverStage(fakeClient, { true }, "fp-init"))
+        session.addFolder(treeUri)
+        waitUntil("camera folder added") { session.ui.folders.size == 1 }
+        val folderId = session.ui.folders.single().id
+        session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+        waitUntil("camera folder confirmed") { session.ui.folders.single().mode == FolderMode.ON }
+
+        // Case A: Single deliverStage uploads pic1 and immediately calls post-upload photoStatus
+        // in the SAME sync pass so UI counts reconcile from 0/1 waiting=1 -> 1/1 waiting=0.
+        val resA = session.deliverStage(fakeClient, { true }, "fp-a")
+        assertEquals("trace=$eventLog", FolderStageResult.CLEAN, resA)
+        val countsA = session.ui.folders.single().photoStatus?.counts
+        assertNotNull(countsA)
+        assertEquals(1L, countsA!!.received)
+        assertEquals(0L, countsA.waitingOnDevice)
+        assertEquals(listOf(0L), statusWaitingCounts.toList())
+        val uploadIdx = eventLog.indexOf("upload:fp-1")
+        val statusIdx = eventLog.indexOf("status:0")
+        assertTrue("expected status:0 after upload:fp-1, got $eventLog", uploadIdx >= 0 && statusIdx > uploadIdx)
+
+        // Case B: Post-upload photoStatus transient 503 preserves retry WITHOUT backoff-blocking Step 2.
+        provider.put("primary:DCIM/Camera/pic2.jpg", "pic2.jpg", "image/jpeg", pic1, oldMs + 1000L, flags = 0)
+        assertTrue(session.runCheckBlocking { false })
+        failNextStatus.set(true)
+        assertEquals(
+            "transient post-upload photoStatus 503 must return RETRY",
+            FolderStageResult.RETRY,
+            session.deliverStage(fakeClient, { true }, "fp-b1"),
+        )
+        assertEquals(1L, session.ui.folders.single().photoStatus?.counts?.received)
+
+        // Immediate retry at same clock.nowMs (not blocked by backoff) reconciles Step 2 -> CLEAN!
+        assertEquals(FolderStageResult.CLEAN, session.deliverStage(fakeClient, { true }, "fp-b2"))
+        val countsB = session.ui.folders.single().photoStatus?.counts
+        assertEquals(2L, countsB?.received)
+        assertEquals(0L, countsB?.waitingOnDevice)
+        assertEquals(3, statusWaitingCounts.size)
+
+        // Quiet tick issues ZERO extra photoStatus calls.
+        assertEquals(FolderStageResult.CLEAN, session.deliverStage(fakeClient, { true }, "fp-quiet"))
+        assertEquals(3, statusWaitingCounts.size)
+    }
+
+    private fun waitUntil(label: String, timeoutMs: Long = 5_000L, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (predicate()) return
+            Thread.sleep(25)
+        }
+        assertTrue("timed out waiting for: $label", predicate())
     }
 
     private fun runEdgeProbes(engine: FolderEngine, edge: AndroidPhotoEdge) {

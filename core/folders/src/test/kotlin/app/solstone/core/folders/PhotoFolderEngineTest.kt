@@ -1214,4 +1214,101 @@ class PhotoFolderEngineTest {
         assertFalse(reloaded.photoState(folderId)!!.walkPending)
         assertNotNull(reloaded.nextPhotoFullScan(folderId, "Pixel"))
     }
+
+    @Test
+    fun receiptAckAndEmptyWantedTriggerStatusRefreshAndCapabilityFlipUpdatesSetupPreview() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:14:22")
+        fs.put(PRIMARY_MIXED_TREE, "sample.jpg", pic, modifiedMs = clock.nowMs() - 120_000L)
+
+        // 1. Setup preview updates when folder_photos flips true -> false before confirmation.
+        val setupId = (engine.beginSetup(PRIMARY_MIXED_TREE, "Mixed", "Mixed", "primary:Mixed") as BeginSetupResult.Started).folderId
+        val capPreview = engine.previewFolderWithItems(setupId, FolderSpan.LAST_30_DAYS)!!.first
+        assertEquals(0L, capPreview.contentItems)
+        assertEquals(1L, capPreview.metadataOnlyItems)
+        assertEquals(1L, capPreview.photos)
+
+        engine.setJournalSupportsFolderPhotos(false)
+        val oldPeerPreview = engine.previewFolderWithItems(setupId, FolderSpan.LAST_30_DAYS)!!.first
+        assertEquals(1L, oldPeerPreview.contentItems)
+        assertEquals(0L, oldPeerPreview.metadataOnlyItems)
+        assertEquals(1L, oldPeerPreview.photos)
+
+        // 2. Flip back to capable, confirm, complete scan + choose, and verify statusRefreshPending.
+        engine.setJournalSupportsFolderPhotos(true)
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(setupId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val col = PhotoCollectionRef.Folder("dev-1", setupId)
+        val waitingStatus = fakeStatus(setupId, "dev-1").copy(
+            counts = PhotoCollectionCounts(
+                scannedTotal = 1L,
+                selected = 1L,
+                received = 0L,
+                waitingOnDevice = 1L,
+            ),
+        )
+        assertNotNull(engine.nextPhotoFullScan(setupId, "Pixel"))
+        engine.markPhotoFullScanCompleted(setupId, waitingStatus)
+        assertNotNull(engine.nextPhotoConfigure(setupId, false))
+        engine.markPhotoConfigureApplied(setupId, waitingStatus)
+        assertNull(engine.nextPhotoStatusReport(setupId, "Pixel", false), "quiet tick must not emit redundant status report")
+
+        val cid = engine.photoState(setupId)!!.items.keys.single()
+        val wanted = CollectionWantedItem(
+            candidateId = cid,
+            wantedRevision = "wrev-1",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        engine.recordPhotoWanted(setupId, col, listOf(wanted))
+        assertTrue(
+            engine.applyPhotoReceiptAck(
+                setupId,
+                PixelReceiptAck(
+                    collection = col,
+                    candidateId = cid,
+                    wantedRevision = "wrev-1",
+                    rendition = RenditionIdentity(
+                        renditionKind = RenditionKind.PROVIDER_TRANSFORMED,
+                        transformReason = "android_saf_unverified_original",
+                    ),
+                    clientClass = PixelReceiptClientClass.DELIVERED,
+                    receiptId = "rcpt-1",
+                ),
+            ),
+        )
+        val postReceiptReq = engine.nextPhotoStatusReport(setupId, "Pixel", false)
+        assertNotNull(postReceiptReq, "receipt ack must trigger immediate photoStatus refresh")
+        assertEquals(0L, postReceiptReq.waitingCount)
+
+        val landedStatus = waitingStatus.copy(
+            counts = PhotoCollectionCounts(
+                scannedTotal = 1L,
+                selected = 1L,
+                received = 1L,
+                waitingOnDevice = 0L,
+            ),
+        )
+        engine.markPhotoStatusReported(setupId, postReceiptReq.accessState, postReceiptReq.attentionCode, landedStatus)
+        assertNull(engine.nextPhotoStatusReport(setupId, "Pixel", false), "hydrated status must clear refresh flag")
+        assertEquals(1L, engine.summaries(false).single().photoStatus?.counts?.received)
+        assertEquals(0L, engine.summaries(false).single().photoStatus?.counts?.waitingOnDevice)
+
+        // 3. Empty wanted batch while cached status still reports waiting > 0 also triggers refresh.
+        engine.photoState(setupId)!!.hydrateStatus(waitingStatus)
+        engine.recordPhotoWanted(setupId, col, emptyList())
+        assertNotNull(
+            engine.nextPhotoStatusReport(setupId, "Pixel", false),
+            "empty wanted batch with stale waitingOnDevice > 0 must trigger status refresh",
+        )
+    }
 }

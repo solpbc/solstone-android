@@ -1979,7 +1979,8 @@ class FolderEngine(
             else -> prev != desired
         }
         val needsHydration = ps.scanCompleted && ps.runtimeCollection == null
-        if (!accessChanged && !needsHydration) return null
+        val needsStatusRefresh = ps.statusRefreshPending
+        if (!accessChanged && !needsHydration && !needsStatusRefresh) return null
 
         return FolderPhotoStatusRequest(
             folderId = folder.id,
