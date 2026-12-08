@@ -422,6 +422,34 @@ sealed class WantedPreparationOutcome {
 }
 
 /**
+ * Lifecycle of initial pre-confirm setup choices (`keep_originals`, `facet`) that travel
+ * only on initial `scan/start` — never on automatic `configure` or steady-state rescans.
+ */
+enum class InitialSetupSeedState(val wire: String) {
+    /** No pending initial setup seed (legacy migrated folders, completed initial setup, steady state). */
+    NONE("none"),
+
+    /** Fresh setup choices have not yet been attempted on `scan/start`. */
+    PENDING("pending"),
+
+    /**
+     * An initial `scan/start` carrying nondefault setup choices was durably marked in-flight
+     * before wire send and has not yet recorded a 200 OK reply. Before retrying `scan/start`,
+     * probe read-only `POST /status(source_enabled = false)` once: `ready_to_set_up`/`never_set_up`
+     * recovers [PENDING]; any saved or turned-off state clears to [NONE] without replaying setup.
+     */
+    RECONCILE("reconcile");
+
+    companion object {
+        fun fromWire(raw: String?): InitialSetupSeedState = when (raw) {
+            PENDING.wire -> PENDING
+            RECONCILE.wire -> RECONCILE
+            else -> NONE
+        }
+    }
+}
+
+/**
  * Durable per-folder photo synchronization state persisted under `folders/photos/<folder_id>.json`.
  * Holds ZERO journal identity: `runtimeCollection`, `lastStatus`, `retryAfterMs`, and
  * `lastReportedAccess` are strictly transient and never written to disk.
@@ -437,6 +465,7 @@ class PhotoFolderState(
     var walkPending: Boolean = false,
     var bootstrapZeroScanPending: Boolean = false,
     var activateNextScan: Boolean = false,
+    var initialSeedState: InitialSetupSeedState = InitialSetupSeedState.NONE,
     var interpretationDirty: Boolean = false,
     var keepOriginalsDirty: Boolean = false,
     var pauseDirty: Boolean = false,
@@ -461,17 +490,17 @@ class PhotoFolderState(
     var pauseVersion: Long = 0L,
     var facetVersion: Long = 0L,
 ) {
-    fun hasPendingConfigure(hasFacet: Boolean = true): Boolean =
+    fun hasPendingConfigure(): Boolean =
         pendingInitialRange == RangeSpec.none() ||
             pendingRange != null ||
             pendingWidenRange != null ||
             interpretationDirty ||
             keepOriginalsDirty ||
             pauseDirty ||
-            (facetDirty && hasFacet)
+            facetDirty
 
     val configDirty: Boolean
-        get() = hasPendingConfigure(hasFacet = true)
+        get() = hasPendingConfigure()
 
     fun deepCopy(): PhotoFolderState = PhotoFolderState(
         schema = schema,
@@ -486,6 +515,7 @@ class PhotoFolderState(
         walkPending = walkPending,
         bootstrapZeroScanPending = bootstrapZeroScanPending,
         activateNextScan = activateNextScan,
+        initialSeedState = initialSeedState,
         interpretationDirty = interpretationDirty,
         keepOriginalsDirty = keepOriginalsDirty,
         pauseDirty = pauseDirty,
@@ -524,6 +554,9 @@ class PhotoFolderState(
             "config_dirty" to hasPendingConfigure(),
         )
         if (activateNextScan) root["activate_next_scan"] = true
+        if (initialSeedState != InitialSetupSeedState.NONE) {
+            root["initial_seed_state"] = initialSeedState.wire
+        }
         if (interpretationDirty) root["interpretation_dirty"] = true
         if (keepOriginalsDirty) root["keep_originals_dirty"] = true
         if (pauseDirty) root["pause_dirty"] = true
@@ -603,8 +636,8 @@ class PhotoFolderState(
      */
     fun optInExistingFolder(
         existing: Iterable<PreOptInEntry>,
-        keepOriginals: Boolean = false,
-        hasFacet: Boolean = false,
+        @Suppress("UNUSED_PARAMETER") keepOriginals: Boolean = false,
+        @Suppress("UNUSED_PARAMETER") hasFacet: Boolean = false,
         paused: Boolean = false,
     ) {
         val seen = HashSet<String>()
@@ -622,10 +655,11 @@ class PhotoFolderState(
         walkPending = false
         bootstrapZeroScanPending = true
         activateNextScan = true
+        initialSeedState = InitialSetupSeedState.PENDING
         interpretationDirty = false
-        keepOriginalsDirty = keepOriginals
+        keepOriginalsDirty = false
         pauseDirty = paused
-        facetDirty = hasFacet
+        facetDirty = false
         pendingInitialRange = RangeSpec.none()
         pendingRange = null
         pendingWidenRange = null
@@ -696,6 +730,7 @@ class PhotoFolderState(
         walkPending = true
         bootstrapZeroScanPending = false
         activateNextScan = false
+        initialSeedState = InitialSetupSeedState.NONE
         interpretationDirty = false
         keepOriginalsDirty = false
         pauseDirty = false
@@ -731,6 +766,7 @@ class PhotoFolderState(
         walkPending = true
         bootstrapZeroScanPending = false
         activateNextScan = false
+        initialSeedState = InitialSetupSeedState.NONE
         interpretationDirty = false
         keepOriginalsDirty = false
         pauseDirty = false
@@ -1355,6 +1391,7 @@ class PhotoFolderState(
             needsFullScan = false
             bootstrapZeroScanPending = false
             activateNextScan = false
+            initialSeedState = InitialSetupSeedState.NONE
         }
         if (sentRemovedIds != null) {
             pendingRemovedIds.removeAll(sentRemovedIds)
@@ -2053,6 +2090,7 @@ class PhotoFolderState(
                 walkPending = asJsonBoolean(root["walk_pending"]) ?: false,
                 bootstrapZeroScanPending = asJsonBoolean(root["bootstrap_zero_scan_pending"]) ?: false,
                 activateNextScan = asJsonBoolean(root["activate_next_scan"]) ?: false,
+                initialSeedState = InitialSetupSeedState.fromWire(asJsonString(root["initial_seed_state"])),
                 interpretationDirty = asJsonBoolean(root["interpretation_dirty"]) ?: false,
                 keepOriginalsDirty = asJsonBoolean(root["keep_originals_dirty"]) ?: false,
                 pauseDirty = asJsonBoolean(root["pause_dirty"]) ?: false,

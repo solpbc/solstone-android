@@ -166,6 +166,17 @@ fun photoStatus(
     parser = FolderPhotoStatusResponse::fromJson,
 )
 
+fun photoStatusProbe(
+    client: PlHttpClient,
+    request: FolderPhotoStatusProbeRequest,
+): PhotoRouteOutcome<FolderPhotoStatusResponse> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/status",
+    bodyMap = request.toJsonMap(),
+    parser = FolderPhotoStatusResponse::fromJson,
+)
+
 fun photoConfigure(
     client: PlHttpClient,
     request: FolderPhotoConfigureRequest,

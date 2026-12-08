@@ -6,6 +6,7 @@ package app.solstone.core.folders
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.StreamingBody
+import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -2244,15 +2245,45 @@ class PhotoFolderEngineTest {
         assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "widen_range" to "all"), widenCfg.request.toJsonMap())
         assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = widenCfg))
 
-        // 4. Non-vacuous setFacet(work) -> setFacet(null) cancels facetDirty cleanly with zero pixel deadlock.
+        // 4. Explicit dirty named->none emits literal JSON null on configure.facet, clears cleanly without pixel deadlock,
+        //    while redundant none->none and automatic configure omit facet completely.
         val epoch = engine.photoAuthEpoch(folderId)
         assertTrue(engine.setFacet(folderId, FacetOption("personal", "Personal")))
         assertTrue(engine.photoState(folderId)!!.facetDirty)
-        assertTrue(engine.setFacet(folderId, null))
+        val setFacetPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals("""{"folder_id":"$folderId","facet":"personal"}""", toJson(setFacetPlan.request.toJsonMap()))
+        assertFalse(setFacetPlan.request.clearFacet)
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = setFacetPlan))
         assertFalse(engine.photoState(folderId)!!.facetDirty)
-        assertFalse(engine.photoState(folderId)!!.hasPendingConfigure(hasFacet = false))
+
+        // Explicit named -> none marks facetDirty and serializes {"folder_id": "...", "facet": null} (no new field/route).
+        assertTrue(engine.setFacet(folderId, null))
+        assertTrue(engine.photoState(folderId)!!.facetDirty)
+        assertTrue(engine.photoState(folderId)!!.hasPendingConfigure())
+        val clearFacetPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertNull(clearFacetPlan.request.facet)
+        assertTrue(clearFacetPlan.request.clearFacet)
+        val clearFacetJson = toJson(clearFacetPlan.request.toJsonMap())
+        assertEquals("""{"folder_id":"$folderId","facet":null}""", clearFacetJson)
+        val parsedClear = parseJson(clearFacetJson) as Map<*, *>
+        assertTrue(parsedClear.containsKey("facet"))
+        assertNull(parsedClear["facet"])
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = clearFacetPlan))
+        assertFalse(engine.photoState(folderId)!!.facetDirty)
+        assertFalse(engine.photoState(folderId)!!.hasPendingConfigure())
         assertNull(engine.nextPhotoConfigurePlan(folderId, appPaused = false))
         assertTrue(engine.isPhotoPassAuthorized(folderId, epoch, appPaused = false, requirePixelDelivery = true))
+
+        // Redundant none -> none does NOT mark facetDirty or send facet:null.
+        assertTrue(engine.setFacet(folderId, null))
+        assertFalse(engine.photoState(folderId)!!.facetDirty)
+        assertFalse(engine.photoState(folderId)!!.hasPendingConfigure())
+        assertNull(engine.nextPhotoConfigurePlan(folderId, appPaused = false))
+
+        // Automatic configure with clearFacet=false omits facet key completely.
+        val autoOnlyJson = toJson(FolderPhotoConfigureRequest(folderId = folderId, initialRange = RangeSpec.none()).toJsonMap())
+        assertEquals("""{"folder_id":"$folderId","initial_range":"none"}""", autoOnlyJson)
+        assertFalse((parseJson(autoOnlyJson) as Map<*, *>).containsKey("facet"))
     }
 
     @Test
@@ -2269,8 +2300,8 @@ class PhotoFolderEngineTest {
         fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
 
         // 1. Fresh setup with nondefault choices (keepOriginals=true, MIXED, facet="work"):
-        //    scan/start sends interpretation + activate=true (omits keep_originals/facet);
-        //    configure sends initial_range="none", keep_originals=true, facet="work" (omits interpretation/paused/display_name).
+        //    initial scan/start seeds interpretation + keep_originals=true + facet="work" + activate=true;
+        //    automatic configure sends strictly initial_range="none" (omits interpretation/keep_originals/facet/paused/display_name).
         val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
         assertTrue(engine.setPhotoKeepOriginals(folderId, true))
         assertTrue(engine.setPhotoInterpretation(folderId, FolderInterpretation.MIXED))
@@ -2278,19 +2309,20 @@ class PhotoFolderEngineTest {
         assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
         runPendingPhotoProbes(engine, edge)
 
-        val scan1 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        val scan1 = engine.nextPhotoFullScanPlan(folderId, "Pixel", consumeActivation = true)!!
         assertEquals(true, scan1.start.activate)
         assertEquals(FolderInterpretation.MIXED, scan1.start.interpretation)
-        assertNull(scan1.start.keepOriginals)
-        assertNull(scan1.start.facet)
+        assertEquals(true, scan1.start.keepOriginals)
+        assertEquals("work", scan1.start.facet)
+        assertEquals(InitialSetupSeedState.RECONCILE, engine.photoState(folderId)!!.initialSeedState)
+        assertTrue(engine.hydratePhotoCollection(folderId, PhotoCollectionRef.Folder("dev-1", folderId), plan = scan1))
+        assertEquals(InitialSetupSeedState.NONE, engine.photoState(folderId)!!.initialSeedState)
         assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = scan1))
         val cfg1 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
         assertEquals(
             linkedMapOf<String, Any?>(
                 "folder_id" to folderId,
-                "keep_originals" to true,
                 "initial_range" to "none",
-                "facet" to "work",
             ),
             cfg1.request.toJsonMap(),
         )
@@ -2403,15 +2435,28 @@ class PhotoFolderEngineTest {
         assertFalse(legacyScanned.pauseDirty)
         assertFalse(legacyScanned.facetDirty)
 
-        // Persisted facet_dirty=true when FolderRecord.facet==null is sanitized on loadPhotoStates().
+        // Persisted facet_dirty=true when FolderRecord.facet==null (offline named->none clear) survives reload
+        // and flushes explicit {"folder_id": "...", "facet": null} without deadlock.
         photoFile.writeText(
             """{"schema":1,"next_seq":2,"items":{},"scan_completed":true,"needs_full_scan":false,"config_dirty":true,"facet_dirty":true}""",
         )
-        val sanitizedEngine = FolderEngine(ledgerFile, fs, clock)
-        sanitizedEngine.setJournalSupportsFolderPhotos(true)
-        assertFalse(sanitizedEngine.photoState(folderId)!!.facetDirty)
-        assertFalse(sanitizedEngine.photoState(folderId)!!.configDirty)
-        assertNull(sanitizedEngine.nextPhotoConfigurePlan(folderId, appPaused = false))
+        val persistedClearEngine = FolderEngine(ledgerFile, fs, clock)
+        persistedClearEngine.setJournalSupportsFolderPhotos(true)
+        assertTrue(persistedClearEngine.photoState(folderId)!!.facetDirty)
+        assertTrue(persistedClearEngine.photoState(folderId)!!.configDirty)
+        val persistedClearPlan = persistedClearEngine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertTrue(persistedClearPlan.request.clearFacet)
+        assertNull(persistedClearPlan.request.facet)
+        assertEquals("""{"folder_id":"$folderId","facet":null}""", toJson(persistedClearPlan.request.toJsonMap()))
+        // Concurrent setFacet("work") while clear is in flight keeps facetDirty=true and sends "work" next.
+        assertTrue(persistedClearEngine.setFacet(folderId, FacetOption("work", "Work")))
+        assertTrue(persistedClearEngine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = persistedClearPlan))
+        assertTrue(persistedClearEngine.photoState(folderId)!!.facetDirty)
+        val followUpSetPlan = persistedClearEngine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals("""{"folder_id":"$folderId","facet":"work"}""", toJson(followUpSetPlan.request.toJsonMap()))
+        assertTrue(persistedClearEngine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = followUpSetPlan))
+        assertFalse(persistedClearEngine.photoState(folderId)!!.facetDirty)
+        assertNull(persistedClearEngine.nextPhotoConfigurePlan(folderId, appPaused = false))
     }
 
     @Test
@@ -2876,5 +2921,115 @@ class PhotoFolderEngineTest {
                 "non-folder-photos route $path must not send $FOLDER_PHOTOS_VERSION_HEADER",
             )
         }
+    }
+
+    @Test
+    fun nondefaultInitialSetupReconcilesMissingVsExistingCollectionAndPreservesInFlightEdits() {
+        val dir = tempDir()
+        val ledger = File(dir, "ledger.json")
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+
+        val engine = FolderEngine(ledger, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+        assertTrue(engine.setPhotoInterpretation(folderId, FolderInterpretation.MIXED))
+        assertTrue(engine.setFacet(folderId, FacetOption("work", "Work")))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        val stateFile = File(File(dir, "photos"), "$folderId.json")
+        assertEquals(InitialSetupSeedState.PENDING, engine.photoState(folderId)!!.initialSeedState)
+        assertNull(engine.nextPhotoInitialSeedReconcileProbe(folderId))
+
+        // 1. Pre-send persistence puts initial_seed_state="reconcile" on disk before wire send.
+        val firstAttempt = engine.nextPhotoFullScanPlanOutcome(folderId, "Pixel", consumeActivation = true)
+            as PhotoFullScanPlanOutcome.Ready
+        assertEquals(true, firstAttempt.plan.start.activate)
+        assertEquals(true, firstAttempt.plan.start.keepOriginals)
+        assertEquals("work", firstAttempt.plan.start.facet)
+        assertEquals(InitialSetupSeedState.RECONCILE, engine.photoState(folderId)!!.initialSeedState)
+        assertEquals(InitialSetupSeedState.RECONCILE, PhotoFolderState.loadFromFile(stateFile).initialSeedState)
+
+        // 2. Ambiguous retry where journal reports ready_to_set_up / never_set_up (first request never created collection):
+        //    read-only probe recovers initialSeedState=PENDING so retry re-seeds keep_originals=true & facet="work"!
+        val probeReq = engine.nextPhotoInitialSeedReconcileProbe(folderId)!!
+        assertEquals(
+            linkedMapOf<String, Any?>("folder_id" to folderId, "source_enabled" to false),
+            probeReq.toJsonMap(),
+        )
+        val neverSetUpStatus = PhotoCollectionStatus(
+            contractVersion = 1,
+            collection = PhotoCollectionRef.Folder("dev-1", folderId),
+            displayName = "Camera",
+            state = PhotoCollectionState.READY_TO_SET_UP,
+            substate = "never_set_up",
+            keepOriginals = false,
+            counts = PhotoCollectionCounts(),
+        )
+        assertTrue(engine.reconcilePhotoInitialSeed(folderId, neverSetUpStatus))
+        assertEquals(InitialSetupSeedState.PENDING, engine.photoState(folderId)!!.initialSeedState)
+        assertEquals(InitialSetupSeedState.PENDING, PhotoFolderState.loadFromFile(stateFile).initialSeedState)
+        val recoveredAttempt = engine.nextPhotoFullScanPlanOutcome(folderId, "Pixel", consumeActivation = true)
+            as PhotoFullScanPlanOutcome.Ready
+        assertEquals(false, recoveredAttempt.plan.start.activate)
+        assertEquals(true, recoveredAttempt.plan.start.keepOriginals)
+        assertEquals("work", recoveredAttempt.plan.start.facet)
+        assertEquals(InitialSetupSeedState.RECONCILE, engine.photoState(folderId)!!.initialSeedState)
+
+        // 3. Ambiguous retry where journal reports existing saved collection (lost 200 OK reply):
+        //    reconcile clears initialSeedState=NONE so retry omits keep_originals & facet!
+        val existingStatus = PhotoCollectionStatus(
+            contractVersion = 1,
+            collection = PhotoCollectionRef.Folder("dev-1", folderId),
+            displayName = "Camera",
+            state = PhotoCollectionState.SETTING_UP,
+            substate = "scanning",
+            interpretation = FolderInterpretation.MIXED,
+            keepOriginals = false,
+            counts = PhotoCollectionCounts(),
+        )
+        assertTrue(engine.reconcilePhotoInitialSeed(folderId, existingStatus))
+        assertEquals(InitialSetupSeedState.NONE, engine.photoState(folderId)!!.initialSeedState)
+        assertEquals(InitialSetupSeedState.NONE, PhotoFolderState.loadFromFile(stateFile).initialSeedState)
+        assertNull(engine.nextPhotoInitialSeedReconcileProbe(folderId))
+        val retryAfterLostReply = engine.nextPhotoFullScanPlanOutcome(folderId, "Pixel", consumeActivation = true)
+            as PhotoFullScanPlanOutcome.Ready
+        assertEquals(false, retryAfterLostReply.plan.start.activate)
+        assertNull(retryAfterLostReply.plan.start.keepOriginals)
+        assertNull(retryAfterLostReply.plan.start.facet)
+
+        // 4. In-flight post-confirm edit while initial scan/start is in flight (RECONCILE) is NOT dropped
+        //    when hydratePhotoCollection clears initialSeedState=NONE.
+        val engine2 = FolderEngine(File(tempDir(), "ledger2.json"), fs, clock)
+        engine2.setJournalSupportsFolderPhotos(true)
+        val fid2 = (engine2.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertTrue(engine2.setPhotoKeepOriginals(fid2, true))
+        assertTrue(engine2.setFacet(fid2, FacetOption("work", "Work")))
+        assertEquals(ConfirmResult.Ok, engine2.confirmFolder(fid2, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine2, edge)
+        val inFlightScan = engine2.nextPhotoFullScanPlanOutcome(fid2, "Pixel", consumeActivation = true)
+            as PhotoFullScanPlanOutcome.Ready
+        assertEquals(InitialSetupSeedState.RECONCILE, engine2.photoState(fid2)!!.initialSeedState)
+        // Explicit post-confirm edit arrives while scan/start is in flight!
+        assertTrue(engine2.setPhotoKeepOriginals(fid2, false))
+        assertTrue(engine2.photoState(fid2)!!.keepOriginalsDirty)
+        assertTrue(engine2.hydratePhotoCollection(fid2, PhotoCollectionRef.Folder("dev-1", fid2), plan = inFlightScan.plan))
+        assertEquals(InitialSetupSeedState.NONE, engine2.photoState(fid2)!!.initialSeedState)
+        assertTrue(engine2.photoState(fid2)!!.keepOriginalsDirty)
+        assertTrue(engine2.markPhotoFullScanCompleted(fid2, fakeStatus(fid2, "dev-1"), plan = inFlightScan.plan))
+        val cfgAfterInFlight = engine2.nextPhotoConfigurePlan(fid2, appPaused = false)!!
+        assertEquals(
+            linkedMapOf<String, Any?>(
+                "folder_id" to fid2,
+                "keep_originals" to false,
+                "initial_range" to "none",
+            ),
+            cfgAfterInFlight.request.toJsonMap(),
+        )
     }
 }

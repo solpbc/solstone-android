@@ -1777,6 +1777,16 @@ data class FolderPhotoStatusRequest(
     }
 }
 
+/** Minimal read-only status probe (`source_enabled: false`) that never creates a collection or mutates settings. */
+data class FolderPhotoStatusProbeRequest(
+    val folderId: String,
+) {
+    fun toJsonMap(): Map<String, Any?> = linkedMapOf<String, Any?>(
+        "folder_id" to folderId,
+        "source_enabled" to false,
+    )
+}
+
 data class FolderPhotoStatusResponse(
     val ok: Boolean,
     val status: PhotoCollectionStatus,
@@ -1805,6 +1815,7 @@ data class FolderPhotoConfigureRequest(
     val keepCandidateIds: List<String> = emptyList(),
     val dropCandidateIds: List<String> = emptyList(),
     val facet: String? = null,
+    val clearFacet: Boolean = false,
 ) {
     fun toJsonMap(): Map<String, Any?> = linkedMapOf<String, Any?>(
         "folder_id" to folderId,
@@ -1819,7 +1830,11 @@ data class FolderPhotoConfigureRequest(
         if (turnOff) put("turn_off", true)
         if (keepCandidateIds.isNotEmpty()) put("keep_candidate_ids", keepCandidateIds)
         if (dropCandidateIds.isNotEmpty()) put("drop_candidate_ids", dropCandidateIds)
-        facet?.let { put("facet", it) }
+        if (facet != null) {
+            put("facet", facet)
+        } else if (clearFacet) {
+            put("facet", null)
+        }
     }
 }
 

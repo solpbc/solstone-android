@@ -68,6 +68,7 @@ import app.solstone.core.folders.photoScanChanges
 import app.solstone.core.folders.photoScanFinish
 import app.solstone.core.folders.photoScanStart
 import app.solstone.core.folders.photoStatus
+import app.solstone.core.folders.photoStatusProbe
 import app.solstone.core.folders.photoWanted
 import app.solstone.core.folders.prepareFolderUpload
 import app.solstone.core.folders.resolvePhotoAuthStatus
@@ -1168,7 +1169,82 @@ class FoldersSession(
                 is PhotoStatusStepOutcome.Stop -> return preStatus.outcome
             }
 
-            // Step 3: Initial, 0-item bootstrap, or restart full scan.
+            // Step 3a: On an ambiguous retry of an initial setup scan/start that carried nondefault
+            // setup choices, probe read-only status once to distinguish a missing first request
+            // (`ready_to_set_up`/`never_set_up` -> recover seed) from saved or turned-off state
+            // (anything else -> clear seed, never replay initial choices over existing journal state).
+            val reconcileStep = checks.blocking(10) {
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
+                    PhotoActorStep.Revoked
+                } else {
+                    val probeReq = engine.nextPhotoInitialSeedReconcileProbe(folderId)
+                    if (probeReq != null) PhotoActorStep.Value(probeReq) else PhotoActorStep.NoWork
+                }
+            }
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            if (reconcileStep == null) {
+                hadRetryable = true
+                continue
+            }
+            var reconcileOk = true
+            when (reconcileStep) {
+                PhotoActorStep.Revoked -> continue
+                PhotoActorStep.NoWork -> Unit
+                is PhotoActorStep.Value -> {
+                    when (val outcome = runCatching { photoStatusProbe(client, reconcileStep.value) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                        is PhotoRouteOutcome.Ok -> {
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            val applied = checks.blocking(10) {
+                                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
+                                    PhotoActorStep.Revoked
+                                } else {
+                                    val ok = engine.reconcilePhotoInitialSeed(
+                                        folderId = folderId,
+                                        status = outcome.value.status,
+                                        expectedEpoch = passEpoch,
+                                    )
+                                    if (ok) {
+                                        publishLocked()
+                                    }
+                                    PhotoActorStep.Value(ok)
+                                }
+                            }
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            when (applied) {
+                                null -> {
+                                    hadRetryable = true
+                                    reconcileOk = false
+                                }
+                                PhotoActorStep.Revoked -> {
+                                    folderRevoked = true
+                                    reconcileOk = false
+                                }
+                                PhotoActorStep.NoWork -> {
+                                    hadRetryable = true
+                                    reconcileOk = false
+                                }
+                                is PhotoActorStep.Value -> if (!applied.value) {
+                                    hadRetryable = true
+                                    reconcileOk = false
+                                }
+                            }
+                        }
+                        PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                        PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                        PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, PhotoRouteOutcome.ScanRestart, is PhotoRouteOutcome.Rejected -> {
+                            when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                            }
+                            reconcileOk = false
+                        }
+                    }
+                }
+            }
+            if (folderRevoked || !reconcileOk) continue
+
+            // Step 3b: Initial, 0-item bootstrap, or restart full scan.
             val fullScanStep = checks.blocking(15) {
                 if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
                     PhotoActorStep.Revoked
