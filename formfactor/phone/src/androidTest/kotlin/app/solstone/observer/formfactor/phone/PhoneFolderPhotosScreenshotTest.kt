@@ -445,5 +445,29 @@ class PhoneFolderPhotosScreenshotTest {
                 PhoneFoldersListPane(onOpenFolder = {})
             }
         }
+
+        // 13 & 14. Both photo folder settings and explanations at 200% font scale (light)
+        capture(
+            name = "pf-13-settings-fullsize-font200-light.png",
+            dark = false,
+            fontScale = 2.0f,
+            state = PhoneFoldersState(folders = listOf(setupCamera), capability = true, folderPhotosCapability = true, paired = true),
+            afterRender = { composeRule.onNodeWithTag("folderPhotosKeepOriginalsSwitch").performScrollTo() },
+        ) {
+            Box(Modifier.width(412.dp).height(860.dp)) {
+                PhoneFolderDetailPane(folderId = "cam", onBack = {})
+            }
+        }
+        capture(
+            name = "pf-14-settings-interpretation-font200-light.png",
+            dark = false,
+            fontScale = 2.0f,
+            state = PhoneFoldersState(folders = listOf(setupCamera), capability = true, folderPhotosCapability = true, paired = true),
+            afterRender = { composeRule.onNodeWithTag("folderPhotosInterpretationNote").performScrollTo() },
+        ) {
+            Box(Modifier.width(412.dp).height(860.dp)) {
+                PhoneFolderDetailPane(folderId = "cam", onBack = {})
+            }
+        }
     }
 }

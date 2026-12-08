@@ -11077,21 +11077,21 @@
     },
     {
       "id": "android.folders.photos.interpretation.note",
-      "source": "374ce2cde0c7f7960898ae2c874c9692ff13160726a63fe75e4616291eed130f",
+      "source": "fe3739d1033af942000e4c224572aeeff356182d72c551e5ec72205384955938",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
     },
     {
       "id": "android.folders.photos.keep.originals",
-      "source": "d3a077d85ac0370c9e9ef48d537b8fc71173064bffd2361db3865179583fe15d",
+      "source": "d5f6710ef257e2a9ad9b64221351d84f9cb5d8caa62c518a19260080bbf4cac2",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
     },
     {
       "id": "android.folders.photos.keep.originals.desc",
-      "source": "b05c1e836ab97f22a98f865f8f347e1cd53aaf5522c55fda6c9f660e0f738da4",
+      "source": "8bf4bda7130007b4fc5d1e03fa8052f0bfab88abbe252d0a8c29dedf9d47d7f4",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -11189,7 +11189,7 @@
     },
     {
       "id": "android.folders.photos.status.originals",
-      "source": "e54019202b38268298b3b3232b1b1c9816229971ad79780de474b9d4dbb00fde",
+      "source": "227719f0a6a77e4d45955138555aff64a586b63e6bfa7d099692ff06d52d4a36",
       "contract": "fd40782cddfa743465c38a5cf60c981b87c1f3e19b8a1fc15ee94e6db513b44b",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -11294,7 +11294,7 @@
     },
     {
       "id": "android.folders.photos.use.selection.setup.off",
-      "source": "f724de0b8749c02968cdebd75cd9c6d3d5907fdccd630e21b285b31736870590",
+      "source": "21fe64530d5d29ab01f85dbf52c19e4e34bdb3d9d4ab5bfdd0b7ebff0cb02f4d",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []

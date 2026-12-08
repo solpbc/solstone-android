@@ -2012,7 +2012,7 @@ android.import.review.detail.journal = waiting in your journal. preview and conf
 android.legal.english.notice = the privacy policy is in English. if you have questions, ask at support.solstone.app.
 android.folders.photos.heading = photos in this folder
 android.folders.photos.use.selection = choose photos with your journal
-android.folders.photos.use.selection.setup.off = when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small copies by default.
+android.folders.photos.use.selection.setup.off = when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small previews by default.
 android.folders.photos.use.selection.off = existing photos stay as they are. turning this on applies only to new photos added going forward.
 android.folders.photos.use.selection.setup.on = your journal chooses which photos to bring in from their photo details before the solstone app reads full files. choosing a range below leaves older photos untouched.
 android.folders.photos.future.only.note = applies to new photos added going forward. older photos stay as they are unless you include them.
@@ -2021,9 +2021,9 @@ android.folders.photos.use.selection.on = your journal chooses which photos to b
 android.folders.photos.interpretation = what kind of folder this is
 android.folders.photos.mixed = mixed folder
 android.folders.photos.personal = personal photo collection
-android.folders.photos.interpretation.note = personal photo collections let your journal choose from dated photos in this folder. mixed folders leave photos out unless they're dated and in a camera folder, or dated with a positive rating, caption, or keywords. you can also include any photo in your journal.
-android.folders.photos.keep.originals = keep original photo files
-android.folders.photos.keep.originals.desc = small copies of chosen photos come in by default. turning this on keeps original files (up to 64 MB in supported formats) going forward for newly chosen photos. photos already in your journal stay as they are.
+android.folders.photos.interpretation.note = personal photo collections let your journal choose from dated photos in this folder. mixed folders leave photos out unless they're dated and in a camera folder, or dated with a positive rating, caption, or keywords. in your journal, you can review left-out photos and include eligible ones. screenshots stay out of photo selection.
+android.folders.photos.keep.originals = keep full-size photo files
+android.folders.photos.keep.originals.desc = small previews of chosen photos come in by default. turning this on keeps the full-size files android makes available (up to 64 MB in supported formats) for newly chosen photos going forward. android can strip location, and the solstone app can't verify those files match the originals. photos already in your journal stay as they are.
 android.folders.photos.span.activity.only = this range covers everything else in this folder. older photos stay as they are.
 android.folders.photos.include.older = include older photos
 android.folders.photos.scan.older = scan older photos
@@ -2083,8 +2083,8 @@ android.folders.photos.status.unavailable =
     }
 android.folders.photos.status.originals =
     { $count ->
-        [one] { $count } original file chosen
-       *[other] { $count } original files chosen
+        [one] { $count } full-size file chosen
+       *[other] { $count } full-size files chosen
     }
 android.folders.photos.status.undated =
     { $count ->

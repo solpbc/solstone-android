@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app, to the owner, description under keep original photo files switch",
-  "context": "the solstone app, to the owner, description under keep original photo files switch",
+  "description": "the solstone app, to the owner, description under keep full-size photo files switch distinguishing small previews from the full-size files android makes available",
+  "context": "the solstone app, to the owner, description under keep full-size photo files switch distinguishing small previews from the full-size files android makes available",
   "surfaces": [
     "phone"
   ],
@@ -9,8 +9,8 @@
   ],
   "arguments": [],
   "format_intent": "text",
-  "max_length": 320,
-  "source_revision": "b05c1e836ab97f22a98f865f8f347e1cd53aaf5522c55fda6c9f660e0f738da4",
+  "max_length": 400,
+  "source_revision": "8bf4bda7130007b4fc5d1e03fa8052f0bfab88abbe252d0a8c29dedf9d47d7f4",
   "risk": "routine",
   "auto_merge": true
 }

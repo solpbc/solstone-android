@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app, to the owner, switch label for opting into keeping original photo files going forward",
-  "context": "the solstone app, to the owner, switch label for opting into keeping original photo files going forward",
+  "description": "the solstone app, to the owner, switch label for opting into keeping full-size photo files android makes available going forward",
+  "context": "the solstone app, to the owner, switch label for opting into keeping full-size photo files android makes available going forward",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 60,
-  "source_revision": "d3a077d85ac0370c9e9ef48d537b8fc71173064bffd2361db3865179583fe15d",
+  "source_revision": "d5f6710ef257e2a9ad9b64221351d84f9cb5d8caa62c518a19260080bbf4cac2",
   "risk": "routine",
   "auto_merge": true
 }

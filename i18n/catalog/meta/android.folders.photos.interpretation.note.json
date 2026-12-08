@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app, to the owner, note explaining personal photo collection vs mixed folder selection",
-  "context": "the solstone app, to the owner, note explaining personal photo collection vs mixed folder selection",
+  "description": "the solstone app, to the owner, note explaining personal photo collection vs mixed folder selection and journal review within eligibility rules (excluding screenshots)",
+  "context": "the solstone app, to the owner, note explaining personal photo collection vs mixed folder selection and journal review within eligibility rules (excluding screenshots)",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 380,
-  "source_revision": "374ce2cde0c7f7960898ae2c874c9692ff13160726a63fe75e4616291eed130f",
+  "source_revision": "fe3739d1033af942000e4c224572aeeff356182d72c551e5ec72205384955938",
   "risk": "routine",
   "auto_merge": true
 }

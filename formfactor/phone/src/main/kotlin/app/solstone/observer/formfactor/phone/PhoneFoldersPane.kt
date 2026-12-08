@@ -1229,7 +1229,10 @@ private fun FolderPhotosSection(
                 }
             }
         }
-        PaneNote(phoneText("android.folders.photos.interpretation.note"))
+        PaneNote(
+            text = phoneText("android.folders.photos.interpretation.note"),
+            modifier = Modifier.testTag("folderPhotosInterpretationNote"),
+        )
     }
 
     if (spec.showStatusCard) {

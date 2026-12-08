@@ -225,9 +225,9 @@
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e68656164696e67">"how far back to look for photos"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e6e6f6e65">"no chosen photos in this range."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e">"what kind of folder this is"</string>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e2e6e6f7465">"personal photo collections let your journal choose from dated photos in this folder. mixed folders leave photos out unless they're dated and in a camera folder, or dated with a positive rating, caption, or keywords. you can also include any photo in your journal."</string>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c73">"keep original photo files"</string>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c732e64657363">"small copies of chosen photos come in by default. turning this on keeps original files (up to 64 MB in supported formats) going forward for newly chosen photos. photos already in your journal stay as they are."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e2e6e6f7465">"personal photo collections let your journal choose from dated photos in this folder. mixed folders leave photos out unless they're dated and in a camera folder, or dated with a positive rating, caption, or keywords. in your journal, you can review left-out photos and include eligible ones. screenshots stay out of photo selection."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c73">"keep full-size photo files"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c732e64657363">"small previews of chosen photos come in by default. turning this on keeps the full-size files android makes available (up to 64 MB in supported formats) for newly chosen photos going forward. android can strip location, and the solstone app can't verify those files match the originals. photos already in your journal stay as they are."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e6d69786564">"mixed folder"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e6f70656e2e6a6f75726e616c">"open in your journal"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e706572736f6e616c">"personal photo collection"</string>
@@ -251,8 +251,8 @@
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e6e6f6e65">"no chosen photos yet."</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e6f726967696e616c73">
-    <item quantity="one">"⁨%1$s⁩ original file chosen"</item>
-    <item quantity="other">"⁨%1$s⁩ original files chosen"</item>
+    <item quantity="one">"⁨%1$s⁩ full-size file chosen"</item>
+    <item quantity="other">"⁨%1$s⁩ full-size files chosen"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e706175736564">"photo selection is paused. no photos are coming in."</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e70656e64696e672e6a6f75726e616c">
@@ -286,7 +286,7 @@
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e">"choose photos with your journal"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6666">"existing photos stay as they are. turning this on applies only to new photos added going forward."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6e">"your journal chooses which photos to bring in from their photo details before the solstone app reads full files."</string>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6666">"when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small copies by default."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6666">"when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small previews by default."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6e">"your journal chooses which photos to bring in from their photo details before the solstone app reads full files. choosing a range below leaves older photos untouched."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e616c72656164792e6e6f7465">"ఇప్పటికే మీ జర్నల్‌లో ఉన్న అంశాలు మళ్ళీ స్వీకరించబడవు."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e6265666f72652e636f6e6669726d">"మీరు నిర్ధారించే వరకు ఈ ఫోల్డర్ నుండి ఏదీ స్వీకరించబడదు."</string>

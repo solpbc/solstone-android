@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app, to the owner, detail line showing count of chosen original photo files",
-  "context": "the solstone app, to the owner, detail line showing count of chosen original photo files",
+  "description": "the solstone app, to the owner, detail line showing count of chosen full-size photo files",
+  "context": "the solstone app, to the owner, detail line showing count of chosen full-size photo files",
   "surfaces": [
     "phone"
   ],
@@ -16,7 +16,7 @@
   ],
   "format_intent": "cardinal",
   "max_length": 90,
-  "source_revision": "e54019202b38268298b3b3232b1b1c9816229971ad79780de474b9d4dbb00fde",
+  "source_revision": "227719f0a6a77e4d45955138555aff64a586b63e6bfa7d099692ff06d52d4a36",
   "risk": "routine",
   "auto_merge": true,
   "selector": {
