@@ -1427,11 +1427,13 @@ class PhotoFolderEngineTest {
         assertTrue(engine.resumeFolder(idA))
         engine.markPhotoConfigureApplied(idA, fakeStatus(idA, "dev-1"))
 
-        // configDirty, needsFullScan, !scanCompleted, and attention != null block pixel delivery only.
-        engine.photoState(idA)!!.configDirty = true
+        // configDirty (pending field edit), needsFullScan, !scanCompleted, and attention != null block pixel delivery only.
+        engine.photoState(idA)!!.pauseDirty = true
+        assertTrue(engine.photoState(idA)!!.configDirty)
         assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
         assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA))
-        engine.photoState(idA)!!.configDirty = false
+        engine.photoState(idA)!!.pauseDirty = false
+        assertFalse(engine.photoState(idA)!!.configDirty)
 
         engine.photoState(idA)!!.needsFullScan = true
         assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
@@ -1601,10 +1603,10 @@ class PhotoFolderEngineTest {
         assertFalse(engine.markPhotoFullScanCompleted(folderId, otherStatus, expectedEpoch = staleEpoch))
         assertEquals(col, ps.runtimeCollection)
 
-        ps.configDirty = true
+        ps.pauseDirty = true
         assertFalse(engine.markPhotoConfigureApplied(folderId, otherStatus, expectedEpoch = staleEpoch))
         assertTrue(ps.configDirty)
-        ps.configDirty = false
+        ps.pauseDirty = false
 
         val fakeChangeReq = FolderPhotoScanChangesRequest(
             folderId = folderId,
@@ -1779,7 +1781,7 @@ class PhotoFolderEngineTest {
         // 3. Step 4 configure and unlockHistory mutual exclusion (even if in-flight configure fails with 503 or succeeds later).
         ps.pendingRange = RangeSpec.none()
         ps.pendingWidenRange = null
-        ps.configDirty = true
+        assertTrue(ps.configDirty)
         val cfgPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
         assertEquals(RangeSpec.none(), cfgPlan.request.range)
         assertNull(cfgPlan.request.widenRange)
@@ -1795,11 +1797,14 @@ class PhotoFolderEngineTest {
         assertNull(ps.pendingRange)
         assertEquals(RangeSpec.all(), ps.pendingWidenRange)
 
-        // Drain the follow-up scan & configure, then verify concurrent owner mutations preserve configDirty.
+        // Drain the follow-up scan & configure, then verify concurrent owner mutations preserve their dirty flags.
         engine.scanAll(folderId)
         runPendingPhotoProbes(engine, edge)
         val scanPlan3 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
         assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = scanPlan3))
+        val drainWiden = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = drainWiden))
+        assertFalse(ps.configDirty)
 
         val ownerMutations: List<() -> Unit> = listOf(
             { assertTrue(engine.pauseFolder(folderId)) },
@@ -1809,11 +1814,15 @@ class PhotoFolderEngineTest {
             { assertTrue(engine.setFacet(folderId, FacetOption("work", "Work"))) },
         )
         for (mutate in ownerMutations) {
-            ps.configDirty = true
+            ps.pendingInitialRange = RangeSpec.none()
             val p = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
             mutate()
             assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = p))
+            assertNull(ps.pendingInitialRange, "applied initial_range must clear even when another field mutated concurrently")
             assertTrue(ps.configDirty, "concurrent owner mutation during in-flight configure must keep configDirty=true")
+            val followUp = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+            assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = followUp))
+            assertFalse(ps.configDirty)
         }
 
         // 4. resolvePhotoAuthStatus mapping (timeout fails closed distinctly from revoked and pairing-left).
@@ -1904,7 +1913,7 @@ class PhotoFolderEngineTest {
         assertEquals(RangeSpec.none(), reloadedExplicit.pendingRange)
         assertNull(reloadedExplicit.pendingInitialRange)
 
-        val autoState = PhotoFolderState(pendingInitialRange = RangeSpec.none(), configDirty = true)
+        val autoState = PhotoFolderState(pendingInitialRange = RangeSpec.none())
         val reloadedAuto = PhotoFolderState.fromJsonText(autoState.toJsonText())
         assertEquals(RangeSpec.none(), reloadedAuto.pendingInitialRange)
         assertNull(reloadedAuto.pendingRange)
@@ -1913,6 +1922,11 @@ class PhotoFolderEngineTest {
         val migratedLegacy = PhotoFolderState.fromJsonText(legacyPreUpgradeJson)
         assertEquals(RangeSpec.none(), migratedLegacy.pendingInitialRange)
         assertNull(migratedLegacy.pendingRange)
+        assertFalse(migratedLegacy.interpretationDirty)
+        assertFalse(migratedLegacy.keepOriginalsDirty)
+        assertFalse(migratedLegacy.pauseDirty)
+        assertFalse(migratedLegacy.facetDirty)
+        assertFalse(migratedLegacy.activateNextScan, "migration must never invent activate=true")
 
         val corruptHistoricalInitialJson = """{"schema":1,"next_seq":1,"items":{},"scan_completed":true,"needs_full_scan":false,"config_dirty":true,"pending_initial_range":"30d"}"""
         val sanitizedCorrupt = PhotoFolderState.fromJsonText(corruptHistoricalInitialJson)
@@ -1985,7 +1999,7 @@ class PhotoFolderEngineTest {
         assertEquals(RangeSpec.all(), widenPlan.request.widenRange)
 
         // 5. scanOlderPhotos before scanCompleted keeps automatic pendingInitialRange="none" (never ordinary pendingRange).
-        val freshState = PhotoFolderState(scanCompleted = false, needsFullScan = true, configDirty = false)
+        val freshState = PhotoFolderState(scanCompleted = false, needsFullScan = true)
         freshState.scanOlderPhotos()
         assertEquals(RangeSpec.none(), freshState.pendingInitialRange)
         assertNull(freshState.pendingRange)
@@ -2105,5 +2119,762 @@ class PhotoFolderEngineTest {
         assertFalse(ps.pendingWanted.containsKey(cidA))
         assertTrue(ps.pendingWanted.containsKey(cidB), "queued item B must stay pending after A commits")
         assertEquals(1L, engine.folderById(folderId)!!.itemsTakenIn)
+    }
+
+    @Test
+    fun automaticSetupRepeatScansAndSingleEditsPreserveJournalSettingsAndTombstone() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        val pic2 = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:05:00")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+
+        // 1. Default fresh setup: scan/start sends activate=true + interpretation (omits keep_originals & facet);
+        //    configure sends strictly {"folder_id", "initial_range": "none"} even while appPaused=true.
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        val firstScan = engine.nextPhotoFullScanPlan(folderId, "Pixel", consumeActivation = true)!!
+        val firstScanJson = firstScan.start.toJsonMap()
+        assertEquals(true, firstScanJson["activate"])
+        assertEquals("personal_photo_collection", firstScanJson["interpretation"])
+        assertFalse(firstScanJson.containsKey("keep_originals"))
+        assertFalse(firstScanJson.containsKey("facet"))
+        // One-shot consumeActivation persists activateNextScan=false BEFORE the request leaves the device,
+        // so a retry after a lost reply sends activate=false (never replaying activate=true over a later turn-off).
+        assertFalse(engine.photoState(folderId)!!.activateNextScan)
+        val reloadedAfterConsume = FolderEngine(ledgerFile, fs, clock)
+        reloadedAfterConsume.setJournalSupportsFolderPhotos(true)
+        assertFalse(reloadedAfterConsume.photoState(folderId)!!.activateNextScan)
+        assertEquals(false, reloadedAfterConsume.nextPhotoFullScanPlan(folderId, "Pixel", consumeActivation = true)!!.start.activate)
+
+        assertTrue(engine.hydratePhotoCollection(folderId, PhotoCollectionRef.Folder("dev-1", folderId), plan = firstScan))
+
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = firstScan))
+        // Incremental scan/changes must wait until initial_range="none" commits.
+        fs.put(PRIMARY_CAMERA_TREE, "b.jpg", pic2, modifiedMs = clock.nowMs() - 90_000L, docId = "primary:DCIM/Camera/b.jpg")
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.nextPhotoChanges(folderId).isEmpty(), "buildPendingChanges must wait while pendingInitialRange is pending")
+
+        val autoCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = true)!!
+        assertEquals(
+            linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none"),
+            autoCfg.request.toJsonMap(),
+        )
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = autoCfg))
+        assertEquals(1, engine.nextPhotoChanges(folderId).size, "buildPendingChanges must resume once initial_range clears")
+        engine.markPhotoChangesApplied(folderId, engine.nextPhotoChanges(folderId).single(), fakeStatus(folderId, "dev-1"))
+
+        // 2. Explicit single-setting edits emit ONLY the edited field; appPaused=true never injects paused.
+        assertTrue(engine.setFacet(folderId, FacetOption("work", "Work")))
+        val facetCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = true)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "facet" to "work"), facetCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = facetCfg))
+
+        assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+        val keepCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = true)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "keep_originals" to true), keepCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = keepCfg))
+
+        assertTrue(engine.setPhotoInterpretation(folderId, FolderInterpretation.MIXED))
+        val interpCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = true)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "interpretation" to "mixed"), interpCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = interpCfg))
+
+        assertTrue(engine.pauseFolder(folderId))
+        val pauseCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to true), pauseCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = pauseCfg))
+
+        // resumeFolder while appPaused=true still sends paused=false (never appPaused=true).
+        assertTrue(engine.resumeFolder(folderId))
+        val resumeCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = true)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to false), resumeCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = resumeCfg))
+
+        // 3. Routine rescans (409 scan_restart, scanOlderPhotos, unlockPhotoHistory) send activate=false and omit keep_originals/facet.
+        assertTrue(engine.markPhotoScanRestart(folderId))
+        val restartScan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        val restartScanJson = restartScan.start.toJsonMap()
+        assertEquals(false, restartScanJson["activate"])
+        assertFalse(restartScanJson.containsKey("keep_originals"))
+        assertFalse(restartScanJson.containsKey("facet"))
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = restartScan))
+        assertNull(engine.nextPhotoConfigurePlan(folderId, appPaused = false))
+
+        assertTrue(engine.scanOlderPhotos(folderId))
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val olderScan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertEquals(false, olderScan.start.activate)
+        assertNull(olderScan.start.keepOriginals)
+        assertNull(olderScan.start.facet)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = olderScan))
+        assertNull(engine.nextPhotoConfigurePlan(folderId, appPaused = false))
+
+        // Explicit setPhotoKeepOriginals(false) during a pending full scan omits keep_originals on scan/start and sends false on configure.
+        assertTrue(engine.markPhotoScanRestart(folderId))
+        assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+        val scanWithKeepOff = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertNull(scanWithKeepOff.start.keepOriginals)
+        assertEquals(false, scanWithKeepOff.start.activate)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = scanWithKeepOff))
+        val keepOffCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "keep_originals" to false), keepOffCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = keepOffCfg))
+
+        // unlockPhotoHistory sends activate=false on scan/start and ONLY widen_range on configure.
+        assertTrue(engine.unlockPhotoHistory(folderId, RangeSpec.all()))
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val unlockScan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertEquals(false, unlockScan.start.activate)
+        assertNull(unlockScan.start.keepOriginals)
+        assertNull(unlockScan.start.facet)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = unlockScan))
+        val widenCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "widen_range" to "all"), widenCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = widenCfg))
+
+        // 4. Non-vacuous setFacet(work) -> setFacet(null) cancels facetDirty cleanly with zero pixel deadlock.
+        val epoch = engine.photoAuthEpoch(folderId)
+        assertTrue(engine.setFacet(folderId, FacetOption("personal", "Personal")))
+        assertTrue(engine.photoState(folderId)!!.facetDirty)
+        assertTrue(engine.setFacet(folderId, null))
+        assertFalse(engine.photoState(folderId)!!.facetDirty)
+        assertFalse(engine.photoState(folderId)!!.hasPendingConfigure(hasFacet = false))
+        assertNull(engine.nextPhotoConfigurePlan(folderId, appPaused = false))
+        assertTrue(engine.isPhotoPassAuthorized(folderId, epoch, appPaused = false, requirePixelDelivery = true))
+    }
+
+    @Test
+    fun nondefaultSetupRestartSetupSteadyConfirmAndPerFieldConcurrencyWorkCleanly() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+
+        // 1. Fresh setup with nondefault choices (keepOriginals=true, MIXED, facet="work"):
+        //    scan/start sends interpretation + activate=true (omits keep_originals/facet);
+        //    configure sends initial_range="none", keep_originals=true, facet="work" (omits interpretation/paused/display_name).
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+        assertTrue(engine.setPhotoInterpretation(folderId, FolderInterpretation.MIXED))
+        assertTrue(engine.setFacet(folderId, FacetOption("work", "Work")))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        val scan1 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertEquals(true, scan1.start.activate)
+        assertEquals(FolderInterpretation.MIXED, scan1.start.interpretation)
+        assertNull(scan1.start.keepOriginals)
+        assertNull(scan1.start.facet)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = scan1))
+        val cfg1 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(
+            linkedMapOf<String, Any?>(
+                "folder_id" to folderId,
+                "keep_originals" to true,
+                "initial_range" to "none",
+                "facet" to "work",
+            ),
+            cfg1.request.toJsonMap(),
+        )
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = cfg1))
+        assertFalse(engine.photoState(folderId)!!.configDirty)
+
+        // 2. restartSetup of a PAUSED folder -> confirmFolder restores PAUSED and sends paused=true on configure
+        //    without inventing activate=true (on an unmarked new journal activate=false succeeds);
+        //    setup-time edits on existing !scanCompleted state assign cleanly (no leaked interpretation or keep_originals=false).
+        assertTrue(engine.pauseFolder(folderId))
+        val pCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = pCfg))
+        assertTrue(engine.restartSetup())
+        assertFalse(engine.photoState(folderId)!!.activateNextScan, "restartSetup must not invent activate=true")
+        assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+        assertTrue(engine.setPhotoInterpretation(folderId, FolderInterpretation.PERSONAL_PHOTO_COLLECTION))
+        assertTrue(engine.setFacet(folderId, null))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        assertEquals(FolderMode.PAUSED, engine.folderById(folderId)!!.mode)
+        runPendingPhotoProbes(engine, edge)
+        val scan2 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertEquals(false, scan2.start.activate, "restartSetup / branch restart must not invent activate=true")
+        assertEquals(FolderInterpretation.PERSONAL_PHOTO_COLLECTION, scan2.start.interpretation)
+        assertNull(scan2.start.keepOriginals)
+        assertNull(scan2.start.facet)
+        // Ordinary repoint via regrantAccess also never invents activate=true.
+        val movedTree = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCameraRepoint"
+        fs.put(movedTree, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/CameraRepoint/a.jpg")
+        assertTrue(engine.regrantAccess(folderId, movedTree))
+        assertFalse(engine.photoState(folderId)!!.activateNextScan, "ordinary repoint must not invent activate=true")
+        assertTrue(engine.regrantAccess(folderId, PRIMARY_CAMERA_TREE))
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = scan2))
+        val cfg2 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(
+            linkedMapOf<String, Any?>(
+                "folder_id" to folderId,
+                "initial_range" to "none",
+                "paused" to true,
+            ),
+            cfg2.request.toJsonMap(),
+        )
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = cfg2))
+
+        // 3. Negative twin: steady-state confirmFolder ("Bring in older files", mode=ON) while !scanCompleted
+        //    MUST preserve explicit in-flight interpretationDirty and keepOriginalsDirty edits.
+        assertTrue(engine.resumeFolder(folderId))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1")))
+        assertTrue(engine.restartSetup())
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        assertEquals(FolderMode.ON, engine.folderById(folderId)!!.mode)
+        assertFalse(engine.photoState(folderId)!!.scanCompleted)
+        // Owner edits interpretation and keepOriginals while initial scan hasn't finished yet, then taps "Bring in older files".
+        assertTrue(engine.setPhotoInterpretation(folderId, FolderInterpretation.MIXED))
+        assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.ALL))
+        assertTrue(engine.photoState(folderId)!!.interpretationDirty, "steady-state confirmFolder must preserve interpretationDirty")
+        assertTrue(engine.photoState(folderId)!!.keepOriginalsDirty, "steady-state confirmFolder must preserve keepOriginalsDirty")
+        runPendingPhotoProbes(engine, edge)
+        val scan3 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = scan3))
+        val cfg3 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(
+            linkedMapOf<String, Any?>(
+                "folder_id" to folderId,
+                "interpretation" to "mixed",
+                "keep_originals" to false,
+                "initial_range" to "none",
+            ),
+            cfg3.request.toJsonMap(),
+        )
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = cfg3))
+
+        // 4. Per-field concurrent edits & ABA edit + offline persistence + legacy migration + facet_dirty sanitization.
+        assertTrue(engine.pauseFolder(folderId))
+        val inFlightPause = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        // Concurrent edit to keepOriginals (field B) while pause (field A) is in flight: A clears, B stays!
+        assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = inFlightPause))
+        assertFalse(engine.photoState(folderId)!!.pauseDirty, "applied field A must clear even when field B mutated")
+        assertTrue(engine.photoState(folderId)!!.keepOriginalsDirty, "concurrently mutated field B must stay dirty")
+
+        // ABA edit on same field while in flight keeps field dirty.
+        val inFlightKeep = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+        assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = inFlightKeep))
+        assertTrue(engine.photoState(folderId)!!.keepOriginalsDirty, "ABA edit on same field must keep field dirty")
+
+        // Offline reload preserves single-field dirty flag and contains zero journal identity.
+        val photoFile = File(dir, "photos/$folderId.json")
+        val persistedText = photoFile.readText()
+        assertTrue("\"keep_originals_dirty\":true" in persistedText)
+        assertFalse("interpretation_dirty" in persistedText)
+        assertFalse("pause_dirty" in persistedText)
+        assertFalse("dev-1" in persistedText)
+        val reloaded = FolderEngine(ledgerFile, fs, clock)
+        reloaded.setJournalSupportsFolderPhotos(true)
+        val reloadedCfg = reloaded.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "keep_originals" to true), reloadedCfg.request.toJsonMap())
+
+        // Legacy bare config_dirty=true with no range or dirty fields does not infer dirty flags or deadlock,
+        // and absent activate_next_scan defaults to !scanCompleted.
+        val legacyScanned = PhotoFolderState.fromJsonText(
+            """{"schema":1,"next_seq":1,"items":{},"scan_completed":true,"needs_full_scan":false,"config_dirty":true}""",
+        )
+        assertFalse(legacyScanned.configDirty)
+        assertFalse(legacyScanned.activateNextScan)
+        assertFalse(legacyScanned.interpretationDirty)
+        assertFalse(legacyScanned.keepOriginalsDirty)
+        assertFalse(legacyScanned.pauseDirty)
+        assertFalse(legacyScanned.facetDirty)
+
+        // Persisted facet_dirty=true when FolderRecord.facet==null is sanitized on loadPhotoStates().
+        photoFile.writeText(
+            """{"schema":1,"next_seq":2,"items":{},"scan_completed":true,"needs_full_scan":false,"config_dirty":true,"facet_dirty":true}""",
+        )
+        val sanitizedEngine = FolderEngine(ledgerFile, fs, clock)
+        sanitizedEngine.setJournalSupportsFolderPhotos(true)
+        assertFalse(sanitizedEngine.photoState(folderId)!!.facetDirty)
+        assertFalse(sanitizedEngine.photoState(folderId)!!.configDirty)
+        assertNull(sanitizedEngine.nextPhotoConfigurePlan(folderId, appPaused = false))
+    }
+
+    @Test
+    fun journalPausedAndOffNonChurnCachedLeaseSuppressionTurnOffResetAndSummariesTruthfulness() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val engine = FolderEngine(File(dir, "ledger.json"), fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val col = PhotoCollectionRef.Folder("dev-1", folderId)
+        val onWaitingStatus = PhotoCollectionStatus(
+            contractVersion = 1,
+            collection = col,
+            displayName = "Camera",
+            state = PhotoCollectionState.ON,
+            substate = "steady",
+            interpretation = FolderInterpretation.MIXED,
+            keepOriginals = true,
+            counts = PhotoCollectionCounts(scannedTotal = 1L, selected = 1L, waitingOnDevice = 1L),
+        )
+        val pausedWaitingStatus = onWaitingStatus.copy(state = PhotoCollectionState.PAUSED, substate = "paused")
+        val chooseStatus = onWaitingStatus.copy(state = PhotoCollectionState.SETTING_UP, substate = "choose")
+        val attentionStatus = onWaitingStatus.copy(state = PhotoCollectionState.NEEDS_ATTENTION, substate = "attention")
+        val offStatus = onWaitingStatus.copy(state = PhotoCollectionState.OFF, substate = "turned_off", keepOriginals = false)
+
+        val scan1 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, onWaitingStatus, plan = scan1))
+        val cfg1 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertTrue(engine.markPhotoConfigureApplied(folderId, onWaitingStatus, plan = cfg1))
+
+        val ps = engine.photoState(folderId)!!
+        val cid = ps.items.keys.single()
+        val lease = CollectionWantedItem(
+            candidateId = cid,
+            wantedRevision = "wrev-1",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.ORIGINAL,
+            maxBytes = ORIGINAL_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        assertTrue(engine.recordPhotoWanted(folderId, col, listOf(lease), paused = false, backpressured = false))
+
+        // 1. summaries() prefers hydrated lastStatus when synced & not dirty, prefers FolderRecord when dirty, and never mutates FolderRecord.
+        val sHydrated = engine.summaries(false).single()
+        assertEquals(FolderInterpretation.MIXED, sHydrated.photoInterpretation)
+        assertTrue(sHydrated.keepOriginals)
+        assertFalse(engine.folderById(folderId)!!.keepsOriginals(), "summaries must not mutate FolderRecord")
+        // Negative twin: dirty local edit overrides hydrated lastStatus immediately.
+        assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+        assertFalse(engine.summaries(false).single().keepOriginals)
+        assertTrue(engine.markPhotoConfigureApplied(folderId, onWaitingStatus))
+
+        // 2. Journal pauses after leasing: recordPhotoWanted(paused=true) sets journalPaused=true, refreshes ONCE (ON -> PAUSED),
+        //    blocks photoWantedPrepContext / wantedItem auth / hasPendingPhotoSyncWork, while keeping canPollPhotoWanted active.
+        val epoch = engine.photoAuthEpoch(folderId)
+        assertTrue(engine.recordPhotoWanted(folderId, col, emptyList(), paused = true, backpressured = false))
+        assertTrue(ps.journalPaused)
+        assertTrue(ps.statusRefreshPending, "first ON->paused transition must refresh status once")
+        assertNull(engine.photoWantedPrepContext(folderId, appPaused = false), "cached leases must not upload while journal is paused")
+        assertFalse(engine.isPhotoPassAuthorized(folderId, epoch, appPaused = false, requirePixelDelivery = true, wantedItem = lease))
+        assertTrue(engine.canPollPhotoWanted(folderId, appPaused = false), "wanted polling must stay active to discover unpause")
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false))
+
+        // Once status reconciles to PAUSED, subsequent paused /wanted replies do NOT trigger statusRefreshPending.
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, pausedWaitingStatus))
+        assertFalse(ps.statusRefreshPending)
+        assertTrue(engine.recordPhotoWanted(folderId, col, emptyList(), paused = true, backpressured = false))
+        assertFalse(ps.statusRefreshPending, "steady paused /wanted must not trigger POST /status churn")
+
+        // Shadowed states (SETTING_UP/choose, NEEDS_ATTENTION) preserve journalPaused and never churn POST /status.
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, chooseStatus))
+        assertTrue(ps.journalPaused, "hydrateStatus(SETTING_UP) must preserve journalPaused")
+        assertTrue(engine.recordPhotoWanted(folderId, col, emptyList(), paused = true, backpressured = false))
+        assertFalse(ps.statusRefreshPending, "SETTING_UP + paused must not churn POST /status")
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, attentionStatus))
+        assertTrue(ps.journalPaused, "hydrateStatus(NEEDS_ATTENTION) must preserve journalPaused")
+        assertTrue(engine.recordPhotoWanted(folderId, col, emptyList(), paused = true, backpressured = false))
+        assertFalse(ps.statusRefreshPending, "NEEDS_ATTENTION + paused must not churn POST /status")
+
+        // Unpause while lastStatus is PAUSED triggers statusRefreshPending even when pendingWanted is non-empty or backpressured=true.
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, pausedWaitingStatus))
+        assertTrue(engine.recordPhotoWanted(folderId, col, emptyList(), paused = false, backpressured = true))
+        assertFalse(ps.journalPaused)
+        assertTrue(ps.statusRefreshPending, "journalPaused true->false while PAUSED must refresh even when backpressured with cached lease")
+        assertNotNull(engine.photoWantedPrepContext(folderId, appPaused = false), "cached leases resume once unpaused")
+
+        // Steady backpressured=true while ON suppresses stale cachedWaiting statusRefreshPending.
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, onWaitingStatus))
+        ps.pendingWanted.clear()
+        assertTrue(engine.recordPhotoWanted(folderId, col, emptyList(), paused = false, backpressured = true))
+        assertFalse(ps.statusRefreshPending, "backpressured empty wanted must not trigger statusRefreshPending")
+
+        // Journal OFF status clears pendingWanted and never masks local keepOriginals=true in summaries().
+        assertTrue(engine.recordPhotoWanted(folderId, col, listOf(lease), paused = false, backpressured = false))
+        assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, offStatus))
+        assertTrue(ps.pendingWanted.isEmpty(), "hydrateStatus(OFF) must clear pendingWanted")
+        assertTrue(engine.summaries(false).single().keepOriginals, "OFF lastStatus must not mask local keepOriginals=true")
+
+        // 3. markPhotoTurnOffCompleted resets full state for BOTH turnOffFolder and setKinds(photos=false).
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, onWaitingStatus))
+        assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, onWaitingStatus))
+        assertTrue(engine.turnOffFolder(folderId))
+        assertTrue(engine.markPhotoTurnOffCompleted(folderId))
+        assertFalse(ps.scanCompleted)
+        assertNull(ps.lastStatus)
+        assertNull(ps.runtimeCollection)
+        assertFalse(ps.statusRefreshPending)
+        assertNull(ps.items[cid]?.syncedRevision)
+        assertTrue(engine.turnOnFolder(folderId))
+        assertFalse(engine.summaries(false).single().keepOriginals, "after completed turnOff, summaries must show FolderRecord defaults")
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val afterTurnOnScan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertEquals(true, afterTurnOnScan.start.activate)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, onWaitingStatus, plan = afterTurnOnScan))
+        val afterTurnOnCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none"), afterTurnOnCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, onWaitingStatus, plan = afterTurnOnCfg))
+
+        // Same reset via setKinds(photos: true -> false) + markPhotoTurnOffCompleted -> setKinds(photos: false -> true).
+        assertTrue(engine.setKinds(folderId, FolderKinds(photos = false)))
+        assertTrue(engine.markPhotoTurnOffCompleted(folderId))
+        assertFalse(ps.scanCompleted)
+        assertNull(ps.lastStatus)
+        assertTrue(engine.setKinds(folderId, FolderKinds(photos = true)))
+        assertTrue(ps.activateNextScan)
+        assertEquals(RangeSpec.none(), ps.pendingInitialRange)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val afterKindsScan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertEquals(true, afterKindsScan.start.activate)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, onWaitingStatus, plan = afterKindsScan))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, onWaitingStatus, plan = engine.nextPhotoConfigurePlan(folderId, false)!!))
+
+        // Offline-cancelled setKinds(photos: true -> false -> true) leaves all 4 setting dirty flags false.
+        assertTrue(engine.setKinds(folderId, FolderKinds(photos = false)))
+        assertTrue(engine.setKinds(folderId, FolderKinds(photos = true)))
+        assertTrue(ps.scanCompleted)
+        assertTrue(ps.activateNextScan)
+        assertFalse(ps.interpretationDirty)
+        assertFalse(ps.keepOriginalsDirty)
+        assertFalse(ps.pauseDirty)
+        assertFalse(ps.facetDirty)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, onWaitingStatus, plan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!))
+        val offlineKindsCfg = engine.nextPhotoConfigurePlan(folderId, false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none"), offlineKindsCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, onWaitingStatus, plan = offlineKindsCfg))
+
+        // 4. Offline-cancelled turnOff -> turnOn -> confirm on a locally PAUSED folder flushes paused=false,
+        //    whereas negative twin (ON folder paused only in Sources) leaves pauseDirty=false.
+        assertTrue(engine.pauseFolder(folderId))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, pausedWaitingStatus))
+        assertTrue(engine.turnOffFolder(folderId)) // offline: turnOff not flushed!
+        assertTrue(engine.turnOnFolder(folderId))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, pausedWaitingStatus, plan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!))
+        val unpauseAfterOfflineTurnOff = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(
+            linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none", "paused" to false),
+            unpauseAfterOfflineTurnOff.request.toJsonMap(),
+        )
+        assertTrue(engine.markPhotoConfigureApplied(folderId, onWaitingStatus, plan = unpauseAfterOfflineTurnOff))
+
+        // Negative twin: ON folder paused only on journal -> offline turnOff -> turnOn -> confirm omits paused!
+        assertTrue(engine.markPhotoStatusReported(folderId, "authorized", null, pausedWaitingStatus))
+        assertEquals(FolderMode.ON, engine.folderById(folderId)!!.mode)
+        assertTrue(engine.turnOffFolder(folderId))
+        assertTrue(engine.turnOnFolder(folderId))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, pausedWaitingStatus, plan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!))
+        val sourcesPausedCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(
+            linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none"),
+            sourcesPausedCfg.request.toJsonMap(),
+        )
+    }
+
+    @Test
+    fun oneShotActivationSpendPersistenceFailureSuppressesScanAndPreservesPriorState() {
+        // 1. PhotoFolderState.saveToFile preserves the prior durable record on BOTH temp-write
+        //    failure and replace/move failure (no destructive delete-before-retry fallback).
+        val stateDir = tempDir()
+        run {
+            val stateFile = File(stateDir, "camera.json")
+            val originalState = PhotoFolderState(
+                activateNextScan = true,
+                needsFullScan = true,
+                pendingInitialRange = RangeSpec.none(),
+            )
+            assertTrue(originalState.saveToFile(stateFile))
+            val priorBytes = stateFile.readBytes()
+            assertTrue(PhotoFolderState.loadFromFile(stateFile).activateNextScan)
+
+            val updatedState = PhotoFolderState(
+                activateNextScan = false,
+                needsFullScan = true,
+                pendingInitialRange = RangeSpec.none(),
+            )
+
+            // (a) Temp-write blocked by a directory at <name>.tmp -> returns false, prior file intact.
+            val tmpPath = File(stateDir, "${stateFile.name}.tmp")
+            assertTrue(tmpPath.mkdir())
+            try {
+                assertFalse(updatedState.saveToFile(stateFile))
+                assertTrue(stateFile.isFile)
+                assertEquals(priorBytes.toList(), stateFile.readBytes().toList())
+                assertTrue(PhotoFolderState.loadFromFile(stateFile).activateNextScan)
+            } finally {
+                tmpPath.delete()
+            }
+
+            // (b) Replace/move blocked (pre-existing writable .tmp inside read-only parent dir) ->
+            //     temp write + fd.sync succeed, atomic move fails -> returns false, prior file intact!
+            tmpPath.writeText("stale-tmp")
+            assertTrue(tmpPath.setWritable(true, true))
+            val madeReadOnly = stateDir.setWritable(false)
+            try {
+                if (madeReadOnly && !stateDir.canWrite()) {
+                    assertFalse(updatedState.saveToFile(stateFile))
+                    assertTrue(stateFile.isFile)
+                    assertEquals(priorBytes.toList(), stateFile.readBytes().toList())
+                    assertTrue(PhotoFolderState.loadFromFile(stateFile).activateNextScan)
+                }
+            } finally {
+                stateDir.setWritable(true)
+                tmpPath.delete()
+            }
+
+            // Once writable again, save succeeds atomically and persists activateNextScan=false.
+            assertTrue(updatedState.saveToFile(stateFile))
+            assertFalse(PhotoFolderState.loadFromFile(stateFile).activateNextScan)
+        }
+
+        // 2. FolderEngine.nextPhotoFullScanPlanOutcome checks savePhotoState when consuming
+        //    one-shot activateNextScan: a failed write suppresses scan/start, restores in-memory
+        //    activateNextScan=true, preserves prior on-disk state, and a retry after recovery
+        //    durably spends activateNextScan=false before emitting activate=true.
+        val root = tempDir()
+        val ledger = File(root, "ledger.json")
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "IMG_001.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/IMG_001.jpg")
+
+        val engine = FolderEngine(ledger, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        val stateFile = File(File(root, "photos"), "$folderId.json")
+        assertTrue(stateFile.isFile)
+        val priorBytes = stateFile.readBytes()
+        assertTrue(PhotoFolderState.loadFromFile(stateFile).activateNextScan)
+        assertTrue(engine.photoState(folderId)!!.activateNextScan)
+
+        val tmpBlocker = File(stateFile.parentFile, "${stateFile.name}.tmp")
+        assertTrue(tmpBlocker.mkdir())
+        try {
+            assertEquals(
+                PhotoFullScanPlanOutcome.PersistenceFailed,
+                engine.nextPhotoFullScanPlanOutcome(folderId, "Pixel", consumeActivation = true),
+            )
+            assertNull(engine.nextPhotoFullScanPlan(folderId, "Pixel", consumeActivation = true))
+            assertTrue(engine.photoState(folderId)!!.activateNextScan)
+            assertTrue(stateFile.isFile)
+            assertEquals(priorBytes.toList(), stateFile.readBytes().toList())
+
+            // Reloading from disk after the failed spend still sees the preserved activate_next_scan=true.
+            val reloaded = FolderEngine(ledger, fs, clock)
+            reloaded.setJournalSupportsFolderPhotos(true)
+            assertTrue(reloaded.photoState(folderId)!!.activateNextScan)
+        } finally {
+            tmpBlocker.delete()
+        }
+
+        // Retry after disk recovers: spends & persists activate_next_scan=false before sending activate=true.
+        val ready = engine.nextPhotoFullScanPlanOutcome(folderId, "Pixel", consumeActivation = true)
+            as PhotoFullScanPlanOutcome.Ready
+        assertEquals(true, ready.plan.start.activate)
+        assertFalse(engine.photoState(folderId)!!.activateNextScan)
+        assertFalse(PhotoFolderState.loadFromFile(stateFile).activateNextScan)
+
+        // A subsequent retry (e.g. lost scan/start reply) must emit activate=false.
+        val retryAfterLostReply = engine.nextPhotoFullScanPlanOutcome(folderId, "Pixel", consumeActivation = true)
+            as PhotoFullScanPlanOutcome.Ready
+        assertEquals(false, retryAfterLostReply.plan.start.activate)
+    }
+
+    @Test
+    fun folderPhotosCapabilityPredicateAcceptsOldOnlyNewOnlyAndRejectsNeither() {
+        fun clientWithStatus(status: Int, responseBody: String): PlHttpClient = object : PlHttpClient {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): HttpResponse = HttpResponse(status, emptyMap(), responseBody.toByteArray(Charsets.UTF_8))
+
+            override fun requestStreaming(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: StreamingBody,
+                maxResponseBytes: Int,
+            ): HttpResponse = error("unused")
+        }
+
+        // Shared predicate checks: old-only, new-only, both, neither, unknown.
+        assertTrue(hasFolderPhotosCapability(listOf("folder", "folder_photos")))
+        assertTrue(hasFolderPhotosCapability(listOf("folder", "folder_photos_v2")))
+        assertTrue(hasFolderPhotosCapability(listOf("folder", "folder_photos", "folder_photos_v2")))
+        assertFalse(hasFolderPhotosCapability(listOf("folder")))
+        assertFalse(hasFolderPhotosCapability(listOf("folder", "folder_photos_v3")))
+        assertFalse(hasFolderPhotosCapability(emptyList()))
+
+        // Old-only journal (`folder_photos`): accepted.
+        val oldOnlyBody = """{"capabilities":["folder","folder_photos"]}"""
+        assertEquals(true, parseFolderPhotosCapability(200, oldOnlyBody))
+        val oldOnlyCaps = fetchFolderCapabilities(clientWithStatus(200, oldOnlyBody))
+        assertEquals(true, oldOnlyCaps.folder)
+        assertEquals(true, oldOnlyCaps.folderPhotos)
+
+        // New-only journal (`folder_photos_v2`): accepted.
+        val newOnlyBody = """{"capabilities":["folder","folder_photos_v2"]}"""
+        assertEquals(true, parseFolderPhotosCapability(200, newOnlyBody))
+        val newOnlyCaps = fetchFolderCapabilities(clientWithStatus(200, newOnlyBody))
+        assertEquals(true, newOnlyCaps.folder)
+        assertEquals(true, newOnlyCaps.folderPhotos)
+
+        // Neither marker (`["folder"]`, missing `capabilities`, or unrelated marker): rejected (false).
+        val neitherBody = """{"capabilities":["folder"]}"""
+        assertEquals(false, parseFolderPhotosCapability(200, neitherBody))
+        val neitherCaps = fetchFolderCapabilities(clientWithStatus(200, neitherBody))
+        assertEquals(true, neitherCaps.folder)
+        assertEquals(false, neitherCaps.folderPhotos)
+
+        assertEquals(false, parseFolderPhotosCapability(200, """{}"""))
+        assertEquals(false, parseFolderPhotosCapability(200, """{"capabilities":["folder","folder_photos_v3"]}"""))
+
+        // Non-200 or malformed payloads stay unknown (`null`).
+        assertNull(parseFolderPhotosCapability(503, newOnlyBody))
+        assertNull(parseFolderPhotosCapability(200, "not-json"))
+        assertNull(parseFolderPhotosCapability(200, """{"capabilities":[123]}"""))
+
+        // Scoped /app/devices/ingest/folder/photos/* routes carry X-Solstone-Folder-Photos: 2
+        // via the common transport helper; ordinary folder routes and multipart photo upload do NOT.
+        val capturedHeaders = ArrayList<Pair<String, Map<String, String>>>()
+        val recordingClient = object : PlHttpClient {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                capturedHeaders += path to headers
+                return HttpResponse(200, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+            }
+
+            override fun requestStreaming(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: StreamingBody,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                capturedHeaders += path to headers
+                body.close()
+                return HttpResponse(200, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+            }
+        }
+        val fid = "camera-headers"
+        val col = PhotoCollectionRef.Folder("dev-1", fid)
+        photoScanStart(
+            recordingClient,
+            FolderPhotoScanStartRequest(
+                folderId = fid,
+                scanId = "scan-1",
+                displayName = "Camera",
+                deviceName = "Pixel",
+                deviceKind = ANDROID_DEVICE_KIND,
+                interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+                totalItems = 0L,
+                activate = false,
+            ),
+        )
+        photoScanBatch(recordingClient, FolderPhotoScanBatchRequest(folderId = fid, scanId = "scan-1", batchIndex = 0, candidates = emptyList(), itemsChecked = 0L))
+        photoScanFinish(recordingClient, FolderPhotoScanFinishRequest(folderId = fid, scanId = "scan-1", itemsChecked = 0L))
+        photoScanChanges(recordingClient, FolderPhotoScanChangesRequest(folderId = fid, addedOrUpdated = emptyList(), removedIds = emptyList(), completeListing = true))
+        photoStatus(
+            recordingClient,
+            FolderPhotoStatusRequest(
+                folderId = fid,
+                deviceName = "Pixel",
+                deviceKind = ANDROID_DEVICE_KIND,
+                accessState = "authorized",
+            ),
+        )
+        photoConfigure(recordingClient, FolderPhotoConfigureRequest(folderId = fid, initialRange = RangeSpec.none()))
+        photoWanted(recordingClient, fid, limit = 10)
+        photoNonCopy(
+            recordingClient,
+            WantedNonCopyReport(
+                collection = col,
+                candidateId = "fp-1",
+                wantedRevision = "wrev-1",
+                status = WantedNonCopyStatus.UNAVAILABLE,
+                detail = "not_local",
+            ),
+        )
+        assertEquals(8, capturedHeaders.size)
+        for ((path, headers) in capturedHeaders) {
+            assertTrue(path.startsWith("/app/devices/ingest/folder/photos/"), "unexpected path $path")
+            assertEquals("2", headers[FOLDER_PHOTOS_VERSION_HEADER], "missing v2 header on $path")
+            assertEquals(FOLDER_PROTOCOL_VERSION, headers["X-Solstone-Protocol-Version"], "missing protocol header on $path")
+        }
+
+        // Ordinary folder routes and multipart photo receipt must NOT carry X-Solstone-Folder-Photos.
+        capturedHeaders.clear()
+        fetchFolderSupported(recordingClient)
+        fetchFolderFacets(recordingClient)
+        val payloadBytes = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        uploadCollectionPhoto(
+            client = recordingClient,
+            submittedFilename = "IMG_001.jpg",
+            payload = PreparedPhotoPayload.InMemory(payloadBytes),
+            metaPhoto = MetaPhotoUpload(
+                collection = col,
+                assetId = "fp-1",
+                wantedRevision = "wrev-1",
+                deliveryMode = PhotoDeliveryMode.ORIGINAL,
+                renditionKind = RenditionKind.PROVIDER_TRANSFORMED,
+                rendition = RenditionIdentity(
+                    renditionKind = RenditionKind.PROVIDER_TRANSFORMED,
+                    transformReason = "android_saf_unverified_original",
+                ),
+            ),
+            capturedAt = "2026-07-15T09:00:00Z",
+            nowMs = 1_780_000_000_000L,
+        )
+        assertEquals(3, capturedHeaders.size)
+        for ((path, headers) in capturedHeaders) {
+            assertFalse(
+                headers.containsKey(FOLDER_PHOTOS_VERSION_HEADER),
+                "non-folder-photos route $path must not send $FOLDER_PHOTOS_VERSION_HEADER",
+            )
+        }
     }
 }

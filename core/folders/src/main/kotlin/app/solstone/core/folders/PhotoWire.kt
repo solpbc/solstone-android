@@ -18,7 +18,10 @@ import java.net.URLEncoder
 import java.util.Locale
 
 private val PHOTO_PROTOCOL_HEADERS = mapOf("X-Solstone-Protocol-Version" to FOLDER_PROTOCOL_VERSION)
-private val PHOTO_JSON_HEADERS = PHOTO_PROTOCOL_HEADERS + ("Content-Type" to "application/json")
+private val FOLDER_PHOTOS_ROUTE_HEADERS = PHOTO_PROTOCOL_HEADERS + (
+    FOLDER_PHOTOS_VERSION_HEADER to FOLDER_PHOTOS_PROTOCOL_VERSION
+)
+private val FOLDER_PHOTOS_JSON_HEADERS = FOLDER_PHOTOS_ROUTE_HEADERS + ("Content-Type" to "application/json")
 
 /** Combined capability snapshot parsed from one `GET /api/system/status` response. */
 data class FolderCapabilities(
@@ -26,12 +29,33 @@ data class FolderCapabilities(
     val folderPhotos: Boolean?,
 )
 
+/** Shared client-family predicate: accepts either `folder_photos` or `folder_photos_v2`. */
+fun hasFolderPhotosCapability(capabilities: Iterable<String>): Boolean =
+    capabilities.any { it in FOLDER_PHOTOS_CAPABILITIES }
+
+/**
+ * Parses folder-photo support from one `GET /api/system/status` response using the shared
+ * [hasFolderPhotosCapability] predicate. Preserves `null` on non-200 or malformed payloads.
+ */
+fun parseFolderPhotosCapability(status: Int, body: String): Boolean? {
+    if (status != 200) return null
+    val root = runCatching { parseJson(body) as? Map<*, *> }.getOrNull() ?: return null
+    if (!root.containsKey("capabilities")) return false
+    val caps = root["capabilities"] as? List<*> ?: return null
+    val strings = ArrayList<String>(caps.size)
+    for (entry in caps) {
+        if (entry !is String) return null
+        strings.add(entry)
+    }
+    return hasFolderPhotosCapability(strings)
+}
+
 fun fetchFolderCapabilities(client: PlHttpClient, fingerprint: String = ""): FolderCapabilities {
     val status = readSystemStatus(client, fingerprint)
     val body = status.bodyText()
     return FolderCapabilities(
         folder = parseJournalCapability(status.status, body, FOLDER_WIRE_SOURCE),
-        folderPhotos = parseJournalCapability(status.status, body, FOLDER_PHOTOS_CAPABILITY),
+        folderPhotos = parseFolderPhotosCapability(status.status, body),
     )
 }
 
@@ -74,83 +98,84 @@ private fun <T> decodePhotoRouteResponse(
     return PhotoRouteOutcome.Transient
 }
 
+private fun <T> sendFolderPhotosRoute(
+    client: PlHttpClient,
+    method: String,
+    path: String,
+    bodyMap: Map<String, Any?>?,
+    parser: (Any?) -> T?,
+): PhotoRouteOutcome<T> {
+    val headers = if (bodyMap != null) FOLDER_PHOTOS_JSON_HEADERS else FOLDER_PHOTOS_ROUTE_HEADERS
+    val bodyBytes = bodyMap?.let { toJson(it).toByteArray(Charsets.UTF_8) }
+    val resp = client.request(method, path, headers, bodyBytes)
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), parser)
+}
+
 fun photoScanStart(
     client: PlHttpClient,
     request: FolderPhotoScanStartRequest,
-): PhotoRouteOutcome<FolderPhotoScanStartResponse> {
-    val resp = client.request(
-        "POST",
-        "/app/devices/ingest/folder/photos/scan/start",
-        PHOTO_JSON_HEADERS,
-        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
-    )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanStartResponse::fromJson)
-}
+): PhotoRouteOutcome<FolderPhotoScanStartResponse> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/scan/start",
+    bodyMap = request.toJsonMap(),
+    parser = FolderPhotoScanStartResponse::fromJson,
+)
 
 fun photoScanBatch(
     client: PlHttpClient,
     request: FolderPhotoScanBatchRequest,
-): PhotoRouteOutcome<FolderPhotoScanBatchResponse> {
-    val resp = client.request(
-        "POST",
-        "/app/devices/ingest/folder/photos/scan/batch",
-        PHOTO_JSON_HEADERS,
-        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
-    )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanBatchResponse::fromJson)
-}
+): PhotoRouteOutcome<FolderPhotoScanBatchResponse> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/scan/batch",
+    bodyMap = request.toJsonMap(),
+    parser = FolderPhotoScanBatchResponse::fromJson,
+)
 
 fun photoScanFinish(
     client: PlHttpClient,
     request: FolderPhotoScanFinishRequest,
-): PhotoRouteOutcome<FolderPhotoScanFinishResponse> {
-    val resp = client.request(
-        "POST",
-        "/app/devices/ingest/folder/photos/scan/finish",
-        PHOTO_JSON_HEADERS,
-        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
-    )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanFinishResponse::fromJson)
-}
+): PhotoRouteOutcome<FolderPhotoScanFinishResponse> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/scan/finish",
+    bodyMap = request.toJsonMap(),
+    parser = FolderPhotoScanFinishResponse::fromJson,
+)
 
 fun photoScanChanges(
     client: PlHttpClient,
     request: FolderPhotoScanChangesRequest,
-): PhotoRouteOutcome<FolderPhotoScanChangesResponse> {
-    val resp = client.request(
-        "POST",
-        "/app/devices/ingest/folder/photos/scan/changes",
-        PHOTO_JSON_HEADERS,
-        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
-    )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanChangesResponse::fromJson)
-}
+): PhotoRouteOutcome<FolderPhotoScanChangesResponse> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/scan/changes",
+    bodyMap = request.toJsonMap(),
+    parser = FolderPhotoScanChangesResponse::fromJson,
+)
 
 fun photoStatus(
     client: PlHttpClient,
     request: FolderPhotoStatusRequest,
-): PhotoRouteOutcome<FolderPhotoStatusResponse> {
-    val resp = client.request(
-        "POST",
-        "/app/devices/ingest/folder/photos/status",
-        PHOTO_JSON_HEADERS,
-        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
-    )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoStatusResponse::fromJson)
-}
+): PhotoRouteOutcome<FolderPhotoStatusResponse> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/status",
+    bodyMap = request.toJsonMap(),
+    parser = FolderPhotoStatusResponse::fromJson,
+)
 
 fun photoConfigure(
     client: PlHttpClient,
     request: FolderPhotoConfigureRequest,
-): PhotoRouteOutcome<PhotoCollectionStatus> {
-    val resp = client.request(
-        "POST",
-        "/app/devices/ingest/folder/photos/configure",
-        PHOTO_JSON_HEADERS,
-        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
-    )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), PhotoCollectionStatus::fromJson)
-}
+): PhotoRouteOutcome<PhotoCollectionStatus> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/configure",
+    bodyMap = request.toJsonMap(),
+    parser = PhotoCollectionStatus::fromJson,
+)
 
 fun photoWanted(
     client: PlHttpClient,
@@ -159,27 +184,25 @@ fun photoWanted(
 ): PhotoRouteOutcome<FolderPhotoWantedResponse> {
     val clamped = limit.coerceIn(1, 200)
     val encodedId = URLEncoder.encode(folderId, "UTF-8")
-    val resp = client.request(
-        "GET",
-        "/app/devices/ingest/folder/photos/wanted?folder_id=$encodedId&limit=$clamped",
-        PHOTO_PROTOCOL_HEADERS,
-        null,
+    return sendFolderPhotosRoute(
+        client = client,
+        method = "GET",
+        path = "/app/devices/ingest/folder/photos/wanted?folder_id=$encodedId&limit=$clamped",
+        bodyMap = null,
+        parser = FolderPhotoWantedResponse::fromJson,
     )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoWantedResponse::fromJson)
 }
 
 fun photoNonCopy(
     client: PlHttpClient,
     report: WantedNonCopyReport,
-): PhotoRouteOutcome<FolderPhotoNonCopyResponse> {
-    val resp = client.request(
-        "POST",
-        "/app/devices/ingest/folder/photos/non-copy",
-        PHOTO_JSON_HEADERS,
-        toJson(report.toJsonMap()).toByteArray(Charsets.UTF_8),
-    )
-    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoNonCopyResponse::fromJson)
-}
+): PhotoRouteOutcome<FolderPhotoNonCopyResponse> = sendFolderPhotosRoute(
+    client = client,
+    method = "POST",
+    path = "/app/devices/ingest/folder/photos/non-copy",
+    bodyMap = report.toJsonMap(),
+    parser = FolderPhotoNonCopyResponse::fromJson,
+)
 
 /**
  * Computes capture-day `(day, segment)` envelope coordinates (`YYYYMMDD`, `HHMMSS_1`) from a

@@ -40,6 +40,7 @@ import app.solstone.core.folders.PhotoAuthStatus
 import app.solstone.core.folders.PhotoConfigurePlan
 import app.solstone.core.folders.PhotoEdge
 import app.solstone.core.folders.PhotoFullScanPlan
+import app.solstone.core.folders.PhotoFullScanPlanOutcome
 import app.solstone.core.folders.PhotoIoCounters
 import app.solstone.core.folders.PhotoIoSnapshot
 import app.solstone.core.folders.PhotoMetadataProbeResult
@@ -1172,8 +1173,12 @@ class FoldersSession(
                 if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
                     PhotoActorStep.Revoked
                 } else {
-                    val plan = engine.nextPhotoFullScanPlan(folderId, deviceName)
-                    if (plan != null) PhotoActorStep.Value(plan) else PhotoActorStep.NoWork
+                    when (val planOutcome = engine.nextPhotoFullScanPlanOutcome(folderId, deviceName, consumeActivation = true)) {
+                        PhotoFullScanPlanOutcome.NoWork -> PhotoActorStep.NoWork
+                        PhotoFullScanPlanOutcome.PersistenceFailed,
+                        is PhotoFullScanPlanOutcome.Ready,
+                        -> PhotoActorStep.Value(planOutcome)
+                    }
                 }
             }
             if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
@@ -1185,13 +1190,26 @@ class FoldersSession(
                 PhotoActorStep.Revoked -> continue
                 PhotoActorStep.NoWork -> Unit
                 is PhotoActorStep.Value -> {
-                    val plan = fullScanStep.value
+                    val plan = when (val planOutcome = fullScanStep.value) {
+                        PhotoFullScanPlanOutcome.NoWork -> continue
+                        PhotoFullScanPlanOutcome.PersistenceFailed -> {
+                            hadRetryable = true
+                            continue
+                        }
+                        is PhotoFullScanPlanOutcome.Ready -> planOutcome.plan
+                    }
                     var scanOk = true
                     when (val outcome = runCatching { photoScanStart(client, plan.start) }.getOrElse { PhotoRouteOutcome.Transient }) {
                         is PhotoRouteOutcome.Ok -> {
                             if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
                             val hydrated = checks.blocking(10) {
-                                if (engine.hydratePhotoCollection(folderId, outcome.value.collection, expectedEpoch = passEpoch)) {
+                                if (engine.hydratePhotoCollection(
+                                        folderId,
+                                        outcome.value.collection,
+                                        expectedEpoch = passEpoch,
+                                        plan = plan,
+                                    )
+                                ) {
                                     publishLocked()
                                     PhotoActorStep.Value(Unit)
                                 } else {
@@ -1514,6 +1532,8 @@ class FoldersSession(
                                         outcome.value.wanted,
                                         expectedEpoch = passEpoch,
                                         appPaused = pausedNow,
+                                        paused = outcome.value.paused,
+                                        backpressured = outcome.value.backpressured,
                                     )
                                 ) {
                                     publishLocked()

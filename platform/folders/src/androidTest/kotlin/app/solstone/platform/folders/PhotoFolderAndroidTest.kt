@@ -27,6 +27,7 @@ import app.solstone.core.folders.CollectionWantedItem
 import app.solstone.core.folders.ConfirmResult
 import app.solstone.core.folders.DEFAULT_PHOTO_SETTLE_MS
 import app.solstone.core.folders.DigestEvidence
+import app.solstone.core.folders.FacetOption
 import app.solstone.core.folders.FolderClock
 import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderInterpretation
@@ -2362,6 +2363,771 @@ class PhotoFolderAndroidTest {
     }
 
     @Test
+    fun foldersSessionPreservesSourcesPauseOriginalsInterpretationFacetAcrossBothJournalsAndLostReplyRetry() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+
+        // 1. Sources-first race on BOTH 15.10.0 (supportsInitialRange=true) and 15.9.0 (supportsInitialRange=false):
+        //    scan/finish returns unchosen status, THEN Sources sets chosen_range=30d, paused=true,
+        //    keep_originals=true, interpretation=MIXED, facet="personal" before delayed automatic configure arrives.
+        for (supportsInitialRange in listOf(true, false)) {
+            val tag = if (supportsInitialRange) "v1510" else "v1509"
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FSourcesFirst$tag")
+            val root = "primary:DCIM/SourcesFirst$tag"
+            val provider = FakeSafPhotoProvider(temp.newFolder("sources-first-$tag"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+
+            val server = FakePhotoJournalServer(
+                devCid = "sha256:dev-sources-$tag",
+                enforceRangeLifecycle = true,
+                supportsInitialRange = supportsInitialRange,
+            )
+            server.serverNowMs = 5_000L
+            server.onAfterScanFinishResponseHook = { fid ->
+                server.simulateSourcesSettings(
+                    folderId = fid,
+                    rangeKey = "30d",
+                    chosenAtMs = 1_000L,
+                    paused = true,
+                    keepOriginals = true,
+                    interpretation = FolderInterpretation.MIXED,
+                    facet = "personal",
+                )
+            }
+
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-sources-$tag"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init-$tag"))
+            session.addFolder(tree)
+            waitUntil("folder added $tag") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON $tag") { session.ui.folders.single().mode == FolderMode.ON }
+
+            val writesBeforeConfigure = AtomicInteger(0)
+            server.onBeforeConfigureHook = { fid ->
+                writesBeforeConfigure.set(server.collectionSnapshot(fid)!!.stateWrites)
+            }
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-sync-$tag"))
+            assertEquals(1, server.configureRawBodies.size)
+            val rawCfg = parseJson(server.configureRawBodies.single()) as Map<*, *>
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none"),
+                rawCfg,
+            )
+            val snap = server.collectionSnapshot(folderId)!!
+            assertEquals("30d", snap.chosenRange)
+            assertEquals(1_000L, snap.chosenAtMs)
+            assertEquals(true, snap.paused)
+            assertEquals(true, snap.keepOriginals)
+            assertEquals(FolderInterpretation.MIXED, snap.interpretation)
+            assertEquals("personal", snap.facet)
+            assertEquals(
+                "automatic configure must perform zero state writes when Sources already configured ($tag)",
+                writesBeforeConfigure.get(),
+                snap.stateWrites,
+            )
+            assertEquals("zero historical uploads while paused ($tag)", 0, server.photoIngestCalls.size)
+            val summary = session.ui.folders.single()
+            assertEquals(PhotoCollectionState.PAUSED, summary.photoStatus?.state)
+            assertEquals(true, summary.keepOriginals)
+            assertEquals(FolderInterpretation.MIXED, summary.photoInterpretation)
+
+            // Quiet follow-up ticks while paused in Sources produce zero configure calls, zero POST /status churn, zero uploads.
+            server.configureRequests.clear()
+            server.statusRequests.clear()
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-quiet-$tag"))
+            assertEquals(0, server.configureRequests.size)
+            assertEquals("no POST /status churn while paused in Sources ($tag)", 0, server.statusRequests.size)
+            assertEquals(writesBeforeConfigure.get(), server.collectionSnapshot(folderId)!!.stateWrites)
+            assertEquals(0, server.photoIngestCalls.size)
+        }
+
+        // 2. Prior 15.9.0 paused-before-choose (status.state=SETTING_UP/choose while paused=true):
+        //    repeated ticks must NOT churn POST /status!
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FPausedChoose")
+            val root = "primary:DCIM/PausedChoose"
+            val provider = FakeSafPhotoProvider(temp.newFolder("paused-choose"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val server = FakePhotoJournalServer(
+                devCid = "sha256:dev-paused-choose",
+                enforceRangeLifecycle = true,
+                supportsInitialRange = false,
+            )
+            server.onAfterScanFinishResponseHook = { fid ->
+                server.simulateSourcesSettings(folderId = fid, paused = true)
+            }
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-paused-choose"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pc-init"))
+            session.addFolder(tree)
+            waitUntil("folder added pc") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON pc") { session.ui.folders.single().mode == FolderMode.ON }
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pc-1"))
+            assertEquals(PhotoCollectionState.SETTING_UP, session.ui.folders.single().photoStatus?.state)
+            assertEquals("choose", session.ui.folders.single().photoStatus?.substate)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.paused)
+            assertEquals(0, server.statusRequests.size)
+            val writesAfterFirst = server.collectionSnapshot(folderId)!!.stateWrites
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pc-2"))
+            assertEquals(0, server.statusRequests.size)
+            assertEquals(writesAfterFirst, server.collectionSnapshot(folderId)!!.stateWrites)
+        }
+
+        // 3. Lost-reply retry on 15.10.0 where Sources pauses, enables originals, flips interpretation & facet before retry.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FLostReplySettings")
+            val root = "primary:DCIM/LostReplySettings"
+            val provider = FakeSafPhotoProvider(temp.newFolder("lost-reply-settings"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val dropped = AtomicBoolean(true)
+            val server = FakePhotoJournalServer(
+                devCid = "sha256:dev-lost-settings",
+                enforceRangeLifecycle = true,
+                supportsInitialRange = true,
+            )
+            server.serverNowMs = 2_000L
+            server.onConfigureAfterCommitHook = { _ ->
+                if (dropped.compareAndSet(true, false)) {
+                    HttpResponse(503, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                } else {
+                    null
+                }
+            }
+            val clock = TestAndroidClock(tNow)
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = clock,
+                ledgerFile = File(temp.newFolder("ledger-lost-settings"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-lr-init"))
+            session.addFolder(tree)
+            waitUntil("folder added lr") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON lr") { session.ui.folders.single().mode == FolderMode.ON }
+
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-lr-drop"))
+            assertEquals("none", server.collectionSnapshot(folderId)!!.chosenRange)
+            assertEquals(2_000L, server.collectionSnapshot(folderId)!!.chosenAtMs)
+
+            // Before retry arrives at T2=9000, Sources sets paused=true, keep_originals=true, interpretation=MIXED, facet=personal.
+            server.simulateSourcesSettings(
+                folderId = folderId,
+                paused = true,
+                keepOriginals = true,
+                interpretation = FolderInterpretation.MIXED,
+                facet = "personal",
+            )
+            clock.now += 20_000L
+            server.serverNowMs = 9_000L
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-lr-retry"))
+            assertEquals(2, server.configureRawBodies.size)
+            assertTrue(
+                server.configureRawBodies.all {
+                    parseJson(it) == linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none")
+                },
+            )
+            val snap = server.collectionSnapshot(folderId)!!
+            assertEquals("none", snap.chosenRange)
+            assertEquals(2_000L, snap.chosenAtMs)
+            assertEquals(true, snap.paused)
+            assertEquals(true, snap.keepOriginals)
+            assertEquals(FolderInterpretation.MIXED, snap.interpretation)
+            assertEquals("personal", snap.facet)
+            assertEquals(0, server.photoIngestCalls.size)
+        }
+    }
+
+    @Test
+    fun foldersSessionNondefaultSetupRepeatScansSingleEditsAppPauseAndTurnOffTombstone() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+
+        // Part A + C + D on 15.10.0: nondefault setup, restart survival, repeat full scans, single edits, app pause, Sources turn-off & re-enable.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FFullLifecycle")
+            val root = "primary:DCIM/FullLifecycle"
+            val provider = FakeSafPhotoProvider(temp.newFolder("full-lifecycle"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val ledgerFile = File(temp.newFolder("ledger-full-lifecycle"), "ledger.json")
+            val appPaused = AtomicBoolean(false)
+            val clock = TestAndroidClock(tNow)
+            val counters = PhotoIoCounters()
+            val server = FakePhotoJournalServer(
+                devCid = "sha256:dev-full",
+                enforceRangeLifecycle = true,
+                supportsInitialRange = true,
+            )
+
+            fun makeSession() = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { appPaused.get() },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = clock,
+                ledgerFile = ledgerFile,
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+                photoCounters = counters,
+            )
+
+            var session = makeSession()
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-full-init"))
+            session.addFolder(tree)
+            waitUntil("folder added full") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.setPhotoKeepOriginals(folderId, true)
+            session.setPhotoInterpretation(folderId, FolderInterpretation.MIXED)
+            session.setFacet(folderId, FacetOption("work", "Work"))
+            waitUntil("nondefault setup choices persisted") {
+                val f = session.ui.folders.single()
+                f.keepOriginals && f.photoInterpretation == FolderInterpretation.MIXED && f.facet?.name == "work"
+            }
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON full") { session.ui.folders.single().mode == FolderMode.ON }
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-full-1"))
+            val firstStart = parseJson(server.scanStartRawBodies.single()) as Map<*, *>
+            assertEquals(true, firstStart["activate"])
+            assertEquals("mixed", firstStart["interpretation"])
+            assertFalse(firstStart.containsKey("keep_originals"))
+            assertFalse(firstStart.containsKey("facet"))
+            val firstCfg = parseJson(server.configureRawBodies.single()) as Map<*, *>
+            assertEquals(
+                linkedMapOf<String, Any?>(
+                    "folder_id" to folderId,
+                    "keep_originals" to true,
+                    "initial_range" to "none",
+                    "facet" to "work",
+                ),
+                firstCfg,
+            )
+            // Every setup field appears at most once across scan/start + configure.
+            for (field in listOf("display_name", "interpretation", "keep_originals", "facet", "paused")) {
+                val count = (if (firstStart.containsKey(field)) 1 else 0) + (if (firstCfg.containsKey(field)) 1 else 0)
+                assertTrue("setup field $field must be sent at most once across scan/start+configure (got $count)", count <= 1)
+            }
+            val snapAfterSetup = server.collectionSnapshot(folderId)!!
+            assertEquals("none", snapAfterSetup.chosenRange)
+            assertEquals(true, snapAfterSetup.keepOriginals)
+            assertEquals(FolderInterpretation.MIXED, snapAfterSetup.interpretation)
+            assertEquals("work", snapAfterSetup.facet)
+            assertEquals(false, snapAfterSetup.paused)
+
+            // Process restart after Sources edits (including conflicting facet="personal" vs local facet="work") preserves all Sources settings.
+            server.simulateSourcesSettings(
+                folderId = folderId,
+                rangeKey = "30d",
+                chosenAtMs = 4_000L,
+                paused = true,
+                keepOriginals = true,
+                interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+                facet = "personal",
+            )
+            server.configureRawBodies.clear()
+            server.scanStartRawBodies.clear()
+            session = makeSession()
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-full-restart"))
+            assertEquals(0, server.configureRawBodies.size)
+            assertEquals(0, server.photoIngestCalls.size)
+            val snapAfterRestart = server.collectionSnapshot(folderId)!!
+            assertEquals("30d", snapAfterRestart.chosenRange)
+            assertEquals(true, snapAfterRestart.paused)
+            assertEquals(true, snapAfterRestart.keepOriginals)
+            assertEquals(FolderInterpretation.PERSONAL_PHOTO_COLLECTION, snapAfterRestart.interpretation)
+            assertEquals("personal", snapAfterRestart.facet)
+
+            // Repeat full scan (scanOlderPhotos + 409 photos_scan_restart) on 15.10.0:
+            // sends activate=false, omits keep_originals & facet, emits zero configure, preserves all Sources settings.
+            server.scanStartRawBodies.clear()
+            server.configureRawBodies.clear()
+            session.scanOlderPhotos(folderId)
+            waitUntil("scanOlderPhotos queued") { session.ui.folders.single().photoScanning }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-full-rescan1"))
+            assertEquals(1, server.scanStartRawBodies.size)
+            val rescan1 = parseJson(server.scanStartRawBodies.single()) as Map<*, *>
+            assertEquals(false, rescan1["activate"])
+            assertFalse(rescan1.containsKey("keep_originals"))
+            assertFalse(rescan1.containsKey("facet"))
+            assertEquals(0, server.configureRawBodies.size)
+            val snapAfterRescan1 = server.collectionSnapshot(folderId)!!
+            assertEquals(true, snapAfterRescan1.keepOriginals)
+            assertEquals(true, snapAfterRescan1.paused)
+            assertEquals("personal", snapAfterRescan1.facet)
+
+            // Force 409 photos_scan_restart on /wanted -> triggers restart full scan on next pass with activate=false!
+            val restartOnce = AtomicBoolean(true)
+            server.scanStartRawBodies.clear()
+            server.configureRawBodies.clear()
+            server.onWantedResponseOverride = { _ ->
+                if (restartOnce.compareAndSet(true, false)) {
+                    HttpResponse(409, emptyMap(), toJson(mapOf("reason_code" to "photos_scan_restart")).toByteArray(Charsets.UTF_8))
+                } else {
+                    null
+                }
+            }
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-full-409"))
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-full-after409"))
+            assertEquals(1, server.scanStartRawBodies.size)
+            val rescan2 = parseJson(server.scanStartRawBodies.single()) as Map<*, *>
+            assertEquals(false, rescan2["activate"])
+            assertFalse(rescan2.containsKey("keep_originals"))
+            assertFalse(rescan2.containsKey("facet"))
+            assertEquals(0, server.configureRawBodies.size)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.keepOriginals)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.paused)
+            assertEquals("personal", server.collectionSnapshot(folderId)!!.facet)
+
+            // Single-setting explicit Android edits against conflicting Sources settings:
+            // (a) keep_originals=false only -> paused=true, interpretation=PERSONAL, facet=personal survive!
+            server.configureRawBodies.clear()
+            session.setPhotoKeepOriginals(folderId, false)
+            waitUntil("keepOriginals=false applied locally") { !session.ui.folders.single().keepOriginals }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-edit-keep"))
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "keep_originals" to false),
+                parseJson(server.configureRawBodies.single()),
+            )
+            assertEquals(false, server.collectionSnapshot(folderId)!!.keepOriginals)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.paused)
+            assertEquals(FolderInterpretation.PERSONAL_PHOTO_COLLECTION, server.collectionSnapshot(folderId)!!.interpretation)
+            assertEquals("personal", server.collectionSnapshot(folderId)!!.facet)
+
+            // (b) interpretation=MIXED only while Sources holds keep_originals=true, paused=true, facet=personal.
+            server.simulateSourcesSettings(folderId = folderId, keepOriginals = true)
+            server.configureRawBodies.clear()
+            session.setPhotoInterpretation(folderId, FolderInterpretation.MIXED)
+            waitUntil("interpretation=MIXED applied locally") {
+                session.ui.folders.single().photoInterpretation == FolderInterpretation.MIXED
+            }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-edit-interp"))
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "interpretation" to "mixed"),
+                parseJson(server.configureRawBodies.single()),
+            )
+            assertEquals(FolderInterpretation.MIXED, server.collectionSnapshot(folderId)!!.interpretation)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.keepOriginals)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.paused)
+            assertEquals("personal", server.collectionSnapshot(folderId)!!.facet)
+
+            // (c) pauseFolder then resumeFolder WHILE ownerStopped=true (appPaused=true):
+            //     resume sends paused=false (NEVER true!), preserves keep_originals/interpretation/facet, and uploads 0 until ownerStopped clears!
+            server.simulateSourcesSettings(folderId = folderId, paused = false)
+            server.configureRawBodies.clear()
+            session.pause(folderId)
+            waitUntil("folder paused") { session.ui.folders.single().mode == FolderMode.PAUSED }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-edit-pause"))
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to true),
+                parseJson(server.configureRawBodies.single()),
+            )
+            assertEquals(true, server.collectionSnapshot(folderId)!!.keepOriginals)
+            assertEquals(FolderInterpretation.MIXED, server.collectionSnapshot(folderId)!!.interpretation)
+            assertEquals("personal", server.collectionSnapshot(folderId)!!.facet)
+
+            appPaused.set(true)
+            server.configureRawBodies.clear()
+            session.resume(folderId)
+            waitUntil("folder resumed locally") { session.ui.folders.single().mode == FolderMode.ON }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-edit-resume-apppaused"))
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to false),
+                parseJson(server.configureRawBodies.single()),
+            )
+            assertEquals(false, server.collectionSnapshot(folderId)!!.paused)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.keepOriginals)
+            assertEquals("ownerStopped=true must still block pixel uploads", 0, server.photoIngestCalls.size)
+
+            // Unpausing app delivers the photo cleanly!
+            appPaused.set(false)
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-app-unpaused"))
+            assertEquals(1, server.photoIngestCalls.size)
+
+            // (d) setFacet("work") only while Sources holds keep_originals=true, paused=true, interpretation=MIXED.
+            server.simulateSourcesSettings(folderId = folderId, paused = true)
+            server.configureRawBodies.clear()
+            session.setFacet(folderId, FacetOption("work", "Work"))
+            waitUntil("facet set") { session.ui.folders.single().facet?.name == "work" }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-edit-facet"))
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "facet" to "work"),
+                parseJson(server.configureRawBodies.single()),
+            )
+            assertEquals("work", server.collectionSnapshot(folderId)!!.facet)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.paused)
+            assertEquals(true, server.collectionSnapshot(folderId)!!.keepOriginals)
+            assertEquals(FolderInterpretation.MIXED, server.collectionSnapshot(folderId)!!.interpretation)
+
+            // (e) unlockPhotoHistory(all): sends activate=false on scan/start and strictly widen_range="all" on configure;
+            //     preserves keep_originals=true, interpretation=MIXED, facet="work" while explicit widen unpauses on 15.10.0.
+            server.scanStartRawBodies.clear()
+            server.configureRawBodies.clear()
+            session.unlockPhotoHistory(folderId, RangeSpec.all())
+            waitUntil("unlock queued") { session.ui.folders.single().photoHistoryOptedIn }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-edit-unlock"))
+            val unlockStart = parseJson(server.scanStartRawBodies.single()) as Map<*, *>
+            assertEquals(false, unlockStart["activate"])
+            assertFalse(unlockStart.containsKey("keep_originals"))
+            assertFalse(unlockStart.containsKey("facet"))
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "widen_range" to "all"),
+                parseJson(server.configureRawBodies.single()),
+            )
+            val snapAfterUnlock = server.collectionSnapshot(folderId)!!
+            assertEquals("all", snapAfterUnlock.chosenRange)
+            assertEquals(false, snapAfterUnlock.paused)
+            assertEquals(true, snapAfterUnlock.keepOriginals)
+            assertEquals(FolderInterpretation.MIXED, snapAfterUnlock.interpretation)
+            assertEquals("work", snapAfterUnlock.facet)
+
+            // (f) Cached-lease suppression: lease a new photo while unpaused, Sources pauses before upload -> 0 uploads while paused,
+            //     then Sources unpauses -> delivers cleanly!
+            val pic2 = makeSampleJpeg(orientation = 6)
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic2, oldMs + 5_000L, flags = 0)
+            val pauseAfterLease = AtomicBoolean(true)
+            val failUploadOnce = AtomicBoolean(true)
+            server.onPhotoUploadHook = { fid, _ ->
+                if (failUploadOnce.compareAndSet(true, false)) {
+                    // Transient 503 leaves pic2 leased in pendingWanted, then Sources pauses collection before next pass!
+                    if (pauseAfterLease.compareAndSet(true, false)) {
+                        server.simulateSourcesSettings(folderId = fid, paused = true)
+                    }
+                    HttpResponse(503, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                } else {
+                    null
+                }
+            }
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-lease-hold"))
+            val uploadsBeforePausedTick = server.photoIngestCalls.size
+            val opensBeforePausedTick = provider.openCount.get()
+            val fullReadsBeforePausedTick = counters.fullReads.get()
+            val origPrepsBeforePausedTick = counters.originalPreparations.get()
+            val prevPrepsBeforePausedTick = counters.previewPreparations.get()
+            assertEquals(1, session.ui.folders.single().photoPendingWantedCount)
+            clock.now += 20_000L
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-lease-paused"))
+            assertEquals("retained lease must not upload while paused in Sources", uploadsBeforePausedTick, server.photoIngestCalls.size)
+            assertEquals("retained lease must not open/read photo while paused in Sources", opensBeforePausedTick, provider.openCount.get())
+            assertEquals("retained lease must not full-read while paused in Sources", fullReadsBeforePausedTick, counters.fullReads.get())
+            assertEquals("retained lease must not prepare original while paused in Sources", origPrepsBeforePausedTick, counters.originalPreparations.get())
+            assertEquals("retained lease must not prepare preview while paused in Sources", prevPrepsBeforePausedTick, counters.previewPreparations.get())
+            assertEquals("retained lease must stay queued for resume", 1, session.ui.folders.single().photoPendingWantedCount)
+            server.simulateSourcesSettings(folderId = folderId, paused = false)
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-lease-resumed"))
+            assertEquals(uploadsBeforePausedTick + 1, server.photoIngestCalls.size)
+            assertEquals(0, session.ui.folders.single().photoPendingWantedCount)
+
+            // Part D: Sources Turn off tombstone racing routine full rescan/retry, followed by normal explicit Android re-enable!
+            val uploadsBeforeOff = server.photoIngestCalls.size
+            server.simulateSourcesTurnOff(folderId)
+            assertTrue(folderId in server.turnedOffFolders)
+
+            // Routine rescan via scanOlderPhotos sends activate=false -> 400 -> tombstone intact, 0 pixels!
+            server.scanStartRawBodies.clear()
+            session.scanOlderPhotos(folderId)
+            waitUntil("scanOlder queued off") { session.ui.folders.single().photoScanning }
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-off-rescan"))
+            assertEquals(1, server.scanStartRawBodies.size)
+            assertEquals(false, (parseJson(server.scanStartRawBodies.single()) as Map<*, *>)["activate"])
+            assertTrue("routine rescan must leave journal turned_off tombstone intact", folderId in server.turnedOffFolders)
+            assertEquals(uploadsBeforeOff, server.photoIngestCalls.size)
+
+            // Normal explicit re-enable Path 1: turnOff -> turnOn -> confirm clears backoff, sends activate=true,
+            // removes tombstone, initializes initial_range="none", and resumes cleanly!
+            server.scanStartRawBodies.clear()
+            server.configureRawBodies.clear()
+            session.turnOff(folderId)
+            waitUntil("folder OFF locally") { session.ui.folders.single().mode == FolderMode.OFF }
+            session.turnOn(folderId)
+            waitUntil("folder SETTING_UP locally") { session.ui.folders.single().mode == FolderMode.SETTING_UP }
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON after re-enable") { session.ui.folders.single().mode == FolderMode.ON }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-reenable-1"))
+            assertEquals(true, (parseJson(server.scanStartRawBodies.single()) as Map<*, *>)["activate"])
+            assertFalse("explicit re-enable must clear tombstone", folderId in server.turnedOffFolders)
+            assertEquals(
+                linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none"),
+                parseJson(server.configureRawBodies.single()),
+            )
+            assertEquals("none", server.collectionSnapshot(folderId)!!.chosenRange)
+            assertEquals(PhotoCollectionState.ON, session.ui.folders.single().photoStatus?.state)
+
+            // Normal explicit re-enable Path 2: Sources turns off again -> routine scan_restart retry leaves tombstone ->
+            // setKinds(photos=false) -> setKinds(photos=true) sends activate=true and resumes!
+            server.simulateSourcesTurnOff(folderId)
+            assertTrue(folderId in server.turnedOffFolders)
+            val restartOff = AtomicBoolean(true)
+            server.onWantedResponseOverride = { _ ->
+                if (restartOff.compareAndSet(true, false)) {
+                    HttpResponse(409, emptyMap(), toJson(mapOf("reason_code" to "photos_scan_restart")).toByteArray(Charsets.UTF_8))
+                } else {
+                    null
+                }
+            }
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-off-409"))
+            server.scanStartRawBodies.clear()
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-off-409-retry"))
+            assertEquals(false, (parseJson(server.scanStartRawBodies.single()) as Map<*, *>)["activate"])
+            assertTrue("restarted full scan must leave tombstone intact", folderId in server.turnedOffFolders)
+
+            server.scanStartRawBodies.clear()
+            server.configureRawBodies.clear()
+            session.setKinds(folderId, FolderKinds(photos = false))
+            waitUntil("photos kind off") { !session.ui.folders.single().kinds.photos }
+            session.setKinds(folderId, FolderKinds(photos = true))
+            waitUntil("photos kind on") { session.ui.folders.single().kinds.photos }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-reenable-2"))
+            assertEquals(true, (parseJson(server.scanStartRawBodies.single()) as Map<*, *>)["activate"])
+            assertFalse("setKinds re-enable must clear tombstone", folderId in server.turnedOffFolders)
+            assertEquals("none", server.collectionSnapshot(folderId)!!.chosenRange)
+
+            // Lost-reply one-shot activation proof: explicit re-enable sends activate=true, journal accepts and clears
+            // tombstone, reply drops (503), THEN Sources turns off AGAIN before Android retries ->
+            // retry MUST send activate=false so the new tombstone survives and zero pixels upload!
+            server.simulateSourcesTurnOff(folderId)
+            assertTrue(folderId in server.turnedOffFolders)
+            val dropScanStartReply = AtomicBoolean(true)
+            server.onScanStartAfterCommitHook = { fid ->
+                if (dropScanStartReply.compareAndSet(true, false)) {
+                    // Journal already accepted activate=true (tombstone cleared); simulate lost reply, then Sources turns off again!
+                    assertFalse("first accepted activate=true cleared old tombstone", fid in server.turnedOffFolders)
+                    server.simulateSourcesTurnOff(fid)
+                    HttpResponse(503, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                } else {
+                    null
+                }
+            }
+            server.scanStartRawBodies.clear()
+            session.turnOff(folderId)
+            waitUntil("folder OFF before lost-reply re-enable") { session.ui.folders.single().mode == FolderMode.OFF }
+            session.turnOn(folderId)
+            waitUntil("folder SETTING_UP before lost-reply re-enable") { session.ui.folders.single().mode == FolderMode.SETTING_UP }
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON before lost-reply re-enable") { session.ui.folders.single().mode == FolderMode.ON }
+
+            // Pass 1: one-shot activate=true is accepted, reply lost, Sources re-writes tombstone -> RETRY.
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-lost-act-1"))
+            assertEquals(1, server.scanStartRawBodies.size)
+            assertEquals(true, (parseJson(server.scanStartRawBodies[0]) as Map<*, *>)["activate"])
+            assertTrue("Sources turn-off after lost reply wrote fresh tombstone", folderId in server.turnedOffFolders)
+
+            // Pass 2 after backoff: retry MUST send activate=false, leaving the new tombstone intact!
+            clock.now += 20_000L
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-lost-act-2"))
+            assertEquals(2, server.scanStartRawBodies.size)
+            assertEquals(
+                "retry after lost scan/start reply must NOT replay activate=true",
+                false,
+                (parseJson(server.scanStartRawBodies[1]) as Map<*, *>)["activate"],
+            )
+            assertTrue("new Sources tombstone must survive lost-reply retry", folderId in server.turnedOffFolders)
+            server.onScanStartAfterCommitHook = null
+
+            // Failed one-shot activation spend persistence suppresses scan/start, preserves prior on-disk
+            // photo state record intact, returns RETRY, and a subsequent retry after disk recovery spends
+            // activate=true cleanly and resumes the folder.
+            session.turnOff(folderId)
+            waitUntil("folder OFF before persist-fail re-enable") { session.ui.folders.single().mode == FolderMode.OFF }
+            session.turnOn(folderId)
+            waitUntil("folder SETTING_UP before persist-fail re-enable") { session.ui.folders.single().mode == FolderMode.SETTING_UP }
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON before persist-fail re-enable") { session.ui.folders.single().mode == FolderMode.ON }
+            // Wait until background photo probe has settled and written photo state to disk.
+            val photoStateFile = File(File(ledgerFile.parentFile, "photos"), "$folderId.json")
+            waitUntil("photo state probed and persisted with activate_next_scan=true") {
+                photoStateFile.isFile && PhotoFolderState.loadFromFile(photoStateFile).let { loaded ->
+                    loaded.activateNextScan && !loaded.walkPending
+                }
+            }
+            val priorStateBytes = photoStateFile.readBytes()
+            val tmpBlocker = File(photoStateFile.parentFile, "${photoStateFile.name}.tmp")
+            assertTrue(tmpBlocker.mkdir())
+            try {
+                server.scanStartRawBodies.clear()
+                assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-act-persist-fail"))
+                assertEquals(
+                    "scan/start must be suppressed when persisting one-shot activation spend fails",
+                    0,
+                    server.scanStartRawBodies.size,
+                )
+                assertTrue("tombstone must remain untouched when scan/start is suppressed", folderId in server.turnedOffFolders)
+                assertTrue("prior on-disk state file must survive failed save", photoStateFile.isFile)
+                assertEquals(
+                    "prior on-disk state bytes must remain intact after failed save",
+                    priorStateBytes.toList(),
+                    photoStateFile.readBytes().toList(),
+                )
+            } finally {
+                tmpBlocker.delete()
+            }
+
+            // Retry after disk recovers: persists activate_next_scan=false, sends activate=true, clears tombstone.
+            server.scanStartRawBodies.clear()
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-act-persist-retry"))
+            assertEquals(1, server.scanStartRawBodies.size)
+            assertEquals(true, (parseJson(server.scanStartRawBodies.single()) as Map<*, *>)["activate"])
+            assertFalse("activate_next_scan must be persisted false after retry", PhotoFolderState.loadFromFile(photoStateFile).activateNextScan)
+            assertFalse("explicit re-enable after persistence recovery must clear tombstone", folderId in server.turnedOffFolders)
+            assertEquals(PhotoCollectionState.ON, session.ui.folders.single().photoStatus?.state)
+        }
+
+        // Part B on 15.9.0 (supportsInitialRange=false, unconditional scan/start keep_originals & facet):
+        // repeat full scan (scanOlderPhotos + 409 photos_scan_restart) with local facet="work" and keepOriginals=false
+        // MUST preserve Sources keep_originals=true, paused=true, interpretation=MIXED, facet="personal"!
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FRepeat1509")
+            val root = "primary:DCIM/Repeat1509"
+            val provider = FakeSafPhotoProvider(temp.newFolder("repeat-1509"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val server = FakePhotoJournalServer(
+                devCid = "sha256:dev-repeat-1509",
+                enforceRangeLifecycle = true,
+                supportsInitialRange = false,
+            )
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-repeat-1509"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-r1509-init"))
+            session.addFolder(tree)
+            waitUntil("folder added r1509") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.setFacet(folderId, FacetOption("work", "Work"))
+            waitUntil("facet work set r1509") { session.ui.folders.single().facet?.name == "work" }
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON r1509") { session.ui.folders.single().mode == FolderMode.ON }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-r1509-setup"))
+
+            // Sources now sets 30d, keep_originals=true, paused=true, interpretation=MIXED, facet="personal" (conflicting with local facet="work"!).
+            server.simulateSourcesSettings(
+                folderId = folderId,
+                rangeKey = "30d",
+                chosenAtMs = 7_000L,
+                paused = true,
+                keepOriginals = true,
+                interpretation = FolderInterpretation.MIXED,
+                facet = "personal",
+            )
+            server.scanStartRawBodies.clear()
+            server.configureRawBodies.clear()
+            session.scanOlderPhotos(folderId)
+            waitUntil("scanOlder r1509") { session.ui.folders.single().photoScanning }
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-r1509-older"))
+            val s1 = parseJson(server.scanStartRawBodies.single()) as Map<*, *>
+            assertEquals(false, s1["activate"])
+            assertFalse(s1.containsKey("keep_originals"))
+            assertFalse(s1.containsKey("facet"))
+            assertEquals(0, server.configureRawBodies.size)
+            val snap1 = server.collectionSnapshot(folderId)!!
+            assertEquals("30d", snap1.chosenRange)
+            assertEquals(true, snap1.keepOriginals)
+            assertEquals(true, snap1.paused)
+            assertEquals(FolderInterpretation.MIXED, snap1.interpretation)
+            assertEquals("personal", snap1.facet)
+
+            val restartOnce = AtomicBoolean(true)
+            server.scanStartRawBodies.clear()
+            server.onWantedResponseOverride = { _ ->
+                if (restartOnce.compareAndSet(true, false)) {
+                    HttpResponse(409, emptyMap(), toJson(mapOf("reason_code" to "photos_scan_restart")).toByteArray(Charsets.UTF_8))
+                } else {
+                    null
+                }
+            }
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-r1509-409"))
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-r1509-409-retry"))
+            val s2 = parseJson(server.scanStartRawBodies.single()) as Map<*, *>
+            assertEquals(false, s2["activate"])
+            assertFalse(s2.containsKey("keep_originals"))
+            assertFalse(s2.containsKey("facet"))
+            assertEquals(0, server.configureRawBodies.size)
+            val snap2 = server.collectionSnapshot(folderId)!!
+            assertEquals(true, snap2.keepOriginals)
+            assertEquals(true, snap2.paused)
+            assertEquals(FolderInterpretation.MIXED, snap2.interpretation)
+            assertEquals("personal", snap2.facet)
+            assertEquals(0, server.photoIngestCalls.size)
+        }
+    }
+
+    @Test
     fun foldersSessionWrongReceiptAckPreservesBothLeasesRetriesAndAcceptsCrossSourceDuplicateRendition() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FAckBind")
@@ -2525,6 +3291,95 @@ class PhotoFolderAndroidTest {
         assertEquals(2L, finalSummary.photoStatus?.counts?.received)
     }
 
+    @Test
+    fun foldersSessionAcceptsOldOnlyNewOnlyAndRejectsNeitherFolderPhotosCapability() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+
+        data class CapCase(
+            val tag: String,
+            val capabilities: List<String>,
+            val expectFolderPhotos: Boolean,
+            val requireV2Header: Boolean = false,
+        )
+        val cases = listOf(
+            CapCase("old-only", listOf("folder", "folder_photos"), expectFolderPhotos = true, requireV2Header = false),
+            CapCase("new-only", listOf("folder", "folder_photos_v2"), expectFolderPhotos = true, requireV2Header = true),
+            CapCase("neither", listOf("folder"), expectFolderPhotos = false, requireV2Header = false),
+        )
+        for (c in cases) {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCap${c.tag}")
+            val root = "primary:DCIM/Cap${c.tag}"
+            val provider = FakeSafPhotoProvider(temp.newFolder("cap-${c.tag}"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val server = FakePhotoJournalServer(
+                devCid = "sha256:dev-cap-${c.tag}",
+                advertiseFolderPhotos = c.expectFolderPhotos,
+                advertisedCapabilities = c.capabilities,
+                requireFolderPhotosV2Header = c.requireV2Header,
+                enforceRangeLifecycle = true,
+                supportsInitialRange = true,
+            )
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-cap-${c.tag}"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-cap-init-${c.tag}"))
+            assertEquals("capability mismatch for ${c.tag}", c.expectFolderPhotos, session.ui.folderPhotosCapability)
+
+            session.addFolder(tree)
+            waitUntil("folder added ${c.tag}") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON ${c.tag}") { session.ui.folders.single().mode == FolderMode.ON }
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-cap-sync-${c.tag}"))
+            if (c.expectFolderPhotos) {
+                assertEquals("expected scan/start for ${c.tag}", 1, server.scanStartRawBodies.size)
+                assertEquals("expected configure for ${c.tag}", 1, server.configureRawBodies.size)
+                assertEquals(
+                    linkedMapOf<String, Any?>("folder_id" to folderId, "initial_range" to "none"),
+                    parseJson(server.configureRawBodies.single()),
+                )
+                assertTrue("expected scoped folder-photos headers for ${c.tag}", server.photoRouteHeaders.isNotEmpty())
+                assertTrue(
+                    "every /app/devices/ingest/folder/photos/* call must carry X-Solstone-Folder-Photos: 2 (${c.tag})",
+                    server.photoRouteHeaders.all { (_, hdrs) -> hdrs["X-Solstone-Folder-Photos"] == "2" },
+                )
+                if (c.requireV2Header) {
+                    // Also prove multipart photo receipt succeeds without X-Solstone-Folder-Photos on v2-only journal.
+                    server.simulateSourcesSettings(folderId = folderId, rangeKey = "30d", paused = false)
+                    assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-cap-upload-${c.tag}"))
+                    assertEquals(1, server.photoIngestCalls.size)
+                }
+            } else {
+                assertEquals("expected zero photo route calls for ${c.tag}", 0, server.photoRoutePaths.size)
+                assertEquals(0, server.scanStartRawBodies.size)
+                assertEquals(0, server.configureRawBodies.size)
+            }
+            assertTrue(
+                "ordinary folder, status, and multipart ingest routes must never send X-Solstone-Folder-Photos (${c.tag})",
+                server.nonPhotoRouteHeaders.none { (_, hdrs) -> hdrs.containsKey("X-Solstone-Folder-Photos") },
+            )
+        }
+    }
+
     private fun makeSampleJpeg(orientation: Int): ByteArray {
         val bmp = createCornerMarkedBitmap(320, 240)
         val rawJpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
@@ -2532,79 +3387,161 @@ class PhotoFolderAndroidTest {
         return injectExifApp1(rawJpeg, orientation = orientation, redactedGps = false)
     }
 
+    private data class FakeCollectionState(
+        var interpretation: FolderInterpretation? = null,
+        var keepOriginals: Boolean = false,
+        var keepOriginalsSinceMs: Long? = null,
+        var paused: Boolean = false,
+        var facet: String? = null,
+        var chosenRange: String? = null,
+        var chosenAtMs: Long? = null,
+        var scanActive: Boolean = false,
+        var scanComplete: Boolean = false,
+        var stateWrites: Int = 0,
+    )
+
     private class FakePhotoJournalServer(
         private val devCid: String,
         private val advertiseFolderPhotos: Boolean = true,
+        private val advertisedCapabilities: List<String>? = null,
+        private val requireFolderPhotosV2Header: Boolean = false,
         private val deliveryMode: PhotoDeliveryMode = PhotoDeliveryMode.ORIGINAL,
         private val enforceRangeLifecycle: Boolean = false,
         private val supportsInitialRange: Boolean = true,
     ) : PlHttpClient {
         val knownCandidates = LinkedHashMap<String, LinkedHashSet<String>>()
         val receivedIds = LinkedHashMap<String, LinkedHashSet<String>>()
-        val chosenRanges = LinkedHashMap<String, String>()
-        val chosenAtMs = LinkedHashMap<String, Long>()
+        val collections = LinkedHashMap<String, FakeCollectionState>()
+        val turnedOffFolders = LinkedHashSet<String>()
+        val chosenRanges: Map<String, String>
+            get() = collections.mapNotNull { (k, v) -> v.chosenRange?.let { k to it } }.toMap()
+        val chosenAtMs: Map<String, Long>
+            get() = collections.mapNotNull { (k, v) -> v.chosenAtMs?.let { k to it } }.toMap()
         var serverNowMs: Long = 1_000L
         val photoIngestCalls = CopyOnWriteArrayList<String>()
         val legacyFolderIngestBodies = CopyOnWriteArrayList<String>()
         val nonCopyCalls = CopyOnWriteArrayList<String>()
         val photoRoutePaths = CopyOnWriteArrayList<String>()
+        val photoRouteHeaders = CopyOnWriteArrayList<Pair<String, Map<String, String>>>()
+        val nonPhotoRouteHeaders = CopyOnWriteArrayList<Pair<String, Map<String, String>>>()
         val scanStartRequests = CopyOnWriteArrayList<Map<*, *>>()
+        val scanStartRawBodies = CopyOnWriteArrayList<String>()
         val scanBatchRequests = CopyOnWriteArrayList<Map<*, *>>()
         val configureRequests = CopyOnWriteArrayList<Map<*, *>>()
+        val configureRawBodies = CopyOnWriteArrayList<String>()
         val statusRequests = CopyOnWriteArrayList<Map<*, *>>()
         var onScanFinishHook: ((folderId: String) -> Unit)? = null
+        var onScanStartAfterCommitHook: ((folderId: String) -> HttpResponse?)? = null
+        var onAfterScanFinishResponseHook: ((folderId: String) -> Unit)? = null
+        var onBeforeConfigureHook: ((folderId: String) -> Unit)? = null
         var onConfigureAfterCommitHook: ((folderId: String) -> HttpResponse?)? = null
         var onWantedHook: ((folderId: String) -> Unit)? = null
+        var onWantedResponseOverride: ((folderId: String) -> HttpResponse?)? = null
         var remainingOverride: ((folderId: String) -> Long)? = null
         var onPhotoUploadHook: ((folderId: String, candidateId: String) -> HttpResponse?)? = null
 
+        fun collectionSnapshot(folderId: String): FakeCollectionState? = collections[folderId]?.copy()
+
         fun simulateDashboardConfirmRange(folderId: String, rangeKey: String, atMs: Long) {
-            chosenRanges[folderId] = rangeKey
-            chosenAtMs[folderId] = atMs
+            turnedOffFolders.remove(folderId)
+            val st = collections.getOrPut(folderId) { FakeCollectionState(scanComplete = true) }
+            st.chosenRange = rangeKey
+            st.chosenAtMs = atMs
+        }
+
+        fun simulateSourcesSettings(
+            folderId: String,
+            rangeKey: String? = null,
+            chosenAtMs: Long? = null,
+            paused: Boolean? = null,
+            keepOriginals: Boolean? = null,
+            interpretation: FolderInterpretation? = null,
+            facet: String? = null,
+        ) {
+            turnedOffFolders.remove(folderId)
+            val st = collections.getOrPut(folderId) { FakeCollectionState(scanComplete = true) }
+            if (rangeKey != null) st.chosenRange = rangeKey
+            if (chosenAtMs != null) st.chosenAtMs = chosenAtMs
+            if (paused != null) st.paused = paused
+            if (keepOriginals != null) {
+                st.keepOriginals = keepOriginals
+                st.keepOriginalsSinceMs = if (keepOriginals) serverNowMs else null
+            }
+            if (interpretation != null) st.interpretation = interpretation
+            if (facet != null) st.facet = facet
+        }
+
+        fun simulateSourcesTurnOff(folderId: String) {
+            collections.remove(folderId)
+            knownCandidates.remove(folderId)
+            receivedIds.remove(folderId)
+            turnedOffFolders.add(folderId)
         }
 
         private fun statusJson(folderId: String): Map<String, Any?> {
             val selected = knownCandidates[folderId]?.size?.toLong() ?: 0L
             val received = receivedIds[folderId]?.size?.toLong() ?: 0L
-            val chosen = chosenRanges[folderId]
+            val st = collections[folderId]
+            val chosen = st?.chosenRange
             val state: PhotoCollectionState
             val substate: String
             val estimates: Map<String, CollectionRangeEstimate>
             if (enforceRangeLifecycle) {
-                if (chosen == null) {
+                if (folderId in turnedOffFolders) {
+                    state = PhotoCollectionState.OFF
+                    substate = "turned_off"
+                    estimates = emptyMap()
+                } else if (chosen == null) {
                     state = PhotoCollectionState.SETTING_UP
                     substate = "choose"
+                    estimates = linkedMapOf(
+                        "none" to CollectionRangeEstimate(covered = false),
+                        "30d" to CollectionRangeEstimate(photos = selected, covered = false),
+                        "all" to CollectionRangeEstimate(photos = selected, covered = false),
+                    )
                 } else {
-                    state = PhotoCollectionState.ON
-                    substate = "steady"
+                    if (st.paused) {
+                        state = PhotoCollectionState.PAUSED
+                        substate = "paused"
+                    } else {
+                        state = PhotoCollectionState.ON
+                        substate = "steady"
+                    }
+                    estimates = linkedMapOf(
+                        "none" to CollectionRangeEstimate(covered = chosen == "none"),
+                        "30d" to CollectionRangeEstimate(photos = selected, covered = chosen == "30d" || chosen == "all"),
+                        "all" to CollectionRangeEstimate(photos = selected, covered = chosen == "all"),
+                    )
                 }
-                estimates = linkedMapOf(
-                    "none" to CollectionRangeEstimate(covered = chosen == "none"),
-                    "30d" to CollectionRangeEstimate(photos = selected, covered = chosen == "30d" || chosen == "all"),
-                    "all" to CollectionRangeEstimate(photos = selected, covered = chosen == "all"),
-                )
             } else {
                 state = PhotoCollectionState.ON
                 substate = "ready"
                 estimates = emptyMap()
             }
+            val effectiveInterp = if (enforceRangeLifecycle) {
+                st?.interpretation ?: FolderInterpretation.PERSONAL_PHOTO_COLLECTION
+            } else {
+                FolderInterpretation.PERSONAL_PHOTO_COLLECTION
+            }
+            val effectiveKeepOrig = if (enforceRangeLifecycle) {
+                st?.keepOriginals ?: false
+            } else {
+                deliveryMode == PhotoDeliveryMode.ORIGINAL
+            }
+            val activeSelected = !enforceRangeLifecycle || (folderId !in turnedOffFolders && chosen != null && chosen != "none")
             return PhotoCollectionStatus(
                 contractVersion = 1,
                 collection = PhotoCollectionRef.Folder(devCid, folderId),
                 displayName = folderId,
                 state = state,
                 substate = substate,
-                interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
-                keepOriginals = deliveryMode == PhotoDeliveryMode.ORIGINAL,
+                interpretation = effectiveInterp,
+                keepOriginals = effectiveKeepOrig,
                 counts = PhotoCollectionCounts(
                     scannedTotal = selected,
-                    selected = if (!enforceRangeLifecycle || (chosen != null && chosen != "none")) selected else 0L,
+                    selected = if (activeSelected) selected else 0L,
                     received = received,
-                    waitingOnDevice = if (!enforceRangeLifecycle || (chosen != null && chosen != "none")) {
-                        (selected - received).coerceAtLeast(0L)
-                    } else {
-                        0L
-                    },
+                    waitingOnDevice = if (activeSelected) (selected - received).coerceAtLeast(0L) else 0L,
                 ),
                 historyEstimates = estimates,
             ).toJsonMap()
@@ -2620,10 +3557,21 @@ class PhotoFolderAndroidTest {
             val bodyText = body?.toString(Charsets.UTF_8).orEmpty()
             if (path.startsWith("/app/devices/ingest/folder/photos/")) {
                 photoRoutePaths.add(path)
+                photoRouteHeaders.add(path to HashMap(headers))
+                if (requireFolderPhotosV2Header && headers["X-Solstone-Folder-Photos"] != "2") {
+                    return HttpResponse(
+                        404,
+                        emptyMap(),
+                        toJson(mapOf("reason_code" to "folder_photos_v2_required")).toByteArray(Charsets.UTF_8),
+                    )
+                }
+            } else {
+                nonPhotoRouteHeaders.add(path to HashMap(headers))
             }
             return when {
                 path == "/api/system/status" -> {
-                    val caps = if (advertiseFolderPhotos) listOf("folder", "folder_photos") else listOf("folder")
+                    val caps = advertisedCapabilities
+                        ?: if (advertiseFolderPhotos) listOf("folder", "folder_photos") else listOf("folder")
                     HttpResponse(200, emptyMap(), toJson(mapOf("capabilities" to caps)).toByteArray(Charsets.UTF_8))
                 }
                 path == "/app/devices/ingest/folder/supported" ->
@@ -2634,9 +3582,42 @@ class PhotoFolderAndroidTest {
                     HttpResponse(200, emptyMap(), toJson(mapOf("segments" to 1, "days" to 1, "thoughts" to 0)).toByteArray(Charsets.UTF_8))
                 path == "/app/devices/ingest/folder/photos/scan/start" -> {
                     val req = parseJson(bodyText) as Map<*, *>
+                    scanStartRawBodies.add(bodyText)
                     scanStartRequests.add(req)
                     val fid = req["folder_id"] as String
+                    val activate = (req["activate"] as? Boolean) ?: true
+                    if (enforceRangeLifecycle) {
+                        if (!activate && fid in turnedOffFolders) {
+                            return HttpResponse(
+                                400,
+                                emptyMap(),
+                                toJson(mapOf("reason_code" to "invalid_request", "detail" to "photo collection is turned off")).toByteArray(Charsets.UTF_8),
+                            )
+                        }
+                        if (activate) {
+                            turnedOffFolders.remove(fid)
+                        }
+                        val isFresh = collections[fid] == null
+                        val st = collections.getOrPut(fid) { FakeCollectionState() }
+                        val reqInterp = (req["interpretation"] as? String)?.let { FolderInterpretation.fromWire(it) }
+                        if (st.interpretation == null && reqInterp != null) {
+                            st.interpretation = reqInterp
+                        }
+                        val reqKeepOrig = req["keep_originals"] as? Boolean
+                        if (reqKeepOrig != null && (!supportsInitialRange || isFresh) && reqKeepOrig != st.keepOriginals) {
+                            st.keepOriginals = reqKeepOrig
+                            if (reqKeepOrig) st.keepOriginalsSinceMs = serverNowMs
+                        }
+                        val reqFacet = req["facet"] as? String
+                        if (reqFacet != null) {
+                            st.facet = reqFacet
+                        }
+                        st.scanActive = true
+                        st.scanComplete = false
+                        st.stateWrites += 1
+                    }
                     knownCandidates.getOrPut(fid) { LinkedHashSet() }.clear()
+                    onScanStartAfterCommitHook?.invoke(fid)?.let { return it }
                     HttpResponse(
                         200,
                         emptyMap(),
@@ -2647,6 +3628,9 @@ class PhotoFolderAndroidTest {
                     val req = parseJson(bodyText) as Map<*, *>
                     scanBatchRequests.add(req)
                     val fid = req["folder_id"] as String
+                    if (enforceRangeLifecycle && fid in turnedOffFolders) {
+                        return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "invalid_request", "detail" to "photo collection is turned off")).toByteArray(Charsets.UTF_8))
+                    }
                     val cands = req["candidates"] as List<*>
                     val set = knownCandidates.getOrPut(fid) { LinkedHashSet() }
                     for (c in cands) set.add((c as Map<*, *>)["candidate_id"] as String)
@@ -2655,16 +3639,24 @@ class PhotoFolderAndroidTest {
                 path == "/app/devices/ingest/folder/photos/scan/finish" -> {
                     val req = parseJson(bodyText) as Map<*, *>
                     val fid = req["folder_id"] as String
+                    if (enforceRangeLifecycle && fid in turnedOffFolders) {
+                        return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "invalid_request", "detail" to "photo collection is turned off")).toByteArray(Charsets.UTF_8))
+                    }
+                    collections[fid]?.let {
+                        it.scanActive = false
+                        it.scanComplete = true
+                    }
                     onScanFinishHook?.invoke(fid)
-                    HttpResponse(
-                        200,
-                        emptyMap(),
-                        toJson(mapOf("ok" to true, "selection_revision" to "srev-1", "status" to statusJson(fid))).toByteArray(Charsets.UTF_8),
-                    )
+                    val responseBytes = toJson(mapOf("ok" to true, "selection_revision" to "srev-1", "status" to statusJson(fid))).toByteArray(Charsets.UTF_8)
+                    onAfterScanFinishResponseHook?.invoke(fid)
+                    HttpResponse(200, emptyMap(), responseBytes)
                 }
                 path == "/app/devices/ingest/folder/photos/scan/changes" -> {
                     val req = parseJson(bodyText) as Map<*, *>
                     val fid = req["folder_id"] as String
+                    if (enforceRangeLifecycle && fid in turnedOffFolders) {
+                        return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "invalid_request", "detail" to "photo collection is turned off")).toByteArray(Charsets.UTF_8))
+                    }
                     val added = req["added_or_updated"] as? List<*> ?: emptyList<Any?>()
                     val set = knownCandidates.getOrPut(fid) { LinkedHashSet() }
                     for (c in added) set.add((c as Map<*, *>)["candidate_id"] as String)
@@ -2676,34 +3668,83 @@ class PhotoFolderAndroidTest {
                 }
                 path == "/app/devices/ingest/folder/photos/configure" -> {
                     val req = parseJson(bodyText) as Map<*, *>
-                    configureRequests.add(req)
                     val fid = req["folder_id"] as String
-                    if (enforceRangeLifecycle && req["turn_off"] != true) {
+                    onBeforeConfigureHook?.invoke(fid)
+                    configureRawBodies.add(bodyText)
+                    configureRequests.add(req)
+                    if (enforceRangeLifecycle) {
                         val initR = req["initial_range"] as? String
                         val expR = req["range"] as? String
                         val widenR = req["widen_range"] as? String
+                        if (supportsInitialRange && initR != null) {
+                            if (expR != null || widenR != null || req["turn_off"] == true) {
+                                return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_conflicting_range")).toByteArray(Charsets.UTF_8))
+                            }
+                            if (initR != "none") {
+                                return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_unsupported_initial_range")).toByteArray(Charsets.UTF_8))
+                            }
+                        }
+                        if (req["turn_off"] == true) {
+                            simulateSourcesTurnOff(fid)
+                            return HttpResponse(200, emptyMap(), toJson(statusJson(fid)).toByteArray(Charsets.UTF_8))
+                        }
+                        if (fid in turnedOffFolders) {
+                            return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "invalid_request", "detail" to "photo collection is turned off")).toByteArray(Charsets.UTF_8))
+                        }
+                        val st = collections[fid]
+                            ?: return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_not_set_up")).toByteArray(Charsets.UTF_8))
                         val specified = listOfNotNull(if (supportsInitialRange) initR else null, expR, widenR).size
                         if (specified > 1) {
                             return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_conflicting_range")).toByteArray(Charsets.UTF_8))
                         }
-                        if (supportsInitialRange && initR != null) {
-                            if (initR != "none") {
-                                return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_unsupported_initial_range")).toByteArray(Charsets.UTF_8))
-                            }
-                            if (chosenRanges[fid] == null) {
-                                chosenRanges[fid] = "none"
-                                chosenAtMs[fid] = serverNowMs
-                            }
+                        val reqInterp = (req["interpretation"] as? String)?.let { FolderInterpretation.fromWire(it) }
+                        val effectiveInterp = reqInterp ?: st.interpretation
+                        if ((expR != null || widenR != null || (supportsInitialRange && initR != null)) && effectiveInterp == null) {
+                            return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_no_interpretation")).toByteArray(Charsets.UTF_8))
                         }
+                        if (widenR != null && st.chosenRange == null) {
+                            return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_no_chosen_range")).toByteArray(Charsets.UTF_8))
+                        }
+
+                        var mutated = false
+                        val reqFacet = req["facet"] as? String
+                        if (reqFacet != null && st.facet != reqFacet) {
+                            st.facet = reqFacet
+                            mutated = true
+                        }
+                        if (reqInterp != null && st.interpretation != reqInterp) {
+                            st.interpretation = reqInterp
+                            mutated = true
+                        }
+                        val reqKeepOrig = req["keep_originals"] as? Boolean
+                        if (reqKeepOrig != null && st.keepOriginals != reqKeepOrig) {
+                            st.keepOriginals = reqKeepOrig
+                            st.keepOriginalsSinceMs = if (reqKeepOrig) serverNowMs else null
+                            mutated = true
+                        }
+                        val reqPaused = req["paused"] as? Boolean
                         if (expR != null) {
-                            chosenRanges[fid] = expR
-                            chosenAtMs[fid] = serverNowMs
+                            st.chosenRange = expR
+                            st.chosenAtMs = serverNowMs
+                            if (reqPaused == null) st.paused = false
+                            mutated = true
                         }
                         if (widenR != null) {
-                            if (chosenRanges[fid] == null) {
-                                return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "collection_no_chosen_range")).toByteArray(Charsets.UTF_8))
-                            }
-                            chosenRanges[fid] = widenR
+                            st.chosenRange = widenR
+                            if (reqPaused == null) st.paused = false
+                            mutated = true
+                        }
+                        if (supportsInitialRange && initR != null && st.chosenRange == null) {
+                            st.chosenRange = "none"
+                            st.chosenAtMs = serverNowMs
+                            mutated = true
+                        }
+                        if (reqPaused != null && st.paused != reqPaused) {
+                            st.paused = reqPaused
+                            mutated = true
+                        }
+                        if (mutated) {
+                            st.stateWrites += 1
                         }
                         onConfigureAfterCommitHook?.invoke(fid)?.let { return it }
                     }
@@ -2713,21 +3754,33 @@ class PhotoFolderAndroidTest {
                     val req = parseJson(bodyText) as Map<*, *>
                     statusRequests.add(req)
                     val fid = req["folder_id"] as String
+                    if (enforceRangeLifecycle && fid !in turnedOffFolders) {
+                        collections[fid]?.let { it.stateWrites += 1 }
+                    }
                     HttpResponse(200, emptyMap(), toJson(mapOf("ok" to true, "status" to statusJson(fid))).toByteArray(Charsets.UTF_8))
                 }
                 path.startsWith("/app/devices/ingest/folder/photos/wanted") -> {
                     val fid = Uri.parse("http://local$path").getQueryParameter("folder_id")!!
                     onWantedHook?.invoke(fid)
+                    onWantedResponseOverride?.invoke(fid)?.let { return it }
                     val done = receivedIds[fid].orEmpty()
-                    val allowWanted = !enforceRangeLifecycle || (chosenRanges[fid] != null && chosenRanges[fid] != "none")
+                    val st = collections[fid]
+                    val pausedFlag = enforceRangeLifecycle && fid !in turnedOffFolders && (st?.paused == true)
+                    val allowWanted = !enforceRangeLifecycle ||
+                        (fid !in turnedOffFolders && st != null && !st.paused && st.chosenRange != null && st.chosenRange != "none")
                     val ordered = if (allowWanted) knownCandidates[fid].orEmpty().filter { it !in done } else emptyList()
-                    val maxBytes = if (deliveryMode == PhotoDeliveryMode.ORIGINAL) ORIGINAL_MAX_BYTES else PREVIEW_512_MAX_BYTES
+                    val effDelivery = if (enforceRangeLifecycle) {
+                        if (st?.keepOriginals == true) PhotoDeliveryMode.ORIGINAL else PhotoDeliveryMode.PREVIEW_512
+                    } else {
+                        deliveryMode
+                    }
+                    val maxBytes = if (effDelivery == PhotoDeliveryMode.ORIGINAL) ORIGINAL_MAX_BYTES else PREVIEW_512_MAX_BYTES
                     val pending = ordered.map { cid ->
                         CollectionWantedItem(
                             candidateId = cid,
                             wantedRevision = "wrev-$fid-$cid",
                             selectionRevision = "srev-1",
-                            deliveryMode = deliveryMode,
+                            deliveryMode = effDelivery,
                             maxBytes = maxBytes,
                             reasonKind = "keep",
                         ).toJsonMap()
@@ -2740,6 +3793,7 @@ class PhotoFolderAndroidTest {
                             mapOf(
                                 "collection" to PhotoCollectionRef.Folder(devCid, fid).toJsonMap(),
                                 "selection_revision" to "srev-1",
+                                "paused" to pausedFlag,
                                 "remaining" to remaining,
                                 "wanted" to pending,
                             ),

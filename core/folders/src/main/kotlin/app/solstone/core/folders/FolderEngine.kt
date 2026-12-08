@@ -59,10 +59,20 @@ data class PhotoFullScanPlan(
     val scanVersion: Long,
 )
 
-/** Outgoing configure payload paired with the config version it was built from. */
+/** Result of preparing a full scan, distinguishing durable one-shot activation-spend failure from idle state. */
+sealed class PhotoFullScanPlanOutcome {
+    data object NoWork : PhotoFullScanPlanOutcome()
+    data object PersistenceFailed : PhotoFullScanPlanOutcome()
+    data class Ready(val plan: PhotoFullScanPlan) : PhotoFullScanPlanOutcome()
+}
+
+/** Outgoing configure payload paired with the per-field edit versions it was built from. */
 data class PhotoConfigurePlan(
     val request: FolderPhotoConfigureRequest,
-    val configVersion: Long,
+    val interpretationVersion: Long = 0L,
+    val keepOriginalsVersion: Long = 0L,
+    val pauseVersion: Long = 0L,
+    val facetVersion: Long = 0L,
 )
 
 /** Non-null wrapper for actor-serialized photo steps so an actor timeout (`null`) never collapses to no-work or revocation. */
@@ -183,8 +193,9 @@ class FolderEngine(
         if (!requirePixelDelivery) return true
 
         if (folder.mode != FolderMode.ON || appPaused || folder.attention != null) return false
-        if (!ps.scanCompleted || ps.needsFullScan || ps.configDirty) return false
+        if (!ps.scanCompleted || ps.needsFullScan || ps.hasPendingConfigure(folder.facet != null)) return false
         if (wantedItem != null) {
+            if (ps.journalPaused || ps.lastStatus?.state == PhotoCollectionState.OFF) return false
             val lease = ps.pendingWanted[wantedItem.candidateId] ?: return false
             if (lease.item.wantedRevision != wantedItem.wantedRevision) return false
         }
@@ -213,7 +224,11 @@ class FolderEngine(
         for (folder in folders) {
             val file = photoStateFile(folder.id) ?: continue
             if (file.isFile) {
-                photoStates[folder.id] = PhotoFolderState.loadFromFile(file)
+                val loaded = PhotoFolderState.loadFromFile(file)
+                if (folder.facet == null) {
+                    loaded.facetDirty = false
+                }
+                photoStates[folder.id] = loaded
             }
         }
     }
@@ -231,10 +246,10 @@ class FolderEngine(
         }
     }
 
-    private fun savePhotoState(folderId: String) {
-        val state = photoStates[folderId] ?: return
-        val file = photoStateFile(folderId) ?: return
-        state.saveToFile(file)
+    private fun savePhotoState(folderId: String): Boolean {
+        val state = photoStates[folderId] ?: return false
+        val file = photoStateFile(folderId) ?: return false
+        return state.saveToFile(file)
     }
 
     private fun deletePhotoStateFile(folderId: String) {
@@ -437,12 +452,12 @@ class FolderEngine(
                 photoSettlingDeadlinesMs.remove(folderId)
                 photoStates[folderId]?.let { ps ->
                     ps.pendingWanted.clear()
+                    ps.runtimeCollection = null
+                    ps.journalPaused = false
                     ps.settleHoldUntilMs = null
                     ps.needsFullScan = true
                     ps.walkPending = true
-                    ps.configDirty = true
                     ps.scanVersion += 1L
-                    ps.configVersion += 1L
                     savePhotoState(folderId)
                 }
             } else if (!wasPhotos && kinds.photos) {
@@ -450,9 +465,22 @@ class FolderEngine(
                 val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
                 ps.needsFullScan = true
                 ps.walkPending = true
-                ps.configDirty = true
+                ps.activateNextScan = true
+                ps.retryAfterMs = null
+                if (ps.pendingRange == null && ps.pendingWidenRange == null) {
+                    ps.pendingInitialRange = RangeSpec.none()
+                }
+                if (!ps.scanCompleted) {
+                    ps.interpretationDirty = false
+                    ps.keepOriginalsDirty = updated.keepsOriginals()
+                    ps.facetDirty = updated.facet != null
+                    ps.pauseDirty = updated.mode == FolderMode.PAUSED
+                    ps.interpretationVersion += 1L
+                    ps.keepOriginalsVersion += 1L
+                    ps.facetVersion += 1L
+                    ps.pauseVersion += 1L
+                }
                 ps.scanVersion += 1L
-                ps.configVersion += 1L
                 savePhotoState(folderId)
             }
         }
@@ -498,7 +526,12 @@ class FolderEngine(
                 }
             }
             val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
-            ps.optInExistingFolder(existing)
+            ps.optInExistingFolder(
+                existing = existing,
+                keepOriginals = updated.keepsOriginals(),
+                hasFacet = updated.facet != null,
+                paused = updated.mode == FolderMode.PAUSED,
+            )
             savePhotoState(folderId)
         }
         save()
@@ -560,8 +593,8 @@ class FolderEngine(
         if (idx < 0) return false
         folders[idx] = folders[idx].copy(photoInterpretation = interpretation)
         photoStates[folderId]?.let { ps ->
-            ps.configDirty = true
-            ps.configVersion += 1L
+            ps.interpretationDirty = true
+            ps.interpretationVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -573,8 +606,8 @@ class FolderEngine(
         if (idx < 0) return false
         folders[idx] = folders[idx].copy(keepOriginals = if (enabled) true else null)
         photoStates[folderId]?.let { ps ->
-            ps.configDirty = true
-            ps.configVersion += 1L
+            ps.keepOriginalsDirty = true
+            ps.keepOriginalsVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -628,8 +661,8 @@ class FolderEngine(
         if (idx < 0) return false
         folders[idx] = folders[idx].copy(facet = facet)
         photoStates[folderId]?.let { ps ->
-            ps.configDirty = true
-            ps.configVersion += 1L
+            ps.facetDirty = facet != null
+            ps.facetVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -977,18 +1010,37 @@ class FolderEngine(
             cantRead = unreadable,
             backfillTotal = if (queuedNow > 0L) updated.backfillDone + queuedNow else updated.backfillTotal,
         )
+        val wasSettingUp = folder.mode == FolderMode.SETTING_UP
+        val isBrandNewSetup = wasSettingUp && !folder.returning
         folders[idx] = finalRecord
         if (finalRecord.sharedPhotoPathLocal()) {
             val ps = photoStates.getOrPut(finalRecord.id) {
-                PhotoFolderState(pendingInitialRange = RangeSpec.none())
+                PhotoFolderState(
+                    pendingInitialRange = RangeSpec.none(),
+                    activateNextScan = isBrandNewSetup,
+                )
             }
-            if (!ps.scanCompleted &&
-                ps.pendingInitialRange == null &&
-                ps.pendingRange == null &&
-                ps.pendingWidenRange == null
-            ) {
-                ps.pendingInitialRange = RangeSpec.none()
-                ps.configDirty = true
+            if (wasSettingUp && !ps.scanCompleted) {
+                if (ps.pendingInitialRange == null &&
+                    ps.pendingRange == null &&
+                    ps.pendingWidenRange == null
+                ) {
+                    ps.pendingInitialRange = RangeSpec.none()
+                }
+                if (isBrandNewSetup) {
+                    ps.activateNextScan = true
+                }
+                ps.retryAfterMs = null
+                ps.interpretationDirty = false
+                ps.keepOriginalsDirty = finalRecord.keepsOriginals()
+                ps.facetDirty = finalRecord.facet != null
+                ps.pauseDirty = finalRecord.mode == FolderMode.PAUSED
+                ps.interpretationVersion += 1L
+                ps.keepOriginalsVersion += 1L
+                ps.facetVersion += 1L
+                ps.pauseVersion += 1L
+            } else if (wasSettingUp) {
+                ps.retryAfterMs = null
             }
             savePhotoState(finalRecord.id)
             recordPendingPhotoWalk(finalRecord, walk, screenshotVerdicts, settlingPaths, nowMs)
@@ -1003,8 +1055,8 @@ class FolderEngine(
         if (idx < 0 || folders[idx].mode != FolderMode.ON) return false
         folders[idx] = folders[idx].copy(mode = FolderMode.PAUSED)
         photoStates[folderId]?.let { ps ->
-            ps.configDirty = true
-            ps.configVersion += 1L
+            ps.pauseDirty = true
+            ps.pauseVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -1016,8 +1068,8 @@ class FolderEngine(
         if (idx < 0 || folders[idx].mode != FolderMode.PAUSED) return false
         folders[idx] = folders[idx].copy(mode = FolderMode.ON)
         photoStates[folderId]?.let { ps ->
-            ps.configDirty = true
-            ps.configVersion += 1L
+            ps.pauseDirty = true
+            ps.pauseVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -1048,12 +1100,15 @@ class FolderEngine(
             photoStates[folderId]?.let { ps ->
                 ps.pendingWanted.clear()
                 ps.runtimeCollection = null
+                ps.journalPaused = false
                 ps.settleHoldUntilMs = null
                 ps.needsFullScan = true
                 ps.walkPending = true
-                ps.configDirty = true
+                if (current.mode == FolderMode.PAUSED) {
+                    ps.pauseDirty = true
+                    ps.pauseVersion += 1L
+                }
                 ps.scanVersion += 1L
-                ps.configVersion += 1L
                 savePhotoState(folderId)
             }
         }
@@ -1070,9 +1125,12 @@ class FolderEngine(
         photoStates[folderId]?.let { ps ->
             ps.needsFullScan = true
             ps.walkPending = true
-            ps.configDirty = true
+            ps.activateNextScan = true
+            ps.retryAfterMs = null
+            if (ps.pendingRange == null && ps.pendingWidenRange == null) {
+                ps.pendingInitialRange = RangeSpec.none()
+            }
             ps.scanVersion += 1L
-            ps.configVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -1955,7 +2013,9 @@ class FolderEngine(
             pendingPhotoWalks.remove(folderId)
             return null
         }
-        val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
+        val ps = photoStates.getOrPut(folderId) {
+            PhotoFolderState(pendingInitialRange = RangeSpec.none(), activateNextScan = false)
+        }
         val probes = ps.planMetadataProbes(
             allWalkedFiles = walk.allWalked,
             photoFiles = walk.photoWalked,
@@ -1993,7 +2053,9 @@ class FolderEngine(
             pendingPhotoWalks.remove(folderId)
             return false
         }
-        val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
+        val ps = photoStates.getOrPut(folderId) {
+            PhotoFolderState(pendingInitialRange = RangeSpec.none(), activateNextScan = false)
+        }
         val changed = ps.applyWalkAndProbes(
             treeUri = walk.treeUri,
             canonicalPath = walk.canonicalPath,
@@ -2081,6 +2143,10 @@ class FolderEngine(
     fun markPhotoTurnOffCompleted(folderId: String, expectedEpoch: Long? = null): Boolean {
         if (expectedEpoch != null && photoAuthEpoch(folderId) != expectedEpoch) return false
         if (pendingPhotoTurnOffs.remove(folderId)) {
+            photoStates[folderId]?.let { ps ->
+                ps.resetForTurnOffCompleted()
+                savePhotoState(folderId)
+            }
             save()
             return true
         }
@@ -2109,10 +2175,15 @@ class FolderEngine(
                 continue
             }
             if (ps.needsFullScan && (ps.bootstrapZeroScanPending || !ps.walkPending)) return true
-            if (ps.configDirty) return true
+            if (ps.hasPendingConfigure(f.facet != null)) return true
             if (ps.scanCompleted && ps.runtimeCollection == null) return true
             if (ps.buildPendingChanges(f.id, f.lastWalkComplete).isNotEmpty()) return true
-            if (f.mode == FolderMode.ON && !appPaused && ps.pendingWanted.isNotEmpty()) {
+            if (f.mode == FolderMode.ON &&
+                !appPaused &&
+                !ps.journalPaused &&
+                ps.lastStatus?.state != PhotoCollectionState.OFF &&
+                ps.pendingWanted.isNotEmpty()
+            ) {
                 val holdUntil = ps.settleHoldUntilMs
                 if (holdUntil == null || nowMs >= holdUntil) return true
             }
@@ -2192,24 +2263,39 @@ class FolderEngine(
         return true
     }
 
-    fun nextPhotoFullScanPlan(
+    fun nextPhotoFullScanPlanOutcome(
         folderId: String,
         deviceName: String,
-    ): PhotoFullScanPlan? {
-        val folder = folderById(folderId) ?: return null
-        if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return null
-        val ps = photoStates[folderId] ?: return null
+        consumeActivation: Boolean = false,
+    ): PhotoFullScanPlanOutcome {
+        val folder = folderById(folderId) ?: return PhotoFullScanPlanOutcome.NoWork
+        if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return PhotoFullScanPlanOutcome.NoWork
+        val ps = photoStates[folderId] ?: return PhotoFullScanPlanOutcome.NoWork
         if (!ps.bootstrapZeroScanPending &&
             (folderId in pendingPhotoWalks || ps.walkPending)
         ) {
-            return null
+            return PhotoFullScanPlanOutcome.NoWork
         }
         val nowMs = clock.nowMs()
-        if (!ps.needsFullScan || (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs)) return null
+        if (!ps.needsFullScan || (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs)) {
+            return PhotoFullScanPlanOutcome.NoWork
+        }
         val scanId = "scan-${folder.id}-$nowMs"
         val wasBootstrap = ps.bootstrapZeroScanPending
         val removedSnapshot = ps.pendingRemovedIds.toHashSet()
         val scanVersion = ps.scanVersion
+        val activateThisScan = ps.activateNextScan
+        if (consumeActivation && activateThisScan) {
+            // One-shot consumption MUST be durably persisted BEFORE the request hits the wire so a
+            // lost reply after journal acceptance can never replay activate=true over a subsequent
+            // Sources turn-off. If persisting the spend fails, restore in-memory state, suppress
+            // the scan/start request, and let the caller retry later.
+            ps.activateNextScan = false
+            if (!savePhotoState(folderId)) {
+                ps.activateNextScan = true
+                return PhotoFullScanPlanOutcome.PersistenceFailed
+            }
+        }
         val (start, batches, finish) = ps.buildFullScan(
             folderId = folder.id,
             scanId = scanId,
@@ -2217,20 +2303,30 @@ class FolderEngine(
             deviceName = deviceName,
             deviceKind = ANDROID_DEVICE_KIND,
             interpretation = folder.effectivePhotoInterpretation(),
-            keepOriginals = folder.keepsOriginals(),
-            facet = folder.facet?.name,
+            keepOriginals = null,
+            facet = null,
+            activate = activateThisScan,
         )
         val sentCandidates = batches.flatMap { it.candidates }
-        return PhotoFullScanPlan(
-            start = start,
-            batches = batches,
-            finish = finish,
-            sentCandidates = sentCandidates,
-            wasBootstrap = wasBootstrap,
-            removedIdsSnapshot = removedSnapshot,
-            scanVersion = scanVersion,
+        return PhotoFullScanPlanOutcome.Ready(
+            PhotoFullScanPlan(
+                start = start,
+                batches = batches,
+                finish = finish,
+                sentCandidates = sentCandidates,
+                wasBootstrap = wasBootstrap,
+                removedIdsSnapshot = removedSnapshot,
+                scanVersion = scanVersion,
+            ),
         )
     }
+
+    fun nextPhotoFullScanPlan(
+        folderId: String,
+        deviceName: String,
+        consumeActivation: Boolean = false,
+    ): PhotoFullScanPlan? =
+        (nextPhotoFullScanPlanOutcome(folderId, deviceName, consumeActivation) as? PhotoFullScanPlanOutcome.Ready)?.plan
 
     fun nextPhotoFullScan(
         folderId: String,
@@ -2244,12 +2340,17 @@ class FolderEngine(
         folderId: String,
         collection: PhotoCollectionRef,
         expectedEpoch: Long? = null,
+        plan: PhotoFullScanPlan? = null,
     ): Boolean {
         if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
             return false
         }
         val ps = photoStates[folderId] ?: return false
         ps.hydrateCollection(collection)
+        if (plan != null && plan.start.activate && ps.activateNextScan && ps.scanVersion == plan.scanVersion) {
+            ps.activateNextScan = false
+            savePhotoState(folderId)
+        }
         return true
     }
 
@@ -2298,12 +2399,15 @@ class FolderEngine(
         return true
     }
 
-    fun nextPhotoConfigurePlan(folderId: String, appPaused: Boolean): PhotoConfigurePlan? {
+    fun nextPhotoConfigurePlan(
+        folderId: String,
+        @Suppress("UNUSED_PARAMETER") appPaused: Boolean,
+    ): PhotoConfigurePlan? {
         val folder = folderById(folderId) ?: return null
         if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return null
         val ps = photoStates[folderId] ?: return null
         val nowMs = clock.nowMs()
-        if (!ps.scanCompleted || ps.needsFullScan || !ps.configDirty ||
+        if (!ps.scanCompleted || ps.needsFullScan || !ps.hasPendingConfigure(folder.facet != null) ||
             (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs)
         ) {
             return null
@@ -2315,19 +2419,39 @@ class FolderEngine(
         } else {
             null
         }
+        val wireInterpretation = if (ps.interpretationDirty) folder.effectivePhotoInterpretation() else null
+        val wireKeepOriginals = if (ps.keepOriginalsDirty) folder.keepsOriginals() else null
+        val wirePaused = if (ps.pauseDirty) (folder.mode == FolderMode.PAUSED) else null
+        val wireFacet = if (ps.facetDirty) folder.facet?.name else null
+        if (wireWiden == null &&
+            wireRange == null &&
+            wireInitial == null &&
+            wireInterpretation == null &&
+            wireKeepOriginals == null &&
+            wirePaused == null &&
+            wireFacet == null
+        ) {
+            return null
+        }
         val request = FolderPhotoConfigureRequest(
             folderId = folder.id,
-            displayName = folder.name,
-            interpretation = folder.effectivePhotoInterpretation(),
-            keepOriginals = folder.keepsOriginals(),
+            displayName = null,
+            interpretation = wireInterpretation,
+            keepOriginals = wireKeepOriginals,
             initialRange = wireInitial,
             range = wireRange,
             widenRange = wireWiden,
-            paused = folder.mode == FolderMode.PAUSED || appPaused,
+            paused = wirePaused,
             turnOff = false,
-            facet = folder.facet?.name,
+            facet = wireFacet,
         )
-        return PhotoConfigurePlan(request = request, configVersion = ps.configVersion)
+        return PhotoConfigurePlan(
+            request = request,
+            interpretationVersion = ps.interpretationVersion,
+            keepOriginalsVersion = ps.keepOriginalsVersion,
+            pauseVersion = ps.pauseVersion,
+            facetVersion = ps.facetVersion,
+        )
     }
 
     fun nextPhotoConfigure(folderId: String, appPaused: Boolean): FolderPhotoConfigureRequest? =
@@ -2353,14 +2477,26 @@ class FolderEngine(
             if (ps.pendingWidenRange == plan.request.widenRange) {
                 ps.pendingWidenRange = null
             }
-            if (ps.configVersion == plan.configVersion) {
-                ps.configDirty = false
+            if (plan.request.interpretation != null && ps.interpretationVersion == plan.interpretationVersion) {
+                ps.interpretationDirty = false
+            }
+            if (plan.request.keepOriginals != null && ps.keepOriginalsVersion == plan.keepOriginalsVersion) {
+                ps.keepOriginalsDirty = false
+            }
+            if (plan.request.paused != null && ps.pauseVersion == plan.pauseVersion) {
+                ps.pauseDirty = false
+            }
+            if (plan.request.facet != null && ps.facetVersion == plan.facetVersion) {
+                ps.facetDirty = false
             }
         } else {
-            ps.configDirty = false
             ps.pendingInitialRange = null
             ps.pendingRange = null
             ps.pendingWidenRange = null
+            ps.interpretationDirty = false
+            ps.keepOriginalsDirty = false
+            ps.pauseDirty = false
+            ps.facetDirty = false
         }
         ps.retryAfterMs = null
         ps.hydrateStatus(status)
@@ -2407,12 +2543,14 @@ class FolderEngine(
         wanted: List<CollectionWantedItem>,
         expectedEpoch: Long? = null,
         appPaused: Boolean = false,
+        paused: Boolean = false,
+        backpressured: Boolean = false,
     ): Boolean {
         if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused, requirePixelDelivery = true)) {
             return false
         }
         val ps = photoStates[folderId] ?: return false
-        ps.recordWantedBatch(collection, wanted)
+        ps.recordWantedBatch(collection, wanted, paused = paused, backpressured = backpressured)
         savePhotoState(folderId)
         return true
     }
@@ -2427,7 +2565,9 @@ class FolderEngine(
         if (ps.pendingWanted.isEmpty() ||
             !ps.scanCompleted ||
             ps.needsFullScan ||
-            ps.configDirty ||
+            ps.hasPendingConfigure(folder.facet != null) ||
+            ps.journalPaused ||
+            ps.lastStatus?.state == PhotoCollectionState.OFF ||
             (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs)
         ) {
             return null
@@ -2593,6 +2733,22 @@ class FolderEngine(
             ps == null || !ps.scanCompleted || ps.needsFullScan ||
                 f.id in pendingPhotoWalks || ps.walkPending
             )
+        val hydratedStatus = ps?.takeIf { it.scanCompleted }
+            ?.lastStatus
+            ?.takeIf {
+                it.state != PhotoCollectionState.OFF &&
+                    it.state != PhotoCollectionState.READY_TO_SET_UP
+            }
+        val effectiveInterpretation = if (ps != null && ps.interpretationDirty) {
+            f.effectivePhotoInterpretation()
+        } else {
+            hydratedStatus?.interpretation ?: f.effectivePhotoInterpretation()
+        }
+        val effectiveKeepOriginals = if (ps != null && ps.keepOriginalsDirty) {
+            f.keepsOriginals()
+        } else {
+            hydratedStatus?.keepOriginals ?: f.keepsOriginals()
+        }
         FolderSummary(
             id = f.id,
             treeUri = f.treeUri,
@@ -2616,9 +2772,9 @@ class FolderEngine(
             fallbackToDetails = f.fallbackToDetails,
             pausedByApp = appPaused && f.mode == FolderMode.ON,
             photoPathOptedIn = f.photoPathOptedIn == true,
-            photoInterpretation = f.effectivePhotoInterpretation(),
+            photoInterpretation = effectiveInterpretation,
             suggestedPhotoInterpretation = suggested,
-            keepOriginals = f.keepsOriginals(),
+            keepOriginals = effectiveKeepOriginals,
             photoHistoryOptedIn = f.hasPhotoHistory(),
             photoUpgradeState = computePhotoUpgradeState(f, ps),
             photoStatus = ps?.lastStatus,

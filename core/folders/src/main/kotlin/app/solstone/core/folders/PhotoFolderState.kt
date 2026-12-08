@@ -11,6 +11,9 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.TreeMap
 import java.util.TreeSet
 import java.util.concurrent.atomic.AtomicLong
@@ -433,7 +436,11 @@ class PhotoFolderState(
     var needsFullScan: Boolean = true,
     var walkPending: Boolean = false,
     var bootstrapZeroScanPending: Boolean = false,
-    var configDirty: Boolean = true,
+    var activateNextScan: Boolean = false,
+    var interpretationDirty: Boolean = false,
+    var keepOriginalsDirty: Boolean = false,
+    var pauseDirty: Boolean = false,
+    var facetDirty: Boolean = false,
     var pendingInitialRange: RangeSpec? = null,
     var pendingRange: RangeSpec? = null,
     var pendingWidenRange: RangeSpec? = null,
@@ -443,13 +450,29 @@ class PhotoFolderState(
     // Strictly transient runtime-only state (never written to disk):
     var runtimeCollection: PhotoCollectionRef? = null,
     var lastStatus: PhotoCollectionStatus? = null,
+    var journalPaused: Boolean = false,
     var retryAfterMs: Long? = null,
     var settleHoldUntilMs: Long? = null,
     var lastReportedAccess: Pair<String, String?>? = null,
     var statusRefreshPending: Boolean = false,
     var scanVersion: Long = 0L,
-    var configVersion: Long = 0L,
+    var interpretationVersion: Long = 0L,
+    var keepOriginalsVersion: Long = 0L,
+    var pauseVersion: Long = 0L,
+    var facetVersion: Long = 0L,
 ) {
+    fun hasPendingConfigure(hasFacet: Boolean = true): Boolean =
+        pendingInitialRange == RangeSpec.none() ||
+            pendingRange != null ||
+            pendingWidenRange != null ||
+            interpretationDirty ||
+            keepOriginalsDirty ||
+            pauseDirty ||
+            (facetDirty && hasFacet)
+
+    val configDirty: Boolean
+        get() = hasPendingConfigure(hasFacet = true)
+
     fun deepCopy(): PhotoFolderState = PhotoFolderState(
         schema = schema,
         nextSeq = nextSeq,
@@ -462,7 +485,11 @@ class PhotoFolderState(
         needsFullScan = needsFullScan,
         walkPending = walkPending,
         bootstrapZeroScanPending = bootstrapZeroScanPending,
-        configDirty = configDirty,
+        activateNextScan = activateNextScan,
+        interpretationDirty = interpretationDirty,
+        keepOriginalsDirty = keepOriginalsDirty,
+        pauseDirty = pauseDirty,
+        facetDirty = facetDirty,
         pendingInitialRange = pendingInitialRange,
         pendingRange = pendingRange,
         pendingWidenRange = pendingWidenRange,
@@ -473,12 +500,16 @@ class PhotoFolderState(
         recognizedExport = recognizedExport,
         runtimeCollection = runtimeCollection,
         lastStatus = lastStatus,
+        journalPaused = journalPaused,
         retryAfterMs = retryAfterMs,
         settleHoldUntilMs = settleHoldUntilMs,
         lastReportedAccess = lastReportedAccess,
         statusRefreshPending = statusRefreshPending,
         scanVersion = scanVersion,
-        configVersion = configVersion,
+        interpretationVersion = interpretationVersion,
+        keepOriginalsVersion = keepOriginalsVersion,
+        pauseVersion = pauseVersion,
+        facetVersion = facetVersion,
     )
 
     fun toJsonText(): String {
@@ -490,8 +521,13 @@ class PhotoFolderState(
             "needs_full_scan" to needsFullScan,
             "walk_pending" to walkPending,
             "bootstrap_zero_scan_pending" to bootstrapZeroScanPending,
-            "config_dirty" to configDirty,
+            "config_dirty" to hasPendingConfigure(),
         )
+        if (activateNextScan) root["activate_next_scan"] = true
+        if (interpretationDirty) root["interpretation_dirty"] = true
+        if (keepOriginalsDirty) root["keep_originals_dirty"] = true
+        if (pauseDirty) root["pause_dirty"] = true
+        if (facetDirty) root["facet_dirty"] = true
         if (rejectedHeaders.isNotEmpty()) {
             root["rejected_headers"] = rejectedHeaders.mapValues { listOf(it.value.first, it.value.second) }
         }
@@ -514,30 +550,45 @@ class PhotoFolderState(
         return toJson(root)
     }
 
-    fun saveToFile(file: File): Boolean = runCatching {
-        val parent = file.parentFile
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs()
-        }
-        val tmp = File(parent, "${file.name}.tmp")
-        val bytes = toJsonText().toByteArray(Charsets.UTF_8)
-        FileOutputStream(tmp).use { out ->
-            out.write(bytes)
-            out.fd.sync()
-        }
-        tmp.setReadable(false, false)
-        tmp.setReadable(true, true)
-        tmp.setWritable(false, false)
-        tmp.setWritable(true, true)
-        if (!tmp.renameTo(file)) {
-            if (file.exists()) file.delete()
-            if (!tmp.renameTo(file)) {
-                tmp.delete()
-                error("failed to atomically replace ${file.name}")
+    fun saveToFile(file: File): Boolean {
+        val parent = file.parentFile ?: file.absoluteFile.parentFile ?: return false
+        var tmp: File? = null
+        return runCatching {
+            if (!parent.exists() && !parent.mkdirs()) {
+                error("failed to create ${parent.path}")
             }
+            val tmpFile = File(parent, "${file.name}.tmp")
+            val bytes = toJsonText().toByteArray(Charsets.UTF_8)
+            FileOutputStream(tmpFile).use { out ->
+                tmp = tmpFile
+                out.write(bytes)
+                out.fd.sync()
+            }
+            tmpFile.setReadable(false, false)
+            tmpFile.setReadable(true, true)
+            tmpFile.setWritable(false, false)
+            tmpFile.setWritable(true, true)
+            try {
+                Files.move(
+                    tmpFile.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    tmpFile.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+            tmp = null
+            true
+        }.getOrElse {
+            tmp?.let { leftover -> if (leftover.isFile) runCatching { leftover.delete() } }
+            false
         }
-        true
-    }.getOrDefault(false)
+    }
 
     private fun allocCandidateId(): String {
         val id = "fp-$nextSeq"
@@ -550,7 +601,12 @@ class PhotoFolderState(
      * bringing in pre-existing files. Captures path, document ID, size, and mtime so renames
      * cannot leak excluded files into `scan/changes`.
      */
-    fun optInExistingFolder(existing: Iterable<PreOptInEntry>) {
+    fun optInExistingFolder(
+        existing: Iterable<PreOptInEntry>,
+        keepOriginals: Boolean = false,
+        hasFacet: Boolean = false,
+        paused: Boolean = false,
+    ) {
         val seen = HashSet<String>()
         preOptInExcluded.clear()
         for (entry in existing) {
@@ -565,18 +621,26 @@ class PhotoFolderState(
         needsFullScan = true
         walkPending = false
         bootstrapZeroScanPending = true
-        configDirty = true
+        activateNextScan = true
+        interpretationDirty = false
+        keepOriginalsDirty = keepOriginals
+        pauseDirty = paused
+        facetDirty = hasFacet
         pendingInitialRange = RangeSpec.none()
         pendingRange = null
         pendingWidenRange = null
         runtimeCollection = null
         lastStatus = null
+        journalPaused = false
         retryAfterMs = null
         settleHoldUntilMs = null
         lastReportedAccess = null
         statusRefreshPending = false
         scanVersion += 1L
-        configVersion += 1L
+        interpretationVersion += 1L
+        keepOriginalsVersion += 1L
+        pauseVersion += 1L
+        facetVersion += 1L
     }
 
     /**
@@ -591,15 +655,11 @@ class PhotoFolderState(
         items.values.forEach { it.deferredPostOptIn = false }
         needsFullScan = true
         walkPending = true
-        if (!scanCompleted) {
-            configDirty = true
-            if (pendingRange == null) {
-                pendingInitialRange = RangeSpec.none()
-            }
+        if (!scanCompleted && pendingRange == null) {
+            pendingInitialRange = RangeSpec.none()
         }
         pendingWidenRange = null
         scanVersion += 1L
-        configVersion += 1L
     }
 
     fun unlockHistory(range: RangeSpec) {
@@ -608,7 +668,6 @@ class PhotoFolderState(
         items.values.forEach { it.deferredPostOptIn = false }
         needsFullScan = true
         walkPending = true
-        configDirty = true
         pendingInitialRange = null
         val journalHasChosenRange = scanCompleted && (lastStatus == null || lastStatus!!.hasChosenRange())
         if (journalHasChosenRange) {
@@ -619,36 +678,80 @@ class PhotoFolderState(
             pendingWidenRange = null
         }
         scanVersion += 1L
-        configVersion += 1L
     }
 
     fun setInitialRange(range: RangeSpec) {
         bootstrapZeroScanPending = false
         needsFullScan = true
         walkPending = true
-        configDirty = true
         pendingInitialRange = null
         pendingRange = range
         pendingWidenRange = null
         scanVersion += 1L
-        configVersion += 1L
     }
 
     fun restartSetup() {
         scanCompleted = false
         needsFullScan = true
         walkPending = true
-        configDirty = true
+        bootstrapZeroScanPending = false
+        activateNextScan = false
+        interpretationDirty = false
+        keepOriginalsDirty = false
+        pauseDirty = false
+        facetDirty = false
+        pendingInitialRange = RangeSpec.none()
+        pendingRange = null
+        pendingWidenRange = null
         pendingRemovedIds.clear()
         pendingWanted.clear()
         runtimeCollection = null
         lastStatus = null
+        journalPaused = false
         retryAfterMs = null
         settleHoldUntilMs = null
         lastReportedAccess = null
         statusRefreshPending = false
         scanVersion += 1L
-        configVersion += 1L
+        interpretationVersion += 1L
+        keepOriginalsVersion += 1L
+        pauseVersion += 1L
+        facetVersion += 1L
+        for (item in items.values) {
+            item.syncedRevision = null
+            item.syncedRelPath = null
+            item.syncedAvailability = null
+            item.reprobeRequired = false
+        }
+    }
+
+    fun resetForTurnOffCompleted() {
+        scanCompleted = false
+        needsFullScan = true
+        walkPending = true
+        bootstrapZeroScanPending = false
+        activateNextScan = false
+        interpretationDirty = false
+        keepOriginalsDirty = false
+        pauseDirty = false
+        facetDirty = false
+        pendingInitialRange = null
+        pendingRange = null
+        pendingWidenRange = null
+        pendingRemovedIds.clear()
+        pendingWanted.clear()
+        runtimeCollection = null
+        lastStatus = null
+        journalPaused = false
+        retryAfterMs = null
+        settleHoldUntilMs = null
+        lastReportedAccess = null
+        statusRefreshPending = false
+        scanVersion += 1L
+        interpretationVersion += 1L
+        keepOriginalsVersion += 1L
+        pauseVersion += 1L
+        facetVersion += 1L
         for (item in items.values) {
             item.syncedRevision = null
             item.syncedRelPath = null
@@ -667,6 +770,18 @@ class PhotoFolderState(
         hydrateCollection(status.collection)
         lastStatus = status
         statusRefreshPending = false
+        when (status.state) {
+            PhotoCollectionState.PAUSED -> journalPaused = true
+            PhotoCollectionState.ON,
+            PhotoCollectionState.OFF,
+            PhotoCollectionState.READY_TO_SET_UP -> journalPaused = false
+            PhotoCollectionState.SETTING_UP,
+            PhotoCollectionState.NEEDS_ATTENTION,
+            PhotoCollectionState.UNAVAILABLE -> Unit
+        }
+        if (status.state == PhotoCollectionState.OFF) {
+            pendingWanted.clear()
+        }
     }
 
     fun isPreOptInExcluded(relPath: String): Boolean =
@@ -1168,8 +1283,9 @@ class PhotoFolderState(
         deviceName: String,
         deviceKind: String,
         interpretation: FolderInterpretation,
-        keepOriginals: Boolean,
-        facet: String?,
+        keepOriginals: Boolean? = null,
+        facet: String? = null,
+        activate: Boolean = activateNextScan,
     ): Triple<FolderPhotoScanStartRequest, List<FolderPhotoScanBatchRequest>, FolderPhotoScanFinishRequest> {
         val candidates = if (bootstrapZeroScanPending) {
             emptyList()
@@ -1182,7 +1298,7 @@ class PhotoFolderState(
         val start = FolderPhotoScanStartRequest(
             folderId = folderId,
             scanId = scanId,
-            activate = true,
+            activate = activate,
             displayName = displayName,
             deviceName = deviceName,
             deviceKind = deviceKind,
@@ -1238,6 +1354,7 @@ class PhotoFolderState(
         if (!preserveNeedsFullScan) {
             needsFullScan = false
             bootstrapZeroScanPending = false
+            activateNextScan = false
         }
         if (sentRemovedIds != null) {
             pendingRemovedIds.removeAll(sentRemovedIds)
@@ -1279,7 +1396,7 @@ class PhotoFolderState(
         folderId: String,
         completeListing: Boolean,
     ): List<FolderPhotoScanChangesRequest> {
-        if (!scanCompleted || needsFullScan) return emptyList()
+        if (!scanCompleted || needsFullScan || pendingInitialRange != null) return emptyList()
         val dirtyCandidates = items.values
             .filter { item ->
                 !item.reprobeRequired &&
@@ -1351,8 +1468,12 @@ class PhotoFolderState(
     fun recordWantedBatch(
         collection: PhotoCollectionRef,
         wanted: List<CollectionWantedItem>,
+        paused: Boolean = false,
+        backpressured: Boolean = false,
     ) {
         hydrateCollection(collection)
+        val wasJournalPaused = journalPaused
+        journalPaused = paused
         for (item in wanted) {
             if (runCatching { item.validate() }.isFailure) continue
             val existing = pendingWanted[item.candidateId]
@@ -1369,8 +1490,16 @@ class PhotoFolderState(
             )
         }
         val cachedWaiting = lastStatus?.counts?.let { it.waitingOnPhone ?: it.waitingOnDevice } ?: 0L
-        if (wanted.isEmpty() && pendingWanted.isEmpty() && cachedWaiting > 0L) {
-            statusRefreshPending = true
+        if (paused) {
+            if (!wasJournalPaused && (lastStatus == null || lastStatus?.state == PhotoCollectionState.ON)) {
+                statusRefreshPending = true
+            }
+        } else {
+            if (wasJournalPaused && lastStatus?.state == PhotoCollectionState.PAUSED) {
+                statusRefreshPending = true
+            } else if (!backpressured && wanted.isEmpty() && pendingWanted.isEmpty() && cachedWaiting > 0L) {
+                statusRefreshPending = true
+            }
         }
     }
 
@@ -1912,17 +2041,22 @@ class PhotoFolderState(
                 }
             }
 
+            val scanCompleted = asJsonBoolean(root["scan_completed"]) ?: false
             val state = PhotoFolderState(
                 schema = schema,
                 nextSeq = asJsonLong(root["next_seq"]) ?: 1L,
                 items = items,
                 rejectedHeaders = rejected,
                 preOptInExcluded = preOptIn,
-                scanCompleted = asJsonBoolean(root["scan_completed"]) ?: false,
+                scanCompleted = scanCompleted,
                 needsFullScan = asJsonBoolean(root["needs_full_scan"]) ?: true,
                 walkPending = asJsonBoolean(root["walk_pending"]) ?: false,
                 bootstrapZeroScanPending = asJsonBoolean(root["bootstrap_zero_scan_pending"]) ?: false,
-                configDirty = asJsonBoolean(root["config_dirty"]) ?: false,
+                activateNextScan = asJsonBoolean(root["activate_next_scan"]) ?: false,
+                interpretationDirty = asJsonBoolean(root["interpretation_dirty"]) ?: false,
+                keepOriginalsDirty = asJsonBoolean(root["keep_originals_dirty"]) ?: false,
+                pauseDirty = asJsonBoolean(root["pause_dirty"]) ?: false,
+                facetDirty = asJsonBoolean(root["facet_dirty"]) ?: false,
                 pendingInitialRange = pendingInitial,
                 pendingRange = pendingRange,
                 pendingWidenRange = pendingWiden,

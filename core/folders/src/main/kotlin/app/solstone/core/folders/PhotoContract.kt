@@ -9,6 +9,13 @@ const val PHOTO_COLLECTION_CONTRACT_VERSION: Int = 1
 const val DEFAULT_APPLE_LIBRARY_COLLECTION_ID: String = "photos_library"
 const val APPLE_PHOTOKIT_PROVIDER: String = "apple_photokit"
 const val FOLDER_PHOTOS_CAPABILITY: String = "folder_photos"
+const val FOLDER_PHOTOS_V2_CAPABILITY: String = "folder_photos_v2"
+val FOLDER_PHOTOS_CAPABILITIES: Set<String> = setOf(
+    FOLDER_PHOTOS_CAPABILITY,
+    FOLDER_PHOTOS_V2_CAPABILITY,
+)
+const val FOLDER_PHOTOS_VERSION_HEADER: String = "X-Solstone-Folder-Photos"
+const val FOLDER_PHOTOS_PROTOCOL_VERSION: String = "2"
 const val PHOTOS_INGEST_SOURCE: String = "photos"
 const val ANDROID_DEVICE_KIND: String = "android"
 const val PREVIEW_512_MAX_EDGE: Int = 512
