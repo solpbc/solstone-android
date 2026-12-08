@@ -6,9 +6,11 @@ plugins {
 android {
     namespace = "app.solstone.platform.pl.transport.conscrypt"
     compileSdk = 35
+    testNamespace = "org.solpbc.spl2draft"
 
     defaultConfig {
         minSdk = 23
+        testApplicationId = "org.solpbc.spl2draft"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
