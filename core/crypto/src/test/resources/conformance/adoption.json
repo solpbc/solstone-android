@@ -3,10 +3,10 @@
   "adoption_schema_version": 1,
   "consumer_identifier": "solpbc/solstone-android",
   "authority_repository": "https://github.com/solpbc/spl",
-  "authority_commit": "38d51c46911c4e08cbbaa4bd2ec94ac8aa0e193f",
-  "bundle_semver": "9.0.1",
+  "authority_commit": "b98dafbaa06b39e994aaee15184a7f6f5e62cae5",
+  "bundle_semver": "10.1.0",
   "authority_manifest_path": "proto/definition/bundle/manifest.json",
-  "authority_manifest_sha256": "6b3ae67058a47a27a5f07e99eae3b5421260e08c7fa492f3ec1df5c56f354968",
+  "authority_manifest_sha256": "ca96764eca08a186e504668f42b234ece1ba9429b2ae3734124829e44f530e64",
   "bundle_files": [
     {
       "path": "definition.json",
@@ -15,6 +15,14 @@
     {
       "path": "definition.schema.json",
       "sha256": "2050eb864994751ba19f0ab6f5a2ab5ffbf2ce4483c0ed531a667a1e9a574f55"
+    },
+    {
+      "path": "spl2.json",
+      "sha256": "2a8d038b48b11e00c7e82a4dcca96c7c6add6ad0ba3325a476dd04ef20b4a261"
+    },
+    {
+      "path": "spl2.schema.json",
+      "sha256": "f703a17dc10e7c617ea95199a51bd986af6f32ac43cec451f602e1e53eb60636"
     },
     {
       "path": "vectors.json",

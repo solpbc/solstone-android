@@ -72,7 +72,7 @@ class JournalIdentityConformanceTest {
         val sources = manifest.requiredList("generator_inputs")
             .map { it.requiredMap() }
             .filter { it.requiredString("role") == "normative_source_document" }
-        assertEquals(3, sources.size)
+        assertEquals(4, sources.size)
         sources.forEach { source ->
             val authorityPath = source.requiredString("path")
             val mirroredPath = "conformance/proto-ref/${authorityPath.substringAfterLast('/')}"
@@ -360,10 +360,10 @@ class JournalIdentityConformanceTest {
 
     private companion object {
         const val AUTHORITY_REPOSITORY = "https://github.com/solpbc/spl"
-        const val AUTHORITY_COMMIT = "38d51c46911c4e08cbbaa4bd2ec94ac8aa0e193f"
+        const val AUTHORITY_COMMIT = "b98dafbaa06b39e994aaee15184a7f6f5e62cae5"
         const val AUTHORITY_MANIFEST_PATH = "proto/definition/bundle/manifest.json"
-        const val AUTHORITY_MANIFEST_SHA256 = "6b3ae67058a47a27a5f07e99eae3b5421260e08c7fa492f3ec1df5c56f354968"
-        const val BUNDLE_SEMVER = "9.0.1"
+        const val AUTHORITY_MANIFEST_SHA256 = "ca96764eca08a186e504668f42b234ece1ba9429b2ae3734124829e44f530e64"
+        const val BUNDLE_SEMVER = "10.1.0"
         const val BUNDLE_SCHEMA_IDENTITY = "spl.pair-link-definition-bundle.schema.v1"
         const val ADOPTION_SCHEMA_VERSION = 1L
         const val CONSUMER_IDENTIFIER = "solpbc/solstone-android"
