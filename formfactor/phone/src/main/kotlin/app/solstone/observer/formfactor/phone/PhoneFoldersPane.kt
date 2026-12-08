@@ -37,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,47 +46,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
-
-sealed class PhoneFoldersPickerNotice {
-    data object None : PhoneFoldersPickerNotice()
-    data class AlreadyAdded(val folderId: String, val folderName: String) : PhoneFoldersPickerNotice()
-    data class ProviderRefused(val folderName: String?) : PhoneFoldersPickerNotice()
-}
-
-data class PhoneFoldersState(
-    val folders: List<FolderSummary> = emptyList(),
-    val facets: List<FacetOption> = emptyList(),
-    val facetsState: FacetsAvailability = FacetsAvailability.LOADING,
-    val capability: Boolean? = null,
-    val pickerNotice: PhoneFoldersPickerNotice = PhoneFoldersPickerNotice.None,
-    val checking: Boolean = false,
-    val pendingCount: Int = 0,
-    val newlyAddedFolderId: String? = null,
-    val paired: Boolean = false,
-    val offline: Boolean = false,
-    val backgroundCheckProven: Boolean = false,
-)
-
-data class PhoneFoldersBinding(
-    val state: PhoneFoldersState = PhoneFoldersState(),
-    val onAddFolder: () -> Unit = {},
-    val onRegrantFolder: (String) -> Unit = {},
-    val onSelectSpan: (String, FolderSpan) -> Unit = { _, _ -> },
-    val onRefreshPreview: (String, FolderSpan) -> Unit = { _, _ -> },
-    val onSetKinds: (String, FolderKinds) -> Unit = { _, _ -> },
-    val onSetFacet: (String, FacetOption?) -> Unit = { _, _ -> },
-    val onConfirm: (String, FolderSpan) -> Unit = { _, _ -> },
-    val onPause: (String) -> Unit = {},
-    val onResume: (String) -> Unit = {},
-    val onTurnOff: (String) -> Unit = {},
-    val onTurnOn: (String) -> Unit = {},
-    val onRemove: (String) -> Unit = {},
-    val onCheckNow: (String?) -> Unit = {},
-    val onClearPickerNotice: () -> Unit = {},
-    val onConsumeNewlyAdded: () -> Unit = {},
-)
-
-val LocalPhoneFolders = staticCompositionLocalOf { PhoneFoldersBinding() }
 
 /** Maps one folder summary onto the canonical source state vocabulary. */
 fun folderSummaryState(folder: FolderSummary): SourceState = when {

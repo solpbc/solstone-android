@@ -8,6 +8,13 @@ import app.solstone.core.pl.toJson
 import java.io.File
 import java.io.FileOutputStream
 
+import java.util.TreeSet
+
+data class LoadedLedger(
+    val folders: MutableList<FolderRecord>,
+    val pendingPhotoTurnOffs: MutableSet<String> = TreeSet(),
+)
+
 /**
  * Durable atomic JSON persistence for watched folders.
  * Contains ZERO journal identity (no instance ID, URL, or certificate fingerprint).
@@ -15,19 +22,25 @@ import java.io.FileOutputStream
 object FolderLedgerStore {
     private const val LEDGER_VERSION = 1
 
-    fun load(file: File): MutableList<FolderRecord> {
-        if (!file.isFile) return ArrayList()
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return ArrayList()
-        return parseLedger(text)
+    fun load(file: File): MutableList<FolderRecord> = loadLedger(file).folders
+
+    fun loadLedger(file: File): LoadedLedger {
+        if (!file.isFile) return LoadedLedger(ArrayList())
+        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return LoadedLedger(ArrayList())
+        return parseLedgerWithMeta(text)
     }
 
-    fun save(file: File, folders: List<FolderRecord>): Boolean = runCatching {
+    fun save(
+        file: File,
+        folders: List<FolderRecord>,
+        pendingPhotoTurnOffs: Set<String> = emptySet(),
+    ): Boolean = runCatching {
         val parent = file.parentFile
         if (parent != null && !parent.exists()) {
             parent.mkdirs()
         }
         val tmp = File(parent, "${file.name}.tmp")
-        val bytes = serializeLedger(folders).toByteArray(Charsets.UTF_8)
+        val bytes = serializeLedger(folders, pendingPhotoTurnOffs).toByteArray(Charsets.UTF_8)
         FileOutputStream(tmp).use { out ->
             out.write(bytes)
             out.fd.sync()
@@ -46,23 +59,36 @@ object FolderLedgerStore {
         true
     }.getOrDefault(false)
 
-    internal fun serializeLedger(folders: List<FolderRecord>): String {
+    internal fun serializeLedger(
+        folders: List<FolderRecord>,
+        pendingPhotoTurnOffs: Set<String> = emptySet(),
+    ): String {
         val root = linkedMapOf<String, Any?>(
             "v" to LEDGER_VERSION,
             "folders" to folders.map(::serializeFolder),
         )
+        if (pendingPhotoTurnOffs.isNotEmpty()) {
+            root["pending_photo_turn_offs"] = pendingPhotoTurnOffs.sorted()
+        }
         return toJson(root)
     }
 
-    internal fun parseLedger(text: String): MutableList<FolderRecord> {
-        val root = runCatching { parseJson(text) as? Map<*, *> }.getOrNull() ?: return ArrayList()
-        val rawFolders = root["folders"] as? List<*> ?: return ArrayList()
+    internal fun parseLedger(text: String): MutableList<FolderRecord> =
+        parseLedgerWithMeta(text).folders
+
+    internal fun parseLedgerWithMeta(text: String): LoadedLedger {
+        val root = runCatching { parseJson(text) as? Map<*, *> }.getOrNull() ?: return LoadedLedger(ArrayList())
+        val rawFolders = root["folders"] as? List<*> ?: return LoadedLedger(ArrayList())
         val out = ArrayList<FolderRecord>(rawFolders.size)
         for (entry in rawFolders) {
             val map = entry as? Map<*, *> ?: continue
             parseFolder(map)?.let { out.add(it) }
         }
-        return out
+        val turnOffs = TreeSet<String>()
+        (root["pending_photo_turn_offs"] as? List<*>)?.forEach { entry ->
+            (entry as? String)?.takeIf(String::isNotBlank)?.let { turnOffs.add(it) }
+        }
+        return LoadedLedger(out, turnOffs)
     }
 
     private fun serializeFolder(f: FolderRecord): Map<String, Any?> = linkedMapOf(
@@ -98,7 +124,13 @@ object FolderLedgerStore {
         "fallback_to_details" to f.fallbackToDetails,
         "files" to f.files.values.map(::serializeTrackedFile),
         "pending" to f.pending.map(::serializePendingEvent),
-    )
+    ).apply {
+        f.photoPathOptedIn?.let { put("photo_path_opted_in", it) }
+        f.photoInterpretation?.let { put("photo_interpretation", it.wire) }
+        f.keepOriginals?.let { put("keep_originals", it) }
+        f.photoHistoryOptedIn?.let { put("photo_history_opted_in", it) }
+        f.readRemoteContents?.let { put("read_remote_contents", it) }
+    }
 
     private fun serializeOverlap(overlap: OverlapTarget): Map<String, Any?> = when (overlap) {
         is OverlapTarget.Obsidian -> linkedMapOf("kind" to "obsidian", "name" to overlap.name)
@@ -222,6 +254,11 @@ object FolderLedgerStore {
             fallbackToDetails = (map["fallback_to_details"] as? Number)?.toLong() ?: 0L,
             files = filesMap,
             pending = pendingList,
+            photoPathOptedIn = map["photo_path_opted_in"] as? Boolean,
+            photoInterpretation = (map["photo_interpretation"] as? String)?.let { FolderInterpretation.fromWire(it) },
+            keepOriginals = map["keep_originals"] as? Boolean,
+            photoHistoryOptedIn = map["photo_history_opted_in"] as? Boolean,
+            readRemoteContents = map["read_remote_contents"] as? Boolean,
         )
     }
 

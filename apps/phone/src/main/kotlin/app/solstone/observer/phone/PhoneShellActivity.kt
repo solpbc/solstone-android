@@ -352,6 +352,7 @@ class PhoneShellActivity : ComponentActivity() {
         facets = facets,
         facetsState = facetsState,
         capability = capability,
+        folderPhotosCapability = folderPhotosCapability,
         pickerNotice = when (val n = pickerNotice) {
             FolderPickerNotice.None -> PhoneFoldersPickerNotice.None
             is FolderPickerNotice.AlreadyAdded -> PhoneFoldersPickerNotice.AlreadyAdded(n.folderId, n.folderName)
@@ -1769,6 +1770,12 @@ class PhoneShellActivity : ComponentActivity() {
                     onCheckNow = { id -> FoldersRuntimes.current?.checkNow(id) },
                     onClearPickerNotice = { FoldersRuntimes.current?.clearPickerNotice() },
                     onConsumeNewlyAdded = { FoldersRuntimes.current?.consumeNewlyAddedFolderId() },
+                    onOptInFolderPhotos = { id -> FoldersRuntimes.current?.optInFolderPhotos(id) },
+                    onSetPhotoPathOptedIn = { id, optedIn -> FoldersRuntimes.current?.setPhotoPathOptedIn(id, optedIn) },
+                    onSetPhotoInterpretation = { id, interp -> FoldersRuntimes.current?.setPhotoInterpretation(id, interp) },
+                    onSetPhotoKeepOriginals = { id, enabled -> FoldersRuntimes.current?.setPhotoKeepOriginals(id, enabled) },
+                    onScanOlderPhotos = { id -> FoldersRuntimes.current?.scanOlderPhotos(id) },
+                    onUnlockPhotoHistory = { id, range -> FoldersRuntimes.current?.unlockPhotoHistory(id, range) },
                 ),
                 LocalPhoneStatusNow provides PhoneStatusNow { statusNow },
                 LocalPhoneIntake provides intakeSnapshot,

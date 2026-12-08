@@ -12,12 +12,16 @@ import android.provider.DocumentsContract.Document
 import app.solstone.core.folders.FileExistence
 import app.solstone.core.folders.FolderFileSystem
 import app.solstone.core.folders.FolderScreenshotCache
+import app.solstone.core.folders.MAX_HEADER_READ_BYTES
 import app.solstone.core.folders.PlatformMetadata
+import app.solstone.core.folders.SUPPORTED_STILL_EXTENSIONS
 import app.solstone.core.folders.WalkOutcome
 import app.solstone.core.folders.WalkedFile
 import app.solstone.core.folders.extensionLower
+import app.solstone.core.folders.isExternalStorageTreeUri
 import app.solstone.core.folders.isJunkEntry
 import app.solstone.core.folders.isPartialDownload
+import app.solstone.core.folders.isPhotoLibraryPackageDir
 import app.solstone.core.folders.isValidRelativePath
 import app.solstone.core.screenshots.SCREENSHOT_HEAD_BYTES
 import app.solstone.core.screenshots.SCREENSHOT_MAX_BYTES
@@ -28,8 +32,12 @@ import app.solstone.platform.foldersync.FolderFile
 import app.solstone.platform.foldersync.FolderRead
 import app.solstone.platform.foldersync.IncompleteFolderListing
 import app.solstone.platform.foldersync.SafFolder
+import app.solstone.platform.foldersync.SafOpenResult
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 data class TreeDescriptor(
@@ -69,33 +77,56 @@ class AndroidFolderFileSystem(
         }
         var deferredPartials = 0L
         var unreadable = 0L
+        val isLocalExternal = isExternalStorageTreeUri(treeUri)
+        val photoPlaceholders = ArrayList<WalkedFile>()
 
         val files = try {
             saf.walk(
                 tree = uri,
                 signal = signal,
                 include = { doc ->
-                    if (doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0) {
-                        false
-                    } else if (isJunkEntry(doc.name)) {
-                        false
-                    } else if (!doc.directory && isPartialDownload(doc.name)) {
-                        deferredPartials++
-                        false
-                    } else {
-                        true
+                    val isVirtualOrPartial = doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0
+                    when {
+                        doc.directory && isPhotoLibraryPackageDir(doc.name) -> false
+                        doc.directory && isVirtualOrPartial -> false
+                        isJunkEntry(doc.name) -> false
+                        !doc.directory && isVirtualOrPartial -> extensionLower(doc.name) in SUPPORTED_STILL_EXTENSIONS
+                        !doc.directory && isPartialDownload(doc.name) -> {
+                            deferredPartials++
+                            false
+                        }
+                        else -> true
                     }
                 },
                 file = { doc, pathParts ->
                     val relPath = (pathParts + doc.name).joinToString("/")
                     if (!isValidRelativePath(relPath)) return@walk null
+                    val isVirtualOrPartial = doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0
                     val size = doc.file.size
                     val modified = doc.file.modifiedMs
+                    val ext = extensionLower(doc.name)
+                    if (isVirtualOrPartial) {
+                        photoPlaceholders.add(
+                            WalkedFile(
+                                relPath = relPath,
+                                documentId = doc.file.documentId,
+                                sizeBytes = (size ?: 0L).coerceAtLeast(0L),
+                                modifiedMs = modified ?: 0L,
+                                metadata = PlatformMetadata(
+                                    sizeBytes = (size ?: 0L).coerceAtLeast(0L),
+                                    modifiedMs = modified ?: 0L,
+                                    extension = ext,
+                                    mimeType = doc.mimeType,
+                                ),
+                                resident = false,
+                            ),
+                        )
+                        return@walk null
+                    }
                     if (size == null || size < 0L || modified == null) {
                         unreadable++
                         return@walk null
                     }
-                    val ext = extensionLower(doc.name)
                     WalkedFile(
                         relPath = relPath,
                         documentId = doc.file.documentId,
@@ -107,6 +138,7 @@ class AndroidFolderFileSystem(
                             extension = ext,
                             mimeType = doc.mimeType,
                         ),
+                        resident = isLocalExternal,
                     )
                 },
             )
@@ -133,6 +165,7 @@ class AndroidFolderFileSystem(
             unreadable = unreadable,
             deferredPartials = deferredPartials,
             complete = complete,
+            photoPlaceholders = photoPlaceholders,
         )
     }
 
@@ -147,7 +180,7 @@ class AndroidFolderFileSystem(
         screenshotCache.lookup(treeUri, docId, sizeBytes, modifiedMs)?.let { return it }
         val uri = runCatching { Uri.parse(treeUri) }.getOrNull() ?: return null
         val signal = currentSignal() ?: CancellationSignal()
-        val verdict = detectScreenshot(uri, FolderFile(docId, sizeBytes, modifiedMs), signal) ?: return null
+        val verdict = detectScreenshot(uri, FolderFile(docId, sizeBytes, modifiedMs), relPath, signal) ?: return null
         screenshotCache.put(treeUri, docId, sizeBytes, modifiedMs, verdict)
         return verdict
     }
@@ -169,10 +202,21 @@ class AndroidFolderFileSystem(
     private fun detectScreenshot(
         tree: Uri,
         file: FolderFile,
+        relPath: String,
         signal: CancellationSignal,
     ): Boolean? {
         val size = file.size ?: return null
         if (size < 3L) return false
+        // On local ExternalStorageProvider, large PNGs can inspect trailing metadata chunks via
+        // seekable FileChannel (<= 256 KB, skipping IDAT) in a single open. Non-PNG images skip
+        // this path so large camera JPEGs/HEICs are never double-opened.
+        if (extensionLower(relPath) == "png" &&
+            isExternalStorageTreeUri(tree.toString()) &&
+            size > SCREENSHOT_HEAD_BYTES
+        ) {
+            val seekVerdict = trySeekablePngScreenshotCheck(tree, file, size, signal)
+            if (seekVerdict != null) return seekVerdict
+        }
         val headRead = try {
             saf.read(tree, file, signal, cap = SCREENSHOT_HEAD_BYTES, head = SCREENSHOT_HEAD_BYTES)
         } catch (e: OperationCanceledException) {
@@ -202,6 +246,88 @@ class AndroidFolderFileSystem(
             }
             FolderRead.Unavailable -> null
         }
+    }
+
+    /**
+     * Seeks across PNG chunks on a regular `ExternalStorageProvider` descriptor, copying only
+     * `IHDR`, `eXIf`, `tEXt`, and `iTXt` chunks (skipping `IDAT` pixel payloads, total read
+     * `<= 256 KB`) and delegating classification to `:core:screenshots`'s [classifyScreenshot].
+     * Returns `null` if the file is not a regular seekable PNG (caller falls back to normal path).
+     */
+    private fun trySeekablePngScreenshotCheck(
+        tree: Uri,
+        file: FolderFile,
+        declaredSize: Long,
+        signal: CancellationSignal,
+    ): Boolean? {
+        if (declaredSize > SCREENSHOT_MAX_BYTES) return false
+        val opened = saf.openReadableDescriptor(tree, file.documentId, signal) { pfd, doc, isRegular, _ ->
+            if (!isRegular || doc.file != file) return@openReadableDescriptor null
+            val channel = FileInputStream(pfd.fileDescriptor).channel
+            val fileLen = runCatching { channel.size() }.getOrNull() ?: return@openReadableDescriptor null
+            if (fileLen != declaredSize || fileLen < 24L) return@openReadableDescriptor null
+
+            val sig = ByteArray(8)
+            if (readFullyAt(channel, 0L, sig, 8) != 8) return@openReadableDescriptor null
+            if (!sig.contentEquals(PNG_SIG)) return@openReadableDescriptor null
+
+            val synthetic = ByteArrayOutputStream()
+            synthetic.write(PNG_SIG)
+            var pos = 8L
+            var totalRead = 8L
+            val hdr = ByteArray(8)
+            for (iter in 0 until 4096) {
+                signal.throwIfCanceled()
+                if (pos + 12L > fileLen) break
+                if (totalRead + 8L > MAX_HEADER_READ_BYTES) return@openReadableDescriptor null
+                if (readFullyAt(channel, pos, hdr, 8) != 8) return@openReadableDescriptor null
+                totalRead += 8L
+                val chunkLen = ((hdr[0].toLong() and 0xFF) shl 24) or
+                    ((hdr[1].toLong() and 0xFF) shl 16) or
+                    ((hdr[2].toLong() and 0xFF) shl 8) or
+                    (hdr[3].toLong() and 0xFF)
+                val type = String(hdr, 4, 4, Charsets.US_ASCII)
+                val nextPos = pos + 12L + chunkLen
+                if (chunkLen < 0L || nextPos > fileLen || nextPos <= pos) return@openReadableDescriptor null
+
+                if (type == "IHDR" || type == "eXIf" || type == "tEXt" || type == "iTXt") {
+                    if (chunkLen <= 128L * 1024L && totalRead + chunkLen + 4L <= MAX_HEADER_READ_BYTES) {
+                        val payloadAndCrc = ByteArray(chunkLen.toInt() + 4)
+                        val got = readFullyAt(channel, pos + 8L, payloadAndCrc, payloadAndCrc.size)
+                        if (got != payloadAndCrc.size) return@openReadableDescriptor null
+                        totalRead += got.toLong()
+                        synthetic.write(hdr)
+                        synthetic.write(payloadAndCrc)
+                    }
+                } else if (type == "IEND") {
+                    synthetic.write(hdr)
+                    synthetic.write(ByteArray(4))
+                    break
+                }
+                pos = nextPos
+            }
+            classifyScreenshot(synthetic.toByteArray()) is ShotRead.Shot
+        }
+        return when (opened) {
+            is SafOpenResult.Ok -> opened.value
+            else -> null
+        }
+    }
+
+    private fun readFullyAt(
+        channel: java.nio.channels.FileChannel,
+        offset: Long,
+        dest: ByteArray,
+        count: Int,
+    ): Int {
+        val buf = ByteBuffer.wrap(dest, 0, count)
+        var pos = offset
+        while (buf.hasRemaining()) {
+            val n = channel.read(buf, pos)
+            if (n < 0) break
+            pos += n.toLong()
+        }
+        return buf.position()
     }
 
     override fun readBytes(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): ByteArray? {
@@ -307,6 +433,8 @@ class AndroidFolderFileSystem(
     }
 
     companion object {
+        private val PNG_SIG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
         fun canonicalPathFor(treeUri: Uri, treeDocId: String? = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()): String? {
             if (treeDocId.isNullOrBlank()) return null
             val authority = treeUri.authority.orEmpty()

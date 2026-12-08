@@ -1,0 +1,1217 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.core.folders
+
+import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.StreamingBody
+import app.solstone.core.pl.toJson
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val PRIMARY_CAMERA_TREE =
+    "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera"
+private const val PRIMARY_MIXED_TREE =
+    "content://com.android.externalstorage.documents/tree/primary%3AWork"
+private const val CLOUD_TREE =
+    "content://com.example.cloud.documents/tree/cloud-photos"
+
+private class PhotoTestClock(private var nowMs: Long, private val offsetS: Int = -21_600) : FolderClock {
+    override fun nowMs(): Long = nowMs
+    override fun offsetSecondsAt(epochMs: Long): Int = offsetS
+    fun advanceMs(delta: Long) {
+        nowMs += delta
+    }
+}
+
+private class TestPhotoFs : FolderFileSystem {
+    data class FsFile(
+        val relPath: String,
+        val documentId: String?,
+        val bytes: ByteArray,
+        val modifiedMs: Long,
+        val resident: Boolean = true,
+        val isPlaceholder: Boolean = false,
+        val isScreenshot: Boolean = false,
+    )
+
+    val trees = LinkedHashMap<String, MutableMap<String, FsFile>>()
+    val walkOverrides = LinkedHashMap<String, WalkOutcome>()
+    var walkComplete = true
+    var readBytesCalls = 0
+    var sha256Calls = 0
+    val sha256Paths = ArrayList<String>()
+
+    fun put(
+        treeUri: String,
+        relPath: String,
+        bytes: ByteArray,
+        modifiedMs: Long,
+        docId: String? = "primary:${relPath}",
+        resident: Boolean = true,
+        isPlaceholder: Boolean = false,
+        isScreenshot: Boolean = false,
+    ) {
+        val map = trees.getOrPut(treeUri) { LinkedHashMap() }
+        map[relPath] = FsFile(relPath, docId, bytes, modifiedMs, resident, isPlaceholder, isScreenshot)
+    }
+
+    fun remove(treeUri: String, relPath: String) {
+        trees[treeUri]?.remove(relPath)
+    }
+
+    override fun walk(treeUri: String): WalkOutcome {
+        walkOverrides[treeUri]?.let { return it }
+        val entries = trees[treeUri]?.values.orEmpty()
+        val files = ArrayList<WalkedFile>()
+        val placeholders = ArrayList<WalkedFile>()
+        for (e in entries) {
+            val wf = WalkedFile(
+                relPath = e.relPath,
+                documentId = e.documentId,
+                sizeBytes = e.bytes.size.toLong(),
+                modifiedMs = e.modifiedMs,
+                metadata = PlatformMetadata(
+                    sizeBytes = e.bytes.size.toLong(),
+                    modifiedMs = e.modifiedMs,
+                    extension = extensionLower(e.relPath),
+                ),
+                resident = e.resident,
+            )
+            if (e.isPlaceholder) {
+                placeholders.add(wf)
+            } else {
+                files.add(wf)
+            }
+        }
+        return WalkOutcome.Ok(
+            files = files,
+            unreadable = 0L,
+            deferredPartials = 0L,
+            complete = walkComplete,
+            photoPlaceholders = placeholders,
+        )
+    }
+
+    override fun isScreenshot(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        sizeBytes: Long,
+        modifiedMs: Long,
+    ): Boolean = trees[treeUri]?.get(relPath)?.isScreenshot ?: false
+
+    override fun readBytes(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): ByteArray? {
+        readBytesCalls++
+        val e = trees[treeUri]?.get(relPath) ?: return null
+        return if (e.bytes.size.toLong() <= maxBytes) e.bytes else null
+    }
+
+    override fun sha256Hex(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): String? {
+        sha256Calls++
+        sha256Paths.add(relPath)
+        val e = trees[treeUri]?.get(relPath) ?: return null
+        return if (e.bytes.size.toLong() <= maxBytes) app.solstone.core.folders.sha256Hex(e.bytes) else null
+    }
+
+    override fun stat(treeUri: String, documentId: String?, relPath: String): PlatformMetadata? {
+        val e = trees[treeUri]?.get(relPath) ?: return null
+        return PlatformMetadata(
+            sizeBytes = e.bytes.size.toLong(),
+            modifiedMs = e.modifiedMs,
+            extension = extensionLower(relPath),
+        )
+    }
+
+    override fun checkExists(treeUri: String, documentId: String?, relPath: String): FileExistence {
+        val e = trees[treeUri]?.get(relPath) ?: return FileExistence.Missing
+        return if (e.isPlaceholder) FileExistence.Unknown else FileExistence.Present
+    }
+}
+
+private class TestPhotoEdge(
+    private val fs: TestPhotoFs,
+    val counters: PhotoIoCounters = PhotoIoCounters(),
+) : PhotoEdge {
+    var forceNonRegularOnUpload = false
+    var mutateDuringRead: (() -> Unit)? = null
+
+    private fun minimalCleanJpeg(): ByteArray = byteArrayOf(
+        0xFF.toByte(), 0xD8.toByte(),
+        0xFF.toByte(), 0xC0.toByte(), 0x00, 0x0B, 0x08, 0x00, 0x10, 0x00, 0x10, 0x01, 0x01, 0x11, 0x00,
+        0xFF.toByte(), 0xDA.toByte(), 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x00,
+        0xFF.toByte(), 0xD9.toByte(),
+    )
+
+    override fun inspectMetadata(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        sidecarDocId: String?,
+        sidecarRelPath: String?,
+        sidecarState: SidecarPairingState,
+        allowRemote: Boolean,
+    ): PhotoEdgeMetadataResult {
+        val entry = fs.trees[treeUri]?.get(relPath) ?: return PhotoEdgeMetadataResult.Unavailable
+        if ((!entry.resident || entry.isPlaceholder) && !allowRemote) {
+            return PhotoEdgeMetadataResult.CloudOnly
+        }
+        if (!entry.resident || entry.isPlaceholder) counters.recordRemoteHydration()
+        val parsed = inspectStillHeader(entry.bytes) ?: return PhotoEdgeMetadataResult.NotSupportedStill
+        val sidecarBytes = sidecarRelPath?.let { fs.trees[treeUri]?.get(it)?.bytes }
+        val finalized = finalizeEdgeMetadata(parsed, sidecarState, sidecarBytes, counters)
+        val isExternal = isExternalStorageTreeUri(treeUri)
+        val transformReason = when {
+            !isExternal -> "non_external_storage_provider"
+            finalized.gpsIfdRedacted -> "android_gps_redacted"
+            else -> null
+        }
+        return PhotoEdgeMetadataResult.Extracted(
+            metadata = finalized,
+            sourceOriginalTrustworthy = transformReason == null,
+            transformReason = transformReason,
+        )
+    }
+
+    override fun statPhoto(treeUri: String, documentId: String?, relPath: String): PhotoFileStat {
+        if (fs.walkOverrides[treeUri] == WalkOutcome.PermissionLost) return PhotoFileStat.PermissionLost
+        val entry = fs.trees[treeUri]?.get(relPath) ?: return PhotoFileStat.Missing
+        return PhotoFileStat.Present(
+            documentId = entry.documentId,
+            inodeKey = entry.documentId,
+            sizeBytes = entry.bytes.size.toLong(),
+            mtimeMs = entry.modifiedMs,
+            resident = entry.resident,
+            isPlaceholder = entry.isPlaceholder,
+        )
+    }
+
+    override fun hashAccessibleOriginal(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        maxBytes: Long,
+        allowRemote: Boolean,
+    ): PhotoEdgeResult<PhotoHashOutcome> {
+        val entry = fs.trees[treeUri]?.get(relPath) ?: return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
+        if ((!entry.resident || entry.isPlaceholder) && !allowRemote) {
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting)
+        }
+        if (entry.bytes.size.toLong() > maxBytes) return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+        if (!isExternalStorageTreeUri(treeUri)) {
+            return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("non_external_storage_provider"))
+        }
+        if (forceNonRegularOnUpload) {
+            return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("non_regular_file"))
+        }
+        val hdr = inspectStillHeader(entry.bytes)
+        if (hdr?.gpsIfdRedacted == true) {
+            return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_gps_redacted"))
+        }
+        counters.recordFullRead()
+        counters.recordOriginalHash()
+        return PhotoEdgeResult.Ok(PhotoHashOutcome.Trusted(sha256Hex(entry.bytes), entry.bytes.size.toLong()))
+    }
+
+    override fun preparePreview512(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        maxEdge: Int,
+        maxBytes: Long,
+        allowRemote: Boolean,
+    ): PhotoEdgeResult<ByteArray> {
+        val entry = fs.trees[treeUri]?.get(relPath) ?: return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
+        if ((!entry.resident || entry.isPlaceholder) && !allowRemote) {
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting)
+        }
+        mutateDuringRead?.invoke()
+        counters.recordPreviewPreparation()
+        return PhotoEdgeResult.Ok(minimalCleanJpeg())
+    }
+
+    override fun stageOriginalForUpload(
+        treeUri: String,
+        documentId: String?,
+        relPath: String,
+        targetFile: File,
+        maxBytes: Long,
+        allowRemote: Boolean,
+    ): PhotoEdgeResult<StagedOriginalResult> {
+        val entry = fs.trees[treeUri]?.get(relPath) ?: return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
+        if ((!entry.resident || entry.isPlaceholder) && !allowRemote) {
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting)
+        }
+        if (entry.bytes.size.toLong() > maxBytes) return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+        FileOutputStream(targetFile).use { it.write(entry.bytes) }
+        mutateDuringRead?.invoke()
+        counters.recordFullRead()
+        counters.recordOriginalPreparation()
+        val transformReason = when {
+            !isExternalStorageTreeUri(treeUri) -> "non_external_storage_provider"
+            forceNonRegularOnUpload -> "non_regular_file"
+            inspectStillHeader(entry.bytes)?.gpsIfdRedacted == true -> "android_gps_redacted"
+            else -> null
+        }
+        val sha = if (transformReason == null) {
+            counters.recordOriginalHash()
+            sha256Hex(entry.bytes)
+        } else {
+            null
+        }
+        return PhotoEdgeResult.Ok(
+            StagedOriginalResult(
+                payload = PreparedPhotoPayload.StagedFile(targetFile, entry.bytes.size.toLong()),
+                originalSha256 = sha,
+                transformReason = transformReason,
+            ),
+        )
+    }
+}
+
+private fun runPendingPhotoProbes(engine: FolderEngine, edge: PhotoEdge) {
+    for (folderId in engine.pendingPhotoWalkFolderIds()) {
+        val planned = engine.planPendingPhotoProbes(folderId) ?: continue
+        val (walk, reqs) = planned
+        val results = reqs.map { r ->
+            PhotoMetadataProbeResult(
+                request = r,
+                outcome = edge.inspectMetadata(
+                    treeUri = walk.treeUri,
+                    documentId = r.documentId,
+                    relPath = r.relPath,
+                    sidecarDocId = r.sidecarDocId,
+                    sidecarRelPath = r.sidecarPath,
+                    sidecarState = r.sidecarState,
+                    allowRemote = walk.allowRemote,
+                ),
+            )
+        }
+        engine.applyPendingPhotoProbesChunk(folderId, results, finalChunk = true, walkId = walk.walkId)
+    }
+}
+
+private fun fakeStatus(
+    folderId: String,
+    deviceCid: String = "dev-android-1",
+    state: PhotoCollectionState = PhotoCollectionState.ON,
+    upgradeState: FolderPhotoUpgradeState = FolderPhotoUpgradeState.SHARED_PHOTO_PATH_ACTIVE,
+): PhotoCollectionStatus = PhotoCollectionStatus(
+    contractVersion = 1,
+    collection = PhotoCollectionRef.Folder(deviceCid = deviceCid, folderId = folderId),
+    displayName = "Camera",
+    state = state,
+    substate = "ready",
+    interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+    keepOriginals = false,
+    counts = PhotoCollectionCounts(scannedTotal = 1),
+    upgradeState = upgradeState,
+)
+
+class PhotoFolderEngineTest {
+
+    private fun tempDir(): File = Files.createTempDirectory("photo-folder-test").toFile()
+
+    // ── AC4: Delayed-write settling (45s window, in-place edits, confirm, batch isolation) ──
+
+    @Test
+    fun delayedWriteSettlingProtectsProvisionalWritesAndInPlaceEditsWithoutBlockingSettledItems() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock, photoSettleMs = 45_000L)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        // Existing stable photo (> 45s old) + freshly written photo (< 45s old) at confirm time.
+        val stableJpeg = buildSyntheticJpeg(dateTimeOriginal = "2026:07:10 10:00:00")
+        val freshJpegV1 = buildSyntheticJpeg(width = 320, height = 240, dateTimeOriginal = "2026:07:15 12:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "stable.jpg", stableJpeg, modifiedMs = clock.nowMs() - 120_000L)
+        fs.put(PRIMARY_CAMERA_TREE, "fresh.jpg", freshJpegV1, modifiedMs = clock.nowMs() - 2_000L)
+
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "DCIM/Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        // Stable photo probed immediately; fresh photo deferred (0 probes for fresh.jpg).
+        val ps = engine.photoState(folderId)!!
+        assertEquals(1, ps.items.size)
+        assertEquals("stable.jpg", ps.items.values.single().relPath)
+        assertEquals(1L, edge.counters.snapshot().headerReads)
+        assertNotNull(engine.nextPhotoSettleDelayMs())
+
+        // Fresh photo overwritten at t+10s and finalized at t+25s; still settling through t+69s.
+        clock.advanceMs(10_000L)
+        val freshJpegV2 = buildSyntheticJpeg(width = 640, height = 480, dateTimeOriginal = "2026:07:15 12:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "fresh.jpg", freshJpegV2, modifiedMs = clock.nowMs())
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(1, ps.items.size)
+        assertEquals(1L, edge.counters.snapshot().headerReads)
+
+        clock.advanceMs(15_000L) // t=25s
+        val freshJpegFinal = buildSyntheticJpeg(width = 1600, height = 1200, dateTimeOriginal = "2026:07:15 12:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "fresh.jpg", freshJpegFinal, modifiedMs = clock.nowMs())
+        clock.advanceMs(44_000L) // t=69s (44s since final write)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(1, ps.items.size)
+        assertEquals(1L, edge.counters.snapshot().headerReads)
+
+        // At t=70s (45s since final write): fresh.jpg probed ONCE with final dimensions!
+        clock.advanceMs(1_000L)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(2, ps.items.size)
+        val freshTracked = ps.items.values.first { it.relPath == "fresh.jpg" }
+        assertEquals(1600, freshTracked.candidate.width)
+        assertEquals(2L, edge.counters.snapshot().headerReads)
+
+        // Finish full scan and lease BOTH items.
+        val (_, _, _) = engine.nextPhotoFullScan(folderId, "Pixel")!!
+        val collection = PhotoCollectionRef.Folder("dev-1", folderId)
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        assertNotNull(engine.nextPhotoConfigure(folderId, false))
+        engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
+        val stableCid = ps.items.values.first { it.relPath == "stable.jpg" }.candidateId
+        val freshCid = freshTracked.candidateId
+        engine.recordPhotoWanted(
+            folderId,
+            collection,
+            listOf(
+                CollectionWantedItem(
+                    candidateId = freshCid,
+                    wantedRevision = "wrev-fresh",
+                    selectionRevision = "srev-1",
+                    deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+                    maxBytes = PREVIEW_512_MAX_BYTES,
+                    reasonKind = "keep",
+                ),
+                CollectionWantedItem(
+                    candidateId = stableCid,
+                    wantedRevision = "wrev-stable",
+                    selectionRevision = "srev-1",
+                    deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+                    maxBytes = PREVIEW_512_MAX_BYTES,
+                    reasonKind = "keep",
+                ),
+            ),
+        )
+
+        // Now overwrite already-tracked fresh.jpg in-place (HDR/edit rewrite) and run complete walk 10s later.
+        fs.put(PRIMARY_CAMERA_TREE, "fresh.jpg", freshJpegFinal, modifiedMs = clock.nowMs())
+        clock.advanceMs(10_000L)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+
+        // Already-tracked settling file MUST NOT be removed or lose its pendingWanted lease!
+        assertTrue(ps.items.containsKey(freshCid))
+        assertTrue(ps.pendingRemovedIds.isEmpty())
+        assertTrue(ps.pendingWanted.containsKey(freshCid))
+        assertEquals(2L, edge.counters.snapshot().headerReads) // no premature re-probe
+
+        // In prepareWantedUpload: settling freshCid returns HoldSettling while settled stableCid uploads cleanly!
+        val prepCtx = engine.photoWantedPrepContext(folderId, appPaused = false)!!
+        val stageDir = File(dir, "stage")
+        val freshOut = prepCtx.photoState.prepareWantedUpload(
+            edge,
+            PRIMARY_CAMERA_TREE,
+            prepCtx.items.first { it.candidateId == freshCid },
+            stageDir,
+            allowRemote = false,
+            folderHealthy = true,
+            nowMs = clock.nowMs(),
+            photoSettleMs = 45_000L,
+        )
+        assertTrue(freshOut is WantedPreparationOutcome.HoldSettling)
+        assertEquals(clock.nowMs() - 10_000L + 45_000L, freshOut.settleAtMs)
+        // Recording the settle hold suppresses immediate sync re-queue spin while scheduling foreground wake.
+        engine.notePhotoSettleHold(folderId, freshOut.settleAtMs)
+        assertTrue(engine.nextPhotoSettleDelayMs() != null)
+        // Remove the settled item so only the settling item remains in pendingWanted -> hasPendingPhotoSyncWork stays false!
+        engine.releasePhotoWantedNotWanted(folderId, stableCid, "wrev-s")
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false))
+        // Once the settle deadline passes, hasPendingPhotoSyncWork becomes true again.
+        clock.advanceMs(40_000L)
+        assertTrue(engine.hasPendingPhotoSyncWork(appPaused = false))
+        clock.advanceMs(-40_000L)
+        engine.recordPhotoWanted(
+            folderId,
+            PhotoCollectionRef.Folder("dev-android-1", folderId),
+            listOf(
+                CollectionWantedItem(
+                    candidateId = stableCid,
+                    wantedRevision = "wrev-s",
+                    selectionRevision = "srev-1",
+                    deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+                    maxBytes = PREVIEW_512_MAX_BYTES,
+                    reasonKind = "keep",
+                ),
+            ),
+        )
+
+        val stableOut = prepCtx.photoState.prepareWantedUpload(
+            edge,
+            PRIMARY_CAMERA_TREE,
+            prepCtx.items.first { it.candidateId == stableCid },
+            stageDir,
+            allowRemote = false,
+            folderHealthy = true,
+            nowMs = clock.nowMs(),
+            photoSettleMs = 45_000L,
+        )
+        assertTrue(stableOut is WantedPreparationOutcome.Upload)
+    }
+
+    // ── AC5: Cold-start safety, zero unselected full reads, preview photos count, placeholder non-deadlock ──
+
+    @Test
+    fun coldStartCapabilityNullNeverFallsBackToInlinePhotoReadsAndPlaceholdersNeverBlockMixedFolder() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+
+        val photoBytes = buildSyntheticJpeg(dateTimeOriginal = "2026:07:10 08:00:00")
+        fs.put(PRIMARY_MIXED_TREE, "photo.jpg", photoBytes, modifiedMs = clock.nowMs() - 600_000L)
+        fs.put(PRIMARY_MIXED_TREE, "note.md", "# Daily note\nhello".toByteArray(), modifiedMs = clock.nowMs() - 600_000L)
+        fs.put(PRIMARY_MIXED_TREE, "cloud.jpg", ByteArray(4096), modifiedMs = clock.nowMs() - 600_000L, resident = false, isPlaceholder = true)
+
+        val engine1 = FolderEngine(ledgerFile, fs, clock)
+        engine1.setJournalSupportsFolderPhotos(true)
+        val folderId = (engine1.beginSetup(PRIMARY_MIXED_TREE, "Work", "Work", "primary:Work") as BeginSetupResult.Started).folderId
+
+        // Preview must count photo under `photos` (NOT `other`) with zero full photo hashes.
+        val (preview, _) = engine1.previewFolderWithItems(folderId, FolderSpan.LAST_30_DAYS)!!
+        assertEquals(1L, preview.photos)
+        assertEquals(1L, preview.notes)
+        assertEquals(0L, preview.other)
+        assertEquals(0, fs.sha256Calls)
+
+        assertEquals(ConfirmResult.Ok, engine1.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine1, edge)
+        assertEquals(0L, edge.counters.snapshot().fullReads)
+        assertEquals(0L, edge.counters.snapshot().originalHashes)
+        assertEquals(0L, edge.counters.snapshot().remoteHydrations)
+
+        // Placeholder photo recorded as CLOUD_ONLY with zero opens, AND note.md delivers cleanly!
+        val ps1 = engine1.photoState(folderId)!!
+        assertEquals(CloudAvailability.CLOUD_ONLY, ps1.items.values.first { it.relPath == "cloud.jpg" }.candidate.availability)
+        val seg1 = engine1.nextDelivery(appPaused = false)!!
+        assertEquals(listOf("note.md"), seg1.contentFiles.map { it.relPath })
+        assertTrue(seg1.events.any { it.relPath == "photo.jpg" && it.delivery == DeliveryMode.METADATA_ONLY })
+        assertFalse(seg1.events.any { it.relPath == "cloud.jpg" })
+
+        // Cold restart: new FolderEngine has journalSupportsFolderPhotos == null (network not checked yet).
+        val engine2 = FolderEngine(ledgerFile, fs, clock)
+        assertNull(engine2.journalSupportsFolderPhotos)
+        fs.put(PRIMARY_MIXED_TREE, "photo2.jpg", buildSyntheticJpeg(dateTimeOriginal = "2026:07:12 09:00:00"), modifiedMs = clock.nowMs() - 600_000L)
+        val shaBefore = fs.sha256Calls
+        engine2.scanAll(folderId)
+        assertEquals(shaBefore, fs.sha256Calls, "cold-start capability==null must never hash photo.jpg")
+        val seg2 = engine2.nextDelivery(appPaused = false)!!
+        assertTrue(seg2.contentFiles.none { it.kind == FileKind.PHOTO })
+        assertTrue(seg2.events.any { it.relPath == "photo2.jpg" && it.delivery == DeliveryMode.METADATA_ONLY })
+    }
+
+    @Test
+    fun optInFolderPhotosDowngradesPreQueuedLegacyPhotoContentEvents() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val ledgerFile = File(dir, "ledger.json")
+
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(false) // legacy journal first
+        fs.put(PRIMARY_MIXED_TREE, "legacy.jpg", buildSyntheticJpeg(), modifiedMs = clock.nowMs() - 600_000L)
+        val folderId = (engine.beginSetup(PRIMARY_MIXED_TREE, "Work", "Work", "primary:Work") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        assertEquals(DeliveryMode.CONTENT, engine.folderById(folderId)!!.pending.single().delivery)
+
+        // Now journal upgrades and owner opts in: pre-queued legacy photo CONTENT event downgrades!
+        engine.setJournalSupportsFolderPhotos(true)
+        assertTrue(engine.optInFolderPhotos(folderId))
+        val pendingAfter = engine.folderById(folderId)!!.pending.single()
+        assertEquals(DeliveryMode.METADATA_ONLY, pendingAfter.delivery)
+        assertNull(pendingAfter.contentHash)
+        val delivery = engine.nextDelivery(appPaused = false)!!
+        assertTrue(delivery.contentFiles.isEmpty())
+    }
+
+    // ── AC6: Strict separation of MetadataAck vs PixelReceiptAck ────────────
+
+    @Test
+    fun metadataAckNeverReleasesPendingWantedAndPhoto200WithoutPixelReceiptHolds() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val engine = FolderEngine(File(dir, "ledger.json"), fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", buildSyntheticJpeg(), modifiedMs = clock.nowMs() - 600_000L)
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "DCIM/Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        val col = PhotoCollectionRef.Folder("dev-1", folderId)
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        assertNotNull(engine.nextPhotoConfigure(folderId, false))
+        engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
+        val cid = engine.photoState(folderId)!!.items.keys.single()
+        engine.recordPhotoWanted(
+            folderId,
+            col,
+            listOf(
+                CollectionWantedItem(
+                    candidateId = cid,
+                    wantedRevision = "wrev-1",
+                    selectionRevision = "srev-1",
+                    deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+                    maxBytes = PREVIEW_512_MAX_BYTES,
+                    reasonKind = "keep",
+                ),
+            ),
+        )
+
+        // 1. Valid source="folder" 200 OK with metadata_ack preserves pendingWanted.
+        val goodFolderReply = classifyFolderIngestResponse(
+            200,
+            toJson(
+                linkedMapOf(
+                    "status" to "ok",
+                    "metadata_ack" to MetadataAck(
+                        collection = col,
+                        segment = PhotoSegmentCoordinate("20260715", "folder", "120000_300"),
+                        eventsAccepted = 1,
+                        pendingPixelsRemaining = 1,
+                    ).toJsonMap(),
+                ),
+            ),
+        ) as FolderUploadReply.Outcome
+        assertEquals(DeliveryOutcome.Delivered, goodFolderReply.outcome)
+        assertNotNull(goodFolderReply.metadataAck)
+        assertTrue(engine.applyPhotoMetadataAck(folderId, goodFolderReply.metadataAck!!).isSuccess)
+        assertTrue(engine.photoState(folderId)!!.pendingWanted.containsKey(cid))
+
+        // 2. Malformed metadata_ack (releases_pending_pixels = true) on source="folder" 200 OK
+        //    MUST NOT fail the ordinary delivery into Hold and MUST NOT touch pendingWanted.
+        val malformedFolderReply = classifyFolderIngestResponse(
+            200,
+            toJson(
+                linkedMapOf(
+                    "status" to "ok",
+                    "metadata_ack" to linkedMapOf(
+                        "ack_kind" to "metadata_activity",
+                        "releases_pending_pixels" to true,
+                        "collection" to col.toJsonMap(),
+                        "segment" to PhotoSegmentCoordinate("20260715", "folder", "120000_300").toJsonMap(),
+                        "events_accepted" to 1,
+                        "pending_pixels_remaining" to 0,
+                    ),
+                ),
+            ),
+        ) as FolderUploadReply.Outcome
+        assertEquals(DeliveryOutcome.Delivered, malformedFolderReply.outcome)
+        assertNull(malformedFolderReply.metadataAck)
+        assertTrue(engine.photoState(folderId)!!.pendingWanted.containsKey(cid))
+
+        // 3. source="photos" 200 OK with ONLY metadata_ack MUST classify as Hold!
+        val photoMetaOnly200 = classifyPhotoUploadResponse(
+            200,
+            toJson(
+                linkedMapOf(
+                    "status" to "ok",
+                    "metadata_ack" to MetadataAck(
+                        collection = col,
+                        segment = PhotoSegmentCoordinate("20260715", "photos", "120000_1"),
+                        eventsAccepted = 1,
+                        pendingPixelsRemaining = 1,
+                    ).toJsonMap(),
+                ),
+            ),
+        )
+        assertTrue(photoMetaOnly200 is PhotoUploadOutcome.Hold)
+        assertTrue(engine.photoState(folderId)!!.pendingWanted.containsKey(cid))
+
+        // 4. Mismatched wantedRevision, wrong collection, or HOLD/ATTENTION PixelReceiptAck must not release.
+        val baseAck = PixelReceiptAck(
+            collection = col,
+            candidateId = cid,
+            wantedRevision = "wrev-1",
+            rendition = RenditionIdentity(RenditionKind.PREVIEW),
+            clientClass = PixelReceiptClientClass.DELIVERED,
+        )
+        assertFalse(engine.applyPhotoReceiptAck(folderId, baseAck.copy(wantedRevision = "wrev-wrong")))
+        assertFalse(engine.applyPhotoReceiptAck(folderId, baseAck.copy(collection = PhotoCollectionRef.Folder("other-dev", folderId))))
+        assertFalse(engine.applyPhotoReceiptAck(folderId, baseAck.copy(clientClass = PixelReceiptClientClass.HOLD)))
+        assertFalse(engine.applyPhotoReceiptAck(folderId, baseAck.copy(clientClass = PixelReceiptClientClass.ATTENTION)))
+        assertTrue(engine.photoState(folderId)!!.pendingWanted.containsKey(cid))
+
+        // 5. Exact matching DELIVERED PixelReceiptAck releases pendingWanted[cid]!
+        assertTrue(engine.applyPhotoReceiptAck(folderId, baseAck))
+        assertTrue(engine.photoState(folderId)!!.pendingWanted.isEmpty())
+    }
+
+    // ── AC7: Same-length edit, kept-lease non-clobber, restart recovery, TOCTOU, unknown identity ──
+
+    @Test
+    fun sameLengthEditRestartRecoveryToctouAndProviderTransformedIdentityRules() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val stageDir = File(dir, "stage")
+
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+        val v1Bytes = buildSyntheticJpeg(dateTimeOriginal = "2026:07:10 10:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "edit.jpg", v1Bytes, modifiedMs = clock.nowMs() - 600_000L)
+
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "DCIM/Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val col = PhotoCollectionRef.Folder("dev-1", folderId)
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        assertNotNull(engine.nextPhotoConfigure(folderId, false))
+        engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
+
+        val cid = engine.photoState(folderId)!!.items.keys.single()
+        val wantedV1 = CollectionWantedItem(
+            candidateId = cid,
+            wantedRevision = "wrev-v1",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.ORIGINAL,
+            maxBytes = ORIGINAL_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        engine.recordPhotoWanted(folderId, col, listOf(wantedV1))
+
+        // Same-length edit (same byte count, mtime changed): old lease MUST return REVISION_CHANGED
+        // BEFORE any pixel read or hash!
+        val v2Bytes = v1Bytes.copyOf()
+        v2Bytes[v2Bytes.lastIndex - 2] = (v2Bytes[v2Bytes.lastIndex - 2].toInt() xor 0x01).toByte()
+        assertEquals(v1Bytes.size, v2Bytes.size)
+        fs.put(PRIMARY_CAMERA_TREE, "edit.jpg", v2Bytes, modifiedMs = clock.nowMs() - 300_000L)
+
+        val prepBefore = edge.counters.snapshot()
+        val prep1 = engine.photoWantedPrepContext(folderId, false)!!
+        val out1 = prep1.photoState.prepareWantedUpload(edge, PRIMARY_CAMERA_TREE, wantedV1, stageDir, false, true, clock.nowMs())
+        assertTrue(out1 is WantedPreparationOutcome.NonCopy)
+        assertEquals(WantedNonCopyStatus.REVISION_CHANGED, out1.report.status)
+        assertEquals(prepBefore.fullReads, edge.counters.snapshot().fullReads)
+        assertEquals(prepBefore.originalHashes, edge.counters.snapshot().originalHashes)
+        engine.markPhotoRevisionChanged(folderId, cid, out1.report.currentRevision)
+        engine.releasePhotoWantedAfterNonCopy(folderId, cid, "wrev-v1", WantedNonCopyStatus.REVISION_CHANGED)
+
+        // Scan + scan/changes updates revision; fresh lease delivers RenditionKind.EDITED via StagedFile!
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val changes = engine.nextPhotoChanges(folderId)
+        assertEquals(1, changes.size)
+        engine.markPhotoChangesApplied(folderId, changes[0], fakeStatus(folderId, "dev-1"))
+
+        // Kept-lease non-clobber check: rejecting stale unbound lease must NOT clobber newly acknowledged syncedRevision!
+        val syncedAfterB = engine.photoState(folderId)!!.items[cid]!!.syncedRevision!!
+        assertFalse(engine.photoState(folderId)!!.noteRevisionChanged(cid, syncedAfterB))
+        assertEquals(syncedAfterB, engine.photoState(folderId)!!.items[cid]!!.syncedRevision)
+
+        val wantedV2 = wantedV1.copy(wantedRevision = "wrev-v2")
+        engine.recordPhotoWanted(folderId, col, listOf(wantedV2))
+
+        // Mid-read TOCTOU: file mutates while staging original -> deletes staged file & reports REVISION_CHANGED.
+        edge.mutateDuringRead = {
+            fs.put(PRIMARY_CAMERA_TREE, "edit.jpg", v2Bytes, modifiedMs = clock.nowMs() - 200_000L)
+        }
+        val toctouPrep = engine.photoWantedPrepContext(folderId, false)!!
+        val toctouOut = toctouPrep.photoState.prepareWantedUpload(edge, PRIMARY_CAMERA_TREE, wantedV2, stageDir, false, true, clock.nowMs())
+        edge.mutateDuringRead = null
+        assertTrue(toctouOut is WantedPreparationOutcome.NonCopy)
+        assertEquals(WantedNonCopyStatus.REVISION_CHANGED, toctouOut.report.status)
+        assertTrue(stageDir.listFiles().orEmpty().isEmpty(), "TOCTOU must delete staged temp file")
+
+        // Re-sync after TOCTOU, then upload ORIGINAL cleanly via streaming StagedFile!
+        engine.markPhotoRevisionChanged(folderId, cid, null)
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val changes2 = engine.nextPhotoChanges(folderId)
+        assertEquals(1, changes2.size)
+        engine.markPhotoChangesApplied(folderId, changes2[0], fakeStatus(folderId, "dev-1"))
+        val wantedV3 = wantedV1.copy(wantedRevision = "wrev-v3")
+        engine.recordPhotoWanted(folderId, col, listOf(wantedV3))
+
+        val okPrep = engine.photoWantedPrepContext(folderId, false)!!
+        val okOut = okPrep.photoState.prepareWantedUpload(edge, PRIMARY_CAMERA_TREE, wantedV3, stageDir, false, true, clock.nowMs())
+        assertTrue(okOut is WantedPreparationOutcome.Upload)
+        assertTrue(okOut.payload is PreparedPhotoPayload.StagedFile)
+        assertEquals(RenditionKind.EDITED, okOut.metaPhoto.renditionKind)
+        assertEquals(sha256Hex(v2Bytes), okOut.metaPhoto.senderOriginalSha256)
+        okOut.payload.close()
+
+        // Restart recovery: unbound persisted lease forces REVISION_CHANGED before pixel read.
+        val psReloaded = PhotoFolderState.fromJsonText(
+            engine.photoState(folderId)!!.toJsonText().replace("\"bound_revision\"", "\"ignored_old_field\""),
+        )
+        psReloaded.hydrateCollection(col)
+        assertNull(psReloaded.pendingWanted[cid]!!.boundRevision)
+        val afterRestartOut = psReloaded.prepareWantedUpload(edge, PRIMARY_CAMERA_TREE, wantedV3, stageDir, false, true, clock.nowMs())
+        assertTrue(afterRestartOut is WantedPreparationOutcome.NonCopy)
+        assertEquals(WantedNonCopyStatus.REVISION_CHANGED, afterRestartOut.report.status)
+
+        // Upload-time non_regular_file -> PROVIDER_TRANSFORMED with null original SHA-256 on BOTH Original & Preview512!
+        edge.forceNonRegularOnUpload = true
+        val nonRegOrig = engine.photoWantedPrepContext(folderId, false)!!.photoState.prepareWantedUpload(
+            edge, PRIMARY_CAMERA_TREE, wantedV3, stageDir, false, true, clock.nowMs(),
+        )
+        assertTrue(nonRegOrig is WantedPreparationOutcome.Upload)
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, nonRegOrig.metaPhoto.renditionKind)
+        assertNull(nonRegOrig.metaPhoto.senderOriginalSha256)
+        assertEquals("non_regular_file", nonRegOrig.metaPhoto.rendition?.transformReason)
+        nonRegOrig.payload.close()
+
+        val previewWanted = wantedV3.copy(deliveryMode = PhotoDeliveryMode.PREVIEW_512, maxBytes = PREVIEW_512_MAX_BYTES)
+        engine.recordPhotoWanted(folderId, col, listOf(previewWanted))
+        val nonRegPrev = engine.photoWantedPrepContext(folderId, false)!!.photoState.prepareWantedUpload(
+            edge, PRIMARY_CAMERA_TREE, previewWanted, stageDir, false, true, clock.nowMs(),
+        )
+        assertTrue(nonRegPrev is WantedPreparationOutcome.Upload)
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, nonRegPrev.metaPhoto.renditionKind)
+        assertNull(nonRegPrev.metaPhoto.senderOriginalSha256)
+        assertEquals("non_regular_file", nonRegPrev.metaPhoto.rendition?.transformReason)
+        edge.forceNonRegularOnUpload = false
+
+        // Non-ExternalStorageProvider URI -> PROVIDER_TRANSFORMED + null original SHA-256!
+        val cloudBytes = buildSyntheticJpeg(dateTimeOriginal = "2026:07:10 10:00:00")
+        fs.put(CLOUD_TREE, "cloud.jpg", cloudBytes, modifiedMs = clock.nowMs() - 600_000L, resident = true)
+        val cloudFolderId = (engine.beginSetup(CLOUD_TREE, "Cloud", "Cloud", "cloud") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(cloudFolderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val cloudCol = PhotoCollectionRef.Folder("dev-1", cloudFolderId)
+        engine.markPhotoFullScanCompleted(cloudFolderId, fakeStatus(cloudFolderId, "dev-1"))
+        assertNotNull(engine.nextPhotoConfigure(cloudFolderId, false))
+        engine.markPhotoConfigureApplied(cloudFolderId, fakeStatus(cloudFolderId, "dev-1"))
+        val cloudCid = engine.photoState(cloudFolderId)!!.items.keys.single()
+        val cloudWanted = CollectionWantedItem(
+            candidateId = cloudCid,
+            wantedRevision = "wrev-cloud",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        engine.recordPhotoWanted(cloudFolderId, cloudCol, listOf(cloudWanted))
+        val cloudOut = engine.photoWantedPrepContext(cloudFolderId, false)!!.photoState.prepareWantedUpload(
+            edge, CLOUD_TREE, cloudWanted, stageDir, false, true, clock.nowMs(),
+        )
+        assertTrue(cloudOut is WantedPreparationOutcome.Upload)
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, cloudOut.metaPhoto.renditionKind)
+        assertNull(cloudOut.metaPhoto.senderOriginalSha256)
+        assertEquals("non_external_storage_provider", cloudOut.metaPhoto.rendition?.transformReason)
+    }
+
+    // ── AC8: Prospective opt-in, realistic rename, activity-span isolation, Photos-off, partial walk, grant loss, restartSetup, old-peer ──
+
+    @Test
+    fun prospectiveOptInRenameExclusionActivitySpanIsolationPhotosOffGrantLossAndRestartSetup() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+
+        // Start as an existing legacy folder with 2 pre-existing photos.
+        val old1 = buildSyntheticJpeg(width = 1000, height = 800, dateTimeOriginal = "2026:01:10 10:00:00")
+        val old2 = buildSyntheticJpeg(width = 1200, height = 900, dateTimeOriginal = "2026:02:10 10:00:00")
+        val old1Mtime = clock.nowMs() - 10L * DAY_MS
+        val old2Mtime = clock.nowMs() - 8L * DAY_MS
+        fs.put(PRIMARY_MIXED_TREE, "old1.jpg", old1, modifiedMs = old1Mtime, docId = "primary:Work/old1.jpg")
+        fs.put(PRIMARY_MIXED_TREE, "old2.jpg", old2, modifiedMs = old2Mtime, docId = "opaque-doc-2")
+
+        val folderId = (engine.beginSetup(PRIMARY_MIXED_TREE, "Work", "Work", "primary:Work") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+
+        // Journal enables folder_photos; existing folder stays PENDING_CHOICE until opted in!
+        engine.setJournalSupportsFolderPhotos(true)
+        assertEquals(FolderPhotoUpgradeState.PENDING_CHOICE, engine.summaries(false).single().photoUpgradeState)
+
+        // Prospective opt-in: 0-item bootstrap scan + range="none", pre-existing photos excluded.
+        assertTrue(engine.optInFolderPhotos(folderId))
+        val (bootStart, bootBatches, bootFinish) = engine.nextPhotoFullScan(folderId, "Pixel")!!
+        assertEquals(0L, bootStart.totalItems)
+        assertTrue(bootBatches.isEmpty())
+        assertEquals(0L, bootFinish.itemsChecked)
+        val col = PhotoCollectionRef.Folder("dev-1", folderId)
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        val bootCfg = engine.nextPhotoConfigure(folderId, false)!!
+        assertEquals(RangeSpec.none(), bootCfg.range)
+        engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
+
+        // Rename BOTH pre-existing photos:
+        // 1) AOSP ExternalStorageProvider path-changing rename (both relPath AND documentId change!)
+        // 2) Opaque-ID provider rename (relPath changes, documentId stays "opaque-doc-2")
+        fs.remove(PRIMARY_MIXED_TREE, "old1.jpg")
+        fs.put(PRIMARY_MIXED_TREE, "renamed_old1.jpg", old1, modifiedMs = old1Mtime, docId = "primary:Work/renamed_old1.jpg")
+        fs.remove(PRIMARY_MIXED_TREE, "old2.jpg")
+        fs.put(PRIMARY_MIXED_TREE, "renamed_old2.jpg", old2, modifiedMs = old2Mtime, docId = "opaque-doc-2")
+        // Plus one genuine post-opt-in arrival:
+        val arrival = buildSyntheticJpeg(width = 800, height = 600, dateTimeOriginal = "2026:07:15 10:00:00")
+        fs.put(PRIMARY_MIXED_TREE, "new_arrival.jpg", arrival, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:Work/new_arrival.jpg")
+
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+
+        val ps = engine.photoState(folderId)!!
+        assertEquals(listOf("new_arrival.jpg"), ps.items.values.map { it.relPath })
+        val chg = engine.nextPhotoChanges(folderId)
+        assertEquals(1, chg.size)
+        assertEquals(listOf("new_arrival.jpg"), chg[0].addedOrUpdated.map { it.relativePath })
+        engine.markPhotoChangesApplied(folderId, chg[0], fakeStatus(folderId, "dev-1"))
+
+        // Activity-span isolation: calling confirmFolder(ALL) ("Bring in older files") MUST leave
+        // preOptInExcluded historical photos completely untouched!
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.ALL))
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(2, ps.preOptInExcluded.size)
+        assertEquals(listOf("new_arrival.jpg"), ps.items.values.map { it.relPath })
+        assertFalse(engine.folderById(folderId)!!.hasPhotoHistory())
+
+        // Incomplete walk MUST NOT drop tracked items or send removed_ids.
+        fs.walkComplete = false
+        fs.remove(PRIMARY_MIXED_TREE, "new_arrival.jpg")
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(1, ps.items.size)
+        assertTrue(ps.pendingRemovedIds.isEmpty())
+        fs.walkComplete = true
+        fs.put(PRIMARY_MIXED_TREE, "new_arrival.jpg", arrival, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:Work/new_arrival.jpg")
+
+        // Grant loss reports revoked/grant_lost via status and holds wanted items without reporting gone.
+        val arrivalCid = ps.items.keys.single()
+        val lease = CollectionWantedItem(
+            candidateId = arrivalCid,
+            wantedRevision = "wrev-a",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            reasonKind = "keep",
+            canReportGone = true,
+        )
+        engine.recordPhotoWanted(folderId, col, listOf(lease))
+        fs.walkOverrides[PRIMARY_MIXED_TREE] = WalkOutcome.PermissionLost
+        engine.scanAll(folderId)
+        val statusReq = engine.nextPhotoStatusReport(folderId, "Pixel", false)!!
+        assertEquals("revoked", statusReq.accessState)
+        assertEquals("grant_lost", statusReq.attentionCode)
+        val prepOffline = engine.photoWantedPrepContext(folderId, false)!!
+        assertEquals(
+            WantedPreparationOutcome.HoldOffline,
+            prepOffline.photoState.prepareWantedUpload(edge, PRIMARY_MIXED_TREE, lease, File(dir, "st"), false, prepOffline.folderHealthy, clock.nowMs()),
+        )
+        // Regrant recovers cleanly!
+        fs.walkOverrides.remove(PRIMARY_MIXED_TREE)
+        assertTrue(engine.regrantAccess(folderId, PRIMARY_MIXED_TREE))
+        engine.scanAll(folderId)
+        assertNull(engine.folderById(folderId)!!.attention)
+
+        // Explicit unlockPhotoHistory unlocks the 2 historical photos (after walk + probe).
+        assertTrue(engine.unlockPhotoHistory(folderId, RangeSpec.all()))
+        assertNull(engine.nextPhotoFullScan(folderId, "Pixel"), "must wait for fresh walk before unlocked full scan")
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(3, ps.items.size)
+        val (unlockStart, _, _) = engine.nextPhotoFullScan(folderId, "Pixel")!!
+        assertEquals(3L, unlockStart.totalItems)
+
+        // Zero journal identity in persisted ledger.json AND photos/<folder_id>.json!
+        val ledgerText = ledgerFile.readText()
+        val photoStateText = File(dir, "photos/$folderId.json").readText()
+        assertFalse("dev-1" in ledgerText)
+        assertFalse("dev-1" in photoStateText)
+
+        // Photos-off toggle on capable journal clears pendingWanted & queues pendingPhotoTurnOffs while keeping notes!
+        assertTrue(engine.setKinds(folderId, FolderKinds(photos = false)))
+        assertTrue(engine.hasPendingPhotoTurnOffs())
+        assertEquals(listOf(folderId), engine.pendingPhotoTurnOffs())
+        assertTrue(ps.pendingWanted.isEmpty())
+        engine.markPhotoTurnOffCompleted(folderId)
+        assertFalse(engine.hasPendingPhotoTurnOffs())
+
+        // restartSetup clears server cursors while keeping grants/settings.
+        assertTrue(engine.setKinds(folderId, FolderKinds(photos = true)))
+        assertTrue(engine.restartSetup())
+        assertEquals(FolderMode.SETTING_UP, engine.folderById(folderId)!!.mode)
+        assertNull(engine.photoState(folderId)!!.runtimeCollection)
+        assertTrue(engine.photoState(folderId)!!.needsFullScan)
+    }
+
+    @Test
+    fun oldPeerJournalWithNoFolderPhotosMakesZeroPhotoCallsAndKeepsLegacyInlinePhotos() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val engine = FolderEngine(File(dir, "ledger.json"), fs, clock)
+        engine.setJournalSupportsFolderPhotos(false)
+
+        fs.put(PRIMARY_MIXED_TREE, "pic.jpg", buildSyntheticJpeg(), modifiedMs = clock.nowMs() - 600_000L)
+        val folderId = (engine.beginSetup(PRIMARY_MIXED_TREE, "Work", "Work", "primary:Work") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+
+        assertTrue(engine.photoSyncFolderIds().isEmpty())
+        assertFalse(engine.hasPendingPhotoSyncWork(false))
+        assertEquals(FolderPhotoUpgradeState.LEGACY_INLINE_ONLY, engine.summaries(false).single().photoUpgradeState)
+
+        // Legacy inline CONTENT photo delivery remains completely intact.
+        val delivery = engine.nextDelivery(appPaused = false)!!
+        assertEquals(listOf("pic.jpg"), delivery.contentFiles.map { it.relPath })
+        assertEquals(FileKind.PHOTO, delivery.contentFiles.single().kind)
+    }
+
+    @Test
+    fun photoWireCapabilitiesAndStreamingPhotoUploadWorkCleanly() {
+        var lastMethod = ""
+        var lastPath = ""
+        var lastBodyBytes = ByteArray(0)
+        val client = object : PlHttpClient {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                lastMethod = method
+                lastPath = path
+                return when (path) {
+                    "/api/system/status" -> HttpResponse(
+                        200,
+                        emptyMap(),
+                        """{"capabilities":["folder","folder_photos"]}""".toByteArray(),
+                    )
+                    else -> HttpResponse(404, emptyMap(), """{"reason_code":"folder_photos_disabled"}""".toByteArray())
+                }
+            }
+
+            override fun requestStreaming(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: StreamingBody,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                lastMethod = method
+                lastPath = path
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(1024)
+                body.use {
+                    while (true) {
+                        val n = it.readChunk(buf, 0, buf.size)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                    }
+                }
+                lastBodyBytes = out.toByteArray()
+                assertEquals(body.contentLength, lastBodyBytes.size.toLong())
+                val col = PhotoCollectionRef.Folder("dev-1", "cam-1")
+                val ack = PixelReceiptAck(
+                    collection = col,
+                    candidateId = "fp-1",
+                    wantedRevision = "wrev-1",
+                    rendition = RenditionIdentity(RenditionKind.ORIGINAL),
+                    receiptId = "rcpt-1",
+                    coordinate = PhotoSegmentCoordinate("20260715", "photos", "091422_1"),
+                    clientClass = PixelReceiptClientClass.DELIVERED,
+                )
+                return HttpResponse(
+                    200,
+                    emptyMap(),
+                    toJson(
+                        linkedMapOf(
+                            "status" to "ok",
+                            "segment" to "091422_1",
+                            "pixel_receipt_ack" to ack.toJsonMap(),
+                        ),
+                    ).toByteArray(),
+                )
+            }
+        }
+
+        val caps = fetchFolderCapabilities(client)
+        assertEquals(true, caps.folder)
+        assertEquals(true, caps.folderPhotos)
+        assertEquals(PhotoRouteOutcome.Disabled, photoWanted(client, "cam-1"))
+
+        val staged = File.createTempFile("orig-stream-", ".jpg")
+        try {
+            val payloadBytes = buildSyntheticJpeg()
+            staged.writeBytes(payloadBytes)
+            val payload = PreparedPhotoPayload.StagedFile(staged, payloadBytes.size.toLong())
+            val meta = MetaPhotoUpload(
+                assetId = "fp-1",
+                collection = PhotoCollectionRef.Folder("dev-1", "cam-1"),
+                wantedRevision = "wrev-1",
+                deliveryMode = PhotoDeliveryMode.ORIGINAL,
+                renditionKind = RenditionKind.ORIGINAL,
+                senderOriginalSha256 = sha256Hex(payloadBytes),
+            )
+            val outcome = payload.use {
+                uploadCollectionPhoto(
+                    client = client,
+                    submittedFilename = "photo_original.jpg",
+                    payload = it,
+                    metaPhoto = meta,
+                    capturedAt = "2026-07-15T09:14:22-06:00",
+                    nowMs = 1_780_000_000_000L,
+                )
+            }
+            assertEquals("POST", lastMethod)
+            assertEquals("/app/devices/ingest", lastPath)
+            assertTrue(outcome is PhotoUploadOutcome.Receipt)
+            assertEquals("rcpt-1", outcome.ack.receiptId)
+            val bodyText = lastBodyBytes.toString(Charsets.ISO_8859_1)
+            assertTrue("\"day\":\"20260715\"" in bodyText)
+            assertTrue("\"segment\":\"091422_1\"" in bodyText)
+            assertTrue("\"source\":\"photos\"" in bodyText)
+            assertTrue("filename=\"photo_original.jpg\"" in bodyText)
+        } finally {
+            staged.delete()
+        }
+    }
+
+    @Test
+    fun scanOlderPhotosClearsHeldOutHistoryMetadataOnlyWithoutWideningRange() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val engine = FolderEngine(File(dir, "ledger.json"), fs, clock)
+
+        val oldPhoto = buildSyntheticJpeg(dateTimeOriginal = "2026:01:10 10:00:00")
+        fs.put(PRIMARY_MIXED_TREE, "old.jpg", oldPhoto, modifiedMs = clock.nowMs() - 10L * DAY_MS)
+        fs.put(PRIMARY_MIXED_TREE, "notes.md", "# Existing notes\n".toByteArray(), modifiedMs = clock.nowMs() - 5L * DAY_MS)
+
+        val folderId = (engine.beginSetup(PRIMARY_MIXED_TREE, "Work", "Work", "primary:Work") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        engine.setJournalSupportsFolderPhotos(true)
+
+        // Opting in prospectively excludes only the pre-existing photo (not notes.md).
+        assertTrue(engine.optInFolderPhotos(folderId))
+        assertEquals(listOf("old.jpg"), engine.photoState(folderId)!!.preOptInExcluded.map { it.relPath })
+        assertTrue(engine.summaries(false).single().hasHeldOutPhotoHistory)
+
+        // Complete 0-item bootstrap scan & range=none configure.
+        assertNotNull(engine.nextPhotoFullScan(folderId, "Pixel"))
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        val bootCfg = engine.nextPhotoConfigure(folderId, false)!!
+        assertEquals(RangeSpec.none(), bootCfg.range)
+        engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
+
+        // Explicit scanOlderPhotos releases preOptInExcluded for metadata-only full scan while
+        // keeping photoHistoryOptedIn=false and NOT sending widen_range.
+        assertTrue(engine.scanOlderPhotos(folderId))
+        val summaryAfterScanTrigger = engine.summaries(false).single()
+        assertFalse(summaryAfterScanTrigger.hasHeldOutPhotoHistory)
+        assertFalse(summaryAfterScanTrigger.photoHistoryOptedIn)
+        assertNull(engine.nextPhotoFullScan(folderId, "Pixel"), "must wait for fresh walk first")
+
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val (rescanStart, _, _) = engine.nextPhotoFullScan(folderId, "Pixel")!!
+        assertEquals(1L, rescanStart.totalItems)
+        assertNull(engine.nextPhotoConfigure(folderId, false), "metadata-only scan must not widen range")
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        assertNull(engine.nextPhotoConfigure(folderId, false))
+        assertFalse(engine.summaries(false).single().photoHistoryOptedIn)
+    }
+
+    @Test
+    fun freshEyesRegressionsStaleWalkIdTurnOffReactivateWalkPendingPersistenceAndPreSpanScreenshotMark() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val oldShot = buildSyntheticJpeg(make = null, model = null, userComment = "Screenshot")
+        val normalPic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:10 10:00:00")
+        // Pre-span (>30 days old) screenshot in mixed folder whose EXIF UserComment marks Screenshot.
+        fs.put(PRIMARY_MIXED_TREE, "old_shot.jpg", oldShot, modifiedMs = clock.nowMs() - 60L * DAY_MS)
+        fs.put(PRIMARY_MIXED_TREE, "recent.jpg", normalPic, modifiedMs = clock.nowMs() - 600_000L)
+
+        val folderId = (engine.beginSetup(PRIMARY_MIXED_TREE, "Mixed", "Mixed", "primary:Mixed") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+
+        // 1. Stale walkId chunk must be rejected without clobbering a newer walk.
+        val (walk1, _) = engine.planPendingPhotoProbes(folderId)!!
+        fs.put(PRIMARY_MIXED_TREE, "second.jpg", normalPic, modifiedMs = clock.nowMs() - 500_000L)
+        engine.scanAll(folderId) // replaces pendingPhotoWalks[folderId] with walk2
+        val (walk2, reqs2) = engine.planPendingPhotoProbes(folderId)!!
+        assertTrue(walk2.walkId > walk1.walkId)
+        assertFalse(
+            engine.applyPendingPhotoProbesChunk(folderId, emptyList(), finalChunk = true, walkId = walk1.walkId),
+            "stale walkId must be ignored",
+        )
+        assertTrue(folderId in engine.pendingPhotoWalkFolderIds(), "newer walk must remain pending")
+
+        // Apply walk2 cleanly and verify pre-span screenshot carries screenshot=true via extracted.hasScreenshotMark!
+        val results2 = reqs2.map { r ->
+            PhotoMetadataProbeResult(
+                request = r,
+                outcome = edge.inspectMetadata(walk2.treeUri, r.documentId, r.relPath, r.sidecarDocId, r.sidecarPath, r.sidecarState, walk2.allowRemote),
+            )
+        }
+        assertTrue(engine.applyPendingPhotoProbesChunk(folderId, results2, finalChunk = true, walkId = walk2.walkId))
+        val shotCandidate = engine.photoState(folderId)!!.items.values.first { it.relPath == "old_shot.jpg" }.candidate
+        assertTrue(shotCandidate.screenshot, "pre-span screenshot must retain screenshot=true from EXIF mark")
+        val normalCandidate = engine.photoState(folderId)!!.items.values.first { it.relPath == "recent.jpg" }.candidate
+        assertFalse(normalCandidate.screenshot)
+
+        // Complete full scan & configure.
+        assertNotNull(engine.nextPhotoFullScan(folderId, "Pixel"))
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        assertNotNull(engine.nextPhotoConfigure(folderId, false))
+        engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
+
+        // 2. turnOff -> turnOff ack -> turnOn -> confirm MUST re-run full scan (activate=true) to avoid COLLECTION_TURNED_OFF!
+        assertTrue(engine.turnOffFolder(folderId))
+        assertTrue(engine.hasPendingPhotoTurnOffs())
+        engine.markPhotoTurnOffCompleted(folderId)
+        assertTrue(engine.turnOnFolder(folderId))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        // Must wait for walk+probe first, then emit nextPhotoFullScan (activate=true).
+        assertNull(engine.nextPhotoFullScan(folderId, "Pixel"))
+        runPendingPhotoProbes(engine, edge)
+        assertNotNull(engine.nextPhotoFullScan(folderId, "Pixel"), "reactivated folder must re-run scan/start")
+        engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"))
+        assertNotNull(engine.nextPhotoConfigure(folderId, false))
+        engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"))
+
+        // 3. walkPending persists across process death / FolderEngine reload!
+        assertTrue(engine.unlockPhotoHistory(folderId, RangeSpec.all()))
+        val reloaded = FolderEngine(ledgerFile, fs, clock)
+        reloaded.setJournalSupportsFolderPhotos(true)
+        assertTrue(reloaded.photoState(folderId)!!.walkPending)
+        assertNull(
+            reloaded.nextPhotoFullScan(folderId, "Pixel"),
+            "persisted walkPending must block empty/stale full scan across process restart",
+        )
+        reloaded.scanAll(folderId)
+        runPendingPhotoProbes(reloaded, edge)
+        assertFalse(reloaded.photoState(folderId)!!.walkPending)
+        assertNotNull(reloaded.nextPhotoFullScan(folderId, "Pixel"))
+    }
+}

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -15,6 +16,7 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import java.io.ByteArrayOutputStream
+import java.io.FileNotFoundException
 import java.io.IOException
 
 class IncompleteFolderListing : IOException("incomplete_listing")
@@ -32,6 +34,33 @@ sealed interface FolderRead {
     data class Stable(val bytes: ByteArray, val fileId: String?) : FolderRead
     data class TooLarge(val head: ByteArray) : FolderRead
     data object Unavailable : FolderRead
+}
+
+/** Typed streaming result preserving `S_ISREG` and exact SAF failure causes. */
+sealed interface SafStreamResult {
+    data class Ok(
+        val bytesWritten: Long,
+        val isRegularFile: Boolean,
+        val inodeKey: String?,
+        val sizeBytes: Long,
+        val modifiedMs: Long,
+    ) : SafStreamResult
+
+    data object Missing : SafStreamResult
+    data object PermissionLost : SafStreamResult
+    data object Placeholder : SafStreamResult
+    data object ExceedsMaxBytes : SafStreamResult
+    data object ChangedDuringRead : SafStreamResult
+    data object Unavailable : SafStreamResult
+}
+
+/** Typed descriptor-open result for bounded seekable SAF reads without leaking ContentResolver. */
+sealed interface SafOpenResult<out T> {
+    data class Ok<T>(val value: T) : SafOpenResult<T>
+    data object Missing : SafOpenResult<Nothing>
+    data object PermissionLost : SafOpenResult<Nothing>
+    data object Placeholder : SafOpenResult<Nothing>
+    data object Unavailable : SafOpenResult<Nothing>
 }
 
 /** Access stays within the owner-granted SAF tree. A failed listing never returns a partial inventory. */
@@ -103,6 +132,119 @@ class SafFolder(
             return false
         } catch (_: SecurityException) {
             return false
+        }
+    }
+
+    /**
+     * Streams a document's bytes to [sink] while preserving `S_ISREG`, inode identity, and exact
+     * failure causes (`PermissionLost`, `Missing`, `Placeholder`, `ExceedsMaxBytes`,
+     * `ChangedDuringRead`, `Unavailable`). Never buffers full files into heap memory.
+     */
+    fun streamToSink(
+        tree: Uri,
+        documentId: String,
+        signal: CancellationSignal?,
+        maxBytes: Long,
+        allowPlaceholder: Boolean = false,
+        sink: (ByteArray, Int) -> Unit,
+    ): SafStreamResult {
+        try {
+            signal?.throwIfCanceled()
+            val before = metadata(tree, documentId, signal) ?: return SafStreamResult.Missing
+            if (before.directory) return SafStreamResult.Missing
+            if (!allowPlaceholder && before.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0) {
+                return SafStreamResult.Placeholder
+            }
+            if (before.file.size != null && before.file.size > maxBytes) {
+                return SafStreamResult.ExceedsMaxBytes
+            }
+
+            val document = DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+            val descriptor = resolver.openFileDescriptor(document, "r", signal)
+                ?: return SafStreamResult.Unavailable
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                val rawStat = runCatching { Os.fstat(descriptor.fileDescriptor) }.getOrNull()
+                val first = rawStat?.takeIf { OsConstants.S_ISREG(it.st_mode) }
+                val isRegular = first != null
+                val buffer = ByteArray(32 * 1024)
+                var total = 0L
+                while (true) {
+                    signal?.throwIfCanceled()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count.toLong()
+                    if (total > maxBytes) return SafStreamResult.ExceedsMaxBytes
+                    if (count > 0) sink(buffer, count)
+                }
+                val last = first?.let { Os.fstat(descriptor.fileDescriptor) }
+                val after = metadata(tree, documentId, signal)
+                if (before != after || first?.st_size != last?.st_size || first?.st_mtime != last?.st_mtime ||
+                    first?.st_ino != last?.st_ino || first?.st_dev != last?.st_dev ||
+                    (before.file.size != null && before.file.size != total) ||
+                    (first != null && first.st_size != total)
+                ) {
+                    return SafStreamResult.ChangedDuringRead
+                }
+                val inodeKey = first?.takeIf { it.st_ino > 0 }?.let { "${it.st_dev}:${it.st_ino}" }
+                return SafStreamResult.Ok(
+                    bytesWritten = total,
+                    isRegularFile = isRegular,
+                    inodeKey = inodeKey,
+                    sizeBytes = before.file.size ?: total,
+                    modifiedMs = before.file.modifiedMs ?: 0L,
+                )
+            }
+        } catch (e: OperationCanceledException) {
+            throw e
+        } catch (_: SecurityException) {
+            return SafStreamResult.PermissionLost
+        } catch (_: FileNotFoundException) {
+            return SafStreamResult.Missing
+        } catch (_: IOException) {
+            return SafStreamResult.Unavailable
+        } catch (_: ErrnoException) {
+            return SafStreamResult.Unavailable
+        }
+    }
+
+    /**
+     * Opens a read-only [ParcelFileDescriptor] for bounded seekable inspection, supplying the
+     * document metadata, `S_ISREG` flag, and optional regular-file inode key without leaking
+     * [ContentResolver].
+     */
+    fun <T> openReadableDescriptor(
+        tree: Uri,
+        documentId: String,
+        signal: CancellationSignal?,
+        allowPlaceholder: Boolean = false,
+        block: (ParcelFileDescriptor, FolderDocument, Boolean, String?) -> T,
+    ): SafOpenResult<T> {
+        try {
+            signal?.throwIfCanceled()
+            val before = metadata(tree, documentId, signal) ?: return SafOpenResult.Missing
+            if (before.directory) return SafOpenResult.Missing
+            if (!allowPlaceholder && before.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0) {
+                return SafOpenResult.Placeholder
+            }
+            val document = DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+            val descriptor = resolver.openFileDescriptor(document, "r", signal)
+                ?: return SafOpenResult.Unavailable
+            return descriptor.use { pfd ->
+                val rawStat = runCatching { Os.fstat(pfd.fileDescriptor) }.getOrNull()
+                val regular = rawStat?.takeIf { OsConstants.S_ISREG(it.st_mode) }
+                val inodeKey = regular?.takeIf { it.st_ino > 0 }?.let { "${it.st_dev}:${it.st_ino}" }
+                SafOpenResult.Ok(block(pfd, before, regular != null, inodeKey))
+            }
+        } catch (e: OperationCanceledException) {
+            throw e
+        } catch (_: SecurityException) {
+            return SafOpenResult.PermissionLost
+        } catch (_: FileNotFoundException) {
+            return SafOpenResult.Missing
+        } catch (_: IOException) {
+            return SafOpenResult.Unavailable
+        } catch (_: ErrnoException) {
+            return SafOpenResult.Unavailable
         }
     }
 

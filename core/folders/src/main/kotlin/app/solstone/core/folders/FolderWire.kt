@@ -35,7 +35,11 @@ data class PreparedFolderUpload(
 )
 
 sealed class FolderUploadReply {
-    data class Outcome(val outcome: DeliveryOutcome) : FolderUploadReply()
+    data class Outcome(
+        val outcome: DeliveryOutcome,
+        val metadataAck: MetadataAck? = null,
+    ) : FolderUploadReply()
+
     data object AuthStop : FolderUploadReply()
 }
 
@@ -246,6 +250,7 @@ fun mediaTypeForPartName(partName: String): String = when (extensionLower(partNa
     "png" -> "image/png"
     "jpg", "jpeg" -> "image/jpeg"
     "webp" -> "image/webp"
+    "gif" -> "image/gif"
     else -> "application/octet-stream"
 }
 
@@ -271,12 +276,15 @@ fun classifyFolderIngestResponse(status: Int, bodyText: String): FolderUploadRep
     return when (status) {
         200 -> {
             val statusWord = (json?.get("status") as? String)?.lowercase(Locale.ROOT)
+            // Optional metadata_ack is validated strictly; malformed metadata_ack is dropped
+            // without failing an accepted 200 OK folder delivery into Hold.
+            val metadataAck = json?.get("metadata_ack")?.let { MetadataAck.fromJson(it) }
             when (statusWord) {
-                "duplicate" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered)
+                "duplicate" -> FolderUploadReply.Outcome(DeliveryOutcome.Delivered, metadataAck)
                 "ok" -> if (refusedPaths.isEmpty()) {
-                    FolderUploadReply.Outcome(DeliveryOutcome.Delivered)
+                    FolderUploadReply.Outcome(DeliveryOutcome.Delivered, metadataAck)
                 } else {
-                    FolderUploadReply.Outcome(DeliveryOutcome.DeliveredWithRefusedContent(refusedPaths))
+                    FolderUploadReply.Outcome(DeliveryOutcome.DeliveredWithRefusedContent(refusedPaths), metadataAck)
                 }
                 else -> FolderUploadReply.Outcome(DeliveryOutcome.Hold)
             }

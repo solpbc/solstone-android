@@ -5,42 +5,67 @@ package app.solstone.platform.folders
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.util.Log
 import androidx.work.WorkerParameters
 import app.solstone.core.folders.ActivityVerb
-import app.solstone.core.folders.FileExistence
 import app.solstone.core.folders.BeginSetupResult
 import app.solstone.core.folders.ConfirmResult
+import app.solstone.core.folders.DEFAULT_PHOTO_SETTLE_MS
 import app.solstone.core.folders.DeliveryOutcome
 import app.solstone.core.folders.EstimateFetchResult
 import app.solstone.core.folders.EstimateItem
 import app.solstone.core.folders.FacetOption
 import app.solstone.core.folders.FacetsAvailability
 import app.solstone.core.folders.FacetsFetchResult
+import app.solstone.core.folders.FileExistence
 import app.solstone.core.folders.FileKind
 import app.solstone.core.folders.FolderAttention
 import app.solstone.core.folders.FolderClock
 import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderIdentity
+import app.solstone.core.folders.FolderInterpretation
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderMode
+import app.solstone.core.folders.FolderPhotoConfigureRequest
 import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
 import app.solstone.core.folders.FolderUploadReply
+import app.solstone.core.folders.PhotoEdge
+import app.solstone.core.folders.PhotoIoCounters
+import app.solstone.core.folders.PhotoIoSnapshot
+import app.solstone.core.folders.PhotoMetadataProbeResult
+import app.solstone.core.folders.PhotoRouteOutcome
+import app.solstone.core.folders.PhotoUploadOutcome
+import app.solstone.core.folders.PreOptInEntry
+import app.solstone.core.folders.RangeSpec
 import app.solstone.core.folders.SegmentDelivery
 import app.solstone.core.folders.StagedPartPayload
 import app.solstone.core.folders.SupportedFetchResult
 import app.solstone.core.folders.SystemFolderClock
+import app.solstone.core.folders.WalkOutcome
+import app.solstone.core.folders.WantedNonCopyStatus
+import app.solstone.core.folders.WantedPreparationOutcome
 import app.solstone.core.folders.extensionLower
-import app.solstone.core.folders.fetchFolderCapability
+import app.solstone.core.folders.fetchFolderCapabilities
 import app.solstone.core.folders.fetchFolderEstimate
 import app.solstone.core.folders.fetchFolderFacets
 import app.solstone.core.folders.fetchFolderSupported
 import app.solstone.core.folders.mediaTypeForPartName
+import app.solstone.core.folders.photoConfigure
+import app.solstone.core.folders.photoNonCopy
+import app.solstone.core.folders.photoScanBatch
+import app.solstone.core.folders.photoScanChanges
+import app.solstone.core.folders.photoScanFinish
+import app.solstone.core.folders.photoScanStart
+import app.solstone.core.folders.photoStatus
+import app.solstone.core.folders.photoWanted
 import app.solstone.core.folders.prepareFolderUpload
 import app.solstone.core.folders.sha256Hex
+import app.solstone.core.folders.uploadCollectionPhoto
 import app.solstone.core.folders.uploadPreparedFolderSegment
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.platform.foldersync.FolderCheckWorker
@@ -54,12 +79,16 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "FoldersSession"
 const val FOLDERS_WORK_NAME = "solstone-folders-check"
 private const val FOREGROUND_CHECK_INTERVAL_MS = 30_000L
+private const val MIN_FOREGROUND_CHECK_DELAY_MS = 1_000L
 private const val MAX_SEGMENTS_PER_SYNC = 24
+private const val MAX_PHOTO_UPLOADS_PER_SYNC = 20
+private const val PHOTO_PROBE_CHUNK_SIZE = 64
 
 object FoldersRuntimes : FolderRuntime<FoldersSession>()
 
@@ -100,6 +129,7 @@ data class FoldersUi(
     val facets: List<FacetOption> = emptyList(),
     val facetsState: FacetsAvailability = FacetsAvailability.LOADING,
     val capability: Boolean? = null,
+    val folderPhotosCapability: Boolean? = null,
     val pickerNotice: FolderPickerNotice = FolderPickerNotice.None,
     val checking: Boolean = false,
     val pendingCount: Int = 0,
@@ -110,7 +140,8 @@ data class FoldersUi(
 /**
  * Owns watched-folder state, SAF scanning (via `:platform:folder-sync`'s [SafFolder] and
  * [FolderChecks]), background `WorkManager` periodic checks, interactive journal discovery
- * (`/facets`, `/supported`, `/estimate`), and Protocol v3 delivery inside `SyncWithTransport`.
+ * (`/facets`, `/supported`, `/estimate`), shared folder-photo metadata probing and selection sync,
+ * and Protocol v3 delivery inside `SyncWithTransport`.
  */
 class FoldersSession(
     private val context: Context,
@@ -127,21 +158,33 @@ class FoldersSession(
     ledgerFile: File = File(context.filesDir, "folders/ledger.json"),
     safFolder: SafFolder = SafFolder(context.contentResolver),
     screenshotCacheFile: File = File(ledgerFile.parentFile ?: context.filesDir, "screenshot-cache.tsv"),
+    photoSettleMs: Long = DEFAULT_PHOTO_SETTLE_MS,
+    private val photoCounters: PhotoIoCounters = PhotoIoCounters(),
+    photoEdgeOverride: PhotoEdge? = null,
 ) {
     private val saf = safFolder
     private val activeSignal = AtomicReference<CancellationSignal?>(null)
     private val screenshotCache = FolderScreenshotCache(screenshotCacheFile)
     private val fs = AndroidFolderFileSystem(saf, screenshotCache) { activeSignal.get() }
-    private val engine = FolderEngine(ledgerFile, fs, clock)
+    private val photoEdge: PhotoEdge = photoEdgeOverride
+        ?: AndroidPhotoEdge(saf, context.cacheDir, photoCounters)
+    private val engine = FolderEngine(ledgerFile, fs, clock, photoSettleMs = photoSettleMs)
     private val networkExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "solstone-folders-net").apply { isDaemon = true }
     }
+    private val photoProbeExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "solstone-folders-photo-probe").apply { isDaemon = true }
+    }
+    private val photoProbeInFlight = AtomicBoolean(false)
+    private val photoProbeLock = Any()
+    private val workerCheckRunning = AtomicBoolean(false)
 
     @Volatile var ui: FoldersUi = FoldersUi()
         private set
 
     @Volatile private var listener: (() -> Unit)? = null
     @Volatile private var capability: Boolean? = null
+    @Volatile private var folderPhotosCapability: Boolean? = null
     @Volatile private var capabilityFingerprint: String? = null
     @Volatile private var facets: List<FacetOption> = emptyList()
     @Volatile private var facetsState: FacetsAvailability = FacetsAvailability.LOADING
@@ -160,9 +203,22 @@ class FoldersSession(
         check = { signal -> runCheck(signal, fromBackground = false) },
         onFailure = { error -> Log.w(TAG, "folder check failed", error) },
         backgroundWanted = { hasTrackedFolders() },
-        foregroundDelayMs = { if (hasTrackedFolders()) FOREGROUND_CHECK_INTERVAL_MS else null },
+        foregroundDelayMs = {
+            if (hasTrackedFolders()) {
+                val settle = engine.nextPhotoSettleDelayMs()
+                if (settle != null) {
+                    minOf(FOREGROUND_CHECK_INTERVAL_MS, settle).coerceAtLeast(MIN_FOREGROUND_CHECK_DELAY_MS)
+                } else {
+                    FOREGROUND_CHECK_INTERVAL_MS
+                }
+            } else {
+                null
+            }
+        },
         workerTimeoutMs = 90_000L,
     )
+
+    fun photoIoSnapshot(): PhotoIoSnapshot = photoCounters.snapshot()
 
     fun setListener(next: () -> Unit) {
         listener = next
@@ -192,8 +248,25 @@ class FoldersSession(
     }
 
     fun runCheckBlocking(stopped: () -> Boolean): Boolean {
-        val ok = checks.runFromWorker(stopped)
+        workerCheckRunning.set(true)
+        val ok = try {
+            checks.runFromWorker(stopped)
+        } finally {
+            workerCheckRunning.set(false)
+        }
         if (ok) {
+            if (!stopped()) {
+                val probeSignal = CancellationSignal()
+                drainPendingPhotoProbesBlocking(
+                    signal = probeSignal,
+                    pairingCurrent = {
+                        val stop = stopped()
+                        if (stop) probeSignal.cancel()
+                        !stop
+                    },
+                    queueWhenDone = true,
+                )
+            }
             lastBackgroundCheckMs = clock.nowMs()
             checks.submit { publishLocked() }
         }
@@ -207,7 +280,7 @@ class FoldersSession(
             try {
                 activeSignal.set(CancellationSignal())
                 engine.scanAll(onlyFolderId = folderId)
-                if (engine.hasReadyDelivery(ownerStopped())) {
+                if (hasPendingWorkToQueueLocked()) {
                     onQueued()
                 }
             } finally {
@@ -215,6 +288,7 @@ class FoldersSession(
                 checking = false
                 publishLocked()
             }
+            schedulePendingPhotoProbesAsync()
         }
     }
 
@@ -251,9 +325,13 @@ class FoldersSession(
                 publishLocked()
                 return@submit
             }
-            // Verify the provider actually lets us list the root (catches restricted/refused providers early).
-            val testWalk = fs.walk(descriptor.treeUri)
-            if (testWalk !is app.solstone.core.folders.WalkOutcome.Ok) {
+            // Lightweight 1-level readability check so large camera trees are not walked twice before preview.
+            val rootDoc = runCatching { saf.root(treeUri, activeSignal.get()) }.getOrNull()
+            val readable = rootDoc != null && runCatching {
+                saf.children(treeUri, rootDoc.file.documentId, activeSignal.get())
+                true
+            }.getOrDefault(false)
+            if (!readable) {
                 pickerNotice = FolderPickerNotice.ProviderRefused(descriptor.displayName)
                 publishLocked()
                 return@submit
@@ -309,8 +387,9 @@ class FoldersSession(
                     fs.forgetTree(previousUri)
                 }
                 engine.scanAll(onlyFolderId = folderId)
-                if (engine.hasReadyDelivery(ownerStopped())) onQueued()
+                if (hasPendingWorkToQueueLocked()) onQueued()
                 publishLocked()
+                schedulePendingPhotoProbesAsync()
             }
         }
     }
@@ -347,7 +426,15 @@ class FoldersSession(
             } else {
                 null
             }
+            if (rec != null && rec.mode != FolderMode.SETTING_UP && rec.kinds.photos && rec.photoPathOptedIn == true) {
+                engine.scanAll(onlyFolderId = folderId)
+            }
+            checks.scheduleBackground()
+            if (hasPendingWorkToQueueLocked()) {
+                onQueued()
+            }
             publishLocked()
+            schedulePendingPhotoProbesAsync()
             if (rec != null && pair != null) {
                 requestJournalEstimateAsync(folderId, rec.selectedSpan, pair.second)
             }
@@ -357,8 +444,101 @@ class FoldersSession(
     fun setFacet(folderId: String, facet: FacetOption?) {
         checks.submit {
             if (engine.setFacet(folderId, facet)) {
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
                 publishLocked()
             }
+        }
+    }
+
+    /** Prospective/future-only opt-in to the shared folder-photo path for an existing folder. */
+    fun optInFolderPhotos(folderId: String) {
+        checks.submit {
+            val rec = engine.folderById(folderId) ?: return@submit
+            val extraExisting = if (rec.mode != FolderMode.SETTING_UP) {
+                collectLivePreOptInEntries(rec.treeUri)
+            } else {
+                emptyList()
+            }
+            if (engine.optInFolderPhotos(folderId, extraExisting)) {
+                checks.scheduleBackground()
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
+                publishLocked()
+            }
+        }
+    }
+
+    /** Enables or disables the shared folder-photo path in both setup and steady states. */
+    fun setPhotoPathOptedIn(folderId: String, optedIn: Boolean) {
+        checks.submit {
+            val rec = engine.folderById(folderId) ?: return@submit
+            val extraExisting = if (optedIn && rec.mode != FolderMode.SETTING_UP) {
+                collectLivePreOptInEntries(rec.treeUri)
+            } else {
+                emptyList()
+            }
+            if (!engine.setPhotoPathOptedIn(folderId, optedIn, extraExisting)) return@submit
+            val updated = engine.folderById(folderId)
+            val pair = if (updated != null && updated.mode == FolderMode.SETTING_UP) {
+                engine.previewFolderWithItems(folderId, updated.selectedSpan)
+            } else {
+                null
+            }
+            checks.scheduleBackground()
+            if (hasPendingWorkToQueueLocked()) {
+                onQueued()
+            }
+            publishLocked()
+            if (updated != null && pair != null) {
+                requestJournalEstimateAsync(folderId, updated.selectedSpan, pair.second)
+            }
+        }
+    }
+
+    fun setPhotoInterpretation(folderId: String, interpretation: FolderInterpretation) {
+        checks.submit {
+            if (engine.setPhotoInterpretation(folderId, interpretation)) {
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
+                publishLocked()
+            }
+        }
+    }
+
+    fun setPhotoKeepOriginals(folderId: String, enabled: Boolean) {
+        checks.submit {
+            if (engine.setPhotoKeepOriginals(folderId, enabled)) {
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
+                publishLocked()
+            }
+        }
+    }
+
+    /** Releases held-out pre-opt-in photos for a metadata-only scan keeping `range = none`. */
+    fun scanOlderPhotos(folderId: String) {
+        checks.submit {
+            if (!engine.scanOlderPhotos(folderId)) return@submit
+            engine.scanAll(onlyFolderId = folderId)
+            checks.scheduleBackground()
+            publishLocked()
+            schedulePendingPhotoProbesAsync()
+        }
+    }
+
+    /** Explicitly unlocks historical photo selection for [range] and probes unlocked photos out-of-lock. */
+    fun unlockPhotoHistory(folderId: String, range: RangeSpec) {
+        checks.submit {
+            if (!engine.unlockPhotoHistory(folderId, range)) return@submit
+            engine.scanAll(onlyFolderId = folderId)
+            checks.scheduleBackground()
+            publishLocked()
+            schedulePendingPhotoProbesAsync()
         }
     }
 
@@ -368,11 +548,12 @@ class FoldersSession(
             if (engine.confirmFolder(folderId, chosenSpan) == ConfirmResult.Ok) {
                 syncRegistryWishLocked()
                 checks.scheduleBackground()
-                if (engine.hasReadyDelivery(ownerStopped())) {
+                if (hasPendingWorkToQueueLocked()) {
                     onQueued()
                 }
             }
             publishLocked()
+            schedulePendingPhotoProbesAsync()
         }
     }
 
@@ -380,6 +561,9 @@ class FoldersSession(
         checks.submit {
             if (engine.pauseFolder(folderId)) {
                 syncRegistryWishLocked()
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
                 publishLocked()
             }
         }
@@ -390,10 +574,11 @@ class FoldersSession(
             if (engine.resumeFolder(folderId)) {
                 syncRegistryWishLocked()
                 engine.scanAll(onlyFolderId = folderId)
-                if (engine.hasReadyDelivery(ownerStopped())) {
+                if (hasPendingWorkToQueueLocked()) {
                     onQueued()
                 }
                 publishLocked()
+                schedulePendingPhotoProbesAsync()
             }
         }
     }
@@ -403,6 +588,9 @@ class FoldersSession(
             if (engine.turnOffFolder(folderId)) {
                 syncRegistryWishLocked()
                 checks.scheduleBackground()
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
                 publishLocked()
             }
         }
@@ -438,6 +626,9 @@ class FoldersSession(
             }
             syncRegistryWishLocked()
             checks.scheduleBackground()
+            if (hasPendingWorkToQueueLocked()) {
+                onQueued()
+            }
             publishLocked()
         }
     }
@@ -445,11 +636,13 @@ class FoldersSession(
     /** Pairing Principle 9: new pairing returns folders to setup without losing grants/kinds/facet. */
     fun restartFirstSetup(): Boolean {
         capability = null
+        folderPhotosCapability = null
         capabilityFingerprint = null
         supportedLoadedForPairing = null
         facets = emptyList()
         facetsState = FacetsAvailability.LOADING
         return checks.restartFirstSetup {
+            engine.setJournalSupportsFolderPhotos(null)
             engine.restartSetup()
             clearWish()
             publishLocked()
@@ -479,8 +672,9 @@ class FoldersSession(
 
     /**
      * Runs inside `SyncWithTransport` on the live authenticated `PlHttpClient` (after mark
-     * confirmation). Checks `"folder"` capability, refreshes `/supported` and `/facets`,
-     * scans once, and delivers closed 5-minute folder segments.
+     * confirmation). Checks `"folder"` and `"folder_photos"` capabilities in one status read,
+     * refreshes `/supported` and `/facets`, scans, probes photo headers out-of-lock, delivers
+     * closed 5-minute folder segments, and synchronizes shared photo collections.
      */
     fun deliverStage(
         client: PlHttpClient,
@@ -489,28 +683,38 @@ class FoldersSession(
     ): FolderStageResult {
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
 
-        // 1. Check capability `"folder"`
-        val cap = try {
-            fetchFolderCapability(client, clientCertFingerprint)
+        // 1. Check capabilities `"folder"` and `"folder_photos"` in a single status read.
+        val caps = try {
+            fetchFolderCapabilities(client, clientCertFingerprint)
         } catch (e: IOException) {
             throw e
         } catch (_: Exception) {
             null
         }
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
-        if (cap != null) {
-            capability = cap
-            capabilityFingerprint = clientCertFingerprint
-            checks.submit { publishLocked() }
+        if (caps != null) {
+            if (caps.folder != null) {
+                capability = caps.folder
+                capabilityFingerprint = clientCertFingerprint
+            }
+            if (caps.folderPhotos != null) {
+                folderPhotosCapability = caps.folderPhotos
+            }
+            checks.blocking(10) {
+                if (caps.folderPhotos != null) {
+                    engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
+                }
+                publishLocked()
+            }
         }
-        if (cap == false) {
+        if (caps?.folder == false) {
             return FolderStageResult.CLEAN
         }
-        if (cap == null && capability != true) {
+        if (caps?.folder == null && capability != true) {
             return FolderStageResult.RETRY
         }
 
-        // 2. Refresh `/supported` and `/facets` once per pairing (or on first sync)
+        // 2. Refresh `/supported` and `/facets` once per pairing (or every 5 min)
         if (supportedLoadedForPairing != clientCertFingerprint || android.os.SystemClock.elapsedRealtime() >= supportedRefreshAtMs) {
             when (val sup = runCatching { fetchFolderSupported(client) }.getOrNull()) {
                 SupportedFetchResult.AuthStop -> return FolderStageResult.AUTH_STOP
@@ -534,8 +738,8 @@ class FoldersSession(
 
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
 
-        // 3. Fresh scan before picking deliveries
-        checks.blocking(30) {
+        // 3. Fresh walk inside actor + bounded out-of-lock photo metadata probing.
+        val scanRan = checks.blocking(30) {
             activeSignal.set(CancellationSignal())
             try {
                 engine.scanAll()
@@ -543,11 +747,22 @@ class FoldersSession(
                 activeSignal.set(null)
             }
             publishLocked()
+            true
         }
+        if (scanRan != true) {
+            return FolderStageResult.RETRY
+        }
+        drainPendingPhotoProbesBlocking(
+            signal = null,
+            pairingCurrent = pairingCurrent,
+            queueWhenDone = false,
+        )
+        if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
 
         var hadRetryable = false
         var sentCount = 0
 
+        // 4. Deliver closed five-minute ordinary folder segments.
         while (sentCount < MAX_SEGMENTS_PER_SYNC) {
             if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
             val delivery = checks.blocking(15) { engine.nextDelivery(ownerStopped()) } ?: break
@@ -562,11 +777,13 @@ class FoldersSession(
                 val prepared = prepareFolderUpload(delivery, parts)
                 val current = checks.blocking(10) { engine.folderById(delivery.folderId) }
                 if (current == null || current.kinds != delivery.kinds || current.mode == FolderMode.OFF ||
-                    current.mode == FolderMode.PAUSED || current.pauseDuringSetup || ownerStopped()) return FolderStageResult.RETRY
+                    current.mode == FolderMode.PAUSED || current.pauseDuringSetup || ownerStopped()
+                ) return FolderStageResult.RETRY
                 if (delivery.events.any { event ->
                         event.verb != ActivityVerb.REMOVED &&
                             fs.checkExists(delivery.treeUri, event.documentId, event.relPath) != FileExistence.Present
-                    }) return FolderStageResult.RETRY
+                    }
+                ) return FolderStageResult.RETRY
                 uploadPreparedFolderSegment(client, prepared)
             } catch (e: IOException) {
                 throw e
@@ -583,6 +800,9 @@ class FoldersSession(
                 FolderUploadReply.AuthStop -> return FolderStageResult.AUTH_STOP
                 is FolderUploadReply.Outcome -> {
                     checks.blocking(15) {
+                        reply.metadataAck?.let { ack ->
+                            engine.applyPhotoMetadataAck(delivery.folderId, ack)
+                        }
                         engine.recordOutcome(delivery, reply.outcome)
                         publishLocked()
                     }
@@ -601,11 +821,534 @@ class FoldersSession(
             }
         }
 
-        val moreReady = checks.blocking(10) { engine.hasReadyDelivery(ownerStopped()) } == true
+        // 5. Synchronize shared folder-photo collections when journal supports `folder_photos`.
+        var morePhotosWanted = false
+        if (folderPhotosCapability == true) {
+            val photoOutcome = syncFolderPhotos(client, pairingCurrent)
+            morePhotosWanted = photoOutcome.moreWanted
+            when (photoOutcome.result) {
+                FolderStageResult.AUTH_STOP -> return FolderStageResult.AUTH_STOP
+                FolderStageResult.PAIRING_LEFT -> return FolderStageResult.PAIRING_LEFT
+                FolderStageResult.RETRY -> hadRetryable = true
+                FolderStageResult.CLEAN -> Unit
+            }
+        }
+
+        val moreReady = (checks.blocking(10) { hasPendingWorkToQueueLocked() } == true) || morePhotosWanted
         if (moreReady && !hadRetryable) {
             onQueued()
         }
         return if (hadRetryable) FolderStageResult.RETRY else FolderStageResult.CLEAN
+    }
+
+    private data class PhotoSyncStageOutcome(
+        val result: FolderStageResult,
+        val moreWanted: Boolean = false,
+    )
+
+    private fun syncFolderPhotos(
+        client: PlHttpClient,
+        pairingCurrent: () -> Boolean,
+    ): PhotoSyncStageOutcome {
+        var hadRetryable = false
+        var moreWantedOnServer = false
+        val deviceName = localDeviceName()
+
+        fun handleDisabled() {
+            folderPhotosCapability = false
+            checks.blocking(10) {
+                engine.setJournalSupportsFolderPhotos(false)
+                publishLocked()
+            }
+        }
+
+        // Step 1: Flush pending turn-offs strictly scoped to turned-off / removed folders.
+        val turnOffs = checks.blocking(10) { engine.pendingPhotoTurnOffs() }.orEmpty()
+        for (folderId in turnOffs) {
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            val req = FolderPhotoConfigureRequest(folderId = folderId, turnOff = true)
+            when (val outcome = runCatching { photoConfigure(client, req) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                is PhotoRouteOutcome.Ok -> checks.blocking(10) {
+                    engine.markPhotoTurnOffCompleted(folderId)
+                    publishLocked()
+                }
+                is PhotoRouteOutcome.Rejected -> if (outcome.status == 400 || outcome.status == 404) {
+                    checks.blocking(10) {
+                        engine.markPhotoTurnOffCompleted(folderId)
+                        publishLocked()
+                    }
+                } else {
+                    hadRetryable = true
+                }
+                PhotoRouteOutcome.Disabled -> {
+                    handleDisabled()
+                    return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                }
+                PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.ScanRestart, PhotoRouteOutcome.Transient -> {
+                    hadRetryable = true
+                }
+            }
+        }
+
+        val folderIds = checks.blocking(10) { engine.photoSyncFolderIds() }.orEmpty()
+        var uploadedThisSync = 0
+
+        for (folderId in folderIds) {
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            val appPaused = ownerStopped()
+
+            // Step 2: Status report (attention, recovery, or post-restart device_cid hydration).
+            val statusReq = checks.blocking(10) {
+                engine.nextPhotoStatusReport(folderId, deviceName, appPaused)
+            }
+            if (statusReq != null) {
+                when (val outcome = runCatching { photoStatus(client, statusReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                    is PhotoRouteOutcome.Ok -> checks.blocking(10) {
+                        engine.markPhotoStatusReported(
+                            folderId,
+                            statusReq.accessState,
+                            statusReq.attentionCode,
+                            outcome.value.status,
+                        )
+                        publishLocked()
+                    }
+                    PhotoRouteOutcome.Disabled -> {
+                        handleDisabled()
+                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                    }
+                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                    PhotoRouteOutcome.ScanRestart -> checks.blocking(10) {
+                        engine.markPhotoScanRestart(folderId)
+                    }
+                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient -> {
+                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                        hadRetryable = true
+                        continue
+                    }
+                    is PhotoRouteOutcome.Rejected -> Unit
+                }
+            }
+
+            // Step 3: Initial, 0-item bootstrap, or restart full scan.
+            val fullScan = checks.blocking(15) { engine.nextPhotoFullScan(folderId, deviceName) }
+            if (fullScan != null) {
+                val (startReq, batches, finishReq) = fullScan
+                var scanOk = true
+                when (val outcome = runCatching { photoScanStart(client, startReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                    is PhotoRouteOutcome.Ok -> checks.blocking(10) {
+                        engine.hydratePhotoCollection(folderId, outcome.value.collection)
+                        publishLocked()
+                    }
+                    PhotoRouteOutcome.Disabled -> {
+                        handleDisabled()
+                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                    }
+                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, PhotoRouteOutcome.ScanRestart, is PhotoRouteOutcome.Rejected -> {
+                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                        hadRetryable = true
+                        scanOk = false
+                    }
+                }
+                if (scanOk) {
+                    for (batch in batches) {
+                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                        when (runCatching { photoScanBatch(client, batch) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                            is PhotoRouteOutcome.Ok -> Unit
+                            PhotoRouteOutcome.Disabled -> {
+                                handleDisabled()
+                                return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                            }
+                            PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                            PhotoRouteOutcome.ScanRestart -> {
+                                checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
+                                hadRetryable = true
+                                scanOk = false
+                                break
+                            }
+                            PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                                checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                                hadRetryable = true
+                                scanOk = false
+                                break
+                            }
+                        }
+                    }
+                }
+                if (scanOk) {
+                    if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                    when (val outcome = runCatching { photoScanFinish(client, finishReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                        is PhotoRouteOutcome.Ok -> checks.blocking(15) {
+                            engine.markPhotoFullScanCompleted(folderId, outcome.value.status)
+                            publishLocked()
+                        }
+                        PhotoRouteOutcome.Disabled -> {
+                            handleDisabled()
+                            return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                        }
+                        PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                        PhotoRouteOutcome.ScanRestart -> {
+                            checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
+                            hadRetryable = true
+                            continue
+                        }
+                        PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                            checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                            hadRetryable = true
+                            continue
+                        }
+                    }
+                } else {
+                    continue
+                }
+            }
+
+            // Step 4: Flush owner configuration (interpretation, keep_originals, range, widen_range, paused, facet).
+            val cfgReq = checks.blocking(10) { engine.nextPhotoConfigure(folderId, appPaused) }
+            if (cfgReq != null) {
+                when (val outcome = runCatching { photoConfigure(client, cfgReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                    is PhotoRouteOutcome.Ok -> checks.blocking(10) {
+                        engine.markPhotoConfigureApplied(folderId, outcome.value)
+                        publishLocked()
+                    }
+                    PhotoRouteOutcome.Disabled -> {
+                        handleDisabled()
+                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                    }
+                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                    PhotoRouteOutcome.ScanRestart -> {
+                        checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
+                        hadRetryable = true
+                        continue
+                    }
+                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                        hadRetryable = true
+                        continue
+                    }
+                }
+            }
+
+            // Step 5: Push chunked incremental changes.
+            val changes = checks.blocking(15) { engine.nextPhotoChanges(folderId) }.orEmpty()
+            var changesOk = true
+            for (chg in changes) {
+                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                when (val outcome = runCatching { photoScanChanges(client, chg) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                    is PhotoRouteOutcome.Ok -> checks.blocking(15) {
+                        engine.markPhotoChangesApplied(folderId, chg, outcome.value.status)
+                        publishLocked()
+                    }
+                    PhotoRouteOutcome.Disabled -> {
+                        handleDisabled()
+                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                    }
+                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                    PhotoRouteOutcome.ScanRestart -> {
+                        checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
+                        hadRetryable = true
+                        changesOk = false
+                        break
+                    }
+                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                        hadRetryable = true
+                        changesOk = false
+                        break
+                    }
+                }
+            }
+            if (!changesOk) continue
+
+            // Step 6: Poll leased wanted items when active and unpaused.
+            val shouldPoll = checks.blocking(10) { engine.canPollPhotoWanted(folderId, ownerStopped()) } == true
+            if (shouldPoll) {
+                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                when (val outcome = runCatching { photoWanted(client, folderId, limit = MAX_PHOTO_UPLOADS_PER_SYNC) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                    is PhotoRouteOutcome.Ok -> {
+                        if (outcome.value.remaining > 0L && !outcome.value.backpressured && !outcome.value.paused) {
+                            moreWantedOnServer = true
+                        }
+                        checks.blocking(10) {
+                            engine.recordPhotoWanted(folderId, outcome.value.collection, outcome.value.wanted)
+                            publishLocked()
+                        }
+                    }
+                    PhotoRouteOutcome.Disabled -> {
+                        handleDisabled()
+                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                    }
+                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                    PhotoRouteOutcome.ScanRestart -> {
+                        checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
+                        hadRetryable = true
+                        continue
+                    }
+                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                        hadRetryable = true
+                        continue
+                    }
+                }
+            }
+
+            // Step 7: Prepare and upload leased wanted items outside checks actor lock.
+            val prepCtx = checks.blocking(15) { engine.photoWantedPrepContext(folderId, ownerStopped()) } ?: continue
+            val photoStageDir = File(context.cacheDir, "photo-upload-stage/$folderId").apply { mkdirs() }
+            var settledHoldCount = 0
+            try {
+                for (item in prepCtx.items) {
+                    if (uploadedThisSync >= MAX_PHOTO_UPLOADS_PER_SYNC) break
+                    if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                    if (ownerStopped()) break
+                    val prepared = prepCtx.photoState.prepareWantedUpload(
+                        edge = photoEdge,
+                        treeUri = prepCtx.treeUri,
+                        item = item,
+                        stageDir = photoStageDir,
+                        allowRemote = prepCtx.allowRemote,
+                        folderHealthy = prepCtx.folderHealthy,
+                        nowMs = clock.nowMs(),
+                        photoSettleMs = prepCtx.photoSettleMs,
+                    )
+                    when (prepared) {
+                        WantedPreparationOutcome.NeedsCollectionHydration,
+                        WantedPreparationOutcome.HoldOffline,
+                        -> break
+                        is WantedPreparationOutcome.HoldSettling -> {
+                            settledHoldCount++
+                            checks.blocking(10) {
+                                engine.notePhotoSettleHold(folderId, prepared.settleAtMs)
+                            }
+                            // Never block other already-settled wanted items in the same batch!
+                            continue
+                        }
+                        is WantedPreparationOutcome.Upload -> {
+                            val uploadOutcome = try {
+                                prepared.payload.use { payload ->
+                                    uploadCollectionPhoto(
+                                        client = client,
+                                        submittedFilename = prepared.filename,
+                                        payload = payload,
+                                        metaPhoto = prepared.metaPhoto,
+                                        capturedAt = prepared.capturedAt,
+                                        nowMs = clock.nowMs(),
+                                    )
+                                }
+                            } catch (e: IOException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.w(TAG, "photo upload failed", e)
+                                PhotoUploadOutcome.Hold(null, null)
+                            }
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            when (uploadOutcome) {
+                                is PhotoUploadOutcome.Receipt -> {
+                                    uploadedThisSync++
+                                    checks.blocking(15) {
+                                        engine.applyPhotoReceiptAck(folderId, uploadOutcome.ack)
+                                        publishLocked()
+                                    }
+                                }
+                                is PhotoUploadOutcome.NotWanted -> {
+                                    checks.blocking(10) {
+                                        engine.releasePhotoWantedNotWanted(folderId, item.candidateId, item.wantedRevision)
+                                        publishLocked()
+                                    }
+                                }
+                                is PhotoUploadOutcome.Hold -> {
+                                    hadRetryable = true
+                                    break
+                                }
+                                is PhotoUploadOutcome.Attention -> {
+                                    checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                                    hadRetryable = true
+                                    break
+                                }
+                                PhotoUploadOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                            }
+                        }
+                        is WantedPreparationOutcome.NonCopy -> {
+                            val report = prepared.report
+                            if (report.status == WantedNonCopyStatus.REVISION_CHANGED) {
+                                checks.blocking(10) {
+                                    engine.markPhotoRevisionChanged(folderId, report.candidateId, report.currentRevision)
+                                }
+                            }
+                            when (runCatching { photoNonCopy(client, report) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                                is PhotoRouteOutcome.Ok -> checks.blocking(10) {
+                                    engine.releasePhotoWantedAfterNonCopy(
+                                        folderId,
+                                        report.candidateId,
+                                        report.wantedRevision,
+                                        report.status,
+                                    )
+                                    publishLocked()
+                                }
+                                PhotoRouteOutcome.Disabled -> {
+                                    handleDisabled()
+                                    return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                                }
+                                PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                                PhotoRouteOutcome.ScanRestart -> {
+                                    checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
+                                    hadRetryable = true
+                                    break
+                                }
+                                PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                                    checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                                    hadRetryable = true
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
+                if (settledHoldCount == 0) {
+                    checks.blocking(10) { engine.clearPhotoSettleHold(folderId) }
+                }
+            } finally {
+                photoStageDir.deleteRecursively()
+            }
+        }
+
+        return PhotoSyncStageOutcome(
+            result = if (hadRetryable) FolderStageResult.RETRY else FolderStageResult.CLEAN,
+            moreWanted = moreWantedOnServer && uploadedThisSync > 0,
+        )
+    }
+
+    private fun schedulePendingPhotoProbesAsync() {
+        if (!photoProbeInFlight.compareAndSet(false, true)) return
+        photoProbeExecutor.execute {
+            var completedCleanly = false
+            try {
+                while (true) {
+                    val remaining = checks.blocking(10) { engine.pendingPhotoWalkFolderIds() } ?: break
+                    if (remaining.isEmpty()) {
+                        completedCleanly = true
+                        break
+                    }
+                    val drained = drainPendingPhotoProbesBlocking(
+                        signal = null,
+                        pairingCurrent = { true },
+                        queueWhenDone = true,
+                    )
+                    if (!drained) break
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "background photo probe failed", e)
+            } finally {
+                photoProbeInFlight.set(false)
+                if (completedCleanly) {
+                    val stillMore = runCatching {
+                        checks.blocking(5) { engine.pendingPhotoWalkFolderIds().isNotEmpty() } == true
+                    }.getOrDefault(false)
+                    if (stillMore) {
+                        schedulePendingPhotoProbesAsync()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun drainPendingPhotoProbesBlocking(
+        signal: CancellationSignal?,
+        pairingCurrent: () -> Boolean,
+        queueWhenDone: Boolean,
+    ): Boolean = synchronized(photoProbeLock) {
+        val folderIds = checks.blocking(15) { engine.pendingPhotoWalkFolderIds() } ?: return false
+        for (folderId in folderIds) {
+            if (!pairingCurrent() || signal?.isCanceled == true) return false
+            val planned = checks.blocking(15) { engine.planPendingPhotoProbes(folderId) } ?: continue
+            val (walk, requests) = planned
+            if (requests.isEmpty()) {
+                val applied = checks.blocking(15) {
+                    engine.applyPendingPhotoProbesChunk(folderId, emptyList(), finalChunk = true, walkId = walk.walkId)
+                    publishLocked()
+                    true
+                }
+                if (applied != true) return false
+                continue
+            }
+            var offset = 0
+            while (offset < requests.size) {
+                if (!pairingCurrent() || signal?.isCanceled == true) return false
+                val end = minOf(offset + PHOTO_PROBE_CHUNK_SIZE, requests.size)
+                val slice = requests.subList(offset, end)
+                val chunkResults = ArrayList<PhotoMetadataProbeResult>(slice.size)
+                var canceled = false
+                val androidEdge = photoEdge as? AndroidPhotoEdge
+                val probeBody: () -> Unit = {
+                    for (req in slice) {
+                        if (!pairingCurrent() || signal?.isCanceled == true) {
+                            canceled = true
+                            break
+                        }
+                        val outcome = try {
+                            photoEdge.inspectMetadata(
+                                treeUri = walk.treeUri,
+                                documentId = req.documentId,
+                                relPath = req.relPath,
+                                sidecarDocId = req.sidecarDocId,
+                                sidecarRelPath = req.sidecarPath,
+                                sidecarState = req.sidecarState,
+                                allowRemote = walk.allowRemote,
+                            )
+                        } catch (_: OperationCanceledException) {
+                            canceled = true
+                            break
+                        } catch (_: Exception) {
+                            app.solstone.core.folders.PhotoEdgeMetadataResult.Unavailable
+                        }
+                        chunkResults.add(PhotoMetadataProbeResult(req, outcome))
+                    }
+                }
+                if (androidEdge != null) {
+                    androidEdge.withCancellationSignal(signal, probeBody)
+                } else {
+                    probeBody()
+                }
+                val isFinal = !canceled && end >= requests.size
+                val applied = checks.blocking(15) {
+                    engine.applyPendingPhotoProbesChunk(folderId, chunkResults, finalChunk = isFinal, walkId = walk.walkId)
+                    publishLocked()
+                    true
+                }
+                if (canceled || applied != true) return false
+                offset = end
+            }
+        }
+        if (queueWhenDone) {
+            val shouldQueue = checks.blocking(10) { hasPendingWorkToQueueLocked() } == true
+            if (shouldQueue) {
+                onQueued()
+            }
+        }
+        return true
+    }
+
+    private fun collectLivePreOptInEntries(treeUri: String): List<PreOptInEntry> {
+        val walk = runCatching { fs.walk(treeUri) }.getOrNull() as? WalkOutcome.Ok ?: return emptyList()
+        val out = ArrayList<PreOptInEntry>(walk.files.size + walk.photoPlaceholders.size)
+        for (f in walk.files) {
+            if (app.solstone.core.folders.isStillPhotoExt(
+                    app.solstone.core.folders.extensionLower(f.relPath),
+                )
+            ) {
+                out.add(PreOptInEntry(f.relPath, f.documentId, f.sizeBytes, f.modifiedMs))
+            }
+        }
+        for (p in walk.photoPlaceholders) {
+            if (app.solstone.core.folders.isStillPhotoExt(
+                    app.solstone.core.folders.extensionLower(p.relPath),
+                )
+            ) {
+                out.add(PreOptInEntry(p.relPath, p.documentId, p.sizeBytes, p.modifiedMs))
+            }
+        }
+        return out
     }
 
     private fun stageCompanionParts(
@@ -702,9 +1445,16 @@ class FoldersSession(
         networkExecutor.execute {
             val client = runCatching { opener() }.getOrNull() ?: return@execute
             try {
-                val cap = runCatching { fetchFolderCapability(client) }.getOrNull()
-                if (cap != null) capability = cap
-                if (cap == false) {
+                val caps = runCatching { fetchFolderCapabilities(client) }.getOrNull()
+                if (caps?.folder != null) capability = caps.folder
+                if (caps?.folderPhotos != null) {
+                    folderPhotosCapability = caps.folderPhotos
+                    checks.submit {
+                        engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
+                        publishLocked()
+                    }
+                }
+                if (caps?.folder == false) {
                     facetsState = FacetsAvailability.UNAVAILABLE
                     checks.submit { publishLocked() }
                     return@execute
@@ -738,9 +1488,16 @@ class FoldersSession(
         networkExecutor.execute {
             val client = runCatching { opener() }.getOrNull() ?: return@execute
             try {
-                val cap = runCatching { fetchFolderCapability(client) }.getOrNull()
-                if (cap != null) capability = cap
-                if (cap == false) {
+                val caps = runCatching { fetchFolderCapabilities(client) }.getOrNull()
+                if (caps?.folder != null) capability = caps.folder
+                if (caps?.folderPhotos != null) {
+                    folderPhotosCapability = caps.folderPhotos
+                    checks.submit {
+                        engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
+                        publishLocked()
+                    }
+                }
+                if (caps?.folder == false) {
                     checks.submit { publishLocked() }
                     return@execute
                 }
@@ -764,7 +1521,7 @@ class FoldersSession(
         try {
             if (hasTrackedFolders()) {
                 engine.scanAll()
-                if (engine.hasReadyDelivery(ownerStopped())) {
+                if (hasPendingWorkToQueueLocked()) {
                     onQueued()
                 }
             }
@@ -772,13 +1529,19 @@ class FoldersSession(
                 lastBackgroundCheckMs = clock.nowMs()
             }
             publishLocked()
+            if (!workerCheckRunning.get()) {
+                schedulePendingPhotoProbesAsync()
+            }
         } finally {
             activeSignal.set(null)
         }
     }
 
+    private fun hasPendingWorkToQueueLocked(): Boolean =
+        engine.hasReadyDelivery(ownerStopped()) || engine.hasPendingPhotoSyncWork(ownerStopped())
+
     private fun hasTrackedFolders(): Boolean =
-        engine.folderRecords().any {
+        engine.hasPendingPhotoTurnOffs() || engine.folderRecords().any {
             it.mode == FolderMode.ON || it.mode == FolderMode.PAUSED ||
                 (it.mode == FolderMode.SETTING_UP && (it.pending.isNotEmpty() || it.files.values.any { file -> file.pendingRevisionSaveMs != null }))
         }
@@ -797,15 +1560,19 @@ class FoldersSession(
         }
     }
 
+    private fun localDeviceName(): String =
+        Build.MODEL?.trim()?.takeIf { it.isNotEmpty() }?.take(64) ?: "Android"
+
     private fun publishLocked() {
         val appPaused = ownerStopped()
         val summaries = engine.summaries(appPaused)
-        val pending = engine.pendingCount()
+        val pending = engine.pendingCount() + engine.pendingPhotoWantedCount()
         ui = FoldersUi(
             folders = summaries,
             facets = facets,
             facetsState = facetsState,
             capability = capability,
+            folderPhotosCapability = folderPhotosCapability,
             pickerNotice = pickerNotice,
             checking = checking,
             pendingCount = pending,

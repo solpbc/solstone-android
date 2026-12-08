@@ -1,0 +1,426 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.core.folders
+
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.StreamingBody
+import app.solstone.core.pl.parseJournalCapability
+import app.solstone.core.pl.parseJson
+import app.solstone.core.pl.readSystemStatus
+import app.solstone.core.pl.toJson
+import app.solstone.core.sources.FOLDER_WIRE_SOURCE
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.URLEncoder
+import java.util.Locale
+
+private val PHOTO_PROTOCOL_HEADERS = mapOf("X-Solstone-Protocol-Version" to FOLDER_PROTOCOL_VERSION)
+private val PHOTO_JSON_HEADERS = PHOTO_PROTOCOL_HEADERS + ("Content-Type" to "application/json")
+
+/** Combined capability snapshot parsed from one `GET /api/system/status` response. */
+data class FolderCapabilities(
+    val folder: Boolean?,
+    val folderPhotos: Boolean?,
+)
+
+fun fetchFolderCapabilities(client: PlHttpClient, fingerprint: String = ""): FolderCapabilities {
+    val status = readSystemStatus(client, fingerprint)
+    val body = status.bodyText()
+    return FolderCapabilities(
+        folder = parseJournalCapability(status.status, body, FOLDER_WIRE_SOURCE),
+        folderPhotos = parseJournalCapability(status.status, body, FOLDER_PHOTOS_CAPABILITY),
+    )
+}
+
+/** Structured outcome of a folder-photo control route call. */
+sealed class PhotoRouteOutcome<out T> {
+    data class Ok<T>(val value: T) : PhotoRouteOutcome<T>()
+    data object Disabled : PhotoRouteOutcome<Nothing>()
+    data object ScanRestart : PhotoRouteOutcome<Nothing>()
+    data object ScanBusy : PhotoRouteOutcome<Nothing>()
+    data class Rejected(val status: Int, val reasonCode: String?) : PhotoRouteOutcome<Nothing>()
+    data object AuthStop : PhotoRouteOutcome<Nothing>()
+    data object Transient : PhotoRouteOutcome<Nothing>()
+}
+
+/** Structured outcome of `POST /app/devices/ingest` (`source = "photos"`). */
+sealed class PhotoUploadOutcome {
+    data class Receipt(val ack: PixelReceiptAck) : PhotoUploadOutcome()
+    data class NotWanted(val reasonCode: String?) : PhotoUploadOutcome()
+    data class Hold(val statusCode: Int?, val reasonCode: String?) : PhotoUploadOutcome()
+    data class Attention(val statusCode: Int?, val reasonCode: String?) : PhotoUploadOutcome()
+    data object AuthStop : PhotoUploadOutcome()
+}
+
+private fun <T> decodePhotoRouteResponse(
+    status: Int,
+    bodyText: String,
+    parser: (Any?) -> T?,
+): PhotoRouteOutcome<T> {
+    if (status == 401 || status == 403) return PhotoRouteOutcome.AuthStop
+    val json = runCatching { parseJson(bodyText) }.getOrNull()
+    if (status == 200) {
+        val parsed = parser(json) ?: return PhotoRouteOutcome.Transient
+        return PhotoRouteOutcome.Ok(parsed)
+    }
+    val reasonCode = (json as? Map<*, *>)?.get("reason_code") as? String
+    if (status == 404) return PhotoRouteOutcome.Disabled
+    if (status == 409 && reasonCode == "photos_scan_restart") return PhotoRouteOutcome.ScanRestart
+    if (status == 423) return PhotoRouteOutcome.ScanBusy
+    if (status in 400..499) return PhotoRouteOutcome.Rejected(status, reasonCode)
+    return PhotoRouteOutcome.Transient
+}
+
+fun photoScanStart(
+    client: PlHttpClient,
+    request: FolderPhotoScanStartRequest,
+): PhotoRouteOutcome<FolderPhotoScanStartResponse> {
+    val resp = client.request(
+        "POST",
+        "/app/devices/ingest/folder/photos/scan/start",
+        PHOTO_JSON_HEADERS,
+        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanStartResponse::fromJson)
+}
+
+fun photoScanBatch(
+    client: PlHttpClient,
+    request: FolderPhotoScanBatchRequest,
+): PhotoRouteOutcome<FolderPhotoScanBatchResponse> {
+    val resp = client.request(
+        "POST",
+        "/app/devices/ingest/folder/photos/scan/batch",
+        PHOTO_JSON_HEADERS,
+        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanBatchResponse::fromJson)
+}
+
+fun photoScanFinish(
+    client: PlHttpClient,
+    request: FolderPhotoScanFinishRequest,
+): PhotoRouteOutcome<FolderPhotoScanFinishResponse> {
+    val resp = client.request(
+        "POST",
+        "/app/devices/ingest/folder/photos/scan/finish",
+        PHOTO_JSON_HEADERS,
+        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanFinishResponse::fromJson)
+}
+
+fun photoScanChanges(
+    client: PlHttpClient,
+    request: FolderPhotoScanChangesRequest,
+): PhotoRouteOutcome<FolderPhotoScanChangesResponse> {
+    val resp = client.request(
+        "POST",
+        "/app/devices/ingest/folder/photos/scan/changes",
+        PHOTO_JSON_HEADERS,
+        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoScanChangesResponse::fromJson)
+}
+
+fun photoStatus(
+    client: PlHttpClient,
+    request: FolderPhotoStatusRequest,
+): PhotoRouteOutcome<FolderPhotoStatusResponse> {
+    val resp = client.request(
+        "POST",
+        "/app/devices/ingest/folder/photos/status",
+        PHOTO_JSON_HEADERS,
+        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoStatusResponse::fromJson)
+}
+
+fun photoConfigure(
+    client: PlHttpClient,
+    request: FolderPhotoConfigureRequest,
+): PhotoRouteOutcome<PhotoCollectionStatus> {
+    val resp = client.request(
+        "POST",
+        "/app/devices/ingest/folder/photos/configure",
+        PHOTO_JSON_HEADERS,
+        toJson(request.toJsonMap()).toByteArray(Charsets.UTF_8),
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), PhotoCollectionStatus::fromJson)
+}
+
+fun photoWanted(
+    client: PlHttpClient,
+    folderId: String,
+    limit: Int = 20,
+): PhotoRouteOutcome<FolderPhotoWantedResponse> {
+    val clamped = limit.coerceIn(1, 200)
+    val encodedId = URLEncoder.encode(folderId, "UTF-8")
+    val resp = client.request(
+        "GET",
+        "/app/devices/ingest/folder/photos/wanted?folder_id=$encodedId&limit=$clamped",
+        PHOTO_PROTOCOL_HEADERS,
+        null,
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoWantedResponse::fromJson)
+}
+
+fun photoNonCopy(
+    client: PlHttpClient,
+    report: WantedNonCopyReport,
+): PhotoRouteOutcome<FolderPhotoNonCopyResponse> {
+    val resp = client.request(
+        "POST",
+        "/app/devices/ingest/folder/photos/non-copy",
+        PHOTO_JSON_HEADERS,
+        toJson(report.toJsonMap()).toByteArray(Charsets.UTF_8),
+    )
+    return decodePhotoRouteResponse(resp.status, resp.bodyText(), FolderPhotoNonCopyResponse::fromJson)
+}
+
+/**
+ * Computes capture-day `(day, segment)` envelope coordinates (`YYYYMMDD`, `HHMMSS_1`) from a
+ * leased photo's RFC 3339 `captured_at`, falling back to `nowMs` UTC when undated.
+ */
+fun photoEnvelopeWindow(capturedAtRfc3339: String?, nowMs: Long): Pair<String, String> {
+    if (capturedAtRfc3339 != null) {
+        parseRfc3339Window(capturedAtRfc3339)?.let { return it }
+    }
+    return parseRfc3339Window(formatEpochMsRfc3339(nowMs)) ?: ("19700101" to "000000_1")
+}
+
+private fun parseRfc3339Window(raw: String): Pair<String, String>? {
+    if (raw.length < 19) return null
+    fun digits(start: Int, end: Int): Boolean {
+        for (i in start until end) {
+            if (raw[i] !in '0'..'9') return false
+        }
+        return true
+    }
+    if (!digits(0, 4) || raw[4] != '-' ||
+        !digits(5, 7) || raw[7] != '-' ||
+        !digits(8, 10) || (raw[10] != 'T' && raw[10] != 't') ||
+        !digits(11, 13) || raw[13] != ':' ||
+        !digits(14, 16) || raw[16] != ':' ||
+        !digits(17, 19)
+    ) {
+        return null
+    }
+    val month = raw.substring(5, 7).toIntOrNull() ?: return null
+    val day = raw.substring(8, 10).toIntOrNull() ?: return null
+    val hour = raw.substring(11, 13).toIntOrNull() ?: return null
+    val minute = raw.substring(14, 16).toIntOrNull() ?: return null
+    val second = raw.substring(17, 19).toIntOrNull() ?: return null
+    if (month !in 1..12 || day !in 1..31 || hour !in 0..23 || minute !in 0..59 || second !in 0..59) {
+        return null
+    }
+    val dayStr = raw.substring(0, 4) + raw.substring(5, 7) + raw.substring(8, 10)
+    val segStr = raw.substring(11, 13) + raw.substring(14, 16) + raw.substring(17, 19) + "_1"
+    return dayStr to segStr
+}
+
+/** Streams one selected photo upload (`source = "photos"`) using Protocol v3 multipart. */
+fun uploadCollectionPhoto(
+    client: PlHttpClient,
+    submittedFilename: String,
+    payload: PreparedPhotoPayload,
+    metaPhoto: MetaPhotoUpload,
+    capturedAt: String?,
+    nowMs: Long,
+    boundary: String = "solstonePhoto${System.nanoTime()}",
+): PhotoUploadOutcome {
+    if (submittedFilename.isEmpty() ||
+        '/' in submittedFilename ||
+        '\\' in submittedFilename ||
+        submittedFilename == "." ||
+        submittedFilename == ".." ||
+        submittedFilename.any { Character.isISOControl(it) }
+    ) {
+        return PhotoUploadOutcome.Attention(400, "invalid_submitted_filename")
+    }
+    if (payload.byteLength <= 0L || payload.byteLength > ORIGINAL_MAX_BYTES) {
+        return PhotoUploadOutcome.Attention(413, "multipart_part_too_large")
+    }
+    if (runCatching { metaPhoto.validate() }.isFailure) {
+        return PhotoUploadOutcome.Attention(400, "invalid_meta_photo")
+    }
+
+    val (day, segment) = photoEnvelopeWindow(capturedAt, nowMs)
+    val envelope = linkedMapOf<String, Any?>(
+        "day" to day,
+        "segment" to segment,
+        "source" to PHOTOS_INGEST_SOURCE,
+        "files" to listOf(linkedMapOf("submitted" to submittedFilename)),
+        "meta" to linkedMapOf("photo" to metaPhoto.toJsonMap()),
+    )
+    val envelopeJson = toJson(envelope)
+    val body = buildPhotoMultipartBody(
+        envelopeJson = envelopeJson,
+        submittedFilename = submittedFilename,
+        mediaType = photoMediaTypeForFilename(submittedFilename),
+        payload = payload,
+        boundary = boundary,
+    )
+    val headers = PHOTO_PROTOCOL_HEADERS + (
+        "Content-Type" to "multipart/form-data; boundary=$boundary"
+    )
+    val resp = client.requestStreaming("POST", "/app/devices/ingest", headers, body)
+    return classifyPhotoUploadResponse(resp.status, resp.bodyText())
+}
+
+/**
+ * Classifies `POST /app/devices/ingest` (`source = "photos"`).
+ * A `200 OK` without a valid `pixel_receipt_ack` (`client_class == "delivered"`) — including a
+ * response carrying only `metadata_ack` — ALWAYS classifies as [PhotoUploadOutcome.Hold].
+ */
+fun classifyPhotoUploadResponse(status: Int, bodyText: String): PhotoUploadOutcome {
+    if (status == 401 || status == 403) return PhotoUploadOutcome.AuthStop
+    val parsed = runCatching { parseJson(bodyText) as? Map<*, *> }.getOrNull()
+    val reasonCode = parsed?.get("reason_code") as? String
+    return when (status) {
+        200 -> {
+            if (parsed == null) {
+                return PhotoUploadOutcome.Hold(200, "malformed_json")
+            }
+            when ((parsed["status"] as? String)?.lowercase(Locale.ROOT)) {
+                "ok", "collision", "duplicate" -> {
+                    val rawAck = parsed["pixel_receipt_ack"]
+                        ?: return PhotoUploadOutcome.Hold(200, "missing_pixel_receipt_ack")
+                    val ack = PixelReceiptAck.fromJson(rawAck)
+                    if (ack != null && ack.clientClass == PixelReceiptClientClass.DELIVERED) {
+                        PhotoUploadOutcome.Receipt(ack)
+                    } else {
+                        PhotoUploadOutcome.Hold(200, "invalid_pixel_receipt_ack")
+                    }
+                }
+                "failed" -> PhotoUploadOutcome.Attention(200, reasonCode)
+                else -> PhotoUploadOutcome.Hold(200, reasonCode)
+            }
+        }
+        409 -> if (reasonCode == "photo_not_wanted") {
+            PhotoUploadOutcome.NotWanted(reasonCode)
+        } else {
+            PhotoUploadOutcome.Hold(409, reasonCode)
+        }
+        400, 413, 422 -> PhotoUploadOutcome.Attention(status, reasonCode)
+        else -> PhotoUploadOutcome.Hold(status, reasonCode)
+    }
+}
+
+private fun photoMediaTypeForFilename(filename: String): String = when (extensionLower(filename)) {
+    "jpg", "jpeg" -> "image/jpeg"
+    "png" -> "image/png"
+    "webp" -> "image/webp"
+    "gif" -> "image/gif"
+    else -> "application/octet-stream"
+}
+
+private data class PhotoMultipartSlice(val length: Long, val open: () -> InputStream)
+
+fun buildPhotoMultipartBody(
+    envelopeJson: String,
+    submittedFilename: String,
+    mediaType: String,
+    payload: PreparedPhotoPayload,
+    boundary: String,
+): StreamingBody {
+    val slices = ArrayList<PhotoMultipartSlice>(5)
+    fun addFraming(block: ByteArrayOutputStream.() -> Unit) {
+        val bytes = ByteArrayOutputStream().apply(block).toByteArray()
+        slices.add(PhotoMultipartSlice(bytes.size.toLong()) { ByteArrayInputStream(bytes) })
+    }
+    addFraming {
+        write("--$boundary\r\n".toByteArray(Charsets.US_ASCII))
+        write("Content-Disposition: form-data; name=\"envelope\"\r\n".toByteArray(Charsets.US_ASCII))
+        write("Content-Type: application/json\r\n\r\n".toByteArray(Charsets.US_ASCII))
+        write(envelopeJson.toByteArray(Charsets.UTF_8))
+        write("\r\n".toByteArray(Charsets.US_ASCII))
+    }
+    addFraming {
+        write("--$boundary\r\n".toByteArray(Charsets.US_ASCII))
+        write("Content-Disposition: form-data; name=\"files\"; filename=\"".toByteArray(Charsets.US_ASCII))
+        write(escapeMultipartFilename(submittedFilename).toByteArray(Charsets.UTF_8))
+        write("\"\r\nContent-Type: $mediaType\r\n\r\n".toByteArray(Charsets.US_ASCII))
+    }
+    slices.add(PhotoMultipartSlice(payload.byteLength) { payload.openStream() })
+    addFraming {
+        write("\r\n--$boundary--\r\n".toByteArray(Charsets.US_ASCII))
+    }
+    return PhotoMultipartStreamingBody(slices)
+}
+
+private fun escapeMultipartFilename(filename: String): String = buildString(filename.length) {
+    for (ch in filename) {
+        require(!Character.isISOControl(ch)) { "multipart filename contains a control character" }
+        if (ch == '\\' || ch == '"') append('\\')
+        append(ch)
+    }
+}
+
+private class PhotoMultipartStreamingBody(
+    private val slices: List<PhotoMultipartSlice>,
+) : StreamingBody {
+    override val contentLength: Long = slices.sumOf { it.length }
+    private var index = 0
+    private var current: InputStream? = null
+    private var remaining = 0L
+    private var closed = false
+
+    override fun readChunk(target: ByteArray, offset: Int, length: Int): Int {
+        if (closed) throw IOException("multipart body already closed")
+        if (length == 0) return 0
+        while (true) {
+            if (current == null) {
+                if (index >= slices.size) return -1
+                val slice = slices[index]
+                remaining = slice.length
+                current = slice.open()
+            }
+            if (remaining == 0L) {
+                val extra = current!!.read()
+                if (extra != -1) {
+                    closeCurrent()
+                    throw IOException("part exceeded declared length")
+                }
+                closeCurrent()
+                index++
+                continue
+            }
+            val toRead = minOf(length.toLong(), remaining).toInt()
+            val n = current!!.read(target, offset, toRead)
+            if (n < 0) {
+                closeCurrent()
+                throw IOException("part shorter than declared length ($remaining bytes left)")
+            }
+            if (n > 0) {
+                remaining -= n.toLong()
+                if (remaining == 0L) {
+                    val extra = current!!.read()
+                    if (extra != -1) {
+                        closeCurrent()
+                        throw IOException("part exceeded declared length")
+                    }
+                    closeCurrent()
+                    index++
+                }
+                return n
+            }
+        }
+    }
+
+    private fun closeCurrent() {
+        val stream = current
+        current = null
+        if (stream != null) {
+            runCatching { stream.close() }
+        }
+    }
+
+    override fun close() {
+        closed = true
+        closeCurrent()
+    }
+}

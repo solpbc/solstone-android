@@ -416,7 +416,34 @@ data class FolderRecord(
     val preview: PreviewSummary? = null,
     val files: MutableMap<String, TrackedFile> = LinkedHashMap(),
     val pending: MutableList<PendingEvent> = ArrayList(),
-)
+    val photoPathOptedIn: Boolean? = null,
+    val photoInterpretation: FolderInterpretation? = null,
+    val keepOriginals: Boolean? = null,
+    val photoHistoryOptedIn: Boolean? = null,
+    val readRemoteContents: Boolean? = null,
+    val lastWalkComplete: Boolean = false,
+) {
+    /**
+     * Local cold-start-safe guard: once opted in with Photos enabled, keep photos metadata-only
+     * locally whenever the journal capability is `true` OR `null` (unknown on cold start before
+     * network discovery). Only an explicit `false` falls back to legacy inline photo uploads.
+     */
+    fun usesSharedPhotoPathLocally(journalSupportsFolderPhotos: Boolean?): Boolean =
+        kinds.photos && photoPathOptedIn == true && journalSupportsFolderPhotos != false
+
+    /** Network guard: folder-photo control routes run only when the journal advertises `folder_photos`. */
+    fun usesSharedPhotoPathOnNetwork(journalSupportsFolderPhotos: Boolean?): Boolean =
+        kinds.photos && photoPathOptedIn == true && journalSupportsFolderPhotos == true
+
+    fun effectivePhotoInterpretation(): FolderInterpretation =
+        photoInterpretation ?: FolderInterpretation.MIXED
+
+    fun keepsOriginals(): Boolean = keepOriginals == true
+
+    fun hasPhotoHistory(): Boolean = photoHistoryOptedIn == true
+
+    fun readsRemoteContents(): Boolean = readRemoteContents == true
+}
 
 data class StagedContentFile(
     val eventId: String,
@@ -470,6 +497,19 @@ data class FolderSummary(
     val cantRead: Long,
     val fallbackToDetails: Long,
     val pausedByApp: Boolean,
+    val photoPathOptedIn: Boolean = false,
+    val photoInterpretation: FolderInterpretation = FolderInterpretation.MIXED,
+    val suggestedPhotoInterpretation: FolderInterpretation = FolderInterpretation.MIXED,
+    val keepOriginals: Boolean = false,
+    val photoHistoryOptedIn: Boolean = false,
+    val photoUpgradeState: FolderPhotoUpgradeState = FolderPhotoUpgradeState.NOT_APPLICABLE,
+    val photoStatus: PhotoCollectionStatus? = null,
+    val photoScannedCount: Long = 0L,
+    val photoScanning: Boolean = false,
+    val photoPendingWantedCount: Int = 0,
+    val photoRecognizedExport: RecognizedExportHint? = null,
+    val collectionDeviceCid: String? = null,
+    val hasHeldOutPhotoHistory: Boolean = false,
 )
 
 data class WalkedFile(
@@ -478,6 +518,7 @@ data class WalkedFile(
     val sizeBytes: Long,
     val modifiedMs: Long,
     val metadata: PlatformMetadata,
+    val resident: Boolean = true,
 )
 
 sealed class WalkOutcome {
@@ -486,6 +527,7 @@ sealed class WalkOutcome {
         val unreadable: Long,
         val deferredPartials: Long,
         val complete: Boolean,
+        val photoPlaceholders: List<WalkedFile> = emptyList(),
     ) : WalkOutcome()
 
     data object PermissionLost : WalkOutcome()
