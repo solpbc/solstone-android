@@ -4,11 +4,13 @@
 package app.solstone.platform.work
 
 import android.content.Context
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -40,11 +42,7 @@ object SyncScheduler {
 
     fun enqueueNow(context: Context, streamType: String) {
         val workManager = WorkManager.getInstance(context.applicationContext)
-        val request = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setConstraints(networkConstraints())
-            .setInputData(streamInputData(streamType))
-            .build()
+        val request = nowWorkRequest(streamType, Build.VERSION.SDK_INT)
         // The policy depends on what is already there, read off the caller's thread: this is
         // called from the main thread at startup and from the owner's own "sync now".
         val existing = workManager.getWorkInfosForUniqueWork(NOW_WORK_NAME)
@@ -164,6 +162,24 @@ object SyncScheduler {
             existing.any { it.state == WorkInfo.State.RUNNING } -> ExistingWorkPolicy.KEEP
             else -> ExistingWorkPolicy.REPLACE
         }
+
+    /**
+     * The "now" sync is expedited only on API 31 and later.
+     *
+     * ⛔ Below 31, WorkManager runs expedited work as a foreground service and asks the worker for
+     * its foreground info. [SyncWorker] has none, so the default throws and the app crashed on
+     * every launch on Android 8 to 11. There the sync runs as ordinary work instead.
+     */
+    internal fun nowWorkRequest(streamType: String, sdkInt: Int): OneTimeWorkRequest {
+        val builder = OneTimeWorkRequestBuilder<SyncWorker>()
+        if (sdkInt >= Build.VERSION_CODES.S) {
+            builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        }
+        return builder
+            .setConstraints(networkConstraints())
+            .setInputData(streamInputData(streamType))
+            .build()
+    }
 
     internal fun networkConstraints(): Constraints =
         Constraints.Builder()

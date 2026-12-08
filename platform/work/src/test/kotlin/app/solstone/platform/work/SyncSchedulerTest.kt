@@ -7,9 +7,12 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
 import androidx.work.NetworkType
+import androidx.work.OutOfQuotaPolicy
 import kotlin.test.Test
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SyncSchedulerTest {
     @Test
@@ -41,6 +44,21 @@ class SyncSchedulerTest {
         assertEquals(ExistingWorkPolicy.REPLACE, SyncScheduler.followUpWorkPolicy(listOf(info(WorkInfo.State.SUCCEEDED))))
         assertEquals(ExistingWorkPolicy.REPLACE, SyncScheduler.followUpWorkPolicy(emptyList()))
         kotlin.test.assertNotEquals(SyncScheduler.NOW_WORK_NAME, SyncScheduler.FOLLOW_UP_WORK_NAME)
+    }
+
+    @Test
+    fun aSyncNowIsExpeditedOnlyFromApi31() {
+        // Below 31 an expedited request needs foreground info the worker does not have, and the
+        // app crashed at launch. There it runs as ordinary work; from 31 it stays expedited.
+        val old = SyncScheduler.nowWorkRequest("phone", 30)
+        val modern = SyncScheduler.nowWorkRequest("phone", 31)
+        assertFalse(old.workSpec.expedited)
+        assertTrue(modern.workSpec.expedited)
+        assertEquals(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST, modern.workSpec.outOfQuotaPolicy)
+        for (request in listOf(old, modern)) {
+            assertEquals(NetworkType.CONNECTED, request.workSpec.constraints.requiredNetworkType)
+            assertEquals("phone", request.workSpec.input.getString(SyncScheduler.STREAM_TYPE_KEY))
+        }
     }
 
     @Test
