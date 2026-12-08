@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-08
+
+### Added
+
+- the solstone app on your watch now follows your watch's language across nine additional languages: Latin American Spanish, German, Italian, French, Thai, Hindi, Telugu, Burmese, and Simplified Chinese.
+
 ## [1.0.2] - 2026-11-16
 
 ### Changed
