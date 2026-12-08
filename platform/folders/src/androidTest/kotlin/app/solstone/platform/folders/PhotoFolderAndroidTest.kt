@@ -24,9 +24,11 @@ import app.solstone.core.folders.BeginSetupResult
 import app.solstone.core.folders.CloudAvailability
 import app.solstone.core.folders.CollectionWantedItem
 import app.solstone.core.folders.ConfirmResult
+import app.solstone.core.folders.DEFAULT_PHOTO_SETTLE_MS
 import app.solstone.core.folders.FolderClock
 import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderInterpretation
+import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderMode
 import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
@@ -38,16 +40,22 @@ import app.solstone.core.folders.PhotoCollectionRef
 import app.solstone.core.folders.PhotoCollectionState
 import app.solstone.core.folders.PhotoCollectionStatus
 import app.solstone.core.folders.PhotoDeliveryMode
+import app.solstone.core.folders.PhotoEdge
 import app.solstone.core.folders.PhotoEdgeMetadataResult
 import app.solstone.core.folders.PhotoEdgeResult
+import app.solstone.core.folders.PhotoFileStat
+import app.solstone.core.folders.PhotoFolderState
 import app.solstone.core.folders.PhotoHashOutcome
+import app.solstone.core.folders.PhotoIoCounters
 import app.solstone.core.folders.PhotoMetadataProbeResult
+import app.solstone.core.folders.PhotoPrepareFailure
 import app.solstone.core.folders.PixelReceiptAck
 import app.solstone.core.folders.PixelReceiptClientClass
 import app.solstone.core.folders.PreparedPhotoPayload
 import app.solstone.core.folders.RenditionIdentity
 import app.solstone.core.folders.RenditionKind
 import app.solstone.core.folders.SidecarPairingState
+import app.solstone.core.folders.StagedOriginalResult
 import app.solstone.core.folders.StillFormat
 import app.solstone.core.folders.WantedPreparationOutcome
 import app.solstone.core.folders.inspectStillHeader
@@ -771,6 +779,1536 @@ class PhotoFolderAndroidTest {
         assertEquals(3, statusWaitingCounts.size)
     }
 
+    @Test
+    fun foldersSessionOptOutDuringPreparationAbortsUploadAndRestOfBatch() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-session-optout-race")
+        val treeA = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCameraRaceA")
+        val treeB = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCameraRaceB")
+        val rootA = "primary:DCIM/CameraRaceA"
+        val rootB = "primary:DCIM/CameraRaceB"
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+
+        val provider = FakeSafPhotoProvider(
+            dir = backingDir,
+            roots = linkedMapOf(rootA to "CameraRaceA", rootB to "CameraRaceB"),
+        ).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = treeA.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val pic1 = makeSampleJpeg(orientation = 1)
+        val pic2 = makeSampleJpeg(orientation = 6)
+        provider.put("$rootA/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0, parentRootId = rootA)
+        provider.put("$rootA/pic2.jpg", "pic2.jpg", "image/jpeg", pic2, oldMs + 1000L, flags = 0, parentRootId = rootA)
+        provider.put("$rootB/sib1.jpg", "sib1.jpg", "image/jpeg", pic1, oldMs + 2000L, flags = 0, parentRootId = rootB)
+
+        val server = FakePhotoJournalServer("sha256:dev-optout-race")
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == treeA || it == treeB }
+        val counters = PhotoIoCounters()
+        val realEdge = AndroidPhotoEdge(saf, temp.newFolder("edge-optout-cache"), counters)
+        val prepEntered = CountDownLatch(1)
+        val resumePrep = CountDownLatch(1)
+        val barrierArmed = AtomicBoolean(true)
+        val stageCallsA = AtomicInteger(0)
+        val stageCallsB = AtomicInteger(0)
+        val stagedFileRef = AtomicReference<File?>(null)
+        val stagedFileExistedAtBarrier = AtomicBoolean(false)
+
+        val barrierEdge = object : PhotoEdge by realEdge {
+            override fun stageOriginalForUpload(
+                treeUri: String,
+                documentId: String?,
+                relPath: String,
+                targetFile: File,
+                maxBytes: Long,
+                allowRemote: Boolean,
+            ): PhotoEdgeResult<StagedOriginalResult> {
+                if (treeUri == treeA.toString()) stageCallsA.incrementAndGet() else stageCallsB.incrementAndGet()
+                val res = realEdge.stageOriginalForUpload(treeUri, documentId, relPath, targetFile, maxBytes, allowRemote)
+                if (treeUri == treeA.toString() && barrierArmed.compareAndSet(true, false)) {
+                    stagedFileRef.set(targetFile)
+                    stagedFileExistedAtBarrier.set(targetFile.isFile && targetFile.length() > 0L)
+                    prepEntered.countDown()
+                    assertTrue("preparation barrier timed out", resumePrep.await(10, TimeUnit.SECONDS))
+                }
+                return res
+            }
+        }
+
+        val ledgerDir = temp.newFolder("ledger-optout-race")
+        val session = FoldersSession(
+            context = app,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopped = { false },
+            onQueued = {},
+            onChanged = {},
+            openLiveClient = { server },
+            clock = TestAndroidClock(tNow),
+            ledgerFile = File(ledgerDir, "ledger.json"),
+            safFolder = saf,
+            photoCounters = counters,
+            photoEdgeOverride = barrierEdge,
+        )
+
+        assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+        session.addFolder(treeA)
+        waitUntil("folderA added") { session.ui.folders.size == 1 }
+        val folderA = session.ui.folders.single().id
+        session.confirm(folderA, FolderSpan.LAST_30_DAYS)
+        waitUntil("folderA confirmed") { session.ui.folders.single { it.id == folderA }.mode == FolderMode.ON }
+
+        session.addFolder(treeB)
+        waitUntil("folderB added") { session.ui.folders.size == 2 }
+        val folderB = session.ui.folders.single { it.id != folderA }.id
+        session.confirm(folderB, FolderSpan.LAST_30_DAYS)
+        waitUntil("folderB confirmed") { session.ui.folders.single { it.id == folderB }.mode == FolderMode.ON }
+
+        val deliverResult = AtomicReference<FolderStageResult?>(null)
+        val deliverError = AtomicReference<Throwable?>(null)
+        val deliverThread = Thread {
+            try {
+                deliverResult.set(session.deliverStage(server, { true }, "fp-race"))
+            } catch (t: Throwable) {
+                deliverError.set(t)
+            }
+        }
+        deliverThread.start()
+
+        assertTrue("expected preparation barrier to be reached", prepEntered.await(10, TimeUnit.SECONDS))
+        assertTrue("expected staged original file to exist during preparation", stagedFileExistedAtBarrier.get())
+        assertEquals(1L, session.photoIoSnapshot().originalPreparations)
+
+        // Call setPhotoPathOptedIn(folderA, false) while folderA stays ON and wait until applied.
+        // Because IO stays off the checks actor, this applies immediately while preparation is blocked.
+        val photoStateFileA = File(ledgerDir, "photos/$folderA.json")
+        session.setPhotoPathOptedIn(folderA, false)
+        waitUntil("opt-out applied while preparation blocked") {
+            val f = session.ui.folders.firstOrNull { it.id == folderA }
+            f != null && f.mode == FolderMode.ON && !f.photoPathOptedIn && !photoStateFileA.exists()
+        }
+        val statusCountBeforeResumeA = server.statusRequests.count { it["folder_id"] == folderA }
+        val itemsTakenBeforeA = session.ui.folders.single { it.id == folderA }.itemsTakenIn
+        val itemsTakenBeforeB = session.ui.folders.single { it.id == folderB }.itemsTakenIn
+
+        resumePrep.countDown()
+        deliverThread.join(10_000L)
+        assertFalse("deliverStage thread hung", deliverThread.isAlive)
+        assertNull("unexpected deliverStage throwable: ${deliverError.get()}", deliverError.get())
+        assertEquals(FolderStageResult.CLEAN, deliverResult.get())
+
+        val uploadsA = server.photoIngestCalls.filter { it.startsWith("$folderA:") }
+        val uploadsB = server.photoIngestCalls.filter { it.startsWith("$folderB:") }
+        val snapshot = session.photoIoSnapshot()
+        assertEquals(
+            "expected zero photo ingest uploads after opt-out for folderA (got $uploadsA, stageCallsA=${stageCallsA.get()}, fullReads=${snapshot.fullReads})",
+            0,
+            uploadsA.size,
+        )
+        assertEquals("expected zero non-copy calls after opt-out", 0, server.nonCopyCalls.size)
+        assertEquals(
+            "expected zero post-revocation status calls for folderA",
+            statusCountBeforeResumeA,
+            server.statusRequests.count { it["folder_id"] == folderA },
+        )
+        assertEquals(
+            "expected only the already-running item in folderA to read/stage (0 full reads for rest of batch)",
+            1,
+            stageCallsA.get(),
+        )
+        assertEquals("expected sibling folderB to stage and deliver 1 photo in same pass", 1, stageCallsB.get())
+        assertEquals(1, uploadsB.size)
+        assertEquals(
+            "expected exactly 2 fullReads total (1 already-running folderA item + 1 sibling folderB item)",
+            2L,
+            snapshot.fullReads,
+        )
+        val stagedFile = stagedFileRef.get()
+        assertNotNull(stagedFile)
+        assertFalse("staged original file must be disposed after opt-out", stagedFile!!.exists())
+        val stageDirA = File(app.cacheDir, "photo-upload-stage/$folderA")
+        assertFalse("stage dir must be cleaned up after opt-out", stageDirA.exists())
+        assertFalse("removed photo state file must not be recreated", photoStateFileA.exists())
+
+        val finalA = session.ui.folders.single { it.id == folderA }
+        val finalB = session.ui.folders.single { it.id == folderB }
+        assertEquals(FolderMode.ON, finalA.mode)
+        assertFalse(finalA.photoPathOptedIn)
+        assertEquals("revoked folderA must get zero photo receipt increments", itemsTakenBeforeA, finalA.itemsTakenIn)
+        assertEquals("sibling folderB must increment itemsTakenIn by 1 photo receipt", itemsTakenBeforeB + 1L, finalB.itemsTakenIn)
+        assertEquals(1L, finalB.photoStatus?.counts?.received)
+
+        // Follow-up deliverStage flushes configure(turn_off = true) for folderA without recreating photos/<folderA>.json.
+        server.configureRequests.clear()
+        assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-turnoff"))
+        assertTrue(
+            "expected follow-up configure(turn_off=true) for folderA, got ${server.configureRequests}",
+            server.configureRequests.any { it["folder_id"] == folderA && it["turn_off"] == true },
+        )
+        assertFalse("turn-off flush must not recreate removed photo state", photoStateFileA.exists())
+    }
+
+    @Test
+    fun foldersSessionOptOutAndRevocationDuringNonCopyAndHoldSettlingEmitZeroEffects() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+        val pic1Mutated = makeSampleJpeg(orientation = 6) + ByteArray(32) { 9 }
+
+        // Part 1: Plain setPhotoPathOptedIn(false) during NonCopy(REVISION_CHANGED) preparation -> 0 /non-copy, 0 /status, state absent.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FNonCopyOptOut")
+            val root = "primary:DCIM/NonCopyOptOut"
+            val provider = FakeSafPhotoProvider(temp.newFolder("nc-optout"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic1, oldMs + 1000L, flags = 0)
+
+            val server = FakePhotoJournalServer("sha256:dev-nc-optout")
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+            val counters = PhotoIoCounters()
+            val realEdge = AndroidPhotoEdge(saf, temp.newFolder("nc-optout-cache"), counters)
+            val entered = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val armed = AtomicBoolean(true)
+
+            val barrierEdge = object : PhotoEdge by realEdge {
+                override fun stageOriginalForUpload(
+                    treeUri: String,
+                    documentId: String?,
+                    relPath: String,
+                    targetFile: File,
+                    maxBytes: Long,
+                    allowRemote: Boolean,
+                ): PhotoEdgeResult<StagedOriginalResult> {
+                    val res = realEdge.stageOriginalForUpload(treeUri, documentId, relPath, targetFile, maxBytes, allowRemote)
+                    if (armed.compareAndSet(true, false)) {
+                        // Mutate backing file before returning so post-read afterStat produces real NonCopy(REVISION_CHANGED).
+                        provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1Mutated, oldMs + 5000L, flags = 0)
+                        entered.countDown()
+                        assertTrue(resume.await(10, TimeUnit.SECONDS))
+                    }
+                    return res
+                }
+            }
+
+            val ledgerDir = temp.newFolder("ledger-nc-optout")
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(ledgerDir, "ledger.json"),
+                safFolder = saf,
+                photoCounters = counters,
+                photoEdgeOverride = barrierEdge,
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(tree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+            val resultRef = AtomicReference<FolderStageResult?>()
+            val errRef = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-nc1") }
+                    .onSuccess { resultRef.set(it) }
+                    .onFailure { errRef.set(it) }
+            }
+            t.start()
+            assertTrue(entered.await(10, TimeUnit.SECONDS))
+            val stateFile = File(ledgerDir, "photos/$folderId.json")
+            session.setPhotoPathOptedIn(folderId, false)
+            waitUntil("opt-out applied") { !session.ui.folders.single().photoPathOptedIn && !stateFile.exists() }
+            val statusBefore = server.statusRequests.size
+            resume.countDown()
+            t.join(10_000L)
+            assertNull(errRef.get())
+            assertEquals(FolderStageResult.CLEAN, resultRef.get())
+            assertEquals(0, server.nonCopyCalls.size)
+            assertEquals(0, server.photoIngestCalls.size)
+            assertEquals(statusBefore, server.statusRequests.size)
+            assertFalse(stateFile.exists())
+        }
+
+        // Part 2: Revocation with live photoStates retained (setKinds(photos = false)) during NonCopy(REVISION_CHANGED):
+        // proves zero /non-copy, zero post-revocation /status, and zero mutation to syncedRevision/reprobeRequired/edited!
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FNonCopyKinds")
+            val root = "primary:DCIM/NonCopyKinds"
+            val provider = FakeSafPhotoProvider(temp.newFolder("nc-kinds"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic1, oldMs + 1000L, flags = 0)
+
+            val server = FakePhotoJournalServer("sha256:dev-nc-kinds")
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+            val counters = PhotoIoCounters()
+            val realEdge = AndroidPhotoEdge(saf, temp.newFolder("nc-kinds-cache"), counters)
+            val entered = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val armed = AtomicBoolean(true)
+
+            val barrierEdge = object : PhotoEdge by realEdge {
+                override fun stageOriginalForUpload(
+                    treeUri: String,
+                    documentId: String?,
+                    relPath: String,
+                    targetFile: File,
+                    maxBytes: Long,
+                    allowRemote: Boolean,
+                ): PhotoEdgeResult<StagedOriginalResult> {
+                    val res = realEdge.stageOriginalForUpload(treeUri, documentId, relPath, targetFile, maxBytes, allowRemote)
+                    if (armed.compareAndSet(true, false)) {
+                        provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1Mutated, oldMs + 5000L, flags = 0)
+                        entered.countDown()
+                        assertTrue(resume.await(10, TimeUnit.SECONDS))
+                    }
+                    return res
+                }
+            }
+
+            val ledgerDir = temp.newFolder("ledger-nc-kinds")
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(ledgerDir, "ledger.json"),
+                safFolder = saf,
+                photoCounters = counters,
+                photoEdgeOverride = barrierEdge,
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(tree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+            val resultRef = AtomicReference<FolderStageResult?>()
+            val errRef = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-nc2") }
+                    .onSuccess { resultRef.set(it) }
+                    .onFailure { errRef.set(it) }
+            }
+            t.start()
+            assertTrue(entered.await(10, TimeUnit.SECONDS))
+            val stateFile = File(ledgerDir, "photos/$folderId.json")
+            session.setKinds(folderId, FolderKinds(notes = true, photos = false))
+            waitUntil("photos kind turned off") { !session.ui.folders.single().kinds.photos }
+            assertTrue("photo state file remains present on setKinds(photos=false)", stateFile.isFile)
+            val persistedBefore = PhotoFolderState.loadFromFile(stateFile).items.values.first { it.relPath == "pic1.jpg" }
+            assertNotNull(persistedBefore.syncedRevision)
+            val statusBefore = server.statusRequests.size
+
+            resume.countDown()
+            t.join(10_000L)
+            assertNull(errRef.get())
+            assertEquals(FolderStageResult.CLEAN, resultRef.get())
+            assertEquals(0, server.nonCopyCalls.size)
+            assertEquals(0, server.photoIngestCalls.size)
+            assertEquals(statusBefore, server.statusRequests.size)
+            val persistedAfter = PhotoFolderState.loadFromFile(stateFile).items.values.first { it.relPath == "pic1.jpg" }
+            assertEquals(persistedBefore.syncedRevision, persistedAfter.syncedRevision)
+            assertFalse(persistedAfter.reprobeRequired)
+            assertFalse(persistedAfter.edited)
+        }
+
+        // Part 3: HoldSettling during off/on revocation (live fresh state exists) -> 0 uploads, 0 status, fresh state untouched.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FHoldSettling")
+            val root = "primary:DCIM/HoldSettling"
+            val provider = FakeSafPhotoProvider(temp.newFolder("hs-offon"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic1, oldMs + 1000L, flags = 0)
+
+            val server = FakePhotoJournalServer("sha256:dev-hs")
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+            val counters = PhotoIoCounters()
+            val realEdge = AndroidPhotoEdge(saf, temp.newFolder("hs-cache"), counters)
+            val entered = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val armed = AtomicBoolean(true)
+            val statCalls = AtomicInteger(0)
+
+            val barrierEdge = object : PhotoEdge by realEdge {
+                override fun statPhoto(treeUri: String, documentId: String?, relPath: String): PhotoFileStat {
+                    statCalls.incrementAndGet()
+                    val real = realEdge.statPhoto(treeUri, documentId, relPath)
+                    if (armed.compareAndSet(true, false) && real is PhotoFileStat.Present) {
+                        entered.countDown()
+                        assertTrue(resume.await(10, TimeUnit.SECONDS))
+                        return real.copy(mtimeMs = tNow - 1_000L) // triggers HoldSettling
+                    }
+                    return real
+                }
+            }
+
+            val ledgerDir = temp.newFolder("ledger-hs")
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(ledgerDir, "ledger.json"),
+                safFolder = saf,
+                photoCounters = counters,
+                photoEdgeOverride = barrierEdge,
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(tree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+            val resultRef = AtomicReference<FolderStageResult?>()
+            val errRef = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-hs") }
+                    .onSuccess { resultRef.set(it) }
+                    .onFailure { errRef.set(it) }
+            }
+            t.start()
+            assertTrue(entered.await(10, TimeUnit.SECONDS))
+            val stateFile = File(ledgerDir, "photos/$folderId.json")
+            session.setPhotoPathOptedIn(folderId, false)
+            waitUntil("opt-out applied") { !session.ui.folders.single().photoPathOptedIn && !stateFile.exists() }
+            session.optInFolderPhotos(folderId)
+            waitUntil("re-opt-in applied") {
+                val f = session.ui.folders.single()
+                f.photoPathOptedIn && f.hasHeldOutPhotoHistory && stateFile.isFile
+            }
+            val statusBefore = server.statusRequests.size
+
+            resume.countDown()
+            t.join(10_000L)
+            assertNull(errRef.get())
+            assertEquals(FolderStageResult.CLEAN, resultRef.get())
+            assertEquals("must stop after revoked HoldSettling item without touching item 2", 1, statCalls.get())
+            assertEquals(0, server.photoIngestCalls.size)
+            assertEquals(0, server.nonCopyCalls.size)
+            assertEquals(statusBefore, server.statusRequests.size)
+            val finalSummary = session.ui.folders.single()
+            assertTrue(finalSummary.hasHeldOutPhotoHistory)
+            assertEquals(0, finalSummary.photoPendingWantedCount)
+            assertNull(finalSummary.collectionDeviceCid)
+        }
+    }
+
+    @Test
+    fun foldersSessionOffOnDuringPreparationRevokesPriorPassForBothSwitchPaths() {
+        for (useSteadyStateOptIn in listOf(false, true)) {
+            val tag = if (useSteadyStateOptIn) "optin" else "setter"
+            val app = ApplicationProvider.getApplicationContext<Context>()
+            val treeA = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FOffOnA_$tag")
+            val treeB = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FOffOnB_$tag")
+            val rootA = "primary:DCIM/OffOnA_$tag"
+            val rootB = "primary:DCIM/OffOnB_$tag"
+            val tNow = 1_795_837_800_000L
+            val oldMs = tNow - 600_000L
+
+            val provider = FakeSafPhotoProvider(
+                dir = temp.newFolder("saf-offon-$tag"),
+                roots = linkedMapOf(rootA to "OffOnA", rootB to "OffOnB"),
+            ).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = treeA.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            val pic1 = makeSampleJpeg(orientation = 1)
+            val pic2 = makeSampleJpeg(orientation = 6)
+            provider.put("$rootA/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0, parentRootId = rootA)
+            provider.put("$rootA/pic2.jpg", "pic2.jpg", "image/jpeg", pic2, oldMs + 1000L, flags = 0, parentRootId = rootA)
+            provider.put("$rootB/sib.jpg", "sib.jpg", "image/jpeg", pic1, oldMs + 2000L, flags = 0, parentRootId = rootB)
+
+            val server = FakePhotoJournalServer("sha256:dev-offon-$tag")
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == treeA || it == treeB }
+            val counters = PhotoIoCounters()
+            val realEdge = AndroidPhotoEdge(saf, temp.newFolder("edge-offon-$tag"), counters)
+            val prepEntered = CountDownLatch(1)
+            val resumePrep = CountDownLatch(1)
+            val barrierArmed = AtomicBoolean(true)
+            val stageCallsA = AtomicInteger(0)
+            val stagedFileRef = AtomicReference<File?>(null)
+
+            val barrierEdge = object : PhotoEdge by realEdge {
+                override fun stageOriginalForUpload(
+                    treeUri: String,
+                    documentId: String?,
+                    relPath: String,
+                    targetFile: File,
+                    maxBytes: Long,
+                    allowRemote: Boolean,
+                ): PhotoEdgeResult<StagedOriginalResult> {
+                    if (treeUri == treeA.toString()) stageCallsA.incrementAndGet()
+                    val res = realEdge.stageOriginalForUpload(treeUri, documentId, relPath, targetFile, maxBytes, allowRemote)
+                    if (treeUri == treeA.toString() && barrierArmed.compareAndSet(true, false)) {
+                        stagedFileRef.set(targetFile)
+                        prepEntered.countDown()
+                        assertTrue(resumePrep.await(10, TimeUnit.SECONDS))
+                    }
+                    return res
+                }
+            }
+
+            val ledgerDir = temp.newFolder("ledger-offon-$tag")
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(ledgerDir, "ledger.json"),
+                safFolder = saf,
+                photoCounters = counters,
+                photoEdgeOverride = barrierEdge,
+            )
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init-$tag"))
+            session.addFolder(treeA)
+            waitUntil("folderA added ($tag)") { session.ui.folders.size == 1 }
+            val folderA = session.ui.folders.single().id
+            session.confirm(folderA, FolderSpan.LAST_30_DAYS)
+            waitUntil("folderA ON ($tag)") { session.ui.folders.single { it.id == folderA }.mode == FolderMode.ON }
+
+            session.addFolder(treeB)
+            waitUntil("folderB added ($tag)") { session.ui.folders.size == 2 }
+            val folderB = session.ui.folders.single { it.id != folderA }.id
+            session.confirm(folderB, FolderSpan.LAST_30_DAYS)
+            waitUntil("folderB ON ($tag)") { session.ui.folders.single { it.id == folderB }.mode == FolderMode.ON }
+
+            val deliverResult = AtomicReference<FolderStageResult?>()
+            val deliverError = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-race-$tag") }
+                    .onSuccess { deliverResult.set(it) }
+                    .onFailure { deliverError.set(it) }
+            }
+            t.start()
+            assertTrue("prep barrier entered ($tag)", prepEntered.await(10, TimeUnit.SECONDS))
+
+            val photoStateFileA = File(ledgerDir, "photos/$folderA.json")
+            session.setPhotoPathOptedIn(folderA, false)
+            waitUntil("off applied ($tag)") {
+                val f = session.ui.folders.single { it.id == folderA }
+                !f.photoPathOptedIn && !photoStateFileA.exists()
+            }
+            if (useSteadyStateOptIn) {
+                session.optInFolderPhotos(folderA)
+            } else {
+                session.setPhotoPathOptedIn(folderA, true)
+            }
+            waitUntil("re-on applied ($tag)") {
+                val f = session.ui.folders.single { it.id == folderA }
+                f.photoPathOptedIn && f.hasHeldOutPhotoHistory && photoStateFileA.isFile
+            }
+            val statusBeforeResumeA = server.statusRequests.count { it["folder_id"] == folderA }
+            val itemsTakenBeforeA = session.ui.folders.single { it.id == folderA }.itemsTakenIn
+
+            resumePrep.countDown()
+            t.join(10_000L)
+            assertNull(deliverError.get())
+            assertEquals("pass 1 ($tag)", FolderStageResult.CLEAN, deliverResult.get())
+
+            assertEquals("zero uploads for revoked folderA ($tag)", 0, server.photoIngestCalls.count { it.startsWith("$folderA:") })
+            assertEquals("sibling folderB delivers 1 photo ($tag)", 1, server.photoIngestCalls.count { it.startsWith("$folderB:") })
+            assertEquals("zero full reads for item 2 of folderA ($tag)", 1, stageCallsA.get())
+            assertFalse("staged file disposed ($tag)", stagedFileRef.get()!!.exists())
+            assertFalse("stage dir removed ($tag)", File(app.cacheDir, "photo-upload-stage/$folderA").exists())
+            assertEquals(
+                "zero post-revocation status calls for folderA ($tag)",
+                statusBeforeResumeA,
+                server.statusRequests.count { it["folder_id"] == folderA },
+            )
+            val summaryA = session.ui.folders.single { it.id == folderA }
+            assertTrue("fresh prospective state preserved ($tag)", summaryA.hasHeldOutPhotoHistory)
+            assertEquals("zero stale pendingWanted ($tag)", 0, summaryA.photoPendingWantedCount)
+            assertNull("fresh prospective state has no stale deviceCid ($tag)", summaryA.collectionDeviceCid)
+            assertEquals("revoked folderA must get zero photo receipt increments ($tag)", itemsTakenBeforeA, summaryA.itemsTakenIn)
+
+            // Follow-up deliverStage performs wire-pinned 0-item prospective bootstrap scan with range=none and 0 uploads.
+            server.scanStartRequests.clear()
+            server.scanBatchRequests.clear()
+            server.configureRequests.clear()
+            server.photoIngestCalls.clear()
+            assertEquals("pass 2 ($tag)", FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-followup-$tag"))
+
+            val startsA = server.scanStartRequests.filter { it["folder_id"] == folderA }
+            assertEquals("expected one bootstrap scan/start for folderA ($tag)", 1, startsA.size)
+            assertEquals(0L, (startsA[0]["total_items"] as Number).toLong())
+            assertEquals(true, startsA[0]["activate"])
+            assertEquals(
+                "expected zero scan/batch requests for prospective zero-scan ($tag)",
+                0,
+                server.scanBatchRequests.count { it["folder_id"] == folderA },
+            )
+            val cfgsA = server.configureRequests.filter { it["folder_id"] == folderA }
+            assertTrue("expected configure with range=none for folderA ($tag), got $cfgsA", cfgsA.any {
+                it["range"] == "none"
+            })
+            assertEquals("expected zero photo uploads for prospective folderA ($tag)", 0, server.photoIngestCalls.count { it.startsWith("$folderA:") })
+        }
+    }
+
+    @Test
+    fun foldersSessionRevocationDuringInFlightWantedDoesNotRecordOrLeakMoreWanted() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+
+        // Part 1: Off/on during folderA's in-flight GET /wanted -> 0 reads, 0 uploads, 0 pendingWanted, null deviceCid, sibling folderB delivers.
+        run {
+            val treeB = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FWantedSibB1")
+            val treeA = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FWantedRevA1")
+            val rootB = "primary:DCIM/WantedSibB1"
+            val rootA = "primary:DCIM/WantedRevA1"
+            val provider = FakeSafPhotoProvider(
+                dir = temp.newFolder("saf-wanted-1"),
+                roots = linkedMapOf(rootB to "WantedSibB1", rootA to "WantedRevA1"),
+            ).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = treeA.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$rootB/sib.jpg", "sib.jpg", "image/jpeg", pic1, oldMs, flags = 0, parentRootId = rootB)
+            provider.put("$rootA/a1.jpg", "a1.jpg", "image/jpeg", pic1, oldMs + 1000L, flags = 0, parentRootId = rootA)
+
+            val wantedEntered = CountDownLatch(1)
+            val wantedResume = CountDownLatch(1)
+            val targetFolderRef = AtomicReference<String?>(null)
+            val server = FakePhotoJournalServer("sha256:dev-wanted-1").apply {
+                onWantedHook = { fid ->
+                    if (fid == targetFolderRef.get()) {
+                        wantedEntered.countDown()
+                        assertTrue(wantedResume.await(10, TimeUnit.SECONDS))
+                    }
+                }
+                remainingOverride = { fid -> if (fid == targetFolderRef.get()) 4L else 0L }
+            }
+
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == treeA || it == treeB }
+            val counters = PhotoIoCounters()
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-wanted-1"), "ledger.json"),
+                safFolder = saf,
+                photoCounters = counters,
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(treeB)
+            waitUntil("folderB added") { session.ui.folders.size == 1 }
+            val folderB = session.ui.folders.single().id
+            session.confirm(folderB, FolderSpan.LAST_30_DAYS)
+            waitUntil("folderB ON") { session.ui.folders.single { it.id == folderB }.mode == FolderMode.ON }
+
+            session.addFolder(treeA)
+            waitUntil("folderA added") { session.ui.folders.size == 2 }
+            val folderA = session.ui.folders.single { it.id != folderB }.id
+            targetFolderRef.set(folderA)
+            session.confirm(folderA, FolderSpan.LAST_30_DAYS)
+            waitUntil("folderA ON") { session.ui.folders.single { it.id == folderA }.mode == FolderMode.ON }
+
+            val resRef = AtomicReference<FolderStageResult?>()
+            val errRef = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-w1") }
+                    .onSuccess { resRef.set(it) }
+                    .onFailure { errRef.set(it) }
+            }
+            t.start()
+            assertTrue("wanted barrier entered", wantedEntered.await(10, TimeUnit.SECONDS))
+            session.setPhotoPathOptedIn(folderA, false)
+            waitUntil("opt-out applied") { !session.ui.folders.single { it.id == folderA }.photoPathOptedIn }
+            session.optInFolderPhotos(folderA)
+            waitUntil("re-opt-in applied") {
+                val f = session.ui.folders.single { it.id == folderA }
+                f.photoPathOptedIn && f.hasHeldOutPhotoHistory
+            }
+            wantedResume.countDown()
+            t.join(10_000L)
+            assertNull(errRef.get())
+            assertEquals(FolderStageResult.CLEAN, resRef.get())
+            assertEquals(0, server.photoIngestCalls.count { it.startsWith("$folderA:") })
+            assertEquals(1, server.photoIngestCalls.count { it.startsWith("$folderB:") })
+            assertEquals("only folderB should have performed a full read", 1L, session.photoIoSnapshot().fullReads)
+            val summaryA = session.ui.folders.single { it.id == folderA }
+            assertEquals(0, summaryA.photoPendingWantedCount)
+            assertNull(summaryA.collectionDeviceCid)
+            assertTrue(summaryA.hasHeldOutPhotoHistory)
+        }
+
+        // Part 2: Non-vacuous moreWanted non-leakage — folderB uploads 1 photo first (uploadedThisSync=1, remaining=0),
+        // then restartFirstSetup() runs during folderA's in-flight /wanted returning remaining > 0 -> onQueued MUST NOT fire!
+        run {
+            val treeB = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FWantedSibB2")
+            val treeA = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FWantedRevA2")
+            val rootB = "primary:DCIM/WantedSibB2"
+            val rootA = "primary:DCIM/WantedRevA2"
+            val provider = FakeSafPhotoProvider(
+                dir = temp.newFolder("saf-wanted-2"),
+                roots = linkedMapOf(rootB to "WantedSibB2", rootA to "WantedRevA2"),
+            ).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = treeA.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$rootB/sib.jpg", "sib.jpg", "image/jpeg", pic1, oldMs, flags = 0, parentRootId = rootB)
+            provider.put("$rootA/a1.jpg", "a1.jpg", "image/jpeg", pic1, oldMs + 1000L, flags = 0, parentRootId = rootA)
+
+            val wantedEntered = CountDownLatch(1)
+            val wantedResume = CountDownLatch(1)
+            val targetFolderRef = AtomicReference<String?>(null)
+            val server = FakePhotoJournalServer("sha256:dev-wanted-2").apply {
+                onWantedHook = { fid ->
+                    if (fid == targetFolderRef.get()) {
+                        wantedEntered.countDown()
+                        assertTrue(wantedResume.await(10, TimeUnit.SECONDS))
+                    }
+                }
+                remainingOverride = { fid -> if (fid == targetFolderRef.get()) 5L else 0L }
+            }
+
+            val queuedCount = AtomicInteger(0)
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == treeA || it == treeB }
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = { queuedCount.incrementAndGet() },
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-wanted-2"), "ledger.json"),
+                safFolder = saf,
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(treeB)
+            waitUntil("folderB added") { session.ui.folders.size == 1 }
+            val folderB = session.ui.folders.single().id
+            session.confirm(folderB, FolderSpan.LAST_30_DAYS)
+            waitUntil("folderB ON") { session.ui.folders.single { it.id == folderB }.mode == FolderMode.ON }
+
+            session.addFolder(treeA)
+            waitUntil("folderA added") { session.ui.folders.size == 2 }
+            val folderA = session.ui.folders.single { it.id != folderB }.id
+            targetFolderRef.set(folderA)
+            session.confirm(folderA, FolderSpan.LAST_30_DAYS)
+            waitUntil("folderA ON") { session.ui.folders.single { it.id == folderA }.mode == FolderMode.ON }
+
+            val resRef = AtomicReference<FolderStageResult?>()
+            val errRef = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-w2") }
+                    .onSuccess { resRef.set(it) }
+                    .onFailure { errRef.set(it) }
+            }
+            t.start()
+            assertTrue("wanted barrier entered", wantedEntered.await(10, TimeUnit.SECONDS))
+            // folderB has already uploaded 1 photo (uploadedThisSync == 1). Now restart setup for all folders.
+            assertEquals(1, server.photoIngestCalls.count { it.startsWith("$folderB:") })
+            session.restartFirstSetup()
+            waitUntil("restartFirstSetup applied") {
+                session.ui.folders.all { it.mode == FolderMode.SETTING_UP }
+            }
+            // Reset queued counter after restartFirstSetup so only deliverStage's end-of-pass onQueued() is measured.
+            queuedCount.set(0)
+            wantedResume.countDown()
+            t.join(10_000L)
+            assertNull(errRef.get())
+            assertEquals(FolderStageResult.CLEAN, resRef.get())
+            assertEquals("revoked folderA remaining>0 must NOT leak moreWanted into onQueued()", 0, queuedCount.get())
+            assertEquals(0, server.photoIngestCalls.count { it.startsWith("$folderA:") })
+            assertEquals(0, session.ui.folders.single { it.id == folderA }.photoPendingWantedCount)
+        }
+    }
+
+    @Test
+    fun foldersSessionMidUploadPauseCommitsReceiptWhileOptOutAndOffOnRejectStaleCommit() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+        val pic2 = makeSampleJpeg(orientation = 6)
+
+        // Part 1: Mid-upload ownerStopped=true commits item 1 receipt, skips item 2 (0 reads/uploads),
+        // sends fresh scan_paused=true on Step 8, and preserves pre-existing settleHoldUntilMs!
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FMidPause")
+            val root = "primary:DCIM/MidPause"
+            val provider = FakeSafPhotoProvider(temp.newFolder("mid-pause"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic2, oldMs + 1000L, flags = 0)
+
+            val ownerStoppedFlag = AtomicBoolean(false)
+            val queuedCount = AtomicInteger(0)
+            val uploadEntered = CountDownLatch(1)
+            val uploadResume = CountDownLatch(1)
+            val holdUploadOnPass2 = AtomicBoolean(false)
+            val failNextUpload503 = AtomicBoolean(true)
+
+            val server = FakePhotoJournalServer("sha256:dev-mid-pause").apply {
+                onPhotoUploadHook = { _, _ ->
+                    if (failNextUpload503.compareAndSet(true, false)) {
+                        HttpResponse(503, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                    } else {
+                        if (holdUploadOnPass2.compareAndSet(true, false)) {
+                            uploadEntered.countDown()
+                            assertTrue(uploadResume.await(10, TimeUnit.SECONDS))
+                        }
+                        null // proceed with normal 200 receipt ack
+                    }
+                }
+            }
+
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+            val counters = PhotoIoCounters()
+            val realEdge = AndroidPhotoEdge(saf, temp.newFolder("edge-mid-pause"), counters)
+            val forceSettlingForPic1 = AtomicBoolean(true)
+            val stageCalls = AtomicInteger(0)
+
+            val edge = object : PhotoEdge by realEdge {
+                override fun statPhoto(treeUri: String, documentId: String?, relPath: String): PhotoFileStat {
+                    val res = realEdge.statPhoto(treeUri, documentId, relPath)
+                    if (relPath == "pic1.jpg" && forceSettlingForPic1.get() && res is PhotoFileStat.Present) {
+                        return res.copy(mtimeMs = tNow - 1_000L) // sets settleHoldUntilMs on pass 1 (fp-1 runs first in TreeMap)
+                    }
+                    return res
+                }
+
+                override fun stageOriginalForUpload(
+                    treeUri: String,
+                    documentId: String?,
+                    relPath: String,
+                    targetFile: File,
+                    maxBytes: Long,
+                    allowRemote: Boolean,
+                ): PhotoEdgeResult<StagedOriginalResult> {
+                    stageCalls.incrementAndGet()
+                    return realEdge.stageOriginalForUpload(treeUri, documentId, relPath, targetFile, maxBytes, allowRemote)
+                }
+            }
+
+            val clock = TestAndroidClock(tNow)
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { ownerStoppedFlag.get() },
+                onQueued = { queuedCount.incrementAndGet() },
+                onChanged = {},
+                openLiveClient = { server },
+                clock = clock,
+                ledgerFile = File(temp.newFolder("ledger-mid-pause"), "ledger.json"),
+                safFolder = saf,
+                photoCounters = counters,
+                photoEdgeOverride = edge,
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(tree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+            // Pass 1: pendingWanted iterates [fp-1 (pic1, settling -> sets settleHoldUntilMs), fp-2 (pic2, 503 Hold -> RETRY)].
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-p1"))
+            assertEquals(2, session.ui.folders.single().photoPendingWantedCount)
+
+            // Pass 2: pic1 is settled and runs first (settledHoldCount == 0); flip ownerStopped=true while pic1 upload is on the wire.
+            forceSettlingForPic1.set(false)
+            holdUploadOnPass2.set(true)
+            stageCalls.set(0)
+            server.photoIngestCalls.clear()
+            server.statusRequests.clear()
+
+            val resRef = AtomicReference<FolderStageResult?>()
+            val errRef = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-p2") }
+                    .onSuccess { resRef.set(it) }
+                    .onFailure { errRef.set(it) }
+            }
+            t.start()
+            assertTrue("pic1 upload entered", uploadEntered.await(10, TimeUnit.SECONDS))
+            val itemsTakenBeforeUpload = session.ui.folders.single().itemsTakenIn
+            ownerStoppedFlag.set(true)
+            uploadResume.countDown()
+            t.join(10_000L)
+            assertNull(errRef.get())
+            assertEquals(FolderStageResult.CLEAN, resRef.get())
+
+            // Item 1 receipt committed; item 2 had 0 reads and 0 uploads; Step 8 sent fresh scan_paused=true!
+            assertEquals(1, server.photoIngestCalls.size)
+            assertEquals(1, stageCalls.get())
+            val summary = session.ui.folders.single()
+            assertEquals("item 1 receipt must increment itemsTakenIn by 1", itemsTakenBeforeUpload + 1L, summary.itemsTakenIn)
+            assertEquals(1, summary.photoPendingWantedCount)
+            assertTrue(
+                "expected post-upload status with fresh scan_paused=true, got ${server.statusRequests}",
+                server.statusRequests.any { it["folder_id"] == folderId && it["scan_paused"] == true },
+            )
+
+            // Prove pre-existing settleHoldUntilMs survived early loop break (not cleared by clearPhotoSettleHold!):
+            // Unpause and runCheckBlocking: scanAll queues once (for pendingPhotoWalks), then drainPendingPhotoProbesBlocking's
+            // queueWhenDone sees pendingWanted held by settleHoldUntilMs -> does NOT queue a second time (delta == 1).
+            ownerStoppedFlag.set(false)
+            queuedCount.set(0)
+            assertTrue(session.runCheckBlocking { false })
+            assertEquals("settleHoldUntilMs must still hold pendingWanted before deadline", 1, queuedCount.get())
+
+            // Advancing clock past DEFAULT_PHOTO_SETTLE_MS releases the hold -> queueWhenDone DOES fire (delta == 2).
+            clock.now += DEFAULT_PHOTO_SETTLE_MS + 1_000L
+            queuedCount.set(0)
+            assertTrue(session.runCheckBlocking { false })
+            assertEquals("expired settleHoldUntilMs must allow queueing pendingWanted", 2, queuedCount.get())
+        }
+
+        // Part 2: Mid-upload opt-out (alone and off/on) -> item 2 has 0 reads/uploads, 0 state recreation/corruption, 0 itemsTakenIn.
+        for (doReOptIn in listOf(false, true)) {
+            val tag = if (doReOptIn) "offon" else "optout"
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FMidRev_$tag")
+            val root = "primary:DCIM/MidRev_$tag"
+            val provider = FakeSafPhotoProvider(temp.newFolder("mid-rev-$tag"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic2, oldMs + 1000L, flags = 0)
+
+            val uploadEntered = CountDownLatch(1)
+            val uploadResume = CountDownLatch(1)
+            val holdOnce = AtomicBoolean(true)
+            val server = FakePhotoJournalServer("sha256:dev-mid-rev-$tag").apply {
+                onPhotoUploadHook = { _, _ ->
+                    if (holdOnce.compareAndSet(true, false)) {
+                        uploadEntered.countDown()
+                        assertTrue(uploadResume.await(10, TimeUnit.SECONDS))
+                    }
+                    null
+                }
+            }
+            val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+            val counters = PhotoIoCounters()
+            val realEdge = AndroidPhotoEdge(saf, temp.newFolder("edge-mid-rev-$tag"), counters)
+            val stageCalls = AtomicInteger(0)
+            val edge = object : PhotoEdge by realEdge {
+                override fun stageOriginalForUpload(
+                    treeUri: String,
+                    documentId: String?,
+                    relPath: String,
+                    targetFile: File,
+                    maxBytes: Long,
+                    allowRemote: Boolean,
+                ): PhotoEdgeResult<StagedOriginalResult> {
+                    stageCalls.incrementAndGet()
+                    return realEdge.stageOriginalForUpload(treeUri, documentId, relPath, targetFile, maxBytes, allowRemote)
+                }
+            }
+
+            val ledgerDir = temp.newFolder("ledger-mid-rev-$tag")
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(ledgerDir, "ledger.json"),
+                safFolder = saf,
+                photoCounters = counters,
+                photoEdgeOverride = edge,
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init-$tag"))
+            session.addFolder(tree)
+            waitUntil("folder added ($tag)") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON ($tag)") { session.ui.folders.single().mode == FolderMode.ON }
+
+            val resRef = AtomicReference<FolderStageResult?>()
+            val errRef = AtomicReference<Throwable?>()
+            val t = Thread {
+                runCatching { session.deliverStage(server, { true }, "fp-rev-$tag") }
+                    .onSuccess { resRef.set(it) }
+                    .onFailure { errRef.set(it) }
+            }
+            t.start()
+            assertTrue("upload barrier entered ($tag)", uploadEntered.await(10, TimeUnit.SECONDS))
+
+            val stateFile = File(ledgerDir, "photos/$folderId.json")
+            session.setPhotoPathOptedIn(folderId, false)
+            waitUntil("opt-out applied ($tag)") { !session.ui.folders.single().photoPathOptedIn && !stateFile.exists() }
+            if (doReOptIn) {
+                session.optInFolderPhotos(folderId)
+                waitUntil("re-opt-in applied ($tag)") {
+                    val f = session.ui.folders.single()
+                    f.photoPathOptedIn && f.hasHeldOutPhotoHistory && stateFile.isFile
+                }
+            }
+            val statusBefore = server.statusRequests.size
+            val itemsTakenBeforeUpload = session.ui.folders.single().itemsTakenIn
+
+            uploadResume.countDown()
+            t.join(10_000L)
+            assertNull(errRef.get())
+            assertEquals("deliverStage ($tag)", FolderStageResult.CLEAN, resRef.get())
+            assertEquals("item 2 must not be staged/read ($tag)", 1, stageCalls.get())
+            assertEquals("item 2 must not be uploaded ($tag)", 1, server.photoIngestCalls.size)
+            assertEquals("stale receipt must not increment itemsTakenIn ($tag)", itemsTakenBeforeUpload, session.ui.folders.single().itemsTakenIn)
+            assertEquals("zero post-revocation status calls ($tag)", statusBefore, server.statusRequests.size)
+            if (doReOptIn) {
+                val f = session.ui.folders.single()
+                assertTrue(f.hasHeldOutPhotoHistory)
+                assertEquals(0, f.photoPendingWantedCount)
+                assertNull(f.collectionDeviceCid)
+            } else {
+                assertFalse("removed photo state must not be recreated", stateFile.exists())
+                assertFalse(session.ui.folders.single().photoPathOptedIn)
+            }
+        }
+    }
+
+    @Test
+    fun foldersSessionPreservesReceiptRetryAndOlderJournalInlineFallback() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+
+        // Part 1: Transient 503 on photo upload returns RETRY, keeps item leased, and delivers cleanly on retry.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FRetryTest")
+            val root = "primary:DCIM/RetryTest"
+            val provider = FakeSafPhotoProvider(temp.newFolder("retry-saf"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+
+            val failOnce = AtomicBoolean(true)
+            val server = FakePhotoJournalServer("sha256:dev-retry").apply {
+                onPhotoUploadHook = { _, _ ->
+                    if (failOnce.compareAndSet(true, false)) {
+                        HttpResponse(503, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                    } else {
+                        null
+                    }
+                }
+            }
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-retry"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            session.addFolder(tree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+            assertEquals(FolderStageResult.RETRY, session.deliverStage(server, { true }, "fp-r1"))
+            assertEquals(1, session.ui.folders.single().photoPendingWantedCount)
+            val itemsTakenBeforePhotoRetry = session.ui.folders.single().itemsTakenIn
+            assertNull(session.ui.folders.single().photoStatus?.counts?.received?.takeIf { it > 0L })
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-r2"))
+            assertEquals(0, session.ui.folders.single().photoPendingWantedCount)
+            assertEquals(itemsTakenBeforePhotoRetry + 1L, session.ui.folders.single().itemsTakenIn)
+            assertEquals(1L, session.ui.folders.single().photoStatus?.counts?.received)
+        }
+
+        // Part 2: Older journal (["folder"] only) performs ZERO /folder/photos/* calls and delivers inline photo part.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FLegacyPeer")
+            val root = "primary:DCIM/LegacyPeer"
+            val provider = FakeSafPhotoProvider(temp.newFolder("legacy-saf"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/legacy.jpg", "legacy.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+
+            val server = FakePhotoJournalServer("sha256:dev-legacy", advertiseFolderPhotos = false)
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = File(temp.newFolder("ledger-legacy"), "ledger.json"),
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+            assertEquals(false, session.ui.folderPhotosCapability)
+
+            session.addFolder(tree)
+            waitUntil("legacy folder added") { session.ui.folders.size == 1 }
+            val folderId = session.ui.folders.single().id
+            session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+            waitUntil("legacy folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-legacy"))
+            assertEquals(
+                "older journal must make zero /folder/photos/* calls, got ${server.photoRoutePaths}",
+                0,
+                server.photoRoutePaths.size,
+            )
+            assertEquals(0, server.photoIngestCalls.size)
+            assertEquals(1, server.legacyFolderIngestBodies.size)
+            val legacyBody = server.legacyFolderIngestBodies.single()
+            assertTrue("expected source=folder in legacy ingest", Regex("\"source\"\\s*:\\s*\"folder\"").containsMatchIn(legacyBody))
+            assertTrue("expected inline photo content part c_01.jpg in legacy ingest", legacyBody.contains("c_01.jpg"))
+        }
+    }
+
+    @Test
+    fun androidPhotoEdgePreview512RecordsFullReadsOnlyOnSuccessfulRead() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FPreviewCount")
+        val root = "primary:DCIM/PreviewCount"
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+
+        val provider = FakeSafPhotoProvider(temp.newFolder("preview-count"), root).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = tree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val pic = makeSampleJpeg(orientation = 1)
+        provider.put("$root/resident.jpg", "resident.jpg", "image/jpeg", pic, oldMs, flags = 0)
+        provider.put("$root/placeholder.jpg", "placeholder.jpg", "image/jpeg", ByteArray(1024), oldMs, flags = Document.FLAG_VIRTUAL_DOCUMENT)
+
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+        val counters = PhotoIoCounters()
+        val edge = AndroidPhotoEdge(saf, temp.newFolder("preview-count-cache"), counters)
+
+        val okRes = edge.preparePreview512(
+            treeUri = tree.toString(),
+            documentId = "$root/resident.jpg",
+            relPath = "resident.jpg",
+            maxEdge = PREVIEW_512_MAX_EDGE,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            allowRemote = false,
+        )
+        assertTrue("expected Ok preview, got $okRes", okRes is PhotoEdgeResult.Ok)
+        assertEquals(1L, counters.snapshot().fullReads)
+        assertEquals(1L, counters.snapshot().previewPreparations)
+
+        val placeholderRes = edge.preparePreview512(
+            treeUri = tree.toString(),
+            documentId = "$root/placeholder.jpg",
+            relPath = "placeholder.jpg",
+            maxEdge = PREVIEW_512_MAX_EDGE,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            allowRemote = false,
+        )
+        assertEquals(PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting), placeholderRes)
+        assertEquals("placeholder refusal must not increment fullReads", 1L, counters.snapshot().fullReads)
+        assertEquals(1L, counters.snapshot().previewPreparations)
+    }
+
+    @Test
+    fun foldersSessionMultiChunkPhotoProbeStopsOnOptOutAndContinuesZeroChangeAndSibling() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val treeA = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FChunkA")
+        val treeB = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FChunkB")
+        val rootA = "primary:DCIM/ChunkA"
+        val rootB = "primary:DCIM/ChunkB"
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+
+        val provider = FakeSafPhotoProvider(
+            dir = temp.newFolder("saf-chunks"),
+            roots = linkedMapOf(rootA to "ChunkA", rootB to "ChunkB"),
+        ).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = treeA.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val pic = makeSampleJpeg(orientation = 1)
+        val server = FakePhotoJournalServer("sha256:dev-chunks")
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == treeA || it == treeB }
+        val counters = PhotoIoCounters()
+        val realEdge = AndroidPhotoEdge(saf, temp.newFolder("edge-chunks"), counters)
+
+        val probesA = AtomicInteger(0)
+        val probesB = AtomicInteger(0)
+        val chunk1EnteredA = CountDownLatch(1)
+        val chunk1ResumeA = CountDownLatch(1)
+        val armOptOutOnA = AtomicBoolean(false)
+
+        val probeEdge = object : PhotoEdge by realEdge {
+            override fun inspectMetadata(
+                treeUri: String,
+                documentId: String?,
+                relPath: String,
+                sidecarDocId: String?,
+                sidecarRelPath: String?,
+                sidecarState: SidecarPairingState,
+                allowRemote: Boolean,
+            ): PhotoEdgeMetadataResult {
+                if (treeUri == treeA.toString()) {
+                    val n = probesA.incrementAndGet()
+                    if (n == 1 && armOptOutOnA.compareAndSet(true, false)) {
+                        chunk1EnteredA.countDown()
+                        assertTrue(chunk1ResumeA.await(10, TimeUnit.SECONDS))
+                    }
+                    return realEdge.inspectMetadata(treeUri, documentId, relPath, sidecarDocId, sidecarRelPath, sidecarState, allowRemote)
+                }
+                val nB = probesB.incrementAndGet()
+                // First 64 items (entire chunk 1) of folderB return Unavailable -> applyPendingPhotoProbesChunk returns false
+                // (zero state changes) while the walk is STILL active; chunk 2 (6 items) must still run and extract all 6!
+                return if (nB <= 64) {
+                    PhotoEdgeMetadataResult.Unavailable
+                } else {
+                    realEdge.inspectMetadata(treeUri, documentId, relPath, sidecarDocId, sidecarRelPath, sidecarState, allowRemote)
+                }
+            }
+        }
+
+        val ledgerDir = temp.newFolder("ledger-chunks")
+        val session = FoldersSession(
+            context = app,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopped = { false },
+            onQueued = {},
+            onChanged = {},
+            openLiveClient = { server },
+            clock = TestAndroidClock(tNow),
+            ledgerFile = File(ledgerDir, "ledger.json"),
+            safFolder = saf,
+            photoCounters = counters,
+            photoEdgeOverride = probeEdge,
+        )
+        assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-init"))
+
+        // Confirm both folders while empty so initial confirm triggers zero background probes.
+        session.addFolder(treeA)
+        waitUntil("folderA added") { session.ui.folders.size == 1 }
+        val folderA = session.ui.folders.single().id
+        session.confirm(folderA, FolderSpan.LAST_30_DAYS)
+        waitUntil("folderA ON") { session.ui.folders.single { it.id == folderA }.mode == FolderMode.ON }
+
+        session.addFolder(treeB)
+        waitUntil("folderB added") { session.ui.folders.size == 2 }
+        val folderB = session.ui.folders.single { it.id != folderA }.id
+        session.confirm(folderB, FolderSpan.LAST_30_DAYS)
+        waitUntil("folderB ON") { session.ui.folders.single { it.id == folderB }.mode == FolderMode.ON }
+
+        // Populate 70 photos (> 64 chunk size) in BOTH folders, then run runCheckBlocking (suppresses async probes).
+        for (i in 1..70) {
+            val name = "img_${i.toString().padStart(3, '0')}.jpg"
+            provider.put("$rootA/$name", name, "image/jpeg", pic, oldMs - i * 1000L, flags = 0, parentRootId = rootA)
+            provider.put("$rootB/$name", name, "image/jpeg", pic, oldMs - i * 1000L, flags = 0, parentRootId = rootB)
+        }
+        probesA.set(0)
+        probesB.set(0)
+        armOptOutOnA.set(true)
+
+        val checkOk = AtomicReference<Boolean?>()
+        val checkErr = AtomicReference<Throwable?>()
+        val t = Thread {
+            runCatching { session.runCheckBlocking { false } }
+                .onSuccess { checkOk.set(it) }
+                .onFailure { checkErr.set(it) }
+        }
+        t.start()
+
+        assertTrue("expected chunk 1 probe of folderA to enter", chunk1EnteredA.await(10, TimeUnit.SECONDS))
+        val stateFileA = File(ledgerDir, "photos/$folderA.json")
+        session.setPhotoPathOptedIn(folderA, false)
+        waitUntil("opt-out applied during chunk 1") {
+            !session.ui.folders.single { it.id == folderA }.photoPathOptedIn && !stateFileA.exists()
+        }
+        chunk1ResumeA.countDown()
+        t.join(20_000L)
+        assertNull(checkErr.get())
+        assertEquals(true, checkOk.get())
+
+        assertEquals("opted-out folderA must stop after chunk 1 (0 chunk-2 probes)", 64, probesA.get())
+        assertFalse("opted-out folderA photo state must not be recreated", stateFileA.exists())
+        assertEquals("sibling folderB must complete BOTH chunks despite zero-change chunk 1", 70, probesB.get())
+        waitUntil("folderB scanned count updated to 6 chunk-2 items") {
+            session.ui.folders.single { it.id == folderB }.photoScannedCount == 6L
+        }
+    }
+
+    private fun makeSampleJpeg(orientation: Int): ByteArray {
+        val bmp = createCornerMarkedBitmap(320, 240)
+        val rawJpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        bmp.recycle()
+        return injectExifApp1(rawJpeg, orientation = orientation, redactedGps = false)
+    }
+
+    private class FakePhotoJournalServer(
+        private val devCid: String,
+        private val advertiseFolderPhotos: Boolean = true,
+        private val deliveryMode: PhotoDeliveryMode = PhotoDeliveryMode.ORIGINAL,
+    ) : PlHttpClient {
+        val knownCandidates = LinkedHashMap<String, LinkedHashSet<String>>()
+        val receivedIds = LinkedHashMap<String, LinkedHashSet<String>>()
+        val photoIngestCalls = CopyOnWriteArrayList<String>()
+        val legacyFolderIngestBodies = CopyOnWriteArrayList<String>()
+        val nonCopyCalls = CopyOnWriteArrayList<String>()
+        val photoRoutePaths = CopyOnWriteArrayList<String>()
+        val scanStartRequests = CopyOnWriteArrayList<Map<*, *>>()
+        val scanBatchRequests = CopyOnWriteArrayList<Map<*, *>>()
+        val configureRequests = CopyOnWriteArrayList<Map<*, *>>()
+        val statusRequests = CopyOnWriteArrayList<Map<*, *>>()
+        var onWantedHook: ((folderId: String) -> Unit)? = null
+        var remainingOverride: ((folderId: String) -> Long)? = null
+        var onPhotoUploadHook: ((folderId: String, candidateId: String) -> HttpResponse?)? = null
+
+        private fun statusJson(folderId: String): Map<String, Any?> {
+            val selected = knownCandidates[folderId]?.size?.toLong() ?: 0L
+            val received = receivedIds[folderId]?.size?.toLong() ?: 0L
+            return PhotoCollectionStatus(
+                contractVersion = 1,
+                collection = PhotoCollectionRef.Folder(devCid, folderId),
+                displayName = folderId,
+                state = PhotoCollectionState.ON,
+                substate = "ready",
+                interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+                keepOriginals = deliveryMode == PhotoDeliveryMode.ORIGINAL,
+                counts = PhotoCollectionCounts(
+                    scannedTotal = selected,
+                    selected = selected,
+                    received = received,
+                    waitingOnDevice = (selected - received).coerceAtLeast(0L),
+                ),
+            ).toJsonMap()
+        }
+
+        override fun request(
+            method: String,
+            path: String,
+            headers: Map<String, String>,
+            body: ByteArray?,
+            maxResponseBytes: Int,
+        ): HttpResponse {
+            val bodyText = body?.toString(Charsets.UTF_8).orEmpty()
+            if (path.startsWith("/app/devices/ingest/folder/photos/")) {
+                photoRoutePaths.add(path)
+            }
+            return when {
+                path == "/api/system/status" -> {
+                    val caps = if (advertiseFolderPhotos) listOf("folder", "folder_photos") else listOf("folder")
+                    HttpResponse(200, emptyMap(), toJson(mapOf("capabilities" to caps)).toByteArray(Charsets.UTF_8))
+                }
+                path == "/app/devices/ingest/folder/supported" ->
+                    HttpResponse(200, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+                path == "/app/devices/ingest/folder/facets" ->
+                    HttpResponse(200, emptyMap(), toJson(mapOf("facets" to emptyList<Any>())).toByteArray(Charsets.UTF_8))
+                path == "/app/devices/ingest/folder/estimate" ->
+                    HttpResponse(200, emptyMap(), toJson(mapOf("segments" to 1, "days" to 1, "thoughts" to 0)).toByteArray(Charsets.UTF_8))
+                path == "/app/devices/ingest/folder/photos/scan/start" -> {
+                    val req = parseJson(bodyText) as Map<*, *>
+                    scanStartRequests.add(req)
+                    val fid = req["folder_id"] as String
+                    knownCandidates.getOrPut(fid) { LinkedHashSet() }.clear()
+                    HttpResponse(
+                        200,
+                        emptyMap(),
+                        toJson(mapOf("ok" to true, "collection" to PhotoCollectionRef.Folder(devCid, fid).toJsonMap())).toByteArray(Charsets.UTF_8),
+                    )
+                }
+                path == "/app/devices/ingest/folder/photos/scan/batch" -> {
+                    val req = parseJson(bodyText) as Map<*, *>
+                    scanBatchRequests.add(req)
+                    val fid = req["folder_id"] as String
+                    val cands = req["candidates"] as List<*>
+                    val set = knownCandidates.getOrPut(fid) { LinkedHashSet() }
+                    for (c in cands) set.add((c as Map<*, *>)["candidate_id"] as String)
+                    HttpResponse(200, emptyMap(), toJson(mapOf("ok" to true, "accepted" to cands.size)).toByteArray(Charsets.UTF_8))
+                }
+                path == "/app/devices/ingest/folder/photos/scan/finish" -> {
+                    val req = parseJson(bodyText) as Map<*, *>
+                    val fid = req["folder_id"] as String
+                    HttpResponse(
+                        200,
+                        emptyMap(),
+                        toJson(mapOf("ok" to true, "selection_revision" to "srev-1", "status" to statusJson(fid))).toByteArray(Charsets.UTF_8),
+                    )
+                }
+                path == "/app/devices/ingest/folder/photos/scan/changes" -> {
+                    val req = parseJson(bodyText) as Map<*, *>
+                    val fid = req["folder_id"] as String
+                    val added = req["added_or_updated"] as? List<*> ?: emptyList<Any?>()
+                    val set = knownCandidates.getOrPut(fid) { LinkedHashSet() }
+                    for (c in added) set.add((c as Map<*, *>)["candidate_id"] as String)
+                    HttpResponse(
+                        200,
+                        emptyMap(),
+                        toJson(mapOf("ok" to true, "selection_revision" to "srev-2", "status" to statusJson(fid))).toByteArray(Charsets.UTF_8),
+                    )
+                }
+                path == "/app/devices/ingest/folder/photos/configure" -> {
+                    val req = parseJson(bodyText) as Map<*, *>
+                    configureRequests.add(req)
+                    val fid = req["folder_id"] as String
+                    HttpResponse(200, emptyMap(), toJson(statusJson(fid)).toByteArray(Charsets.UTF_8))
+                }
+                path == "/app/devices/ingest/folder/photos/status" -> {
+                    val req = parseJson(bodyText) as Map<*, *>
+                    statusRequests.add(req)
+                    val fid = req["folder_id"] as String
+                    HttpResponse(200, emptyMap(), toJson(mapOf("ok" to true, "status" to statusJson(fid))).toByteArray(Charsets.UTF_8))
+                }
+                path.startsWith("/app/devices/ingest/folder/photos/wanted") -> {
+                    val fid = Uri.parse("http://local$path").getQueryParameter("folder_id")!!
+                    onWantedHook?.invoke(fid)
+                    val done = receivedIds[fid].orEmpty()
+                    val ordered = knownCandidates[fid].orEmpty().filter { it !in done }
+                    val maxBytes = if (deliveryMode == PhotoDeliveryMode.ORIGINAL) ORIGINAL_MAX_BYTES else PREVIEW_512_MAX_BYTES
+                    val pending = ordered.map { cid ->
+                        CollectionWantedItem(
+                            candidateId = cid,
+                            wantedRevision = "wrev-$fid-$cid",
+                            selectionRevision = "srev-1",
+                            deliveryMode = deliveryMode,
+                            maxBytes = maxBytes,
+                            reasonKind = "keep",
+                        ).toJsonMap()
+                    }
+                    val remaining = remainingOverride?.invoke(fid) ?: 0L
+                    HttpResponse(
+                        200,
+                        emptyMap(),
+                        toJson(
+                            mapOf(
+                                "collection" to PhotoCollectionRef.Folder(devCid, fid).toJsonMap(),
+                                "selection_revision" to "srev-1",
+                                "remaining" to remaining,
+                                "wanted" to pending,
+                            ),
+                        ).toByteArray(Charsets.UTF_8),
+                    )
+                }
+                path == "/app/devices/ingest/folder/photos/non-copy" -> {
+                    nonCopyCalls.add(bodyText)
+                    HttpResponse(200, emptyMap(), toJson(mapOf("ok" to true)).toByteArray(Charsets.UTF_8))
+                }
+                path == "/app/devices/ingest" -> {
+                    if (Regex("\"source\"\\s*:\\s*\"photos\"").containsMatchIn(bodyText)) {
+                        val cid = Regex("\"asset_id\"\\s*:\\s*\"([^\"]+)\"").find(bodyText)?.groupValues?.get(1) ?: "unknown"
+                        val fid = Regex("\"folder_id\"\\s*:\\s*\"([^\"]+)\"").find(bodyText)?.groupValues?.get(1) ?: "unknown"
+                        photoIngestCalls.add("$fid:$cid")
+                        onPhotoUploadHook?.invoke(fid, cid)?.let { return it }
+                        receivedIds.getOrPut(fid) { LinkedHashSet() }.add(cid)
+                        val ack = PixelReceiptAck(
+                            collection = PhotoCollectionRef.Folder(devCid, fid),
+                            candidateId = cid,
+                            wantedRevision = "wrev-$fid-$cid",
+                            rendition = RenditionIdentity(
+                                renditionKind = RenditionKind.PROVIDER_TRANSFORMED,
+                                transformReason = "android_saf_unverified_original",
+                            ),
+                            clientClass = PixelReceiptClientClass.DELIVERED,
+                            receiptId = "rcpt-$fid-$cid",
+                        )
+                        HttpResponse(
+                            200,
+                            emptyMap(),
+                            toJson(mapOf("status" to "ok", "pixel_receipt_ack" to ack.toJsonMap())).toByteArray(Charsets.UTF_8),
+                        )
+                    } else {
+                        legacyFolderIngestBodies.add(bodyText)
+                        HttpResponse(200, emptyMap(), toJson(mapOf("status" to "ok")).toByteArray(Charsets.UTF_8))
+                    }
+                }
+                else -> HttpResponse(404, emptyMap(), "{}".toByteArray(Charsets.UTF_8))
+            }
+        }
+    }
+
     private fun waitUntil(label: String, timeoutMs: Long = 5_000L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
@@ -813,21 +2351,32 @@ class PhotoFolderAndroidTest {
         val file: File,
         val modifiedMs: Long,
         val flags: Int,
+        val parentRootId: String,
     )
 
     private class FakeSafPhotoProvider(
         private val dir: File,
-        private val rootId: String,
+        private val roots: Map<String, String>,
     ) : ContentProvider() {
+        constructor(dir: File, rootId: String) : this(dir, linkedMapOf(rootId to "Camera"))
+
         private val docs = LinkedHashMap<String, DocRec>()
         private val perDocOpens = HashMap<String, AtomicInteger>()
         val openCount = AtomicInteger(0)
 
-        fun put(id: String, name: String, mime: String, bytes: ByteArray, modifiedMs: Long, flags: Int) {
+        fun put(
+            id: String,
+            name: String,
+            mime: String,
+            bytes: ByteArray,
+            modifiedMs: Long,
+            flags: Int,
+            parentRootId: String = roots.keys.first(),
+        ) {
             val safeName = id.replace('/', '_').replace(':', '_')
             val f = File(dir, "$safeName.bin")
             f.writeBytes(bytes)
-            docs[id] = DocRec(id, name, mime, f, modifiedMs, flags)
+            docs[id] = DocRec(id, name, mime, f, modifiedMs, flags, parentRootId)
         }
 
         fun opensFor(id: String): Int = perDocOpens[id]?.get() ?: 0
@@ -851,12 +2400,15 @@ class PhotoFolderAndroidTest {
             )
             val last = uri.lastPathSegment
             return when {
-                last == rootId -> MatrixCursor(cols).apply {
-                    addRow(arrayOf<Any?>(rootId, "Camera", Document.MIME_TYPE_DIR, null, null, 0))
+                last != null && last in roots -> MatrixCursor(cols).apply {
+                    addRow(arrayOf<Any?>(last, roots[last], Document.MIME_TYPE_DIR, null, null, 0))
                 }
                 last == "children" -> MatrixCursor(cols).apply {
+                    val parentId = uri.pathSegments.getOrNull(uri.pathSegments.size - 2)
                     for (d in docs.values) {
-                        addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), d.flags))
+                        if (roots.size == 1 || d.parentRootId == parentId) {
+                            addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), d.flags))
+                        }
                     }
                 }
                 else -> MatrixCursor(cols).apply {

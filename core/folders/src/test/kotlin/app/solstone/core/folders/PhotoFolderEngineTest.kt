@@ -1311,4 +1311,531 @@ class PhotoFolderEngineTest {
             "empty wanted batch with stale waitingOnDevice > 0 must trigger status refresh",
         )
     }
+
+    @Test
+    fun photoAuthEpochAndAuthorizationCoverAllTransitionsAndNegativeTwins() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:14:22")
+        val siblingTree = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FSibling"
+        val regrantTree = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCameraMoved"
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+        fs.put(siblingTree, "b.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Sibling/b.jpg")
+        fs.put(regrantTree, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/CameraMoved/a.jpg")
+
+        // Seed two opted-in folders on disk, then simulate cold-start reload where capability starts null.
+        val setupEngine = FolderEngine(ledgerFile, fs, clock)
+        setupEngine.setJournalSupportsFolderPhotos(true)
+        val idA = (setupEngine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        val idB = (setupEngine.beginSetup(siblingTree, "Sibling", "Sibling", "primary:DCIM/Sibling") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, setupEngine.confirmFolder(idA, FolderSpan.LAST_30_DAYS))
+        assertEquals(ConfirmResult.Ok, setupEngine.confirmFolder(idB, FolderSpan.LAST_30_DAYS))
+
+        // Cold-start engine reload (journalSupportsFolderPhotos == null) scans locally and queues pending walks;
+        // discovering capability null -> true must preserve both epoch and pending walks!
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        assertNull(engine.journalSupportsFolderPhotos)
+        engine.scanAll()
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+        val epochBeforeDiscovery = engine.photoAuthEpoch(idA)
+        val epochBInitial = engine.photoAuthEpoch(idB)
+        engine.setJournalSupportsFolderPhotos(true)
+        assertEquals(epochBeforeDiscovery, engine.photoAuthEpoch(idA), "cold-start null -> true must preserve epoch")
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds(), "cold-start null -> true must preserve pending walk")
+        // Idempotent true -> true preserves epoch and pending walk.
+        engine.setJournalSupportsFolderPhotos(true)
+        assertEquals(epochBeforeDiscovery, engine.photoAuthEpoch(idA), "idempotent true -> true must preserve epoch")
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+
+        // True -> false bumps epoch and clears pending walk; false -> false is idempotent; false -> true bumps.
+        engine.setJournalSupportsFolderPhotos(false)
+        val epochAfterFalse = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterFalse > epochBeforeDiscovery)
+        assertFalse(idA in engine.pendingPhotoWalkFolderIds())
+        engine.setJournalSupportsFolderPhotos(false)
+        assertEquals(epochAfterFalse, engine.photoAuthEpoch(idA), "idempotent false -> false must preserve epoch")
+        engine.setJournalSupportsFolderPhotos(true)
+        val epochAfterBackToTrue = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterBackToTrue > epochAfterFalse)
+
+        // True -> null bumps; null -> false bumps; false -> null bumps.
+        engine.setJournalSupportsFolderPhotos(null)
+        val epochAfterNull = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterNull > epochAfterBackToTrue)
+        engine.setJournalSupportsFolderPhotos(false)
+        val epochAfterNullToFalse = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterNullToFalse > epochAfterNull)
+        engine.setJournalSupportsFolderPhotos(null)
+        val epochAfterFalseToNull = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterFalseToNull > epochAfterNullToFalse)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        // Prepare both folders through scan + configure + wanted lease.
+        engine.scanAll()
+        runPendingPhotoProbes(engine, edge)
+        val colA = PhotoCollectionRef.Folder("dev-1", idA)
+        val colB = PhotoCollectionRef.Folder("dev-1", idB)
+        engine.markPhotoFullScanCompleted(idA, fakeStatus(idA, "dev-1"))
+        engine.markPhotoConfigureApplied(idA, fakeStatus(idA, "dev-1"))
+        engine.markPhotoFullScanCompleted(idB, fakeStatus(idB, "dev-1"))
+        engine.markPhotoConfigureApplied(idB, fakeStatus(idB, "dev-1"))
+        val cidA = engine.photoState(idA)!!.items.keys.single()
+        val cidB = engine.photoState(idB)!!.items.keys.single()
+        val wantedA = CollectionWantedItem(
+            candidateId = cidA,
+            wantedRevision = "wrev-a",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.ORIGINAL,
+            maxBytes = ORIGINAL_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        val wantedB = CollectionWantedItem(
+            candidateId = cidB,
+            wantedRevision = "wrev-b",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.ORIGINAL,
+            maxBytes = ORIGINAL_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        assertTrue(engine.recordPhotoWanted(idA, colA, listOf(wantedA)))
+        assertTrue(engine.recordPhotoWanted(idB, colB, listOf(wantedB)))
+
+        val epochA = engine.photoAuthEpoch(idA)
+        val epochB = engine.photoAuthEpoch(idB)
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA))
+        // Wrong wantedRevision or unknown candidate fails pixel delivery only.
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA.copy(wantedRevision = "wrev-other")))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA.copy(candidateId = "missing")))
+
+        // appPaused = true allows metadata pass, blocks pixel delivery.
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = true, requirePixelDelivery = false))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = true, requirePixelDelivery = true, wantedItem = wantedA))
+
+        // pauseFolder allows metadata pass, blocks pixel delivery, preserves epoch.
+        assertTrue(engine.pauseFolder(idA))
+        assertEquals(epochA, engine.photoAuthEpoch(idA))
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA))
+        assertTrue(engine.resumeFolder(idA))
+        engine.markPhotoConfigureApplied(idA, fakeStatus(idA, "dev-1"))
+
+        // configDirty, needsFullScan, !scanCompleted, and attention != null block pixel delivery only.
+        engine.photoState(idA)!!.configDirty = true
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA))
+        engine.photoState(idA)!!.configDirty = false
+
+        engine.photoState(idA)!!.needsFullScan = true
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA))
+        engine.photoState(idA)!!.needsFullScan = false
+
+        engine.photoState(idA)!!.scanCompleted = false
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA))
+        engine.photoState(idA)!!.scanCompleted = true
+
+        fs.walkOverrides[PRIMARY_CAMERA_TREE] = WalkOutcome.PermissionLost
+        engine.scanAll(idA)
+        assertEquals(FolderAttention.PERMISSION_LOST, engine.folderById(idA)!!.attention)
+        assertTrue(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true))
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = true, wantedItem = wantedA))
+        fs.walkOverrides.remove(PRIMARY_CAMERA_TREE)
+
+        // Negative twin: regrantAccess with identical treeUri preserves epoch.
+        assertTrue(engine.regrantAccess(idA, PRIMARY_CAMERA_TREE))
+        assertEquals(epochA, engine.photoAuthEpoch(idA), "unchanged treeUri regrant must preserve epoch")
+        engine.scanAll(idA)
+        assertNull(engine.folderById(idA)!!.attention)
+
+        // Positive: regrantAccess with changed treeUri bumps epoch and clears pending walk.
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+        assertTrue(engine.regrantAccess(idA, regrantTree))
+        val epochAfterRegrant = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterRegrant > epochA)
+        assertFalse(idA in engine.pendingPhotoWalkFolderIds())
+        assertFalse(engine.isPhotoPassAuthorized(idA, epochA, appPaused = false, requirePixelDelivery = false))
+        assertEquals(epochB, engine.photoAuthEpoch(idB), "sibling folder epoch must be unaffected")
+        assertTrue(engine.isPhotoPassAuthorized(idB, epochB, appPaused = false, requirePixelDelivery = true, wantedItem = wantedB))
+        assertTrue(engine.regrantAccess(idA, PRIMARY_CAMERA_TREE))
+        engine.scanAll(idA)
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+
+        // Negative twin: setKinds toggling non-photo kinds preserves epoch and pending walk.
+        val epochBeforeNonPhotoKind = engine.photoAuthEpoch(idA)
+        assertTrue(engine.setKinds(idA, FolderKinds(notes = false, documents = false, photos = true)))
+        assertEquals(epochBeforeNonPhotoKind, engine.photoAuthEpoch(idA))
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+
+        // Positive: setKinds toggling photos off and back on bumps both times and clears walk.
+        assertTrue(engine.setKinds(idA, FolderKinds(photos = false)))
+        val epochAfterPhotosOff = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterPhotosOff > epochBeforeNonPhotoKind)
+        assertFalse(idA in engine.pendingPhotoWalkFolderIds())
+        assertTrue(engine.setKinds(idA, FolderKinds(photos = true)))
+        val epochAfterPhotosOn = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterPhotosOn > epochAfterPhotosOff)
+
+        // setReadRemoteContents: changing value bumps epoch and clears pending walk; unchanged is no-op.
+        engine.scanAll(idA)
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+        val epochBeforeRemote = engine.photoAuthEpoch(idA)
+        assertTrue(engine.setReadRemoteContents(idA, true))
+        val epochAfterRemote = engine.photoAuthEpoch(idA)
+        assertTrue(epochAfterRemote > epochBeforeRemote)
+        assertFalse(idA in engine.pendingPhotoWalkFolderIds())
+        engine.scanAll(idA)
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+        assertTrue(engine.setReadRemoteContents(idA, true))
+        assertEquals(epochAfterRemote, engine.photoAuthEpoch(idA), "unchanged readRemoteContents must preserve epoch")
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds(), "unchanged readRemoteContents must preserve pending walk")
+
+        // setPhotoPathOptedIn(false) -> setPhotoPathOptedIn(true) and false -> optInFolderPhotos both bump on each step.
+        val eOpt0 = engine.photoAuthEpoch(idA)
+        assertTrue(engine.setPhotoPathOptedIn(idA, false))
+        val eOpt1 = engine.photoAuthEpoch(idA)
+        assertTrue(eOpt1 > eOpt0)
+        assertTrue(engine.setPhotoPathOptedIn(idA, true))
+        val eOpt2 = engine.photoAuthEpoch(idA)
+        assertTrue(eOpt2 > eOpt1)
+        assertTrue(engine.setPhotoPathOptedIn(idA, false))
+        val eOpt3 = engine.photoAuthEpoch(idA)
+        assertTrue(eOpt3 > eOpt2)
+        assertTrue(engine.optInFolderPhotos(idA, extraExisting = emptyList()))
+        val eOpt4 = engine.photoAuthEpoch(idA)
+        assertTrue(eOpt4 > eOpt3)
+
+        // turnOffFolder and turnOnFolder bump epoch.
+        assertTrue(engine.turnOffFolder(idA))
+        val eOff = engine.photoAuthEpoch(idA)
+        assertTrue(eOff > eOpt4)
+        assertTrue(engine.turnOnFolder(idA))
+        val eOn = engine.photoAuthEpoch(idA)
+        assertTrue(eOn > eOff)
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(idA, FolderSpan.LAST_30_DAYS))
+
+        // restartSetup bumps epoch for all folders.
+        val ePreRestartA = engine.photoAuthEpoch(idA)
+        val ePreRestartB = engine.photoAuthEpoch(idB)
+        assertTrue(engine.restartSetup())
+        assertTrue(engine.photoAuthEpoch(idA) > ePreRestartA)
+        assertTrue(engine.photoAuthEpoch(idB) > ePreRestartB)
+
+        // removeFolder -> beginSetup of same treeUri yields same deterministic folderId with strictly greater epoch (never reused).
+        val eBeforeRemove = engine.photoAuthEpoch(idA)
+        assertNotNull(engine.removeFolder(idA))
+        val eAfterRemove = engine.photoAuthEpoch(idA)
+        assertTrue(eAfterRemove > eBeforeRemove)
+        val readded = engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started
+        assertEquals(idA, readded.folderId)
+        assertTrue(engine.photoAuthEpoch(readded.folderId) > eAfterRemove, "re-added folder must never reuse prior epoch")
+        assertTrue(epochBInitial < engine.photoAuthEpoch(idB))
+    }
+
+    @Test
+    fun staleEpochCommitsRejectAtomicallyAcrossAllPhotoMutatorsAndOptInResetsRuntimeFields() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:14:22")
+        val movedTree = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera2"
+        fs.put(PRIMARY_CAMERA_TREE, "p1.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/p1.jpg")
+        fs.put(movedTree, "p1.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera2/p1.jpg")
+
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val col = PhotoCollectionRef.Folder("dev-1", folderId)
+        val initialStatus = fakeStatus(folderId, "dev-1")
+        assertNotNull(engine.nextPhotoFullScanPlan(folderId, "Pixel"))
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, initialStatus))
+        assertNotNull(engine.nextPhotoConfigurePlan(folderId, false))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, initialStatus))
+
+        val ps = engine.photoState(folderId)!!
+        val cid = ps.items.keys.single()
+        val lease = CollectionWantedItem(
+            candidateId = cid,
+            wantedRevision = "wrev-1",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.ORIGINAL,
+            maxBytes = ORIGINAL_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        assertTrue(engine.recordPhotoWanted(folderId, col, listOf(lease)))
+        assertTrue(engine.notePhotoSettleHold(folderId, clock.nowMs() + 30_000L))
+        val originalSettleHold = ps.settleHoldUntilMs
+        assertNotNull(originalSettleHold)
+        val originalSyncedRev = ps.items[cid]!!.syncedRevision
+        assertNotNull(originalSyncedRev)
+
+        // Revoke via regrantAccess(movedTree): keeps live photoStates[folderId] and pendingWanted non-empty
+        // so every epoch guard is non-vacuously tested against live state!
+        val staleEpoch = engine.photoAuthEpoch(folderId)
+        assertTrue(engine.regrantAccess(folderId, movedTree))
+        assertTrue(engine.photoAuthEpoch(folderId) > staleEpoch)
+        assertTrue(ps.pendingWanted.containsKey(cid))
+
+        val otherCol = PhotoCollectionRef.Folder("dev-stale", folderId)
+        val otherStatus = fakeStatus(folderId, "dev-stale")
+        assertFalse(engine.markPhotoStatusReported(folderId, "revoked", "grant_lost", otherStatus, expectedEpoch = staleEpoch))
+        assertEquals("authorized" to null, ps.lastReportedAccess)
+
+        assertFalse(engine.hydratePhotoCollection(folderId, otherCol, expectedEpoch = staleEpoch))
+        assertEquals(col, ps.runtimeCollection)
+
+        assertFalse(engine.markPhotoFullScanCompleted(folderId, otherStatus, expectedEpoch = staleEpoch))
+        assertEquals(col, ps.runtimeCollection)
+
+        ps.configDirty = true
+        assertFalse(engine.markPhotoConfigureApplied(folderId, otherStatus, expectedEpoch = staleEpoch))
+        assertTrue(ps.configDirty)
+        ps.configDirty = false
+
+        val fakeChangeReq = FolderPhotoScanChangesRequest(
+            folderId = folderId,
+            addedOrUpdated = emptyList(),
+            removedIds = listOf(cid),
+            completeListing = true,
+        )
+        assertFalse(engine.markPhotoChangesApplied(folderId, fakeChangeReq, otherStatus, expectedEpoch = staleEpoch))
+
+        val extraLease = CollectionWantedItem(
+            candidateId = "fp-999",
+            wantedRevision = "wrev-999",
+            selectionRevision = "srev-9",
+            deliveryMode = PhotoDeliveryMode.ORIGINAL,
+            maxBytes = ORIGINAL_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        assertFalse(engine.recordPhotoWanted(folderId, otherCol, listOf(extraLease), expectedEpoch = staleEpoch, appPaused = false))
+        assertFalse(ps.pendingWanted.containsKey("fp-999"))
+
+        val receipt = PixelReceiptAck(
+            collection = col,
+            candidateId = cid,
+            wantedRevision = "wrev-1",
+            rendition = RenditionIdentity(RenditionKind.PROVIDER_TRANSFORMED, transformReason = "android_saf_unverified_original"),
+            clientClass = PixelReceiptClientClass.DELIVERED,
+            receiptId = "rcpt-stale",
+        )
+        assertFalse(engine.applyPhotoReceiptAck(folderId, receipt, expectedEpoch = staleEpoch))
+        assertTrue(ps.pendingWanted.containsKey(cid))
+        assertEquals(0L, engine.folderById(folderId)!!.itemsTakenIn)
+
+        assertFalse(engine.releasePhotoWantedNotWanted(folderId, cid, "wrev-1", expectedEpoch = staleEpoch))
+        assertTrue(ps.pendingWanted.containsKey(cid))
+
+        assertFalse(engine.releasePhotoWantedAfterNonCopy(folderId, cid, "wrev-1", WantedNonCopyStatus.GONE, expectedEpoch = staleEpoch))
+        assertTrue(ps.pendingWanted.containsKey(cid))
+
+        assertFalse(engine.markPhotoRevisionChanged(folderId, cid, null, expectedEpoch = staleEpoch, appPaused = false, wantedItem = lease))
+        assertEquals(originalSyncedRev, ps.items[cid]!!.syncedRevision)
+        assertFalse(ps.items[cid]!!.reprobeRequired)
+
+        assertFalse(engine.notePhotoSettleHold(folderId, clock.nowMs() + 99_000L, expectedEpoch = staleEpoch, appPaused = false, wantedItem = lease))
+        assertEquals(originalSettleHold, ps.settleHoldUntilMs)
+
+        assertFalse(engine.clearPhotoSettleHold(folderId, expectedEpoch = staleEpoch))
+        assertEquals(originalSettleHold, ps.settleHoldUntilMs)
+
+        assertFalse(engine.markPhotoRetryBackoff(folderId, expectedEpoch = staleEpoch))
+        assertNull(ps.retryAfterMs)
+
+        assertFalse(engine.markPhotoScanRestart(folderId, expectedEpoch = staleEpoch))
+        assertFalse(ps.needsFullScan)
+
+        // Probe chunk with stale epoch must be rejected even when a newer walk exists.
+        engine.scanAll(folderId)
+        val (liveWalk, _) = engine.planPendingPhotoProbes(folderId)!!
+        assertFalse(engine.applyPendingPhotoProbesChunk(folderId, emptyList(), finalChunk = true, walkId = liveWalk.walkId, expectedEpoch = staleEpoch))
+        assertTrue(folderId in engine.pendingPhotoWalkFolderIds())
+
+        // Step 1 off -> on -> off turn-off race: completing turn-off for epoch1 preserves epoch3's pending turn-off.
+        assertTrue(engine.setPhotoPathOptedIn(folderId, false))
+        val turnOffEpoch1 = engine.photoAuthEpoch(folderId)
+        assertTrue(folderId in engine.pendingPhotoTurnOffs())
+        assertTrue(engine.optInFolderPhotos(folderId, extraExisting = emptyList()))
+        assertFalse(folderId in engine.pendingPhotoTurnOffs())
+        assertTrue(engine.setPhotoPathOptedIn(folderId, false))
+        val turnOffEpoch2 = engine.photoAuthEpoch(folderId)
+        assertTrue(turnOffEpoch2 > turnOffEpoch1)
+        assertTrue(folderId in engine.pendingPhotoTurnOffs())
+        assertFalse(engine.markPhotoTurnOffCompleted(folderId, expectedEpoch = turnOffEpoch1))
+        assertTrue(folderId in engine.pendingPhotoTurnOffs(), "stale turn-off completion must not clear newer opt-out")
+        assertTrue(engine.markPhotoTurnOffCompleted(folderId, expectedEpoch = turnOffEpoch2))
+        assertFalse(folderId in engine.pendingPhotoTurnOffs())
+
+        // optInExistingFolder resets all 6 transient runtime fields.
+        val dirtyState = PhotoFolderState().apply {
+            runtimeCollection = col
+            lastStatus = initialStatus
+            retryAfterMs = clock.nowMs() + 10_000L
+            settleHoldUntilMs = clock.nowMs() + 20_000L
+            lastReportedAccess = "revoked" to "grant_lost"
+            statusRefreshPending = true
+        }
+        dirtyState.optInExistingFolder(emptyList())
+        assertNull(dirtyState.runtimeCollection)
+        assertNull(dirtyState.lastStatus)
+        assertNull(dirtyState.retryAfterMs)
+        assertNull(dirtyState.settleHoldUntilMs)
+        assertNull(dirtyState.lastReportedAccess)
+        assertFalse(dirtyState.statusRefreshPending)
+    }
+
+    @Test
+    fun concurrentFullScanChangesConfigureAndTimeoutMappingPreserveNewerState() {
+        val dir = tempDir()
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        val ledgerFile = File(dir, "ledger.json")
+        val engine = FolderEngine(ledgerFile, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val picA = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        val picB = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:01:00")
+        val picBEdited = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:01:30") + ByteArray(64) { 7 }
+        val picC = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:02:00")
+        val picD = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:03:00")
+        val picE = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:04:00")
+
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", picA, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+        fs.put(PRIMARY_CAMERA_TREE, "b.jpg", picB, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/b.jpg")
+        fs.put(PRIMARY_CAMERA_TREE, "c.jpg", picC, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/c.jpg")
+
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+
+        val ps = engine.photoState(folderId)!!
+        val cidA = ps.items.values.first { it.relPath == "a.jpg" }.candidateId
+        val cidB = ps.items.values.first { it.relPath == "b.jpg" }.candidateId
+        val cidC = ps.items.values.first { it.relPath == "c.jpg" }.candidateId
+        assertNull(ps.items[cidA]!!.syncedRevision)
+
+        // 1. Build Step 3 full-scan plan, then mutate concurrently (add d.jpg, edit b.jpg, delete unsynced a.jpg, unlockPhotoHistory).
+        val epoch = engine.photoAuthEpoch(folderId)
+        val scanPlan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertEquals(3, scanPlan.sentCandidates.size)
+
+        fs.remove(PRIMARY_CAMERA_TREE, "a.jpg")
+        fs.put(PRIMARY_CAMERA_TREE, "b.jpg", picBEdited, modifiedMs = clock.nowMs() - 60_000L, docId = "primary:DCIM/Camera/b.jpg")
+        fs.put(PRIMARY_CAMERA_TREE, "d.jpg", picD, modifiedMs = clock.nowMs() - 60_000L, docId = "primary:DCIM/Camera/d.jpg")
+        assertTrue(engine.unlockPhotoHistory(folderId, RangeSpec.all()))
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+
+        // Complete the earlier full scan with its snapshotted plan.
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = scanPlan))
+        val cidD = ps.items.values.first { it.relPath == "d.jpg" }.candidateId
+        assertEquals(ps.items[cidC]!!.revision, ps.items[cidC]!!.syncedRevision, "unchanged sent item must be marked synced")
+        assertTrue(ps.items[cidB]!!.syncedRevision != ps.items[cidB]!!.revision, "concurrently edited item must NOT be marked synced at new revision")
+        assertNull(ps.items[cidD]!!.syncedRevision, "concurrently added item must NOT be marked synced")
+        assertTrue(cidA in ps.pendingRemovedIds, "unsynced item deleted during in-flight full scan must be queued for removal to prevent ghost")
+        assertTrue(ps.needsFullScan, "concurrent unlockPhotoHistory must preserve needsFullScan")
+
+        // Finish the follow-up full scan cleanly.
+        val scanPlan2 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = scanPlan2))
+        assertFalse(ps.needsFullScan)
+        assertTrue(ps.pendingRemovedIds.isEmpty())
+
+        // 2. Step 5 concurrent unsynced deletion during in-flight scan/changes prevents ghost candidate.
+        fs.put(PRIMARY_CAMERA_TREE, "e.jpg", picE, modifiedMs = clock.nowMs() - 60_000L, docId = "primary:DCIM/Camera/e.jpg")
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val cidE = ps.items.values.first { it.relPath == "e.jpg" }.candidateId
+        assertNull(ps.items[cidE]!!.syncedRevision)
+        val changes = engine.nextPhotoChanges(folderId)
+        assertEquals(1, changes.size)
+        assertEquals(listOf(cidE), changes[0].addedOrUpdated.map { it.candidateId })
+        fs.remove(PRIMARY_CAMERA_TREE, "e.jpg")
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        assertNull(ps.items[cidE])
+        assertTrue(engine.markPhotoChangesApplied(folderId, changes[0], fakeStatus(folderId, "dev-1"), expectedEpoch = epoch))
+        assertTrue(cidE in ps.pendingRemovedIds, "unsynced candidate deleted during in-flight scan/changes must be recorded in pendingRemovedIds")
+        val removalChanges = engine.nextPhotoChanges(folderId)
+        assertEquals(listOf(cidE), removalChanges.single().removedIds)
+        assertTrue(engine.markPhotoChangesApplied(folderId, removalChanges.single(), fakeStatus(folderId, "dev-1"), expectedEpoch = epoch))
+        assertTrue(ps.pendingRemovedIds.isEmpty())
+
+        // 3. Step 4 configure and unlockHistory mutual exclusion (even if in-flight configure fails with 503 or succeeds later).
+        ps.pendingRange = RangeSpec.none()
+        ps.pendingWidenRange = null
+        ps.configDirty = true
+        val cfgPlan = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(RangeSpec.none(), cfgPlan.request.range)
+        assertNull(cfgPlan.request.widenRange)
+
+        // Concurrent unlockPhotoHistory clears pendingRange immediately so range and widenRange NEVER coexist.
+        assertTrue(engine.unlockPhotoHistory(folderId, RangeSpec.all()))
+        assertNull(ps.pendingRange, "unlockHistory must clear mutually exclusive pendingRange immediately")
+        assertEquals(RangeSpec.all(), ps.pendingWidenRange)
+
+        // When earlier configure(range=none) succeeds, configDirty and newer pendingWidenRange survive.
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = cfgPlan))
+        assertTrue(ps.configDirty, "concurrent unlockPhotoHistory must keep configDirty=true")
+        assertNull(ps.pendingRange)
+        assertEquals(RangeSpec.all(), ps.pendingWidenRange)
+
+        // Drain the follow-up scan & configure, then verify concurrent owner mutations preserve configDirty.
+        engine.scanAll(folderId)
+        runPendingPhotoProbes(engine, edge)
+        val scanPlan3 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = scanPlan3))
+
+        val ownerMutations: List<() -> Unit> = listOf(
+            { assertTrue(engine.pauseFolder(folderId)) },
+            { assertTrue(engine.resumeFolder(folderId)) },
+            { assertTrue(engine.setPhotoKeepOriginals(folderId, true)) },
+            { assertTrue(engine.setPhotoInterpretation(folderId, FolderInterpretation.MIXED)) },
+            { assertTrue(engine.setFacet(folderId, FacetOption("work", "Work"))) },
+        )
+        for (mutate in ownerMutations) {
+            ps.configDirty = true
+            val p = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+            mutate()
+            assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), expectedEpoch = epoch, plan = p))
+            assertTrue(ps.configDirty, "concurrent owner mutation during in-flight configure must keep configDirty=true")
+        }
+
+        // 4. resolvePhotoAuthStatus mapping (timeout fails closed distinctly from revoked and pairing-left).
+        assertEquals(
+            PhotoAuthStatus.TIMED_OUT,
+            resolvePhotoAuthStatus(pairingBefore = true, folderPhotosEnabled = true, actorResult = null, pairingAfter = true),
+        )
+        assertEquals(
+            PhotoAuthStatus.PAIRING_LEFT,
+            resolvePhotoAuthStatus(pairingBefore = true, folderPhotosEnabled = true, actorResult = null, pairingAfter = false),
+        )
+        assertEquals(
+            PhotoAuthStatus.PAIRING_LEFT,
+            resolvePhotoAuthStatus(pairingBefore = false, folderPhotosEnabled = true, actorResult = true, pairingAfter = true),
+        )
+        assertEquals(
+            PhotoAuthStatus.REVOKED,
+            resolvePhotoAuthStatus(pairingBefore = true, folderPhotosEnabled = false, actorResult = true, pairingAfter = true),
+        )
+        assertEquals(
+            PhotoAuthStatus.REVOKED,
+            resolvePhotoAuthStatus(pairingBefore = true, folderPhotosEnabled = true, actorResult = false, pairingAfter = true),
+        )
+        assertEquals(
+            PhotoAuthStatus.AUTHORIZED,
+            resolvePhotoAuthStatus(pairingBefore = true, folderPhotosEnabled = true, actorResult = true, pairingAfter = true),
+        )
+    }
 }

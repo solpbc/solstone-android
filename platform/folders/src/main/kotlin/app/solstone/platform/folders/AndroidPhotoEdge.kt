@@ -301,6 +301,7 @@ class AndroidPhotoEdge(
             when (streamRes) {
                 is SafStreamResult.Ok -> {
                     if (!isExternal) counters.recordRemoteHydration()
+                    counters.recordFullRead()
                 }
                 SafStreamResult.Missing -> return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
                 SafStreamResult.PermissionLost -> return PhotoEdgeResult.Err(PhotoPrepareFailure.PermissionLost)

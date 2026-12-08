@@ -33,6 +33,7 @@ data class PendingPhotoWalk(
     val photoWalked: List<WalkedPhotoFile>,
     val completeListing: Boolean,
     val allowRemote: Boolean,
+    val authEpoch: Long = 0L,
 )
 
 /** Snapshot handed to out-of-lock photo wanted preparation. */
@@ -44,7 +45,53 @@ data class PhotoWantedPrepContext(
     val photoState: PhotoFolderState,
     val items: List<CollectionWantedItem>,
     val photoSettleMs: Long,
+    val authEpoch: Long = 0L,
 )
+
+/** Outgoing full-scan payload paired with the exact candidate/removal snapshot and scan version it was built from. */
+data class PhotoFullScanPlan(
+    val start: FolderPhotoScanStartRequest,
+    val batches: List<FolderPhotoScanBatchRequest>,
+    val finish: FolderPhotoScanFinishRequest,
+    val sentCandidates: List<FolderPhotoCandidate>,
+    val wasBootstrap: Boolean,
+    val removedIdsSnapshot: Set<String>,
+    val scanVersion: Long,
+)
+
+/** Outgoing configure payload paired with the config version it was built from. */
+data class PhotoConfigurePlan(
+    val request: FolderPhotoConfigureRequest,
+    val configVersion: Long,
+)
+
+/** Non-null wrapper for actor-serialized photo steps so an actor timeout (`null`) never collapses to no-work or revocation. */
+sealed class PhotoActorStep<out T> {
+    data class Value<T>(val value: T) : PhotoActorStep<T>()
+    data object NoWork : PhotoActorStep<Nothing>()
+    data object Revoked : PhotoActorStep<Nothing>()
+}
+
+/** Live authorization status across pairing, capability, actor liveness, and folder policy. */
+enum class PhotoAuthStatus {
+    AUTHORIZED,
+    REVOKED,
+    PAIRING_LEFT,
+    TIMED_OUT,
+}
+
+fun resolvePhotoAuthStatus(
+    pairingBefore: Boolean,
+    folderPhotosEnabled: Boolean,
+    actorResult: Boolean?,
+    pairingAfter: Boolean,
+): PhotoAuthStatus = when {
+    !pairingBefore || !pairingAfter -> PhotoAuthStatus.PAIRING_LEFT
+    !folderPhotosEnabled -> PhotoAuthStatus.REVOKED
+    actorResult == null -> PhotoAuthStatus.TIMED_OUT
+    actorResult -> PhotoAuthStatus.AUTHORIZED
+    else -> PhotoAuthStatus.REVOKED
+}
 
 fun isStillPhotoExt(ext: String?): Boolean =
     ext != null && ext.lowercase(Locale.ROOT) in SUPPORTED_STILL_EXTENSIONS
@@ -101,6 +148,48 @@ class FolderEngine(
     private val pendingPhotoWalks: MutableMap<String, PendingPhotoWalk> = LinkedHashMap()
     private val photoSettlingDeadlinesMs: MutableMap<String, Long> = LinkedHashMap()
     private var nextPhotoWalkId: Long = 1L
+    private var nextPhotoAuthEpoch: Long = 1L
+    private val photoAuthEpochs: MutableMap<String, Long> = HashMap()
+
+    fun photoAuthEpoch(folderId: String): Long = photoAuthEpochs[folderId] ?: 0L
+
+    private fun bumpPhotoAuthEpoch(folderId: String) {
+        photoAuthEpochs[folderId] = nextPhotoAuthEpoch++
+        pendingPhotoWalks.remove(folderId)
+    }
+
+    /**
+     * Single narrow live authorization check for in-flight folder-photo sync and wanted delivery.
+     *
+     * Verifies the folder still exists at [expectedEpoch], shared folder-photo network sync is
+     * enabled, the folder mode allows photo sync, and live [PhotoFolderState] exists without ever
+     * recreating deleted state. When [requirePixelDelivery] is `true`, also enforces active
+     * unpaused healthy delivery state (`ON`, `!appPaused`, `attention == null`, clean scan/config)
+     * and — when [wantedItem] is supplied — that the exact `(candidateId, wantedRevision)` lease is
+     * still pending.
+     */
+    fun isPhotoPassAuthorized(
+        folderId: String,
+        expectedEpoch: Long,
+        appPaused: Boolean,
+        requirePixelDelivery: Boolean = false,
+        wantedItem: CollectionWantedItem? = null,
+    ): Boolean {
+        if (photoAuthEpoch(folderId) != expectedEpoch) return false
+        val folder = folderById(folderId) ?: return false
+        if (!folder.sharedPhotoPathNetwork()) return false
+        if (folder.mode != FolderMode.ON && folder.mode != FolderMode.PAUSED) return false
+        val ps = photoStates[folderId] ?: return false
+        if (!requirePixelDelivery) return true
+
+        if (folder.mode != FolderMode.ON || appPaused || folder.attention != null) return false
+        if (!ps.scanCompleted || ps.needsFullScan || ps.configDirty) return false
+        if (wantedItem != null) {
+            val lease = ps.pendingWanted[wantedItem.candidateId] ?: return false
+            if (lease.item.wantedRevision != wantedItem.wantedRevision) return false
+        }
+        return true
+    }
 
     var supported: SupportedList = SupportedList()
         private set
@@ -206,7 +295,17 @@ class FolderEngine(
     }
 
     fun setJournalSupportsFolderPhotos(supported: Boolean?) {
+        val prev = journalSupportsFolderPhotos
         journalSupportsFolderPhotos = supported
+        if (prev != supported && !(prev == null && supported == true)) {
+            val affected = LinkedHashSet<String>()
+            folders.forEach { affected.add(it.id) }
+            affected.addAll(pendingPhotoWalks.keys)
+            affected.addAll(pendingPhotoTurnOffs)
+            for (id in affected) {
+                bumpPhotoAuthEpoch(id)
+            }
+        }
         var changed = false
         if (supported == true) {
             for (i in folders.indices) {
@@ -313,6 +412,7 @@ class FolderEngine(
             photoInterpretation = suggestedInterpretation,
         )
         folders.add(record)
+        bumpPhotoAuthEpoch(record.id)
         save()
         return BeginSetupResult.Started(record.id, overlap)
     }
@@ -327,6 +427,9 @@ class FolderEngine(
         val updated = prev.copy(kinds = kinds, preview = null)
         updated.applyKindChoices(updated.sharedPhotoPathLocal())
         folders[idx] = updated
+        if (wasPhotos != kinds.photos) {
+            bumpPhotoAuthEpoch(folderId)
+        }
         if (photoOptedIn) {
             if (wasPhotos && !kinds.photos) {
                 pendingPhotoTurnOffs.add(folderId)
@@ -338,6 +441,8 @@ class FolderEngine(
                     ps.needsFullScan = true
                     ps.walkPending = true
                     ps.configDirty = true
+                    ps.scanVersion += 1L
+                    ps.configVersion += 1L
                     savePhotoState(folderId)
                 }
             } else if (!wasPhotos && kinds.photos) {
@@ -346,6 +451,8 @@ class FolderEngine(
                 ps.needsFullScan = true
                 ps.walkPending = true
                 ps.configDirty = true
+                ps.scanVersion += 1L
+                ps.configVersion += 1L
                 savePhotoState(folderId)
             }
         }
@@ -366,6 +473,7 @@ class FolderEngine(
         if (idx < 0) return false
         val current = folders[idx]
         pendingPhotoTurnOffs.remove(folderId)
+        bumpPhotoAuthEpoch(folderId)
         val isExisting = current.mode != FolderMode.SETTING_UP
         val updated = current.copy(
             photoPathOptedIn = true,
@@ -412,6 +520,7 @@ class FolderEngine(
             val current = folders[idx]
             return if (current.mode == FolderMode.SETTING_UP) {
                 pendingPhotoTurnOffs.remove(folderId)
+                bumpPhotoAuthEpoch(folderId)
                 val updated = current.copy(
                     photoPathOptedIn = true,
                     photoInterpretation = current.photoInterpretation
@@ -436,6 +545,7 @@ class FolderEngine(
         }
         pendingPhotoWalks.remove(folderId)
         photoSettlingDeadlinesMs.remove(folderId)
+        bumpPhotoAuthEpoch(folderId)
         folders[idx] = current.copy(
             photoPathOptedIn = false,
             photoHistoryOptedIn = null,
@@ -451,6 +561,7 @@ class FolderEngine(
         folders[idx] = folders[idx].copy(photoInterpretation = interpretation)
         photoStates[folderId]?.let { ps ->
             ps.configDirty = true
+            ps.configVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -463,6 +574,7 @@ class FolderEngine(
         folders[idx] = folders[idx].copy(keepOriginals = if (enabled) true else null)
         photoStates[folderId]?.let { ps ->
             ps.configDirty = true
+            ps.configVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -501,7 +613,12 @@ class FolderEngine(
     fun setReadRemoteContents(folderId: String, enabled: Boolean): Boolean {
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
-        folders[idx] = folders[idx].copy(readRemoteContents = if (enabled) true else null)
+        val current = folders[idx]
+        val changed = current.readsRemoteContents() != enabled
+        folders[idx] = current.copy(readRemoteContents = if (enabled) true else null)
+        if (changed) {
+            bumpPhotoAuthEpoch(folderId)
+        }
         save()
         return true
     }
@@ -512,6 +629,7 @@ class FolderEngine(
         folders[idx] = folders[idx].copy(facet = facet)
         photoStates[folderId]?.let { ps ->
             ps.configDirty = true
+            ps.configVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -536,6 +654,9 @@ class FolderEngine(
             label = newLabel?.trim()?.takeIf(String::isNotBlank) ?: current.label,
             attention = null,
         )
+        if (newTreeUri != current.treeUri) {
+            bumpPhotoAuthEpoch(folderId)
+        }
         photoStates[folderId]?.let { ps ->
             ps.retryAfterMs = null
         }
@@ -879,6 +1000,7 @@ class FolderEngine(
         folders[idx] = folders[idx].copy(mode = FolderMode.PAUSED)
         photoStates[folderId]?.let { ps ->
             ps.configDirty = true
+            ps.configVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -891,6 +1013,7 @@ class FolderEngine(
         folders[idx] = folders[idx].copy(mode = FolderMode.ON)
         photoStates[folderId]?.let { ps ->
             ps.configDirty = true
+            ps.configVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -915,6 +1038,7 @@ class FolderEngine(
         )
         pendingPhotoWalks.remove(folderId)
         photoSettlingDeadlinesMs.remove(folderId)
+        bumpPhotoAuthEpoch(folderId)
         if (hadPhotoPath) {
             pendingPhotoTurnOffs.add(folderId)
             photoStates[folderId]?.let { ps ->
@@ -924,6 +1048,8 @@ class FolderEngine(
                 ps.needsFullScan = true
                 ps.walkPending = true
                 ps.configDirty = true
+                ps.scanVersion += 1L
+                ps.configVersion += 1L
                 savePhotoState(folderId)
             }
         }
@@ -935,11 +1061,14 @@ class FolderEngine(
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         pendingPhotoTurnOffs.remove(folderId)
+        bumpPhotoAuthEpoch(folderId)
         folders[idx] = folders[idx].copy(mode = FolderMode.SETTING_UP, returning = true)
         photoStates[folderId]?.let { ps ->
             ps.needsFullScan = true
             ps.walkPending = true
             ps.configDirty = true
+            ps.scanVersion += 1L
+            ps.configVersion += 1L
             savePhotoState(folderId)
         }
         save()
@@ -954,6 +1083,7 @@ class FolderEngine(
         val hadPhotoPath = removed.photoPathOptedIn == true || photoStates.containsKey(folderId)
         pendingPhotoWalks.remove(folderId)
         photoSettlingDeadlinesMs.remove(folderId)
+        bumpPhotoAuthEpoch(folderId)
         if (photoStates.remove(folderId) != null) {
             deletePhotoStateFile(folderId)
         }
@@ -969,9 +1099,17 @@ class FolderEngine(
      * preserving granted folders, switches, opt-in boundaries, and already queued changes.
      */
     fun restartSetup(): Boolean {
+        val affected = LinkedHashSet<String>()
+        folders.forEach { affected.add(it.id) }
+        affected.addAll(pendingPhotoTurnOffs)
+        affected.addAll(pendingPhotoWalks.keys)
+        affected.addAll(photoAuthEpochs.keys)
         pendingPhotoTurnOffs.clear()
         pendingPhotoWalks.clear()
         photoSettlingDeadlinesMs.clear()
+        for (id in affected) {
+            bumpPhotoAuthEpoch(id)
+        }
         for (i in folders.indices) {
             val f = folders[i]
             val nextMode = if (f.mode == FolderMode.ON || f.mode == FolderMode.PAUSED) {
@@ -1520,6 +1658,7 @@ class FolderEngine(
             photoWalked = photoWalked,
             completeListing = walk.complete,
             allowRemote = folder.readsRemoteContents(),
+            authEpoch = photoAuthEpoch(folder.id),
         )
     }
 
@@ -1792,13 +1931,23 @@ class FolderEngine(
 
     fun pendingPhotoWalkFolderIds(): List<String> = pendingPhotoWalks.keys.toList()
 
+    fun hasPendingPhotoWalk(folderId: String, walkId: Long, expectedEpoch: Long? = null): Boolean {
+        val walk = pendingPhotoWalks[folderId] ?: return false
+        if (walk.walkId != walkId) return false
+        val currentEpoch = photoAuthEpoch(folderId)
+        if (walk.authEpoch != currentEpoch) return false
+        if (expectedEpoch != null && expectedEpoch != currentEpoch) return false
+        val folder = folderById(folderId) ?: return false
+        return folder.sharedPhotoPathLocal()
+    }
+
     fun planPendingPhotoProbes(folderId: String): Pair<PendingPhotoWalk, List<PhotoMetadataProbeRequest>>? {
         val walk = pendingPhotoWalks[folderId] ?: return null
         val folder = folderById(folderId) ?: run {
             pendingPhotoWalks.remove(folderId)
             return null
         }
-        if (!folder.sharedPhotoPathLocal()) {
+        if (walk.authEpoch != photoAuthEpoch(folderId) || !folder.sharedPhotoPathLocal()) {
             pendingPhotoWalks.remove(folderId)
             return null
         }
@@ -1822,9 +1971,16 @@ class FolderEngine(
         probes: List<PhotoMetadataProbeResult>,
         finalChunk: Boolean,
         walkId: Long? = null,
+        expectedEpoch: Long? = null,
     ): Boolean {
         val walk = pendingPhotoWalks[folderId] ?: return false
         if (walkId != null && walk.walkId != walkId) return false
+        val currentEpoch = photoAuthEpoch(folderId)
+        if (walk.authEpoch != currentEpoch) {
+            pendingPhotoWalks.remove(folderId)
+            return false
+        }
+        if (expectedEpoch != null && expectedEpoch != currentEpoch) return false
         val folder = folderById(folderId) ?: run {
             pendingPhotoWalks.remove(folderId)
             return false
@@ -1857,16 +2013,31 @@ class FolderEngine(
         return stateChanged
     }
 
-    fun notePhotoSettleHold(folderId: String, settleAtMs: Long) {
-        val ps = photoStates[folderId] ?: return
+    fun notePhotoSettleHold(
+        folderId: String,
+        settleAtMs: Long,
+        expectedEpoch: Long? = null,
+        appPaused: Boolean = false,
+        wantedItem: CollectionWantedItem? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused, requirePixelDelivery = true, wantedItem = wantedItem)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
         val prev = ps.settleHoldUntilMs
         if (prev == null || settleAtMs > prev) {
             ps.settleHoldUntilMs = settleAtMs
         }
+        return true
     }
 
-    fun clearPhotoSettleHold(folderId: String) {
-        photoStates[folderId]?.settleHoldUntilMs = null
+    fun clearPhotoSettleHold(folderId: String, expectedEpoch: Long? = null): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
+        ps.settleHoldUntilMs = null
+        return true
     }
 
     fun nextPhotoSettleDelayMs(): Long? {
@@ -1903,10 +2074,13 @@ class FolderEngine(
 
     fun hasPendingPhotoTurnOffs(): Boolean = pendingPhotoTurnOffs.isNotEmpty()
 
-    fun markPhotoTurnOffCompleted(folderId: String) {
+    fun markPhotoTurnOffCompleted(folderId: String, expectedEpoch: Long? = null): Boolean {
+        if (expectedEpoch != null && photoAuthEpoch(folderId) != expectedEpoch) return false
         if (pendingPhotoTurnOffs.remove(folderId)) {
             save()
+            return true
         }
+        return false
     }
 
     fun photoSyncFolderIds(): List<String> = folders
@@ -2002,17 +2176,22 @@ class FolderEngine(
         accessState: String,
         attentionCode: String?,
         status: PhotoCollectionStatus,
-    ) {
-        val ps = photoStates[folderId] ?: return
+        expectedEpoch: Long? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
         ps.lastReportedAccess = accessState to attentionCode
         ps.retryAfterMs = null
         ps.hydrateStatus(status)
+        return true
     }
 
-    fun nextPhotoFullScan(
+    fun nextPhotoFullScanPlan(
         folderId: String,
         deviceName: String,
-    ): Triple<FolderPhotoScanStartRequest, List<FolderPhotoScanBatchRequest>, FolderPhotoScanFinishRequest>? {
+    ): PhotoFullScanPlan? {
         val folder = folderById(folderId) ?: return null
         if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return null
         val ps = photoStates[folderId] ?: return null
@@ -2024,7 +2203,10 @@ class FolderEngine(
         val nowMs = clock.nowMs()
         if (!ps.needsFullScan || (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs)) return null
         val scanId = "scan-${folder.id}-$nowMs"
-        return ps.buildFullScan(
+        val wasBootstrap = ps.bootstrapZeroScanPending
+        val removedSnapshot = ps.pendingRemovedIds.toHashSet()
+        val scanVersion = ps.scanVersion
+        val (start, batches, finish) = ps.buildFullScan(
             folderId = folder.id,
             scanId = scanId,
             displayName = folder.name,
@@ -2034,33 +2216,85 @@ class FolderEngine(
             keepOriginals = folder.keepsOriginals(),
             facet = folder.facet?.name,
         )
+        val sentCandidates = batches.flatMap { it.candidates }
+        return PhotoFullScanPlan(
+            start = start,
+            batches = batches,
+            finish = finish,
+            sentCandidates = sentCandidates,
+            wasBootstrap = wasBootstrap,
+            removedIdsSnapshot = removedSnapshot,
+            scanVersion = scanVersion,
+        )
     }
 
-    fun hydratePhotoCollection(folderId: String, collection: PhotoCollectionRef) {
-        photoStates[folderId]?.hydrateCollection(collection)
+    fun nextPhotoFullScan(
+        folderId: String,
+        deviceName: String,
+    ): Triple<FolderPhotoScanStartRequest, List<FolderPhotoScanBatchRequest>, FolderPhotoScanFinishRequest>? {
+        val plan = nextPhotoFullScanPlan(folderId, deviceName) ?: return null
+        return Triple(plan.start, plan.batches, plan.finish)
     }
 
-    fun markPhotoFullScanCompleted(folderId: String, status: PhotoCollectionStatus) {
-        val ps = photoStates[folderId] ?: return
-        ps.markFullScanCompleted(status)
+    fun hydratePhotoCollection(
+        folderId: String,
+        collection: PhotoCollectionRef,
+        expectedEpoch: Long? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
+        ps.hydrateCollection(collection)
+        return true
+    }
+
+    fun markPhotoFullScanCompleted(
+        folderId: String,
+        status: PhotoCollectionStatus,
+        expectedEpoch: Long? = null,
+        plan: PhotoFullScanPlan? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
+        val preserveNeedsFullScan = plan != null && ps.scanVersion != plan.scanVersion
+        ps.markFullScanCompleted(
+            status = status,
+            sentCandidates = plan?.sentCandidates,
+            sentWasBootstrap = plan?.wasBootstrap,
+            sentRemovedIds = plan?.removedIdsSnapshot,
+            preserveNeedsFullScan = preserveNeedsFullScan,
+        )
         ps.retryAfterMs = null
         ps.lastReportedAccess = "authorized" to null
         savePhotoState(folderId)
+        return true
     }
 
-    fun markPhotoScanRestart(folderId: String) {
-        val ps = photoStates[folderId] ?: return
+    fun markPhotoScanRestart(folderId: String, expectedEpoch: Long? = null): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
         ps.needsFullScan = true
         ps.retryAfterMs = null
+        ps.scanVersion += 1L
         savePhotoState(folderId)
+        return true
     }
 
-    fun markPhotoRetryBackoff(folderId: String) {
-        val ps = photoStates[folderId] ?: return
+    fun markPhotoRetryBackoff(folderId: String, expectedEpoch: Long? = null): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
         ps.retryAfterMs = clock.nowMs() + PHOTO_RETRY_BACKOFF_MS
+        return true
     }
 
-    fun nextPhotoConfigure(folderId: String, appPaused: Boolean): FolderPhotoConfigureRequest? {
+    fun nextPhotoConfigurePlan(folderId: String, appPaused: Boolean): PhotoConfigurePlan? {
         val folder = folderById(folderId) ?: return null
         if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return null
         val ps = photoStates[folderId] ?: return null
@@ -2070,7 +2304,7 @@ class FolderEngine(
         ) {
             return null
         }
-        return FolderPhotoConfigureRequest(
+        val request = FolderPhotoConfigureRequest(
             folderId = folder.id,
             displayName = folder.name,
             interpretation = folder.effectivePhotoInterpretation(),
@@ -2081,16 +2315,41 @@ class FolderEngine(
             turnOff = false,
             facet = folder.facet?.name,
         )
+        return PhotoConfigurePlan(request = request, configVersion = ps.configVersion)
     }
 
-    fun markPhotoConfigureApplied(folderId: String, status: PhotoCollectionStatus) {
-        val ps = photoStates[folderId] ?: return
-        ps.configDirty = false
-        ps.pendingRange = null
-        ps.pendingWidenRange = null
+    fun nextPhotoConfigure(folderId: String, appPaused: Boolean): FolderPhotoConfigureRequest? =
+        nextPhotoConfigurePlan(folderId, appPaused)?.request
+
+    fun markPhotoConfigureApplied(
+        folderId: String,
+        status: PhotoCollectionStatus,
+        expectedEpoch: Long? = null,
+        plan: PhotoConfigurePlan? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
+        if (plan != null) {
+            if (ps.pendingRange == plan.request.range) {
+                ps.pendingRange = null
+            }
+            if (ps.pendingWidenRange == plan.request.widenRange) {
+                ps.pendingWidenRange = null
+            }
+            if (ps.configVersion == plan.configVersion) {
+                ps.configDirty = false
+            }
+        } else {
+            ps.configDirty = false
+            ps.pendingRange = null
+            ps.pendingWidenRange = null
+        }
         ps.retryAfterMs = null
         ps.hydrateStatus(status)
         savePhotoState(folderId)
+        return true
     }
 
     fun nextPhotoChanges(folderId: String): List<FolderPhotoScanChangesRequest> {
@@ -2106,43 +2365,47 @@ class FolderEngine(
         folderId: String,
         req: FolderPhotoScanChangesRequest,
         status: PhotoCollectionStatus,
-    ) {
-        val ps = photoStates[folderId] ?: return
-        ps.markChangesApplied(req, status)
-        ps.retryAfterMs = null
-        savePhotoState(folderId)
-    }
-
-    fun canPollPhotoWanted(folderId: String, appPaused: Boolean): Boolean {
-        val folder = folderById(folderId) ?: return false
-        if (!folder.sharedPhotoPathNetwork() ||
-            folder.mode != FolderMode.ON ||
-            appPaused ||
-            folder.attention != null
-        ) {
+        expectedEpoch: Long? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
             return false
         }
         val ps = photoStates[folderId] ?: return false
+        ps.markChangesApplied(req, status)
+        ps.retryAfterMs = null
+        savePhotoState(folderId)
+        return true
+    }
+
+    fun canPollPhotoWanted(folderId: String, appPaused: Boolean): Boolean {
+        val epoch = photoAuthEpoch(folderId)
+        if (!isPhotoPassAuthorized(folderId, epoch, appPaused, requirePixelDelivery = true)) return false
+        val ps = photoStates[folderId] ?: return false
         val nowMs = clock.nowMs()
-        return ps.scanCompleted &&
-            !ps.needsFullScan &&
-            !ps.configDirty &&
-            (ps.retryAfterMs == null || ps.retryAfterMs!! <= nowMs)
+        return ps.retryAfterMs == null || ps.retryAfterMs!! <= nowMs
     }
 
     fun recordPhotoWanted(
         folderId: String,
         collection: PhotoCollectionRef,
         wanted: List<CollectionWantedItem>,
-    ) {
-        val ps = photoStates[folderId] ?: return
+        expectedEpoch: Long? = null,
+        appPaused: Boolean = false,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused, requirePixelDelivery = true)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
         ps.recordWantedBatch(collection, wanted)
         savePhotoState(folderId)
+        return true
     }
 
     fun photoWantedPrepContext(folderId: String, appPaused: Boolean): PhotoWantedPrepContext? {
+        val epoch = photoAuthEpoch(folderId)
+        if (!isPhotoPassAuthorized(folderId, epoch, appPaused, requirePixelDelivery = false)) return null
         val folder = folderById(folderId) ?: return null
-        if (!folder.sharedPhotoPathNetwork() || folder.mode != FolderMode.ON || appPaused) return null
+        if (folder.mode != FolderMode.ON || appPaused) return null
         val ps = photoStates[folderId] ?: return null
         val nowMs = clock.nowMs()
         if (ps.pendingWanted.isEmpty() ||
@@ -2161,14 +2424,26 @@ class FolderEngine(
             photoState = ps.deepCopy(),
             items = ps.pendingWanted.values.map { it.item },
             photoSettleMs = photoSettleMs,
+            authEpoch = epoch,
         )
     }
 
-    fun markPhotoRevisionChanged(folderId: String, candidateId: String, currentRevision: String?) {
-        val ps = photoStates[folderId] ?: return
+    fun markPhotoRevisionChanged(
+        folderId: String,
+        candidateId: String,
+        currentRevision: String?,
+        expectedEpoch: Long? = null,
+        appPaused: Boolean = false,
+        wantedItem: CollectionWantedItem? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused, requirePixelDelivery = true, wantedItem = wantedItem)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
         if (ps.noteRevisionChanged(candidateId, currentRevision)) {
             savePhotoState(folderId)
         }
+        return true
     }
 
     /** Validates a `source="folder"` `metadata_ack`. NEVER releases any entry from `pendingWanted`. */
@@ -2178,7 +2453,14 @@ class FolderEngine(
     }
 
     /** Applies a verified `PixelReceiptAck` from `POST /app/devices/ingest` (`source = "photos"`). */
-    fun applyPhotoReceiptAck(folderId: String, ack: PixelReceiptAck): Boolean {
+    fun applyPhotoReceiptAck(
+        folderId: String,
+        ack: PixelReceiptAck,
+        expectedEpoch: Long? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
         val ps = photoStates[folderId] ?: return false
         val released = ps.applyPixelReceiptAck(ack)
         if (released) {
@@ -2197,7 +2479,15 @@ class FolderEngine(
         return released
     }
 
-    fun releasePhotoWantedNotWanted(folderId: String, candidateId: String, wantedRevision: String): Boolean {
+    fun releasePhotoWantedNotWanted(
+        folderId: String,
+        candidateId: String,
+        wantedRevision: String,
+        expectedEpoch: Long? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
         val ps = photoStates[folderId] ?: return false
         val released = ps.releaseWantedNotWanted(candidateId, wantedRevision)
         if (released) savePhotoState(folderId)
@@ -2209,10 +2499,15 @@ class FolderEngine(
         candidateId: String,
         wantedRevision: String,
         status: WantedNonCopyStatus,
-    ) {
-        val ps = photoStates[folderId] ?: return
+        expectedEpoch: Long? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
         ps.releaseWantedAfterNonCopy(candidateId, wantedRevision, status)
         savePhotoState(folderId)
+        return true
     }
 
     private fun FolderRecord.canDeliverPending(): Boolean =

@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.work.WorkerParameters
 import app.solstone.core.folders.ActivityVerb
 import app.solstone.core.folders.BeginSetupResult
+import app.solstone.core.folders.CollectionWantedItem
 import app.solstone.core.folders.ConfirmResult
 import app.solstone.core.folders.DEFAULT_PHOTO_SETTLE_MS
 import app.solstone.core.folders.DeliveryOutcome
@@ -34,7 +35,11 @@ import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
 import app.solstone.core.folders.FolderUploadReply
+import app.solstone.core.folders.PhotoActorStep
+import app.solstone.core.folders.PhotoAuthStatus
+import app.solstone.core.folders.PhotoConfigurePlan
 import app.solstone.core.folders.PhotoEdge
+import app.solstone.core.folders.PhotoFullScanPlan
 import app.solstone.core.folders.PhotoIoCounters
 import app.solstone.core.folders.PhotoIoSnapshot
 import app.solstone.core.folders.PhotoMetadataProbeResult
@@ -64,6 +69,7 @@ import app.solstone.core.folders.photoScanStart
 import app.solstone.core.folders.photoStatus
 import app.solstone.core.folders.photoWanted
 import app.solstone.core.folders.prepareFolderUpload
+import app.solstone.core.folders.resolvePhotoAuthStatus
 import app.solstone.core.folders.sha256Hex
 import app.solstone.core.folders.uploadCollectionPhoto
 import app.solstone.core.folders.uploadPreparedFolderSegment
@@ -699,15 +705,16 @@ class FoldersSession(
                 capability = caps.folder
                 capabilityFingerprint = clientCertFingerprint
             }
-            if (caps.folderPhotos != null) {
-                folderPhotosCapability = caps.folderPhotos
-            }
-            checks.blocking(10) {
+            val synced = checks.blocking(10) {
                 if (caps.folderPhotos != null) {
                     engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
+                    folderPhotosCapability = caps.folderPhotos
                 }
                 publishLocked()
+                true
             }
+            if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
+            if (synced != true) return FolderStageResult.RETRY
         }
         if (caps?.folder == false) {
             return FolderStageResult.CLEAN
@@ -721,9 +728,17 @@ class FoldersSession(
             when (val sup = runCatching { fetchFolderSupported(client) }.getOrNull()) {
                 SupportedFetchResult.AuthStop -> return FolderStageResult.AUTH_STOP
                 is SupportedFetchResult.Loaded -> {
-                    supportedRefreshAtMs = android.os.SystemClock.elapsedRealtime() + 5L * 60_000L
-                    supportedLoadedForPairing = clientCertFingerprint
-                    checks.blocking(10) { engine.updateSupported(sup.supported) }
+                    val updated = checks.blocking(10) {
+                        engine.updateSupported(sup.supported)
+                        true
+                    }
+                    if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
+                    if (updated == true) {
+                        supportedRefreshAtMs = android.os.SystemClock.elapsedRealtime() + 5L * 60_000L
+                        supportedLoadedForPairing = clientCertFingerprint
+                    } else if (supportedLoadedForPairing != clientCertFingerprint) {
+                        return FolderStageResult.RETRY
+                    }
                 }
                 else -> if (supportedLoadedForPairing != clientCertFingerprint) return FolderStageResult.RETRY else Unit
             }
@@ -751,15 +766,17 @@ class FoldersSession(
             publishLocked()
             true
         }
+        if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
         if (scanRan != true) {
             return FolderStageResult.RETRY
         }
-        drainPendingPhotoProbesBlocking(
+        val probesOk = drainPendingPhotoProbesBlocking(
             signal = null,
             pairingCurrent = pairingCurrent,
             queueWhenDone = false,
         )
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
+        if (!probesOk) return FolderStageResult.RETRY
 
         var hadRetryable = false
         var sentCount = 0
@@ -836,8 +853,11 @@ class FoldersSession(
             }
         }
 
-        val moreReady = (checks.blocking(10) { hasPendingWorkToQueueLocked() } == true) || morePhotosWanted
-        if (moreReady && !hadRetryable) {
+        val moreReadyCheck = checks.blocking(10) { hasPendingWorkToQueueLocked() }
+        if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
+        if (moreReadyCheck == null) {
+            hadRetryable = true
+        } else if ((moreReadyCheck || morePhotosWanted) && !hadRetryable) {
             onQueued()
         }
         return if (hadRetryable) FolderStageResult.RETRY else FolderStageResult.CLEAN
@@ -850,6 +870,7 @@ class FoldersSession(
 
     private sealed class PhotoStatusStepOutcome {
         data object Continue : PhotoStatusStepOutcome()
+        data object Revoked : PhotoStatusStepOutcome()
         data object RetryFolder : PhotoStatusStepOutcome()
         data class Stop(val outcome: PhotoSyncStageOutcome) : PhotoStatusStepOutcome()
     }
@@ -862,93 +883,240 @@ class FoldersSession(
         var moreWantedOnServer = false
         val deviceName = localDeviceName()
 
-        fun handleDisabled() {
-            folderPhotosCapability = false
-            checks.blocking(10) {
+        fun handleDisabled(): FolderStageResult {
+            val synced = checks.blocking(10) {
+                folderPhotosCapability = false
                 engine.setJournalSupportsFolderPhotos(false)
                 publishLocked()
+                true
+            }
+            if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
+            if (synced != true) {
+                folderPhotosCapability = false
+                return FolderStageResult.RETRY
+            }
+            return FolderStageResult.CLEAN
+        }
+
+        fun checkPhotoPassAuthorized(
+            folderId: String,
+            expectedEpoch: Long,
+            requirePixelDelivery: Boolean = false,
+            wantedItem: CollectionWantedItem? = null,
+        ): PhotoAuthStatus {
+            val pairingBefore = pairingCurrent()
+            val enabled = folderPhotosCapability == true
+            val actorResult = if (pairingBefore && enabled) {
+                checks.blocking(10) {
+                    engine.isPhotoPassAuthorized(
+                        folderId = folderId,
+                        expectedEpoch = expectedEpoch,
+                        appPaused = ownerStopped(),
+                        requirePixelDelivery = requirePixelDelivery,
+                        wantedItem = wantedItem,
+                    )
+                }
+            } else {
+                null
+            }
+            return resolvePhotoAuthStatus(
+                pairingBefore = pairingBefore,
+                folderPhotosEnabled = enabled,
+                actorResult = actorResult,
+                pairingAfter = pairingCurrent(),
+            )
+        }
+
+        fun commitBackoffOrRestart(
+            folderId: String,
+            passEpoch: Long,
+            restart: Boolean,
+        ): PhotoAuthStatus {
+            if (!pairingCurrent()) return PhotoAuthStatus.PAIRING_LEFT
+            val ok = checks.blocking(10) {
+                if (restart) {
+                    engine.markPhotoScanRestart(folderId, expectedEpoch = passEpoch)
+                } else {
+                    engine.markPhotoRetryBackoff(folderId, expectedEpoch = passEpoch)
+                }
+            }
+            return when {
+                !pairingCurrent() -> PhotoAuthStatus.PAIRING_LEFT
+                ok == null -> PhotoAuthStatus.TIMED_OUT
+                ok -> PhotoAuthStatus.AUTHORIZED
+                else -> PhotoAuthStatus.REVOKED
             }
         }
 
         fun reportPhotoStatus(
             folderId: String,
-            appPaused: Boolean,
+            passEpoch: Long,
             isPostUpload: Boolean,
         ): PhotoStatusStepOutcome {
-            val statusReq = checks.blocking(10) {
-                engine.nextPhotoStatusReport(folderId, deviceName, appPaused)
-            } ?: return PhotoStatusStepOutcome.Continue
+            if (!pairingCurrent()) return PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+            if (folderPhotosCapability != true) return PhotoStatusStepOutcome.Revoked
+            val reqStep = checks.blocking(10) {
+                val pausedNow = ownerStopped()
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
+                    PhotoActorStep.Revoked
+                } else {
+                    val req = engine.nextPhotoStatusReport(folderId, deviceName, pausedNow)
+                    if (req != null) PhotoActorStep.Value(req) else PhotoActorStep.NoWork
+                }
+            } ?: return if (!pairingCurrent()) {
+                PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+            } else {
+                PhotoStatusStepOutcome.RetryFolder
+            }
+            val statusReq = when (reqStep) {
+                PhotoActorStep.Revoked -> return PhotoStatusStepOutcome.Revoked
+                PhotoActorStep.NoWork -> return PhotoStatusStepOutcome.Continue
+                is PhotoActorStep.Value -> reqStep.value
+            }
+            if (!pairingCurrent()) return PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
             return when (val outcome = runCatching { photoStatus(client, statusReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
                 is PhotoRouteOutcome.Ok -> {
-                    checks.blocking(10) {
-                        engine.markPhotoStatusReported(
+                    if (!pairingCurrent()) return PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+                    val commitStep = checks.blocking(10) {
+                        val applied = engine.markPhotoStatusReported(
                             folderId,
                             statusReq.accessState,
                             statusReq.attentionCode,
                             outcome.value.status,
+                            expectedEpoch = passEpoch,
                         )
-                        publishLocked()
+                        if (applied) {
+                            publishLocked()
+                            PhotoActorStep.Value(Unit)
+                        } else {
+                            PhotoActorStep.Revoked
+                        }
+                    } ?: return if (!pairingCurrent()) {
+                        PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+                    } else {
+                        PhotoStatusStepOutcome.RetryFolder
                     }
-                    PhotoStatusStepOutcome.Continue
+                    when (commitStep) {
+                        is PhotoActorStep.Value -> PhotoStatusStepOutcome.Continue
+                        PhotoActorStep.Revoked, PhotoActorStep.NoWork -> PhotoStatusStepOutcome.Revoked
+                    }
                 }
-                PhotoRouteOutcome.Disabled -> {
-                    handleDisabled()
-                    PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.CLEAN))
-                }
-                PhotoRouteOutcome.AuthStop -> PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP))
+                PhotoRouteOutcome.Disabled ->
+                    PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(handleDisabled()))
+                PhotoRouteOutcome.AuthStop ->
+                    PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP))
                 PhotoRouteOutcome.ScanRestart -> {
-                    checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
-                    if (isPostUpload) PhotoStatusStepOutcome.RetryFolder else PhotoStatusStepOutcome.Continue
+                    when (commitBackoffOrRestart(folderId, passEpoch, restart = true)) {
+                        PhotoAuthStatus.PAIRING_LEFT ->
+                            PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+                        PhotoAuthStatus.REVOKED -> PhotoStatusStepOutcome.Revoked
+                        PhotoAuthStatus.TIMED_OUT -> PhotoStatusStepOutcome.RetryFolder
+                        PhotoAuthStatus.AUTHORIZED ->
+                            if (isPostUpload) PhotoStatusStepOutcome.RetryFolder else PhotoStatusStepOutcome.Continue
+                    }
                 }
                 PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient -> {
                     if (!isPostUpload) {
-                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
+                        when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                            PhotoAuthStatus.PAIRING_LEFT ->
+                                PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+                            PhotoAuthStatus.REVOKED -> PhotoStatusStepOutcome.Revoked
+                            PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> PhotoStatusStepOutcome.RetryFolder
+                        }
+                    } else {
+                        when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                            PhotoAuthStatus.PAIRING_LEFT ->
+                                PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+                            PhotoAuthStatus.REVOKED -> PhotoStatusStepOutcome.Revoked
+                            PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> PhotoStatusStepOutcome.RetryFolder
+                        }
                     }
-                    PhotoStatusStepOutcome.RetryFolder
                 }
-                is PhotoRouteOutcome.Rejected -> PhotoStatusStepOutcome.Continue
+                is PhotoRouteOutcome.Rejected -> when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                    PhotoAuthStatus.PAIRING_LEFT ->
+                        PhotoStatusStepOutcome.Stop(PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT))
+                    PhotoAuthStatus.REVOKED -> PhotoStatusStepOutcome.Revoked
+                    PhotoAuthStatus.TIMED_OUT -> PhotoStatusStepOutcome.RetryFolder
+                    PhotoAuthStatus.AUTHORIZED -> PhotoStatusStepOutcome.Continue
+                }
             }
         }
 
         // Step 1: Flush pending turn-offs strictly scoped to turned-off / removed folders.
-        val turnOffs = checks.blocking(10) { engine.pendingPhotoTurnOffs() }.orEmpty()
-        for (folderId in turnOffs) {
-            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-            val req = FolderPhotoConfigureRequest(folderId = folderId, turnOff = true)
-            when (val outcome = runCatching { photoConfigure(client, req) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                is PhotoRouteOutcome.Ok -> checks.blocking(10) {
-                    engine.markPhotoTurnOffCompleted(folderId)
-                    publishLocked()
+        val turnOffs = checks.blocking(10) {
+            engine.pendingPhotoTurnOffs().map { it to engine.photoAuthEpoch(it) }
+        }
+        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+        if (turnOffs == null) {
+            hadRetryable = true
+        } else {
+            for ((folderId, turnOffEpoch) in turnOffs) {
+                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                if (folderPhotosCapability != true) break
+                val stillPending = checks.blocking(10) {
+                    folderId in engine.pendingPhotoTurnOffs() && engine.photoAuthEpoch(folderId) == turnOffEpoch
                 }
-                is PhotoRouteOutcome.Rejected -> if (outcome.status == 400 || outcome.status == 404) {
-                    checks.blocking(10) {
-                        engine.markPhotoTurnOffCompleted(folderId)
-                        publishLocked()
+                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                if (stillPending == null) {
+                    hadRetryable = true
+                    continue
+                }
+                if (!stillPending) continue
+                val req = FolderPhotoConfigureRequest(folderId = folderId, turnOff = true)
+                when (val outcome = runCatching { photoConfigure(client, req) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                    is PhotoRouteOutcome.Ok -> {
+                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                        val cleared = checks.blocking(10) {
+                            if (engine.markPhotoTurnOffCompleted(folderId, expectedEpoch = turnOffEpoch)) {
+                                publishLocked()
+                            }
+                            true
+                        }
+                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                        if (cleared != true) hadRetryable = true
                     }
-                } else {
-                    hadRetryable = true
-                }
-                PhotoRouteOutcome.Disabled -> {
-                    handleDisabled()
-                    return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
-                }
-                PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
-                PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.ScanRestart, PhotoRouteOutcome.Transient -> {
-                    hadRetryable = true
+                    is PhotoRouteOutcome.Rejected -> if (outcome.status == 400 || outcome.status == 404) {
+                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                        val cleared = checks.blocking(10) {
+                            if (engine.markPhotoTurnOffCompleted(folderId, expectedEpoch = turnOffEpoch)) {
+                                publishLocked()
+                            }
+                            true
+                        }
+                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                        if (cleared != true) hadRetryable = true
+                    } else {
+                        hadRetryable = true
+                    }
+                    PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.ScanRestart, PhotoRouteOutcome.Transient -> {
+                        hadRetryable = true
+                    }
                 }
             }
         }
 
-        val folderIds = checks.blocking(10) { engine.photoSyncFolderIds() }.orEmpty()
+        val folderEntries = checks.blocking(10) {
+            engine.photoSyncFolderIds().map { it to engine.photoAuthEpoch(it) }
+        }
+        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+        if (folderEntries == null) {
+            return PhotoSyncStageOutcome(FolderStageResult.RETRY)
+        }
         var uploadedThisSync = 0
 
-        for (folderId in folderIds) {
+        for ((folderId, passEpoch) in folderEntries) {
             if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-            val appPaused = ownerStopped()
+            if (folderPhotosCapability != true) break
+            var folderRevoked = false
+            var folderMoreWanted = false
+            var folderDeliveryStopped = false
 
             // Step 2: Status report (attention, recovery, or post-restart device_cid hydration).
-            when (val preStatus = reportPhotoStatus(folderId, appPaused, isPostUpload = false)) {
+            when (val preStatus = reportPhotoStatus(folderId, passEpoch, isPostUpload = false)) {
                 PhotoStatusStepOutcome.Continue -> Unit
+                PhotoStatusStepOutcome.Revoked -> continue
                 PhotoStatusStepOutcome.RetryFolder -> {
                     hadRetryable = true
                     continue
@@ -957,129 +1125,314 @@ class FoldersSession(
             }
 
             // Step 3: Initial, 0-item bootstrap, or restart full scan.
-            val fullScan = checks.blocking(15) { engine.nextPhotoFullScan(folderId, deviceName) }
-            if (fullScan != null) {
-                val (startReq, batches, finishReq) = fullScan
-                var scanOk = true
-                when (val outcome = runCatching { photoScanStart(client, startReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                    is PhotoRouteOutcome.Ok -> checks.blocking(10) {
-                        engine.hydratePhotoCollection(folderId, outcome.value.collection)
-                        publishLocked()
-                    }
-                    PhotoRouteOutcome.Disabled -> {
-                        handleDisabled()
-                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
-                    }
-                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
-                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, PhotoRouteOutcome.ScanRestart, is PhotoRouteOutcome.Rejected -> {
-                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                        hadRetryable = true
-                        scanOk = false
-                    }
+            val fullScanStep = checks.blocking(15) {
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
+                    PhotoActorStep.Revoked
+                } else {
+                    val plan = engine.nextPhotoFullScanPlan(folderId, deviceName)
+                    if (plan != null) PhotoActorStep.Value(plan) else PhotoActorStep.NoWork
                 }
-                if (scanOk) {
-                    for (batch in batches) {
-                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                        when (runCatching { photoScanBatch(client, batch) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                            is PhotoRouteOutcome.Ok -> Unit
-                            PhotoRouteOutcome.Disabled -> {
-                                handleDisabled()
-                                return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+            }
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            if (fullScanStep == null) {
+                hadRetryable = true
+                continue
+            }
+            when (fullScanStep) {
+                PhotoActorStep.Revoked -> continue
+                PhotoActorStep.NoWork -> Unit
+                is PhotoActorStep.Value -> {
+                    val plan = fullScanStep.value
+                    var scanOk = true
+                    when (val outcome = runCatching { photoScanStart(client, plan.start) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                        is PhotoRouteOutcome.Ok -> {
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            val hydrated = checks.blocking(10) {
+                                if (engine.hydratePhotoCollection(folderId, outcome.value.collection, expectedEpoch = passEpoch)) {
+                                    publishLocked()
+                                    PhotoActorStep.Value(Unit)
+                                } else {
+                                    PhotoActorStep.Revoked
+                                }
                             }
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            when (hydrated) {
+                                null -> {
+                                    hadRetryable = true
+                                    scanOk = false
+                                }
+                                PhotoActorStep.Revoked, PhotoActorStep.NoWork -> {
+                                    folderRevoked = true
+                                    scanOk = false
+                                }
+                                is PhotoActorStep.Value -> Unit
+                            }
+                        }
+                        PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                        PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                        PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, PhotoRouteOutcome.ScanRestart, is PhotoRouteOutcome.Rejected -> {
+                            when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                            }
+                            scanOk = false
+                        }
+                    }
+                    if (scanOk) {
+                        for (batch in plan.batches) {
+                            when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.REVOKED -> {
+                                    folderRevoked = true
+                                    scanOk = false
+                                    break
+                                }
+                                PhotoAuthStatus.TIMED_OUT -> {
+                                    hadRetryable = true
+                                    scanOk = false
+                                    break
+                                }
+                                PhotoAuthStatus.AUTHORIZED -> Unit
+                            }
+                            when (runCatching { photoScanBatch(client, batch) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                                is PhotoRouteOutcome.Ok -> Unit
+                                PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                                PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                                PhotoRouteOutcome.ScanRestart -> {
+                                    when (commitBackoffOrRestart(folderId, passEpoch, restart = true)) {
+                                        PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                        PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                        PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                    }
+                                    scanOk = false
+                                    break
+                                }
+                                PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                                    when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                                        PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                        PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                        PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                    }
+                                    scanOk = false
+                                    break
+                                }
+                            }
+                        }
+                    }
+                    if (scanOk) {
+                        when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                            PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            PhotoAuthStatus.REVOKED -> {
+                                folderRevoked = true
+                                scanOk = false
+                            }
+                            PhotoAuthStatus.TIMED_OUT -> {
+                                hadRetryable = true
+                                scanOk = false
+                            }
+                            PhotoAuthStatus.AUTHORIZED -> Unit
+                        }
+                    }
+                    if (scanOk) {
+                        when (val outcome = runCatching { photoScanFinish(client, plan.finish) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                            is PhotoRouteOutcome.Ok -> {
+                                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                val completed = checks.blocking(15) {
+                                    if (engine.markPhotoFullScanCompleted(
+                                            folderId,
+                                            outcome.value.status,
+                                            expectedEpoch = passEpoch,
+                                            plan = plan,
+                                        )
+                                    ) {
+                                        publishLocked()
+                                        PhotoActorStep.Value(Unit)
+                                    } else {
+                                        PhotoActorStep.Revoked
+                                    }
+                                }
+                                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                when (completed) {
+                                    null -> {
+                                        hadRetryable = true
+                                        continue
+                                    }
+                                    PhotoActorStep.Revoked, PhotoActorStep.NoWork -> continue
+                                    is PhotoActorStep.Value -> Unit
+                                }
+                            }
+                            PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
                             PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
                             PhotoRouteOutcome.ScanRestart -> {
-                                checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
-                                hadRetryable = true
-                                scanOk = false
-                                break
+                                when (commitBackoffOrRestart(folderId, passEpoch, restart = true)) {
+                                    PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                    PhotoAuthStatus.REVOKED -> Unit
+                                    PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                }
+                                continue
                             }
                             PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
-                                checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                                hadRetryable = true
-                                scanOk = false
-                                break
+                                when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                                    PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                    PhotoAuthStatus.REVOKED -> Unit
+                                    PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                }
+                                continue
                             }
                         }
+                    } else {
+                        continue
                     }
-                }
-                if (scanOk) {
-                    if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                    when (val outcome = runCatching { photoScanFinish(client, finishReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                        is PhotoRouteOutcome.Ok -> checks.blocking(15) {
-                            engine.markPhotoFullScanCompleted(folderId, outcome.value.status)
-                            publishLocked()
-                        }
-                        PhotoRouteOutcome.Disabled -> {
-                            handleDisabled()
-                            return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
-                        }
-                        PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
-                        PhotoRouteOutcome.ScanRestart -> {
-                            checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
-                            hadRetryable = true
-                            continue
-                        }
-                        PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
-                            checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                            hadRetryable = true
-                            continue
-                        }
-                    }
-                } else {
-                    continue
                 }
             }
 
             // Step 4: Flush owner configuration (interpretation, keep_originals, range, widen_range, paused, facet).
-            val cfgReq = checks.blocking(10) { engine.nextPhotoConfigure(folderId, appPaused) }
-            if (cfgReq != null) {
-                when (val outcome = runCatching { photoConfigure(client, cfgReq) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                    is PhotoRouteOutcome.Ok -> checks.blocking(10) {
-                        engine.markPhotoConfigureApplied(folderId, outcome.value)
-                        publishLocked()
-                    }
-                    PhotoRouteOutcome.Disabled -> {
-                        handleDisabled()
-                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
-                    }
-                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
-                    PhotoRouteOutcome.ScanRestart -> {
-                        checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
-                        hadRetryable = true
-                        continue
-                    }
-                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
-                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                        hadRetryable = true
-                        continue
+            val cfgStep = checks.blocking(10) {
+                val pausedNow = ownerStopped()
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
+                    PhotoActorStep.Revoked
+                } else {
+                    val plan = engine.nextPhotoConfigurePlan(folderId, pausedNow)
+                    if (plan != null) PhotoActorStep.Value(plan) else PhotoActorStep.NoWork
+                }
+            }
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            if (cfgStep == null) {
+                hadRetryable = true
+                continue
+            }
+            when (cfgStep) {
+                PhotoActorStep.Revoked -> continue
+                PhotoActorStep.NoWork -> Unit
+                is PhotoActorStep.Value -> {
+                    val cfgPlan = cfgStep.value
+                    when (val outcome = runCatching { photoConfigure(client, cfgPlan.request) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                        is PhotoRouteOutcome.Ok -> {
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            val applied = checks.blocking(10) {
+                                if (engine.markPhotoConfigureApplied(
+                                        folderId,
+                                        outcome.value,
+                                        expectedEpoch = passEpoch,
+                                        plan = cfgPlan,
+                                    )
+                                ) {
+                                    publishLocked()
+                                    PhotoActorStep.Value(Unit)
+                                } else {
+                                    PhotoActorStep.Revoked
+                                }
+                            }
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            when (applied) {
+                                null -> {
+                                    hadRetryable = true
+                                    continue
+                                }
+                                PhotoActorStep.Revoked, PhotoActorStep.NoWork -> continue
+                                is PhotoActorStep.Value -> Unit
+                            }
+                        }
+                        PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                        PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                        PhotoRouteOutcome.ScanRestart -> {
+                            when (commitBackoffOrRestart(folderId, passEpoch, restart = true)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.REVOKED -> Unit
+                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                            }
+                            continue
+                        }
+                        PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                            when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.REVOKED -> Unit
+                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                            }
+                            continue
+                        }
                     }
                 }
             }
 
             // Step 5: Push chunked incremental changes.
-            val changes = checks.blocking(15) { engine.nextPhotoChanges(folderId) }.orEmpty()
+            val changesStep = checks.blocking(15) {
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
+                    PhotoActorStep.Revoked
+                } else {
+                    PhotoActorStep.Value(engine.nextPhotoChanges(folderId))
+                }
+            }
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            if (changesStep == null) {
+                hadRetryable = true
+                continue
+            }
+            val changes = when (changesStep) {
+                PhotoActorStep.Revoked -> continue
+                PhotoActorStep.NoWork -> emptyList()
+                is PhotoActorStep.Value -> changesStep.value
+            }
             var changesOk = true
             for (chg in changes) {
-                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                when (val outcome = runCatching { photoScanChanges(client, chg) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                    is PhotoRouteOutcome.Ok -> checks.blocking(15) {
-                        engine.markPhotoChangesApplied(folderId, chg, outcome.value.status)
-                        publishLocked()
+                when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                    PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                    PhotoAuthStatus.REVOKED -> {
+                        folderRevoked = true
+                        changesOk = false
+                        break
                     }
-                    PhotoRouteOutcome.Disabled -> {
-                        handleDisabled()
-                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
-                    }
-                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
-                    PhotoRouteOutcome.ScanRestart -> {
-                        checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
+                    PhotoAuthStatus.TIMED_OUT -> {
                         hadRetryable = true
                         changesOk = false
                         break
                     }
+                    PhotoAuthStatus.AUTHORIZED -> Unit
+                }
+                when (val outcome = runCatching { photoScanChanges(client, chg) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                    is PhotoRouteOutcome.Ok -> {
+                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                        val applied = checks.blocking(15) {
+                            if (engine.markPhotoChangesApplied(folderId, chg, outcome.value.status, expectedEpoch = passEpoch)) {
+                                publishLocked()
+                                PhotoActorStep.Value(Unit)
+                            } else {
+                                PhotoActorStep.Revoked
+                            }
+                        }
+                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                        when (applied) {
+                            null -> {
+                                hadRetryable = true
+                                changesOk = false
+                                break
+                            }
+                            PhotoActorStep.Revoked, PhotoActorStep.NoWork -> {
+                                folderRevoked = true
+                                changesOk = false
+                                break
+                            }
+                            is PhotoActorStep.Value -> Unit
+                        }
+                    }
+                    PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                    PhotoRouteOutcome.ScanRestart -> {
+                        when (commitBackoffOrRestart(folderId, passEpoch, restart = true)) {
+                            PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            PhotoAuthStatus.REVOKED -> folderRevoked = true
+                            PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                        }
+                        changesOk = false
+                        break
+                    }
                     PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
-                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                        hadRetryable = true
+                        when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                            PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            PhotoAuthStatus.REVOKED -> folderRevoked = true
+                            PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                        }
                         changesOk = false
                         break
                     }
@@ -1088,168 +1441,469 @@ class FoldersSession(
             if (!changesOk) continue
 
             // Step 6: Poll leased wanted items when active and unpaused.
-            val shouldPoll = checks.blocking(10) { engine.canPollPhotoWanted(folderId, ownerStopped()) } == true
-            if (shouldPoll) {
-                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                when (val outcome = runCatching { photoWanted(client, folderId, limit = MAX_PHOTO_UPLOADS_PER_SYNC) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                    is PhotoRouteOutcome.Ok -> {
-                        if (outcome.value.remaining > 0L && !outcome.value.backpressured && !outcome.value.paused) {
-                            moreWantedOnServer = true
+            val pollStep = checks.blocking(10) {
+                val pausedNow = ownerStopped()
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
+                    PhotoActorStep.Revoked
+                } else if (engine.canPollPhotoWanted(folderId, pausedNow)) {
+                    PhotoActorStep.Value(true)
+                } else {
+                    PhotoActorStep.NoWork
+                }
+            }
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            if (pollStep == null) {
+                hadRetryable = true
+                continue
+            }
+            when (pollStep) {
+                PhotoActorStep.Revoked -> continue
+                PhotoActorStep.NoWork -> Unit
+                is PhotoActorStep.Value -> {
+                    when (val outcome = runCatching { photoWanted(client, folderId, limit = MAX_PHOTO_UPLOADS_PER_SYNC) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                        is PhotoRouteOutcome.Ok -> {
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            val recorded = checks.blocking(10) {
+                                val pausedNow = ownerStopped()
+                                if (engine.recordPhotoWanted(
+                                        folderId,
+                                        outcome.value.collection,
+                                        outcome.value.wanted,
+                                        expectedEpoch = passEpoch,
+                                        appPaused = pausedNow,
+                                    )
+                                ) {
+                                    publishLocked()
+                                    PhotoActorStep.Value(Unit)
+                                } else if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
+                                    PhotoActorStep.Revoked
+                                } else {
+                                    PhotoActorStep.NoWork
+                                }
+                            }
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            when (recorded) {
+                                null -> {
+                                    hadRetryable = true
+                                    continue
+                                }
+                                PhotoActorStep.Revoked -> continue
+                                PhotoActorStep.NoWork -> Unit
+                                is PhotoActorStep.Value -> {
+                                    if (outcome.value.remaining > 0L && !outcome.value.backpressured && !outcome.value.paused) {
+                                        folderMoreWanted = true
+                                    }
+                                }
+                            }
                         }
-                        checks.blocking(10) {
-                            engine.recordPhotoWanted(folderId, outcome.value.collection, outcome.value.wanted)
-                            publishLocked()
+                        PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                        PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                        PhotoRouteOutcome.ScanRestart -> {
+                            when (commitBackoffOrRestart(folderId, passEpoch, restart = true)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.REVOKED -> Unit
+                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                            }
+                            continue
                         }
-                    }
-                    PhotoRouteOutcome.Disabled -> {
-                        handleDisabled()
-                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
-                    }
-                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
-                    PhotoRouteOutcome.ScanRestart -> {
-                        checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
-                        hadRetryable = true
-                        continue
-                    }
-                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
-                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                        hadRetryable = true
-                        continue
+                        PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                            when (commitBackoffOrRestart(folderId, passEpoch, restart = false)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.REVOKED -> Unit
+                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                            }
+                            continue
+                        }
                     }
                 }
             }
 
             // Step 7: Prepare and upload leased wanted items outside checks actor lock.
-            val prepCtx = checks.blocking(15) { engine.photoWantedPrepContext(folderId, ownerStopped()) }
-            if (prepCtx != null) {
-                val photoStageDir = File(context.cacheDir, "photo-upload-stage/$folderId").apply { mkdirs() }
-                var settledHoldCount = 0
-                try {
-                    for (item in prepCtx.items) {
-                        if (uploadedThisSync >= MAX_PHOTO_UPLOADS_PER_SYNC) break
-                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                        if (ownerStopped()) break
-                        val prepared = prepCtx.photoState.prepareWantedUpload(
-                            edge = photoEdge,
-                            treeUri = prepCtx.treeUri,
-                            item = item,
-                            stageDir = photoStageDir,
-                            allowRemote = prepCtx.allowRemote,
-                            folderHealthy = prepCtx.folderHealthy,
-                            nowMs = clock.nowMs(),
-                            photoSettleMs = prepCtx.photoSettleMs,
-                        )
-                        when (prepared) {
-                            WantedPreparationOutcome.NeedsCollectionHydration,
-                            WantedPreparationOutcome.HoldOffline,
-                            -> break
-                            is WantedPreparationOutcome.HoldSettling -> {
-                                settledHoldCount++
-                                checks.blocking(10) {
-                                    engine.notePhotoSettleHold(folderId, prepared.settleAtMs)
-                                }
-                                // Never block other already-settled wanted items in the same batch!
-                                continue
+            val prepStep = checks.blocking(15) {
+                val pausedNow = ownerStopped()
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
+                    PhotoActorStep.Revoked
+                } else {
+                    val ctx = engine.photoWantedPrepContext(folderId, pausedNow)
+                    if (ctx != null && ctx.authEpoch == passEpoch) {
+                        PhotoActorStep.Value(ctx)
+                    } else if (ctx != null) {
+                        PhotoActorStep.Revoked
+                    } else {
+                        PhotoActorStep.NoWork
+                    }
+                }
+            }
+            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+            if (prepStep == null) {
+                hadRetryable = true
+                continue
+            }
+            when (prepStep) {
+                PhotoActorStep.Revoked -> continue
+                PhotoActorStep.NoWork -> Unit
+                is PhotoActorStep.Value -> {
+                    val prepCtx = prepStep.value
+                    val photoStageDir = File(context.cacheDir, "photo-upload-stage/$folderId").apply { mkdirs() }
+                    var settledHoldCount = 0
+                    var loopAborted = false
+                    try {
+                        for (item in prepCtx.items) {
+                            if (uploadedThisSync >= MAX_PHOTO_UPLOADS_PER_SYNC) {
+                                loopAborted = true
+                                break
                             }
-                            is WantedPreparationOutcome.Upload -> {
-                                val uploadOutcome = try {
-                                    prepared.payload.use { payload ->
-                                        uploadCollectionPhoto(
-                                            client = client,
-                                            submittedFilename = prepared.filename,
-                                            payload = payload,
-                                            metaPhoto = prepared.metaPhoto,
-                                            capturedAt = prepared.capturedAt,
-                                            nowMs = clock.nowMs(),
-                                        )
-                                    }
-                                } catch (e: IOException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    Log.w(TAG, "photo upload failed", e)
-                                    PhotoUploadOutcome.Hold(null, null)
+                            when (checkPhotoPassAuthorized(folderId, prepCtx.authEpoch, requirePixelDelivery = true, wantedItem = item)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                PhotoAuthStatus.TIMED_OUT -> {
+                                    hadRetryable = true
+                                    folderDeliveryStopped = true
+                                    loopAborted = true
+                                    break
                                 }
-                                if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                                when (uploadOutcome) {
-                                    is PhotoUploadOutcome.Receipt -> {
-                                        uploadedThisSync++
-                                        checks.blocking(15) {
-                                            engine.applyPhotoReceiptAck(folderId, uploadOutcome.ack)
-                                            publishLocked()
-                                        }
-                                    }
-                                    is PhotoUploadOutcome.NotWanted -> {
-                                        checks.blocking(10) {
-                                            engine.releasePhotoWantedNotWanted(folderId, item.candidateId, item.wantedRevision)
-                                            publishLocked()
-                                        }
-                                    }
-                                    is PhotoUploadOutcome.Hold -> {
-                                        hadRetryable = true
-                                        break
-                                    }
-                                    is PhotoUploadOutcome.Attention -> {
-                                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                                        hadRetryable = true
-                                        break
-                                    }
-                                    PhotoUploadOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                                PhotoAuthStatus.REVOKED -> {
+                                    folderDeliveryStopped = true
+                                    loopAborted = true
+                                    break
+                                }
+                                PhotoAuthStatus.AUTHORIZED -> Unit
+                            }
+
+                            val prepared = prepCtx.photoState.prepareWantedUpload(
+                                edge = photoEdge,
+                                treeUri = prepCtx.treeUri,
+                                item = item,
+                                stageDir = photoStageDir,
+                                allowRemote = prepCtx.allowRemote,
+                                folderHealthy = prepCtx.folderHealthy,
+                                nowMs = clock.nowMs(),
+                                photoSettleMs = prepCtx.photoSettleMs,
+                            )
+                            fun disposePrepared() {
+                                if (prepared is WantedPreparationOutcome.Upload) {
+                                    runCatching { prepared.payload.close() }
                                 }
                             }
-                            is WantedPreparationOutcome.NonCopy -> {
-                                val report = prepared.report
-                                if (report.status == WantedNonCopyStatus.REVISION_CHANGED) {
-                                    checks.blocking(10) {
-                                        engine.markPhotoRevisionChanged(folderId, report.candidateId, report.currentRevision)
+
+                            when (checkPhotoPassAuthorized(folderId, prepCtx.authEpoch, requirePixelDelivery = true, wantedItem = item)) {
+                                PhotoAuthStatus.PAIRING_LEFT -> {
+                                    disposePrepared()
+                                    return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                }
+                                PhotoAuthStatus.TIMED_OUT -> {
+                                    disposePrepared()
+                                    hadRetryable = true
+                                    folderDeliveryStopped = true
+                                    loopAborted = true
+                                    break
+                                }
+                                PhotoAuthStatus.REVOKED -> {
+                                    disposePrepared()
+                                    folderDeliveryStopped = true
+                                    loopAborted = true
+                                    break
+                                }
+                                PhotoAuthStatus.AUTHORIZED -> Unit
+                            }
+
+                            when (prepared) {
+                                WantedPreparationOutcome.NeedsCollectionHydration,
+                                WantedPreparationOutcome.HoldOffline,
+                                -> {
+                                    folderDeliveryStopped = true
+                                    loopAborted = true
+                                    break
+                                }
+                                is WantedPreparationOutcome.HoldSettling -> {
+                                    val noted = checks.blocking(10) {
+                                        if (engine.notePhotoSettleHold(
+                                                folderId = folderId,
+                                                settleAtMs = prepared.settleAtMs,
+                                                expectedEpoch = prepCtx.authEpoch,
+                                                appPaused = ownerStopped(),
+                                                wantedItem = item,
+                                            )
+                                        ) {
+                                            PhotoActorStep.Value(Unit)
+                                        } else {
+                                            PhotoActorStep.Revoked
+                                        }
+                                    }
+                                    if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                    when (noted) {
+                                        null -> {
+                                            hadRetryable = true
+                                            folderDeliveryStopped = true
+                                            loopAborted = true
+                                            break
+                                        }
+                                        PhotoActorStep.Revoked, PhotoActorStep.NoWork -> {
+                                            folderDeliveryStopped = true
+                                            loopAborted = true
+                                            break
+                                        }
+                                        is PhotoActorStep.Value -> {
+                                            settledHoldCount++
+                                            // Never block other already-settled wanted items in the same batch!
+                                            continue
+                                        }
                                     }
                                 }
-                                when (runCatching { photoNonCopy(client, report) }.getOrElse { PhotoRouteOutcome.Transient }) {
-                                    is PhotoRouteOutcome.Ok -> checks.blocking(10) {
-                                        engine.releasePhotoWantedAfterNonCopy(
-                                            folderId,
-                                            report.candidateId,
-                                            report.wantedRevision,
-                                            report.status,
-                                        )
-                                        publishLocked()
+                                is WantedPreparationOutcome.Upload -> {
+                                    val uploadOutcome = try {
+                                        prepared.payload.use { payload ->
+                                            uploadCollectionPhoto(
+                                                client = client,
+                                                submittedFilename = prepared.filename,
+                                                payload = payload,
+                                                metaPhoto = prepared.metaPhoto,
+                                                capturedAt = prepared.capturedAt,
+                                                nowMs = clock.nowMs(),
+                                            )
+                                        }
+                                    } catch (e: IOException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        Log.w(TAG, "photo upload failed", e)
+                                        PhotoUploadOutcome.Hold(null, null)
                                     }
-                                    PhotoRouteOutcome.Disabled -> {
-                                        handleDisabled()
-                                        return PhotoSyncStageOutcome(FolderStageResult.CLEAN)
+                                    if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                    when (uploadOutcome) {
+                                        is PhotoUploadOutcome.Receipt -> {
+                                            val receiptStep = checks.blocking(15) {
+                                                if (!engine.isPhotoPassAuthorized(
+                                                        folderId,
+                                                        prepCtx.authEpoch,
+                                                        appPaused = false,
+                                                        requirePixelDelivery = false,
+                                                    )
+                                                ) {
+                                                    PhotoActorStep.Revoked
+                                                } else {
+                                                    engine.applyPhotoReceiptAck(
+                                                        folderId,
+                                                        uploadOutcome.ack,
+                                                        expectedEpoch = prepCtx.authEpoch,
+                                                    )
+                                                    publishLocked()
+                                                    PhotoActorStep.Value(Unit)
+                                                }
+                                            }
+                                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                            when (receiptStep) {
+                                                null -> {
+                                                    hadRetryable = true
+                                                    folderDeliveryStopped = true
+                                                    loopAborted = true
+                                                    break
+                                                }
+                                                PhotoActorStep.Revoked, PhotoActorStep.NoWork -> {
+                                                    folderRevoked = true
+                                                    folderDeliveryStopped = true
+                                                    loopAborted = true
+                                                    break
+                                                }
+                                                is PhotoActorStep.Value -> uploadedThisSync++
+                                            }
+                                        }
+                                        is PhotoUploadOutcome.NotWanted -> {
+                                            val releaseStep = checks.blocking(10) {
+                                                if (!engine.isPhotoPassAuthorized(
+                                                        folderId,
+                                                        prepCtx.authEpoch,
+                                                        appPaused = false,
+                                                        requirePixelDelivery = false,
+                                                    )
+                                                ) {
+                                                    PhotoActorStep.Revoked
+                                                } else {
+                                                    engine.releasePhotoWantedNotWanted(
+                                                        folderId,
+                                                        item.candidateId,
+                                                        item.wantedRevision,
+                                                        expectedEpoch = prepCtx.authEpoch,
+                                                    )
+                                                    publishLocked()
+                                                    PhotoActorStep.Value(Unit)
+                                                }
+                                            }
+                                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                            when (releaseStep) {
+                                                null -> {
+                                                    hadRetryable = true
+                                                    folderDeliveryStopped = true
+                                                    loopAborted = true
+                                                    break
+                                                }
+                                                PhotoActorStep.Revoked, PhotoActorStep.NoWork -> {
+                                                    folderRevoked = true
+                                                    folderDeliveryStopped = true
+                                                    loopAborted = true
+                                                    break
+                                                }
+                                                is PhotoActorStep.Value -> Unit
+                                            }
+                                        }
+                                        is PhotoUploadOutcome.Hold -> {
+                                            when (checkPhotoPassAuthorized(folderId, prepCtx.authEpoch, requirePixelDelivery = false)) {
+                                                PhotoAuthStatus.PAIRING_LEFT ->
+                                                    return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                                PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                            }
+                                            folderDeliveryStopped = true
+                                            loopAborted = true
+                                            break
+                                        }
+                                        is PhotoUploadOutcome.Attention -> {
+                                            when (commitBackoffOrRestart(folderId, prepCtx.authEpoch, restart = false)) {
+                                                PhotoAuthStatus.PAIRING_LEFT ->
+                                                    return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                                PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                            }
+                                            folderDeliveryStopped = true
+                                            loopAborted = true
+                                            break
+                                        }
+                                        PhotoUploadOutcome.AuthStop ->
+                                            return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
                                     }
-                                    PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
-                                    PhotoRouteOutcome.ScanRestart -> {
-                                        checks.blocking(10) { engine.markPhotoScanRestart(folderId) }
-                                        hadRetryable = true
-                                        break
+                                }
+                                is WantedPreparationOutcome.NonCopy -> {
+                                    val report = prepared.report
+                                    if (report.status == WantedNonCopyStatus.REVISION_CHANGED) {
+                                        val revStep = checks.blocking(10) {
+                                            if (engine.markPhotoRevisionChanged(
+                                                    folderId = folderId,
+                                                    candidateId = report.candidateId,
+                                                    currentRevision = report.currentRevision,
+                                                    expectedEpoch = prepCtx.authEpoch,
+                                                    appPaused = ownerStopped(),
+                                                    wantedItem = item,
+                                                )
+                                            ) {
+                                                PhotoActorStep.Value(Unit)
+                                            } else {
+                                                PhotoActorStep.Revoked
+                                            }
+                                        }
+                                        if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                        when (revStep) {
+                                            null -> {
+                                                hadRetryable = true
+                                                folderDeliveryStopped = true
+                                                loopAborted = true
+                                                break
+                                            }
+                                            PhotoActorStep.Revoked, PhotoActorStep.NoWork -> {
+                                                folderDeliveryStopped = true
+                                                loopAborted = true
+                                                break
+                                            }
+                                            is PhotoActorStep.Value -> Unit
+                                        }
                                     }
-                                    PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
-                                        checks.blocking(10) { engine.markPhotoRetryBackoff(folderId) }
-                                        hadRetryable = true
-                                        break
+                                    when (runCatching { photoNonCopy(client, report) }.getOrElse { PhotoRouteOutcome.Transient }) {
+                                        is PhotoRouteOutcome.Ok -> {
+                                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                            val releaseStep = checks.blocking(10) {
+                                                if (engine.releasePhotoWantedAfterNonCopy(
+                                                        folderId,
+                                                        report.candidateId,
+                                                        report.wantedRevision,
+                                                        report.status,
+                                                        expectedEpoch = prepCtx.authEpoch,
+                                                    )
+                                                ) {
+                                                    publishLocked()
+                                                    PhotoActorStep.Value(Unit)
+                                                } else {
+                                                    PhotoActorStep.Revoked
+                                                }
+                                            }
+                                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                            when (releaseStep) {
+                                                null -> {
+                                                    hadRetryable = true
+                                                    folderDeliveryStopped = true
+                                                    loopAborted = true
+                                                    break
+                                                }
+                                                PhotoActorStep.Revoked, PhotoActorStep.NoWork -> {
+                                                    folderRevoked = true
+                                                    folderDeliveryStopped = true
+                                                    loopAborted = true
+                                                    break
+                                                }
+                                                is PhotoActorStep.Value -> Unit
+                                            }
+                                        }
+                                        PhotoRouteOutcome.Disabled -> return PhotoSyncStageOutcome(handleDisabled())
+                                        PhotoRouteOutcome.AuthStop -> return PhotoSyncStageOutcome(FolderStageResult.AUTH_STOP)
+                                        PhotoRouteOutcome.ScanRestart -> {
+                                            when (commitBackoffOrRestart(folderId, prepCtx.authEpoch, restart = true)) {
+                                                PhotoAuthStatus.PAIRING_LEFT ->
+                                                    return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                                PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                            }
+                                            folderDeliveryStopped = true
+                                            loopAborted = true
+                                            break
+                                        }
+                                        PhotoRouteOutcome.ScanBusy, PhotoRouteOutcome.Transient, is PhotoRouteOutcome.Rejected -> {
+                                            when (commitBackoffOrRestart(folderId, prepCtx.authEpoch, restart = false)) {
+                                                PhotoAuthStatus.PAIRING_LEFT ->
+                                                    return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                                                PhotoAuthStatus.REVOKED -> folderRevoked = true
+                                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                            }
+                                            folderDeliveryStopped = true
+                                            loopAborted = true
+                                            break
+                                        }
                                     }
                                 }
                             }
                         }
+                        if (!loopAborted && settledHoldCount == 0) {
+                            val cleared = checks.blocking(10) {
+                                if (engine.clearPhotoSettleHold(folderId, expectedEpoch = prepCtx.authEpoch)) {
+                                    PhotoActorStep.Value(Unit)
+                                } else {
+                                    PhotoActorStep.Revoked
+                                }
+                            }
+                            if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
+                            when (cleared) {
+                                null -> hadRetryable = true
+                                PhotoActorStep.Revoked, PhotoActorStep.NoWork -> folderRevoked = true
+                                is PhotoActorStep.Value -> Unit
+                            }
+                        }
+                    } finally {
+                        photoStageDir.deleteRecursively()
                     }
-                    if (settledHoldCount == 0) {
-                        checks.blocking(10) { engine.clearPhotoSettleHold(folderId) }
-                    }
-                } finally {
-                    photoStageDir.deleteRecursively()
                 }
             }
 
             // Step 8: Immediately refresh collection status after pixel receipts / releases so
             // UI counts (received, waiting on this device) reconcile without waiting for a restart.
-            if (pairingCurrent()) {
-                when (val postStatus = reportPhotoStatus(folderId, appPaused, isPostUpload = true)) {
+            if (!folderRevoked && pairingCurrent()) {
+                when (val postStatus = reportPhotoStatus(folderId, passEpoch, isPostUpload = true)) {
                     PhotoStatusStepOutcome.Continue -> Unit
+                    PhotoStatusStepOutcome.Revoked -> {
+                        folderRevoked = true
+                    }
                     PhotoStatusStepOutcome.RetryFolder -> {
                         hadRetryable = true
                     }
                     is PhotoStatusStepOutcome.Stop -> return postStatus.outcome
                 }
+            }
+            if (folderMoreWanted && !folderRevoked && !folderDeliveryStopped) {
+                moreWantedOnServer = true
             }
         }
 
@@ -1301,20 +1955,42 @@ class FoldersSession(
         val folderIds = checks.blocking(15) { engine.pendingPhotoWalkFolderIds() } ?: return false
         for (folderId in folderIds) {
             if (!pairingCurrent() || signal?.isCanceled == true) return false
-            val planned = checks.blocking(15) { engine.planPendingPhotoProbes(folderId) } ?: continue
+            val plannedStep = checks.blocking(15) {
+                val p = engine.planPendingPhotoProbes(folderId)
+                if (p != null) PhotoActorStep.Value(p) else PhotoActorStep.NoWork
+            } ?: return false
+            val planned = when (plannedStep) {
+                is PhotoActorStep.Value -> plannedStep.value
+                PhotoActorStep.NoWork, PhotoActorStep.Revoked -> continue
+            }
             val (walk, requests) = planned
             if (requests.isEmpty()) {
-                val applied = checks.blocking(15) {
-                    engine.applyPendingPhotoProbesChunk(folderId, emptyList(), finalChunk = true, walkId = walk.walkId)
-                    publishLocked()
-                    true
+                val appliedStep = checks.blocking(15) {
+                    if (!engine.hasPendingPhotoWalk(folderId, walk.walkId, expectedEpoch = walk.authEpoch)) {
+                        PhotoActorStep.Revoked
+                    } else {
+                        engine.applyPendingPhotoProbesChunk(
+                            folderId,
+                            emptyList(),
+                            finalChunk = true,
+                            walkId = walk.walkId,
+                            expectedEpoch = walk.authEpoch,
+                        )
+                        publishLocked()
+                        PhotoActorStep.Value(Unit)
+                    }
+                } ?: return false
+                when (appliedStep) {
+                    is PhotoActorStep.Value, PhotoActorStep.Revoked, PhotoActorStep.NoWork -> continue
                 }
-                if (applied != true) return false
-                continue
             }
             var offset = 0
             while (offset < requests.size) {
                 if (!pairingCurrent() || signal?.isCanceled == true) return false
+                val activeBefore = checks.blocking(15) {
+                    engine.hasPendingPhotoWalk(folderId, walk.walkId, expectedEpoch = walk.authEpoch)
+                } ?: return false
+                if (!activeBefore) break
                 val end = minOf(offset + PHOTO_PROBE_CHUNK_SIZE, requests.size)
                 val slice = requests.subList(offset, end)
                 val chunkResults = ArrayList<PhotoMetadataProbeResult>(slice.size)
@@ -1351,17 +2027,28 @@ class FoldersSession(
                     probeBody()
                 }
                 val isFinal = !canceled && end >= requests.size
-                val applied = checks.blocking(15) {
-                    engine.applyPendingPhotoProbesChunk(folderId, chunkResults, finalChunk = isFinal, walkId = walk.walkId)
-                    publishLocked()
-                    true
-                }
-                if (canceled || applied != true) return false
+                val appliedStep = checks.blocking(15) {
+                    if (!engine.hasPendingPhotoWalk(folderId, walk.walkId, expectedEpoch = walk.authEpoch)) {
+                        PhotoActorStep.Revoked
+                    } else {
+                        engine.applyPendingPhotoProbesChunk(
+                            folderId,
+                            chunkResults,
+                            finalChunk = isFinal,
+                            walkId = walk.walkId,
+                            expectedEpoch = walk.authEpoch,
+                        )
+                        publishLocked()
+                        PhotoActorStep.Value(Unit)
+                    }
+                } ?: return false
+                if (canceled) return false
+                if (appliedStep === PhotoActorStep.Revoked) break
                 offset = end
             }
         }
         if (queueWhenDone) {
-            val shouldQueue = checks.blocking(10) { hasPendingWorkToQueueLocked() } == true
+            val shouldQueue = checks.blocking(10) { hasPendingWorkToQueueLocked() } ?: return false
             if (shouldQueue) {
                 onQueued()
             }

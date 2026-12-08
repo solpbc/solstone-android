@@ -446,6 +446,8 @@ class PhotoFolderState(
     var settleHoldUntilMs: Long? = null,
     var lastReportedAccess: Pair<String, String?>? = null,
     var statusRefreshPending: Boolean = false,
+    var scanVersion: Long = 0L,
+    var configVersion: Long = 0L,
 ) {
     fun deepCopy(): PhotoFolderState = PhotoFolderState(
         schema = schema,
@@ -473,6 +475,8 @@ class PhotoFolderState(
         settleHoldUntilMs = settleHoldUntilMs,
         lastReportedAccess = lastReportedAccess,
         statusRefreshPending = statusRefreshPending,
+        scanVersion = scanVersion,
+        configVersion = configVersion,
     )
 
     fun toJsonText(): String {
@@ -558,6 +562,14 @@ class PhotoFolderState(
         configDirty = true
         pendingRange = RangeSpec.none()
         pendingWidenRange = null
+        runtimeCollection = null
+        lastStatus = null
+        retryAfterMs = null
+        settleHoldUntilMs = null
+        lastReportedAccess = null
+        statusRefreshPending = false
+        scanVersion += 1L
+        configVersion += 1L
     }
 
     /**
@@ -576,6 +588,8 @@ class PhotoFolderState(
             pendingRange = RangeSpec.none()
         }
         pendingWidenRange = null
+        scanVersion += 1L
+        configVersion += 1L
     }
 
     fun unlockHistory(range: RangeSpec) {
@@ -586,10 +600,14 @@ class PhotoFolderState(
         walkPending = true
         configDirty = true
         if (scanCompleted) {
+            pendingRange = null
             pendingWidenRange = range
         } else {
             pendingRange = range
+            pendingWidenRange = null
         }
+        scanVersion += 1L
+        configVersion += 1L
     }
 
     fun setInitialRange(range: RangeSpec) {
@@ -599,6 +617,8 @@ class PhotoFolderState(
         configDirty = true
         pendingRange = range
         pendingWidenRange = null
+        scanVersion += 1L
+        configVersion += 1L
     }
 
     fun restartSetup() {
@@ -614,6 +634,8 @@ class PhotoFolderState(
         settleHoldUntilMs = null
         lastReportedAccess = null
         statusRefreshPending = false
+        scanVersion += 1L
+        configVersion += 1L
         for (item in items.values) {
             item.syncedRevision = null
             item.syncedRelPath = null
@@ -1190,19 +1212,51 @@ class PhotoFolderState(
         return Triple(start, batches, finish)
     }
 
-    fun markFullScanCompleted(status: PhotoCollectionStatus) {
-        val wasBootstrap = bootstrapZeroScanPending
+    fun markFullScanCompleted(
+        status: PhotoCollectionStatus,
+        sentCandidates: List<FolderPhotoCandidate>? = null,
+        sentWasBootstrap: Boolean? = null,
+        sentRemovedIds: Set<String>? = null,
+        preserveNeedsFullScan: Boolean = false,
+    ) {
+        val wasBootstrap = sentWasBootstrap ?: bootstrapZeroScanPending
         hydrateStatus(status)
         scanCompleted = true
-        needsFullScan = false
-        bootstrapZeroScanPending = false
-        pendingRemovedIds.clear()
+        if (!preserveNeedsFullScan) {
+            needsFullScan = false
+            bootstrapZeroScanPending = false
+        }
+        if (sentRemovedIds != null) {
+            pendingRemovedIds.removeAll(sentRemovedIds)
+        } else {
+            pendingRemovedIds.clear()
+        }
         if (!wasBootstrap) {
-            for (item in items.values) {
-                if (!item.deferredPostOptIn && !item.reprobeRequired) {
-                    item.syncedRevision = item.revision
-                    item.syncedRelPath = item.relPath
-                    item.syncedAvailability = item.candidate.availability
+            if (sentCandidates != null) {
+                for (cand in sentCandidates) {
+                    val item = items[cand.candidateId]
+                    if (item == null) {
+                        // Deleted or rejected while the full scan was in flight: queue removal so no ghost lingers.
+                        pendingRemovedIds.add(cand.candidateId)
+                        continue
+                    }
+                    if (!item.reprobeRequired &&
+                        item.revision == (cand.revision ?: "") &&
+                        item.relPath == cand.relativePath &&
+                        item.candidate.availability == cand.availability
+                    ) {
+                        item.syncedRevision = item.revision
+                        item.syncedRelPath = item.relPath
+                        item.syncedAvailability = cand.availability
+                    }
+                }
+            } else {
+                for (item in items.values) {
+                    if (!item.deferredPostOptIn && !item.reprobeRequired) {
+                        item.syncedRevision = item.revision
+                        item.syncedRelPath = item.relPath
+                        item.syncedAvailability = item.candidate.availability
+                    }
                 }
             }
         }
@@ -1259,11 +1313,17 @@ class PhotoFolderState(
     ) {
         hydrateStatus(status)
         for (cand in req.addedOrUpdated) {
-            val item = items[cand.candidateId] ?: continue
+            val item = items[cand.candidateId]
+            if (item == null) {
+                // Deleted or rejected while scan/changes was in flight: queue removal so no ghost lingers.
+                pendingRemovedIds.add(cand.candidateId)
+                continue
+            }
             item.deferredPostOptIn = false
             if (!item.reprobeRequired &&
                 item.revision == (cand.revision ?: "") &&
-                item.relPath == cand.relativePath
+                item.relPath == cand.relativePath &&
+                item.candidate.availability == cand.availability
             ) {
                 item.syncedRevision = item.revision
                 item.syncedRelPath = item.relPath
