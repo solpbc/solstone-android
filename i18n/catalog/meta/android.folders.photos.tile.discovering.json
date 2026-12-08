@@ -1,0 +1,21 @@
+{
+  "description": "the solstone app, to the owner, compact Home tile subline while discovering photo details",
+  "context": "the solstone app, to the owner, compact Home tile subline while discovering photo details",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "folder",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 90,
+  "source_revision": "5800b109bac8df07c85860a3bc7f06c19db281a49512b0edae339931d1494b2b",
+  "risk": "routine",
+  "auto_merge": true
+}

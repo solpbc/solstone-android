@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, local photo discovery status with discovered count",
+  "context": "the solstone app, to the owner, local photo discovery status with discovered count",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 120,
+  "source_revision": "1525428aae3c1c923d2ce69477b11f0bf5f63ca3ff0680e2e1ddfc622835d18b",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

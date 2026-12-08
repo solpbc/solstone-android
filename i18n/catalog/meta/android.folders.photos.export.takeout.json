@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, calm notice when a folder resembles a Google Takeout export",
+  "context": "the solstone app, to the owner, calm notice when a folder resembles a Google Takeout export",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "80fde989b9009f28acd5ffb1432d79607c49525591c32c826c4074d4ddb8092a",
+  "risk": "routine",
+  "auto_merge": true
+}

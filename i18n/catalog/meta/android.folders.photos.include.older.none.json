@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, message when the journal estimates zero chosen photos for the selected range",
+  "context": "the solstone app, to the owner, message when the journal estimates zero chosen photos for the selected range",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "146e0b861d280591d99d46c84e2495664caa75c5d3a91854fff265ac06635235",
+  "risk": "routine",
+  "auto_merge": true
+}

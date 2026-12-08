@@ -2010,3 +2010,98 @@ android.import.review.thoughts =
 android.import.review.scope.pair = { $days } · { $thoughts }
 android.import.review.detail.journal = waiting in your journal. preview and confirm to start.
 android.legal.english.notice = the privacy policy is in English. if you have questions, ask at support.solstone.app.
+android.folders.photos.heading = photos in this folder
+android.folders.photos.use.selection = choose photos with your journal
+android.folders.photos.use.selection.setup.off = when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small copies by default.
+android.folders.photos.use.selection.off = existing photos stay as they are. turning this on applies only to new photos added going forward.
+android.folders.photos.use.selection.setup.on = your journal chooses which photos to bring in from their photo details before the solstone app reads full files. choosing a range below leaves older photos untouched.
+android.folders.photos.future.only.note = applies to new photos added going forward. older photos stay as they are unless you include them.
+android.folders.photos.future.only.held.out.note = applies to new photos added going forward. older photos stay as they are unless you scan them to choose which ones come in.
+android.folders.photos.use.selection.on = your journal chooses which photos to bring in from their photo details before the solstone app reads full files.
+android.folders.photos.interpretation = what kind of folder this is
+android.folders.photos.mixed = mixed folder
+android.folders.photos.personal = personal photo collection
+android.folders.photos.interpretation.note = personal photo collections let your journal choose from dated photos in this folder. mixed folders leave photos out unless they're dated and in a camera folder, or dated with a positive rating, caption, or keywords. you can also include any photo in your journal.
+android.folders.photos.keep.originals = keep original photo files
+android.folders.photos.keep.originals.desc = small copies of chosen photos come in by default. turning this on keeps original files (up to 64 MB in supported formats) going forward for newly chosen photos. photos already in your journal stay as they are.
+android.folders.photos.span.activity.only = this range covers everything else in this folder. older photos stay as they are.
+android.folders.photos.include.older = include older photos
+android.folders.photos.scan.older = scan older photos
+android.folders.photos.include.older.heading = how far back to look for photos
+android.folders.photos.include.older.count =
+    { $count ->
+        [one] { $count } chosen photo
+       *[other] { $count } chosen photos
+    }
+android.folders.photos.include.older.none = no chosen photos in this range.
+android.folders.photos.include.older.confirm =
+    { $count ->
+        [one] bring in { $count } photo
+       *[other] bring in { $count } photos
+    }
+android.folders.photos.status.discovering = checking photo details on this phone…
+android.folders.photos.status.discovering.count =
+    { $count ->
+        [one] checking photo details ({ $count } photo found so far)…
+       *[other] checking photo details ({ $count } photos found so far)…
+    }
+android.folders.photos.status.scanning = scanning photo details… no photos come in during the scan.
+android.folders.photos.status.scan.paused = photo scan paused. keep the solstone app open to finish scanning details.
+android.folders.photos.status.choose = scan done. open your journal to choose what comes in.
+android.folders.photos.status.paused = photo selection is paused. no photos are coming in.
+android.folders.photos.status.receiving =
+    { $selected ->
+        [one] { $received } of { $selected } chosen photo received
+       *[other] { $received } of { $selected } chosen photos received
+    }
+android.folders.photos.status.counts =
+    { $selected ->
+        [one] { $inJournal } of { $selected } chosen photo in your journal
+       *[other] { $inJournal } of { $selected } chosen photos in your journal
+    }
+android.folders.photos.status.in.journal =
+    { $count ->
+        [one] { $count } photo in your journal
+       *[other] { $count } photos in your journal
+    }
+android.folders.photos.status.waiting.new = waiting for new photos.
+android.folders.photos.status.none = no chosen photos yet.
+android.folders.photos.status.waiting.phone =
+    { $count ->
+        [one] { $count } photo waiting on this phone
+       *[other] { $count } photos waiting on this phone
+    }
+android.folders.photos.status.pending.journal =
+    { $count ->
+        [one] { $count } received, waiting to be processed in your journal
+       *[other] { $count } received, waiting to be processed in your journal
+    }
+android.folders.photos.status.unavailable =
+    { $count ->
+        [one] { $count } photo unavailable
+       *[other] { $count } photos unavailable
+    }
+android.folders.photos.status.originals =
+    { $count ->
+        [one] { $count } original file chosen
+       *[other] { $count } original files chosen
+    }
+android.folders.photos.status.undated =
+    { $count ->
+        [one] { $count } photo without a date taken. review in your journal.
+       *[other] { $count } photos without a date taken. review in your journal.
+    }
+android.folders.photos.export.takeout = this looks like a Google Takeout export. open your journal for details.
+android.folders.photos.export.generic = this looks like a photo export. open your journal for details.
+android.folders.photos.attention.access = the solstone app can't read photos in { $folder } right now. choose the folder again to resume.
+android.folders.photos.attention.check = couldn't finish checking photos in { $folder }. check now to try again.
+android.folders.photos.open.journal = open in your journal
+android.folders.photos.choose.in.journal = choose what comes in
+android.folders.photos.row.discovering = checking photo details…
+android.folders.photos.row.choose = choose photos in your journal
+android.folders.photos.tile.discovering = { $folder } · checking photo details…
+android.folders.photos.tile.receiving =
+    { $selected ->
+        [one] { $folder } · { $received } of { $selected } photo received
+       *[other] { $folder } · { $received } of { $selected } photos received
+    }

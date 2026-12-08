@@ -3,18 +3,26 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.folders.CollectionAttention
+import app.solstone.core.folders.CollectionRangeEstimate
 import app.solstone.core.folders.FacetsAvailability
 import app.solstone.core.folders.FolderAttention
+import app.solstone.core.folders.FolderInterpretation
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderMode
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
+import app.solstone.core.folders.PhotoCollectionCounts
+import app.solstone.core.folders.PhotoCollectionRef
+import app.solstone.core.folders.PhotoCollectionState
+import app.solstone.core.folders.PhotoCollectionStatus
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.model.SourceState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PhoneFoldersStateTest {
     private fun summary(
@@ -22,6 +30,17 @@ class PhoneFoldersStateTest {
         mode: FolderMode,
         attention: FolderAttention? = null,
         pausedByApp: Boolean = false,
+        kinds: FolderKinds = FolderKinds(),
+        waiting: Int = 0,
+        photoPathOptedIn: Boolean = false,
+        photoInterpretation: FolderInterpretation = FolderInterpretation.MIXED,
+        keepOriginals: Boolean = false,
+        photoHistoryOptedIn: Boolean = false,
+        hasHeldOutPhotoHistory: Boolean = false,
+        photoStatus: PhotoCollectionStatus? = null,
+        photoScannedCount: Long = 0L,
+        photoScanning: Boolean = false,
+        photoPendingWantedCount: Int = 0,
     ) = FolderSummary(
         id = id,
         treeUri = "content://tree/$id",
@@ -29,7 +48,7 @@ class PhoneFoldersStateTest {
         label = id,
         mode = mode,
         returning = false,
-        kinds = FolderKinds(),
+        kinds = kinds,
         facet = null,
         overlap = null,
         attention = attention,
@@ -37,13 +56,42 @@ class PhoneFoldersStateTest {
         preview = null,
         backfillDone = 0L,
         backfillTotal = 0L,
-        waiting = 0,
+        waiting = waiting,
         itemsTakenIn = 0L,
         lastTakenInMs = null,
         lastCheckedMs = null,
         cantRead = 0L,
         fallbackToDetails = 0L,
         pausedByApp = pausedByApp,
+        photoPathOptedIn = photoPathOptedIn,
+        photoInterpretation = photoInterpretation,
+        keepOriginals = keepOriginals,
+        photoHistoryOptedIn = photoHistoryOptedIn,
+        hasHeldOutPhotoHistory = hasHeldOutPhotoHistory,
+        photoStatus = photoStatus,
+        photoScannedCount = photoScannedCount,
+        photoScanning = photoScanning,
+        photoPendingWantedCount = photoPendingWantedCount,
+    )
+
+    private fun photoStatus(
+        folderId: String = "camera",
+        state: PhotoCollectionState = PhotoCollectionState.ON,
+        substate: String = "steady",
+        counts: PhotoCollectionCounts = PhotoCollectionCounts(),
+        historyEstimates: Map<String, CollectionRangeEstimate> = emptyMap(),
+        attention: CollectionAttention? = null,
+    ) = PhotoCollectionStatus(
+        contractVersion = 1,
+        collection = PhotoCollectionRef.Folder(deviceCid = "cid-phone", folderId = folderId),
+        displayName = folderId,
+        state = state,
+        substate = substate,
+        interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+        keepOriginals = false,
+        counts = counts,
+        historyEstimates = historyEstimates,
+        attention = attention,
     )
 
     @Test
@@ -134,10 +182,344 @@ class PhoneFoldersStateTest {
             "segments" to "~1 segment",
             "days" to "1 day",
             "thoughts" to "~1 thought",
+            "received" to 2L,
+            "selected" to 5L,
+            "inJournal" to 3L,
         )
         for (key in keys) {
             val resolved = app.solstone.core.i18n.phoneText(key, *sampleArgs)
             kotlin.test.assertTrue(resolved.isNotBlank(), "empty resolution for $key")
         }
+    }
+
+    @Test
+    fun folderPhotosVisibilityRespectsCapabilityPhotosKindAndMode() {
+        val uncoveredEstimates = mapOf(
+            "30d" to CollectionRangeEstimate(
+                photos = 18L,
+                days = 7L,
+                segments = 11L,
+                thoughts = 9L,
+                deltaPhotos = 18L,
+                deltaDays = 7L,
+                deltaSegments = 11L,
+                deltaThoughts = 9L,
+                covered = false,
+            ),
+        )
+        val capableState = PhoneFoldersState(
+            folderPhotosCapability = true,
+            paired = true,
+            offline = false,
+        )
+
+        // Legacy / unknown journal hides the entire folder-photo section.
+        for (cap in listOf(null, false)) {
+            val spec = resolveFolderPhotosUi(
+                capableState.copy(folderPhotosCapability = cap),
+                summary("cam", FolderMode.ON, photoPathOptedIn = true),
+                journalOpenable = true,
+            )
+            assertFalse(spec.showSection)
+            assertFalse(spec.showControls)
+            assertFalse(spec.showStatusCard)
+            assertFalse(spec.showScanOlderPhotos)
+            assertFalse(spec.showPhoneHistoryBackfill)
+            assertFalse(spec.showJournalLink)
+            assertFalse(spec.showActivitySpanPhotoNote)
+        }
+
+        // Capable journal with Photos kind OFF keeps photo controls hidden.
+        val photosOff = resolveFolderPhotosUi(
+            capableState,
+            summary("cam", FolderMode.ON, kinds = FolderKinds(photos = false), photoPathOptedIn = true),
+            journalOpenable = true,
+        )
+        assertFalse(photosOff.showSection)
+
+        // Folder turned OFF hides the section.
+        val folderOff = resolveFolderPhotosUi(
+            capableState,
+            summary("cam", FolderMode.OFF, photoPathOptedIn = true),
+            journalOpenable = true,
+        )
+        assertFalse(folderOff.showSection)
+
+        // Brand-new setup opted in shows controls + activity-span note, hides status card.
+        val setupOn = resolveFolderPhotosUi(
+            capableState,
+            summary("cam", FolderMode.SETTING_UP, photoPathOptedIn = true),
+            journalOpenable = true,
+        )
+        assertTrue(setupOn.showSection)
+        assertTrue(setupOn.showControls)
+        assertFalse(setupOn.showStatusCard)
+        assertFalse(setupOn.showScanOlderPhotos)
+        assertFalse(setupOn.showPhoneHistoryBackfill)
+        assertTrue(setupOn.showActivitySpanPhotoNote)
+
+        // Existing folder opted out shows only the opt-in switch.
+        val existingOff = resolveFolderPhotosUi(
+            capableState,
+            summary("cam", FolderMode.ON, photoPathOptedIn = false),
+            journalOpenable = true,
+        )
+        assertTrue(existingOff.showSection)
+        assertFalse(existingOff.showControls)
+        assertFalse(existingOff.showStatusCard)
+        assertFalse(existingOff.showActivitySpanPhotoNote)
+
+        // Existing folder opted in with held-out older photos offers scan older photos only.
+        val heldOut = resolveFolderPhotosUi(
+            capableState,
+            summary(
+                "cam",
+                FolderMode.ON,
+                photoPathOptedIn = true,
+                photoHistoryOptedIn = false,
+                hasHeldOutPhotoHistory = true,
+            ),
+            journalOpenable = true,
+        )
+        assertTrue(heldOut.showStatusCard)
+        assertTrue(heldOut.showScanOlderPhotos)
+        assertFalse(heldOut.showPhoneHistoryBackfill)
+        assertTrue(heldOut.showJournalLink)
+        assertTrue(heldOut.showActivitySpanPhotoNote)
+
+        // Scanned future-only folder with uncovered estimates offers estimate-backed backfill.
+        val scannedWithEstimates = resolveFolderPhotosUi(
+            capableState,
+            summary(
+                "cam",
+                FolderMode.ON,
+                photoPathOptedIn = true,
+                photoHistoryOptedIn = false,
+                hasHeldOutPhotoHistory = false,
+                photoStatus = photoStatus(historyEstimates = uncoveredEstimates),
+            ),
+            journalOpenable = true,
+        )
+        assertFalse(scannedWithEstimates.showScanOlderPhotos)
+        assertTrue(scannedWithEstimates.showPhoneHistoryBackfill)
+        assertTrue(scannedWithEstimates.showJournalLink)
+        assertTrue(scannedWithEstimates.showActivitySpanPhotoNote)
+
+        // Substate "choose" suppresses inline phone backfill in favor of opening the journal.
+        val chooseSubstate = resolveFolderPhotosUi(
+            capableState,
+            summary(
+                "cam",
+                FolderMode.ON,
+                photoPathOptedIn = true,
+                photoHistoryOptedIn = false,
+                photoStatus = photoStatus(
+                    state = PhotoCollectionState.SETTING_UP,
+                    substate = "choose",
+                    historyEstimates = uncoveredEstimates,
+                ),
+            ),
+            journalOpenable = true,
+        )
+        assertFalse(chooseSubstate.showPhoneHistoryBackfill)
+        assertTrue(chooseSubstate.showJournalLink)
+
+        // Unlocked history hides scan/backfill actions and activity-span isolation note.
+        val unlocked = resolveFolderPhotosUi(
+            capableState,
+            summary(
+                "cam",
+                FolderMode.ON,
+                photoPathOptedIn = true,
+                photoHistoryOptedIn = true,
+                photoStatus = photoStatus(historyEstimates = uncoveredEstimates),
+            ),
+            journalOpenable = false,
+        )
+        assertFalse(unlocked.showScanOlderPhotos)
+        assertFalse(unlocked.showPhoneHistoryBackfill)
+        assertFalse(unlocked.showActivitySpanPhotoNote)
+        assertFalse(unlocked.showJournalLink)
+
+        // Offline, paused, or attention suppresses active history triggers.
+        val offline = resolveFolderPhotosUi(
+            capableState.copy(offline = true),
+            summary(
+                "cam",
+                FolderMode.ON,
+                photoPathOptedIn = true,
+                photoStatus = photoStatus(historyEstimates = uncoveredEstimates),
+            ),
+            journalOpenable = true,
+        )
+        assertFalse(offline.showPhoneHistoryBackfill)
+        val attention = resolveFolderPhotosUi(
+            capableState,
+            summary(
+                "cam",
+                FolderMode.ON,
+                attention = FolderAttention.PERMISSION_LOST,
+                photoPathOptedIn = true,
+                photoStatus = photoStatus(historyEstimates = uncoveredEstimates),
+            ),
+            journalOpenable = true,
+        )
+        assertFalse(attention.showPhoneHistoryBackfill)
+        assertFalse(attention.showActivitySpanPhotoNote)
+    }
+
+    @Test
+    fun tileAndRowSubLinesDistinguishDiscoveringFromReceivingAndKeepWaitingDisjoint() {
+        val discoveringFolder = summary(
+            id = "Camera",
+            mode = FolderMode.ON,
+            photoPathOptedIn = true,
+            photoScanning = true,
+            photoScannedCount = 42L,
+        )
+        val receivingFolder = summary(
+            id = "Camera",
+            mode = FolderMode.ON,
+            photoPathOptedIn = true,
+            photoStatus = photoStatus(
+                counts = PhotoCollectionCounts(selected = 10L, received = 4L, inJournal = 2L, waitingOnDevice = 6L),
+            ),
+        )
+        val disjointWaitingFolder = summary(
+            id = "Camera",
+            mode = FolderMode.ON,
+            waiting = 2,
+            photoPathOptedIn = true,
+            photoPendingWantedCount = 3,
+        )
+
+        val discoveringState = PhoneFoldersState(
+            folders = listOf(discoveringFolder),
+            folderPhotosCapability = true,
+            paired = true,
+        )
+        assertEquals(SourceState.ON, foldersTileState(discoveringState))
+        assertEquals(
+            phoneText("android.folders.photos.tile.discovering", "folder" to "Camera"),
+            foldersSourceSubLine(discoveringState, paired = true),
+        )
+        assertEquals(
+            phoneText(
+                "android.source.shared.pair",
+                "first" to sourceStateCopy(SourceState.ON),
+                "second" to phoneText("android.folders.photos.row.discovering"),
+            ),
+            buildFolderRowSubLine(discoveringFolder, SourceState.ON, paired = true, capability = true, folderPhotosCapability = true),
+        )
+
+        val receivingState = PhoneFoldersState(
+            folders = listOf(receivingFolder),
+            folderPhotosCapability = true,
+            paired = true,
+        )
+        assertEquals(
+            phoneText("android.folders.photos.tile.receiving", "folder" to "Camera", "received" to 4L, "selected" to 10L),
+            foldersSourceSubLine(receivingState, paired = true),
+        )
+        assertEquals(
+            phoneText(
+                "android.source.shared.pair",
+                "first" to sourceStateCopy(SourceState.ON),
+                "second" to phoneText("android.folders.photos.status.receiving", "received" to 4L, "selected" to 10L),
+            ),
+            buildFolderRowSubLine(receivingFolder, SourceState.ON, paired = true, capability = true, folderPhotosCapability = true),
+        )
+
+        // Disjoint waiting counts combine only when shared photo path is active.
+        val waitingState = PhoneFoldersState(
+            folders = listOf(disjointWaitingFolder),
+            folderPhotosCapability = true,
+            paired = true,
+        )
+        assertEquals(
+            phoneText("android.folders.tile.waiting", "count" to 5),
+            foldersSourceSubLine(waitingState, paired = true),
+        )
+        assertEquals(
+            phoneText("android.folders.tile.waiting", "count" to 2),
+            foldersSourceSubLine(waitingState.copy(folderPhotosCapability = false), paired = true),
+        )
+    }
+
+    @Test
+    fun photoStatusPrimaryAndSecondaryLinesCoverAllCanonicalStates() {
+        assertEquals(
+            phoneText("android.folders.photos.status.discovering"),
+            folderPhotosPrimaryStatus(summary("c", FolderMode.ON, photoPathOptedIn = true, photoScanning = true)),
+        )
+        assertEquals(
+            phoneText("android.folders.photos.status.discovering.count", "count" to 15L),
+            folderPhotosPrimaryStatus(
+                summary("c", FolderMode.ON, photoPathOptedIn = true, photoScanning = true, photoScannedCount = 15L),
+            ),
+        )
+        assertEquals(
+            phoneText("android.folders.photos.status.scan.paused"),
+            folderPhotosPrimaryStatus(
+                summary(
+                    "c",
+                    FolderMode.ON,
+                    photoPathOptedIn = true,
+                    photoStatus = photoStatus(state = PhotoCollectionState.SETTING_UP, substate = "scan_paused"),
+                ),
+            ),
+        )
+        assertEquals(
+            phoneText("android.folders.photos.status.choose"),
+            folderPhotosPrimaryStatus(
+                summary(
+                    "c",
+                    FolderMode.ON,
+                    photoPathOptedIn = true,
+                    photoStatus = photoStatus(state = PhotoCollectionState.SETTING_UP, substate = "choose"),
+                ),
+            ),
+        )
+        assertEquals(
+            phoneText("android.folders.photos.status.waiting.new"),
+            folderPhotosPrimaryStatus(summary("c", FolderMode.ON, photoPathOptedIn = true, photoHistoryOptedIn = false)),
+        )
+        assertEquals(
+            phoneText("android.folders.photos.status.none"),
+            folderPhotosPrimaryStatus(summary("c", FolderMode.ON, photoPathOptedIn = true, photoHistoryOptedIn = true)),
+        )
+
+        val richFolder = summary(
+            id = "c",
+            mode = FolderMode.ON,
+            photoPathOptedIn = true,
+            photoPendingWantedCount = 2,
+            photoStatus = photoStatus(
+                counts = PhotoCollectionCounts(
+                    selected = 10L,
+                    received = 10L,
+                    pendingAnalysis = 3L,
+                    inJournal = 7L,
+                    waitingOnDevice = 0L,
+                    unavailable = 1L,
+                    selectedOriginals = 4L,
+                    undated = 2L,
+                ),
+            ),
+        )
+        assertEquals(
+            phoneText("android.folders.photos.status.counts", "inJournal" to 7L, "selected" to 10L),
+            folderPhotosPrimaryStatus(richFolder),
+        )
+        assertEquals(
+            listOf(
+                phoneText("android.folders.photos.status.waiting.phone", "count" to 2L),
+                phoneText("android.folders.photos.status.pending.journal", "count" to 3L),
+                phoneText("android.folders.photos.status.unavailable", "count" to 1L),
+                phoneText("android.folders.photos.status.originals", "count" to 4L),
+                phoneText("android.folders.photos.status.undated", "count" to 2L),
+            ),
+            folderPhotosSecondaryLines(richFolder),
+        )
     }
 }

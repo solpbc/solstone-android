@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, primary button opening the journal to choose photos after scan",
+  "context": "the solstone app, to the owner, primary button opening the journal to choose photos after scan",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 50,
+  "source_revision": "80e02b092050eb06a5856ad5b66a5927e3ebb3925e22235e03673ff737844c76",
+  "risk": "routine",
+  "auto_merge": true
+}

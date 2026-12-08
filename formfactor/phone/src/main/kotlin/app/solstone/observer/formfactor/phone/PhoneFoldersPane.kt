@@ -3,11 +3,16 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.folders.CollectionRangeEstimate
 import app.solstone.core.folders.FacetOption
 import app.solstone.core.folders.FacetsAvailability
 import app.solstone.core.folders.FileKind
+import app.solstone.core.folders.FolderInterpretation
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderMode
+import app.solstone.core.folders.PhotoCollectionState
+import app.solstone.core.folders.PhotoCollectionStatus
+import app.solstone.core.folders.RangeSpec
 import app.solstone.core.folders.spanStartMs
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
@@ -18,14 +23,18 @@ import app.solstone.core.model.SourceState
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -42,10 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
+import java.util.Locale
 
 /** Maps one folder summary onto the canonical source state vocabulary. */
 fun folderSummaryState(folder: FolderSummary): SourceState = when {
@@ -97,10 +108,37 @@ fun foldersSourceSubLine(state: PhoneFoldersState, paired: Boolean): String? {
                 "total" to backfilling.backfillTotal,
             )
         }
+        if (state.folderPhotosCapability == true) {
+            val discovering = onFolders.firstOrNull { folder ->
+                folder.kinds.photos && folder.photoPathOptedIn && isPhotoDiscovering(folder)
+            }
+            if (discovering != null) {
+                return phoneText("android.folders.photos.tile.discovering", "folder" to discovering.name)
+            }
+            val receiving = onFolders.firstOrNull { folder ->
+                folder.kinds.photos && folder.photoPathOptedIn && isPhotoReceiving(folder.photoStatus)
+            }
+            if (receiving != null) {
+                val counts = receiving.photoStatus!!.counts
+                return phoneText(
+                    "android.folders.photos.tile.receiving",
+                    "folder" to receiving.name,
+                    "received" to counts.received,
+                    "selected" to counts.selected,
+                )
+            }
+        }
         if (pausedFolders.isNotEmpty()) {
             return phoneText("android.folders.tile.split", "on" to onFolders.size, "paused" to pausedFolders.size)
         }
-        val waiting = onFolders.sumOf { it.waiting }
+        val waiting = onFolders.sumOf { folder ->
+            val photoWaiting = if (state.folderPhotosCapability == true && folder.kinds.photos && folder.photoPathOptedIn) {
+                folder.photoPendingWantedCount
+            } else {
+                0
+            }
+            folder.waiting + photoWaiting
+        }
         if (waiting > 0) {
             return phoneText("android.folders.tile.waiting", "count" to waiting)
         }
@@ -212,7 +250,13 @@ internal fun PhoneFoldersListPane(
                 state.folders.forEachIndexed { index, folder ->
                     if (index > 0) PaneRowDivider()
                     val rowState = folderSummaryState(folder)
-                    val rowSub = buildFolderRowSubLine(folder, rowState, state.paired, state.capability)
+                    val rowSub = buildFolderRowSubLine(
+                        folder = folder,
+                        rowState = rowState,
+                        paired = state.paired,
+                        capability = state.capability,
+                        folderPhotosCapability = state.folderPhotosCapability,
+                    )
                     PaneNavRow(
                         label = folder.name,
                         subLine = rowSub,
@@ -247,14 +291,22 @@ internal fun PhoneFoldersListPane(
     }
 }
 
-private fun buildFolderRowSubLine(
+internal fun buildFolderRowSubLine(
     folder: FolderSummary,
     rowState: SourceState,
     paired: Boolean,
     capability: Boolean?,
+    folderPhotosCapability: Boolean? = null,
 ): String {
     val stateWord = sourceStateCopy(rowState)
     val facet = folder.facet
+    val photoActive = folderPhotosCapability == true &&
+        folder.mode == FolderMode.ON &&
+        !folder.pausedByApp &&
+        folder.kinds.photos &&
+        folder.photoPathOptedIn
+    val photoStatus = folder.photoStatus
+    val totalWaiting = folder.waiting + if (photoActive) folder.photoPendingWantedCount else 0
     val detail = when {
         folder.attention != null -> phoneText("android.folders.android.cant.read.tile", "folder" to folder.name)
         folder.mode == FolderMode.SETTING_UP -> null
@@ -262,8 +314,18 @@ private fun buildFolderRowSubLine(
         folder.mode == FolderMode.ON && capability == false -> phoneText("android.folders.journal.update")
         folder.mode == FolderMode.ON && folder.backfillTotal > 0L && folder.backfillDone < folder.backfillTotal ->
             phoneText("android.folders.page.backfill", "done" to folder.backfillDone, "total" to folder.backfillTotal)
-        folder.mode == FolderMode.ON && folder.waiting > 0 ->
-            phoneText("android.folders.tile.waiting", "count" to folder.waiting)
+        photoActive && isPhotoDiscovering(folder) ->
+            phoneText("android.folders.photos.row.discovering")
+        photoActive && photoStatus?.state == PhotoCollectionState.SETTING_UP && photoStatus.substate == "choose" ->
+            phoneText("android.folders.photos.row.choose")
+        photoActive && isPhotoReceiving(photoStatus) ->
+            phoneText(
+                "android.folders.photos.status.receiving",
+                "received" to photoStatus!!.counts.received,
+                "selected" to photoStatus.counts.selected,
+            )
+        folder.mode == FolderMode.ON && totalWaiting > 0 ->
+            phoneText("android.folders.tile.waiting", "count" to totalWaiting)
         facet != null -> facet.title
         else -> null
     }
@@ -274,6 +336,195 @@ private fun buildFolderRowSubLine(
     }
 }
 
+private val HISTORICAL_PHOTO_RANGE_KEYS = listOf("30d", "6m", "1y", "all")
+
+internal data class FolderPhotosUiSpec(
+    val showSection: Boolean,
+    val showControls: Boolean,
+    val showStatusCard: Boolean,
+    val showScanOlderPhotos: Boolean,
+    val showPhoneHistoryBackfill: Boolean,
+    val showJournalLink: Boolean,
+    val showActivitySpanPhotoNote: Boolean,
+)
+
+private fun isPhotoDiscovering(folder: FolderSummary): Boolean =
+    folder.photoScanning ||
+        (folder.photoStatus?.state == PhotoCollectionState.SETTING_UP && folder.photoStatus?.substate == "scanning")
+
+private fun isPhotoReceiving(status: PhotoCollectionStatus?): Boolean =
+    status != null && status.counts.selected > 0L && status.counts.received < status.counts.selected
+
+internal fun hasUncoveredPhotoHistoryEstimates(status: PhotoCollectionStatus?): Boolean =
+    status != null && HISTORICAL_PHOTO_RANGE_KEYS.any { key ->
+        val est = status.historyEstimates[key]
+        est != null && !est.covered && est.deltaPhotos > 0L
+    }
+
+internal fun resolveFolderPhotosUi(
+    state: PhoneFoldersState,
+    folder: FolderSummary,
+    journalOpenable: Boolean,
+): FolderPhotosUiSpec {
+    val eligible = state.folderPhotosCapability == true &&
+        folder.kinds.photos &&
+        folder.mode != FolderMode.OFF
+    if (!eligible) {
+        return FolderPhotosUiSpec(
+            showSection = false,
+            showControls = false,
+            showStatusCard = false,
+            showScanOlderPhotos = false,
+            showPhoneHistoryBackfill = false,
+            showJournalLink = false,
+            showActivitySpanPhotoNote = false,
+        )
+    }
+    val optedIn = folder.photoPathOptedIn
+    val isSetup = folder.mode == FolderMode.SETTING_UP
+    val showControls = optedIn
+    val showStatusCard = optedIn && !isSetup
+    val isActive = folder.mode == FolderMode.ON &&
+        !folder.pausedByApp &&
+        folder.attention == null &&
+        state.paired &&
+        !state.offline
+    val status = folder.photoStatus
+    val isScanning = folder.photoScanning ||
+        (status?.state == PhotoCollectionState.SETTING_UP &&
+            (status.substate == "scanning" || status.substate == "scan_paused"))
+    val isChoosing = status?.state == PhotoCollectionState.SETTING_UP && status.substate == "choose"
+    val showScanOlderPhotos = showStatusCard &&
+        isActive &&
+        !folder.photoHistoryOptedIn &&
+        folder.hasHeldOutPhotoHistory &&
+        !isScanning
+    val showPhoneHistoryBackfill = showStatusCard &&
+        isActive &&
+        !folder.photoHistoryOptedIn &&
+        !folder.hasHeldOutPhotoHistory &&
+        !isScanning &&
+        !isChoosing &&
+        hasUncoveredPhotoHistoryEstimates(status)
+    val showJournalLink = showStatusCard && journalOpenable
+    val showActivitySpanPhotoNote = optedIn &&
+        !folder.photoHistoryOptedIn &&
+        (isSetup || (folder.mode == FolderMode.ON && !folder.pausedByApp && folder.attention == null))
+    return FolderPhotosUiSpec(
+        showSection = true,
+        showControls = showControls,
+        showStatusCard = showStatusCard,
+        showScanOlderPhotos = showScanOlderPhotos,
+        showPhoneHistoryBackfill = showPhoneHistoryBackfill,
+        showJournalLink = showJournalLink,
+        showActivitySpanPhotoNote = showActivitySpanPhotoNote,
+    )
+}
+
+internal fun folderPhotosPrimaryStatus(folder: FolderSummary): String {
+    if (folder.photoScanning) {
+        return if (folder.photoScannedCount > 0L) {
+            phoneText("android.folders.photos.status.discovering.count", "count" to folder.photoScannedCount)
+        } else {
+            phoneText("android.folders.photos.status.discovering")
+        }
+    }
+    val status = folder.photoStatus
+    if (status != null) {
+        when {
+            status.state == PhotoCollectionState.SETTING_UP && status.substate == "scan_paused" ->
+                return phoneText("android.folders.photos.status.scan.paused")
+            status.state == PhotoCollectionState.SETTING_UP && status.substate == "scanning" ->
+                return phoneText("android.folders.photos.status.scanning")
+            status.state == PhotoCollectionState.SETTING_UP && status.substate == "choose" ->
+                return phoneText("android.folders.photos.status.choose")
+            status.state == PhotoCollectionState.PAUSED || folder.mode == FolderMode.PAUSED || folder.pausedByApp ->
+                return phoneText("android.folders.photos.status.paused")
+        }
+        val counts = status.counts
+        return when {
+            counts.selected > 0L && counts.received < counts.selected ->
+                phoneText(
+                    "android.folders.photos.status.receiving",
+                    "received" to counts.received,
+                    "selected" to counts.selected,
+                )
+            counts.selected > 0L ->
+                phoneText(
+                    "android.folders.photos.status.counts",
+                    "inJournal" to counts.inJournal,
+                    "selected" to counts.selected,
+                )
+            counts.inJournal > 0L ->
+                phoneText("android.folders.photos.status.in.journal", "count" to counts.inJournal)
+            !folder.photoHistoryOptedIn ->
+                phoneText("android.folders.photos.status.waiting.new")
+            else ->
+                phoneText("android.folders.photos.status.none")
+        }
+    }
+    return when {
+        folder.mode == FolderMode.PAUSED || folder.pausedByApp ->
+            phoneText("android.folders.photos.status.paused")
+        !folder.photoHistoryOptedIn ->
+            phoneText("android.folders.photos.status.waiting.new")
+        else ->
+            phoneText("android.folders.photos.status.none")
+    }
+}
+
+internal fun folderPhotosSecondaryLines(folder: FolderSummary): List<String> {
+    val lines = mutableListOf<String>()
+    val counts = folder.photoStatus?.counts
+    val waitingOnPhone = maxOf(
+        counts?.waitingOnDevice ?: 0L,
+        folder.photoPendingWantedCount.toLong(),
+    )
+    if (waitingOnPhone > 0L) {
+        lines += phoneText("android.folders.photos.status.waiting.phone", "count" to waitingOnPhone)
+    }
+    if (counts != null) {
+        if (counts.pendingAnalysis > 0L && counts.received >= counts.selected && counts.inJournal < counts.received) {
+            lines += phoneText("android.folders.photos.status.pending.journal", "count" to counts.pendingAnalysis)
+        }
+        if (counts.unavailable > 0L) {
+            lines += phoneText("android.folders.photos.status.unavailable", "count" to counts.unavailable)
+        }
+        if (counts.selectedOriginals > 0L) {
+            lines += phoneText("android.folders.photos.status.originals", "count" to counts.selectedOriginals)
+        }
+        if (counts.undated > 0L) {
+            lines += phoneText("android.folders.photos.status.undated", "count" to counts.undated)
+        }
+    }
+    return lines
+}
+
+private fun photoRangeSpecForKey(key: String): RangeSpec = when (key) {
+    "30d" -> RangeSpec.days30()
+    "6m" -> RangeSpec.months6()
+    "1y" -> RangeSpec.year1()
+    "all" -> RangeSpec.all()
+    else -> RangeSpec.Preset(key)
+}
+
+private fun photoRangeLabel(key: String): String = when (key) {
+    "30d" -> phoneText("android.screenshots.last30days")
+    "6m" -> phoneText("android.screenshots.last6months")
+    "1y" -> phoneText("android.screenshots.lastyear")
+    "all" -> phoneText("android.screenshots.all")
+    else -> key
+}
+
+private fun isPhotoAccessAttentionCode(code: String): Boolean {
+    val lower = code.lowercase(Locale.ROOT)
+    return lower.contains("permission") ||
+        lower.contains("access") ||
+        lower.contains("grant") ||
+        lower.contains("missing") ||
+        lower.contains("revoked")
+}
+
 @Composable
 internal fun PhoneFolderDetailPane(
     folderId: String,
@@ -281,6 +532,7 @@ internal fun PhoneFolderDetailPane(
     modifier: Modifier = Modifier,
 ) {
     val binding = LocalPhoneFolders.current
+    val catalogBinding = LocalPhoneSourcesCatalog.current
     val state = binding.state
     val folder = state.folders.firstOrNull { it.id == folderId }
 
@@ -299,6 +551,7 @@ internal fun PhoneFolderDetailPane(
     val now = LocalPhoneStatusNow.current.nowEpochMs()
     val zone = ZoneId.systemDefault()
     val verdict = folderSummaryState(folder)
+    val photosUi = resolveFolderPhotosUi(state, folder, catalogBinding.journalOpenable)
     var showKindsError by remember(folder.id) { mutableStateOf(false) }
     var overlapOverridden by remember(folder.id) { mutableStateOf(false) }
     var showRemoveDialog by remember(folder.id) { mutableStateOf(false) }
@@ -388,6 +641,23 @@ internal fun PhoneFolderDetailPane(
                 },
             )
 
+            if (photosUi.showSection) {
+                FolderPhotosSection(
+                    folder = folder,
+                    spec = photosUi,
+                    checking = state.checking,
+                    isSetup = true,
+                    onToggleOptIn = { checked -> binding.onSetPhotoPathOptedIn(folder.id, checked) },
+                    onSelectInterpretation = { binding.onSetPhotoInterpretation(folder.id, it) },
+                    onToggleKeepOriginals = { binding.onSetPhotoKeepOriginals(folder.id, it) },
+                    onScanOlderPhotos = { binding.onScanOlderPhotos(folder.id) },
+                    onUnlockHistory = { range -> binding.onUnlockPhotoHistory(folder.id, range) },
+                    onRegrant = { binding.onRegrantFolder(folder.id) },
+                    onCheckNow = { binding.onCheckNow(folder.id) },
+                    onOpenJournal = { catalogBinding.onOpenJournalPath("/app/sources/") },
+                )
+            }
+
             FolderFacetSection(
                 folder = folder,
                 facets = state.facets,
@@ -402,6 +672,7 @@ internal fun PhoneFolderDetailPane(
             FolderSpanSection(
                 selectedSpan = folder.selectedSpan,
                 returning = folder.returning,
+                showPhotoActivityOnlyNote = photosUi.showActivitySpanPhotoNote,
                 onSelectSpan = { binding.onSelectSpan(folder.id, it) },
             )
 
@@ -546,6 +817,7 @@ internal fun PhoneFolderDetailPane(
                     FolderSpanSection(
                         selectedSpan = folder.selectedSpan,
                         returning = true,
+                        showPhotoActivityOnlyNote = photosUi.showActivitySpanPhotoNote,
                         onSelectSpan = { binding.onSelectSpan(folder.id, it) },
                     )
                     FolderPreviewCard(
@@ -588,6 +860,29 @@ internal fun PhoneFolderDetailPane(
                     }
                 },
             )
+
+            if (photosUi.showSection) {
+                FolderPhotosSection(
+                    folder = folder,
+                    spec = photosUi,
+                    checking = state.checking,
+                    isSetup = false,
+                    onToggleOptIn = { checked ->
+                        if (checked) {
+                            binding.onOptInFolderPhotos(folder.id)
+                        } else {
+                            binding.onSetPhotoPathOptedIn(folder.id, false)
+                        }
+                    },
+                    onSelectInterpretation = { binding.onSetPhotoInterpretation(folder.id, it) },
+                    onToggleKeepOriginals = { binding.onSetPhotoKeepOriginals(folder.id, it) },
+                    onScanOlderPhotos = { binding.onScanOlderPhotos(folder.id) },
+                    onUnlockHistory = { range -> binding.onUnlockPhotoHistory(folder.id, range) },
+                    onRegrant = { binding.onRegrantFolder(folder.id) },
+                    onCheckNow = { binding.onCheckNow(folder.id) },
+                    onOpenJournal = { catalogBinding.onOpenJournalPath("/app/sources/") },
+                )
+            }
 
             FolderFacetSection(
                 folder = folder,
@@ -822,10 +1117,372 @@ private fun FolderFacetSection(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FolderPhotosSection(
+    folder: FolderSummary,
+    spec: FolderPhotosUiSpec,
+    checking: Boolean,
+    isSetup: Boolean,
+    onToggleOptIn: (Boolean) -> Unit,
+    onSelectInterpretation: (FolderInterpretation) -> Unit,
+    onToggleKeepOriginals: (Boolean) -> Unit,
+    onScanOlderPhotos: () -> Unit,
+    onUnlockHistory: (RangeSpec) -> Unit,
+    onRegrant: () -> Unit,
+    onCheckNow: () -> Unit,
+    onOpenJournal: () -> Unit,
+) {
+    var historyChooserOpen by remember(folder.id) { mutableStateOf(false) }
+    val estimates = folder.photoStatus?.historyEstimates.orEmpty()
+    val defaultRangeKey = HISTORICAL_PHOTO_RANGE_KEYS.firstOrNull { key ->
+        val est = estimates[key]
+        est != null && !est.covered && est.deltaPhotos > 0L
+    } ?: "30d"
+    var selectedRangeKey by remember(folder.id, defaultRangeKey) { mutableStateOf(defaultRangeKey) }
+
+    LaunchedEffect(spec.showPhoneHistoryBackfill) {
+        if (!spec.showPhoneHistoryBackfill) {
+            historyChooserOpen = false
+        }
+    }
+
+    PaneSectionTitle(
+        text = phoneText("android.folders.photos.heading"),
+        modifier = Modifier.testTag("folderPhotosSection"),
+    )
+
+    PaneCard(Modifier.testTag("folderPhotosOptInCard")) {
+        PaneSwitchRow(
+            label = phoneText("android.folders.photos.use.selection"),
+            checked = folder.photoPathOptedIn,
+            onCheckedChange = onToggleOptIn,
+            switchModifier = Modifier.testTag("folderPhotosOptInSwitch"),
+        )
+        if (spec.showControls) {
+            PaneRowDivider()
+            PaneSwitchRow(
+                label = phoneText("android.folders.photos.keep.originals"),
+                subLine = phoneText("android.folders.photos.keep.originals.desc"),
+                checked = folder.keepOriginals,
+                onCheckedChange = onToggleKeepOriginals,
+                switchModifier = Modifier.testTag("folderPhotosKeepOriginalsSwitch"),
+            )
+        }
+    }
+
+    PaneNote(
+        text = when {
+            !folder.photoPathOptedIn && isSetup && !folder.returning ->
+                phoneText("android.folders.photos.use.selection.setup.off")
+            !folder.photoPathOptedIn ->
+                phoneText("android.folders.photos.use.selection.off")
+            isSetup ->
+                phoneText("android.folders.photos.use.selection.setup.on")
+            !folder.photoHistoryOptedIn && folder.hasHeldOutPhotoHistory ->
+                phoneText("android.folders.photos.future.only.held.out.note")
+            !folder.photoHistoryOptedIn ->
+                phoneText("android.folders.photos.future.only.note")
+            else ->
+                phoneText("android.folders.photos.use.selection.on")
+        },
+        modifier = Modifier.testTag("folderPhotosOptInNote"),
+    )
+
+    if (spec.showControls) {
+        Spacer(Modifier.height(ShellMetrics.sectionGap))
+        Text(
+            text = phoneText("android.folders.photos.interpretation"),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(8.dp))
+        PaneCard(Modifier.testTag("folderPhotosInterpretationCard")) {
+            val choices = listOf(
+                FolderInterpretation.MIXED to phoneText("android.folders.photos.mixed"),
+                FolderInterpretation.PERSONAL_PHOTO_COLLECTION to phoneText("android.folders.photos.personal"),
+            )
+            choices.forEachIndexed { index, (interpretation, label) ->
+                if (index > 0) PaneRowDivider()
+                val selected = folder.photoInterpretation == interpretation
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ShellMetrics.rowMinHeight)
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onSelectInterpretation(interpretation) },
+                        )
+                        .padding(horizontal = ShellMetrics.surfacePadding, vertical = 8.dp)
+                        .testTag("folderPhotosInterpretation-${interpretation.wire}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = selected, onClick = null)
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+        }
+        PaneNote(phoneText("android.folders.photos.interpretation.note"))
+    }
+
+    if (spec.showStatusCard) {
+        Spacer(Modifier.height(ShellMetrics.sectionSpacing))
+        val status = folder.photoStatus
+        val primaryStatus = folderPhotosPrimaryStatus(folder)
+        val secondaryLines = folderPhotosSecondaryLines(folder)
+        val exportHint = folder.photoRecognizedExport ?: status?.recognizedExport
+        val photoAttention = if (folder.attention == null) status?.attention else null
+
+        PaneCard(Modifier.testTag("folderPhotosStatusCard")) {
+            Column(
+                Modifier.padding(ShellMetrics.surfacePadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = primaryStatus,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("folderPhotosPrimaryStatus"),
+                )
+                secondaryLines.forEachIndexed { index, line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = shellSecondaryInk,
+                        modifier = Modifier.testTag("folderPhotosSecondaryStatus-$index"),
+                    )
+                }
+                if (exportHint != null) {
+                    Text(
+                        text = if (exportHint.kind == "google_takeout") {
+                            phoneText("android.folders.photos.export.takeout")
+                        } else {
+                            phoneText("android.folders.photos.export.generic")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = shellSecondaryInk,
+                        modifier = Modifier.testTag("folderPhotosExportNotice"),
+                    )
+                }
+                if (photoAttention != null) {
+                    val accessIssue = isPhotoAccessAttentionCode(photoAttention.code)
+                    Column(
+                        Modifier.testTag("folderPhotosAttentionRecovery"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = if (accessIssue) {
+                                phoneText("android.folders.photos.attention.access", "folder" to folder.name)
+                            } else {
+                                phoneText("android.folders.photos.attention.check", "folder" to folder.name)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        TextButton(
+                            onClick = if (accessIssue) onRegrant else onCheckNow,
+                            enabled = accessIssue || !checking,
+                            modifier = Modifier.testTag("folderPhotosAttentionAction"),
+                        ) {
+                            Text(
+                                if (accessIssue) {
+                                    phoneText("android.folders.choose.this")
+                                } else {
+                                    phoneText("android.folders.check.now")
+                                },
+                            )
+                        }
+                    }
+                }
+
+                if (spec.showScanOlderPhotos) {
+                    OutlinedButton(
+                        onClick = onScanOlderPhotos,
+                        modifier = Modifier.testTag("folderPhotosScanOlderButton"),
+                    ) {
+                        Text(phoneText("android.folders.photos.scan.older"))
+                    }
+                }
+
+                if (spec.showPhoneHistoryBackfill) {
+                    if (!historyChooserOpen) {
+                        OutlinedButton(
+                            onClick = { historyChooserOpen = true },
+                            modifier = Modifier.testTag("folderPhotosIncludeOlderButton"),
+                        ) {
+                            Text(phoneText("android.folders.photos.include.older"))
+                        }
+                    } else {
+                        FolderPhotoHistoryChooser(
+                            estimates = estimates,
+                            selectedRangeKey = selectedRangeKey,
+                            onSelectRange = { selectedRangeKey = it },
+                            onConfirm = { key ->
+                                historyChooserOpen = false
+                                onUnlockHistory(photoRangeSpecForKey(key))
+                            },
+                            onCancel = { historyChooserOpen = false },
+                        )
+                    }
+                }
+
+                if (spec.showJournalLink) {
+                    val isChoose = status?.state == PhotoCollectionState.SETTING_UP && status.substate == "choose"
+                    if (isChoose) {
+                        Button(
+                            onClick = onOpenJournal,
+                            modifier = Modifier.testTag("folderPhotosOpenJournalButton"),
+                        ) {
+                            Text(phoneText("android.folders.photos.choose.in.journal"))
+                        }
+                    } else {
+                        TextButton(
+                            onClick = onOpenJournal,
+                            modifier = Modifier.testTag("folderPhotosOpenJournalButton"),
+                        ) {
+                            Text(phoneText("android.folders.photos.open.journal"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FolderPhotoHistoryChooser(
+    estimates: Map<String, CollectionRangeEstimate>,
+    selectedRangeKey: String,
+    onSelectRange: (String) -> Unit,
+    onConfirm: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val availableKeys = HISTORICAL_PHOTO_RANGE_KEYS.filter { key ->
+        val est = estimates[key]
+        est != null && !est.covered
+    }.ifEmpty { HISTORICAL_PHOTO_RANGE_KEYS }
+    val activeKey = if (selectedRangeKey in availableKeys) selectedRangeKey else availableKeys.first()
+    val estimate = estimates[activeKey]
+    val canConfirm = estimate != null && !estimate.covered && estimate.deltaPhotos > 0L
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag("folderPhotosHistoryPanel"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HorizontalDivider(thickness = ShellMetrics.hairline, color = shellHairline)
+        Text(
+            text = phoneText("android.folders.photos.include.older.heading"),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        Column(Modifier.fillMaxWidth()) {
+            availableKeys.forEachIndexed { index, key ->
+                if (index > 0) HorizontalDivider(thickness = ShellMetrics.hairline, color = shellHairline)
+                val selected = activeKey == key
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ShellMetrics.rowMinHeight)
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onSelectRange(key) },
+                        )
+                        .padding(vertical = 6.dp)
+                        .testTag("folderPhotoRange-$key"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = selected, onClick = null)
+                    Text(
+                        text = photoRangeLabel(key),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .testTag("folderPhotosHistoryEstimate"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = phoneText("android.folders.preview.work.label"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (canConfirm && estimate != null) {
+                Text(
+                    text = phoneText("android.folders.photos.include.older.count", "count" to estimate.deltaPhotos),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("folderPhotosHistoryCount"),
+                )
+                Text(
+                    text = phoneText(
+                        "android.folders.preview.estimate.line",
+                        "segments" to phoneText("android.folders.preview.segments", "count" to estimate.deltaSegments),
+                        "days" to phoneText("android.folders.preview.days", "count" to estimate.deltaDays),
+                        "thoughts" to phoneText("android.folders.preview.thoughts", "count" to estimate.deltaThoughts),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("folderPhotosHistoryEstimateLine"),
+                )
+            } else {
+                Text(
+                    text = phoneText("android.folders.photos.include.older.none"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = shellSecondaryInk,
+                    modifier = Modifier.testTag("folderPhotosHistoryNone"),
+                )
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = { onConfirm(activeKey) },
+                enabled = canConfirm,
+                modifier = Modifier.testTag("folderPhotosIncludeOlderConfirm"),
+            ) {
+                Text(
+                    if (canConfirm && estimate != null) {
+                        phoneText("android.folders.photos.include.older.confirm", "count" to estimate.deltaPhotos)
+                    } else {
+                        phoneText("android.folders.photos.include.older")
+                    },
+                )
+            }
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.testTag("folderPhotosIncludeOlderCancel"),
+            ) {
+                Text(phoneText("android.phone.cancel"))
+            }
+        }
+    }
+}
+
 @Composable
 private fun FolderSpanSection(
     selectedSpan: FolderSpan,
     returning: Boolean,
+    showPhotoActivityOnlyNote: Boolean = false,
     onSelectSpan: (FolderSpan) -> Unit,
 ) {
     PaneSectionTitle(phoneText("android.screenshots.beforetoday"))
@@ -855,6 +1512,12 @@ private fun FolderSpanSection(
     }
     if (returning) {
         PaneNote(phoneText("android.folders.preview.already.note"))
+    }
+    if (showPhotoActivityOnlyNote) {
+        PaneNote(
+            text = phoneText("android.folders.photos.span.activity.only"),
+            modifier = Modifier.testTag("folderSpanActivityOnlyNote"),
+        )
     }
 }
 

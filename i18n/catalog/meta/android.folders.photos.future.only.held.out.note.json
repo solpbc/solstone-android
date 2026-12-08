@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, note when photo selection is on for an existing folder whose older photos have not been scanned",
+  "context": "the solstone app, to the owner, note when photo selection is on for an existing folder whose older photos have not been scanned",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 210,
+  "source_revision": "89a2712e8847eeff6c1b4a99e3d504235b95c7aad64ab5fbc90b19324b0ea8bd",
+  "risk": "routine",
+  "auto_merge": true
+}

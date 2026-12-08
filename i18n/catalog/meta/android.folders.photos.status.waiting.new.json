@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, status when opted in for future arrivals only and none selected yet",
+  "context": "the solstone app, to the owner, status when opted in for future arrivals only and none selected yet",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "f88281144a8acc2998308ac8e87c4e3be9a4a2d3fee3491b7eddd31f9cf2a9d2",
+  "risk": "routine",
+  "auto_merge": true
+}

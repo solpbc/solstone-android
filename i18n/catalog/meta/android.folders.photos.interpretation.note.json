@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, note explaining personal photo collection vs mixed folder selection",
+  "context": "the solstone app, to the owner, note explaining personal photo collection vs mixed folder selection",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 380,
+  "source_revision": "374ce2cde0c7f7960898ae2c874c9692ff13160726a63fe75e4616291eed130f",
+  "risk": "routine",
+  "auto_merge": true
+}

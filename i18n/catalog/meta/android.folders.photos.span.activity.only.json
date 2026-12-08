@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, calm note beside the folder history span chooser clarifying older photos are untouched",
+  "context": "the solstone app, to the owner, calm note beside the folder history span chooser clarifying older photos are untouched",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 160,
+  "source_revision": "b9e5b66b95c257376fbaab12cc2a9a4ba595c21680b735614d10b9ecfd68de8a",
+  "risk": "routine",
+  "auto_merge": true
+}

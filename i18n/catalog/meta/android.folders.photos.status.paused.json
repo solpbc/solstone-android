@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, canonical status when photo selection or the folder is paused",
+  "context": "the solstone app, to the owner, canonical status when photo selection or the folder is paused",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 110,
+  "source_revision": "3cfc6be7ea334d66f0368f59e90ed75287ea750aec5a237367bff03bf2da5a31",
+  "risk": "routine",
+  "auto_merge": true
+}

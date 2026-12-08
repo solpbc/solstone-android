@@ -214,6 +214,89 @@
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473">"ton dossier de captures d’écran (⁨%1$s⁩)"</string>
   <string name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c">"éléments dans ton journal : ⁨%1$s⁩ sur ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e666f6c646572732e7061757365642e726561736f6e">"tu as mis la synchronisation de ce dossier en pause. les modifications restent sur cet appareil jusqu’à la reprise."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373">"the solstone app can't read photos in ⁨%1$s⁩ right now. choose the folder again to resume."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b">"couldn't finish checking photos in ⁨%1$s⁩. check now to try again."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e63686f6f73652e696e2e6a6f75726e616c">"choose what comes in"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6578706f72742e67656e65726963">"this looks like a photo export. open your journal for details."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6578706f72742e74616b656f7574">"this looks like a Google Takeout export. open your journal for details."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6675747572652e6f6e6c792e68656c642e6f75742e6e6f7465">"applies to new photos added going forward. older photos stay as they are unless you scan them to choose which ones come in."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6675747572652e6f6e6c792e6e6f7465">"applies to new photos added going forward. older photos stay as they are unless you include them."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e68656164696e67">"photos in this folder"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c646572">"include older photos"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e636f6e6669726d">
+    <item quantity="one">"bring in ⁨%1$s⁩ photo"</item>
+    <item quantity="other">"bring in ⁨%1$s⁩ photos"</item>
+  </plurals>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ chosen photo"</item>
+    <item quantity="other">"⁨%1$s⁩ chosen photos"</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e68656164696e67">"how far back to look for photos"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e6e6f6e65">"no chosen photos in this range."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e">"what kind of folder this is"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e2e6e6f7465">"personal photo collections let your journal choose from dated photos in this folder. mixed folders leave photos out unless they're dated and in a camera folder, or dated with a positive rating, caption, or keywords. you can also include any photo in your journal."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c73">"keep original photo files"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c732e64657363">"small copies of chosen photos come in by default. turning this on keeps original files (up to 64 MB in supported formats) going forward for newly chosen photos. photos already in your journal stay as they are."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6d69786564">"mixed folder"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e6f70656e2e6a6f75726e616c">"open in your journal"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e706572736f6e616c">"personal photo collection"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e726f772e63686f6f7365">"choose photos in your journal"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e726f772e646973636f766572696e67">"checking photo details…"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7363616e2e6f6c646572">"scan older photos"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7370616e2e61637469766974792e6f6e6c79">"this range covers everything else in this folder. older photos stay as they are."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e63686f6f7365">"scan done. open your journal to choose what comes in."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e636f756e7473">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ chosen photo in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ chosen photos in your journal"</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e67">"checking photo details on this phone…"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e672e636f756e74">
+    <item quantity="one">"checking photo details (⁨%1$s⁩ photo found so far)…"</item>
+    <item quantity="other">"checking photo details (⁨%1$s⁩ photos found so far)…"</item>
+  </plurals>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e696e2e6a6f75726e616c">
+    <item quantity="one">"⁨%1$s⁩ photo in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ photos in your journal"</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e6e6f6e65">"no chosen photos yet."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e6f726967696e616c73">
+    <item quantity="one">"⁨%1$s⁩ original file chosen"</item>
+    <item quantity="other">"⁨%1$s⁩ original files chosen"</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e706175736564">"photo selection is paused. no photos are coming in."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e70656e64696e672e6a6f75726e616c">
+    <item quantity="one">"⁨%1$s⁩ received, waiting to be processed in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ received, waiting to be processed in your journal"</item>
+  </plurals>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e726563656976696e67">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ chosen photo received"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ chosen photos received"</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e7363616e2e706175736564">"photo scan paused. keep the solstone app open to finish scanning details."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e7363616e6e696e67">"scanning photo details… no photos come in during the scan."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e756e617661696c61626c65">
+    <item quantity="one">"⁨%1$s⁩ photo unavailable"</item>
+    <item quantity="other">"⁨%1$s⁩ photos unavailable"</item>
+  </plurals>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e756e6461746564">
+    <item quantity="one">"⁨%1$s⁩ photo without a date taken. review in your journal."</item>
+    <item quantity="other">"⁨%1$s⁩ photos without a date taken. review in your journal."</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e77616974696e672e6e6577">"waiting for new photos."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e77616974696e672e70686f6e65">
+    <item quantity="one">"⁨%1$s⁩ photo waiting on this phone"</item>
+    <item quantity="other">"⁨%1$s⁩ photos waiting on this phone"</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e74696c652e646973636f766572696e67">"⁨%1$s⁩ · checking photo details…"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e74696c652e726563656976696e67">
+    <item quantity="one">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ photo received"</item>
+    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ photos received"</item>
+  </plurals>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e">"choose photos with your journal"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6666">"existing photos stay as they are. turning this on applies only to new photos added going forward."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6e">"your journal chooses which photos to bring in from their photo details before the solstone app reads full files."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6666">"when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small copies by default."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6e">"your journal chooses which photos to bring in from their photo details before the solstone app reads full files. choosing a range below leaves older photos untouched."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e616c72656164792e6e6f7465">"les éléments déjà dans ton journal ne sont pas réimportés."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e6265666f72652e636f6e6669726d">"l’app ne reçoit rien de ce dossier tant que tu ne confirmes pas."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e626f7468">"⁨%1$s⁩ · ⁨%2$s⁩"</string>

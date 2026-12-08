@@ -1,0 +1,21 @@
+{
+  "description": "the solstone app, to the owner, inline recovery note when photo status reports a transient error",
+  "context": "the solstone app, to the owner, inline recovery note when photo status reports a transient error",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "folder",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 160,
+  "source_revision": "e1efcf01c18a33cedb84e321784ba4f35073dbe92d366944bb215ffad4df1b7c",
+  "risk": "routine",
+  "auto_merge": true
+}

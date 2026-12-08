@@ -1,0 +1,35 @@
+{
+  "description": "the solstone app, to the owner, compact Home tile subline while receiving chosen photos",
+  "context": "the solstone app, to the owner, compact Home tile subline while receiving chosen photos",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "folder",
+      "type": "string"
+    },
+    {
+      "name": "received",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    },
+    {
+      "name": "selected",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 120,
+  "source_revision": "242a5f20e3d12e6b7215cd7a67a539e280fde167b2e516d8304edc7b0e278ffb",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "selected",
+    "type": "cardinal"
+  }
+}

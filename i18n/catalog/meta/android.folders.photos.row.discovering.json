@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, compact folder list row subline while discovering photo details",
+  "context": "the solstone app, to the owner, compact folder list row subline while discovering photo details",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "35d3b8e3fee34a1c0e7da208ff506cb02b3912ccbc066bc6db1c921e10a56f42",
+  "risk": "routine",
+  "auto_merge": true
+}

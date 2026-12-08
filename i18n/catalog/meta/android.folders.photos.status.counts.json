@@ -1,0 +1,31 @@
+{
+  "description": "the solstone app, to the owner, status once selected photos are received",
+  "context": "the solstone app, to the owner, status once selected photos are received",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "inJournal",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    },
+    {
+      "name": "selected",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 120,
+  "source_revision": "1f58d24e79e2f0a931b1d8fb9a6891c700d7d98e9a184a6867a59a8ecd083297",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "selected",
+    "type": "cardinal"
+  }
+}

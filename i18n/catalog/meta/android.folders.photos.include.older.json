@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, button opening the inline historical photo chooser with journal estimates",
+  "context": "the solstone app, to the owner, button opening the inline historical photo chooser with journal estimates",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "b8e050738de04e1952079acaf8d443e4858ab1a6b399f3f17ad4fb9f58a5502a",
+  "risk": "routine",
+  "auto_merge": true
+}

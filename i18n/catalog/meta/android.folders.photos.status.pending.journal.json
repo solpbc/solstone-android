@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, detail line when received photos await processing in the journal",
+  "context": "the solstone app, to the owner, detail line when received photos await processing in the journal",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 130,
+  "source_revision": "99281680567fe3777a1ef4d847077ca197f25116f794e297753b0a7742a96eb3",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

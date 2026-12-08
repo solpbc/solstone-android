@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, detail line when photos without a date taken need review in the journal",
+  "context": "the solstone app, to the owner, detail line when photos without a date taken need review in the journal",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 140,
+  "source_revision": "f13c6c420d49e17a6298406b10292d549a31c3676864ef9e799ccf0739c749fc",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

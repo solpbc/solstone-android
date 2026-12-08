@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, detail line when chosen photos are waiting on this phone",
+  "context": "the solstone app, to the owner, detail line when chosen photos are waiting on this phone",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 100,
+  "source_revision": "4eb4457bf0c5c0be35a63940fc0da8ba4d421e4dcad3be73239a8163bfcd7142",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, button triggering a metadata-only scan of held-out older photos on an existing folder",
+  "context": "the solstone app, to the owner, button triggering a metadata-only scan of held-out older photos on an existing folder",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "b4e1b1ea983c9b4282164b09be877bad740d5fc1e9b9f8f17fd8fe746c4e5411",
+  "risk": "routine",
+  "auto_merge": true
+}

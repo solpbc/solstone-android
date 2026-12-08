@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, radio option for a mixed folder",
+  "context": "the solstone app, to the owner, radio option for a mixed folder",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 50,
+  "source_revision": "1202cb14d187aba83b7bca817a8d4cfce0159ac698fbc761d2da5915d75543bf",
+  "risk": "routine",
+  "auto_merge": true
+}

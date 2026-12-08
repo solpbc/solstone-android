@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, section heading on folder setup and folder settings",
+  "context": "the solstone app, to the owner, section heading on folder setup and folder settings",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "5ae2d38845f82a32731ebdc2f8a5ece11bde8415545f5aaf5597a74a618b0120",
+  "risk": "routine",
+  "auto_merge": true
+}

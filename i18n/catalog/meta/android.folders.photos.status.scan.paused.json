@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, canonical status when photo detail scan is paused",
+  "context": "the solstone app, to the owner, canonical status when photo detail scan is paused",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "19b15f2430b8912fc94032ba9688a91a8111e7e4446565b537e0199c2ecc8a02",
+  "risk": "routine",
+  "auto_merge": true
+}

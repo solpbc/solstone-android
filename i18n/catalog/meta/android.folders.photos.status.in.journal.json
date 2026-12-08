@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, status when photos are in journal and selected count is zero",
+  "context": "the solstone app, to the owner, status when photos are in journal and selected count is zero",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 80,
+  "source_revision": "af235470886754ec8e418611c8f8afd22dff48b7fda8d6fc99a4591d23c10d0e",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

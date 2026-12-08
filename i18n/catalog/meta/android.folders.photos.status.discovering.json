@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, local photo discovery status before a count is ready",
+  "context": "the solstone app, to the owner, local photo discovery status before a count is ready",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 90,
+  "source_revision": "09e5d6dfec5376d492fe067df5bd622339677e46d6942d1d0ee1b813a6cb2cb4",
+  "risk": "routine",
+  "auto_merge": true
+}

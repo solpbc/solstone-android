@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, note when photo selection is on and older photo history is already unlocked",
+  "context": "the solstone app, to the owner, note when photo selection is on and older photo history is already unlocked",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "d98f51f48f2daf76aa6f0a87ce95926486766837f0ec0860717839144feb5301",
+  "risk": "routine",
+  "auto_merge": true
+}

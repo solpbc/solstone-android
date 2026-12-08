@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, note when photo selection is off on an existing folder",
+  "context": "the solstone app, to the owner, note when photo selection is off on an existing folder",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "29375775026940c3894ff9dc6a637bd8754983898a0f232912710274eb5417b1",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, chosen photo count shown above the journal estimate",
+  "context": "the solstone app, to the owner, chosen photo count shown above the journal estimate",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 60,
+  "source_revision": "00ea60b3bf6fe0bb9ccd291468cef2e5062b78b054ede0fe5921b3ee0f5b21e2",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

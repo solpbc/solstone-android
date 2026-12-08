@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, compact folder list row subline when awaiting choice in journal",
+  "context": "the solstone app, to the owner, compact folder list row subline when awaiting choice in journal",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 70,
+  "source_revision": "6ee04a9244b57f329c4229947cc27586ca77adc82cc3613c6d1796ad3d24728d",
+  "risk": "routine",
+  "auto_merge": true
+}

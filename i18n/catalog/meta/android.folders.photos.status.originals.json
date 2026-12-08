@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, detail line showing count of chosen original photo files",
+  "context": "the solstone app, to the owner, detail line showing count of chosen original photo files",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 90,
+  "source_revision": "e54019202b38268298b3b3232b1b1c9816229971ad79780de474b9d4dbb00fde",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

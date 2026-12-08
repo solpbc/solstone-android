@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, switch label for opting into keeping original photo files going forward",
+  "context": "the solstone app, to the owner, switch label for opting into keeping original photo files going forward",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "d3a077d85ac0370c9e9ef48d537b8fc71173064bffd2361db3865179583fe15d",
+  "risk": "routine",
+  "auto_merge": true
+}

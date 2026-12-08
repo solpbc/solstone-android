@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, canonical status when the journal scan is in progress",
+  "context": "the solstone app, to the owner, canonical status when the journal scan is in progress",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "97df957636952b638cedc5603b2d3b55b46978123fcbf785b116c3d5b355a5da",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, note when photo selection is on for future arrivals and older photos are scanned",
+  "context": "the solstone app, to the owner, note when photo selection is on for future arrivals and older photos are scanned",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "f2bd9cf2e393448a272c476f18123b653237f06c2aff473ba14dfa993911759c",
+  "risk": "routine",
+  "auto_merge": true
+}

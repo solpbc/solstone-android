@@ -1,0 +1,26 @@
+{
+  "description": "the solstone app, to the owner, confirm button in the estimate-backed historical photo chooser",
+  "context": "the solstone app, to the owner, confirm button in the estimate-backed historical photo chooser",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 60,
+  "source_revision": "8602cca45828c5163cfb0d48f0daeed70ef040c457758941f0b5aaca1186adbf",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

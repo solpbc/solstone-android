@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, subheading above the historical photo range choices",
+  "context": "the solstone app, to the owner, subheading above the historical photo range choices",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "595e5d84c2ac2d42eeb53313a999efa9f25aeb9a1cf246223c303b3434078574",
+  "risk": "routine",
+  "auto_merge": true
+}
