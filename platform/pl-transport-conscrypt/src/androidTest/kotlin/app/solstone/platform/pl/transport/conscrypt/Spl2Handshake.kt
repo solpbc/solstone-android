@@ -22,6 +22,14 @@ private typealias Export = (String, ByteArray?) -> ByteArray
 
 private const val ALPN = "solstone-spl/2"
 
+private val groups = arrayOf("X25519MLKEM768", "P-384")
+
+private fun checkGroup(group: String?) {
+    check(group == "X25519MLKEM768" || group == "P-384" || group == "secp384r1") {
+        "Unexpected TLS group $group"
+    }
+}
+
 private fun DataInputStream.takeBytes(n: Int) = ByteArray(n).also { readFully(it) }
 
 private fun pem(label: String, bytes: ByteArray) =
@@ -73,15 +81,21 @@ private class Channel(val input: DataInputStream, val output: OutputStream, val 
 class Spl2Handshake {
     private val args = InstrumentationRegistry.getArguments()
 
-    private fun connect(relay: Boolean, run: (Channel) -> Unit) {
-        val host = args.getString("host")!!
-        val port = args.getString("port")!!.toInt()
+    private fun connect(
+        relay: Boolean,
+        host: String = args.getString("host")!!,
+        port: Int = args.getString("port")!!.toInt(),
+        pin: String = args.getString("pin")!!,
+        run: (Channel) -> Unit,
+    ) {
         fun checkPeer(session: SSLSession, selected: String?) {
             check(session.protocol == "TLSv1.3" && selected == ALPN)
+            check(session.localCertificates.isNullOrEmpty())
             check(
                 session.peerCertificates.size == 1 &&
-                    hash(session.peerCertificates.single().encoded).hex() == args.getString("pin")
+                    hash(session.peerCertificates.single().encoded).hex() == pin
             )
+            transportLeafChecks(session.peerCertificates.single().encoded)
         }
         if (relay) {
             val engine = certlessEngine(host, port)
@@ -98,6 +112,7 @@ class Spl2Handshake {
                     }
                 TlsEngineDuplex(engine, raw).use { inner ->
                     checkPeer(engine.session, Conscrypt.getApplicationProtocol(engine))
+                    checkGroup(Conscrypt.getGroupName(engine))
                     run(
                         Channel(DataInputStream(inner.input), inner.output) { label, context ->
                             requireNotNull(
@@ -111,11 +126,13 @@ class Spl2Handshake {
             (certlessFactory().createSocket() as SSLSocket).use { socket ->
                 check(Conscrypt.isConscrypt(socket))
                 socket.enabledProtocols = arrayOf("TLSv1.3")
+                Conscrypt.setNamedGroups(socket, groups)
                 Conscrypt.setApplicationProtocols(socket, arrayOf(ALPN))
                 socket.soTimeout = 15000
                 socket.connect(InetSocketAddress(host, port), 15000)
                 socket.startHandshake()
                 checkPeer(socket.session, Conscrypt.getApplicationProtocol(socket))
+                checkGroup(Conscrypt.getGroupName(socket))
                 run(
                     Channel(DataInputStream(socket.inputStream), socket.outputStream) {
                         label,
@@ -127,16 +144,94 @@ class Spl2Handshake {
         }
     }
 
-    private fun receipt(id: ByteArray, stage: String, cb: ByteArray, ekdf: ByteArray? = null) {
+    private fun receipt(
+        id: ByteArray,
+        stage: String,
+        cb: ByteArray,
+        ekdf: ByteArray? = null,
+        successor: ByteArray? = null,
+        identity: ByteArray? = null,
+    ) {
         val values =
             JSONObject()
                 .put("id", id.hex())
                 .put("stage", stage)
                 .put("role", "android")
                 .put("cb", hash(cb).hex())
+        if (successor != null) values.put("successor", successor.hex())
+        if (identity != null)
+            values.put("identity", hash(identity).hex()).put("decision", "send_move")
         if (ekdf != null) values.put("ekdf", hash(ekdf).hex())
         InstrumentationRegistry.getInstrumentation()
             .sendStatus(2, Bundle().apply { putString("receipt", values.toString()) })
+    }
+
+    @Test
+    fun optionalCertificateRequest() {
+        val serverKeys =
+            java.security.KeyPairGenerator.getInstance("EC")
+                .apply { initialize(java.security.spec.ECGenParameterSpec("secp384r1")) }
+                .generateKeyPair()
+        val der = TestJournalPki.issue(serverKeys, "fixture", serverKeys, "fixture", false, true)
+        val secret = CharArray(0)
+        val store =
+            java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType()).apply {
+                load(null, secret)
+                setKeyEntry("server", serverKeys.private, secret, arrayOf(cert(der)))
+            }
+        val managers =
+            javax.net.ssl.KeyManagerFactory.getInstance(
+                    javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm()
+                )
+                .apply { init(store, secret) }
+        val ctx = javax.net.ssl.SSLContext.getInstance("TLS", Conscrypt.newProvider())
+        ctx.init(managers.keyManagers, null, null)
+        val bind = java.net.InetAddress.getByName("127.0.0.1")
+        for (relay in listOf(false, true)) {
+            (ctx.serverSocketFactory.createServerSocket(0, 1, bind)
+                    as javax.net.ssl.SSLServerSocket)
+                .use { listener ->
+                    listener.soTimeout = 15000
+                    val observed =
+                        java.util.concurrent.FutureTask {
+                            (listener.accept() as SSLSocket).use { peer ->
+                                peer.soTimeout = 15000
+                                peer.enabledProtocols = arrayOf("TLSv1.3")
+                                Conscrypt.setNamedGroups(peer, groups)
+                                peer.wantClientAuth = true
+                                Conscrypt.setApplicationProtocols(peer, arrayOf(ALPN))
+                                check(peer.wantClientAuth)
+                                peer.startHandshake()
+                                val certificates =
+                                    try {
+                                        peer.session.peerCertificates.size
+                                    } catch (_: javax.net.ssl.SSLPeerUnverifiedException) {
+                                        0
+                                    }
+                                check(peer.inputStream.read() == 0x67)
+                                peer.outputStream.write(certificates)
+                                peer.outputStream.flush()
+                                certificates
+                            }
+                        }
+                    Thread(observed, "spl2-cert-control").start()
+                    connect(relay, "127.0.0.1", listener.localPort, hash(der).hex()) { c ->
+                        c.send(byteArrayOf(0x67))
+                        check(c.input.readUnsignedByte() == 0)
+                    }
+                    check(observed.get(15, java.util.concurrent.TimeUnit.SECONDS) == 0)
+                    InstrumentationRegistry.getInstrumentation()
+                        .sendStatus(
+                            2,
+                            Bundle().apply {
+                                putString(
+                                    "certificate_request",
+                                    if (relay) "engine:empty" else "socket:empty",
+                                )
+                            },
+                        )
+                }
+        }
     }
 
     @Test
@@ -155,6 +250,7 @@ class Spl2Handshake {
             if (relay) w[15] = (w[15].toInt() xor 1).toByte()
             lateinit var id: ByteArray
             lateinit var keys: Keys
+            lateinit var storedCa: ByteArray
             connect(relay) { c ->
                 val root = mac(text("solstone/spl/pair/v2"), fixture.b("psec"))
                 val tag =
@@ -181,7 +277,20 @@ class Spl2Handshake {
                         bundle.isNotEmpty() == relay &&
                         ca.contentEquals(fixture.b("ca"))
                 )
+                storedCa = ca
+                val spki = rawCertKey(ca)
+                val localJid = app.solstone.core.crypto.jidFromSpkiDer(spki)
+                if (relay)
+                    check(
+                        usableRelay(
+                            bundle,
+                            "https://relay.example",
+                            localJid,
+                            System.currentTimeMillis() / 1000,
+                        )
+                    )
                 val anchor = cert(ca)
+                check(anchor.subjectX500Principal == anchor.issuerX500Principal)
                 anchor.verify(anchor.publicKey)
                 check(
                     verify(
@@ -235,6 +344,37 @@ class Spl2Handshake {
                 c.send(a)
                 check(decision(keys, c.cb, id, a, c.input.takeBytes(34)) == "admit")
                 receipt(id, "auth", c.cb)
+            }
+            // Only backup-eligible keys enter the restored-device fixture.
+            val restored = keys.filterKeys { it in setOf("kmig", "md2h", "mh2d", "rm") }
+            lateinit var successor: ByteArray
+            lateinit var successorKeys: Keys
+            connect(relay) { c ->
+                val auth = byteArrayOf(1, 2, 1) + id + td(restored, c.cb, id, 1)
+                c.send(auth)
+                check(decision(restored, c.cb, id, auth, c.input.takeBytes(34)) == "move-only")
+                val type = c.input.readUnsignedByte()
+                check(type == 0x33)
+                val identity = byteArrayOf(type.toByte()) + field(c.input.variable())
+                check(verifiedMoveIdentity(identity, c.cb, id, rawCertKey(storedCa)))
+                val op = fixture.b("op")
+                val nonce = fixture.b("nd")
+                val csr = fixture.b("new_csr")
+                c.send(byteArrayOf(0x31) + op + nonce + field(csr))
+                val head = c.input.exact(65)
+                val moved = head + field(c.input.variable())
+                val (handle, homeNonce, cid) = checkedMoved(moved, op, csr, storedCa)
+                val root = mac(nonce + homeNonce, restored.getValue("kmig"))
+                val base = expand(root, field(text("solstone/spl/rekey/v2"), op, handle))
+                successor = handle
+                successorKeys = gen(base, jid(fixture), handle, cid)
+                receipt(id, "move", c.cb, successor = successor, identity = identity)
+            }
+            connect(relay) { c ->
+                val a = byteArrayOf(1, 2, 0) + successor + td(successorKeys, c.cb, successor, 0)
+                c.send(a)
+                check(decision(successorKeys, c.cb, successor, a, c.input.exact(34)) == "admit")
+                receipt(id, "successor", c.cb, successor = successor)
             }
         }
     }

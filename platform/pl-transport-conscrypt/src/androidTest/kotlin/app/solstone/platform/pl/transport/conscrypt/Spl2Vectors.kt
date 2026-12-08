@@ -3,7 +3,6 @@ package app.solstone.platform.pl.transport.conscrypt
 import androidx.test.platform.app.InstrumentationRegistry
 import app.solstone.core.crypto.jidFromSpkiDer
 import app.solstone.core.pl.journalMarkFromJid
-import java.net.URI
 import java.nio.ByteBuffer
 import java.security.KeyFactory
 import java.security.MessageDigest
@@ -23,7 +22,7 @@ internal typealias Keys = Map<String, ByteArray>
 
 internal fun text(s: String) = s.toByteArray(Charsets.US_ASCII)
 
-private fun String.bytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+internal fun String.bytes() = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
 internal fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
@@ -206,16 +205,7 @@ private fun parse(w: ByteArray): Map<String, Any> {
                             .toString()
                     }
                     .getOrNull() ?: return reject
-        val u = runCatching { URI(origin) }.getOrNull() ?: return reject
-        if (
-            u.scheme != "https" ||
-                u.host.isNullOrEmpty() ||
-                u.userInfo != null ||
-                u.path !in listOf("", "/") ||
-                u.query != null ||
-                u.fragment != null
-        )
-            return reject
+        if (!canonicalOrigin(origin)) return reject
         return mapOf(
             "route" to "relay",
             "origin" to origin,
@@ -237,7 +227,13 @@ class Spl2Vectors {
     @Test
     fun draftCorpus() {
         val ctx = InstrumentationRegistry.getInstrumentation().context
-        val corpus = JSONObject(ctx.assets.open("spl2.json").bufferedReader().use { it.readText() })
+        val bytes = ctx.assets.open("spl2.json").use { it.readBytes() }
+        InstrumentationRegistry.getInstrumentation()
+            .sendStatus(
+                2,
+                android.os.Bundle().apply { putString("corpus_sha256", hash(bytes).hex()) },
+            )
+        val corpus = JSONObject(String(bytes, Charsets.UTF_8))
         val f = corpus.getJSONObject("fixture")
         val id = f.b("handle")
         val keys = pair(f, 7, byteArrayOf()).second
@@ -364,7 +360,10 @@ class Spl2Vectors {
                         val age = i.getInt("age")
                         if (
                             invalid(k, cb, id, a) != null ||
-                                (row == "provisional" && (age >= 900 || a[2] != 0.toByte())) ||
+                                (row == "absent") ||
+                                (row in setOf("provisional", "pending_move") && age >= 900) ||
+                                (row in setOf("provisional", "pending_move", "pending_migration") &&
+                                    a[2] != 0.toByte()) ||
                                 (row == "revoked" && age >= 7776000)
                         ) {
                             mapOf("action" to "unknown")
@@ -372,7 +371,9 @@ class Spl2Vectors {
                             val act =
                                 when (row) {
                                     "revoked" -> "revoke"
-                                    "provisional" -> "promote"
+                                    "provisional",
+                                    "pending_move",
+                                    "pending_migration" -> "promote"
                                     else -> if (a[2] == 1.toByte()) "move-only" else "admit"
                                 }
                             mapOf(
@@ -392,7 +393,7 @@ class Spl2Vectors {
                             mapOf("result" to "replay", "response" to entry.second.hex())
                         else mapOf("result" to "reject", "response" to "")
                     }
-                    else -> error("unknown operation $op")
+                    else -> reviewedVector(op, i)
                 }
             assertEquals(name, unpack(v.getJSONObject("expected")), result)
             InstrumentationRegistry.getInstrumentation()
