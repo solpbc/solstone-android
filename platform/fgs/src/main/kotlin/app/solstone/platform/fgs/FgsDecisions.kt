@@ -154,6 +154,23 @@ fun effectiveCapturePlan(
     )
 }
 
+/**
+ * Contract for stopping a `startForegroundService` start whose effective capture plan is empty.
+ * When `liveHeld == null`, Android still requires a brief `startForeground` before `stopSelf` and
+ * `START_NOT_STICKY` so the system neither throws `ForegroundServiceDidNotStartInTimeException`
+ * nor restarts an idle service.
+ */
+data class EmptyPlanStopAction(
+    val briefForegroundBeforeStop: Boolean,
+    val restartSticky: Boolean,
+)
+
+fun emptyPlanStopAction(liveHeld: Set<CaptureForegroundType>?): EmptyPlanStopAction =
+    EmptyPlanStopAction(
+        briefForegroundBeforeStop = liveHeld == null,
+        restartSticky = false,
+    )
+
 fun captureForegroundTypeForSourceId(sourceId: String): CaptureForegroundType? =
     when (sourceId.trim().lowercase()) {
         "audio", "microphone" -> CaptureForegroundType.MICROPHONE

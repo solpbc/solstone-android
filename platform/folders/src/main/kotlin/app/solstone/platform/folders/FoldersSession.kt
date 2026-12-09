@@ -87,6 +87,7 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -253,6 +254,15 @@ class FoldersSession(
 
     fun onPauseChanged() {
         checks.submit { publishLocked() }
+    }
+
+    fun close() {
+        FoldersRuntimes.unregister(this)
+        listener = null
+        activeSignal.get()?.cancel()
+        checks.close()
+        networkExecutor.shutdownNow()
+        photoProbeExecutor.shutdownNow()
     }
 
     fun runCheckBlocking(stopped: () -> Boolean): Boolean {
@@ -2022,35 +2032,39 @@ class FoldersSession(
 
     private fun schedulePendingPhotoProbesAsync() {
         if (!photoProbeInFlight.compareAndSet(false, true)) return
-        photoProbeExecutor.execute {
-            var completedCleanly = false
-            try {
-                while (true) {
-                    val remaining = checks.blocking(10) { engine.pendingPhotoWalkFolderIds() } ?: break
-                    if (remaining.isEmpty()) {
-                        completedCleanly = true
-                        break
+        try {
+            photoProbeExecutor.execute {
+                var completedCleanly = false
+                try {
+                    while (true) {
+                        val remaining = checks.blocking(10) { engine.pendingPhotoWalkFolderIds() } ?: break
+                        if (remaining.isEmpty()) {
+                            completedCleanly = true
+                            break
+                        }
+                        val drained = drainPendingPhotoProbesBlocking(
+                            signal = null,
+                            pairingCurrent = { true },
+                            queueWhenDone = true,
+                        )
+                        if (!drained) break
                     }
-                    val drained = drainPendingPhotoProbesBlocking(
-                        signal = null,
-                        pairingCurrent = { true },
-                        queueWhenDone = true,
-                    )
-                    if (!drained) break
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "background photo probe failed", e)
-            } finally {
-                photoProbeInFlight.set(false)
-                if (completedCleanly) {
-                    val stillMore = runCatching {
-                        checks.blocking(5) { engine.pendingPhotoWalkFolderIds().isNotEmpty() } == true
-                    }.getOrDefault(false)
-                    if (stillMore) {
-                        schedulePendingPhotoProbesAsync()
+                } catch (e: Exception) {
+                    Log.w(TAG, "background photo probe failed", e)
+                } finally {
+                    photoProbeInFlight.set(false)
+                    if (completedCleanly) {
+                        val stillMore = runCatching {
+                            checks.blocking(5) { engine.pendingPhotoWalkFolderIds().isNotEmpty() } == true
+                        }.getOrDefault(false)
+                        if (stillMore) {
+                            schedulePendingPhotoProbesAsync()
+                        }
                     }
                 }
             }
+        } catch (_: RejectedExecutionException) {
+            photoProbeInFlight.set(false)
         }
     }
 
@@ -2276,40 +2290,44 @@ class FoldersSession(
 
     private fun refreshFacetsAsync() {
         val opener = openLiveClient ?: return
-        networkExecutor.execute {
-            val client = runCatching { opener() }.getOrNull() ?: return@execute
-            try {
-                val caps = runCatching { fetchFolderCapabilities(client) }.getOrNull()
-                if (caps?.folder != null) capability = caps.folder
-                if (caps?.folderPhotos != null) {
-                    folderPhotosCapability = caps.folderPhotos
-                    checks.submit {
-                        engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
-                        publishLocked()
+        try {
+            networkExecutor.execute {
+                val client = runCatching { opener() }.getOrNull() ?: return@execute
+                try {
+                    val caps = runCatching { fetchFolderCapabilities(client) }.getOrNull()
+                    if (caps?.folder != null) capability = caps.folder
+                    if (caps?.folderPhotos != null) {
+                        folderPhotosCapability = caps.folderPhotos
+                        checks.submit {
+                            engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
+                            publishLocked()
+                        }
                     }
-                }
-                if (caps?.folder == false) {
-                    facetsState = FacetsAvailability.UNAVAILABLE
+                    if (caps?.folder == false) {
+                        facetsState = FacetsAvailability.UNAVAILABLE
+                        checks.submit { publishLocked() }
+                        return@execute
+                    }
+                    when (val sup = runCatching { fetchFolderSupported(client) }.getOrNull()) {
+                        is SupportedFetchResult.Loaded -> checks.submit { engine.updateSupported(sup.supported) }
+                        else -> Unit
+                    }
+                    when (val res = runCatching { fetchFolderFacets(client) }.getOrNull()) {
+                        is FacetsFetchResult.Loaded -> {
+                            facets = res.facets
+                            facetsState = if (res.facets.isEmpty()) FacetsAvailability.EMPTY else FacetsAvailability.LOADED
+                        }
+                        else -> {
+                            if (facets.isEmpty()) facetsState = FacetsAvailability.UNAVAILABLE
+                        }
+                    }
                     checks.submit { publishLocked() }
-                    return@execute
+                } finally {
+                    (client as? Closeable)?.let { runCatching { it.close() } }
                 }
-                when (val sup = runCatching { fetchFolderSupported(client) }.getOrNull()) {
-                    is SupportedFetchResult.Loaded -> checks.submit { engine.updateSupported(sup.supported) }
-                    else -> Unit
-                }
-                when (val res = runCatching { fetchFolderFacets(client) }.getOrNull()) {
-                    is FacetsFetchResult.Loaded -> {
-                        facets = res.facets
-                        facetsState = if (res.facets.isEmpty()) FacetsAvailability.EMPTY else FacetsAvailability.LOADED
-                    }
-                    else -> {
-                        if (facets.isEmpty()) facetsState = FacetsAvailability.UNAVAILABLE
-                    }
-                }
-                checks.submit { publishLocked() }
-            } finally {
-                (client as? Closeable)?.let { runCatching { it.close() } }
             }
+        } catch (_: RejectedExecutionException) {
+            // Session was closed.
         }
     }
 
@@ -2319,52 +2337,56 @@ class FoldersSession(
         expectedMode: FolderMode,
     ) {
         val opener = openLiveClient ?: return
-        networkExecutor.execute {
-            val client = runCatching { opener() }.getOrNull() ?: return@execute
-            try {
-                val caps = runCatching { fetchFolderCapabilities(client) }.getOrNull()
-                if (caps?.folder != null) capability = caps.folder
-                if (caps?.folderPhotos != null) folderPhotosCapability = caps.folderPhotos
-                if (caps?.folder == false) {
-                    checks.submit {
-                        if (caps.folderPhotos != null) {
-                            engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
-                        }
-                        publishLocked()
-                    }
-                    return@execute
-                }
-                // Always derive estimate items from live engine state + current capability right
-                // before sending, so an intervening refreshFacetsAsync capability flip can never
-                // submit stale items, and vanished/superseded setup is skipped cleanly.
-                val effectiveItems = checks.blocking(10) {
-                    if (caps?.folderPhotos != null) {
-                        engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
-                    }
-                    val current = engine.folderById(folderId)
-                    if (current == null ||
-                        current.selectedSpan != span ||
-                        (expectedMode == FolderMode.SETTING_UP && current.mode != FolderMode.SETTING_UP)
-                    ) {
-                        publishLocked()
-                        return@blocking null
-                    }
-                    val refreshed = engine.previewFolderWithItems(folderId, span)
-                    publishLocked()
-                    refreshed?.second
-                } ?: return@execute
-                when (val res = runCatching { fetchFolderEstimate(client, folderId, effectiveItems) }.getOrNull()) {
-                    is EstimateFetchResult.Loaded -> {
+        try {
+            networkExecutor.execute {
+                val client = runCatching { opener() }.getOrNull() ?: return@execute
+                try {
+                    val caps = runCatching { fetchFolderCapabilities(client) }.getOrNull()
+                    if (caps?.folder != null) capability = caps.folder
+                    if (caps?.folderPhotos != null) folderPhotosCapability = caps.folderPhotos
+                    if (caps?.folder == false) {
                         checks.submit {
-                            engine.setJournalEstimate(folderId, span, res.estimate)
+                            if (caps.folderPhotos != null) {
+                                engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
+                            }
                             publishLocked()
                         }
+                        return@execute
                     }
-                    else -> Unit
+                    // Always derive estimate items from live engine state + current capability right
+                    // before sending, so an intervening refreshFacetsAsync capability flip can never
+                    // submit stale items, and vanished/superseded setup is skipped cleanly.
+                    val effectiveItems = checks.blocking(10) {
+                        if (caps?.folderPhotos != null) {
+                            engine.setJournalSupportsFolderPhotos(caps.folderPhotos)
+                        }
+                        val current = engine.folderById(folderId)
+                        if (current == null ||
+                            current.selectedSpan != span ||
+                            (expectedMode == FolderMode.SETTING_UP && current.mode != FolderMode.SETTING_UP)
+                        ) {
+                            publishLocked()
+                            return@blocking null
+                        }
+                        val refreshed = engine.previewFolderWithItems(folderId, span)
+                        publishLocked()
+                        refreshed?.second
+                    } ?: return@execute
+                    when (val res = runCatching { fetchFolderEstimate(client, folderId, effectiveItems) }.getOrNull()) {
+                        is EstimateFetchResult.Loaded -> {
+                            checks.submit {
+                                engine.setJournalEstimate(folderId, span, res.estimate)
+                                publishLocked()
+                            }
+                        }
+                        else -> Unit
+                    }
+                } finally {
+                    (client as? Closeable)?.let { runCatching { it.close() } }
                 }
-            } finally {
-                (client as? Closeable)?.let { runCatching { it.close() } }
             }
+        } catch (_: RejectedExecutionException) {
+            // Session was closed.
         }
     }
 

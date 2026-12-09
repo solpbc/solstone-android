@@ -107,11 +107,14 @@ class ObserverForegroundService : Service() {
                 )
 
                 if (effectivePlan.types.isEmpty()) {
-                    if (heldCaptureForegroundTypes != null) {
+                    val stopAction = emptyPlanStopAction(heldCaptureForegroundTypes)
+                    if (stopAction.briefForegroundBeforeStop) {
+                        refuseClosedStart()
+                    } else {
                         removeForegroundNotification()
+                        stopSelf()
                     }
-                    stopSelf()
-                    return START_STICKY
+                    return if (stopAction.restartSticky) START_STICKY else START_NOT_STICKY
                 }
 
                 val liveHeldTypes = heldCaptureForegroundTypes

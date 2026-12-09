@@ -19,7 +19,9 @@ import app.solstone.platform.fgs.ObserverNotification
 import app.solstone.testing.validDirectPairLink
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +35,11 @@ class PhoneForegroundServiceRuntimeTest {
         Manifest.permission.ACCESS_COARSE_LOCATION,
         Manifest.permission.POST_NOTIFICATIONS,
     )
+
+    @Before
+    fun setUp() {
+        resetObserverRuntime()
+    }
 
     @After
     fun tearDown() {
@@ -74,15 +81,15 @@ class PhoneForegroundServiceRuntimeTest {
     }
 
     private fun waitUntilNotificationVisible() {
-        repeat(50) {
-            if (serviceNotification() != null) return
-            Thread.sleep(100)
+        waitUntil("foreground service notification 101", timeoutMs = 5_000L) {
+            serviceNotification() != null
         }
     }
 
     private fun assertOngoingNotificationIfVisible() {
-        val notification = serviceNotification() ?: return
-        assertTrue(notification.notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        val notification = serviceNotification()
+        assertNotNull("Expected active foreground service notification 101", notification)
+        assertTrue(notification!!.notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
     }
 
     private fun serviceNotification(): android.service.notification.StatusBarNotification? {

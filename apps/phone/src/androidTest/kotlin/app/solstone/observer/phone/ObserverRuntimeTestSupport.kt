@@ -12,14 +12,20 @@ import android.view.inspector.WindowInspector
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.WorkQuery
 import app.solstone.core.model.QueueState
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.observer.scaffold.ObserverAppContainer
 import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.observer.scaffold.ObserverHarnessRuntime
+import app.solstone.platform.fgs.ObserverForegroundService
 import app.solstone.platform.persistence.room.SegmentFileRow
 import app.solstone.platform.persistence.room.SegmentRow
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
+import app.solstone.platform.work.SyncDrainGate
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.fail
 
 internal const val TEST_DATABASE_NAME = "solstone-persistence.db"
@@ -45,17 +51,70 @@ internal fun pressSystemBackWhenFocused(activity: Activity, dialog: Boolean = fa
 }
 
 internal fun resetObserverRuntime() {
-    app.solstone.platform.calendar.CalendarRuntimes.current?.close()
-    app.solstone.platform.obsidian.ObsidianRuntimes.current?.close()
-    app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.close()
-    val runtime = ObserverHarnessRuntime.runtime
-    runtime?.closeForTest()
-    val appRuntime = (ApplicationProvider.getApplicationContext<Context>() as ObserverApplication).runtime
-    if (appRuntime !== runtime) appRuntime.closeForTest()
-    ObserverHarnessRuntime.runtime = null
-    ObserverHarnessRuntime.hooks = null
-    PhoneStatusSupplier.override = null
-    PhoneJournalTestHooks.reset()
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    try {
+        app.solstone.platform.calendar.CalendarRuntimes.current?.close()
+        app.solstone.platform.obsidian.ObsidianRuntimes.current?.close()
+        app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.close()
+        app.solstone.platform.folders.FoldersRuntimes.current?.close()
+        val runtime = ObserverHarnessRuntime.runtime
+        runtime?.closeForTest()
+        val appRuntime = (context as ObserverApplication).runtime
+        if (appRuntime !== runtime) appRuntime.closeForTest()
+        quiesceWorkAndSyncDrainGate(context)
+    } finally {
+        ObserverHarnessRuntime.runtime = null
+        ObserverHarnessRuntime.hooks = null
+        PhoneStatusSupplier.override = null
+        PhoneJournalTestHooks.reset()
+    }
+}
+
+/**
+ * Cancels all pending/running WorkManager jobs (without calling `pruneWork()`, so unique-work
+ * registration tests that inspect historical `CANCELLED` rows stay intact) and blocks until no
+ * worker is `RUNNING` and [SyncDrainGate] is free.
+ */
+internal fun quiesceWorkAndSyncDrainGate(context: Context, timeoutMs: Long = 25_000L) {
+    val wm = WorkManager.getInstance(context)
+    fun runningWork(): List<WorkInfo> =
+        wm.getWorkInfos(WorkQuery.fromStates(listOf(WorkInfo.State.RUNNING)))
+            .get(5, TimeUnit.SECONDS)
+
+    wm.cancelAllWork().result.get(5, TimeUnit.SECONDS)
+    val deadline = System.currentTimeMillis() + timeoutMs
+    var settledOnce = false
+    while (System.currentTimeMillis() < deadline) {
+        val running = runningWork()
+        if (running.isEmpty() && !SyncDrainGate.inUse()) {
+            if (settledOnce) return
+            // Re-cancel once after the gate clears in case a finishing worker enqueued follow-up work.
+            wm.cancelAllWork().result.get(5, TimeUnit.SECONDS)
+            settledOnce = true
+            continue
+        }
+        settledOnce = false
+        Thread.sleep(50)
+    }
+    val remaining = runningWork().map { "${it.id}(${it.tags.joinToString(",")})" }
+    throw IllegalStateException(
+        "Timed out after ${timeoutMs}ms waiting for WorkManager/SyncDrainGate quiescence: " +
+            "runningWork=$remaining, syncDrainGateInUse=${SyncDrainGate.inUse()}",
+    )
+}
+
+internal fun waitForForegroundServiceEntered(timeoutMs: Long = 10_000L) {
+    waitUntil("foreground service heldCaptureForegroundTypes != null", timeoutMs) {
+        ObserverForegroundService.heldCaptureForegroundTypes != null
+    }
+}
+
+internal fun waitForForegroundServiceStopped(timeoutMs: Long = 10_000L) {
+    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    waitUntil("foreground service heldCaptureForegroundTypes == null", timeoutMs) {
+        ObserverForegroundService.heldCaptureForegroundTypes == null
+    }
+    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 }
 
 internal fun resetPersistence(context: Context) {

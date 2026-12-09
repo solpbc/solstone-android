@@ -115,7 +115,7 @@ class PhoneConfirmationShellTest {
         val home = PairedHome(
             instanceId = "home-held",
             homeLabel = "Home",
-            relayOrigin = "https://link.solstone.app",
+            relayOrigin = "https://127.0.0.1:1",
             caChainFingerprint = "sha256:ca-1",
             clientCertFingerprint = "sha256:held-shell",
             observerHandle = "obs",
@@ -217,7 +217,7 @@ class PhoneConfirmationShellTest {
         val home = PairedHome(
             instanceId = "home-held-pill",
             homeLabel = "Home",
-            relayOrigin = "https://link.solstone.app",
+            relayOrigin = "https://127.0.0.1:1",
             caChainFingerprint = "sha256:ca-1",
             clientCertFingerprint = "sha256:held-shell-pill",
             observerHandle = "obs",

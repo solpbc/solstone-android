@@ -554,6 +554,17 @@ class FgsLogicTest {
         assertTrue(planNotPromotable.endSession)
     }
 
+    @Test
+    fun emptyEffectivePlanSatisfiesForegroundEntryWhenNotYetHeldAndIsNotSticky() {
+        val coldStart = emptyPlanStopAction(liveHeld = null)
+        assertTrue(coldStart.briefForegroundBeforeStop)
+        assertFalse(coldStart.restartSticky)
+
+        val runningStop = emptyPlanStopAction(liveHeld = setOf(CaptureForegroundType.MICROPHONE))
+        assertFalse(runningStop.briefForegroundBeforeStop)
+        assertFalse(runningStop.restartSticky)
+    }
+
     private fun granted(): PermissionStatus =
         PermissionStatus(
             microphoneGranted = true,
