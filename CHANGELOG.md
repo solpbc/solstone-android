@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- opening a link from your browser to return to the solstone app on android now brings the app to the front and opens your journal when it's connected, keeping your current page if your journal is already open.
 - when paired with a journal that supports photo selection in folders, the solstone app on android lets your journal choose from photo details which photos to bring in, as small previews by default. new folders start with this on for new photos, while existing folders stay as they are until you turn it on. older photos stay untouched unless you include them after reviewing your journal's estimate. in folder settings, you can also set a folder as a mixed folder or a personal photo collection and choose whether to keep the full-size photo files android makes available going forward.
 
 ### Fixed

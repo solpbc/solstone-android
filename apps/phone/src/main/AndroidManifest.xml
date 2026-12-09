@@ -122,6 +122,15 @@
                     android:scheme="solstone"
                     android:host="tile" />
             </intent-filter>
+            <!-- solstone://journal (optional trailing slash): brings solstone or the journal forward. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="solstone"
+                    android:host="journal" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
