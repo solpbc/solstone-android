@@ -2009,7 +2009,17 @@ class FolderEngine(
         return folder.sharedPhotoPathLocal()
     }
 
-    fun planPendingPhotoProbes(folderId: String): Pair<PendingPhotoWalk, List<PhotoMetadataProbeRequest>>? {
+    fun hasActiveLocalPhotosNeedingMediaLocationRefresh(): Boolean = folders.any { folder ->
+        (folder.mode == FolderMode.ON || folder.mode == FolderMode.PAUSED) &&
+            folder.sharedPhotoPathLocal() &&
+            isExternalStorageTreeUri(folder.treeUri) &&
+            (photoStates[folder.id]?.hasItemsProbedWithoutMediaLocation() == true)
+    }
+
+    fun planPendingPhotoProbes(
+        folderId: String,
+        mediaLocationAccessNow: Boolean = false,
+    ): Pair<PendingPhotoWalk, List<PhotoMetadataProbeRequest>>? {
         val walk = pendingPhotoWalks[folderId] ?: return null
         val folder = folderById(folderId) ?: run {
             pendingPhotoWalks.remove(folderId)
@@ -2027,6 +2037,7 @@ class FolderEngine(
             photoFiles = walk.photoWalked,
             allowRemote = walk.allowRemote,
             completeListing = walk.completeListing,
+            mediaLocationAccessNow = isExternalStorageTreeUri(folder.treeUri) && mediaLocationAccessNow,
         )
         savePhotoState(folderId)
         return walk to probes

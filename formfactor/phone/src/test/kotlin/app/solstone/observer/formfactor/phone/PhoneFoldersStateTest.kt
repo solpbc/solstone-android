@@ -522,4 +522,190 @@ class PhoneFoldersStateTest {
             folderPhotosSecondaryLines(richFolder),
         )
     }
+
+    @Test
+    fun photoLocationAccessStateAndAutoPromptGatesHonorAllBoundaries() {
+        assertEquals(
+            PhotoLocationAccessState.NOT_AVAILABLE,
+            resolvePhotoLocationAccessState(sdkInt = 33, granted = true, systemDialogRequested = false, shouldShowRationale = false),
+        )
+        assertEquals(
+            PhotoLocationAccessState.GRANTED,
+            resolvePhotoLocationAccessState(sdkInt = 34, granted = true, systemDialogRequested = true, shouldShowRationale = false),
+        )
+        assertEquals(
+            PhotoLocationAccessState.CAN_REQUEST,
+            resolvePhotoLocationAccessState(sdkInt = 36, granted = false, systemDialogRequested = false, shouldShowRationale = false),
+        )
+        assertEquals(
+            PhotoLocationAccessState.CAN_REQUEST,
+            resolvePhotoLocationAccessState(sdkInt = 36, granted = false, systemDialogRequested = true, shouldShowRationale = true),
+        )
+        assertEquals(
+            PhotoLocationAccessState.OPEN_SETTINGS,
+            resolvePhotoLocationAccessState(sdkInt = 36, granted = false, systemDialogRequested = true, shouldShowRationale = false),
+        )
+
+        val localTree = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera"
+        val cloudTree = "content://com.example.cloud.documents/tree/root"
+
+        assertTrue(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = false,
+                treeUri = localTree,
+                kindsPhotos = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                prePromptHandled = false,
+                requestInFlight = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = false,
+                returning = false,
+                treeUri = localTree,
+                kindsPhotos = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                prePromptHandled = false,
+                requestInFlight = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = true,
+                treeUri = localTree,
+                kindsPhotos = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                prePromptHandled = false,
+                requestInFlight = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = false,
+                treeUri = cloudTree,
+                kindsPhotos = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                prePromptHandled = false,
+                requestInFlight = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = false,
+                treeUri = localTree,
+                kindsPhotos = false,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                prePromptHandled = false,
+                requestInFlight = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = false,
+                treeUri = localTree,
+                kindsPhotos = true,
+                photoLocationState = PhotoLocationAccessState.OPEN_SETTINGS,
+                prePromptHandled = false,
+                requestInFlight = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = false,
+                treeUri = localTree,
+                kindsPhotos = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                prePromptHandled = true,
+                requestInFlight = false,
+            ),
+        )
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = false,
+                treeUri = localTree,
+                kindsPhotos = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                prePromptHandled = false,
+                requestInFlight = true,
+            ),
+        )
+    }
+
+    @Test
+    fun folderPhotosUiSpecGatesQuietRowAndKeepOriginalsLocationCopy() {
+        val localSetup = summary("cam", FolderMode.SETTING_UP).copy(
+            treeUri = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera",
+            photoPathOptedIn = true,
+        )
+        val localActive = localSetup.copy(mode = FolderMode.ON)
+        val cloudActive = localActive.copy(treeUri = "content://com.example.cloud.documents/tree/root")
+
+        val setupFreshSpec = resolveFolderPhotosUi(
+            state = PhoneFoldersState(
+                folderPhotosCapability = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                photoLocationPrePromptHandled = false,
+            ),
+            folder = localSetup,
+            journalOpenable = true,
+        )
+        assertFalse(setupFreshSpec.showPhotoLocationsRow)
+        assertFalse(setupFreshSpec.keepOriginalsWithLocation)
+
+        val setupAfterSkipSpec = resolveFolderPhotosUi(
+            state = PhoneFoldersState(
+                folderPhotosCapability = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                photoLocationPrePromptHandled = true,
+            ),
+            folder = localSetup,
+            journalOpenable = true,
+        )
+        assertTrue(setupAfterSkipSpec.showPhotoLocationsRow)
+        assertFalse(setupAfterSkipSpec.keepOriginalsWithLocation)
+
+        val upgraderSpec = resolveFolderPhotosUi(
+            state = PhoneFoldersState(
+                folderPhotosCapability = true,
+                photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                photoLocationPrePromptHandled = false,
+            ),
+            folder = localActive,
+            journalOpenable = true,
+        )
+        assertTrue(upgraderSpec.showPhotoLocationsRow)
+        assertFalse(upgraderSpec.keepOriginalsWithLocation)
+
+        val grantedLocalSpec = resolveFolderPhotosUi(
+            state = PhoneFoldersState(
+                folderPhotosCapability = true,
+                photoLocationState = PhotoLocationAccessState.GRANTED,
+                photoLocationPrePromptHandled = true,
+            ),
+            folder = localActive,
+            journalOpenable = true,
+        )
+        assertFalse(grantedLocalSpec.showPhotoLocationsRow)
+        assertTrue(grantedLocalSpec.keepOriginalsWithLocation)
+
+        val grantedCloudSpec = resolveFolderPhotosUi(
+            state = PhoneFoldersState(
+                folderPhotosCapability = true,
+                photoLocationState = PhotoLocationAccessState.GRANTED,
+                photoLocationPrePromptHandled = true,
+            ),
+            folder = cloudActive,
+            journalOpenable = true,
+        )
+        assertFalse(grantedCloudSpec.showPhotoLocationsRow)
+        assertFalse(grantedCloudSpec.keepOriginalsWithLocation)
+    }
 }

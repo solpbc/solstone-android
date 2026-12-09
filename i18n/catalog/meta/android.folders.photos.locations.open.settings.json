@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, button in folder photo settings that opens android app settings for solstone",
+  "context": "the solstone app, to the owner, inline text button under photo locations in folder settings when the permission must be enabled in android's app settings.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "e354449df8a678b6a133611700a98dc2726022c772421e1a8425101a5a129ac3",
+  "risk": "routine",
+  "auto_merge": true
+}

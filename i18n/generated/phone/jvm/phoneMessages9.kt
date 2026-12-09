@@ -2,6 +2,16 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.obsidian.turnoffbeforechoosing" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7475726e6f66666265666f726563686f6f73696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn this off before choosing another vault."))),
+    "android.obsidian.turnoffobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7475726e6f66666f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn off Obsidian"))),
+    "android.obsidian.vault" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7661756c74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "vault"))),
+    "android.obsidian.vaultcouldntchecked" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7661756c74636f756c646e74636865636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the vault couldn't be checked. try again."))),
+    "android.obsidian.vaultsnamecan" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7661756c74736e616d6563616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this vault's name can't be used. choose another vault."))),
+    "android.obsidian.waitingjournalupdate" to PhoneMessage("m616e64726f69642e6f6273696469616e2e77616974696e676a6f75726e616c757064617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for a journal update"))),
+    "android.obsidian.warningvault" to PhoneMessage("m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74", listOf(PhoneArgument("warningvault", "string", ""), PhoneArgument("warningdevice", "string", ""), PhoneArgument("date", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "a vault named \"%1\$s\" was last synced from %2\$s on %3\$s. continue from this phone too?"))),
+    "android.ownerfacts.line" to PhoneMessage("m616e64726f69642e6f776e657266616374732e6c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "—"))),
+    "android.pairing.already.pairing.give.moment" to PhoneMessage("m616e64726f69642e70616972696e672e616c72656164792e70616972696e672e676976652e6d6f6d656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "already pairing. give it a moment."))),
+    "android.pairing.app.busy.give.moment" to PhoneMessage("m616e64726f69642e70616972696e672e6170702e627573792e676976652e6d6f6d656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the app is busy. give it a moment."))),
     "android.pairing.camera.couldn.t.start.try" to PhoneMessage("m616e64726f69642e70616972696e672e63616d6572612e636f756c646e2e742e73746172742e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the camera couldn't start. try again, and if another app is using the camera, close it first."))),
     "android.pairing.camera.off.solstone.app.so" to PhoneMessage("m616e64726f69642e70616972696e672e63616d6572612e6f66662e736f6c73746f6e652e6170702e736f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the camera is off for the solstone app, so it can't scan a pairing code. turn it on in android settings, or open your journal's pairing link on this phone instead."))),
     "android.pairing.connect" to PhoneMessage("m616e64726f69642e70616972696e672e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect"))),
@@ -52,14 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.phone.source.watch" to PhoneMessage("m616e64726f69642e70686f6e652e736f757263652e7761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "watch"))),
     "android.phone.status.unavailable" to PhoneMessage("m616e64726f69642e70686f6e652e7374617475732e756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "status unavailable"))),
     "android.phone.text" to PhoneMessage("m616e64726f69642e70686f6e652e74657874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "text"))),
-    "android.phone.try.now" to PhoneMessage("m616e64726f69642e70686f6e652e7472792e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try now"))),
-    "android.phone.up" to PhoneMessage("m616e64726f69642e70686f6e652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "up"))),
-    "android.phone.watch.start" to PhoneMessage("m616e64726f69642e70686f6e652e77617463682e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start on your watch"))),
-    "android.push.fallbackbody" to PhoneMessage("m616e64726f69642e707573682e66616c6c6261636b626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you have a new notification."))),
-    "android.push.intake" to PhoneMessage("m616e64726f69642e707573682e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake"))),
-    "android.push.needs.attention" to PhoneMessage("m616e64726f69642e707573682e6e656564732e617474656e74696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "needs attention"))),
-    "android.push.off" to PhoneMessage("m616e64726f69642e707573682e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off"))),
-    "android.push.on" to PhoneMessage("m616e64726f69642e707573682e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on"))),
-    "android.push.setting.up" to PhoneMessage("m616e64726f69642e707573682e73657474696e672e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "setting up"))),
-    "android.push.short.heads.up.never.content" to PhoneMessage("m616e64726f69642e707573682e73686f72742e68656164732e75702e6e657665722e636f6e74656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a short heads-up, never the content"))),
 )

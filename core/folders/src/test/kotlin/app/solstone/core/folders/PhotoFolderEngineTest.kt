@@ -145,6 +145,11 @@ private class TestPhotoEdge(
 ) : PhotoEdge {
     var forceNonRegularOnUpload = false
     var mutateDuringRead: (() -> Unit)? = null
+    var mediaLocationGranted = true
+    var failHashUnavailable = false
+
+    override fun safOriginalProvenNow(treeUri: String): Boolean =
+        isExternalStorageTreeUri(treeUri) && mediaLocationGranted && !forceNonRegularOnUpload
 
     private fun minimalCleanJpeg(): ByteArray = byteArrayOf(
         0xFF.toByte(), 0xD8.toByte(),
@@ -174,12 +179,14 @@ private class TestPhotoEdge(
         val transformReason = when {
             !isExternal -> "non_external_storage_provider"
             finalized.gpsIfdRedacted -> "android_gps_redacted"
+            !mediaLocationGranted -> "android_saf_unverified_original"
             else -> null
         }
         return PhotoEdgeMetadataResult.Extracted(
             metadata = finalized,
             sourceOriginalTrustworthy = transformReason == null,
             transformReason = transformReason,
+            mediaLocationAccessHeld = isExternal && mediaLocationGranted,
         )
     }
 
@@ -207,6 +214,9 @@ private class TestPhotoEdge(
         if ((!entry.resident || entry.isPlaceholder) && !allowRemote) {
             return PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting)
         }
+        if (failHashUnavailable) {
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("simulated hash error"))
+        }
         if (entry.bytes.size.toLong() > maxBytes) return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
         if (!isExternalStorageTreeUri(treeUri)) {
             return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("non_external_storage_provider"))
@@ -217,6 +227,9 @@ private class TestPhotoEdge(
         val hdr = inspectStillHeader(entry.bytes)
         if (hdr?.gpsIfdRedacted == true) {
             return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_gps_redacted"))
+        }
+        if (!mediaLocationGranted) {
+            return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_saf_unverified_original"))
         }
         counters.recordFullRead()
         counters.recordOriginalHash()
@@ -261,6 +274,7 @@ private class TestPhotoEdge(
             !isExternalStorageTreeUri(treeUri) -> "non_external_storage_provider"
             forceNonRegularOnUpload -> "non_regular_file"
             inspectStillHeader(entry.bytes)?.gpsIfdRedacted == true -> "android_gps_redacted"
+            !mediaLocationGranted -> "android_saf_unverified_original"
             else -> null
         }
         val sha = if (transformReason == null) {
@@ -279,10 +293,16 @@ private class TestPhotoEdge(
     }
 }
 
-private fun runPendingPhotoProbes(engine: FolderEngine, edge: PhotoEdge) {
+private fun runPendingPhotoProbes(
+    engine: FolderEngine,
+    edge: PhotoEdge,
+    mediaLocationAccessNow: Boolean = false,
+): Int {
+    var total = 0
     for (folderId in engine.pendingPhotoWalkFolderIds()) {
-        val planned = engine.planPendingPhotoProbes(folderId) ?: continue
+        val planned = engine.planPendingPhotoProbes(folderId, mediaLocationAccessNow) ?: continue
         val (walk, reqs) = planned
+        total += reqs.size
         val results = reqs.map { r ->
             PhotoMetadataProbeResult(
                 request = r,
@@ -299,6 +319,7 @@ private fun runPendingPhotoProbes(engine: FolderEngine, edge: PhotoEdge) {
         }
         engine.applyPendingPhotoProbesChunk(folderId, results, finalChunk = true, walkId = walk.walkId)
     }
+    return total
 }
 
 private fun fakeStatus(
@@ -3031,5 +3052,236 @@ class PhotoFolderEngineTest {
             ),
             cfgAfterInFlight.request.toJsonMap(),
         )
+    }
+
+    @Test
+    fun mediaLocationGrantRefreshesUngrantedItemsWithoutBreakingLeasesOrLoopingOnRedactedFiles() {
+        val dir = tempDir()
+        val tNow = 1_780_000_000_000L
+        val oldMs = tNow - 120_000L
+        val clock = PhotoTestClock(nowMs = tNow)
+
+        val plainJpeg = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:14:22", gpsMode = GpsMode.NONE)
+        val redactedJpeg = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:14:22", gpsMode = GpsMode.REDACTED_ZERO_FILLED)
+        val geotaggedJpeg = buildSyntheticJpeg(
+            dateTimeOriginal = "2026:07:15 09:14:22",
+            gpsMode = GpsMode.VALID_DENVER,
+            xmpText = """<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Denver skyline</rdf:li></rdf:Alt></dc:description></rdf:Description></rdf:RDF></x:xmpmeta>""",
+        )
+
+        // Match byte length between pre-grant redacted geo.jpg and post-grant unredacted geo.jpg so
+        // size + mtime (and therefore revision) stay identical, modeling Android MediaProvider FUSE unredaction.
+        val targetLen = maxOf(redactedJpeg.size, geotaggedJpeg.size)
+        val geoRedactedSameLen = redactedJpeg + ByteArray(targetLen - redactedJpeg.size)
+        val geoUnredactedSameLen = geotaggedJpeg + ByteArray(targetLen - geotaggedJpeg.size)
+
+        val fs = TestPhotoFs()
+        fs.put(PRIMARY_CAMERA_TREE, "plain.jpg", plainJpeg, oldMs)
+        fs.put(PRIMARY_CAMERA_TREE, "zeroed.jpg", redactedJpeg, oldMs)
+        fs.put(PRIMARY_CAMERA_TREE, "geo.jpg", geoRedactedSameLen, oldMs)
+        val edge = TestPhotoEdge(fs).apply { mediaLocationGranted = false }
+        val engine = FolderEngine(File(dir, "ledger.json"), fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+
+        val fid = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(fid, FolderSpan.LAST_30_DAYS))
+        assertEquals(3, runPendingPhotoProbes(engine, edge, mediaLocationAccessNow = false))
+
+        // Active folder has items probed without media location; OFF/SETTING_UP/cloud folders are excluded.
+        assertTrue(engine.hasActiveLocalPhotosNeedingMediaLocationRefresh())
+
+        val scanPlan = engine.nextPhotoFullScanPlanOutcome(fid, "Pixel", consumeActivation = true) as PhotoFullScanPlanOutcome.Ready
+        assertEquals(3, scanPlan.plan.batches.sumOf { it.candidates.size })
+        assertTrue(engine.markPhotoFullScanCompleted(fid, fakeStatus(fid, "dev-1"), plan = scanPlan.plan))
+        assertNotNull(engine.nextPhotoConfigurePlan(fid, false))
+        assertTrue(engine.markPhotoConfigureApplied(fid, fakeStatus(fid, "dev-1")))
+
+        val psBefore = engine.photoState(fid)!!
+        val geoBefore = psBefore.items.values.first { it.relPath == "geo.jpg" }
+        val plainBefore = psBefore.items.values.first { it.relPath == "plain.jpg" }
+        val zeroedBefore = psBefore.items.values.first { it.relPath == "zeroed.jpg" }
+        assertTrue(geoBefore.probedWithoutMediaLocation)
+        assertTrue(plainBefore.probedWithoutMediaLocation)
+        assertTrue(zeroedBefore.probedWithoutMediaLocation)
+        assertNull(geoBefore.candidate.location)
+        assertEquals("android_saf_unverified_original", plainBefore.transformReason)
+        assertEquals("android_gps_redacted", zeroedBefore.transformReason)
+
+        // Record an active pendingWanted lease before grant and verify JSON reload preserves boundRevision.
+        val col = PhotoCollectionRef.Folder("dev-1", fid)
+        val wanted = CollectionWantedItem(
+            candidateId = geoBefore.candidateId,
+            wantedRevision = "wrev-geo",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        assertTrue(engine.recordPhotoWanted(fid, col, listOf(wanted)))
+        assertEquals(geoBefore.revision, engine.photoState(fid)!!.pendingWanted[geoBefore.candidateId]!!.boundRevision)
+
+        // Backward-compat ledger test: older JSON lacking probed_without_media_location and metadata_dirty
+        // infers probedWithoutMediaLocation=true from android_saf_unverified_original/android_gps_redacted.
+        val rawJson = engine.photoState(fid)!!.toJsonText()
+        val strippedLegacyJson = rawJson
+            .replace(",\"probed_without_media_location\":true", "")
+            .replace("\"probed_without_media_location\":true,", "")
+            .replace(",\"probed_without_media_location\":false", "")
+            .replace("\"probed_without_media_location\":false,", "")
+        val reloadedLegacy = PhotoFolderState.fromJsonText(strippedLegacyJson)
+        assertTrue(reloadedLegacy.items[geoBefore.candidateId]!!.probedWithoutMediaLocation)
+        assertTrue(reloadedLegacy.items[plainBefore.candidateId]!!.probedWithoutMediaLocation)
+        assertTrue(reloadedLegacy.items[zeroedBefore.candidateId]!!.probedWithoutMediaLocation)
+        assertFalse(reloadedLegacy.items[geoBefore.candidateId]!!.metadataDirty)
+        assertEquals(geoBefore.revision, reloadedLegacy.pendingWanted[geoBefore.candidateId]!!.boundRevision)
+
+        // Grant media location: swap geo.jpg to identical-length unredacted bytes with GPS + XMP caption;
+        // plain.jpg stays unchanged, zeroed.jpg STILL has genuinely zeroed GPS IFD.
+        fs.put(PRIMARY_CAMERA_TREE, "geo.jpg", geoUnredactedSameLen, oldMs)
+        edge.mediaLocationGranted = true
+
+        // Walk + probe with mediaLocationAccessNow=true refreshes all 3 items once.
+        engine.scanAll(fid)
+        assertEquals(3, runPendingPhotoProbes(engine, edge, mediaLocationAccessNow = true))
+        assertFalse(engine.hasActiveLocalPhotosNeedingMediaLocationRefresh())
+
+        val psAfter = engine.photoState(fid)!!
+        val geoAfter = psAfter.items[geoBefore.candidateId]!!
+        val plainAfter = psAfter.items[plainBefore.candidateId]!!
+        val zeroedAfter = psAfter.items[zeroedBefore.candidateId]!!
+        assertFalse(geoAfter.probedWithoutMediaLocation)
+        assertFalse(plainAfter.probedWithoutMediaLocation)
+        assertFalse(zeroedAfter.probedWithoutMediaLocation)
+        assertNotNull(geoAfter.candidate.location)
+        assertEquals("Denver skyline", geoAfter.candidate.caption?.value)
+
+        // Genuinely zeroed file keeps android_gps_redacted, yet stays probedWithoutMediaLocation=false across reload!
+        assertEquals("android_gps_redacted", zeroedAfter.transformReason)
+        val reloadedAfter = PhotoFolderState.fromJsonText(psAfter.toJsonText())
+        assertFalse(reloadedAfter.items[zeroedBefore.candidateId]!!.probedWithoutMediaLocation)
+        assertEquals(geoBefore.revision, reloadedAfter.pendingWanted[geoBefore.candidateId]!!.boundRevision)
+
+        // Repeat walk performs ZERO probes (no infinite loop on zeroed.jpg or plain.jpg!).
+        engine.scanAll(fid)
+        assertEquals(0, runPendingPhotoProbes(engine, edge, mediaLocationAccessNow = true))
+
+        // Only geo.jpg (candidate metadata actually changed) is emitted in buildPendingChanges;
+        // plain.jpg (only transformReason changed) emits zero spurious changes; geo.jpg is NOT marked edited!
+        assertFalse(geoAfter.edited)
+        assertEquals(geoBefore.revision, geoAfter.syncedRevision)
+        assertTrue(geoAfter.metadataDirty)
+        assertFalse(plainAfter.metadataDirty)
+        assertFalse(zeroedAfter.metadataDirty)
+        val changes = engine.nextPhotoChanges(fid)
+        assertEquals(1, changes.size)
+        assertEquals(listOf(geoBefore.candidateId), changes[0].addedOrUpdated.map { it.candidateId })
+        assertEquals("Denver skyline", changes[0].addedOrUpdated[0].caption?.value)
+        assertNotNull(changes[0].addedOrUpdated[0].location)
+
+        // In-flight metadata update during changes HTTP call preserves metadataDirty=true!
+        val staleChange = changes[0]
+        psAfter.items[geoBefore.candidateId]!!.candidate = geoAfter.candidate.copy(
+            caption = TextFieldWithProvenance("Updated in flight", MetadataProvenance.EMBEDDED_XMP),
+        )
+        assertTrue(engine.markPhotoChangesApplied(fid, staleChange, fakeStatus(fid, "dev-1")))
+        assertTrue(engine.photoState(fid)!!.items[geoBefore.candidateId]!!.metadataDirty)
+        val nextChanges = engine.nextPhotoChanges(fid)
+        assertEquals(1, nextChanges.size)
+        assertTrue(engine.markPhotoChangesApplied(fid, nextChanges[0], fakeStatus(fid, "dev-1")))
+        assertFalse(engine.photoState(fid)!!.items[geoBefore.candidateId]!!.metadataDirty)
+        assertTrue(engine.nextPhotoChanges(fid).isEmpty())
+
+        // In-flight metadata update during full scan preserves metadataDirty=true when sentCandidates is stale.
+        val psFull = engine.photoState(fid)!!
+        val staleCand = psFull.items[geoBefore.candidateId]!!.candidate.copy(
+            caption = TextFieldWithProvenance("Stale scan caption", MetadataProvenance.EMBEDDED_XMP),
+        )
+        psFull.items[geoBefore.candidateId]!!.metadataDirty = true
+        psFull.markFullScanCompleted(fakeStatus(fid, "dev-1"), sentCandidates = listOf(staleCand))
+        assertTrue(psFull.items[geoBefore.candidateId]!!.metadataDirty)
+        psFull.markFullScanCompleted(fakeStatus(fid, "dev-1"), sentCandidates = listOf(psFull.items[geoBefore.candidateId]!!.candidate))
+        assertFalse(psFull.items[geoBefore.candidateId]!!.metadataDirty)
+
+        // Active pendingWanted lease still builds a clean Upload (no spurious REVISION_CHANGED!).
+        val prepCtx = engine.photoWantedPrepContext(fid, appPaused = false)!!
+        val uploadRes = prepCtx.photoState.prepareWantedUpload(
+            edge = edge,
+            treeUri = PRIMARY_CAMERA_TREE,
+            item = prepCtx.items.first(),
+            stageDir = File(dir, "stage"),
+            allowRemote = false,
+            folderHealthy = true,
+            nowMs = tNow,
+        )
+        assertTrue(uploadRes is WantedPreparationOutcome.Upload)
+        val upload = uploadRes as WantedPreparationOutcome.Upload
+        assertEquals(RenditionKind.PREVIEW, upload.metaPhoto.renditionKind)
+        assertEquals(sha256Hex(geoUnredactedSameLen), upload.metaPhoto.senderOriginalSha256)
+
+        // Mid-use revocation on PREVIEW_512 Err(Unavailable) branch -> PROVIDER_TRANSFORMED + null SHA!
+        edge.mediaLocationGranted = false
+        edge.failHashUnavailable = true
+        val revokedPreviewRes = prepCtx.photoState.prepareWantedUpload(
+            edge = edge,
+            treeUri = PRIMARY_CAMERA_TREE,
+            item = prepCtx.items.first(),
+            stageDir = File(dir, "stage-rev"),
+            allowRemote = false,
+            folderHealthy = true,
+            nowMs = tNow,
+        )
+        assertTrue(revokedPreviewRes is WantedPreparationOutcome.Upload)
+        val revokedUpload = revokedPreviewRes as WantedPreparationOutcome.Upload
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, revokedUpload.metaPhoto.renditionKind)
+        assertNull(revokedUpload.metaPhoto.senderOriginalSha256)
+        assertEquals("android_saf_unverified_original", revokedUpload.metaPhoto.rendition?.transformReason)
+
+        // Mid-use revocation on PREVIEW_512 > ORIGINAL_MAX_BYTES branch (hash skipped completely) ->
+        // post-preview safOriginalProvenNow check still forces PROVIDER_TRANSFORMED + null SHA!
+        val oversizedSize = ORIGINAL_MAX_BYTES + 1L
+        val oversizedState = PhotoFolderState.fromJsonText(psAfter.toJsonText()).apply {
+            runtimeCollection = psAfter.runtimeCollection
+        }
+        val oversizedTracked = oversizedState.items[geoBefore.candidateId]!!
+        val oversizedRev = buildPhotoRevision(oversizedSize, oldMs, null)
+        oversizedTracked.sizeBytes = oversizedSize
+        oversizedTracked.revision = oversizedRev
+        oversizedTracked.syncedRevision = oversizedRev
+        oversizedState.pendingWanted[geoBefore.candidateId] = oversizedState.pendingWanted[geoBefore.candidateId]!!.copy(
+            boundRevision = oversizedRev,
+        )
+        val oversizedRevokedEdge = object : PhotoEdge by edge {
+            override fun statPhoto(treeUri: String, documentId: String?, relPath: String): PhotoFileStat =
+                PhotoFileStat.Present(
+                    documentId = oversizedTracked.documentId,
+                    inodeKey = oversizedTracked.documentId,
+                    sizeBytes = oversizedSize,
+                    mtimeMs = oldMs,
+                    resident = true,
+                    isPlaceholder = false,
+                )
+
+            override fun safOriginalProvenNow(treeUri: String): Boolean = false
+        }
+        val oversizedRes = oversizedState.prepareWantedUpload(
+            edge = oversizedRevokedEdge,
+            treeUri = PRIMARY_CAMERA_TREE,
+            item = prepCtx.items.first(),
+            stageDir = File(dir, "stage-oversized-rev"),
+            allowRemote = false,
+            folderHealthy = true,
+            nowMs = tNow,
+        )
+        assertTrue(oversizedRes is WantedPreparationOutcome.Upload)
+        val oversizedUpload = oversizedRes as WantedPreparationOutcome.Upload
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, oversizedUpload.metaPhoto.renditionKind)
+        assertNull(oversizedUpload.metaPhoto.senderOriginalSha256)
+        assertEquals("android_saf_unverified_original", oversizedUpload.metaPhoto.rendition?.transformReason)
+
+        // OFF folder is excluded from hasActiveLocalPhotosNeedingMediaLocationRefresh().
+        engine.photoState(fid)!!.items[plainBefore.candidateId]!!.probedWithoutMediaLocation = true
+        assertTrue(engine.hasActiveLocalPhotosNeedingMediaLocationRefresh())
+        assertTrue(engine.turnOffFolder(fid))
+        assertFalse(engine.hasActiveLocalPhotosNeedingMediaLocationRefresh())
     }
 }

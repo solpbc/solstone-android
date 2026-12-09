@@ -203,6 +203,16 @@ public final class Select {
             case "android.folders.photos.interpretation.note": return "m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e2e6e6f7465";
             case "android.folders.photos.keep.originals": return "m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c73";
             case "android.folders.photos.keep.originals.desc": return "m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c732e64657363";
+            case "android.folders.photos.keep.originals.desc.with.location": return "m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c732e646573632e776974682e6c6f636174696f6e";
+            case "android.folders.photos.locations.continue": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e636f6e74696e7565";
+            case "android.folders.photos.locations.desc": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e64657363";
+            case "android.folders.photos.locations.heading": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e68656164696e67";
+            case "android.folders.photos.locations.open.settings": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e6f70656e2e73657474696e6773";
+            case "android.folders.photos.locations.prompt.body": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e626f6479";
+            case "android.folders.photos.locations.prompt.title": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e7469746c65";
+            case "android.folders.photos.locations.settings.desc": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e64657363";
+            case "android.folders.photos.locations.skip": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e736b6970";
+            case "android.folders.photos.locations.turn.on": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e7475726e2e6f6e";
             case "android.folders.photos.mixed": return "m616e64726f69642e666f6c646572732e70686f746f732e6d69786564";
             case "android.folders.photos.open.journal": return "m616e64726f69642e666f6c646572732e70686f746f732e6f70656e2e6a6f75726e616c";
             case "android.folders.photos.personal": return "m616e64726f69642e666f6c646572732e70686f746f732e706572736f6e616c";

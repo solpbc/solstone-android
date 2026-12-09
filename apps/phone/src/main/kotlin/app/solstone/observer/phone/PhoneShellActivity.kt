@@ -20,9 +20,12 @@ import app.solstone.observer.formfactor.phone.LocalPhoneCalendar
 import app.solstone.observer.formfactor.phone.LocalPhoneObsidian
 import app.solstone.observer.formfactor.phone.LocalPhoneScreenshots
 import app.solstone.observer.formfactor.phone.LocalPhoneFolders
+import app.solstone.observer.formfactor.phone.PendingPhotoLocationAction
 import app.solstone.observer.formfactor.phone.PhoneFoldersBinding
 import app.solstone.observer.formfactor.phone.PhoneFoldersPickerNotice
 import app.solstone.observer.formfactor.phone.PhoneFoldersState
+import app.solstone.observer.formfactor.phone.PhotoLocationAccessState
+import app.solstone.observer.formfactor.phone.resolvePhotoLocationAccessState
 import app.solstone.observer.formfactor.phone.PhoneObsidianBinding
 import app.solstone.observer.formfactor.phone.PhoneObsidianState
 import app.solstone.observer.formfactor.phone.PhoneScreenshotsBinding
@@ -30,6 +33,7 @@ import app.solstone.observer.formfactor.phone.PhoneScreenshotsState
 import app.solstone.platform.folders.FolderPickerNotice
 import app.solstone.platform.folders.FoldersRuntimes
 import app.solstone.platform.folders.FoldersUi
+import app.solstone.platform.folders.hasAndroidMediaLocationAccess
 import app.solstone.platform.obsidian.ObsidianRuntimes
 import app.solstone.platform.screenshots.ScreenshotUi
 import app.solstone.platform.screenshots.ScreenshotsRuntimes
@@ -231,7 +235,12 @@ class PhoneShellActivity : ComponentActivity() {
     private var hasCameraPermission by mutableStateOf(false)
     private var captureOwnerToken: Long = -1L
     private val notificationPrompt by lazy { NotificationPromptStore(this) }
+    private val photoLocationPrompt by lazy { PhotoLocationPromptStore(this) }
     private val capturePermissionRequests by lazy { CapturePermissionRequestStore(this) }
+    private var photoLocationState by mutableStateOf(PhotoLocationAccessState.NOT_AVAILABLE)
+    private var photoLocationPrePromptHandled by mutableStateOf(false)
+    private var photoLocationRequestInFlight by mutableStateOf(false)
+    private var pendingPhotoLocationAction: PendingPhotoLocationAction? = null
     private val ownerStopped by lazy { OwnerStoppedStore(this) }
     private val heldSocialJoinStore by lazy { PhoneHeldSocialJoinStore(this) }
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -494,7 +503,7 @@ class PhoneShellActivity : ComponentActivity() {
     private val lastImportProgressRefreshMs = java.util.concurrent.atomic.AtomicLong(0L)
     private val lastImportProgressPhase = java.util.concurrent.atomic.AtomicReference<String?>(null)
     private var importProgressListener: ((ImportUploadProgressEvent) -> Unit)? = null
-    private val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris -> takePicked(uris) }
+    private val pickPhotos = registerForActivityResult(PickMultipleVisualMediaWithLocation()) { uris -> takePicked(uris) }
     private val pickExport = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { takePicked(listOf(it)) } }
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> takePicked(uris) }
     private val importActions by lazy {
@@ -897,6 +906,11 @@ class PhoneShellActivity : ComponentActivity() {
             return
         }
         outState.putBoolean(STATE_INITIAL_PAIRING_TASK, initialPairingTask)
+        savePendingPhotoLocationState(
+            outState = outState,
+            requestInFlight = photoLocationRequestInFlight,
+            pendingAction = pendingPhotoLocationAction,
+        )
         // Turning, unfolding or resizing the screen keeps this activity (the manifest's
         // configChanges), so an open journal and its dashboard-lock unlock stay as they were. An
         // appearance or language change still rebuilds it, and the journal stays open on the page
@@ -963,6 +977,10 @@ class PhoneShellActivity : ComponentActivity() {
         dashboardLock.onLock = { webTiles().onLock() }
         dashboardLock.onPolicy = { seconds -> webTiles().notePolicy(seconds) }
         dashboardLock.onPageInput = { webTiles().sheetInput() }
+        val restoredPhotoLoc = restorePendingPhotoLocationState(savedInstanceState)
+        photoLocationRequestInFlight = restoredPhotoLoc.requestInFlight
+        pendingPhotoLocationAction = restoredPhotoLoc.pendingAction
+        refreshPhotoLocationState(notifyFoldersOnGrant = false)
         // The held instance's state is not this one's: after the check clears, start cold.
         val restored = savedInstanceState?.takeUnless { it.getBoolean(STATE_AGE_HELD) }
         initialPairingTask = restored?.getBoolean(STATE_INITIAL_PAIRING_TASK, false)
@@ -1783,6 +1801,9 @@ class PhoneShellActivity : ComponentActivity() {
                         paired = pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed,
                         offline = snapshot?.status?.online == false,
                         backgroundCheckProven = true,
+                        photoLocationState = photoLocationState,
+                        photoLocationPrePromptHandled = photoLocationPrePromptHandled,
+                        photoLocationRequestInFlight = photoLocationRequestInFlight,
                     ),
                     onAddFolder = { launchFoldersPicker(regrantFolderId = null) },
                     onRegrantFolder = { id -> launchFoldersPicker(regrantFolderId = id) },
@@ -1805,6 +1826,9 @@ class PhoneShellActivity : ComponentActivity() {
                     onSetPhotoKeepOriginals = { id, enabled -> FoldersRuntimes.current?.setPhotoKeepOriginals(id, enabled) },
                     onScanOlderPhotos = { id -> FoldersRuntimes.current?.scanOlderPhotos(id) },
                     onUnlockPhotoHistory = { id, range -> FoldersRuntimes.current?.unlockPhotoHistory(id, range) },
+                    onContinuePhotoLocationsPrompt = { action -> continuePhotoLocationsPrompt(action) },
+                    onSkipPhotoLocationsPrompt = { action -> skipPhotoLocationsPrompt(action) },
+                    onOpenPhotoLocationsSettings = { openPhotoLocationsAppSettings() },
                 ),
                 LocalPhoneStatusNow provides PhoneStatusNow { statusNow },
                 LocalPhoneIntake provides intakeSnapshot,
@@ -2479,6 +2503,15 @@ class PhoneShellActivity : ComponentActivity() {
         (application as PhoneApplication).sharedSources.refresh(detail = false)
         (application as PhoneApplication).sourcesCatalog.refresh(force = false)
         hasCameraPermission = hasCamera()
+        // Android always delivers onRequestPermissionsResult before onResume when a permission
+        // request completes. If photoLocationRequestInFlight is still true here, the system dialog
+        // was abandoned without a callback, so clear the lock and orphaned action rather than
+        // wedging Confirm / Opt-In permanently.
+        if (photoLocationRequestInFlight) {
+            photoLocationRequestInFlight = false
+            pendingPhotoLocationAction = null
+        }
+        refreshPhotoLocationState(notifyFoldersOnGrant = true)
         migrationRefreshEpoch += 1
         // ⚠ A capture permission the owner allowed in system Settings is an affirmative grant, and
         // no in-app callback fires for it. Returning here is the event, so this is where it is
@@ -2767,6 +2800,70 @@ class PhoneShellActivity : ComponentActivity() {
         container.captureAuthority.release(captureOwnerToken)
     }
 
+    private fun refreshPhotoLocationState(notifyFoldersOnGrant: Boolean) {
+        val granted = hasAndroidMediaLocationAccess(this)
+        val systemRequested = photoLocationPrompt.wasSystemDialogRequested()
+        val rationale = if (Build.VERSION.SDK_INT >= app.solstone.platform.folders.ANDROID_MEDIA_LOCATION_MIN_SDK) {
+            shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        } else {
+            false
+        }
+        val next = resolvePhotoLocationAccessState(
+            sdkInt = Build.VERSION.SDK_INT,
+            granted = granted,
+            systemDialogRequested = systemRequested,
+            shouldShowRationale = rationale,
+        )
+        photoLocationState = next
+        photoLocationPrePromptHandled = photoLocationPrompt.wasPrePromptHandled()
+        if (notifyFoldersOnGrant && next == PhotoLocationAccessState.GRANTED) {
+            FoldersRuntimes.current?.onMediaLocationAccessChanged()
+        }
+    }
+
+    private fun executePendingPhotoLocationAction(action: PendingPhotoLocationAction?) {
+        when (action) {
+            is PendingPhotoLocationAction.ConfirmFolder ->
+                FoldersRuntimes.current?.confirm(action.folderId, action.span)
+            is PendingPhotoLocationAction.OptInFolderPhotos ->
+                FoldersRuntimes.current?.optInFolderPhotos(action.folderId)
+            PendingPhotoLocationAction.InlineOnly, null -> Unit
+        }
+    }
+
+    private fun continuePhotoLocationsPrompt(action: PendingPhotoLocationAction) {
+        if (photoLocationRequestInFlight) return
+        photoLocationPrompt.recordPrePromptHandled()
+        photoLocationPrePromptHandled = true
+        if (Build.VERSION.SDK_INT < app.solstone.platform.folders.ANDROID_MEDIA_LOCATION_MIN_SDK) {
+            executePendingPhotoLocationAction(action)
+            return
+        }
+        photoLocationRequestInFlight = true
+        pendingPhotoLocationAction = action
+        requestPermissions(
+            arrayOf(android.Manifest.permission.ACCESS_MEDIA_LOCATION),
+            PHOTO_LOCATION_PERMISSION_REQUEST,
+        )
+    }
+
+    private fun skipPhotoLocationsPrompt(action: PendingPhotoLocationAction) {
+        photoLocationPrompt.recordPrePromptHandled()
+        photoLocationPrePromptHandled = true
+        executePendingPhotoLocationAction(action)
+    }
+
+    private fun openPhotoLocationsAppSettings() {
+        runCatching {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                ),
+            )
+        }
+    }
+
     @Suppress("DEPRECATION")
     override fun onRequestPermissionsResult(
         requestCode: Int,
@@ -2774,6 +2871,17 @@ class PhoneShellActivity : ComponentActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PHOTO_LOCATION_PERMISSION_REQUEST) {
+            val outcome = resolvePhotoLocationPermissionResult(grantResults, pendingPhotoLocationAction)
+            photoLocationRequestInFlight = false
+            pendingPhotoLocationAction = null
+            if (outcome.recordSystemDialogRequested) {
+                photoLocationPrompt.recordSystemDialogRequested()
+            }
+            refreshPhotoLocationState(notifyFoldersOnGrant = true)
+            executePendingPhotoLocationAction(outcome.actionToExecute)
+            return
+        }
         if (requestCode == CALENDAR_PERMISSION_REQUEST) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             CalendarRuntimes.current?.onPermissionResult(granted)
@@ -2900,6 +3008,7 @@ class PhoneShellActivity : ComponentActivity() {
         val EMBEDDED_DISTRIBUTOR_LABEL get() = phoneText("android.phone.google.play.services")
         const val NOTIFICATIONS_REQUEST = 11
         const val CALENDAR_PERMISSION_REQUEST = 13
+        const val PHOTO_LOCATION_PERMISSION_REQUEST = 14
         const val RECOVERY_POLL_INTERVAL_MS = 50L
 
         /** Route key from [decodePhoneRoute] — e.g. `import`, `add-more`, `sd/audio`. */

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, description under keep full-size photo files switch when photo location access is available on a local device folder",
+  "context": "the solstone app, to the owner, description under keep full-size photo files switch on folder setup and folder settings when android photo location permission is granted on a local device folder. keep solstone lowercase and 64 MB intact.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 360,
+  "source_revision": "be2f4732b85d8c87dcb63debabf054438127d06c9e6ddbce7254f04a8629f993",
+  "risk": "routine",
+  "auto_merge": true
+}

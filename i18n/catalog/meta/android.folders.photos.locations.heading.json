@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, label for the quiet photo locations row inside folder photo settings",
+  "context": "the solstone app, to the owner, row heading inside the photos in this folder card when photo location permission is not granted.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "6679bfae5eb7abc2c7d63ff58e9067058b01b1ed284b1d9c2a48e98395682dd7",
+  "risk": "routine",
+  "auto_merge": true
+}

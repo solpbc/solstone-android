@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, button in folder photo settings to turn on photo locations",
+  "context": "the solstone app, to the owner, inline text button under photo locations in folder settings; tapping opens the brief photo locations explanation dialog.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "ff3dd2b57febbae00e6429a26f1dc434d0eeff3afe7be126a571a6e23d882e75",
+  "risk": "routine",
+  "auto_merge": true
+}

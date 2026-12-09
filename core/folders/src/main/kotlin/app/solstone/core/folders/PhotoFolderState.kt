@@ -120,6 +120,7 @@ sealed class PhotoEdgeMetadataResult {
         val metadata: ExtractedPhotoMetadata,
         val sourceOriginalTrustworthy: Boolean = !metadata.gpsIfdRedacted,
         val transformReason: String? = if (metadata.gpsIfdRedacted) "android_gps_redacted" else null,
+        val mediaLocationAccessHeld: Boolean = sourceOriginalTrustworthy,
     ) : PhotoEdgeMetadataResult()
 
     data object CloudOnly : PhotoEdgeMetadataResult()
@@ -223,6 +224,12 @@ interface PhotoEdge {
         maxBytes: Long,
         allowRemote: Boolean,
     ): PhotoEdgeResult<StagedOriginalResult>
+
+    /**
+     * Live check of whether SAF reads under [treeUri] are currently proven unredacted.
+     * Defaults fail-closed (`false`); implementations with verified original-byte access override it.
+     */
+    fun safOriginalProvenNow(treeUri: String): Boolean = false
 }
 
 data class WalkedPhotoFile(
@@ -304,6 +311,8 @@ data class TrackedPhotoItem(
     var deferredPostOptIn: Boolean = false,
     var reprobeRequired: Boolean = false,
     var transformReason: String? = null,
+    var probedWithoutMediaLocation: Boolean = false,
+    var metadataDirty: Boolean = false,
 ) {
     fun deepCopy(): TrackedPhotoItem = copy()
 
@@ -316,6 +325,7 @@ data class TrackedPhotoItem(
         "edited" to edited,
         "candidate" to candidate.toJsonMap(),
         "deferred_post_opt_in" to deferredPostOptIn,
+        "probed_without_media_location" to probedWithoutMediaLocation,
     ).apply {
         documentId?.let { put("document_id", it) }
         sidecarPath?.let { put("sidecar_path", it) }
@@ -326,6 +336,7 @@ data class TrackedPhotoItem(
         syncedAvailability?.let { put("synced_availability", it.wire) }
         if (reprobeRequired) put("reprobe_required", true)
         transformReason?.let { put("transform_reason", it) }
+        if (metadataDirty) put("metadata_dirty", true)
     }
 
     companion object {
@@ -345,6 +356,9 @@ data class TrackedPhotoItem(
             } else {
                 null
             }
+            val transformReason = asJsonString(map["transform_reason"])
+            val probedWithoutMediaLocation = asJsonBoolean(map["probed_without_media_location"])
+                ?: (transformReason == "android_saf_unverified_original" || transformReason == "android_gps_redacted")
             return TrackedPhotoItem(
                 candidateId = cid,
                 relPath = rel,
@@ -362,7 +376,9 @@ data class TrackedPhotoItem(
                 syncedAvailability = map["synced_availability"]?.let { CloudAvailability.fromWire(asJsonString(it)) },
                 deferredPostOptIn = asJsonBoolean(map["deferred_post_opt_in"]) ?: false,
                 reprobeRequired = asJsonBoolean(map["reprobe_required"]) ?: false,
-                transformReason = asJsonString(map["transform_reason"]),
+                transformReason = transformReason,
+                probedWithoutMediaLocation = probedWithoutMediaLocation,
+                metadataDirty = asJsonBoolean(map["metadata_dirty"]) ?: false,
             )
         }
     }
@@ -757,6 +773,7 @@ class PhotoFolderState(
             item.syncedRelPath = null
             item.syncedAvailability = null
             item.reprobeRequired = false
+            item.metadataDirty = false
         }
     }
 
@@ -793,6 +810,7 @@ class PhotoFolderState(
             item.syncedRelPath = null
             item.syncedAvailability = null
             item.reprobeRequired = false
+            item.metadataDirty = false
         }
     }
 
@@ -823,6 +841,9 @@ class PhotoFolderState(
     fun isPreOptInExcluded(relPath: String): Boolean =
         preOptInExcluded.any { it.relPath == relPath }
 
+    fun hasItemsProbedWithoutMediaLocation(): Boolean =
+        items.values.any { it.probedWithoutMediaLocation }
+
     /**
      * Plan bounded metadata probes for a walk WITHOUT performing any file opens.
      * Updates `preOptInExcluded` renames by `documentId` first and unique `(sizeBytes, mtimeMs)`
@@ -833,6 +854,7 @@ class PhotoFolderState(
         photoFiles: List<WalkedPhotoFile>,
         allowRemote: Boolean,
         completeListing: Boolean = true,
+        mediaLocationAccessNow: Boolean = false,
     ): List<PhotoMetadataProbeRequest> {
         reconcilePreOptInRenames(allWalkedFiles, completeListing)
 
@@ -881,7 +903,13 @@ class PhotoFolderState(
                 val rev = buildPhotoRevision(file.sizeBytes, file.mtimeMs, sidecarSig)
                 val availUnchanged = existing.candidate.availability == CloudAvailability.LOCAL_AVAILABLE
                 val sidecarStateUnchanged = existing.candidate.sidecar == sidecarState
-                if (existing.revision == rev && availUnchanged && sidecarStateUnchanged && !existing.reprobeRequired) {
+                val needsMediaLocationRefresh = mediaLocationAccessNow && existing.probedWithoutMediaLocation
+                if (existing.revision == rev &&
+                    availUnchanged &&
+                    sidecarStateUnchanged &&
+                    !existing.reprobeRequired &&
+                    !needsMediaLocationRefresh
+                ) {
                     continue
                 }
             }
@@ -1020,6 +1048,15 @@ class PhotoFolderState(
                             ) {
                                 tracked.edited = true
                             }
+                            val prevCandidate = tracked.candidate
+                            val updatedCandidate = applyExtractedToCandidate(
+                                base = tracked.candidate.copy(revision = revision, originSignal = originSignal),
+                                extracted = outcome.metadata,
+                                sidecarState = sidecarState,
+                                sizeBytes = file.sizeBytes,
+                                mtimeMs = file.mtimeMs,
+                                availability = CloudAvailability.LOCAL_AVAILABLE,
+                            )
                             tracked.sizeBytes = file.sizeBytes
                             tracked.mtimeMs = file.mtimeMs
                             tracked.sidecarPath = sidecarPath
@@ -1028,14 +1065,11 @@ class PhotoFolderState(
                             tracked.revision = revision
                             tracked.reprobeRequired = false
                             tracked.transformReason = resolveTransformReason(outcome)
-                            tracked.candidate = applyExtractedToCandidate(
-                                base = tracked.candidate.copy(revision = revision, originSignal = originSignal),
-                                extracted = outcome.metadata,
-                                sidecarState = sidecarState,
-                                sizeBytes = file.sizeBytes,
-                                mtimeMs = file.mtimeMs,
-                                availability = CloudAvailability.LOCAL_AVAILABLE,
-                            )
+                            tracked.probedWithoutMediaLocation = !outcome.mediaLocationAccessHeld
+                            if (!fileChanged && tracked.syncedRevision != null && updatedCandidate != prevCandidate) {
+                                tracked.metadataDirty = true
+                            }
+                            tracked.candidate = updatedCandidate
                             rejectedHeaders.remove(file.relPath)
                             changed = true
                         }
@@ -1145,6 +1179,8 @@ class PhotoFolderState(
                         deferredPostOptIn = bootstrapZeroScanPending,
                         reprobeRequired = false,
                         transformReason = resolveTransformReason(outcome),
+                        probedWithoutMediaLocation = !outcome.mediaLocationAccessHeld,
+                        metadataDirty = false,
                     )
                     seenCandidateIds.add(cid)
                     rejectedHeaders.remove(file.relPath)
@@ -1415,6 +1451,9 @@ class PhotoFolderState(
                         item.syncedRevision = item.revision
                         item.syncedRelPath = item.relPath
                         item.syncedAvailability = cand.availability
+                        if (item.candidate == cand) {
+                            item.metadataDirty = false
+                        }
                     }
                 }
             } else {
@@ -1423,6 +1462,7 @@ class PhotoFolderState(
                         item.syncedRevision = item.revision
                         item.syncedRelPath = item.relPath
                         item.syncedAvailability = item.candidate.availability
+                        item.metadataDirty = false
                     }
                 }
             }
@@ -1439,7 +1479,8 @@ class PhotoFolderState(
                 !item.reprobeRequired &&
                     (item.syncedRevision != item.revision ||
                         item.syncedRelPath != item.relPath ||
-                        item.syncedAvailability != item.candidate.availability)
+                        item.syncedAvailability != item.candidate.availability ||
+                        item.metadataDirty)
             }
             .map { it.candidate }
         val removed = if (completeListing) pendingRemovedIds.toList() else emptyList()
@@ -1495,6 +1536,9 @@ class PhotoFolderState(
                 item.syncedRevision = item.revision
                 item.syncedRelPath = item.relPath
                 item.syncedAvailability = cand.availability
+                if (item.candidate == cand) {
+                    item.metadataDirty = false
+                }
             }
         }
         for (removedId in req.removedIds) {
@@ -1922,6 +1966,10 @@ class PhotoFolderState(
                         null,
                         "Prepared preview violated size or metadata-strip invariant",
                     )
+                }
+
+                if (uploadTransformReason == null && senderOriginalSha256 == null && !edge.safOriginalProvenNow(treeUri)) {
+                    uploadTransformReason = "android_saf_unverified_original"
                 }
 
                 val effectiveTransform = uploadTransformReason

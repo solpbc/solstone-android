@@ -46,13 +46,13 @@ import java.security.MessageDigest
  * - Bounded seekable header reads (`<= 256 KB`) over `FileChannel` without reading pixel payloads.
  * - Zero file opens for non-`ExternalStorageProvider` or `FLAG_VIRTUAL_DOCUMENT|FLAG_PARTIAL`
  *   placeholders while `allowRemote == false`.
- * - Fail-closed original-byte provenance: without `ACCESS_MEDIA_LOCATION` (deliberately not
- *   requested so the app stays on SAF with zero new media permissions), Android's
- *   `ExternalStorageProvider` / `MediaProvider` FUSE layer can transparently redact EXIF GPS,
- *   GPS ASCII/undefined tags, XMP segments, or container boxes while preserving `S_ISREG` and
- *   file size. A negative redaction detector or null/unknown header NEVER proves unmodified
- *   original bytes; unproven SAF bytes always omit `sender_original_sha256` and label the
- *   rendition `provider_transformed` (including under `keep_originals`).
+ * - Fail-closed original-byte provenance: Android's `ExternalStorageProvider` / `MediaProvider`
+ *   FUSE layer transparently redacts EXIF GPS, GPS ASCII/undefined tags, XMP segments, or
+ *   container boxes while preserving `S_ISREG` and file size whenever `ACCESS_MEDIA_LOCATION` is
+ *   not granted and allowed. Provenance is evaluated live before opening and after reading; a
+ *   negative redaction detector or null/unknown header NEVER proves unmodified original bytes, and
+ *   unproven SAF bytes always omit `sender_original_sha256` and label the rendition
+ *   `provider_transformed` (including under `keep_originals`).
  * - Streams `Original` uploads into a staged temp file (zero 64 MiB heap buffering).
  */
 class AndroidPhotoEdge(
@@ -61,11 +61,26 @@ class AndroidPhotoEdge(
     val counters: PhotoIoCounters = PhotoIoCounters(),
     private val currentSignal: () -> CancellationSignal? = { null },
     /**
-     * Only `true` if a caller has independently proven the underlying SAF provider cannot
-     * transform bytes in-flight. Defaults to `false` (fail-closed) on Android SAF.
+     * Live predicate returning `true` only when the current process holds verified unredacted SAF
+     * read access for local `ExternalStorageProvider` files (for example, `ACCESS_MEDIA_LOCATION`
+     * granted and allowed on Android 14+). Defaults to `{ false }` (fail-closed).
      */
-    private val safOriginalBytesProven: Boolean = false,
+    private val safOriginalBytesProvenProvider: () -> Boolean = { false },
 ) : PhotoEdge {
+    constructor(
+        saf: SafFolder,
+        cacheDir: File,
+        counters: PhotoIoCounters = PhotoIoCounters(),
+        currentSignal: () -> CancellationSignal? = { null },
+        safOriginalBytesProven: Boolean,
+    ) : this(
+        saf = saf,
+        cacheDir = cacheDir,
+        counters = counters,
+        currentSignal = currentSignal,
+        safOriginalBytesProvenProvider = { safOriginalBytesProven },
+    )
+
     private val threadSignal = ThreadLocal<CancellationSignal?>()
 
     /** Scopes a per-thread [CancellationSignal] for SAF photo I/O without sharing `checks`'s signal. */
@@ -81,16 +96,20 @@ class AndroidPhotoEdge(
 
     private fun activeSignal(): CancellationSignal? = threadSignal.get() ?: currentSignal()
 
+    override fun safOriginalProvenNow(treeUri: String): Boolean =
+        isExternalStorageTreeUri(treeUri) && safOriginalBytesProvenProvider()
+
     private fun classifySafOriginalTrust(
         isExternal: Boolean,
         isRegular: Boolean,
         header: ExtractedPhotoMetadata?,
+        provenAtRead: Boolean,
     ): String? = when {
         !isExternal -> "non_external_storage_provider"
         !isRegular -> "non_regular_file"
         header == null -> "android_saf_unverified_header"
         header.gpsIfdRedacted -> "android_gps_redacted"
-        !safOriginalBytesProven -> "android_saf_unverified_original"
+        !provenAtRead -> "android_saf_unverified_original"
         else -> null
     }
 
@@ -110,6 +129,7 @@ class AndroidPhotoEdge(
         }
         val docId = documentId ?: return PhotoEdgeMetadataResult.Unavailable
         val signal = activeSignal() ?: CancellationSignal()
+        val provenBefore = safOriginalBytesProvenProvider()
 
         var isRegular = false
         val extracted = when (
@@ -132,6 +152,8 @@ class AndroidPhotoEdge(
                 return PhotoEdgeMetadataResult.Unavailable
         } ?: return PhotoEdgeMetadataResult.NotSupportedStill
 
+        val provenAfter = safOriginalBytesProvenProvider()
+        val provenAtRead = provenBefore && provenAfter
         val sidecarBytes = if (sidecarState == SidecarPairingState.UNIQUE && sidecarDocId != null) {
             readBoundedSidecar(uri, sidecarDocId, signal, allowRemote)
         } else {
@@ -142,11 +164,13 @@ class AndroidPhotoEdge(
             isExternal = isExternal,
             isRegular = isRegular,
             header = finalized,
+            provenAtRead = provenAtRead,
         )
         return PhotoEdgeMetadataResult.Extracted(
             metadata = finalized,
             sourceOriginalTrustworthy = transformReason == null,
             transformReason = transformReason,
+            mediaLocationAccessHeld = isExternal && provenAtRead,
         )
     }
 
@@ -205,6 +229,7 @@ class AndroidPhotoEdge(
         }
         val docId = documentId ?: return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
         val signal = activeSignal() ?: CancellationSignal()
+        val provenBefore = safOriginalBytesProvenProvider()
 
         val result = saf.openReadableDescriptor(uri, docId, signal, allowPlaceholder = allowRemote) { pfd, before, isRegular, _ ->
             if (!isRegular) {
@@ -219,13 +244,15 @@ class AndroidPhotoEdge(
             val header = runCatching {
                 inspectStillHeader(FileChannelSeekableSource(channel, firstStat.st_size))
             }.getOrNull()
-            val transformReason = classifySafOriginalTrust(
+            // Short-circuit before the full-file SHA-256 loop so ungranted/redacted files perform zero full reads.
+            val preHashTransform = classifySafOriginalTrust(
                 isExternal = true,
                 isRegular = true,
                 header = header,
+                provenAtRead = provenBefore,
             )
-            if (transformReason != null) {
-                return@openReadableDescriptor PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed(transformReason))
+            if (preHashTransform != null) {
+                return@openReadableDescriptor PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed(preHashTransform))
             }
 
             // Rewind to offset 0 and hash in 32 KB chunks without heap buffering.
@@ -256,6 +283,12 @@ class AndroidPhotoEdge(
                 firstStat.st_size != total
             ) {
                 return@openReadableDescriptor PhotoEdgeResult.Err(PhotoPrepareFailure.RevisionChanged)
+            }
+            val provenAfter = safOriginalBytesProvenProvider()
+            if (!provenAfter) {
+                return@openReadableDescriptor PhotoEdgeResult.Ok(
+                    PhotoHashOutcome.Transformed("android_saf_unverified_original"),
+                )
             }
             counters.recordFullRead()
             counters.recordOriginalHash()
@@ -352,6 +385,7 @@ class AndroidPhotoEdge(
         }
         val docId = documentId ?: return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
         val signal = activeSignal()
+        val provenBefore = safOriginalBytesProvenProvider()
         targetFile.parentFile?.mkdirs()
 
         val digest = MessageDigest.getInstance("SHA-256")
@@ -370,6 +404,7 @@ class AndroidPhotoEdge(
             return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable(e.message ?: "Original staging failed"))
         }
 
+        val provenAfter = safOriginalBytesProvenProvider()
         return when (streamRes) {
             is SafStreamResult.Ok -> {
                 if (!isExternal) counters.recordRemoteHydration()
@@ -380,6 +415,7 @@ class AndroidPhotoEdge(
                     isExternal = isExternal,
                     isRegular = streamRes.isRegularFile,
                     header = stagedHeader,
+                    provenAtRead = provenBefore && provenAfter,
                 )
                 val originalSha = if (transformReason == null) {
                     counters.recordOriginalHash()

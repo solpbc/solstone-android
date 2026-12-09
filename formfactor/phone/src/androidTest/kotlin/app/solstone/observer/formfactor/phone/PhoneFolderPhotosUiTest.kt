@@ -4,16 +4,20 @@
 package app.solstone.observer.formfactor.phone
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.folders.CollectionAttention
 import app.solstone.core.folders.CollectionRangeEstimate
 import app.solstone.core.folders.FolderAttention
@@ -41,7 +45,9 @@ class PhoneFolderPhotosUiTest {
     private fun sampleFolder(
         id: String = "camera",
         name: String = "Camera",
+        treeUri: String = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera",
         mode: FolderMode = FolderMode.ON,
+        returning: Boolean = false,
         kinds: FolderKinds = FolderKinds(),
         attention: FolderAttention? = null,
         photoPathOptedIn: Boolean = false,
@@ -55,11 +61,11 @@ class PhoneFolderPhotosUiTest {
         photoRecognizedExport: RecognizedExportHint? = null,
     ) = FolderSummary(
         id = id,
-        treeUri = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera",
+        treeUri = treeUri,
         name = name,
         label = "DCIM/$name",
         mode = mode,
-        returning = false,
+        returning = returning,
         kinds = kinds,
         facet = null,
         overlap = null,
@@ -434,5 +440,273 @@ class PhoneFolderPhotosUiTest {
         composeRule.onNodeWithTag("folderPhotosAttentionRecovery").performScrollTo().assertExists()
         composeRule.onNodeWithTag("folderPhotosAttentionAction").performScrollTo().performClick()
         assertEquals("camera", checkedId)
+    }
+
+    @Test
+    fun photoLocationAutoTriggerAOpensDialogOnceHandlesContinueSkipAndInFlightGuard() {
+        var confirmedDirect = 0
+        var continuedAction: PendingPhotoLocationAction? = null
+        var skippedAction: PendingPhotoLocationAction? = null
+        val folder = sampleFolder(
+            mode = FolderMode.SETTING_UP,
+            returning = false,
+            photoPathOptedIn = true,
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(folder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationPrePromptHandled = false,
+                    photoLocationRequestInFlight = false,
+                ),
+                onConfirm = { _, _ -> confirmedDirect++ },
+                onContinuePhotoLocationsPrompt = { continuedAction = it },
+                onSkipPhotoLocationsPrompt = { skippedAction = it },
+            ),
+        )
+
+        // During fresh setup before pre-prompt is handled, inline row stays hidden so the modal is not duplicated.
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").assertDoesNotExist()
+
+        // Clicking Confirm opens the one-time explanation dialog instead of confirming directly.
+        composeRule.onNodeWithTag("folderConfirmButton").performScrollTo().performClick()
+        assertEquals(0, confirmedDirect)
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertExists()
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptSkip")
+            .assertTextContains(phoneText("android.folders.photos.locations.skip"))
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptContinue").performClick()
+        assertEquals(PendingPhotoLocationAction.ConfirmFolder("camera", FolderSpan.LAST_30_DAYS), continuedAction)
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertDoesNotExist()
+
+        // Re-opening and tapping skip for now dispatches onSkipPhotoLocationsPrompt.
+        composeRule.onNodeWithTag("folderConfirmButton").performScrollTo().performClick()
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptSkip").performClick()
+        assertEquals(PendingPhotoLocationAction.ConfirmFolder("camera", FolderSpan.LAST_30_DAYS), skippedAction)
+    }
+
+    @Test
+    fun photoLocationAutoTriggerBOptInAndInFlightGuardBehaveCleanly() {
+        var optInDirect = 0
+        var continuedAction: PendingPhotoLocationAction? = null
+        val folder = sampleFolder(
+            mode = FolderMode.ON,
+            photoPathOptedIn = false,
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(folder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationPrePromptHandled = false,
+                    photoLocationRequestInFlight = false,
+                ),
+                onOptInFolderPhotos = { optInDirect++ },
+                onContinuePhotoLocationsPrompt = { continuedAction = it },
+            ),
+        )
+
+        composeRule.onNodeWithTag("folderPhotosOptInSwitch").performScrollTo().performClick()
+        assertEquals(0, optInDirect)
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertExists()
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptContinue").performClick()
+        assertEquals(PendingPhotoLocationAction.OptInFolderPhotos("camera"), continuedAction)
+    }
+
+    @Test
+    fun photoLocationInFlightDisablesConfirmAndIgnoresOptInSwitch() {
+        var confirmed = 0
+        var optedIn = 0
+        val setupFolder = sampleFolder(
+            mode = FolderMode.SETTING_UP,
+            photoPathOptedIn = true,
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(setupFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationPrePromptHandled = false,
+                    photoLocationRequestInFlight = true,
+                ),
+                onConfirm = { _, _ -> confirmed++ },
+                onOptInFolderPhotos = { optedIn++ },
+            ),
+        )
+
+        composeRule.onNodeWithTag("folderConfirmButton").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("folderPhotosOptInSwitch").performScrollTo().performClick()
+        assertEquals(0, confirmed)
+        assertEquals(0, optedIn)
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertDoesNotExist()
+    }
+
+    @Test
+    fun photoLocationInlineRowCoversSetupSplitCanRequestCancelAndOpenSettings() {
+        var continuedAction: PendingPhotoLocationAction? = null
+        var skippedCount = 0
+        var openedSettingsCount = 0
+
+        // 1. Setup after pre-prompt already handled shows quiet inline row (CAN_REQUEST -> inline dialog with Cancel).
+        val setupAfterSkip = sampleFolder(
+            mode = FolderMode.SETTING_UP,
+            photoPathOptedIn = true,
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(setupAfterSkip),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationPrePromptHandled = true,
+                ),
+                onContinuePhotoLocationsPrompt = { continuedAction = it },
+                onSkipPhotoLocationsPrompt = { skippedCount++ },
+                onOpenPhotoLocationsSettings = { openedSettingsCount++ },
+            ),
+        )
+
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").performScrollTo().assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.keep.originals.desc")).assertExists()
+        composeRule.onNodeWithTag("folderPhotosLocationsAction")
+            .performScrollTo()
+            .assertTextContains(phoneText("android.folders.photos.locations.turn.on"))
+            .performClick()
+
+        // Inline dialog dismiss button reads Cancel and does NOT invoke onSkipPhotoLocationsPrompt.
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertExists()
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptSkip")
+            .assertTextContains(phoneText("android.phone.cancel"))
+            .performClick()
+        assertEquals(0, skippedCount)
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertDoesNotExist()
+
+        // Re-opening inline dialog and tapping Continue dispatches InlineOnly.
+        composeRule.onNodeWithTag("folderPhotosLocationsAction").performScrollTo().performClick()
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptContinue").performClick()
+        assertEquals(PendingPhotoLocationAction.InlineOnly, continuedAction)
+        assertEquals(0, openedSettingsCount)
+    }
+
+    @Test
+    fun photoLocationOpenSettingsRowAndGrantedKeepOriginalsCopyAndNonTriggersWork() {
+        var openedSettingsCount = 0
+        val steadyDenied = sampleFolder(
+            mode = FolderMode.ON,
+            photoPathOptedIn = true,
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(steadyDenied),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.OPEN_SETTINGS,
+                    photoLocationPrePromptHandled = true,
+                ),
+                onOpenPhotoLocationsSettings = { openedSettingsCount++ },
+            ),
+        )
+
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").performScrollTo().assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.settings.desc")).assertExists()
+        composeRule.onNodeWithTag("folderPhotosLocationsAction")
+            .performScrollTo()
+            .assertTextContains(phoneText("android.folders.photos.locations.open.settings"))
+            .performClick()
+        assertEquals(1, openedSettingsCount)
+    }
+
+    @Test
+    fun photoLocationGrantedHidesInlineRowAndShowsKeepOriginalsWithLocationCopy() {
+        val grantedFolder = sampleFolder(
+            mode = FolderMode.ON,
+            photoPathOptedIn = true,
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(grantedFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.GRANTED,
+                    photoLocationPrePromptHandled = true,
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").assertDoesNotExist()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.keep.originals.desc.with.location"))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun photoLocationNonTriggerLocalReturningFolderSkipsDialog() {
+        var confirmedReturning = 0
+        val returningLocal = sampleFolder(
+            mode = FolderMode.SETTING_UP,
+            returning = true,
+            photoPathOptedIn = true,
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(returningLocal),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationPrePromptHandled = false,
+                ),
+                onConfirm = { _, _ -> confirmedReturning++ },
+            ),
+        )
+
+        composeRule.onNodeWithTag("folderConfirmButton").performScrollTo().performClick()
+        assertEquals(1, confirmedReturning)
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertDoesNotExist()
+    }
+
+    @Test
+    fun photoLocationNonTriggerCloudFolderSkipsDialogAndHidesInlineRow() {
+        var confirmedCloud = 0
+        val freshCloud = sampleFolder(
+            mode = FolderMode.SETTING_UP,
+            returning = false,
+            photoPathOptedIn = true,
+            treeUri = "content://com.example.cloud.documents/tree/cloud-photos",
+        )
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(freshCloud),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationPrePromptHandled = true,
+                ),
+                onConfirm = { _, _ -> confirmedCloud++ },
+            ),
+        )
+
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").assertDoesNotExist()
+        composeRule.onNodeWithTag("folderConfirmButton").performScrollTo().performClick()
+        assertEquals(1, confirmedCloud)
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertDoesNotExist()
     }
 }

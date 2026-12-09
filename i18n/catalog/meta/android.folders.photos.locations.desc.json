@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, calm helper text in folder photo settings when photo locations can be requested in-app",
+  "context": "the solstone app, to the owner, non-alarming inline description under photo locations in folder settings when android can still show the runtime permission dialog.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "66149f4b74bd52f93fd117481e7909db3bc353228bb9210a6a70e7d8e60a7073",
+  "risk": "routine",
+  "auto_merge": true
+}

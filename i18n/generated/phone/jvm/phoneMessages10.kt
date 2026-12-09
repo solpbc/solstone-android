@@ -2,6 +2,16 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.try.now" to PhoneMessage("m616e64726f69642e70686f6e652e7472792e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try now"))),
+    "android.phone.up" to PhoneMessage("m616e64726f69642e70686f6e652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "up"))),
+    "android.phone.watch.start" to PhoneMessage("m616e64726f69642e70686f6e652e77617463682e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start on your watch"))),
+    "android.push.fallbackbody" to PhoneMessage("m616e64726f69642e707573682e66616c6c6261636b626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you have a new notification."))),
+    "android.push.intake" to PhoneMessage("m616e64726f69642e707573682e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake"))),
+    "android.push.needs.attention" to PhoneMessage("m616e64726f69642e707573682e6e656564732e617474656e74696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "needs attention"))),
+    "android.push.off" to PhoneMessage("m616e64726f69642e707573682e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off"))),
+    "android.push.on" to PhoneMessage("m616e64726f69642e707573682e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on"))),
+    "android.push.setting.up" to PhoneMessage("m616e64726f69642e707573682e73657474696e672e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "setting up"))),
+    "android.push.short.heads.up.never.content" to PhoneMessage("m616e64726f69642e707573682e73686f72742e68656164732e75702e6e657665722e636f6e74656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a short heads-up, never the content"))),
     "android.push.start.intake" to PhoneMessage("m616e64726f69642e707573682e73746172742e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start intake"))),
     "android.push.stop.intake" to PhoneMessage("m616e64726f69642e707573682e73746f702e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "stop intake"))),
     "android.push.test.notification" to PhoneMessage("m616e64726f69642e707573682e746573742e6e6f74696669636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "test notification"))),
@@ -52,14 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.setup.good.morning" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e6d6f726e696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good morning"))),
     "android.setup.i.already.have.one" to PhoneMessage("m616e64726f69642e73657475702e692e616c72656164792e686176652e6f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "i already have one"))),
     "android.setup.import" to PhoneMessage("m616e64726f69642e73657475702e696d706f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "import"))),
-    "android.setup.journal.always.private.only.yours" to PhoneMessage("m616e64726f69642e73657475702e6a6f75726e616c2e616c776179732e707269766174652e6f6e6c792e796f757273", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal is always private, only yours."))),
-    "android.setup.opensetuppage" to PhoneMessage("m616e64726f69642e73657475702e6f70656e736574757070616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open the setup page"))),
-    "android.setup.photos.files" to PhoneMessage("m616e64726f69642e73657475702e70686f746f732e66696c6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "photos and files"))),
-    "android.setup.scanpairingcode" to PhoneMessage("m616e64726f69642e73657475702e7363616e70616972696e67636f6465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scan its pairing code"))),
-    "android.setup.send.yourself.link" to PhoneMessage("m616e64726f69642e73657475702e73656e642e796f757273656c662e6c696e6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send yourself the link"))),
-    "android.setup.setupjournal" to PhoneMessage("m616e64726f69642e73657475702e73657475706a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "set up a journal"))),
-    "android.setup.solstone.app.takes.what.share" to PhoneMessage("m616e64726f69642e73657475702e736f6c73746f6e652e6170702e74616b65732e776861742e7368617265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app takes in what you share with it, and all of it goes into your journal."))),
-    "android.setup.sources" to PhoneMessage("m616e64726f69642e73657475702e736f7572636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sources"))),
-    "android.setup.today.journal.lives.computer.own" to PhoneMessage("m616e64726f69642e73657475702e746f6461792e6a6f75726e616c2e6c697665732e636f6d70757465722e6f776e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "today, it lives on a computer you own."))),
-    "android.setup.welcome.solstone" to PhoneMessage("m616e64726f69642e73657475702e77656c636f6d652e736f6c73746f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "welcome to solstone."))),
 )

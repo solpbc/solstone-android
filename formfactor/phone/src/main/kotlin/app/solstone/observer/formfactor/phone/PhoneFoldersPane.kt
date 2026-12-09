@@ -18,6 +18,7 @@ import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
 import app.solstone.core.folders.OverlapTarget
 import app.solstone.core.folders.PreviewSummary
+import app.solstone.core.folders.isExternalStorageTreeUri
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.model.SourceState
 
@@ -31,7 +32,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -346,6 +349,8 @@ internal data class FolderPhotosUiSpec(
     val showPhoneHistoryBackfill: Boolean,
     val showJournalLink: Boolean,
     val showActivitySpanPhotoNote: Boolean,
+    val showPhotoLocationsRow: Boolean = false,
+    val keepOriginalsWithLocation: Boolean = false,
 )
 
 private fun isPhotoDiscovering(folder: FolderSummary): Boolean =
@@ -410,6 +415,14 @@ internal fun resolveFolderPhotosUi(
     val showActivitySpanPhotoNote = optedIn &&
         !folder.photoHistoryOptedIn &&
         (isSetup || (folder.mode == FolderMode.ON && !folder.pausedByApp && folder.attention == null))
+    val isLocalExternalFolder = isExternalStorageTreeUri(folder.treeUri)
+    val photoLocationNeedsGrant = state.photoLocationState == PhotoLocationAccessState.CAN_REQUEST ||
+        state.photoLocationState == PhotoLocationAccessState.OPEN_SETTINGS
+    val showPhotoLocationsRow = isLocalExternalFolder &&
+        photoLocationNeedsGrant &&
+        (!isSetup || state.photoLocationPrePromptHandled)
+    val keepOriginalsWithLocation = isLocalExternalFolder &&
+        state.photoLocationState == PhotoLocationAccessState.GRANTED
     return FolderPhotosUiSpec(
         showSection = true,
         showControls = showControls,
@@ -418,6 +431,8 @@ internal fun resolveFolderPhotosUi(
         showPhoneHistoryBackfill = showPhoneHistoryBackfill,
         showJournalLink = showJournalLink,
         showActivitySpanPhotoNote = showActivitySpanPhotoNote,
+        showPhotoLocationsRow = showPhotoLocationsRow,
+        keepOriginalsWithLocation = keepOriginalsWithLocation,
     )
 }
 
@@ -556,6 +571,7 @@ internal fun PhoneFolderDetailPane(
     var overlapOverridden by remember(folder.id) { mutableStateOf(false) }
     var showRemoveDialog by remember(folder.id) { mutableStateOf(false) }
     var bringOlderOpen by remember(folder.id) { mutableStateOf(false) }
+    var pendingPhotoLocationDialog by remember(folder.id) { mutableStateOf<PendingPhotoLocationAction?>(null) }
 
     PhonePaneScaffold(
         modifier
@@ -645,6 +661,7 @@ internal fun PhoneFolderDetailPane(
                 FolderPhotosSection(
                     folder = folder,
                     spec = photosUi,
+                    photoLocationState = state.photoLocationState,
                     checking = state.checking,
                     isSetup = true,
                     onToggleOptIn = { checked -> binding.onSetPhotoPathOptedIn(folder.id, checked) },
@@ -655,6 +672,8 @@ internal fun PhoneFolderDetailPane(
                     onRegrant = { binding.onRegrantFolder(folder.id) },
                     onCheckNow = { binding.onCheckNow(folder.id) },
                     onOpenJournal = { catalogBinding.onOpenJournalPath("/app/sources/") },
+                    onTurnOnPhotoLocations = { pendingPhotoLocationDialog = PendingPhotoLocationAction.InlineOnly },
+                    onOpenPhotoLocationsSettings = { binding.onOpenPhotoLocationsSettings() },
                 )
             }
 
@@ -699,10 +718,30 @@ internal fun PhoneFolderDetailPane(
             )
 
             Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-            val canConfirm = folder.kinds.anySelected() && (overlap == null || overlapOverridden)
+            val canConfirm = folder.kinds.anySelected() &&
+                (overlap == null || overlapOverridden) &&
+                !state.photoLocationRequestInFlight
             val confirmText = confirmButtonLabel(folder.selectedSpan, folder.preview)
             Button(
-                onClick = { binding.onConfirm(folder.id, folder.selectedSpan) },
+                onClick = {
+                    if (shouldAutoPromptPhotoLocations(
+                            folderPhotosCapability = state.folderPhotosCapability,
+                            returning = folder.returning,
+                            treeUri = folder.treeUri,
+                            kindsPhotos = folder.kinds.photos,
+                            photoLocationState = state.photoLocationState,
+                            prePromptHandled = state.photoLocationPrePromptHandled,
+                            requestInFlight = state.photoLocationRequestInFlight,
+                        )
+                    ) {
+                        pendingPhotoLocationDialog = PendingPhotoLocationAction.ConfirmFolder(
+                            folderId = folder.id,
+                            span = folder.selectedSpan,
+                        )
+                    } else {
+                        binding.onConfirm(folder.id, folder.selectedSpan)
+                    }
+                },
                 enabled = canConfirm,
                 modifier = Modifier.testTag("folderConfirmButton"),
             ) {
@@ -865,11 +904,26 @@ internal fun PhoneFolderDetailPane(
                 FolderPhotosSection(
                     folder = folder,
                     spec = photosUi,
+                    photoLocationState = state.photoLocationState,
                     checking = state.checking,
                     isSetup = false,
                     onToggleOptIn = { checked ->
+                        if (state.photoLocationRequestInFlight) return@FolderPhotosSection
                         if (checked) {
-                            binding.onOptInFolderPhotos(folder.id)
+                            if (shouldAutoPromptPhotoLocations(
+                                    folderPhotosCapability = state.folderPhotosCapability,
+                                    returning = false,
+                                    treeUri = folder.treeUri,
+                                    kindsPhotos = folder.kinds.photos,
+                                    photoLocationState = state.photoLocationState,
+                                    prePromptHandled = state.photoLocationPrePromptHandled,
+                                    requestInFlight = state.photoLocationRequestInFlight,
+                                )
+                            ) {
+                                pendingPhotoLocationDialog = PendingPhotoLocationAction.OptInFolderPhotos(folder.id)
+                            } else {
+                                binding.onOptInFolderPhotos(folder.id)
+                            }
                         } else {
                             binding.onSetPhotoPathOptedIn(folder.id, false)
                         }
@@ -881,6 +935,8 @@ internal fun PhoneFolderDetailPane(
                     onRegrant = { binding.onRegrantFolder(folder.id) },
                     onCheckNow = { binding.onCheckNow(folder.id) },
                     onOpenJournal = { catalogBinding.onOpenJournalPath("/app/sources/") },
+                    onTurnOnPhotoLocations = { pendingPhotoLocationDialog = PendingPhotoLocationAction.InlineOnly },
+                    onOpenPhotoLocationsSettings = { binding.onOpenPhotoLocationsSettings() },
                 )
             }
 
@@ -959,6 +1015,51 @@ internal fun PhoneFolderDetailPane(
         ) {
             Text(phoneText("android.folders.remove"), color = MaterialTheme.colorScheme.error)
         }
+    }
+
+    pendingPhotoLocationDialog?.let { action ->
+        val isInline = action is PendingPhotoLocationAction.InlineOnly
+        AlertDialog(
+            onDismissRequest = { pendingPhotoLocationDialog = null },
+            modifier = Modifier.testTag("folderPhotosLocationsPromptDialog"),
+            title = { Text(phoneText("android.folders.photos.locations.prompt.title")) },
+            text = {
+                Text(
+                    text = phoneText("android.folders.photos.locations.prompt.body"),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingPhotoLocationDialog = null
+                        binding.onContinuePhotoLocationsPrompt(action)
+                    },
+                    modifier = Modifier.testTag("folderPhotosLocationsPromptContinue"),
+                ) {
+                    Text(phoneText("android.folders.photos.locations.continue"))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingPhotoLocationDialog = null
+                        if (!isInline) {
+                            binding.onSkipPhotoLocationsPrompt(action)
+                        }
+                    },
+                    modifier = Modifier.testTag("folderPhotosLocationsPromptSkip"),
+                ) {
+                    Text(
+                        if (isInline) {
+                            phoneText("android.phone.cancel")
+                        } else {
+                            phoneText("android.folders.photos.locations.skip")
+                        },
+                    )
+                }
+            },
+        )
     }
 
     if (showRemoveDialog) {
@@ -1122,6 +1223,7 @@ private fun FolderFacetSection(
 private fun FolderPhotosSection(
     folder: FolderSummary,
     spec: FolderPhotosUiSpec,
+    photoLocationState: PhotoLocationAccessState,
     checking: Boolean,
     isSetup: Boolean,
     onToggleOptIn: (Boolean) -> Unit,
@@ -1132,6 +1234,8 @@ private fun FolderPhotosSection(
     onRegrant: () -> Unit,
     onCheckNow: () -> Unit,
     onOpenJournal: () -> Unit,
+    onTurnOnPhotoLocations: () -> Unit,
+    onOpenPhotoLocationsSettings: () -> Unit,
 ) {
     var historyChooserOpen by remember(folder.id) { mutableStateOf(false) }
     val estimates = folder.photoStatus?.historyEstimates.orEmpty()
@@ -1163,11 +1267,58 @@ private fun FolderPhotosSection(
             PaneRowDivider()
             PaneSwitchRow(
                 label = phoneText("android.folders.photos.keep.originals"),
-                subLine = phoneText("android.folders.photos.keep.originals.desc"),
+                subLine = if (spec.keepOriginalsWithLocation) {
+                    phoneText("android.folders.photos.keep.originals.desc.with.location")
+                } else {
+                    phoneText("android.folders.photos.keep.originals.desc")
+                },
                 checked = folder.keepOriginals,
                 onCheckedChange = onToggleKeepOriginals,
                 switchModifier = Modifier.testTag("folderPhotosKeepOriginalsSwitch"),
             )
+        }
+        if (spec.showPhotoLocationsRow) {
+            val openSettings = photoLocationState == PhotoLocationAccessState.OPEN_SETTINGS
+            PaneRowDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = ShellMetrics.surfacePadding,
+                        end = ShellMetrics.surfacePadding,
+                        top = 12.dp,
+                        bottom = 4.dp,
+                    )
+                    .testTag("folderPhotosLocationsRow"),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = phoneText("android.folders.photos.locations.heading"),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (openSettings) {
+                        phoneText("android.folders.photos.locations.settings.desc")
+                    } else {
+                        phoneText("android.folders.photos.locations.desc")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = shellSecondaryInk,
+                )
+                TextButton(
+                    onClick = if (openSettings) onOpenPhotoLocationsSettings else onTurnOnPhotoLocations,
+                    modifier = Modifier.testTag("folderPhotosLocationsAction"),
+                ) {
+                    Text(
+                        if (openSettings) {
+                            phoneText("android.folders.photos.locations.open.settings")
+                        } else {
+                            phoneText("android.folders.photos.locations.turn.on")
+                        },
+                    )
+                }
+            }
         }
     }
 

@@ -170,13 +170,19 @@ class FoldersSession(
     photoSettleMs: Long = DEFAULT_PHOTO_SETTLE_MS,
     private val photoCounters: PhotoIoCounters = PhotoIoCounters(),
     photoEdgeOverride: PhotoEdge? = null,
+    private val hasMediaLocationAccess: () -> Boolean = { hasAndroidMediaLocationAccess(context) },
 ) {
     private val saf = safFolder
     private val activeSignal = AtomicReference<CancellationSignal?>(null)
     private val screenshotCache = FolderScreenshotCache(screenshotCacheFile)
     private val fs = AndroidFolderFileSystem(saf, screenshotCache) { activeSignal.get() }
     private val photoEdge: PhotoEdge = photoEdgeOverride
-        ?: AndroidPhotoEdge(saf, context.cacheDir, photoCounters)
+        ?: AndroidPhotoEdge(
+            saf = saf,
+            cacheDir = context.cacheDir,
+            counters = photoCounters,
+            safOriginalBytesProvenProvider = hasMediaLocationAccess,
+        )
     private val engine = FolderEngine(ledgerFile, fs, clock, photoSettleMs = photoSettleMs)
     private val networkExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "solstone-folders-net").apply { isDaemon = true }
@@ -307,6 +313,30 @@ class FoldersSession(
                 publishLocked()
             }
             schedulePendingPhotoProbesAsync()
+        }
+    }
+
+    /**
+     * Re-scans active local photo folders once after media-location access becomes granted so
+     * previously unverified items pick up photo locations without touching already-verified items.
+     */
+    fun onMediaLocationAccessChanged() {
+        checks.submit {
+            if (!hasMediaLocationAccess()) return@submit
+            if (!engine.hasActiveLocalPhotosNeedingMediaLocationRefresh()) return@submit
+            try {
+                activeSignal.set(CancellationSignal())
+                engine.scanAll()
+                if (hasPendingWorkToQueueLocked()) {
+                    onQueued()
+                }
+            } finally {
+                activeSignal.set(null)
+                publishLocked()
+            }
+            if (!workerCheckRunning.get()) {
+                schedulePendingPhotoProbesAsync()
+            }
         }
     }
 
@@ -2077,7 +2107,10 @@ class FoldersSession(
         for (folderId in folderIds) {
             if (!pairingCurrent() || signal?.isCanceled == true) return false
             val plannedStep = checks.blocking(15) {
-                val p = engine.planPendingPhotoProbes(folderId)
+                val p = engine.planPendingPhotoProbes(
+                    folderId = folderId,
+                    mediaLocationAccessNow = hasMediaLocationAccess(),
+                )
                 if (p != null) PhotoActorStep.Value(p) else PhotoActorStep.NoWork
             } ?: return false
             val planned = when (plannedStep) {

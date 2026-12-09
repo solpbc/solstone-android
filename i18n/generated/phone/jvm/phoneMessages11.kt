@@ -2,6 +2,16 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.journal.always.private.only.yours" to PhoneMessage("m616e64726f69642e73657475702e6a6f75726e616c2e616c776179732e707269766174652e6f6e6c792e796f757273", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal is always private, only yours."))),
+    "android.setup.opensetuppage" to PhoneMessage("m616e64726f69642e73657475702e6f70656e736574757070616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open the setup page"))),
+    "android.setup.photos.files" to PhoneMessage("m616e64726f69642e73657475702e70686f746f732e66696c6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "photos and files"))),
+    "android.setup.scanpairingcode" to PhoneMessage("m616e64726f69642e73657475702e7363616e70616972696e67636f6465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scan its pairing code"))),
+    "android.setup.send.yourself.link" to PhoneMessage("m616e64726f69642e73657475702e73656e642e796f757273656c662e6c696e6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send yourself the link"))),
+    "android.setup.setupjournal" to PhoneMessage("m616e64726f69642e73657475702e73657475706a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "set up a journal"))),
+    "android.setup.solstone.app.takes.what.share" to PhoneMessage("m616e64726f69642e73657475702e736f6c73746f6e652e6170702e74616b65732e776861742e7368617265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app takes in what you share with it, and all of it goes into your journal."))),
+    "android.setup.sources" to PhoneMessage("m616e64726f69642e73657475702e736f7572636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sources"))),
+    "android.setup.today.journal.lives.computer.own" to PhoneMessage("m616e64726f69642e73657475702e746f6461792e6a6f75726e616c2e6c697665732e636f6d70757465722e6f776e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "today, it lives on a computer you own."))),
+    "android.setup.welcome.solstone" to PhoneMessage("m616e64726f69642e73657475702e77656c636f6d652e736f6c73746f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "welcome to solstone."))),
     "android.setup.what.share.stays.device.isn" to PhoneMessage("m616e64726f69642e73657475702e776861742e73686172652e73746179732e6465766963652e69736e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what you share stays on this device and isn't processed until you connect a journal."))),
     "android.shelf.address" to PhoneMessage("m616e64726f69642e7368656c662e61646472657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "address"))),
     "android.shelf.android.decides.whether.solstone.app" to PhoneMessage("m616e64726f69642e7368656c662e616e64726f69642e646563696465732e776865746865722e736f6c73746f6e652e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "android decides whether the solstone app can notify you"))),
@@ -52,14 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.save.problem.report" to PhoneMessage("m616e64726f69642e7368656c662e736176652e70726f626c656d2e7265706f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "save a problem report"))),
     "android.shelf.saved.device" to PhoneMessage("m616e64726f69642e7368656c662e73617665642e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved on this device"))),
     "android.shelf.saved" to PhoneMessage("m616e64726f69642e7368656c662e7361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved"))),
-    "android.shelf.send.test.notification" to PhoneMessage("m616e64726f69642e7368656c662e73656e642e746573742e6e6f74696669636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send test notification"))),
-    "android.shelf.settings" to PhoneMessage("m616e64726f69642e7368656c662e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "settings"))),
-    "android.shelf.status" to PhoneMessage("m616e64726f69642e7368656c662e737461747573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "status"))),
-    "android.shelf.support.solstone.app" to PhoneMessage("m616e64726f69642e7368656c662e737570706f72742e736f6c73746f6e652e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "support.solstone.app"))),
-    "android.shelf.unpair.device" to PhoneMessage("m616e64726f69642e7368656c662e756e706169722e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair this device?"))),
-    "android.shelf.unpair" to PhoneMessage("m616e64726f69642e7368656c662e756e70616972", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair"))),
-    "android.shelf.when.there.s.something.worth" to PhoneMessage("m616e64726f69642e7368656c662e7768656e2e74686572652e732e736f6d657468696e672e776f727468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "when there's something worth a look"))),
-    "android.shellactivity.confirmjournalsmark" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e636f6e6669726d6a6f75726e616c736d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm your journal's mark to send held material."))),
-    "android.shellactivity.connectagain" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e636f6e6e656374616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect again"))),
-    "android.shellactivity.copyfulllinkchat" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e636f707966756c6c6c696e6b63686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "copy the full link from your chat and open it again."))),
 )

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, dialog title asking once whether to allow photo locations for chosen folders",
+  "context": "the solstone app, to the owner, short dialog title shown before android's system permission dialog when setting up a photo folder or turning on photo locations.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "fe75bd13e080ea8d4432fd87e6d65b438cfc0291b1ec3ea29e78780f4fa8cec5",
+  "risk": "routine",
+  "auto_merge": true
+}
