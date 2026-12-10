@@ -1996,3 +1996,189 @@ android.deck.tile.origin.file = agregado desde un archivo
 android.deck.tile.origin.record = de @{ $handle }
 android.deck.tile.origin.record.nohandle = un mosaico público
 android.legal.english.notice = la política de privacidad está en inglés. si tienes preguntas, consulta en support.solstone.app.
+
+android.folders.photos.attention.access = la app de solstone no puede leer las fotos en { $folder } en este momento. elige la carpeta de nuevo para reanudar.
+
+android.folders.photos.attention.check = no se pudo terminar de revisar las fotos en { $folder }. revisa ahora para volver a intentarlo.
+
+android.folders.photos.choose.in.journal = elegir qué entra
+
+android.folders.photos.export.generic = esto parece una exportación de fotos. abre tu diario para ver detalles.
+
+android.folders.photos.export.takeout = esto parece una exportación de Google Takeout. abre tu diario para ver detalles.
+
+android.folders.photos.future.only.held.out.note = aplica a las fotos nuevas que se agreguen de ahora en adelante. las fotos anteriores quedan como están, a menos que las examines para elegir cuáles entran.
+
+android.folders.photos.future.only.note = aplica a las fotos nuevas que se agreguen de ahora en adelante. las fotos anteriores quedan como están, a menos que las incluyas.
+
+android.folders.photos.heading = fotos en esta carpeta
+
+android.folders.photos.include.older = incluir fotos anteriores
+
+android.folders.photos.include.older.confirm =
+    { $count ->
+        [one] agregar { $count } foto
+        [many] agregar { $count } de fotos
+       *[other] agregar { $count } fotos
+    }
+
+android.folders.photos.include.older.count =
+    { $count ->
+        [one] { $count } foto elegida
+        [many] { $count } de fotos elegidas
+       *[other] { $count } fotos elegidas
+    }
+
+android.folders.photos.include.older.heading = desde cuándo buscar fotos
+
+android.folders.photos.include.older.none = no hay fotos elegidas en este período.
+
+android.folders.photos.interpretation = qué tipo de carpeta es
+
+android.folders.photos.interpretation.note = las colecciones personales de fotos permiten que tu diario elija entre las fotos con fecha de esta carpeta. las carpetas mixtas dejan fuera las fotos a menos que tengan fecha y estén en una carpeta de cámara, o tengan fecha y una calificación positiva, pie de foto o palabras clave. en tu diario puedes revisar las fotos que quedaron fuera e incluir las elegibles. las capturas de pantalla quedan fuera de la selección de fotos.
+
+android.folders.photos.keep.originals = conservar archivos de fotos en tamaño completo
+
+android.folders.photos.keep.originals.desc = de forma predeterminada entran vistas previas pequeñas de las fotos elegidas. activar esto conserva los archivos de tamaño completo que android pone a disposición (hasta 64 MB en formatos compatibles) para las fotos que se elijan de ahora en adelante. android puede quitar la ubicación, y la app de solstone no puede verificar que esos archivos coincidan con los originales. las fotos que ya están en tu diario quedan como están.
+
+android.folders.photos.keep.originals.desc.with.location = de forma predeterminada entran vistas previas pequeñas de las fotos elegidas. activar esto conserva los archivos originales de tamaño completo (hasta 64 MB en formatos compatibles) para las fotos que se elijan de ahora en adelante. las fotos que ya están en tu diario quedan como están.
+
+android.folders.photos.locations.continue = continuar
+
+android.folders.photos.locations.desc = las fotos siguen entrando sin ubicación. activa esto para conservar dónde se tomaron.
+
+android.folders.photos.locations.desc.may.omit = las fotos siguen entrando, aunque android puede omitir la ubicación. activa esto para conservar dónde se tomaron.
+
+android.folders.photos.locations.heading = ubicación de las fotos
+
+android.folders.photos.locations.open.settings = abrir la configuración de la app
+
+android.folders.photos.locations.prompt.body = para conservar dónde se tomaron las fotos cuando entran a tu diario, android pide permiso. el siguiente aviso pide acceso a fotos y videos, y elegir "Permitir todo" conserva la ubicación de las fotos. la app de solstone sigue leyendo solo las carpetas que eliges.
+
+android.folders.photos.locations.prompt.body.allow = para conservar dónde se tomaron las fotos cuando entran a tu diario, android pide permiso. el siguiente aviso pide acceso a fotos y videos, y elegir "Permitir" conserva la ubicación de las fotos. la app de solstone sigue leyendo solo las carpetas que eliges.
+
+android.folders.photos.locations.prompt.body.photos.media = para conservar dónde se tomaron las fotos cuando entran a tu diario, android pide permiso. el siguiente aviso pide acceso a fotos y contenido multimedia, y elegir "Permitir" conserva la ubicación de las fotos. la app de solstone sigue leyendo solo las carpetas que eliges.
+
+android.folders.photos.locations.prompt.title = ¿conservar la ubicación de las fotos?
+
+android.folders.photos.locations.settings.desc = las fotos siguen entrando sin ubicación. en la configuración de la app, abre permisos, luego fotos y videos, y elige "Permitir todo siempre" para conservar dónde se tomaron las fotos. la app de solstone sigue leyendo solo las carpetas que eliges.
+
+android.folders.photos.locations.settings.desc.allow = las fotos siguen entrando, aunque android puede omitir la ubicación. en la configuración de la app, abre permisos, luego fotos y videos, y elige "Permitir" para conservar dónde se tomaron las fotos. la app de solstone sigue leyendo solo las carpetas que eliges.
+
+android.folders.photos.locations.settings.desc.files.media = las fotos siguen entrando, aunque android puede omitir la ubicación. en la configuración de la app, abre permisos, luego archivos y contenido multimedia, y elige "Solo permitir acceso al contenido multimedia" para conservar dónde se tomaron las fotos. la app de solstone sigue leyendo solo las carpetas que eliges.
+
+android.folders.photos.locations.settings.desc.storage = las fotos siguen entrando, aunque android puede omitir la ubicación. en la configuración de la app, abre permisos, luego almacenamiento, y elige "Permitir" para conservar dónde se tomaron las fotos. la app de solstone sigue leyendo solo las carpetas que eliges.
+
+android.folders.photos.locations.skip = omitir por ahora
+
+android.folders.photos.locations.turn.on = activar la ubicación de las fotos
+
+android.folders.photos.mixed = carpeta mixta
+
+android.folders.photos.open.journal = abrir en tu diario
+
+android.folders.photos.personal = colección personal de fotos
+
+android.folders.photos.row.choose = elige fotos en tu diario
+
+android.folders.photos.row.discovering = revisando detalles de fotos…
+
+android.folders.photos.scan.older = examinar fotos anteriores
+
+android.folders.photos.span.activity.only = este período abarca todo lo demás en esta carpeta. las fotos anteriores quedan como están.
+
+android.folders.photos.status.choose = revisión completa. abre tu diario para elegir qué entra.
+
+android.folders.photos.status.counts =
+    { $selected ->
+        [one] { $inJournal } de { $selected } foto elegida en tu diario
+        [many] { $inJournal } de { $selected } de fotos elegidas en tu diario
+       *[other] { $inJournal } de { $selected } fotos elegidas en tu diario
+    }
+
+android.folders.photos.status.discovering = revisando detalles de fotos en este teléfono…
+
+android.folders.photos.status.discovering.count =
+    { $count ->
+        [one] revisando detalles de fotos ({ $count } foto encontrada hasta ahora)…
+        [many] revisando detalles de fotos ({ $count } de fotos encontradas hasta ahora)…
+       *[other] revisando detalles de fotos ({ $count } fotos encontradas hasta ahora)…
+    }
+
+android.folders.photos.status.in.journal =
+    { $count ->
+        [one] { $count } foto en tu diario
+        [many] { $count } de fotos en tu diario
+       *[other] { $count } fotos en tu diario
+    }
+
+android.folders.photos.status.none = todavía no hay fotos elegidas.
+
+android.folders.photos.status.originals =
+    { $count ->
+        [one] { $count } archivo de tamaño completo elegido
+        [many] { $count } de archivos de tamaño completo elegidos
+       *[other] { $count } archivos de tamaño completo elegidos
+    }
+
+android.folders.photos.status.paused = la selección de fotos está en pausa. no entran fotos.
+
+android.folders.photos.status.pending.journal =
+    { $count ->
+        [one] { $count } foto recibida, en espera de procesarse en tu diario
+        [many] { $count } de fotos recibidas, en espera de procesarse en tu diario
+       *[other] { $count } fotos recibidas, en espera de procesarse en tu diario
+    }
+
+android.folders.photos.status.receiving =
+    { $selected ->
+        [one] { $received } de { $selected } foto elegida recibida
+        [many] { $received } de { $selected } de fotos elegidas recibidas
+       *[other] { $received } de { $selected } fotos elegidas recibidas
+    }
+
+android.folders.photos.status.scan.paused = revisión de fotos en pausa. mantén abierta la app de solstone para terminar de examinar los detalles.
+
+android.folders.photos.status.scanning = examinando detalles de fotos… no entran fotos durante la revisión.
+
+android.folders.photos.status.unavailable =
+    { $count ->
+        [one] { $count } foto no disponible
+        [many] { $count } de fotos no disponibles
+       *[other] { $count } fotos no disponibles
+    }
+
+android.folders.photos.status.undated =
+    { $count ->
+        [one] { $count } foto sin fecha de toma. revísala en tu diario.
+        [many] { $count } de fotos sin fecha de toma. revísalas en tu diario.
+       *[other] { $count } fotos sin fecha de toma. revísalas en tu diario.
+    }
+
+android.folders.photos.status.waiting.new = en espera de fotos nuevas.
+
+android.folders.photos.status.waiting.phone =
+    { $count ->
+        [one] { $count } foto en espera en este teléfono
+        [many] { $count } de fotos en espera en este teléfono
+       *[other] { $count } fotos en espera en este teléfono
+    }
+
+android.folders.photos.tile.discovering = { $folder } · revisando detalles de fotos…
+
+android.folders.photos.tile.receiving =
+    { $selected ->
+        [one] { $folder } · { $received } de { $selected } foto recibida
+        [many] { $folder } · { $received } de { $selected } de fotos recibidas
+       *[other] { $folder } · { $received } de { $selected } fotos recibidas
+    }
+
+android.folders.photos.use.selection = elegir fotos con tu diario
+
+android.folders.photos.use.selection.off = las fotos existentes quedan como están. activar esto aplica solo a las fotos nuevas que se agreguen de ahora en adelante.
+
+android.folders.photos.use.selection.on = tu diario elige qué fotos agregar a partir de sus detalles antes de que la app de solstone lea los archivos completos.
+
+android.folders.photos.use.selection.setup.off = si está desactivado, cada foto entra directamente con las actualizaciones de esta carpeta. activar esto permite que tu diario elija qué fotos agregar como vistas previas pequeñas de forma predeterminada.
+
+android.folders.photos.use.selection.setup.on = tu diario elige qué fotos agregar a partir de sus detalles antes de que la app de solstone lea los archivos completos. elegir un período abajo deja las fotos anteriores sin cambios.

@@ -1854,3 +1854,165 @@ android.deck.tile.origin.file = เพิ่มจากไฟล์
 android.deck.tile.origin.record = จาก @{ $handle }
 android.deck.tile.origin.record.nohandle = ไทล์สาธารณะ
 android.legal.english.notice = นโยบายความเป็นส่วนตัวเป็นภาษาอังกฤษ หากคุณมีคำถาม ถามได้ที่ support.solstone.app
+
+android.folders.photos.attention.access = แอป solstone อ่านรูปภาพใน { $folder } ไม่ได้ในตอนนี้ เลือกโฟลเดอร์อีกครั้งเพื่อทำต่อ
+
+android.folders.photos.attention.check = ตรวจสอบรูปภาพใน { $folder } ไม่เสร็จ เลือก "ตรวจสอบตอนนี้" เพื่อลองอีกครั้ง
+
+android.folders.photos.choose.in.journal = เลือกสิ่งที่จะนำเข้า
+
+android.folders.photos.export.generic = โฟลเดอร์นี้ดูเหมือนไฟล์ส่งออกรูปภาพ เปิด journal ของคุณเพื่อดูรายละเอียด
+
+android.folders.photos.export.takeout = โฟลเดอร์นี้ดูเหมือนไฟล์ส่งออกจาก Google Takeout เปิด journal ของคุณเพื่อดูรายละเอียด
+
+android.folders.photos.future.only.held.out.note = มีผลกับรูปภาพใหม่ที่เพิ่มต่อจากนี้ รูปภาพเก่าจะคงเดิม ยกเว้นคุณจะสแกนเพื่อเลือกว่าจะนำเข้ารูปใด
+
+android.folders.photos.future.only.note = มีผลกับรูปภาพใหม่ที่เพิ่มต่อจากนี้ รูปภาพเก่าจะคงเดิม ยกเว้นคุณจะรวมไว้ด้วย
+
+android.folders.photos.heading = รูปภาพในโฟลเดอร์นี้
+
+android.folders.photos.include.older = รวมรูปภาพเก่าด้วย
+
+android.folders.photos.include.older.confirm =
+    { $count ->
+       *[other] นำเข้ารูปภาพ { $count } รูป
+    }
+
+android.folders.photos.include.older.count =
+    { $count ->
+       *[other] รูปภาพที่เลือก { $count } รูป
+    }
+
+android.folders.photos.include.older.heading = ค้นหารูปภาพย้อนหลังไปเท่าไร
+
+android.folders.photos.include.older.none = ไม่มีรูปภาพที่เลือกในช่วงเวลานี้
+
+android.folders.photos.interpretation = ชนิดของโฟลเดอร์นี้
+
+android.folders.photos.interpretation.note = คอลเลกชันรูปภาพส่วนตัวให้ journal ของคุณเลือกจากรูปภาพที่มีวันที่ในโฟลเดอร์นี้ ส่วนโฟลเดอร์รวมหลายประเภทจะเว้นรูปภาพไว้ ยกเว้นรูปที่มีวันที่และอยู่ในโฟลเดอร์กล้อง หรือรูปที่มีวันที่พร้อมคะแนนบวก คำบรรยาย หรือคำสำคัญ ใน journal คุณตรวจทานรูปภาพที่เว้นไว้และเลือกรวมรูปที่ตรงเงื่อนไขได้ ภาพหน้าจอจะไม่รวมอยู่ในการเลือกรูปภาพ
+
+android.folders.photos.keep.originals = เก็บไฟล์รูปภาพขนาดเต็ม
+
+android.folders.photos.keep.originals.desc = โดยค่าเริ่มต้นจะนำเข้าภาพตัวอย่างขนาดเล็กของรูปภาพที่เลือก หากเปิดใช้จะเก็บไฟล์ขนาดเต็มที่ android ให้เข้าถึง (ไม่เกิน 64 MB ในรูปแบบที่รองรับ) สำหรับรูปภาพที่เลือกใหม่ต่อจากนี้ android อาจลบข้อมูลตำแหน่งออก และแอป solstone ยืนยันไม่ได้ว่าไฟล์เหล่านั้นตรงกับต้นฉบับ รูปภาพที่อยู่ใน journal ของคุณแล้วจะคงเดิม
+
+android.folders.photos.keep.originals.desc.with.location = โดยค่าเริ่มต้นจะนำเข้าภาพตัวอย่างขนาดเล็กของรูปภาพที่เลือก หากเปิดใช้จะเก็บไฟล์ต้นฉบับขนาดเต็ม (ไม่เกิน 64 MB ในรูปแบบที่รองรับ) สำหรับรูปภาพที่เลือกใหม่ต่อจากนี้ รูปภาพที่อยู่ใน journal ของคุณแล้วจะคงเดิม
+
+android.folders.photos.locations.continue = ดำเนินการต่อ
+
+android.folders.photos.locations.desc = รูปภาพยังคงเข้ามาโดยไม่มีข้อมูลตำแหน่ง เปิดใช้เพื่อเก็บตำแหน่งที่ถ่ายรูป
+
+android.folders.photos.locations.desc.may.omit = รูปภาพยังคงเข้ามา แต่ android อาจเว้นข้อมูลตำแหน่งไว้ เปิดใช้เพื่อเก็บตำแหน่งที่ถ่ายรูป
+
+android.folders.photos.locations.heading = ตำแหน่งรูปภาพ
+
+android.folders.photos.locations.open.settings = เปิดการตั้งค่าแอป
+
+android.folders.photos.locations.prompt.body = เพื่อเก็บตำแหน่งที่ถ่ายรูปเมื่อรูปภาพเข้า journal ของคุณ android จะขอสิทธิ์ ข้อความขออนุญาตถัดไปจะขอเข้าถึงรูปภาพและวิดีโอ และการเลือก "อนุญาตทั้งหมด" จะเก็บตำแหน่งรูปภาพไว้ แอป solstone ยังคงอ่านเฉพาะโฟลเดอร์ที่คุณเลือก
+
+android.folders.photos.locations.prompt.body.allow = เพื่อเก็บตำแหน่งที่ถ่ายรูปเมื่อรูปภาพเข้า journal ของคุณ android จะขอสิทธิ์ ข้อความขออนุญาตถัดไปจะขอเข้าถึงรูปภาพและวิดีโอ และการเลือก "อนุญาต" จะเก็บตำแหน่งรูปภาพไว้ แอป solstone ยังคงอ่านเฉพาะโฟลเดอร์ที่คุณเลือก
+
+android.folders.photos.locations.prompt.body.photos.media = เพื่อเก็บตำแหน่งที่ถ่ายรูปเมื่อรูปภาพเข้า journal ของคุณ android จะขอสิทธิ์ ข้อความขออนุญาตถัดไปจะขอเข้าถึงรูปภาพและสื่อ และการเลือก "อนุญาต" จะเก็บตำแหน่งรูปภาพไว้ แอป solstone ยังคงอ่านเฉพาะโฟลเดอร์ที่คุณเลือก
+
+android.folders.photos.locations.prompt.title = เก็บตำแหน่งรูปภาพไหม?
+
+android.folders.photos.locations.settings.desc = รูปภาพยังคงเข้ามาโดยไม่มีข้อมูลตำแหน่ง ในการตั้งค่าแอป เปิด "สิทธิ์" จากนั้นเปิด "รูปภาพและวิดีโอ" แล้วเลือก "อนุญาตทั้งหมดเสมอ" เพื่อเก็บตำแหน่งที่ถ่ายรูป แอป solstone ยังคงอ่านเฉพาะโฟลเดอร์ที่คุณเลือก
+
+android.folders.photos.locations.settings.desc.allow = รูปภาพยังคงเข้ามา แต่ android อาจเว้นข้อมูลตำแหน่งไว้ ในการตั้งค่าแอป เปิด "สิทธิ์" จากนั้นเปิด "รูปภาพและวิดีโอ" แล้วเลือก "อนุญาต" เพื่อเก็บตำแหน่งที่ถ่ายรูป แอป solstone ยังคงอ่านเฉพาะโฟลเดอร์ที่คุณเลือก
+
+android.folders.photos.locations.settings.desc.files.media = รูปภาพยังคงเข้ามา แต่ android อาจเว้นข้อมูลตำแหน่งไว้ ในการตั้งค่าแอป เปิด "สิทธิ์" จากนั้นเปิด "ไฟล์และสื่อ" แล้วเลือก "อนุญาตให้เข้าถึงสื่อเท่านั้น" เพื่อเก็บตำแหน่งที่ถ่ายรูป แอป solstone ยังคงอ่านเฉพาะโฟลเดอร์ที่คุณเลือก
+
+android.folders.photos.locations.settings.desc.storage = รูปภาพยังคงเข้ามา แต่ android อาจเว้นข้อมูลตำแหน่งไว้ ในการตั้งค่าแอป เปิด "สิทธิ์" จากนั้นเปิด "พื้นที่เก็บข้อมูล" แล้วเลือก "อนุญาต" เพื่อเก็บตำแหน่งที่ถ่ายรูป แอป solstone ยังคงอ่านเฉพาะโฟลเดอร์ที่คุณเลือก
+
+android.folders.photos.locations.skip = ข้ามไปก่อน
+
+android.folders.photos.locations.turn.on = เปิดใช้ตำแหน่งรูปภาพ
+
+android.folders.photos.mixed = โฟลเดอร์รวมหลายประเภท
+
+android.folders.photos.open.journal = เปิดใน journal ของคุณ
+
+android.folders.photos.personal = คอลเลกชันรูปภาพส่วนตัว
+
+android.folders.photos.row.choose = เลือกรูปภาพใน journal ของคุณ
+
+android.folders.photos.row.discovering = กำลังตรวจสอบรายละเอียดรูปภาพ…
+
+android.folders.photos.scan.older = สแกนรูปภาพเก่า
+
+android.folders.photos.span.activity.only = ช่วงเวลานี้ครอบคลุมรายการอื่นทั้งหมดในโฟลเดอร์นี้ รูปภาพเก่าจะคงเดิม
+
+android.folders.photos.status.choose = สแกนเสร็จแล้ว เปิด journal ของคุณเพื่อเลือกสิ่งที่จะนำเข้า
+
+android.folders.photos.status.counts =
+    { $selected ->
+       *[other] รูปภาพที่เลือก { $inJournal } จาก { $selected } รูปอยู่ใน journal ของคุณ
+    }
+
+android.folders.photos.status.discovering = กำลังตรวจสอบรายละเอียดรูปภาพบนโทรศัพท์เครื่องนี้…
+
+android.folders.photos.status.discovering.count =
+    { $count ->
+       *[other] กำลังตรวจสอบรายละเอียดรูปภาพ (พบแล้ว { $count } รูปจนถึงตอนนี้)…
+    }
+
+android.folders.photos.status.in.journal =
+    { $count ->
+       *[other] รูปภาพ { $count } รูปอยู่ใน journal ของคุณ
+    }
+
+android.folders.photos.status.none = ยังไม่มีรูปภาพที่เลือก
+
+android.folders.photos.status.originals =
+    { $count ->
+       *[other] ไฟล์ขนาดเต็มที่เลือก { $count } ไฟล์
+    }
+
+android.folders.photos.status.paused = พักการเลือกรูปภาพอยู่ ไม่มีรูปภาพเข้ามา
+
+android.folders.photos.status.pending.journal =
+    { $count ->
+       *[other] ได้รับแล้ว { $count } รูป รอประมวลผลใน journal ของคุณ
+    }
+
+android.folders.photos.status.receiving =
+    { $selected ->
+       *[other] ได้รับรูปภาพที่เลือกแล้ว { $received } จาก { $selected } รูป
+    }
+
+android.folders.photos.status.scan.paused = พักการสแกนรูปภาพอยู่ เปิดแอป solstone ค้างไว้เพื่อสแกนรายละเอียดให้เสร็จ
+
+android.folders.photos.status.scanning = กำลังสแกนรายละเอียดรูปภาพ… ไม่มีรูปภาพเข้ามาระหว่างสแกน
+
+android.folders.photos.status.unavailable =
+    { $count ->
+       *[other] รูปภาพ { $count } รูปใช้งานไม่ได้
+    }
+
+android.folders.photos.status.undated =
+    { $count ->
+       *[other] รูปภาพ { $count } รูปไม่มีวันที่ถ่าย ตรวจทานใน journal ของคุณ
+    }
+
+android.folders.photos.status.waiting.new = กำลังรอรูปภาพใหม่
+
+android.folders.photos.status.waiting.phone =
+    { $count ->
+       *[other] รูปภาพ { $count } รูปรออยู่บนโทรศัพท์เครื่องนี้
+    }
+
+android.folders.photos.tile.discovering = { $folder } · กำลังตรวจสอบรายละเอียดรูปภาพ…
+
+android.folders.photos.tile.receiving =
+    { $selected ->
+       *[other] { $folder } · ได้รับรูปภาพแล้ว { $received } จาก { $selected } รูป
+    }
+
+android.folders.photos.use.selection = เลือกรูปภาพด้วย journal ของคุณ
+
+android.folders.photos.use.selection.off = รูปภาพที่มีอยู่แล้วจะคงเดิม การเปิดใช้จะมีผลกับรูปภาพใหม่ที่เพิ่มต่อจากนี้เท่านั้น
+
+android.folders.photos.use.selection.on = journal ของคุณจะเลือกจากรายละเอียดรูปภาพว่าจะนำเข้ารูปใดก่อนที่แอป solstone จะอ่านไฟล์ฉบับเต็ม
+
+android.folders.photos.use.selection.setup.off = เมื่อปิดอยู่ รูปภาพทุกรูปจะเข้ามาโดยตรงพร้อมการอัปเดตของโฟลเดอร์นี้ หากเปิดใช้ journal ของคุณจะเลือกได้ว่าจะนำเข้ารูปใดเป็นภาพตัวอย่างขนาดเล็กโดยค่าเริ่มต้น
+
+android.folders.photos.use.selection.setup.on = journal ของคุณจะเลือกจากรายละเอียดรูปภาพว่าจะนำเข้ารูปใดก่อนที่แอป solstone จะอ่านไฟล์ฉบับเต็ม การเลือกช่วงเวลาด้านล่างจะไม่แตะต้องรูปภาพเก่า

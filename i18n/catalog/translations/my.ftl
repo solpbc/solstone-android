@@ -1912,3 +1912,165 @@ android.deck.tile.origin.file = ဖိုင်မှ ထည့်ထားသ�
 android.deck.tile.origin.record = @{ $handle } မှ
 android.deck.tile.origin.record.nohandle = အများသုံး tile
 android.legal.english.notice = ကိုယ်ရေးကိုယ်တာ လုံခြုံမှု မူဝါဒသည် အင်္ဂလိပ်ဘာသာဖြင့် ဖြစ်သည်။ မေးခွန်းများ ရှိပါက support.solstone.app တွင် မေးမြန်းပါ။
+
+android.folders.photos.attention.access = solstone အက်ပ်က { $folder } ထဲရှိ ဓာတ်ပုံများကို ယခု ဖတ်မရပါ။ ဆက်လုပ်ရန် ဖိုင်တွဲကို ပြန်ရွေးပါ။
+
+android.folders.photos.attention.check = { $folder } ထဲရှိ ဓာတ်ပုံများ စစ်ဆေးမှုကို အပြီးမသတ်နိုင်ခဲ့ပါ။ ထပ်စမ်းရန် ယခု စစ်ဆေးပါ။
+
+android.folders.photos.choose.in.journal = ဝင်လာမည့်အရာ ရွေး
+
+android.folders.photos.export.generic = ဤအရာသည် ဓာတ်ပုံ ထုတ်ယူမှု ဖြစ်ပုံရသည်။ အသေးစိတ်အတွက် သင့်ဂျာနယ်ကို ဖွင့်ပါ။
+
+android.folders.photos.export.takeout = ဤအရာသည် Google Takeout ထုတ်ယူမှု ဖြစ်ပုံရသည်။ အသေးစိတ်အတွက် သင့်ဂျာနယ်ကို ဖွင့်ပါ။
+
+android.folders.photos.future.only.held.out.note = နောက်ပိုင်း ထည့်သည့် ဓာတ်ပုံအသစ်များအတွက် သက်ရောက်သည်။ မည်သည့်ဓာတ်ပုံများ ဝင်လာမည်ကို ရွေးရန် ဓာတ်ပုံအဟောင်းများကို စကင်မဖတ်ပါက ရှိနေသည့်အတိုင်း ဆက်ရှိမည်။
+
+android.folders.photos.future.only.note = နောက်ပိုင်း ထည့်သည့် ဓာတ်ပုံအသစ်များအတွက် သက်ရောက်သည်။ ဓာတ်ပုံအဟောင်းများကို မထည့်သွင်းပါက ရှိနေသည့်အတိုင်း ဆက်ရှိမည်။
+
+android.folders.photos.heading = ဤဖိုင်တွဲရှိ ဓာတ်ပုံများ
+
+android.folders.photos.include.older = ဓာတ်ပုံအဟောင်းများ ထည့်သွင်း
+
+android.folders.photos.include.older.confirm =
+    { $count ->
+        *[other] ဓာတ်ပုံ { $count } ပုံ ထည့်သွင်း
+    }
+
+android.folders.photos.include.older.count =
+    { $count ->
+        *[other] ရွေးထားသည့် ဓာတ်ပုံ { $count } ပုံ
+    }
+
+android.folders.photos.include.older.heading = ဓာတ်ပုံများ မည်မျှနောက်ပြန် ရှာမည့် အပိုင်းအခြား
+
+android.folders.photos.include.older.none = ဤအပိုင်းအခြားတွင် ရွေးထားသည့် ဓာတ်ပုံ မရှိပါ။
+
+android.folders.photos.interpretation = ဤဖိုင်တွဲ အမျိုးအစား
+
+android.folders.photos.interpretation.note = ကိုယ်ပိုင် ဓာတ်ပုံစုတွင် ဤဖိုင်တွဲရှိ ရက်စွဲပါ ဓာတ်ပုံများမှ သင့်ဂျာနယ်က ရွေးနိုင်သည်။ ရောနှော ဖိုင်တွဲတွင် ကင်မရာ ဖိုင်တွဲရှိ သို့မဟုတ် အပြုသဘော အဆင့်သတ်မှတ်ချက်၊ စာတန်း သို့မဟုတ် သော့ချက်စကားလုံး ပါသည့် ရက်စွဲပါ ဓာတ်ပုံများမှလွဲ၍ ကျန်ဓာတ်ပုံများကို ချန်ထားသည်။ ချန်ထားသည့် ဓာတ်ပုံများကို သင့်ဂျာနယ်တွင် ပြန်စစ်ပြီး သတ်မှတ်ချက်နှင့် ကိုက်ညီသည်များကို ထည့်သွင်းနိုင်သည်။ မျက်နှာပြင်ပုံများ ဓာတ်ပုံ ရွေးချယ်မှုတွင် မပါဝင်ပါ။
+
+android.folders.photos.keep.originals = အရွယ်အစားအပြည့် ဓာတ်ပုံဖိုင်များ သိမ်းထား
+
+android.folders.photos.keep.originals.desc = ရွေးထားသည့် ဓာတ်ပုံများ၏ အစမ်းကြည့်ပုံအသေးများ မူလသတ်မှတ်ချက်အရ ဝင်လာသည်။ ယင်းကို ဖွင့်လျှင် နောက်ပိုင်း အသစ်ရွေးသည့် ပုံများအတွက် android က ပေးသည့် အရွယ်အစားအပြည့် ဖိုင်များ (ပံ့ပိုးသည့် ဖော်မတ်တွင် 64 MB အထိ) သိမ်းထားမည်။ android က တည်နေရာ ဖယ်ရှားနိုင်ပြီး ထိုဖိုင်များ မူရင်းများနှင့် ကိုက်ညီကြောင်း solstone အက်ပ်က အတည်မပြုနိုင်ပါ။ သင့်ဂျာနယ်ထဲ ရှိပြီးသား ဓာတ်ပုံများ ရှိနေသည့်အတိုင်း ဆက်ရှိမည်။
+
+android.folders.photos.keep.originals.desc.with.location = ရွေးထားသည့် ဓာတ်ပုံများ၏ အစမ်းကြည့်ပုံအသေးများ မူလသတ်မှတ်ချက်အရ ဝင်လာသည်။ ယင်းကို ဖွင့်လျှင် နောက်ပိုင်း အသစ်ရွေးသည့် ပုံများအတွက် အရွယ်အစားအပြည့် မူရင်းဖိုင်များ (ပံ့ပိုးသည့် ဖော်မတ်တွင် 64 MB အထိ) သိမ်းထားမည်။ သင့်ဂျာနယ်ထဲ ရှိပြီးသား ဓာတ်ပုံများ ရှိနေသည့်အတိုင်း ဆက်ရှိမည်။
+
+android.folders.photos.locations.continue = ဆက်လုပ်
+
+android.folders.photos.locations.desc = တည်နေရာများ မပါဘဲ ဓာတ်ပုံများ ဆက်ဝင်လာသည်။ ဓာတ်ပုံ ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် ယင်းကို ဖွင့်ပါ။
+
+android.folders.photos.locations.desc.may.omit = ဓာတ်ပုံများ ဆက်ဝင်လာသော်လည်း android က တည်နေရာများကို ချန်ထားနိုင်သည်။ ဓာတ်ပုံ ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် ယင်းကို ဖွင့်ပါ။
+
+android.folders.photos.locations.heading = ဓာတ်ပုံ တည်နေရာများ
+
+android.folders.photos.locations.open.settings = အက်ပ်ဆက်တင်များ ဖွင့်
+
+android.folders.photos.locations.prompt.body = ဓာတ်ပုံများ သင့်ဂျာနယ်ထဲ ဝင်လာချိန်တွင် ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် android က ခွင့်ပြုချက် တောင်းသည်။ နောက် ခွင့်ပြုချက် တောင်းသည့်စာတွင် ဓာတ်ပုံနှင့် ဗီဒီယိုများ ဝင်ရောက်အသုံးပြုခွင့် တောင်းမည်ဖြစ်ပြီး "အားလုံး ခွင့်ပြုရန်" ကို ရွေးလျှင် ဓာတ်ပုံ တည်နေရာများကို သိမ်းထားမည်။ solstone အက်ပ်က သင် ရွေးထားသည့် ဖိုင်တွဲများကိုသာ ဆက်လက် ဖတ်သည်။
+
+android.folders.photos.locations.prompt.body.allow = ဓာတ်ပုံများ သင့်ဂျာနယ်ထဲ ဝင်လာချိန်တွင် ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် android က ခွင့်ပြုချက် တောင်းသည်။ နောက် ခွင့်ပြုချက် တောင်းသည့်စာတွင် ဓာတ်ပုံနှင့် ဗီဒီယိုများ ဝင်ရောက်အသုံးပြုခွင့် တောင်းမည်ဖြစ်ပြီး "ခွင့်ပြုရန်" ကို ရွေးလျှင် ဓာတ်ပုံ တည်နေရာများကို သိမ်းထားမည်။ solstone အက်ပ်က သင် ရွေးထားသည့် ဖိုင်တွဲများကိုသာ ဆက်လက် ဖတ်သည်။
+
+android.folders.photos.locations.prompt.body.photos.media = ဓာတ်ပုံများ သင့်ဂျာနယ်ထဲ ဝင်လာချိန်တွင် ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် android က ခွင့်ပြုချက် တောင်းသည်။ နောက် ခွင့်ပြုချက် တောင်းသည့်စာတွင် ဓာတ်ပုံနှင့် မီဒီယာဖိုင်များ ဝင်ရောက်အသုံးပြုခွင့် တောင်းမည်ဖြစ်ပြီး "ခွင့်ပြုရန်" ကို ရွေးလျှင် ဓာတ်ပုံ တည်နေရာများကို သိမ်းထားမည်။ solstone အက်ပ်က သင် ရွေးထားသည့် ဖိုင်တွဲများကိုသာ ဆက်လက် ဖတ်သည်။
+
+android.folders.photos.locations.prompt.title = ဓာတ်ပုံ တည်နေရာများ သိမ်းထားမည်လား။
+
+android.folders.photos.locations.settings.desc = တည်နေရာများ မပါဘဲ ဓာတ်ပုံများ ဆက်ဝင်လာသည်။ ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် အက်ပ်ဆက်တင်များတွင် ခွင့်ပြုချက်များ၊ ထို့နောက် ဓာတ်ပုံနှင့် ဗီဒီယိုများကို ဖွင့်ပြီး "အားလုံးကို အမြဲခွင့်ပြုရန်" ကို ရွေးပါ။ solstone အက်ပ်က သင် ရွေးထားသည့် ဖိုင်တွဲများကိုသာ ဆက်လက် ဖတ်သည်။
+
+android.folders.photos.locations.settings.desc.allow = ဓာတ်ပုံများ ဆက်ဝင်လာသော်လည်း android က တည်နေရာများကို ချန်ထားနိုင်သည်။ ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် အက်ပ်ဆက်တင်များတွင် ခွင့်ပြုချက်များ၊ ထို့နောက် ဓာတ်ပုံနှင့် ဗီဒီယိုများကို ဖွင့်ပြီး "ခွင့်ပြုရန်" ကို ရွေးပါ။ solstone အက်ပ်က သင် ရွေးထားသည့် ဖိုင်တွဲများကိုသာ ဆက်လက် ဖတ်သည်။
+
+android.folders.photos.locations.settings.desc.files.media = ဓာတ်ပုံများ ဆက်ဝင်လာသော်လည်း android က တည်နေရာများကို ချန်ထားနိုင်သည်။ ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် အက်ပ်ဆက်တင်များတွင် ခွင့်ပြုချက်များ၊ ထို့နောက် Files နှင့် မီဒီယာကို ဖွင့်ပြီး "မီဒီယာကိုသာ သုံးခွင့်ပြုရန်" ကို ရွေးပါ။ solstone အက်ပ်က သင် ရွေးထားသည့် ဖိုင်တွဲများကိုသာ ဆက်လက် ဖတ်သည်။
+
+android.folders.photos.locations.settings.desc.storage = ဓာတ်ပုံများ ဆက်ဝင်လာသော်လည်း android က တည်နေရာများကို ချန်ထားနိုင်သည်။ ရိုက်ကူးခဲ့သည့် နေရာများကို သိမ်းထားရန် အက်ပ်ဆက်တင်များတွင် ခွင့်ပြုချက်များ၊ ထို့နောက် သိုလှောင်မှုများကို ဖွင့်ပြီး "ခွင့်ပြုရန်" ကို ရွေးပါ။ solstone အက်ပ်က သင် ရွေးထားသည့် ဖိုင်တွဲများကိုသာ ဆက်လက် ဖတ်သည်။
+
+android.folders.photos.locations.skip = လောလောဆယ် ကျော်ထား
+
+android.folders.photos.locations.turn.on = ဓာတ်ပုံ တည်နေရာများ ဖွင့်
+
+android.folders.photos.mixed = ရောနှော ဖိုင်တွဲ
+
+android.folders.photos.open.journal = သင့်ဂျာနယ်တွင် ဖွင့်
+
+android.folders.photos.personal = ကိုယ်ပိုင် ဓာတ်ပုံစု
+
+android.folders.photos.row.choose = သင့်ဂျာနယ်တွင် ဓာတ်ပုံများ ရွေးပါ
+
+android.folders.photos.row.discovering = ဓာတ်ပုံ အသေးစိတ်များ စစ်ဆေးနေသည်…
+
+android.folders.photos.scan.older = ဓာတ်ပုံအဟောင်းများ စကင်ဖတ်
+
+android.folders.photos.span.activity.only = ဤအပိုင်းအခြားသည် ဤဖိုင်တွဲရှိ ကျန်အရာအားလုံးအတွက် အကျုံးဝင်သည်။ ဓာတ်ပုံအဟောင်းများ ရှိနေသည့်အတိုင်း ဆက်ရှိမည်။
+
+android.folders.photos.status.choose = စကင်ဖတ်မှု ပြီးပြီ။ ဝင်လာမည့်အရာ ရွေးရန် သင့်ဂျာနယ်ကို ဖွင့်ပါ။
+
+android.folders.photos.status.counts =
+    { $selected ->
+        *[other] ရွေးထားသည့် ဓာတ်ပုံ { $selected } ပုံအနက် { $inJournal } ပုံ သင့်ဂျာနယ်ထဲတွင် ရှိသည်
+    }
+
+android.folders.photos.status.discovering = ဤဖုန်းတွင် ဓာတ်ပုံ အသေးစိတ်များ စစ်ဆေးနေသည်…
+
+android.folders.photos.status.discovering.count =
+    { $count ->
+        *[other] ဓာတ်ပုံ အသေးစိတ်များ စစ်ဆေးနေသည် (ယခုအထိ ဓာတ်ပုံ { $count } ပုံ တွေ့ထားသည်)…
+    }
+
+android.folders.photos.status.in.journal =
+    { $count ->
+        *[other] သင့်ဂျာနယ်ထဲတွင် ဓာတ်ပုံ { $count } ပုံ ရှိသည်
+    }
+
+android.folders.photos.status.none = ရွေးထားသည့် ဓာတ်ပုံ မရှိသေးပါ။
+
+android.folders.photos.status.originals =
+    { $count ->
+        *[other] အရွယ်အစားအပြည့် ဖိုင် { $count } ဖိုင် ရွေးထားသည်
+    }
+
+android.folders.photos.status.paused = ဓာတ်ပုံ ရွေးချယ်မှု ခဏရပ်ထားသည်။ ဓာတ်ပုံ မဝင်ပါ။
+
+android.folders.photos.status.pending.journal =
+    { $count ->
+        *[other] { $count } ပုံ လက်ခံပြီး၊ သင့်ဂျာနယ်တွင် စီမံလုပ်ဆောင်ရန် စောင့်နေသည်
+    }
+
+android.folders.photos.status.receiving =
+    { $selected ->
+        *[other] ရွေးထားသည့် ဓာတ်ပုံ { $selected } ပုံအနက် { $received } ပုံ လက်ခံပြီး
+    }
+
+android.folders.photos.status.scan.paused = ဓာတ်ပုံ စကင်ဖတ်မှု ခဏရပ်ထားသည်။ အသေးစိတ် စကင်ဖတ်မှု ပြီးစီးစေရန် solstone အက်ပ်ကို ဖွင့်ထားပါ။
+
+android.folders.photos.status.scanning = ဓာတ်ပုံ အသေးစိတ်များ စကင်ဖတ်နေသည်… စကင်ဖတ်နေစဉ် ဓာတ်ပုံ မဝင်ပါ။
+
+android.folders.photos.status.unavailable =
+    { $count ->
+        *[other] ဓာတ်ပုံ { $count } ပုံ မရနိုင်ပါ
+    }
+
+android.folders.photos.status.undated =
+    { $count ->
+        *[other] ရိုက်ကူးရက်စွဲ မပါသည့် ဓာတ်ပုံ { $count } ပုံ။ သင့်ဂျာနယ်တွင် ပြန်စစ်ပါ။
+    }
+
+android.folders.photos.status.waiting.new = ဓာတ်ပုံအသစ်များကို စောင့်နေသည်။
+
+android.folders.photos.status.waiting.phone =
+    { $count ->
+        *[other] ဤဖုန်းတွင် ဓာတ်ပုံ { $count } ပုံ စောင့်နေသည်
+    }
+
+android.folders.photos.tile.discovering = { $folder } · ဓာတ်ပုံ အသေးစိတ်များ စစ်ဆေးနေသည်…
+
+android.folders.photos.tile.receiving =
+    { $selected ->
+        *[other] { $folder } · ဓာတ်ပုံ { $selected } ပုံအနက် { $received } ပုံ လက်ခံပြီး
+    }
+
+android.folders.photos.use.selection = သင့်ဂျာနယ်ဖြင့် ဓာတ်ပုံများ ရွေး
+
+android.folders.photos.use.selection.off = ရှိပြီးသား ဓာတ်ပုံများ ရှိနေသည့်အတိုင်း ဆက်ရှိမည်။ ဤအရာကို ဖွင့်ခြင်းသည် နောက်ပိုင်း ထည့်သည့် ဓာတ်ပုံအသစ်များအတွက်သာ သက်ရောက်သည်။
+
+android.folders.photos.use.selection.on = solstone အက်ပ်က ဖိုင်အပြည့်အစုံကို မဖတ်မီ ဓာတ်ပုံ အသေးစိတ်များမှတစ်ဆင့် မည်သည့်ဓာတ်ပုံများ ထည့်သွင်းမည်ကို သင့်ဂျာနယ်က ရွေးသည်။
+
+android.folders.photos.use.selection.setup.off = ပိတ်ထားချိန်တွင် ဓာတ်ပုံတိုင်းသည် ဤဖိုင်တွဲ၏ အပ်ဒိတ်များနှင့်အတူ တိုက်ရိုက် ဝင်လာသည်။ ဤအရာကို ဖွင့်ထားလျှင် မည်သည့်ဓာတ်ပုံများကို မူလသတ်မှတ်ချက်အရ အစမ်းကြည့်ပုံအသေးများအဖြစ် ထည့်သွင်းမည်ကို သင့်ဂျာနယ်က ရွေးနိုင်သည်။
+
+android.folders.photos.use.selection.setup.on = solstone အက်ပ်က ဖိုင်အပြည့်အစုံကို မဖတ်မီ ဓာတ်ပုံ အသေးစိတ်များမှတစ်ဆင့် မည်သည့်ဓာတ်ပုံများ ထည့်သွင်းမည်ကို သင့်ဂျာနယ်က ရွေးသည်။ အောက်တွင် အပိုင်းအခြား ရွေးခြင်းက ဓာတ်ပုံအဟောင်းများကို မပြောင်းလဲဘဲ ရှိနေသည့်အတိုင်း ထားသည်။

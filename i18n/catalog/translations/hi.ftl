@@ -1912,3 +1912,177 @@ android.deck.tile.menu.unpin = होम से हटाएँ
 android.deck.tile.a11y.kind = टाइल
 android.deck.tile.a11y.moved = { $count } में से { $position } पर
 android.legal.english.notice = निजता नीति अंग्रेज़ी में है। अगर आपका कोई सवाल हो, तो support.solstone.app पर पूछें।
+
+android.folders.photos.attention.access = solstone ऐप अभी { $folder } की फ़ोटो नहीं पढ़ सकता। फिर शुरू करने के लिए फ़ोल्डर दोबारा चुनें।
+
+android.folders.photos.attention.check = { $folder } में फ़ोटो की जाँच पूरी नहीं हो सकी। फिर कोशिश करने के लिए अभी जाँचें।
+
+android.folders.photos.choose.in.journal = चुनें कि क्या आए
+
+android.folders.photos.export.generic = यह फ़ोटो एक्सपोर्ट जैसा लगता है। विवरण के लिए अपना जर्नल खोलें।
+
+android.folders.photos.export.takeout = यह Google Takeout एक्सपोर्ट जैसा लगता है। विवरण के लिए अपना जर्नल खोलें।
+
+android.folders.photos.future.only.held.out.note = अब से जोड़ी जाने वाली नई फ़ोटो पर लागू होता है। पुरानी फ़ोटो जैसी हैं वैसी रहती हैं, जब तक आप उन्हें स्कैन करके यह न चुन लें कि कौन-सी आएँ।
+
+android.folders.photos.future.only.note = अब से जोड़ी जाने वाली नई फ़ोटो पर लागू होता है। पुरानी फ़ोटो जैसी हैं वैसी रहती हैं, जब तक आप उन्हें शामिल न करें।
+
+android.folders.photos.heading = इस फ़ोल्डर की फ़ोटो
+
+android.folders.photos.include.older = पुरानी फ़ोटो शामिल करें
+
+android.folders.photos.include.older.confirm =
+    { $count ->
+        [one] { $count } फ़ोटो जोड़ें
+       *[other] { $count } फ़ोटो जोड़ें
+    }
+
+android.folders.photos.include.older.count =
+    { $count ->
+        [one] चुनी गई { $count } फ़ोटो
+       *[other] चुनी गई { $count } फ़ोटो
+    }
+
+android.folders.photos.include.older.heading = कितनी पुरानी फ़ोटो ढूँढें
+
+android.folders.photos.include.older.none = इस अवधि में कोई चुनी गई फ़ोटो नहीं है।
+
+android.folders.photos.interpretation = यह किस तरह का फ़ोल्डर है
+
+android.folders.photos.interpretation.note = व्यक्तिगत फ़ोटो संग्रह से आपका जर्नल इस फ़ोल्डर की तारीख वाली फ़ोटो में से चुन सकता है। मिश्रित फ़ोल्डर में फ़ोटो शामिल नहीं की जातीं, जब तक वे तारीख के साथ कैमरा फ़ोल्डर में न हों, या उनमें तारीख के साथ सकारात्मक रेटिंग, कैप्शन या कीवर्ड न हों। शामिल न की गई फ़ोटो की समीक्षा आपके जर्नल में करके पात्र फ़ोटो शामिल की जा सकती हैं। स्क्रीनशॉट फ़ोटो चयन से बाहर रहते हैं।
+
+android.folders.photos.keep.originals = पूरे आकार की फ़ोटो फ़ाइलें रखें
+
+android.folders.photos.keep.originals.desc = चुनी गई फ़ोटो के छोटे प्रीव्यू डिफ़ॉल्ट रूप से आते हैं। इसे चालू करने पर आगे से नई चुनी गई फ़ोटो के लिए पूरे आकार की वे फ़ाइलें (समर्थित फ़ॉर्मैट में 64 MB तक) रखी जाती हैं जिन्हें android उपलब्ध कराता है। android स्थान की जानकारी हटा सकता है, और solstone ऐप पुष्टि नहीं कर सकता कि वे फ़ाइलें मूल फ़ाइलों से मेल खाती हैं। आपके जर्नल में पहले से मौजूद फ़ोटो वैसी ही रहती हैं।
+
+android.folders.photos.keep.originals.desc.with.location = चुनी गई फ़ोटो के छोटे प्रीव्यू डिफ़ॉल्ट रूप से आते हैं। इसे चालू करने पर आगे से नई चुनी गई फ़ोटो के लिए पूरे आकार की मूल फ़ाइलें (समर्थित फ़ॉर्मैट में 64 MB तक) रखी जाती हैं। आपके जर्नल में पहले से मौजूद फ़ोटो वैसी ही रहती हैं।
+
+android.folders.photos.locations.continue = जारी रखें
+
+android.folders.photos.locations.desc = स्थान की जानकारी के बिना भी फ़ोटो आती रहती हैं। फ़ोटो कहाँ खींची गईं, यह रखने के लिए इसे चालू करें।
+
+android.folders.photos.locations.desc.may.omit = फ़ोटो फिर भी आती रहती हैं, हालाँकि हो सकता है कि android स्थान की जानकारी शामिल न करे। फ़ोटो कहाँ खींची गईं, यह रखने के लिए इसे चालू करें।
+
+android.folders.photos.locations.heading = फ़ोटो के स्थान
+
+android.folders.photos.locations.open.settings = ऐप की सेटिंग खोलें
+
+android.folders.photos.locations.prompt.body = आपके जर्नल में आने वाली फ़ोटो कहाँ खींची गईं, यह रखने के लिए android अनुमति माँगता है। अगले अनुरोध में फ़ोटो और वीडियो तक पहुँच माँगी जाएगी, और "सभी के लिए अनुमति दें" चुनने से फ़ोटो के स्थान बने रहते हैं। solstone ऐप अब भी सिर्फ़ आपके चुने हुए फ़ोल्डर ही पढ़ता है।
+
+android.folders.photos.locations.prompt.body.allow = आपके जर्नल में आने वाली फ़ोटो कहाँ खींची गईं, यह रखने के लिए android अनुमति माँगता है। अगले अनुरोध में फ़ोटो और वीडियो तक पहुँच माँगी जाएगी, और "अनुमति दें" चुनने से फ़ोटो के स्थान बने रहते हैं। solstone ऐप अब भी सिर्फ़ आपके चुने हुए फ़ोल्डर ही पढ़ता है।
+
+android.folders.photos.locations.prompt.body.photos.media = आपके जर्नल में आने वाली फ़ोटो कहाँ खींची गईं, यह रखने के लिए android अनुमति माँगता है। अगले अनुरोध में फ़ोटो और मीडिया तक पहुँच माँगी जाएगी, और "अनुमति दें" चुनने से फ़ोटो के स्थान बने रहते हैं। solstone ऐप अब भी सिर्फ़ आपके चुने हुए फ़ोल्डर ही पढ़ता है।
+
+android.folders.photos.locations.prompt.title = फ़ोटो के स्थान रखें?
+
+android.folders.photos.locations.settings.desc = स्थान की जानकारी के बिना भी फ़ोटो आती रहती हैं। ऐप की सेटिंग में "अनुमतियां", फिर "फ़ोटो और वीडियो" खोलें और फ़ोटो कहाँ खींची गईं, यह रखने के लिए "हमेशा के लिए सभी को ऐक्सेस की अनुमति दें" चुनें। solstone ऐप अब भी सिर्फ़ आपके चुने हुए फ़ोल्डर ही पढ़ता है।
+
+android.folders.photos.locations.settings.desc.allow = फ़ोटो फिर भी आती रहती हैं, हालाँकि हो सकता है कि android स्थान की जानकारी शामिल न करे। ऐप की सेटिंग में "अनुमतियां", फिर "फ़ोटो और वीडियो" खोलें और फ़ोटो कहाँ खींची गईं, यह रखने के लिए "अनुमति दें" चुनें। solstone ऐप अब भी सिर्फ़ आपके चुने हुए फ़ोल्डर ही पढ़ता है।
+
+android.folders.photos.locations.settings.desc.files.media = फ़ोटो फिर भी आती रहती हैं, हालाँकि हो सकता है कि android स्थान की जानकारी शामिल न करे। ऐप की सेटिंग में "अनुमतियां", फिर "फ़ाइलें और मीडिया" खोलें और फ़ोटो कहाँ खींची गईं, यह रखने के लिए "सिर्फ़ मीडिया फ़ाइलें ऐक्सेस करने की अनुमति दें" चुनें। solstone ऐप अब भी सिर्फ़ आपके चुने हुए फ़ोल्डर ही पढ़ता है।
+
+android.folders.photos.locations.settings.desc.storage = फ़ोटो फिर भी आती रहती हैं, हालाँकि हो सकता है कि android स्थान की जानकारी शामिल न करे। ऐप की सेटिंग में "अनुमतियां", फिर "मेमोरी" खोलें और फ़ोटो कहाँ खींची गईं, यह रखने के लिए "अनुमति दें" चुनें। solstone ऐप अब भी सिर्फ़ आपके चुने हुए फ़ोल्डर ही पढ़ता है।
+
+android.folders.photos.locations.skip = फ़िलहाल छोड़ें
+
+android.folders.photos.locations.turn.on = फ़ोटो के स्थान चालू करें
+
+android.folders.photos.mixed = मिश्रित फ़ोल्डर
+
+android.folders.photos.open.journal = अपने जर्नल में खोलें
+
+android.folders.photos.personal = व्यक्तिगत फ़ोटो संग्रह
+
+android.folders.photos.row.choose = अपने जर्नल में फ़ोटो चुनें
+
+android.folders.photos.row.discovering = फ़ोटो विवरण की जाँच जारी है…
+
+android.folders.photos.scan.older = पुरानी फ़ोटो स्कैन करें
+
+android.folders.photos.span.activity.only = यह अवधि इस फ़ोल्डर की बाकी सभी चीज़ों पर लागू होती है। पुरानी फ़ोटो जैसी हैं वैसी रहती हैं।
+
+android.folders.photos.status.choose = स्कैन पूरा हुआ। यह चुनने के लिए कि क्या आए, अपना जर्नल खोलें।
+
+android.folders.photos.status.counts =
+    { $selected ->
+        [one] चुनी गई { $selected } फ़ोटो में से { $inJournal } आपके जर्नल में
+       *[other] चुनी गई { $selected } फ़ोटो में से { $inJournal } आपके जर्नल में
+    }
+
+android.folders.photos.status.discovering = इस फ़ोन पर फ़ोटो विवरण की जाँच जारी है…
+
+android.folders.photos.status.discovering.count =
+    { $count ->
+        [one] फ़ोटो विवरण की जाँच जारी है (अब तक { $count } फ़ोटो मिली)…
+       *[other] फ़ोटो विवरण की जाँच जारी है (अब तक { $count } फ़ोटो मिलीं)…
+    }
+
+android.folders.photos.status.in.journal =
+    { $count ->
+        [one] आपके जर्नल में { $count } फ़ोटो
+       *[other] आपके जर्नल में { $count } फ़ोटो
+    }
+
+android.folders.photos.status.none = अभी कोई फ़ोटो नहीं चुनी गई।
+
+android.folders.photos.status.originals =
+    { $count ->
+        [one] पूरे आकार की { $count } फ़ाइल चुनी गई
+       *[other] पूरे आकार की { $count } फ़ाइलें चुनी गईं
+    }
+
+android.folders.photos.status.paused = फ़ोटो चयन रुका है। कोई फ़ोटो नहीं आ रही।
+
+android.folders.photos.status.pending.journal =
+    { $count ->
+        [one] { $count } प्राप्त, आपके जर्नल में प्रोसेसिंग की प्रतीक्षा में
+       *[other] { $count } प्राप्त, आपके जर्नल में प्रोसेसिंग की प्रतीक्षा में
+    }
+
+android.folders.photos.status.receiving =
+    { $selected ->
+        [one] चुनी गई { $selected } फ़ोटो में से { $received } प्राप्त
+       *[other] चुनी गई { $selected } फ़ोटो में से { $received } प्राप्त
+    }
+
+android.folders.photos.status.scan.paused = फ़ोटो स्कैन रुका है। विवरण स्कैन पूरा करने के लिए solstone ऐप खुला रखें।
+
+android.folders.photos.status.scanning = फ़ोटो विवरण स्कैन हो रहे हैं… स्कैन के दौरान कोई फ़ोटो नहीं आती।
+
+android.folders.photos.status.unavailable =
+    { $count ->
+        [one] { $count } फ़ोटो उपलब्ध नहीं
+       *[other] { $count } फ़ोटो उपलब्ध नहीं
+    }
+
+android.folders.photos.status.undated =
+    { $count ->
+        [one] खींचने की तारीख के बिना { $count } फ़ोटो। अपने जर्नल में समीक्षा करें।
+       *[other] खींचने की तारीख के बिना { $count } फ़ोटो। अपने जर्नल में समीक्षा करें।
+    }
+
+android.folders.photos.status.waiting.new = नई फ़ोटो की प्रतीक्षा है।
+
+android.folders.photos.status.waiting.phone =
+    { $count ->
+        [one] इस फ़ोन पर { $count } फ़ोटो प्रतीक्षा में
+       *[other] इस फ़ोन पर { $count } फ़ोटो प्रतीक्षा में
+    }
+
+android.folders.photos.tile.discovering = { $folder } · फ़ोटो विवरण की जाँच जारी है…
+
+android.folders.photos.tile.receiving =
+    { $selected ->
+        [one] { $folder } · { $selected } फ़ोटो में से { $received } प्राप्त
+       *[other] { $folder } · { $selected } फ़ोटो में से { $received } प्राप्त
+    }
+
+android.folders.photos.use.selection = अपने जर्नल के साथ फ़ोटो चुनें
+
+android.folders.photos.use.selection.off = मौजूदा फ़ोटो जैसी हैं वैसी रहती हैं। इसे चालू करने पर यह सिर्फ़ अब से जोड़ी जाने वाली नई फ़ोटो पर लागू होता है।
+
+android.folders.photos.use.selection.on = solstone ऐप के पूरी फ़ाइलें पढ़ने से पहले, आपका जर्नल फ़ोटो विवरण के आधार पर चुनता है कि कौन-सी फ़ोटो लानी हैं।
+
+android.folders.photos.use.selection.setup.off = इसके बंद रहने पर हर फ़ोटो इस फ़ोल्डर के अपडेट के साथ सीधे आती है। इसे चालू करने पर आपका जर्नल चुन सकता है कि कौन-सी फ़ोटो डिफ़ॉल्ट रूप से छोटे प्रीव्यू के तौर पर लानी हैं।
+
+android.folders.photos.use.selection.setup.on = solstone ऐप के पूरी फ़ाइलें पढ़ने से पहले, आपका जर्नल फ़ोटो विवरण के आधार पर चुनता है कि कौन-सी फ़ोटो लानी हैं। नीचे कोई अवधि चुनने से पुरानी फ़ोटो पर कोई असर नहीं पड़ता।

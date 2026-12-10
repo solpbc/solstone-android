@@ -1908,3 +1908,165 @@ android.deck.tile.origin.agent = 由 { $agent } 制作
 android.deck.tile.origin.file = 从文件添加
 android.deck.tile.origin.record = 来自 @{ $handle }
 android.deck.tile.origin.record.nohandle = 一张公开卡片
+
+android.folders.photos.attention.access = solstone 应用目前无法读取 { $folder } 中的照片。重新选择这个文件夹即可继续。
+
+android.folders.photos.attention.check = 未能检查完 { $folder } 中的照片。点按“立即检查”重试。
+
+android.folders.photos.choose.in.journal = 选择要导入的内容
+
+android.folders.photos.export.generic = 这看起来像是照片导出内容。打开你的 journal 查看详细信息。
+
+android.folders.photos.export.takeout = 这看起来像是 Google Takeout 导出内容。打开你的 journal 查看详细信息。
+
+android.folders.photos.future.only.held.out.note = 适用于此后新添加的照片。较早的照片保持原样，除非你扫描并选择要导入哪些照片。
+
+android.folders.photos.future.only.note = 适用于此后新添加的照片。较早的照片保持原样，除非你将其纳入。
+
+android.folders.photos.heading = 此文件夹中的照片
+
+android.folders.photos.include.older = 纳入较早的照片
+
+android.folders.photos.include.older.confirm =
+    { $count ->
+   *[other] 导入 { $count } 张照片
+    }
+
+android.folders.photos.include.older.count =
+    { $count ->
+   *[other] { $count } 张选中的照片
+    }
+
+android.folders.photos.include.older.heading = 查找多早的照片
+
+android.folders.photos.include.older.none = 此范围内没有选中的照片。
+
+android.folders.photos.interpretation = 此文件夹的种类
+
+android.folders.photos.interpretation.note = 设为个人照片合集后，你的 journal 可从此文件夹中带日期的照片里选择。混合文件夹会排除照片，除非照片带有日期且位于相机文件夹中，或带有日期且有正面评分、说明文字或关键词。在你的 journal 里，你可以检查已排除的照片，并纳入符合条件的照片。截图不会纳入照片选择。
+
+android.folders.photos.keep.originals = 保留全尺寸照片文件
+
+android.folders.photos.keep.originals.desc = 默认导入所选照片的小尺寸预览图。打开后，此后新选中的照片会保留 android 提供的全尺寸文件（支持的格式，最大 64 MB）。android 可能会移除位置信息，且 solstone 应用无法验证这些文件是否与原始文件一致。你的 journal 里已有的照片保持原样。
+
+android.folders.photos.keep.originals.desc.with.location = 默认导入所选照片的小尺寸预览图。打开后，此后新选中的照片会保留全尺寸原始文件（支持的格式，最大 64 MB）。你的 journal 里已有的照片保持原样。
+
+android.folders.photos.locations.continue = 继续
+
+android.folders.photos.locations.desc = 照片仍会导入，但不含位置信息。打开此项，即可保留照片的拍摄地点。
+
+android.folders.photos.locations.desc.may.omit = 照片仍会导入，但 android 可能会省略位置信息。打开此项，即可保留照片的拍摄地点。
+
+android.folders.photos.locations.heading = 照片位置
+
+android.folders.photos.locations.open.settings = 打开应用设置
+
+android.folders.photos.locations.prompt.body = 要在照片进入你的 journal 时保留拍摄地点，android 会请求权限。下一个提示会请求访问照片和视频，选择“全部允许”即可保留照片位置。solstone 应用仍只读取你选择的文件夹。
+
+android.folders.photos.locations.prompt.body.allow = 要在照片进入你的 journal 时保留拍摄地点，android 会请求权限。下一个提示会请求访问照片和视频，选择“允许”即可保留照片位置。solstone 应用仍只读取你选择的文件夹。
+
+android.folders.photos.locations.prompt.body.photos.media = 要在照片进入你的 journal 时保留拍摄地点，android 会请求权限。下一个提示会请求访问照片和媒体，选择“允许”即可保留照片位置。solstone 应用仍只读取你选择的文件夹。
+
+android.folders.photos.locations.prompt.title = 保留照片位置？
+
+android.folders.photos.locations.settings.desc = 照片仍会导入，但不含位置信息。在应用设置中，打开“权限”，再打开“照片和视频”，然后选择“始终全部允许”，即可保留拍摄地点。solstone 应用仍只读取你选择的文件夹。
+
+android.folders.photos.locations.settings.desc.allow = 照片仍会导入，但 android 可能会省略位置信息。在应用设置中，打开“权限”，再打开“照片和视频”，然后选择“允许”，即可保留拍摄地点。solstone 应用仍只读取你选择的文件夹。
+
+android.folders.photos.locations.settings.desc.files.media = 照片仍会导入，但 android 可能会省略位置信息。在应用设置中，打开“权限”，再打开“文件和媒体”，然后选择“仅允许访问媒体文件”，即可保留拍摄地点。solstone 应用仍只读取你选择的文件夹。
+
+android.folders.photos.locations.settings.desc.storage = 照片仍会导入，但 android 可能会省略位置信息。在应用设置中，打开“权限”，再打开“存储空间”，然后选择“允许”，即可保留拍摄地点。solstone 应用仍只读取你选择的文件夹。
+
+android.folders.photos.locations.skip = 暂时跳过
+
+android.folders.photos.locations.turn.on = 打开照片位置
+
+android.folders.photos.mixed = 混合文件夹
+
+android.folders.photos.open.journal = 在你的 journal 里打开
+
+android.folders.photos.personal = 个人照片合集
+
+android.folders.photos.row.choose = 在你的 journal 里选择照片
+
+android.folders.photos.row.discovering = 正在检查照片详细信息…
+
+android.folders.photos.scan.older = 扫描较早的照片
+
+android.folders.photos.span.activity.only = 这个范围涵盖此文件夹中的其余内容。较早的照片保持原样。
+
+android.folders.photos.status.choose = 扫描完成。打开你的 journal 选择要导入的内容。
+
+android.folders.photos.status.counts =
+    { $selected ->
+   *[other] 所选 { $selected } 张照片中已有 { $inJournal } 张在你的 journal 里
+    }
+
+android.folders.photos.status.discovering = 正在这台手机上检查照片详细信息…
+
+android.folders.photos.status.discovering.count =
+    { $count ->
+   *[other] 正在检查照片详细信息（目前已找到 { $count } 张照片）…
+    }
+
+android.folders.photos.status.in.journal =
+    { $count ->
+   *[other] 你的 journal 里有 { $count } 张照片
+    }
+
+android.folders.photos.status.none = 还没有选中的照片。
+
+android.folders.photos.status.originals =
+    { $count ->
+   *[other] 已选 { $count } 个全尺寸文件
+    }
+
+android.folders.photos.status.paused = 照片选择已暂停。不会有照片进来。
+
+android.folders.photos.status.pending.journal =
+    { $count ->
+   *[other] 已收到 { $count } 张，等待在你的 journal 里处理
+    }
+
+android.folders.photos.status.receiving =
+    { $selected ->
+   *[other] 所选 { $selected } 张照片中已收到 { $received } 张
+    }
+
+android.folders.photos.status.scan.paused = 照片扫描已暂停。保持 solstone 应用打开，继续完成详细信息扫描。
+
+android.folders.photos.status.scanning = 正在扫描照片详细信息…扫描期间不会有照片进来。
+
+android.folders.photos.status.unavailable =
+    { $count ->
+   *[other] { $count } 张照片不可用
+    }
+
+android.folders.photos.status.undated =
+    { $count ->
+   *[other] { $count } 张照片没有拍摄日期。在你的 journal 里检查。
+    }
+
+android.folders.photos.status.waiting.new = 等待新照片。
+
+android.folders.photos.status.waiting.phone =
+    { $count ->
+   *[other] { $count } 张照片在这台手机上等待
+    }
+
+android.folders.photos.tile.discovering = { $folder } · 正在检查照片详细信息…
+
+android.folders.photos.tile.receiving =
+    { $selected ->
+   *[other] { $folder } · 已收到 { $received } / { $selected } 张照片
+    }
+
+android.folders.photos.use.selection = 用你的 journal 选择照片
+
+android.folders.photos.use.selection.off = 现有照片保持原样。打开此选项后，仅适用于此后新添加的照片。
+
+android.folders.photos.use.selection.on = 在 solstone 应用读取完整文件之前，你的 journal 会根据照片详细信息选择要导入哪些照片。
+
+android.folders.photos.use.selection.setup.off = 关闭时，每张照片都会随此文件夹的更新直接导入。打开后，你的 journal 可选择要导入哪些照片，默认导入小尺寸预览图。
+
+android.folders.photos.use.selection.setup.on = 在 solstone 应用读取完整文件之前，你的 journal 会根据照片详细信息选择要导入哪些照片。在下方选择范围不会影响较早的照片。

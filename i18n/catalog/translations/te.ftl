@@ -1970,3 +1970,177 @@ android.deck.tile.origin.record = @{ $handle } నుండి
 
 android.deck.tile.origin.record.nohandle = పబ్లిక్ టైల్
 android.legal.english.notice = గోప్యతా విధానం ఇంగ్లీష్‌లో ఉంది. మీకు ప్రశ్నలు ఉంటే, support.solstone.appలో అడగండి.
+
+android.folders.photos.attention.access = solstone యాప్ ప్రస్తుతం { $folder } ఫోల్డర్‌లోని ఫోటోలను చదవలేకపోతోంది. కొనసాగించడానికి ఫోల్డర్‌ను మళ్ళీ ఎంచుకోండి.
+
+android.folders.photos.attention.check = { $folder } ఫోల్డర్‌లోని ఫోటోలను సరిచూడటం పూర్తి చేయలేకపోయింది. మళ్ళీ ప్రయత్నించడానికి ఇప్పుడు సరిచూడండి.
+
+android.folders.photos.choose.in.journal = ఏవి రావాలో ఎంచుకోండి
+
+android.folders.photos.export.generic = ఇది ఫోటో ఎక్స్‌పోర్ట్ లాగా ఉంది. వివరాల కోసం మీ జర్నల్ తెరవండి.
+
+android.folders.photos.export.takeout = ఇది Google Takeout ఎక్స్‌పోర్ట్ లాగా ఉంది. వివరాల కోసం మీ జర్నల్ తెరవండి.
+
+android.folders.photos.future.only.held.out.note = ఇకపై చేరే కొత్త ఫోటోలకు వర్తిస్తుంది. ఏవి రావాలో ఎంచుకోవడానికి మీరు పాత ఫోటోలను స్కాన్ చేసే వరకు అవి అలాగే ఉంటాయి.
+
+android.folders.photos.future.only.note = ఇకపై చేరే కొత్త ఫోటోలకు వర్తిస్తుంది. మీరు పాత ఫోటోలను చేర్చే వరకు అవి అలాగే ఉంటాయి.
+
+android.folders.photos.heading = ఈ ఫోల్డర్‌లోని ఫోటోలు
+
+android.folders.photos.include.older = పాత ఫోటోలను చేర్చండి
+
+android.folders.photos.include.older.confirm =
+    { $count ->
+        [one] { $count } ఫోటోను తీసుకురండి
+       *[other] { $count } ఫోటోలను తీసుకురండి
+    }
+
+android.folders.photos.include.older.count =
+    { $count ->
+        [one] ఎంచుకున్న { $count } ఫోటో
+       *[other] ఎంచుకున్న { $count } ఫోటోలు
+    }
+
+android.folders.photos.include.older.heading = ఫోటోల కోసం ఎంత వెనుకకు వెతకాలి
+
+android.folders.photos.include.older.none = ఈ పరిధిలో ఎంచుకున్న ఫోటోలేవీ లేవు.
+
+android.folders.photos.interpretation = ఇది ఎలాంటి ఫోల్డర్
+
+android.folders.photos.interpretation.note = వ్యక్తిగత ఫోటో సేకరణలలో ఈ ఫోల్డర్‌లోని తేదీ ఉన్న ఫోటోల నుండి మీ జర్నల్ ఎంచుకోగలదు. తేదీ ఉండి కెమెరా ఫోల్డర్‌లో ఉంటే, లేదా తేదీతో పాటు సానుకూల రేటింగ్, క్యాప్షన్ లేదా కీవర్డ్‌లు ఉంటే తప్ప, మిశ్రమ ఫోల్డర్‌లు ఫోటోలను మినహాయిస్తాయి. మినహాయించిన ఫోటోలను మీ జర్నల్‌లో సమీక్షించి, అర్హమైన వాటిని చేర్చవచ్చు. స్క్రీన్‌షాట్‌లు ఫోటో ఎంపికలో చేరవు.
+
+android.folders.photos.keep.originals = పూర్తి పరిమాణ ఫోటో ఫైల్‌లను ఉంచండి
+
+android.folders.photos.keep.originals.desc = ఎంచుకున్న ఫోటోల చిన్న ప్రివ్యూలు డిఫాల్ట్‌గా వస్తాయి. దీన్ని ఆన్ చేస్తే ఇకపై కొత్తగా ఎంచుకునే ఫోటోలకు android అందుబాటులో ఉంచే పూర్తి పరిమాణ ఫైల్‌లను (మద్దతు ఉన్న ఫార్మాట్‌లలో 64 MB వరకు) ఉంచుతుంది. android లొకేషన్‌ను తొలగించవచ్చు, అలాగే ఆ ఫైల్‌లు అసలు ప్రతులతో సరిపోతాయో లేదో ధృవీకరించడం solstone యాప్‌కు సాధ్యం కాదు. ఇప్పటికే మీ జర్నల్‌లో ఉన్న ఫోటోలు అలాగే ఉంటాయి.
+
+android.folders.photos.keep.originals.desc.with.location = ఎంచుకున్న ఫోటోల చిన్న ప్రివ్యూలు డిఫాల్ట్‌గా వస్తాయి. దీన్ని ఆన్ చేస్తే ఇకపై కొత్తగా ఎంచుకునే ఫోటోలకు పూర్తి పరిమాణ అసలు ఫైల్‌లను (మద్దతు ఉన్న ఫార్మాట్‌లలో 64 MB వరకు) ఉంచుతుంది. ఇప్పటికే మీ జర్నల్‌లో ఉన్న ఫోటోలు అలాగే ఉంటాయి.
+
+android.folders.photos.locations.continue = కొనసాగించండి
+
+android.folders.photos.locations.desc = లొకేషన్‌లు లేకుండానే ఫోటోలు వస్తూనే ఉంటాయి. ఫోటోలు తీసిన ప్రదేశాన్ని ఉంచడానికి దీన్ని ఆన్ చేయండి.
+
+android.folders.photos.locations.desc.may.omit = ఫోటోలు వస్తూనే ఉంటాయి, కానీ android లొకేషన్‌లను మినహాయించవచ్చు. ఫోటోలు తీసిన ప్రదేశాన్ని ఉంచడానికి దీన్ని ఆన్ చేయండి.
+
+android.folders.photos.locations.heading = ఫోటో లొకేషన్‌లు
+
+android.folders.photos.locations.open.settings = యాప్ సెట్టింగ్‌లు తెరవండి
+
+android.folders.photos.locations.prompt.body = ఫోటోలు మీ జర్నల్‌లోకి వచ్చేటప్పుడు అవి తీసిన ప్రదేశాన్ని ఉంచడానికి android అనుమతి అడుగుతుంది. తర్వాతి ప్రాంప్ట్ ఫోటోలు, వీడియోలు యాక్సెస్ చేయడానికి అడుగుతుంది, అందులో "అన్నీ అనుమతించండి" ఎంచుకుంటే ఫోటో లొకేషన్‌లు ఉంటాయి. solstone యాప్ ఇప్పటికీ మీరు ఎంచుకున్న ఫోల్డర్‌లను మాత్రమే చదువుతుంది.
+
+android.folders.photos.locations.prompt.body.allow = ఫోటోలు మీ జర్నల్‌లోకి వచ్చేటప్పుడు అవి తీసిన ప్రదేశాన్ని ఉంచడానికి android అనుమతి అడుగుతుంది. తర్వాతి ప్రాంప్ట్ ఫోటోలు, వీడియోలు యాక్సెస్ చేయడానికి అడుగుతుంది, అందులో "అనుమతించండి" ఎంచుకుంటే ఫోటో లొకేషన్‌లు ఉంటాయి. solstone యాప్ ఇప్పటికీ మీరు ఎంచుకున్న ఫోల్డర్‌లను మాత్రమే చదువుతుంది.
+
+android.folders.photos.locations.prompt.body.photos.media = ఫోటోలు మీ జర్నల్‌లోకి వచ్చేటప్పుడు అవి తీసిన ప్రదేశాన్ని ఉంచడానికి android అనుమతి అడుగుతుంది. తర్వాతి ప్రాంప్ట్ ఫోటోలు, మీడియా ఫైళ్లను యాక్సెస్ చేయడానికి అడుగుతుంది, అందులో "అనుమతించండి" ఎంచుకుంటే ఫోటో లొకేషన్‌లు ఉంటాయి. solstone యాప్ ఇప్పటికీ మీరు ఎంచుకున్న ఫోల్డర్‌లను మాత్రమే చదువుతుంది.
+
+android.folders.photos.locations.prompt.title = ఫోటో లొకేషన్‌లను ఉంచాలా?
+
+android.folders.photos.locations.settings.desc = లొకేషన్‌లు లేకుండానే ఫోటోలు వస్తూనే ఉంటాయి. అవి తీసిన ప్రదేశాన్ని ఉంచడానికి యాప్ సెట్టింగ్‌లలో అనుమతులు తెరిచి, తర్వాత ఫోటోలు, వీడియోలు తెరిచి, "అన్నింటినీ ఎల్లవేళలా అనుమతించండి" ఎంచుకోండి. solstone యాప్ ఇప్పటికీ మీరు ఎంచుకున్న ఫోల్డర్‌లను మాత్రమే చదువుతుంది.
+
+android.folders.photos.locations.settings.desc.allow = ఫోటోలు వస్తూనే ఉంటాయి, కానీ android లొకేషన్‌లను మినహాయించవచ్చు. అవి తీసిన ప్రదేశాన్ని ఉంచడానికి యాప్ సెట్టింగ్‌లలో అనుమతులు తెరిచి, తర్వాత ఫోటోలు, వీడియోలు తెరిచి, "అనుమతించండి" ఎంచుకోండి. solstone యాప్ ఇప్పటికీ మీరు ఎంచుకున్న ఫోల్డర్‌లను మాత్రమే చదువుతుంది.
+
+android.folders.photos.locations.settings.desc.files.media = ఫోటోలు వస్తూనే ఉంటాయి, కానీ android లొకేషన్‌లను మినహాయించవచ్చు. అవి తీసిన ప్రదేశాన్ని ఉంచడానికి యాప్ సెట్టింగ్‌లలో అనుమతులు తెరిచి, తర్వాత ఫైల్స్, మీడియా తెరిచి, "మీడియాకు మాత్రమే యాక్సెస్‌ను అనుమతించండి" ఎంచుకోండి. solstone యాప్ ఇప్పటికీ మీరు ఎంచుకున్న ఫోల్డర్‌లను మాత్రమే చదువుతుంది.
+
+android.folders.photos.locations.settings.desc.storage = ఫోటోలు వస్తూనే ఉంటాయి, కానీ android లొకేషన్‌లను మినహాయించవచ్చు. అవి తీసిన ప్రదేశాన్ని ఉంచడానికి యాప్ సెట్టింగ్‌లలో అనుమతులు తెరిచి, తర్వాత నిల్వ తెరిచి, "అనుమతించండి" ఎంచుకోండి. solstone యాప్ ఇప్పటికీ మీరు ఎంచుకున్న ఫోల్డర్‌లను మాత్రమే చదువుతుంది.
+
+android.folders.photos.locations.skip = ఇప్పటికి దాటవేయండి
+
+android.folders.photos.locations.turn.on = ఫోటో లొకేషన్‌లను ఆన్ చేయండి
+
+android.folders.photos.mixed = మిశ్రమ ఫోల్డర్
+
+android.folders.photos.open.journal = మీ జర్నల్‌లో తెరవండి
+
+android.folders.photos.personal = వ్యక్తిగత ఫోటో సేకరణ
+
+android.folders.photos.row.choose = మీ జర్నల్‌లో ఫోటోలను ఎంచుకోండి
+
+android.folders.photos.row.discovering = ఫోటో వివరాలను సరిచూస్తోంది…
+
+android.folders.photos.scan.older = పాత ఫోటోలను స్కాన్ చేయండి
+
+android.folders.photos.span.activity.only = ఈ పరిధి ఈ ఫోల్డర్‌లోని మిగిలిన అన్నింటికీ వర్తిస్తుంది. పాత ఫోటోలు అలాగే ఉంటాయి.
+
+android.folders.photos.status.choose = స్కాన్ పూర్తయింది. ఏవి రావాలో ఎంచుకోవడానికి మీ జర్నల్ తెరవండి.
+
+android.folders.photos.status.counts =
+    { $selected ->
+        [one] ఎంచుకున్న { $selected } ఫోటోలో { $inJournal } మీ జర్నల్‌లో
+       *[other] ఎంచుకున్న { $selected } ఫోటోలలో { $inJournal } మీ జర్నల్‌లో
+    }
+
+android.folders.photos.status.discovering = ఈ ఫోన్‌లో ఫోటో వివరాలను సరిచూస్తోంది…
+
+android.folders.photos.status.discovering.count =
+    { $count ->
+        [one] ఫోటో వివరాలను సరిచూస్తోంది (ఇప్పటి వరకు { $count } ఫోటో దొరికింది)…
+       *[other] ఫోటో వివరాలను సరిచూస్తోంది (ఇప్పటి వరకు { $count } ఫోటోలు దొరికాయి)…
+    }
+
+android.folders.photos.status.in.journal =
+    { $count ->
+        [one] మీ జర్నల్‌లో { $count } ఫోటో
+       *[other] మీ జర్నల్‌లో { $count } ఫోటోలు
+    }
+
+android.folders.photos.status.none = ఇంకా ఫోటోలేవీ ఎంచుకోలేదు.
+
+android.folders.photos.status.originals =
+    { $count ->
+        [one] { $count } పూర్తి పరిమాణ ఫైల్ ఎంచుకున్నారు
+       *[other] { $count } పూర్తి పరిమాణ ఫైల్‌లు ఎంచుకున్నారు
+    }
+
+android.folders.photos.status.paused = ఫోటో ఎంపిక పాజ్ అయి ఉంది. ఫోటోలేవీ రావడం లేదు.
+
+android.folders.photos.status.pending.journal =
+    { $count ->
+        [one] { $count } అందింది, మీ జర్నల్‌లో ప్రాసెస్ కావడానికి వేచి ఉంది
+       *[other] { $count } అందాయి, మీ జర్నల్‌లో ప్రాసెస్ కావడానికి వేచి ఉన్నాయి
+    }
+
+android.folders.photos.status.receiving =
+    { $selected ->
+        [one] ఎంచుకున్న { $selected } ఫోటోలో { $received } అందింది
+       *[other] ఎంచుకున్న { $selected } ఫోటోలలో { $received } అందాయి
+    }
+
+android.folders.photos.status.scan.paused = ఫోటో స్కాన్ పాజ్ అయి ఉంది. వివరాల స్కాన్ పూర్తి చేయడానికి solstone యాప్‌ను తెరిచి ఉంచండి.
+
+android.folders.photos.status.scanning = ఫోటో వివరాలు స్కాన్ చేస్తోంది… స్కాన్ జరుగుతున్నప్పుడు ఫోటోలేవీ రావు.
+
+android.folders.photos.status.unavailable =
+    { $count ->
+        [one] { $count } ఫోటో అందుబాటులో లేదు
+       *[other] { $count } ఫోటోలు అందుబాటులో లేవు
+    }
+
+android.folders.photos.status.undated =
+    { $count ->
+        [one] తీసిన తేదీ లేని { $count } ఫోటో. మీ జర్నల్‌లో సమీక్షించండి.
+       *[other] తీసిన తేదీ లేని { $count } ఫోటోలు. మీ జర్నల్‌లో సమీక్షించండి.
+    }
+
+android.folders.photos.status.waiting.new = కొత్త ఫోటోల కోసం వేచి ఉంది.
+
+android.folders.photos.status.waiting.phone =
+    { $count ->
+        [one] ఈ ఫోన్‌లో { $count } ఫోటో వేచి ఉంది
+       *[other] ఈ ఫోన్‌లో { $count } ఫోటోలు వేచి ఉన్నాయి
+    }
+
+android.folders.photos.tile.discovering = { $folder } · ఫోటో వివరాలను సరిచూస్తోంది…
+
+android.folders.photos.tile.receiving =
+    { $selected ->
+        [one] { $folder } · { $selected } ఫోటోలో { $received } అందింది
+       *[other] { $folder } · { $selected } ఫోటోలలో { $received } అందాయి
+    }
+
+android.folders.photos.use.selection = మీ జర్నల్‌తో ఫోటోలను ఎంచుకోండి
+
+android.folders.photos.use.selection.off = ఇప్పటికే ఉన్న ఫోటోలు అలాగే ఉంటాయి. దీన్ని ఆన్ చేయడం ఇకపై చేరే కొత్త ఫోటోలకు మాత్రమే వర్తిస్తుంది.
+
+android.folders.photos.use.selection.on = solstone యాప్ పూర్తి ఫైల్‌లను చదివే ముందే, ఫోటో వివరాల ఆధారంగా ఏ ఫోటోలు తీసుకురావాలో మీ జర్నల్ ఎంచుకుంటుంది.
+
+android.folders.photos.use.selection.setup.off = ఇది ఆఫ్‌లో ఉన్నప్పుడు, ఈ ఫోల్డర్ అప్‌డేట్‌లతో పాటు ప్రతి ఫోటో నేరుగా వస్తుంది. దీన్ని ఆన్ చేస్తే, ఏ ఫోటోలను డిఫాల్ట్‌గా చిన్న ప్రివ్యూలుగా తీసుకురావాలో మీ జర్నల్ ఎంచుకోగలదు.
+
+android.folders.photos.use.selection.setup.on = solstone యాప్ పూర్తి ఫైల్‌లను చదివే ముందే, ఫోటో వివరాల ఆధారంగా ఏ ఫోటోలు తీసుకురావాలో మీ జర్నల్ ఎంచుకుంటుంది. కింద పరిధిని ఎంచుకున్నా పాత ఫోటోలు అలాగే ఉంటాయి.
