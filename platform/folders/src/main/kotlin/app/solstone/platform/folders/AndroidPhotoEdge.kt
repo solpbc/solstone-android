@@ -6,8 +6,12 @@ package app.solstone.platform.folders
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract.Document
+import android.system.ErrnoException
 import android.system.Os
+import android.system.OsConstants
+import android.system.StructStat
 import app.solstone.core.folders.ExtractedPhotoMetadata
 import app.solstone.core.folders.MAX_HEADER_READ_BYTES
 import app.solstone.core.folders.MAX_SIDECAR_BYTES
@@ -27,6 +31,7 @@ import app.solstone.core.folders.extensionLower
 import app.solstone.core.folders.finalizeEdgeMetadata
 import app.solstone.core.folders.inspectStillHeader
 import app.solstone.core.folders.isExternalStorageTreeUri
+import app.solstone.platform.foldersync.FolderDocument
 import app.solstone.platform.foldersync.IncompleteFolderListing
 import app.solstone.platform.foldersync.SafFolder
 import app.solstone.platform.foldersync.SafOpenResult
@@ -35,6 +40,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -48,10 +54,12 @@ import java.security.MessageDigest
  *   placeholders while `allowRemote == false`.
  * - Fail-closed original-byte provenance: Android's `ExternalStorageProvider` / `MediaProvider`
  *   FUSE layer transparently redacts EXIF GPS, GPS ASCII/undefined tags, XMP segments, or
- *   container boxes while preserving `S_ISREG` and file size whenever `ACCESS_MEDIA_LOCATION` is
- *   not granted and allowed. Provenance is evaluated live before opening and after reading; a
- *   negative redaction detector or null/unknown header NEVER proves unmodified original bytes, and
- *   unproven SAF bytes always omit `sender_original_sha256` and label the rendition
+ *   container boxes while preserving `S_ISREG` and file size whenever required media-location
+ *   access is missing, and on Android 10–12L (`API 29–32`) plain SAF remains redacted even after
+ *   permissions are granted so unredacted reads use `MediaStore.setRequireOriginal` after live SAF
+ *   validation inside the owner-chosen tree. Provenance is evaluated live before opening and after
+ *   reading; a negative redaction detector or null/unknown header NEVER proves unmodified original
+ *   bytes, and unproven bytes always omit `sender_original_sha256` and label the rendition
  *   `provider_transformed` (including under `keep_originals`).
  * - Streams `Original` uploads into a staged temp file (zero 64 MiB heap buffering).
  */
@@ -61,11 +69,17 @@ class AndroidPhotoEdge(
     val counters: PhotoIoCounters = PhotoIoCounters(),
     private val currentSignal: () -> CancellationSignal? = { null },
     /**
-     * Live predicate returning `true` only when the current process holds verified unredacted SAF
-     * read access for local `ExternalStorageProvider` files (for example, `ACCESS_MEDIA_LOCATION`
-     * granted and allowed on Android 14+). Defaults to `{ false }` (fail-closed).
+     * Live predicate returning `true` only when the current process holds verified unredacted
+     * photo-location read access for local `ExternalStorageProvider` files. Defaults to `{ false }`
+     * (fail-closed).
      */
     private val safOriginalBytesProvenProvider: () -> Boolean = { false },
+    /**
+     * When `true` (Android 10–12L / API 29–32), plain SAF is never treated as proven unredacted;
+     * unredacted reads require [openMediaStoreOriginalDescriptor] after SAF validation.
+     */
+    private val requiresMediaStoreOriginalRoute: Boolean = false,
+    private val openMediaStoreOriginalDescriptor: ((Uri, String, CancellationSignal?) -> MediaStoreOpenResult)? = null,
 ) : PhotoEdge {
     constructor(
         saf: SafFolder,
@@ -97,7 +111,45 @@ class AndroidPhotoEdge(
     private fun activeSignal(): CancellationSignal? = threadSignal.get() ?: currentSignal()
 
     override fun safOriginalProvenNow(treeUri: String): Boolean =
-        isExternalStorageTreeUri(treeUri) && safOriginalBytesProvenProvider()
+        !requiresMediaStoreOriginalRoute &&
+            isExternalStorageTreeUri(treeUri) &&
+            safOriginalBytesProvenProvider()
+
+    private sealed interface SafPrecheck {
+        data class Ok(val doc: FolderDocument) : SafPrecheck
+        data object Missing : SafPrecheck
+        data object PermissionLost : SafPrecheck
+        data object Placeholder : SafPrecheck
+        data object Unavailable : SafPrecheck
+    }
+
+    private fun precheckSafDocument(
+        uri: Uri,
+        docId: String,
+        signal: CancellationSignal?,
+        allowPlaceholder: Boolean,
+    ): SafPrecheck {
+        signal?.throwIfCanceled()
+        val before = try {
+            saf.documentMetadata(uri, docId, signal)
+        } catch (e: OperationCanceledException) {
+            throw e
+        } catch (_: SecurityException) {
+            return SafPrecheck.PermissionLost
+        } catch (_: IncompleteFolderListing) {
+            return SafPrecheck.Unavailable
+        } catch (_: IOException) {
+            return SafPrecheck.Unavailable
+        } catch (_: ErrnoException) {
+            return SafPrecheck.Unavailable
+        } ?: return SafPrecheck.Missing
+
+        if (before.directory) return SafPrecheck.Missing
+        if (!allowPlaceholder && before.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0) {
+            return SafPrecheck.Placeholder
+        }
+        return SafPrecheck.Ok(before)
+    }
 
     private fun classifySafOriginalTrust(
         isExternal: Boolean,
@@ -132,34 +184,102 @@ class AndroidPhotoEdge(
         val provenBefore = safOriginalBytesProvenProvider()
 
         var isRegular = false
-        val extracted = when (
-            val opened = saf.openReadableDescriptor(uri, docId, signal, allowPlaceholder = allowRemote) { pfd, doc, regular, _ ->
-                isRegular = regular
-                if (!isExternal) counters.recordRemoteHydration()
-                if (regular) {
-                    val channel = FileInputStream(pfd.fileDescriptor).channel
-                    val fileLen = runCatching { channel.size() }.getOrNull() ?: doc.file.size ?: 0L
-                    inspectStillHeader(FileChannelSeekableSource(channel, fileLen))
-                } else {
-                    val buf = readCappedSequential(FileInputStream(pfd.fileDescriptor), MAX_HEADER_READ_BYTES.toInt(), signal)
-                    inspectStillHeader(buf)
+        var usedOriginalRoute = !requiresMediaStoreOriginalRoute
+        var extracted: ExtractedPhotoMetadata? = null
+        var inspectedViaMediaStore = false
+
+        if (requiresMediaStoreOriginalRoute && isExternal && provenBefore && openMediaStoreOriginalDescriptor != null) {
+            val before = when (val pre = precheckSafDocument(uri, docId, signal, allowPlaceholder = allowRemote)) {
+                is SafPrecheck.Ok -> pre.doc
+                SafPrecheck.Placeholder -> return PhotoEdgeMetadataResult.CloudOnly
+                SafPrecheck.Missing, SafPrecheck.PermissionLost, SafPrecheck.Unavailable ->
+                    return PhotoEdgeMetadataResult.Unavailable
+            }
+            when (val openRes = openMediaStoreOriginalDescriptor.invoke(uri, docId, signal)) {
+                is MediaStoreOpenResult.Opened -> {
+                    inspectedViaMediaStore = true
+                    usedOriginalRoute = true
+                    extracted = try {
+                        openRes.descriptor.use { pfd ->
+                            val rawStat = Os.fstat(pfd.fileDescriptor)
+                            val firstStat = rawStat.takeIf { OsConstants.S_ISREG(it.st_mode) }
+                            isRegular = firstStat != null
+                            if (firstStat != null && before.file.size != null && firstStat.st_size != before.file.size) {
+                                return PhotoEdgeMetadataResult.Unavailable
+                            }
+                            val parsed = if (firstStat != null) {
+                                val channel = FileInputStream(pfd.fileDescriptor).channel
+                                val fileLen = runCatching { channel.size() }.getOrNull() ?: firstStat.st_size
+                                inspectStillHeader(FileChannelSeekableSource(channel, fileLen))
+                            } else {
+                                val buf = readCappedSequential(
+                                    FileInputStream(pfd.fileDescriptor),
+                                    MAX_HEADER_READ_BYTES.toInt(),
+                                    signal,
+                                )
+                                inspectStillHeader(buf)
+                            }
+                            val lastStat = firstStat?.let { Os.fstat(pfd.fileDescriptor) }
+                            val after = saf.documentMetadata(uri, docId, signal)
+                            if (before != after ||
+                                (firstStat != null && !sameStat(firstStat, lastStat))
+                            ) {
+                                return PhotoEdgeMetadataResult.Unavailable
+                            }
+                            parsed
+                        }
+                    } catch (e: OperationCanceledException) {
+                        throw e
+                    } catch (_: SecurityException) {
+                        return PhotoEdgeMetadataResult.Unavailable
+                    } catch (_: IncompleteFolderListing) {
+                        return PhotoEdgeMetadataResult.Unavailable
+                    } catch (_: IOException) {
+                        return PhotoEdgeMetadataResult.Unavailable
+                    } catch (_: ErrnoException) {
+                        return PhotoEdgeMetadataResult.Unavailable
+                    }
+                }
+                MediaStoreOpenResult.TransientUnavailable -> return PhotoEdgeMetadataResult.Unavailable
+                MediaStoreOpenResult.NotIndexedOrRefused -> {
+                    usedOriginalRoute = false
                 }
             }
-        ) {
-            is SafOpenResult.Ok -> opened.value
-            SafOpenResult.Placeholder -> return PhotoEdgeMetadataResult.CloudOnly
-            SafOpenResult.Missing, SafOpenResult.PermissionLost, SafOpenResult.Unavailable ->
-                return PhotoEdgeMetadataResult.Unavailable
-        } ?: return PhotoEdgeMetadataResult.NotSupportedStill
+        }
+
+        if (!inspectedViaMediaStore) {
+            extracted = when (
+                val opened = saf.openReadableDescriptor(uri, docId, signal, allowPlaceholder = allowRemote) { pfd, doc, regular, _ ->
+                    isRegular = regular
+                    if (!isExternal) counters.recordRemoteHydration()
+                    if (regular) {
+                        val channel = FileInputStream(pfd.fileDescriptor).channel
+                        val fileLen = runCatching { channel.size() }.getOrNull() ?: doc.file.size ?: 0L
+                        inspectStillHeader(FileChannelSeekableSource(channel, fileLen))
+                    } else {
+                        val buf = readCappedSequential(FileInputStream(pfd.fileDescriptor), MAX_HEADER_READ_BYTES.toInt(), signal)
+                        inspectStillHeader(buf)
+                    }
+                }
+            ) {
+                is SafOpenResult.Ok -> opened.value
+                SafOpenResult.Placeholder -> return PhotoEdgeMetadataResult.CloudOnly
+                SafOpenResult.Missing, SafOpenResult.PermissionLost, SafOpenResult.Unavailable ->
+                    return PhotoEdgeMetadataResult.Unavailable
+            }
+        }
+
+        val parsedHeader = extracted ?: return PhotoEdgeMetadataResult.NotSupportedStill
 
         val provenAfter = safOriginalBytesProvenProvider()
-        val provenAtRead = provenBefore && provenAfter
+        val permissionHeldAtRead = provenBefore && provenAfter
+        val provenAtRead = permissionHeldAtRead && (!requiresMediaStoreOriginalRoute || usedOriginalRoute)
         val sidecarBytes = if (sidecarState == SidecarPairingState.UNIQUE && sidecarDocId != null) {
             readBoundedSidecar(uri, sidecarDocId, signal, allowRemote)
         } else {
             null
         }
-        val finalized = finalizeEdgeMetadata(extracted, sidecarState, sidecarBytes, counters)
+        val finalized = finalizeEdgeMetadata(parsedHeader, sidecarState, sidecarBytes, counters)
         val transformReason = classifySafOriginalTrust(
             isExternal = isExternal,
             isRegular = isRegular,
@@ -170,7 +290,7 @@ class AndroidPhotoEdge(
             metadata = finalized,
             sourceOriginalTrustworthy = transformReason == null,
             transformReason = transformReason,
-            mediaLocationAccessHeld = isExternal && provenAtRead,
+            mediaLocationAccessHeld = isExternal && permissionHeldAtRead,
         )
     }
 
@@ -231,6 +351,40 @@ class AndroidPhotoEdge(
         val signal = activeSignal() ?: CancellationSignal()
         val provenBefore = safOriginalBytesProvenProvider()
 
+        if (requiresMediaStoreOriginalRoute) {
+            val before = when (val pre = precheckSafDocument(uri, docId, signal, allowPlaceholder = allowRemote)) {
+                is SafPrecheck.Ok -> pre.doc
+                SafPrecheck.Missing -> return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
+                SafPrecheck.PermissionLost -> return PhotoEdgeResult.Err(PhotoPrepareFailure.PermissionLost)
+                SafPrecheck.Placeholder -> return PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting)
+                SafPrecheck.Unavailable -> return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not open photo for hashing"))
+            }
+            val beforeSize = before.file.size
+            if (beforeSize != null && beforeSize > maxBytes) {
+                return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+            }
+            if (!provenBefore) {
+                return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_saf_unverified_original"))
+            }
+            val opener = openMediaStoreOriginalDescriptor
+                ?: return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_saf_unverified_original"))
+            return when (val openRes = opener.invoke(uri, docId, signal)) {
+                MediaStoreOpenResult.NotIndexedOrRefused ->
+                    PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_saf_unverified_original"))
+                MediaStoreOpenResult.TransientUnavailable ->
+                    PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not open photo for hashing"))
+                is MediaStoreOpenResult.Opened -> hashMediaStoreDescriptor(
+                    uri = uri,
+                    docId = docId,
+                    before = before,
+                    descriptor = openRes.descriptor,
+                    maxBytes = maxBytes,
+                    signal = signal,
+                    provenBefore = provenBefore,
+                )
+            }
+        }
+
         val result = saf.openReadableDescriptor(uri, docId, signal, allowPlaceholder = allowRemote) { pfd, before, isRegular, _ ->
             if (!isRegular) {
                 return@openReadableDescriptor PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("non_regular_file"))
@@ -275,13 +429,7 @@ class AndroidPhotoEdge(
             }
             val lastStat = runCatching { Os.fstat(pfd.fileDescriptor) }.getOrNull()
             val after = runCatching { saf.documentMetadata(uri, docId, signal) }.getOrNull()
-            if (before != after || lastStat == null ||
-                firstStat.st_size != lastStat.st_size ||
-                firstStat.st_mtime != lastStat.st_mtime ||
-                firstStat.st_ino != lastStat.st_ino ||
-                firstStat.st_dev != lastStat.st_dev ||
-                firstStat.st_size != total
-            ) {
+            if (before != after || !sameStat(firstStat, lastStat) || firstStat.st_size != total) {
                 return@openReadableDescriptor PhotoEdgeResult.Err(PhotoPrepareFailure.RevisionChanged)
             }
             val provenAfter = safOriginalBytesProvenProvider()
@@ -300,6 +448,82 @@ class AndroidPhotoEdge(
             SafOpenResult.PermissionLost -> PhotoEdgeResult.Err(PhotoPrepareFailure.PermissionLost)
             SafOpenResult.Placeholder -> PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting)
             SafOpenResult.Unavailable -> PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not open photo for hashing"))
+        }
+    }
+
+    private fun hashMediaStoreDescriptor(
+        uri: Uri,
+        docId: String,
+        before: FolderDocument,
+        descriptor: ParcelFileDescriptor,
+        maxBytes: Long,
+        signal: CancellationSignal,
+        provenBefore: Boolean,
+    ): PhotoEdgeResult<PhotoHashOutcome> {
+        return try {
+            descriptor.use { pfd ->
+                val rawStat = Os.fstat(pfd.fileDescriptor)
+                if (!OsConstants.S_ISREG(rawStat.st_mode)) {
+                    return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("non_regular_file"))
+                }
+                if (rawStat.st_size > maxBytes) {
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+                }
+                if (before.file.size != null && rawStat.st_size != before.file.size) {
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.RevisionChanged)
+                }
+                val channel = FileInputStream(pfd.fileDescriptor).channel
+                val header = inspectStillHeader(FileChannelSeekableSource(channel, rawStat.st_size))
+                val preHashTransform = classifySafOriginalTrust(
+                    isExternal = true,
+                    isRegular = true,
+                    header = header,
+                    provenAtRead = provenBefore,
+                )
+                if (preHashTransform != null) {
+                    return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed(preHashTransform))
+                }
+
+                channel.position(0L)
+                val digest = MessageDigest.getInstance("SHA-256")
+                val byteBuf = ByteBuffer.allocate(32 * 1024)
+                var total = 0L
+                while (true) {
+                    signal.throwIfCanceled()
+                    byteBuf.clear()
+                    val n = channel.read(byteBuf)
+                    if (n < 0) break
+                    total += n.toLong()
+                    if (total > maxBytes) {
+                        return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+                    }
+                    if (n > 0) {
+                        digest.update(byteBuf.array(), 0, n)
+                    }
+                }
+                val lastStat = Os.fstat(pfd.fileDescriptor)
+                val after = saf.documentMetadata(uri, docId, signal)
+                if (before != after || !sameStat(rawStat, lastStat) || rawStat.st_size != total) {
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.RevisionChanged)
+                }
+                val provenAfter = safOriginalBytesProvenProvider()
+                if (!provenAfter) {
+                    return PhotoEdgeResult.Ok(PhotoHashOutcome.Transformed("android_saf_unverified_original"))
+                }
+                counters.recordFullRead()
+                counters.recordOriginalHash()
+                PhotoEdgeResult.Ok(PhotoHashOutcome.Trusted(digest.digest().toHexString(), total))
+            }
+        } catch (e: OperationCanceledException) {
+            throw e
+        } catch (_: SecurityException) {
+            PhotoEdgeResult.Err(PhotoPrepareFailure.PermissionLost)
+        } catch (_: IncompleteFolderListing) {
+            PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not verify photo metadata during hash"))
+        } catch (_: IOException) {
+            PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not read photo for hashing"))
+        } catch (_: ErrnoException) {
+            PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not stat photo for hashing"))
         }
     }
 
@@ -388,6 +612,52 @@ class AndroidPhotoEdge(
         val provenBefore = safOriginalBytesProvenProvider()
         targetFile.parentFile?.mkdirs()
 
+        if (requiresMediaStoreOriginalRoute && isExternal && provenBefore && openMediaStoreOriginalDescriptor != null) {
+            val before = when (val pre = precheckSafDocument(uri, docId, signal, allowPlaceholder = allowRemote)) {
+                is SafPrecheck.Ok -> pre.doc
+                SafPrecheck.Missing -> {
+                    runCatching { targetFile.delete() }
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
+                }
+                SafPrecheck.PermissionLost -> {
+                    runCatching { targetFile.delete() }
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.PermissionLost)
+                }
+                SafPrecheck.Placeholder -> {
+                    runCatching { targetFile.delete() }
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.CloudWaiting)
+                }
+                SafPrecheck.Unavailable -> {
+                    runCatching { targetFile.delete() }
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not read original photo"))
+                }
+            }
+            val beforeSize = before.file.size
+            if (beforeSize != null && beforeSize > maxBytes) {
+                runCatching { targetFile.delete() }
+                return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+            }
+            when (val openRes = openMediaStoreOriginalDescriptor.invoke(uri, docId, signal)) {
+                is MediaStoreOpenResult.Opened -> {
+                    return stageMediaStoreDescriptor(
+                        uri = uri,
+                        docId = docId,
+                        before = before,
+                        descriptor = openRes.descriptor,
+                        targetFile = targetFile,
+                        maxBytes = maxBytes,
+                        signal = signal,
+                        provenBefore = provenBefore,
+                    )
+                }
+                MediaStoreOpenResult.TransientUnavailable -> {
+                    runCatching { targetFile.delete() }
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not read original photo"))
+                }
+                MediaStoreOpenResult.NotIndexedOrRefused -> Unit // Fall through fail-closed to SAF.
+            }
+        }
+
         val digest = MessageDigest.getInstance("SHA-256")
         val streamRes = try {
             FileOutputStream(targetFile).use { out ->
@@ -415,7 +685,7 @@ class AndroidPhotoEdge(
                     isExternal = isExternal,
                     isRegular = streamRes.isRegularFile,
                     header = stagedHeader,
-                    provenAtRead = provenBefore && provenAfter,
+                    provenAtRead = provenBefore && provenAfter && !requiresMediaStoreOriginalRoute,
                 )
                 val originalSha = if (transformReason == null) {
                     counters.recordOriginalHash()
@@ -456,6 +726,104 @@ class AndroidPhotoEdge(
                 PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not read original photo"))
             }
         }
+    }
+
+    private fun stageMediaStoreDescriptor(
+        uri: Uri,
+        docId: String,
+        before: FolderDocument,
+        descriptor: ParcelFileDescriptor,
+        targetFile: File,
+        maxBytes: Long,
+        signal: CancellationSignal?,
+        provenBefore: Boolean,
+    ): PhotoEdgeResult<StagedOriginalResult> {
+        val digest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
+        var isRegular = false
+        try {
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                val rawStat = Os.fstat(descriptor.fileDescriptor)
+                val firstStat = rawStat.takeIf { OsConstants.S_ISREG(it.st_mode) }
+                isRegular = firstStat != null
+                if (firstStat != null) {
+                    if (firstStat.st_size > maxBytes) {
+                        runCatching { targetFile.delete() }
+                        return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+                    }
+                    if (before.file.size != null && firstStat.st_size != before.file.size) {
+                        runCatching { targetFile.delete() }
+                        return PhotoEdgeResult.Err(PhotoPrepareFailure.RevisionChanged)
+                    }
+                }
+                FileOutputStream(targetFile).use { out ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        signal?.throwIfCanceled()
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n.toLong()
+                        if (total > maxBytes) {
+                            runCatching { targetFile.delete() }
+                            return PhotoEdgeResult.Err(PhotoPrepareFailure.ExceedsMaxBytes)
+                        }
+                        if (n > 0) {
+                            out.write(buffer, 0, n)
+                            digest.update(buffer, 0, n)
+                        }
+                    }
+                }
+                val lastStat = firstStat?.let { Os.fstat(descriptor.fileDescriptor) }
+                val after = saf.documentMetadata(uri, docId, signal)
+                if (before != after ||
+                    (firstStat != null && !sameStat(firstStat, lastStat)) ||
+                    (before.file.size != null && before.file.size != total) ||
+                    (firstStat != null && firstStat.st_size != total)
+                ) {
+                    runCatching { targetFile.delete() }
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.RevisionChanged)
+                }
+            }
+        } catch (e: OperationCanceledException) {
+            runCatching { targetFile.delete() }
+            throw e
+        } catch (_: SecurityException) {
+            runCatching { targetFile.delete() }
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.PermissionLost)
+        } catch (_: IncompleteFolderListing) {
+            runCatching { targetFile.delete() }
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not verify original photo metadata"))
+        } catch (e: IOException) {
+            runCatching { targetFile.delete() }
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable(e.message ?: "Original staging failed"))
+        } catch (_: ErrnoException) {
+            runCatching { targetFile.delete() }
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not stat original photo"))
+        }
+
+        val provenAfter = safOriginalBytesProvenProvider()
+        counters.recordFullRead()
+        counters.recordOriginalPreparation()
+        val stagedHeader = inspectHeaderFromLocalFile(targetFile)
+        val transformReason = classifySafOriginalTrust(
+            isExternal = true,
+            isRegular = isRegular,
+            header = stagedHeader,
+            provenAtRead = provenBefore && provenAfter,
+        )
+        val originalSha = if (transformReason == null) {
+            counters.recordOriginalHash()
+            digest.digest().toHexString()
+        } else {
+            null
+        }
+        return PhotoEdgeResult.Ok(
+            StagedOriginalResult(
+                payload = PreparedPhotoPayload.StagedFile(targetFile, total),
+                originalSha256 = originalSha,
+                transformReason = transformReason,
+            ),
+        )
     }
 
     private fun readBoundedSidecar(
@@ -523,6 +891,13 @@ class AndroidPhotoEdge(
     }
 
     companion object {
+        private fun sameStat(first: StructStat, last: StructStat?): Boolean =
+            last != null &&
+                first.st_size == last.st_size &&
+                first.st_mtime == last.st_mtime &&
+                first.st_ino == last.st_ino &&
+                first.st_dev == last.st_dev
+
         private fun ByteArray.toHexString(): String {
             val digits = "0123456789abcdef"
             val out = CharArray(size * 2)

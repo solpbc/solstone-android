@@ -709,4 +709,131 @@ class PhoneFolderPhotosUiTest {
         assertEquals(1, confirmedCloud)
         composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertDoesNotExist()
     }
+
+    @Test
+    fun photoLocationCopyTierRendersApi29PromptAndSettingsAcrossSetupAndSteadyState() {
+        val setupFolder = sampleFolder(mode = FolderMode.SETTING_UP, photoPathOptedIn = true)
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(setupFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationCopyTier = PhotoLocationCopyTier.API_29,
+                    photoLocationPrePromptHandled = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").performScrollTo().assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.desc.may.omit")).assertExists()
+        composeRule.onNodeWithTag("folderPhotosLocationsAction").performScrollTo().performClick()
+        composeRule.onNodeWithTag("folderPhotosLocationsPromptDialog").assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.prompt.body.photos.media")).assertExists()
+    }
+
+    @Test
+    fun photoLocationCopyTierRendersApi29SettingsStorageCopyInSteadyState() {
+        val steadyFolder = sampleFolder(mode = FolderMode.ON, photoPathOptedIn = true)
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(steadyFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.OPEN_SETTINGS,
+                    photoLocationCopyTier = PhotoLocationCopyTier.API_29,
+                    photoLocationPrePromptHandled = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").performScrollTo().assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.settings.desc.storage")).assertExists()
+    }
+
+    @Test
+    fun photoLocationCopyTierRendersApi30To32SettingsFilesMediaCopyInSetupAndSteadyState() {
+        val setupFolder = sampleFolder(mode = FolderMode.SETTING_UP, photoPathOptedIn = true)
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(setupFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.OPEN_SETTINGS,
+                    photoLocationCopyTier = PhotoLocationCopyTier.API_30_32,
+                    photoLocationPrePromptHandled = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").performScrollTo().assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.settings.desc.files.media")).assertExists()
+    }
+
+    @Test
+    fun photoLocationCopyTierRendersApi33PromptAndSettingsAllowCopy() {
+        val steadyFolder = sampleFolder(mode = FolderMode.ON, photoPathOptedIn = true)
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(steadyFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    photoLocationCopyTier = PhotoLocationCopyTier.API_33,
+                    photoLocationPrePromptHandled = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").performScrollTo().assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.desc.may.omit")).assertExists()
+        composeRule.onNodeWithTag("folderPhotosLocationsAction").performScrollTo().performClick()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.prompt.body.allow")).assertExists()
+    }
+
+    @Test
+    fun photoLocationCopyTierRendersApi33OpenSettingsCopy() {
+        val steadyFolder = sampleFolder(mode = FolderMode.ON, photoPathOptedIn = true)
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(steadyFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.OPEN_SETTINGS,
+                    photoLocationCopyTier = PhotoLocationCopyTier.API_33,
+                    photoLocationPrePromptHandled = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").performScrollTo().assertExists()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.locations.settings.desc.allow")).assertExists()
+    }
+
+    @Test
+    fun photoLocationApi26To28ShowsKeepOriginalsWithLocationAndNoInlineRow() {
+        val localFolder = sampleFolder(mode = FolderMode.ON, photoPathOptedIn = true)
+        renderDetail(
+            PhoneFoldersBinding(
+                state = PhoneFoldersState(
+                    folders = listOf(localFolder),
+                    capability = true,
+                    folderPhotosCapability = true,
+                    paired = true,
+                    photoLocationState = PhotoLocationAccessState.GRANTED,
+                    photoLocationCopyTier = PhotoLocationCopyTier.NONE,
+                    photoLocationPrePromptHandled = false,
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").assertDoesNotExist()
+        composeRule.onNodeWithText(phoneText("android.folders.photos.keep.originals.desc.with.location"))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
 }

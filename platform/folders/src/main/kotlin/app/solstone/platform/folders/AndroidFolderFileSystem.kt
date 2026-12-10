@@ -7,8 +7,12 @@ import android.content.Context
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import app.solstone.core.folders.FileExistence
 import app.solstone.core.folders.FolderFileSystem
 import app.solstone.core.folders.FolderScreenshotCache
@@ -22,6 +26,7 @@ import app.solstone.core.folders.isExternalStorageTreeUri
 import app.solstone.core.folders.isJunkEntry
 import app.solstone.core.folders.isPartialDownload
 import app.solstone.core.folders.isPhotoLibraryPackageDir
+import app.solstone.core.folders.isStillPhotoExt
 import app.solstone.core.folders.isValidRelativePath
 import app.solstone.core.screenshots.SCREENSHOT_HEAD_BYTES
 import app.solstone.core.screenshots.SCREENSHOT_MAX_BYTES
@@ -37,6 +42,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
@@ -57,6 +63,9 @@ data class TreeDescriptor(
 class AndroidFolderFileSystem(
     private val saf: SafFolder,
     private val screenshotCache: FolderScreenshotCache = FolderScreenshotCache(null),
+    private val hasMediaLocationAccess: () -> Boolean = { false },
+    private val requiresMediaStoreOriginalRoute: Boolean = false,
+    private val openMediaStoreOriginalDescriptor: ((Uri, String, CancellationSignal?) -> MediaStoreOpenResult)? = null,
     private val currentSignal: () -> CancellationSignal? = { null },
 ) : FolderFileSystem {
 
@@ -347,7 +356,7 @@ class AndroidFolderFileSystem(
         val docId = documentId ?: return null
         val signal = currentSignal()
         val digest = MessageDigest.getInstance("SHA-256")
-        val ok = saf.streamBounded(uri, docId, signal, maxBytes) { buf, len ->
+        val ok = streamDocumentBounded(uri, treeUri, docId, relPath, signal, maxBytes) { buf, len ->
             digest.update(buf, 0, len)
         }
         if (!ok) return null
@@ -358,6 +367,7 @@ class AndroidFolderFileSystem(
     fun copyToFileAndHash(
         treeUri: String,
         documentId: String?,
+        relPath: String,
         targetFile: File,
         maxBytes: Long,
     ): String? {
@@ -367,19 +377,107 @@ class AndroidFolderFileSystem(
         val digest = MessageDigest.getInstance("SHA-256")
         val ok = try {
             FileOutputStream(targetFile).use { out ->
-                saf.streamBounded(uri, docId, signal, maxBytes) { buf, len ->
+                streamDocumentBounded(uri, treeUri, docId, relPath, signal, maxBytes) { buf, len ->
                     out.write(buf, 0, len)
                     digest.update(buf, 0, len)
                 }
             }
+        } catch (e: OperationCanceledException) {
+            runCatching { targetFile.delete() }
+            throw e
         } catch (_: Exception) {
             false
         }
         if (!ok) {
-            targetFile.delete()
+            runCatching { targetFile.delete() }
             return null
         }
         return digest.digest().toHex()
+    }
+
+    private fun streamDocumentBounded(
+        tree: Uri,
+        treeUri: String,
+        documentId: String,
+        relPath: String,
+        signal: CancellationSignal?,
+        maxBytes: Long,
+        sink: (ByteArray, Int) -> Unit,
+    ): Boolean {
+        val useMediaStore = requiresMediaStoreOriginalRoute &&
+            isExternalStorageTreeUri(treeUri) &&
+            isStillPhotoExt(extensionLower(relPath)) &&
+            openMediaStoreOriginalDescriptor != null &&
+            hasMediaLocationAccess()
+        if (useMediaStore) {
+            val before = try {
+                signal?.throwIfCanceled()
+                saf.documentMetadata(tree, documentId, signal)
+            } catch (e: OperationCanceledException) {
+                throw e
+            } catch (_: SecurityException) {
+                return false
+            } catch (_: IncompleteFolderListing) {
+                return false
+            } catch (_: IOException) {
+                return false
+            } ?: return false
+            if (before.directory || before.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0) {
+                return false
+            }
+            val beforeSize = before.file.size
+            if (beforeSize != null && beforeSize > maxBytes) {
+                return false
+            }
+            when (val opened = openMediaStoreOriginalDescriptor!!.invoke(tree, documentId, signal)) {
+                is MediaStoreOpenResult.Opened -> {
+                    return try {
+                        ParcelFileDescriptor.AutoCloseInputStream(opened.descriptor).use { input ->
+                            val first = Os.fstat(opened.descriptor.fileDescriptor)
+                                .takeIf { OsConstants.S_ISREG(it.st_mode) }
+                            if (first != null && first.st_size > maxBytes) return false
+                            val buffer = ByteArray(32 * 1024)
+                            var total = 0L
+                            while (true) {
+                                signal?.throwIfCanceled()
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count.toLong()
+                                if (total > maxBytes) return false
+                                if (count > 0) sink(buffer, count)
+                            }
+                            val last = first?.let { Os.fstat(opened.descriptor.fileDescriptor) }
+                            val after = saf.documentMetadata(tree, documentId, signal)
+                            if (before != after ||
+                                first?.st_size != last?.st_size ||
+                                first?.st_mtime != last?.st_mtime ||
+                                first?.st_ino != last?.st_ino ||
+                                first?.st_dev != last?.st_dev ||
+                                (before.file.size != null && before.file.size != total) ||
+                                (first != null && first.st_size != total) ||
+                                !hasMediaLocationAccess()
+                            ) {
+                                return false
+                            }
+                            true
+                        }
+                    } catch (e: OperationCanceledException) {
+                        throw e
+                    } catch (_: SecurityException) {
+                        false
+                    } catch (_: IncompleteFolderListing) {
+                        false
+                    } catch (_: IOException) {
+                        false
+                    } catch (_: ErrnoException) {
+                        false
+                    }
+                }
+                MediaStoreOpenResult.TransientUnavailable -> return false
+                MediaStoreOpenResult.NotIndexedOrRefused -> Unit // Fall through to SAF below.
+            }
+        }
+        return saf.streamBounded(tree, documentId, signal, maxBytes, sink)
     }
 
     override fun stat(treeUri: String, documentId: String?, relPath: String): PlatformMetadata? {

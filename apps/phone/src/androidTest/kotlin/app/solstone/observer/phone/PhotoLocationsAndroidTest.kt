@@ -125,5 +125,13 @@ class PhotoLocationsAndroidTest {
         )
         assertTrue(granted.recordSystemDialogRequested)
         assertEquals(PendingPhotoLocationAction.InlineOnly, granted.actionToExecute)
+
+        // Two-element grantResults (API 29–32 combined request) marks systemDialogRequested=true and executes action.
+        val pairDenied = resolvePhotoLocationPermissionResult(
+            intArrayOf(PackageManager.PERMISSION_DENIED, PackageManager.PERMISSION_DENIED),
+            confirm,
+        )
+        assertTrue(pairDenied.recordSystemDialogRequested)
+        assertEquals(confirm, pairDenied.actionToExecute)
     }
 }

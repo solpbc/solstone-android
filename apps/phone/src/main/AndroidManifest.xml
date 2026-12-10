@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
@@ -50,6 +53,7 @@
                 <deny-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
                 <deny-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
                 <deny-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+                <deny-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
                 <deny-permission android:name="android.permission.CAMERA" />
                 <deny-permission android:name="android.permission.RECORD_AUDIO" />
             </process>

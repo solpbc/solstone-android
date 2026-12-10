@@ -2620,12 +2620,159 @@ project(":apps:watch") {
     registerLauncherHomeManifestCheck(requireHome = false)
 }
 
+fun validatePhonePhotoLocationManifestConstraints(doc: org.w3c.dom.Document): List<String> {
+    val errors = mutableListOf<String>()
+    val permNodes = doc.getElementsByTagName("uses-permission")
+    var readExternalElement: org.w3c.dom.Element? = null
+    for (i in 0 until permNodes.length) {
+        val el = permNodes.item(i) as? org.w3c.dom.Element ?: continue
+        val name = el.getAttribute("android:name").ifEmpty { el.getAttribute("name") }
+        if (name == "android.permission.READ_EXTERNAL_STORAGE") {
+            readExternalElement = el
+            break
+        }
+    }
+    if (readExternalElement == null) {
+        errors += "missing android.permission.READ_EXTERNAL_STORAGE declaration"
+    } else {
+        val maxSdk = readExternalElement.getAttribute("android:maxSdkVersion")
+            .ifEmpty { readExternalElement.getAttribute("maxSdkVersion") }
+        if (maxSdk != "32") {
+            errors += "android.permission.READ_EXTERNAL_STORAGE must declare android:maxSdkVersion=\"32\" (found '$maxSdk')"
+        }
+    }
+
+    val processNodes = doc.getElementsByTagName("process")
+    var tileProcess: org.w3c.dom.Element? = null
+    for (i in 0 until processNodes.length) {
+        val el = processNodes.item(i) as? org.w3c.dom.Element ?: continue
+        val processName = el.getAttribute("android:process").ifEmpty { el.getAttribute("process") }
+        if (processName == ":tile" || processName.endsWith(":tile")) {
+            tileProcess = el
+            break
+        }
+    }
+    if (tileProcess == null) {
+        errors += "missing <process android:process=\":tile\"> block"
+    } else {
+        val denied = mutableSetOf<String>()
+        val childNodes = tileProcess.childNodes
+        for (i in 0 until childNodes.length) {
+            val child = childNodes.item(i) as? org.w3c.dom.Element ?: continue
+            if (child.tagName == "deny-permission") {
+                val deniedName = child.getAttribute("android:name").ifEmpty { child.getAttribute("name") }
+                if (deniedName.isNotEmpty()) {
+                    denied += deniedName
+                }
+            }
+        }
+        val requiredTileDenials = listOf(
+            "android.permission.ACCESS_MEDIA_LOCATION",
+            "android.permission.READ_EXTERNAL_STORAGE",
+        )
+        for (req in requiredTileDenials) {
+            if (req !in denied) {
+                errors += ":tile process missing <deny-permission android:name=\"$req\" />"
+            }
+        }
+    }
+    return errors
+}
+
+fun selfTestPhonePhotoLocationManifestConstraints() {
+    fun parseXml(xml: String): org.w3c.dom.Document =
+        javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            .newDocumentBuilder()
+            .parse(xml.byteInputStream(Charsets.UTF_8))
+            .apply { documentElement.normalize() }
+
+    val valid = """
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+            <application>
+                <processes>
+                    <process android:process="app.solstone.observer.phone:tile">
+                        <deny-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+                        <deny-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+                    </process>
+                </processes>
+            </application>
+        </manifest>
+    """.trimIndent()
+    check(validatePhonePhotoLocationManifestConstraints(parseXml(valid)).isEmpty()) {
+        "valid photo-location manifest fixture must pass"
+    }
+
+    val missingMaxSdk = valid.replace(""" android:maxSdkVersion="32"""", "")
+    check(validatePhonePhotoLocationManifestConstraints(parseXml(missingMaxSdk)).any { it.contains("maxSdkVersion") }) {
+        "missing maxSdkVersion must fail"
+    }
+
+    val raisedMaxSdk = valid.replace("""android:maxSdkVersion="32"""", """android:maxSdkVersion="33"""")
+    check(validatePhonePhotoLocationManifestConstraints(parseXml(raisedMaxSdk)).any { it.contains("maxSdkVersion") }) {
+        "maxSdkVersion=33 must fail"
+    }
+
+    val missingTileProcess = """
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+            <application />
+        </manifest>
+    """.trimIndent()
+    check(validatePhonePhotoLocationManifestConstraints(parseXml(missingTileProcess)).any { it.contains(":tile") }) {
+        "missing :tile process must fail"
+    }
+
+    val missingTileReadExternalDeny = valid.replace(
+        """<deny-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />""",
+        "",
+    )
+    check(
+        validatePhonePhotoLocationManifestConstraints(parseXml(missingTileReadExternalDeny))
+            .any { it.contains("READ_EXTERNAL_STORAGE") },
+    ) {
+        "missing :tile READ_EXTERNAL_STORAGE deny-permission must fail"
+    }
+
+    val missingTileMediaLocDeny = valid.replace(
+        """<deny-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />""",
+        "",
+    )
+    check(
+        validatePhonePhotoLocationManifestConstraints(parseXml(missingTileMediaLocDeny))
+            .any { it.contains("ACCESS_MEDIA_LOCATION") },
+    ) {
+        "missing :tile ACCESS_MEDIA_LOCATION deny-permission must fail"
+    }
+
+    val wrongProcessScope = """
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+            <application>
+                <processes>
+                    <process android:process=":tile" />
+                    <process android:process=":other">
+                        <deny-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+                        <deny-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+                    </process>
+                </processes>
+            </application>
+        </manifest>
+    """.trimIndent()
+    check(validatePhonePhotoLocationManifestConstraints(parseXml(wrongProcessScope)).size == 2) {
+        "deny-permission under a sibling process must not satisfy :tile check"
+    }
+}
+
 fun Project.registerRealReleasePushManifestCheck() {
     tasks.register("checkRealReleasePushManifest") {
         group = "verification"
         description = "Checks realRelease merged manifest against real-release-push-manifest-allowlist.txt"
         dependsOn("processRealReleaseManifest")
         doLast {
+            selfTestPhonePhotoLocationManifestConstraints()
             val manifest = layout.buildDirectory
                 .file("intermediates/merged_manifests/realRelease/processRealReleaseManifest/AndroidManifest.xml")
                 .get()
@@ -2640,6 +2787,14 @@ fun Project.registerRealReleasePushManifestCheck() {
 
             val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifest)
             doc.documentElement.normalize()
+
+            val photoPermissionViolations = validatePhonePhotoLocationManifestConstraints(doc)
+            if (photoPermissionViolations.isNotEmpty()) {
+                throw GradleException(
+                    "${project.path} realRelease photo-location manifest constraint check failed:\n" +
+                        photoPermissionViolations.joinToString("\n"),
+                )
+            }
 
             val permissions = mutableListOf<String>()
             val permNodes = doc.getElementsByTagName("uses-permission")

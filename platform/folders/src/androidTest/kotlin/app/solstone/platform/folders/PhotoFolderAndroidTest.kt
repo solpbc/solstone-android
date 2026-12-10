@@ -15,6 +15,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract.Document
 import androidx.test.core.app.ApplicationProvider
@@ -64,6 +65,7 @@ import app.solstone.core.folders.RenditionKind
 import app.solstone.core.folders.SidecarPairingState
 import app.solstone.core.folders.StagedOriginalResult
 import app.solstone.core.folders.StillFormat
+import app.solstone.core.folders.WalkedPhotoFile
 import app.solstone.core.folders.WantedPreparationOutcome
 import app.solstone.core.folders.inspectStillHeader
 import app.solstone.core.folders.jpegHasMetadataSegments
@@ -87,6 +89,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
@@ -4219,6 +4222,850 @@ class PhotoFolderAndroidTest {
         }
     }
 
+    @Test
+    fun mediaStoreOpenerClassifiesAllExceptionsAndRethrowsPreAndPostCancellation() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val fakeUri = Uri.parse("content://media/external/images/media/42")
+
+        // Pre-resolve cancellation rethrows OperationCanceledException.
+        val preCanceled = CancellationSignal().apply { cancel() }
+        var threwPre = false
+        try {
+            openMediaStoreOriginalWith(
+                signal = preCanceled,
+                resolveMediaUri = { error("must not resolve when canceled") },
+                wrapRequireOriginal = { it },
+                openPfd = { _, _ -> null },
+            )
+        } catch (_: OperationCanceledException) {
+            threwPre = true
+        }
+        assertTrue(threwPre)
+
+        // Post-resolve cancellation rethrows OperationCanceledException before wrapRequireOriginal/openPfd.
+        val postCanceled = CancellationSignal()
+        var threwPost = false
+        try {
+            openMediaStoreOriginalWith(
+                signal = postCanceled,
+                resolveMediaUri = {
+                    postCanceled.cancel()
+                    fakeUri
+                },
+                wrapRequireOriginal = { error("must not wrap after cancel") },
+                openPfd = { _, _ -> error("must not open after cancel") },
+            )
+        } catch (_: OperationCanceledException) {
+            threwPost = true
+        }
+        assertTrue(threwPost)
+
+        val notIndexedExceptions = listOf(
+            SecurityException("denied"),
+            UnsupportedOperationException("no media location"),
+            IllegalArgumentException("bad uri"),
+            FileNotFoundException("gone"),
+            NullPointerException("ipc"),
+        )
+        for (ex in notIndexedExceptions) {
+            assertEquals(
+                MediaStoreOpenResult.NotIndexedOrRefused,
+                openMediaStoreOriginalWith(
+                    signal = null,
+                    resolveMediaUri = { throw ex },
+                    wrapRequireOriginal = { it },
+                    openPfd = { _, _ -> null },
+                ),
+            )
+        }
+        assertEquals(
+            MediaStoreOpenResult.NotIndexedOrRefused,
+            openMediaStoreOriginalWith(
+                signal = null,
+                resolveMediaUri = { null },
+                wrapRequireOriginal = { it },
+                openPfd = { _, _ -> null },
+            ),
+        )
+
+        val transientExceptions = listOf(
+            IOException("fuse busy"),
+            IllegalStateException("volume transitioning"),
+        )
+        for (ex in transientExceptions) {
+            assertEquals(
+                MediaStoreOpenResult.TransientUnavailable,
+                openMediaStoreOriginalWith(
+                    signal = null,
+                    resolveMediaUri = { throw ex },
+                    wrapRequireOriginal = { it },
+                    openPfd = { _, _ -> null },
+                ),
+            )
+        }
+        assertEquals(
+            MediaStoreOpenResult.TransientUnavailable,
+            openMediaStoreOriginalWith(
+                signal = null,
+                resolveMediaUri = { fakeUri },
+                wrapRequireOriginal = { it },
+                openPfd = { _, _ -> null },
+            ),
+        )
+
+        val realFile = File(temp.root, "opener_ok.bin").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val opened = openMediaStoreOriginalWith(
+            signal = null,
+            resolveMediaUri = { fakeUri },
+            wrapRequireOriginal = { it },
+            openPfd = { _, _ -> ParcelFileDescriptor.open(realFile, ParcelFileDescriptor.MODE_READ_ONLY) },
+        ) as MediaStoreOpenResult.Opened
+        opened.descriptor.close()
+
+        // Direct openAndroidMediaStoreOriginalDescriptor: already-canceled signal rethrows; non-MediaStore URI returns NotIndexedOrRefused.
+        var threwDirectCancel = false
+        try {
+            openAndroidMediaStoreOriginalDescriptor(
+                context = app,
+                treeUri = Uri.parse("content://com.example.cloud.documents/tree/root"),
+                documentId = "doc-1",
+                signal = CancellationSignal().apply { cancel() },
+            )
+        } catch (_: OperationCanceledException) {
+            threwDirectCancel = true
+        }
+        assertTrue(threwDirectCancel)
+
+        assertEquals(
+            MediaStoreOpenResult.NotIndexedOrRefused,
+            openAndroidMediaStoreOriginalDescriptor(
+                context = app,
+                treeUri = Uri.parse("content://com.example.cloud.documents/tree/root"),
+                documentId = "doc-1",
+                signal = null,
+            ),
+        )
+    }
+
+    @Test
+    fun mediaStoreOriginalRouteProvesUnredactedGpsAndCoversAllFalsificationAndFailureTwins() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-ms-route-test")
+        val extTree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera")
+        val cloudTree = Uri.parse("content://com.example.cloud.documents/tree/cloud-root")
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+
+        val extProvider = FakeSafPhotoProvider(backingDir, "primary:DCIM/Camera").apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = extTree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val bmp = createCornerMarkedBitmap(320, 240)
+        val rawJpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        bmp.recycle()
+
+        // Equal-length redacted SAF bytes vs unredacted MediaStore bytes (exact FUSE redaction model).
+        val unredactedJpeg = injectGeoExifApp1(rawJpeg, redactedGps = false)
+        val redactedJpeg = injectGeoExifApp1(rawJpeg, redactedGps = true)
+        assertEquals(unredactedJpeg.size, redactedJpeg.size)
+        val truncJpeg = unredactedJpeg.copyOf(64)
+
+        val msDir = temp.newFolder("ms-backing")
+        val msUnredactedFile = File(msDir, "good_ms.jpg").apply { writeBytes(unredactedJpeg) }
+        val msRedactedFile = File(msDir, "redacted_ms.jpg").apply { writeBytes(redactedJpeg) }
+        val msTruncFile = File(msDir, "trunc_ms.jpg").apply { writeBytes(truncJpeg) }
+        val msMismatchFile = File(msDir, "mismatch_ms.jpg").apply { writeBytes(unredactedJpeg + byteArrayOf(0, 1, 2, 3)) }
+
+        extProvider.put("primary:DCIM/Camera/good.jpg", "good.jpg", "image/jpeg", redactedJpeg, oldMs, flags = 0)
+        extProvider.put("primary:DCIM/Camera/nomedia.jpg", "nomedia.jpg", "image/jpeg", redactedJpeg, oldMs, flags = 0)
+        extProvider.put("primary:DCIM/Camera/redacted_ms.jpg", "redacted_ms.jpg", "image/jpeg", redactedJpeg, oldMs, flags = 0)
+        extProvider.put("primary:DCIM/Camera/trunc_ms.jpg", "trunc_ms.jpg", "image/jpeg", truncJpeg, oldMs, flags = 0)
+        extProvider.put("primary:DCIM/Camera/placeholder.jpg", "placeholder.jpg", "image/jpeg", redactedJpeg, oldMs, flags = Document.FLAG_PARTIAL)
+
+        val extSaf = SafFolder(ContentResolver.wrap(extProvider)) { it == extTree }
+        val grantedFlag = AtomicBoolean(true)
+        val openerCalls = AtomicInteger(0)
+        val openerMode = AtomicReference<String>("default")
+
+        fun buildMsEdge(
+            provenProvider: () -> Boolean = { grantedFlag.get() },
+            opener: (Uri, String, CancellationSignal?) -> MediaStoreOpenResult = { _, docId, _ ->
+                openerCalls.incrementAndGet()
+                when (openerMode.get()) {
+                    "transient" -> MediaStoreOpenResult.TransientUnavailable
+                    "size_mismatch" -> MediaStoreOpenResult.Opened(
+                        ParcelFileDescriptor.open(msMismatchFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                    )
+                    "closed_fd" -> {
+                        val pfd = ParcelFileDescriptor.open(msUnredactedFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                        pfd.close()
+                        MediaStoreOpenResult.Opened(pfd)
+                    }
+                    "pipe" -> {
+                        val pipe = ParcelFileDescriptor.createPipe()
+                        Thread {
+                            try {
+                                ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { it.write(unredactedJpeg) }
+                            } catch (_: Throwable) {
+                            }
+                        }.start()
+                        MediaStoreOpenResult.Opened(pipe[0])
+                    }
+                    else -> when (docId) {
+                        "primary:DCIM/Camera/good.jpg" -> MediaStoreOpenResult.Opened(
+                            ParcelFileDescriptor.open(msUnredactedFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                        )
+                        "primary:DCIM/Camera/redacted_ms.jpg" -> MediaStoreOpenResult.Opened(
+                            ParcelFileDescriptor.open(msRedactedFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                        )
+                        "primary:DCIM/Camera/trunc_ms.jpg" -> MediaStoreOpenResult.Opened(
+                            ParcelFileDescriptor.open(msTruncFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                        )
+                        else -> MediaStoreOpenResult.NotIndexedOrRefused
+                    }
+                }
+            },
+        ) = AndroidPhotoEdge(
+            saf = extSaf,
+            cacheDir = temp.newFolder("ms-edge-cache-${System.nanoTime()}"),
+            safOriginalBytesProvenProvider = provenProvider,
+            requiresMediaStoreOriginalRoute = true,
+            openMediaStoreOriginalDescriptor = opener,
+        )
+
+        val msEdge = buildMsEdge()
+        val stageDir = temp.newFolder("ms-stage")
+
+        // 1. safOriginalProvenNow MUST be false on MediaStore route even when granted!
+        assertFalse(msEdge.safOriginalProvenNow(extTree.toString()))
+
+        // 2. Positive MediaStore twin: SAF holds redacted bytes, MediaStore returns unredacted GPS + exact SHA.
+        val goodMeta = msEdge.inspectMetadata(
+            extTree.toString(),
+            "primary:DCIM/Camera/good.jpg",
+            "good.jpg",
+            null,
+            null,
+            SidecarPairingState.NONE,
+            allowRemote = false,
+        ) as PhotoEdgeMetadataResult.Extracted
+        assertTrue(goodMeta.sourceOriginalTrustworthy)
+        assertTrue(goodMeta.mediaLocationAccessHeld)
+        assertNull(goodMeta.transformReason)
+        assertNotNull("MediaStore route must extract real GPS", goodMeta.metadata.location)
+        assertEquals(39.7392, goodMeta.metadata.location!!.latitude, 0.01)
+
+        val goodHash = msEdge.hashAccessibleOriginal(
+            extTree.toString(),
+            "primary:DCIM/Camera/good.jpg",
+            "good.jpg",
+            ORIGINAL_MAX_BYTES,
+            allowRemote = false,
+        ) as PhotoEdgeResult.Ok
+        assertEquals(PhotoHashOutcome.Trusted(sha256Hex(unredactedJpeg), unredactedJpeg.size.toLong()), goodHash.value)
+
+        val goodStagedFile = File(stageDir, "good_ms_orig.jpg")
+        val goodStage = msEdge.stageOriginalForUpload(
+            extTree.toString(),
+            "primary:DCIM/Camera/good.jpg",
+            "good.jpg",
+            goodStagedFile,
+            ORIGINAL_MAX_BYTES,
+            allowRemote = false,
+        ) as PhotoEdgeResult.Ok
+        assertEquals(sha256Hex(unredactedJpeg), goodStage.value.originalSha256)
+        assertNull(goodStage.value.transformReason)
+        assertEquals(sha256Hex(unredactedJpeg), sha256Hex(goodStagedFile.readBytes()))
+        goodStage.value.payload.close()
+
+        // 3. .nomedia non-loop end-to-end twin: persists probed_without_media_location=false, zero reprobes,
+        //    zero fullReads in hashAccessibleOriginal, and PROVIDER_TRANSFORMED + null SHA for PREVIEW_512 and ORIGINAL.
+        val nomediaCountersEdge = buildMsEdge()
+        val fs = AndroidFolderFileSystem(extSaf, FolderScreenshotCache(File(temp.root, "shot-ms-nomedia.tsv")))
+        val engine = FolderEngine(File(temp.root, "ledger-ms-nomedia.json"), fs, TestAndroidClock(tNow))
+        engine.setJournalSupportsFolderPhotos(true)
+        val fid = (engine.beginSetup(extTree.toString(), "Camera", "DCIM › Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(fid, FolderSpan.LAST_30_DAYS))
+        runEdgeProbes(engine, nomediaCountersEdge, mediaLocationAccessNow = true)
+        val col = PhotoCollectionRef.Folder("dev-ms", fid)
+        val st = PhotoCollectionStatus(
+            contractVersion = 1,
+            collection = col,
+            displayName = "Camera",
+            state = PhotoCollectionState.ON,
+            substate = "ready",
+            interpretation = FolderInterpretation.PERSONAL_PHOTO_COLLECTION,
+            keepOriginals = true,
+            counts = PhotoCollectionCounts(scannedTotal = 4),
+        )
+        engine.markPhotoFullScanCompleted(fid, st)
+        engine.markPhotoConfigureApplied(fid, st)
+
+        val nomediaCid = engine.photoState(fid)!!.items.values.first { it.relPath == "nomedia.jpg" }.candidateId
+        val goodCid = engine.photoState(fid)!!.items.values.first { it.relPath == "good.jpg" }.candidateId
+        val nomediaPreviewWanted = CollectionWantedItem(
+            candidateId = nomediaCid,
+            wantedRevision = "wrev-nm-prev",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        val goodPreviewWanted = CollectionWantedItem(
+            candidateId = goodCid,
+            wantedRevision = "wrev-good-prev-transient",
+            selectionRevision = "srev-1",
+            deliveryMode = PhotoDeliveryMode.PREVIEW_512,
+            maxBytes = PREVIEW_512_MAX_BYTES,
+            reasonKind = "keep",
+        )
+        engine.recordPhotoWanted(fid, col, listOf(nomediaPreviewWanted, goodPreviewWanted))
+
+        val rawState = engine.photoState(fid)!!
+        val persistedRoundTrip = PhotoFolderState.fromJsonText(rawState.toJsonText()).apply {
+            runtimeCollection = col
+        }
+        val nomediaItem = persistedRoundTrip.items.values.first { it.relPath == "nomedia.jpg" }
+        assertFalse("nomedia must persist probedWithoutMediaLocation=false", nomediaItem.probedWithoutMediaLocation)
+        assertEquals("android_gps_redacted", nomediaItem.transformReason)
+        val nomediaWalked = listOf(
+            WalkedPhotoFile(
+                relPath = "nomedia.jpg",
+                documentId = "primary:DCIM/Camera/nomedia.jpg",
+                sizeBytes = redactedJpeg.size.toLong(),
+                mtimeMs = oldMs,
+                resident = true,
+                isPlaceholder = false,
+                isScreenshot = false,
+                extension = "jpg",
+            ),
+        )
+        assertTrue(
+            "reloaded PhotoFolderState must emit ZERO reprobes for granted .nomedia item",
+            persistedRoundTrip.planMetadataProbes(
+                allWalkedFiles = nomediaWalked,
+                photoFiles = nomediaWalked,
+                allowRemote = false,
+                completeListing = true,
+                mediaLocationAccessNow = true,
+            ).isEmpty(),
+        )
+        assertFalse(engine.hasActiveLocalPhotosNeedingMediaLocationRefresh())
+
+        val fullReadsBeforeNomediaHash = nomediaCountersEdge.counters.snapshot().fullReads
+        val nomediaHash = nomediaCountersEdge.hashAccessibleOriginal(
+            extTree.toString(),
+            "primary:DCIM/Camera/nomedia.jpg",
+            "nomedia.jpg",
+            ORIGINAL_MAX_BYTES,
+            allowRemote = false,
+        ) as PhotoEdgeResult.Ok
+        assertEquals(PhotoHashOutcome.Transformed("android_saf_unverified_original"), nomediaHash.value)
+        assertEquals(fullReadsBeforeNomediaHash, nomediaCountersEdge.counters.snapshot().fullReads)
+
+        val nomediaPrevUpload = persistedRoundTrip.prepareWantedUpload(
+            nomediaCountersEdge,
+            extTree.toString(),
+            nomediaPreviewWanted,
+            stageDir,
+            false,
+            true,
+            tNow,
+        ) as WantedPreparationOutcome.Upload
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, nomediaPrevUpload.metaPhoto.renditionKind)
+        assertNull(nomediaPrevUpload.metaPhoto.senderOriginalSha256)
+        nomediaPrevUpload.payload.close()
+
+        val nomediaOrigWanted = nomediaPreviewWanted.copy(
+            wantedRevision = "wrev-nm-orig",
+            deliveryMode = PhotoDeliveryMode.ORIGINAL,
+            maxBytes = ORIGINAL_MAX_BYTES,
+        )
+        engine.recordPhotoWanted(fid, col, listOf(nomediaOrigWanted))
+        val nomediaOrigUpload = engine.photoWantedPrepContext(fid, false)!!.photoState.prepareWantedUpload(
+            nomediaCountersEdge,
+            extTree.toString(),
+            nomediaOrigWanted,
+            stageDir,
+            false,
+            true,
+            tNow,
+        ) as WantedPreparationOutcome.Upload
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, nomediaOrigUpload.metaPhoto.renditionKind)
+        assertNull(nomediaOrigUpload.metaPhoto.senderOriginalSha256)
+        nomediaOrigUpload.payload.close()
+
+        // 4. PREVIEW_512 when hashAccessibleOriginal hits TransientUnavailable (Err(Unavailable)) -> safOriginalProvenNow=false
+        //    must force PROVIDER_TRANSFORMED + null SHA rather than PREVIEW!
+        openerMode.set("transient")
+        val previewOnTransientHash = persistedRoundTrip.prepareWantedUpload(
+            msEdge,
+            extTree.toString(),
+            goodPreviewWanted,
+            stageDir,
+            false,
+            true,
+            tNow,
+        ) as WantedPreparationOutcome.Upload
+        assertEquals(RenditionKind.PROVIDER_TRANSFORMED, previewOnTransientHash.metaPhoto.renditionKind)
+        assertNull(previewOnTransientHash.metaPhoto.senderOriginalSha256)
+        assertEquals("android_saf_unverified_original", previewOnTransientHash.metaPhoto.rendition?.transformReason)
+        previewOnTransientHash.payload.close()
+
+        // 5. TransientUnavailable returns Unavailable (never NotSupportedStill or Transformed) and cleans targetFile.
+        assertEquals(
+            PhotoEdgeMetadataResult.Unavailable,
+            msEdge.inspectMetadata(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", null, null, SidecarPairingState.NONE, false),
+        )
+        assertTrue(
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ORIGINAL_MAX_BYTES, false)
+                as PhotoEdgeResult.Err).failure is PhotoPrepareFailure.Unavailable,
+        )
+        val transientStageTarget = File(stageDir, "transient_stage.jpg")
+        assertTrue(
+            (msEdge.stageOriginalForUpload(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", transientStageTarget, ORIGINAL_MAX_BYTES, false)
+                as PhotoEdgeResult.Err).failure is PhotoPrepareFailure.Unavailable,
+        )
+        assertFalse(transientStageTarget.exists())
+
+        // 6. MediaStore PFD throwing IOException/ErrnoException (closed FD) -> Unavailable (never NotSupportedStill or android_saf_unverified_header).
+        openerMode.set("closed_fd")
+        assertEquals(
+            PhotoEdgeMetadataResult.Unavailable,
+            msEdge.inspectMetadata(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", null, null, SidecarPairingState.NONE, false),
+        )
+        assertTrue(
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ORIGINAL_MAX_BYTES, false)
+                as PhotoEdgeResult.Err).failure is PhotoPrepareFailure.Unavailable,
+        )
+        val closedFdTarget = File(stageDir, "closed_fd_stage.jpg")
+        assertTrue(
+            (msEdge.stageOriginalForUpload(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", closedFdTarget, ORIGINAL_MAX_BYTES, false)
+                as PhotoEdgeResult.Err).failure is PhotoPrepareFailure.Unavailable,
+        )
+        assertFalse(closedFdTarget.exists())
+
+        // 7. MediaStore PFD that is redacted, truncated, or non-regular (!S_ISREG pipe) still fails closed.
+        openerMode.set("default")
+        val msRedMeta = msEdge.inspectMetadata(
+            extTree.toString(), "primary:DCIM/Camera/redacted_ms.jpg", "redacted_ms.jpg", null, null, SidecarPairingState.NONE, false,
+        ) as PhotoEdgeMetadataResult.Extracted
+        assertFalse(msRedMeta.sourceOriginalTrustworthy)
+        assertEquals("android_gps_redacted", msRedMeta.transformReason)
+        assertEquals(
+            PhotoHashOutcome.Transformed("android_gps_redacted"),
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/redacted_ms.jpg", "redacted_ms.jpg", ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Ok).value,
+        )
+        assertEquals(
+            PhotoHashOutcome.Transformed("android_saf_unverified_header"),
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/trunc_ms.jpg", "trunc_ms.jpg", ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Ok).value,
+        )
+
+        openerMode.set("pipe")
+        val pipeHash = msEdge.hashAccessibleOriginal(
+            extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ORIGINAL_MAX_BYTES, false,
+        ) as PhotoEdgeResult.Ok
+        assertEquals(PhotoHashOutcome.Transformed("non_regular_file"), pipeHash.value)
+        val pipeStageFile = File(stageDir, "pipe_stage.jpg")
+        val pipeStage = msEdge.stageOriginalForUpload(
+            extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", pipeStageFile, ORIGINAL_MAX_BYTES, false,
+        ) as PhotoEdgeResult.Ok
+        assertNull(pipeStage.value.originalSha256)
+        assertEquals("non_regular_file", pipeStage.value.transformReason)
+        pipeStage.value.payload.close()
+
+        // 8. Size mismatch between SAF before and MediaStore fstat -> Unavailable (inspect) / RevisionChanged + delete (hash/stage);
+        //    ExceedsMaxBytes deletes targetFile and does not invoke opener.
+        openerMode.set("size_mismatch")
+        assertEquals(
+            PhotoEdgeMetadataResult.Unavailable,
+            msEdge.inspectMetadata(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", null, null, SidecarPairingState.NONE, false),
+        )
+        assertEquals(
+            PhotoPrepareFailure.RevisionChanged,
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Err).failure,
+        )
+        val mismatchTarget = File(stageDir, "mismatch_stage.jpg")
+        assertEquals(
+            PhotoPrepareFailure.RevisionChanged,
+            (msEdge.stageOriginalForUpload(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", mismatchTarget, ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Err).failure,
+        )
+        assertFalse(mismatchTarget.exists())
+
+        openerMode.set("default")
+        val callsBeforePrecheck = openerCalls.get()
+        val oversizeTarget = File(stageDir, "oversize_stage.jpg")
+        assertEquals(
+            PhotoPrepareFailure.ExceedsMaxBytes,
+            (msEdge.stageOriginalForUpload(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", oversizeTarget, 64L, false) as PhotoEdgeResult.Err).failure,
+        )
+        assertFalse(oversizeTarget.exists())
+        assertEquals(
+            PhotoPrepareFailure.Missing,
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/missing.jpg", "missing.jpg", ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Err).failure,
+        )
+        assertEquals(
+            PhotoPrepareFailure.CloudWaiting,
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/placeholder.jpg", "placeholder.jpg", ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Err).failure,
+        )
+        assertEquals("SAF precheck failures must perform ZERO MediaStore opener calls", callsBeforePrecheck, openerCalls.get())
+
+        // 9. Ungranted (provenBefore=false), cloud SAF URI, and false->true TOCTOU perform ZERO MediaStore opener calls.
+        val callsBeforeUngranted = openerCalls.get()
+        grantedFlag.set(false)
+        val fullReadsBeforeUngranted = msEdge.counters.snapshot().fullReads
+        assertEquals(
+            PhotoHashOutcome.Transformed("android_saf_unverified_original"),
+            (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Ok).value,
+        )
+        assertEquals(fullReadsBeforeUngranted, msEdge.counters.snapshot().fullReads)
+        val ungrantedStageFile = File(stageDir, "ungranted_ms.jpg")
+        val ungrantedStage = msEdge.stageOriginalForUpload(
+            extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ungrantedStageFile, ORIGINAL_MAX_BYTES, false,
+        ) as PhotoEdgeResult.Ok
+        assertNull(ungrantedStage.value.originalSha256)
+        assertEquals("android_gps_redacted", ungrantedStage.value.transformReason)
+        ungrantedStage.value.payload.close()
+        assertEquals(callsBeforeUngranted, openerCalls.get())
+
+        val ftSeq = AtomicInteger(0)
+        val ftOpenerCalls = AtomicInteger(0)
+        val ftEdge = buildMsEdge(
+            provenProvider = { ftSeq.getAndIncrement() % 2 == 1 },
+            opener = { _, _, _ ->
+                ftOpenerCalls.incrementAndGet()
+                MediaStoreOpenResult.NotIndexedOrRefused
+            },
+        )
+        val ftMeta = ftEdge.inspectMetadata(
+            extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", null, null, SidecarPairingState.NONE, false,
+        ) as PhotoEdgeMetadataResult.Extracted
+        assertFalse(ftMeta.mediaLocationAccessHeld)
+        assertFalse(ftMeta.sourceOriginalTrustworthy)
+        assertEquals(0, ftOpenerCalls.get())
+
+        // 10. inspectMetadata mid-read revocation (NotIndexedOrRefused + provenAfter=false) sets mediaLocationAccessHeld=false!
+        val tfSeq = AtomicInteger(0)
+        val revInspectEdge = buildMsEdge(
+            provenProvider = { tfSeq.getAndIncrement() == 0 },
+            opener = { _, _, _ -> MediaStoreOpenResult.NotIndexedOrRefused },
+        )
+        val revMeta = revInspectEdge.inspectMetadata(
+            extTree.toString(), "primary:DCIM/Camera/nomedia.jpg", "nomedia.jpg", null, null, SidecarPairingState.NONE, false,
+        ) as PhotoEdgeMetadataResult.Extracted
+        assertFalse("mid-read revocation must set mediaLocationAccessHeld=false", revMeta.mediaLocationAccessHeld)
+        assertFalse(revMeta.sourceOriginalTrustworthy)
+
+        // Cloud SAF URI performs ZERO MediaStore opener calls.
+        val cloudProvider = FakeSafPhotoProvider(temp.newFolder("ms-cloud"), "cloud-root").apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = cloudTree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        cloudProvider.put("cloud-1", "cloud.jpg", "image/jpeg", unredactedJpeg, oldMs, flags = 0)
+        val cloudOpenerCalls = AtomicInteger(0)
+        val cloudMsEdge = AndroidPhotoEdge(
+            saf = SafFolder(ContentResolver.wrap(cloudProvider)) { it == cloudTree },
+            cacheDir = temp.newFolder("ms-cloud-cache"),
+            safOriginalBytesProvenProvider = { true },
+            requiresMediaStoreOriginalRoute = true,
+            openMediaStoreOriginalDescriptor = { _, _, _ ->
+                cloudOpenerCalls.incrementAndGet()
+                MediaStoreOpenResult.NotIndexedOrRefused
+            },
+        )
+        cloudMsEdge.inspectMetadata(cloudTree.toString(), "cloud-1", "cloud.jpg", null, null, SidecarPairingState.NONE, allowRemote = true)
+        cloudMsEdge.hashAccessibleOriginal(cloudTree.toString(), "cloud-1", "cloud.jpg", ORIGINAL_MAX_BYTES, allowRemote = true)
+        assertEquals(0, cloudOpenerCalls.get())
+
+        // 11. Mid-read SAF SecurityException on post-read documentMetadata -> PermissionLost + deletes targetFile!
+        grantedFlag.set(true)
+        val queryCount = AtomicInteger(0)
+        extProvider.queryHook = {
+            if (queryCount.incrementAndGet() == 2) throw SecurityException("SAF grant revoked mid-read")
+        }
+        try {
+            assertEquals(
+                PhotoPrepareFailure.PermissionLost,
+                (msEdge.hashAccessibleOriginal(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Err).failure,
+            )
+            queryCount.set(0)
+            val revokedTarget = File(stageDir, "revoked_after_read.jpg")
+            assertEquals(
+                PhotoPrepareFailure.PermissionLost,
+                (msEdge.stageOriginalForUpload(extTree.toString(), "primary:DCIM/Camera/good.jpg", "good.jpg", revokedTarget, ORIGINAL_MAX_BYTES, false) as PhotoEdgeResult.Err).failure,
+            )
+            assertFalse("revoked post-read must delete staged targetFile", revokedTarget.exists())
+        } finally {
+            extProvider.queryHook = null
+        }
+    }
+
+    @Test
+    fun androidFolderFileSystemMediaStoreRouteHandlesStillPhotosFallbackCancelAndNonPhotos() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-fs-ms-test")
+        val extTree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera")
+        val oldMs = 1_795_837_000_000L
+
+        val extProvider = FakeSafPhotoProvider(backingDir, "primary:DCIM/Camera").apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = extTree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val bmp = createCornerMarkedBitmap(160, 120)
+        val rawJpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        bmp.recycle()
+        val unredactedJpeg = injectGeoExifApp1(rawJpeg, redactedGps = false)
+        val redactedJpeg = injectGeoExifApp1(rawJpeg, redactedGps = true)
+        val noteBytes = "hello note\n".toByteArray(Charsets.UTF_8)
+
+        val msFile = File(temp.newFolder("fs-ms-backing"), "photo.jpg").apply { writeBytes(unredactedJpeg) }
+        extProvider.put("primary:DCIM/Camera/photo.jpg", "photo.jpg", "image/jpeg", redactedJpeg, oldMs, flags = 0)
+        extProvider.put("primary:DCIM/Camera/note.md", "note.md", "text/markdown", noteBytes, oldMs, flags = 0)
+
+        val saf = SafFolder(ContentResolver.wrap(extProvider)) { it == extTree }
+        val granted = AtomicBoolean(true)
+        val mode = AtomicReference("opened")
+        val openerCalls = AtomicInteger(0)
+        val activeSig = AtomicReference<CancellationSignal?>(null)
+
+        val fs = AndroidFolderFileSystem(
+            saf = saf,
+            hasMediaLocationAccess = { granted.get() },
+            requiresMediaStoreOriginalRoute = true,
+            openMediaStoreOriginalDescriptor = { _, _, _ ->
+                openerCalls.incrementAndGet()
+                when (mode.get()) {
+                    "opened" -> MediaStoreOpenResult.Opened(ParcelFileDescriptor.open(msFile, ParcelFileDescriptor.MODE_READ_ONLY))
+                    "transient" -> MediaStoreOpenResult.TransientUnavailable
+                    else -> MediaStoreOpenResult.NotIndexedOrRefused
+                }
+            },
+            currentSignal = { activeSig.get() },
+        )
+
+        val outDir = temp.newFolder("fs-ms-out")
+        // 1. Local still photo uses MediaStore unredacted bytes in both sha256Hex and copyToFileAndHash.
+        assertEquals(sha256Hex(unredactedJpeg), fs.sha256Hex(extTree.toString(), "primary:DCIM/Camera/photo.jpg", "photo.jpg", ORIGINAL_MAX_BYTES))
+        val copiedUnredacted = File(outDir, "unredacted.jpg")
+        assertEquals(
+            sha256Hex(unredactedJpeg),
+            fs.copyToFileAndHash(extTree.toString(), "primary:DCIM/Camera/photo.jpg", "photo.jpg", copiedUnredacted, ORIGINAL_MAX_BYTES),
+        )
+        assertEquals(sha256Hex(unredactedJpeg), sha256Hex(copiedUnredacted.readBytes()))
+
+        // 2. Non-photo (.md) never calls MediaStore opener.
+        val callsBeforeNote = openerCalls.get()
+        assertEquals(sha256Hex(noteBytes), fs.sha256Hex(extTree.toString(), "primary:DCIM/Camera/note.md", "note.md", ORIGINAL_MAX_BYTES))
+        val copiedNote = File(outDir, "note.md")
+        assertEquals(
+            sha256Hex(noteBytes),
+            fs.copyToFileAndHash(extTree.toString(), "primary:DCIM/Camera/note.md", "note.md", copiedNote, ORIGINAL_MAX_BYTES),
+        )
+        assertEquals(callsBeforeNote, openerCalls.get())
+
+        // 3. NotIndexedOrRefused falls back to SAF.
+        mode.set("not_indexed")
+        assertEquals(sha256Hex(redactedJpeg), fs.sha256Hex(extTree.toString(), "primary:DCIM/Camera/photo.jpg", "photo.jpg", ORIGINAL_MAX_BYTES))
+        val copiedFallback = File(outDir, "fallback.jpg")
+        assertEquals(
+            sha256Hex(redactedJpeg),
+            fs.copyToFileAndHash(extTree.toString(), "primary:DCIM/Camera/photo.jpg", "photo.jpg", copiedFallback, ORIGINAL_MAX_BYTES),
+        )
+
+        // 4. TransientUnavailable returns null and deletes targetFile.
+        mode.set("transient")
+        val transientOut = File(outDir, "transient.jpg")
+        assertNull(fs.copyToFileAndHash(extTree.toString(), "primary:DCIM/Camera/photo.jpg", "photo.jpg", transientOut, ORIGINAL_MAX_BYTES))
+        assertFalse(transientOut.exists())
+
+        // 5. Cancellation rethrows OperationCanceledException and deletes targetFile on BOTH MediaStore and SAF fallback branches!
+        mode.set("opened")
+        activeSig.set(CancellationSignal().apply { cancel() })
+        val canceledMsOut = File(outDir, "cancel_ms.jpg")
+        var threwMsCancel = false
+        try {
+            fs.copyToFileAndHash(extTree.toString(), "primary:DCIM/Camera/photo.jpg", "photo.jpg", canceledMsOut, ORIGINAL_MAX_BYTES)
+        } catch (_: OperationCanceledException) {
+            threwMsCancel = true
+        }
+        assertTrue(threwMsCancel)
+        assertFalse(canceledMsOut.exists())
+
+        granted.set(false)
+        val canceledSafOut = File(outDir, "cancel_saf.jpg")
+        var threwSafCancel = false
+        try {
+            fs.copyToFileAndHash(extTree.toString(), "primary:DCIM/Camera/photo.jpg", "photo.jpg", canceledSafOut, ORIGINAL_MAX_BYTES)
+        } catch (_: OperationCanceledException) {
+            threwSafCancel = true
+        }
+        assertTrue(threwSafCancel)
+        assertFalse(canceledSafOut.exists())
+        activeSig.set(null)
+    }
+
+    @Test
+    fun foldersSessionLegacyFolderMediaStoreRouteSurvivesRouteFlipWithoutLivelockAndDeliversUnredactedJpgAndHeic() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val testCtx = InstrumentationRegistry.getInstrumentation().context
+        val backingDir = temp.newFolder("saf-legacy-flip-test")
+        val legacyTree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FLegacy")
+        val optInTree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FSelected")
+        val tBase = 1_795_837_800_000L
+        val clock = TestAndroidClock(tBase)
+
+        val provider = FakeSafPhotoProvider(
+            backingDir,
+            linkedMapOf("primary:DCIM/Legacy" to "Legacy", "primary:DCIM/Selected" to "Selected"),
+        ).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = legacyTree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val bmp = createCornerMarkedBitmap(240, 180)
+        val rawJpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        bmp.recycle()
+        val unredactedJpeg = injectGeoExifApp1(rawJpeg, redactedGps = false)
+        val redactedJpeg = injectGeoExifApp1(rawJpeg, redactedGps = true)
+        val heicUnredacted = testCtx.assets.open("synthetic_sample.heic").use { it.readBytes() }
+        // Equal-length fake redacted HEIC bytes (same size + mtime, differing hash before grant).
+        val heicRedacted = heicUnredacted.copyOf().also { copy ->
+            copy[copy.size - 1] = (copy[copy.size - 1].toInt() xor 0xFF).toByte()
+        }
+
+        val msDir = temp.newFolder("legacy-flip-ms")
+        val msJpgFile = File(msDir, "one.jpg").apply { writeBytes(unredactedJpeg) }
+        val msHeicFile = File(msDir, "two.heic").apply { writeBytes(heicUnredacted) }
+        val msThreeFile = File(msDir, "three.jpg").apply { writeBytes(unredactedJpeg) }
+        val msSelectedFile = File(msDir, "sel.jpg").apply { writeBytes(unredactedJpeg) }
+
+        provider.put(
+            "primary:DCIM/Selected/sel.jpg", "sel.jpg", "image/jpeg", redactedJpeg, tBase - 600_000L, flags = 0,
+            parentRootId = "primary:DCIM/Selected",
+        )
+
+        val granted = AtomicBoolean(false)
+        val server = FakePhotoJournalServer(devCid = "dev-legacy-flip", deliveryMode = PhotoDeliveryMode.ORIGINAL)
+        val ledgerDir = temp.newFolder("ledger-legacy-flip")
+        val session = FoldersSession(
+            context = app,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopped = { false },
+            onQueued = {},
+            onChanged = {},
+            openLiveClient = { server },
+            clock = clock,
+            ledgerFile = File(ledgerDir, "ledger.json"),
+            safFolder = SafFolder(ContentResolver.wrap(provider)) { it == legacyTree || it == optInTree },
+            photoSettleMs = 0L,
+            hasMediaLocationAccess = { granted.get() },
+            requiresMediaStoreOriginalRoute = true,
+            openMediaStoreOriginalDescriptor = { _, docId, _ ->
+                when (docId) {
+                    "primary:DCIM/Legacy/one.jpg" -> MediaStoreOpenResult.Opened(
+                        ParcelFileDescriptor.open(msJpgFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                    )
+                    "primary:DCIM/Legacy/two.heic" -> MediaStoreOpenResult.Opened(
+                        ParcelFileDescriptor.open(msHeicFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                    )
+                    "primary:DCIM/Legacy/three.jpg" -> MediaStoreOpenResult.Opened(
+                        ParcelFileDescriptor.open(msThreeFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                    )
+                    "primary:DCIM/Selected/sel.jpg" -> MediaStoreOpenResult.Opened(
+                        ParcelFileDescriptor.open(msSelectedFile, ParcelFileDescriptor.MODE_READ_ONLY),
+                    )
+                    else -> MediaStoreOpenResult.NotIndexedOrRefused
+                }
+            },
+        )
+
+        try {
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-lf-1"))
+            session.addFolder(legacyTree)
+            session.addFolder(optInTree)
+            waitUntil("both folders added") { session.ui.folders.size == 2 }
+            val legacyId = session.ui.folders.first { it.treeUri == legacyTree.toString() }.id
+            val optInId = session.ui.folders.first { it.treeUri == optInTree.toString() }.id
+
+            // Legacy folder has photoPathOptedIn=false (confirmed TODAY so pre-existing files stay outside backfill);
+            // selected folder has photoPathOptedIn=true.
+            session.setPhotoPathOptedIn(legacyId, false)
+            session.confirm(legacyId, FolderSpan.TODAY)
+            session.confirm(optInId, FolderSpan.LAST_30_DAYS)
+            waitUntil("both confirmed") { session.ui.folders.all { it.mode == FolderMode.ON } }
+
+            // Add fresh legacy photos while ungranted (H_redacted recorded in pending with exact mtime=tAdd).
+            val ledgerFile = File(ledgerDir, "ledger.json")
+            val tAdd = tBase + 10_000L
+            clock.now = tAdd + 5_000L // past SETTLE_MS so checkNow queues immediately
+            provider.put(
+                "primary:DCIM/Legacy/one.jpg", "one.jpg", "image/jpeg", redactedJpeg, tAdd, flags = 0,
+                parentRootId = "primary:DCIM/Legacy",
+            )
+            provider.put(
+                "primary:DCIM/Legacy/two.heic", "two.heic", "image/heic", heicRedacted, tAdd, flags = 0,
+                parentRootId = "primary:DCIM/Legacy",
+            )
+            session.checkNow(legacyId)
+            waitUntil("pending legacy events queued with redacted hash") {
+                session.ui.pendingCount >= 2 && ledgerFile.isFile && ledgerFile.readText().contains(sha256Hex(redactedJpeg))
+            }
+
+            // Flip permissions GRANTED while items sit in pending (H_redacted -> H_unredacted, identical size+mtime!).
+            granted.set(true)
+            clock.now = tAdd + 400_000L // close 5-minute window
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-lf-1"))
+            assertTrue("expected legacy segment delivery without IOException livelock", server.legacyFolderIngestBodies.isNotEmpty())
+            val joinedLegacy = server.legacyFolderIngestBodies.joinToString("\n")
+            assertTrue(
+                "direct .jpg must upload unredacted MediaStore SHA-256",
+                joinedLegacy.contains(sha256Hex(unredactedJpeg)),
+            )
+            assertFalse(
+                "direct .jpg must not upload redacted SAF SHA-256",
+                joinedLegacy.contains(sha256Hex(redactedJpeg)),
+            )
+            assertTrue("converted .heic must also deliver cleanly", joinedLegacy.contains("two.heic"))
+            assertTrue("Step 5 syncFolderPhotos must not be starved", server.scanBatchRequests.isNotEmpty())
+
+            // Symmetric direction: add brand-new photo while granted (H_unredacted), then REVOKE before delivery (H_redacted).
+            val bodiesBeforeRevoke = server.legacyFolderIngestBodies.size
+            val tRevokeAdd = clock.now + 10_000L
+            clock.now = tRevokeAdd + 5_000L // past SETTLE_MS so checkNow queues immediately
+            provider.put(
+                "primary:DCIM/Legacy/three.jpg", "three.jpg", "image/jpeg", redactedJpeg, tRevokeAdd, flags = 0,
+                parentRootId = "primary:DCIM/Legacy",
+            )
+            session.checkNow(legacyId)
+            waitUntil("granted legacy event queued with unredacted hash") {
+                session.ui.pendingCount > 0 && ledgerFile.readText().contains(sha256Hex(unredactedJpeg))
+            }
+            granted.set(false)
+            clock.now = tRevokeAdd + 400_000L
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-lf-1"))
+            assertTrue("revoked route flip must deliver without livelock", server.legacyFolderIngestBodies.size > bodiesBeforeRevoke)
+            val afterRevokeBody = server.legacyFolderIngestBodies.drop(bodiesBeforeRevoke).joinToString("\n")
+            assertTrue(
+                "revoked delivery must upload the staged redacted SAF SHA-256",
+                afterRevokeBody.contains(sha256Hex(redactedJpeg)),
+            )
+        } finally {
+            session.close()
+        }
+    }
+
     private data class FakeCollectionState(
         var interpretation: FolderInterpretation? = null,
         var keepOriginals: Boolean = false,
@@ -4745,6 +5592,7 @@ class PhotoFolderAndroidTest {
         private val docs = LinkedHashMap<String, DocRec>()
         private val perDocOpens = HashMap<String, AtomicInteger>()
         val openCount = AtomicInteger(0)
+        @Volatile var queryHook: ((Uri) -> Unit)? = null
 
         fun put(
             id: String,
@@ -4772,6 +5620,7 @@ class PhotoFolderAndroidTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?,
         ): Cursor {
+            queryHook?.invoke(uri)
             val cols = projection ?: arrayOf(
                 Document.COLUMN_DOCUMENT_ID,
                 Document.COLUMN_DISPLAY_NAME,
@@ -4895,6 +5744,64 @@ class PhotoFolderAndroidTest {
             if (dto.size % 2 != 0) out.write(0)
             if (redactedGps) out.write(ByteArray(24))
             return out.toByteArray()
+        }
+
+        /**
+         * Injects an EXIF APP1 block containing a GPS IFD of identical byte length whether synthetic
+         * test coordinates or AOSP zero-filled redacted GPS bytes are written.
+         */
+        private fun injectGeoExifApp1(jpeg: ByteArray, redactedGps: Boolean): ByteArray {
+            val make = "SolCam\u0000".toByteArray(Charsets.US_ASCII)
+            val dto = "2026:07:15 09:14:22\u0000".toByteArray(Charsets.US_ASCII)
+            val ifd0Count = 4
+            val exifOffset = 8 + 2 + ifd0Count * 12 + 4
+            val gpsOffset = exifOffset + 2 + 12 + 4
+            val dataOffset = gpsOffset + 2 + 4 * 12 + 4
+            val makeOff = dataOffset
+            val dtoOff = makeOff + make.size + (make.size % 2)
+            val gpsLatOff = dtoOff + dto.size + (dto.size % 2)
+            val gpsLonOff = gpsLatOff + 24
+
+            val out = ByteArrayOutputStream()
+            fun u16(v: Int) { out.write(v and 0xFF); out.write((v ushr 8) and 0xFF) }
+            fun u32(v: Int) {
+                out.write(v and 0xFF); out.write((v ushr 8) and 0xFF)
+                out.write((v ushr 16) and 0xFF); out.write((v ushr 24) and 0xFF)
+            }
+
+            out.write(byteArrayOf('I'.code.toByte(), 'I'.code.toByte(), 42, 0))
+            u32(8)
+            u16(ifd0Count)
+            u16(0x010F); u16(2); u32(make.size); u32(makeOff)
+            u16(0x0112); u16(3); u32(1); u16(1); u16(0)
+            u16(0x8769); u16(4); u32(1); u32(exifOffset)
+            u16(0x8825); u16(4); u32(1); u32(gpsOffset)
+            u32(0)
+            u16(1)
+            u16(0x9003); u16(2); u32(dto.size); u32(dtoOff)
+            u32(0)
+            // GPS IFD: LatitudeRef, Latitude (3 rationals), LongitudeRef, Longitude (3 rationals)
+            u16(4)
+            u16(0x0001); u16(2); u32(2); if (redactedGps) u32(0) else { out.write('N'.code); out.write(0); u16(0) }
+            u16(0x0002); u16(5); u32(3); u32(gpsLatOff)
+            u16(0x0003); u16(2); u32(2); if (redactedGps) u32(0) else { out.write('W'.code); out.write(0); u16(0) }
+            u16(0x0004); u16(5); u32(3); u32(gpsLonOff)
+            u32(0)
+            out.write(make)
+            if (make.size % 2 != 0) out.write(0)
+            out.write(dto)
+            if (dto.size % 2 != 0) out.write(0)
+            if (redactedGps) {
+                out.write(ByteArray(48))
+            } else {
+                // 39° 44' 21.12" N (39.7392), 104° 59' 25.08" W (-104.9903)
+                u32(39); u32(1); u32(44); u32(1); u32(2112); u32(100)
+                u32(104); u32(1); u32(59); u32(1); u32(2508); u32(100)
+            }
+            val payload = "Exif\u0000\u0000".toByteArray(Charsets.US_ASCII) + out.toByteArray()
+            val len = payload.size + 2
+            val app1 = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), ((len ushr 8) and 0xFF).toByte(), (len and 0xFF).toByte()) + payload
+            return byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + app1 + jpeg.copyOfRange(2, jpeg.size)
         }
 
         private fun buildLargeNonShotPng(idatBytes: Int): ByteArray {

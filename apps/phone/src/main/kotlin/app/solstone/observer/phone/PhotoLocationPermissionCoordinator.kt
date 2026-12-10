@@ -73,7 +73,27 @@ internal data class PhotoLocationPermissionOutcome(
 )
 
 /**
- * Resolves `onRequestPermissionsResult` for `ACCESS_MEDIA_LOCATION` safely:
+ * Evaluates whether Android can still display a runtime permission dialog for the currently
+ * ungranted photo-location permissions.
+ *
+ * Inspects only permissions that are not currently granted:
+ * - On Android 10–12L (`[READ_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION]`), after a first denial
+ *   any ungranted permission with rationale `true` keeps `CAN_REQUEST`, while permanent denial
+ *   yields `false` (`OPEN_SETTINGS`).
+ * - When all required runtime permissions are granted yet overall access is `false` (for example,
+ *   an AppOp is restricted), no permissions are missing so this returns `false` (`OPEN_SETTINGS`).
+ */
+internal fun resolvePhotoLocationRationale(
+    requiredPermissions: Array<String>,
+    isPermissionGranted: (String) -> Boolean,
+    shouldShowRationale: (String) -> Boolean,
+): Boolean = requiredPermissions
+    .filterNot(isPermissionGranted)
+    .any(shouldShowRationale)
+
+/**
+ * Resolves `onRequestPermissionsResult` for photo-location permission requests (single permission
+ * on Android 13+, or `[READ_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION]` on Android 10–12L) safely:
  * - Never indexes `grantResults[0]` (empty array when interrupted or dismissed with Back).
  * - Only records `systemDialogRequested = true` when Android delivered a non-empty answer, so a
  *   canceled dialog stays `CAN_REQUEST` rather than stranding the owner in app settings.

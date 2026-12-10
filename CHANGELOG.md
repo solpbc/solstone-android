@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- when paired with a journal that supports photo selection, photos from chosen folders on your device on android 8 to 13 can now keep where they were taken when they come into your journal. on android 8 and 9, photo locations come in with no extra prompt. on android 10 to 13, the solstone app asks once before android's permission prompt when you set up a photo folder, and still reads only the folders you choose. if you skip, say no, or already have a photo folder set up, photos still come in, though android may leave out locations. you can turn photo locations on later in that folder's photo settings.
+
 ## [2.1.68] - 2026-12-09
 
 ### Added

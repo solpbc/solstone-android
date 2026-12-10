@@ -14,19 +14,29 @@ import app.solstone.core.folders.RangeSpec
 import app.solstone.core.folders.isExternalStorageTreeUri
 
 /**
- * Android 14+ (`API >= 34`) media-location access state for local SAF photo folders.
+ * Media-location access state for local SAF photo folders across Android 8–17+.
  *
- * - [NOT_AVAILABLE]: Android 8-13 (`API < 34`), where the flow stays inactive.
- * - [GRANTED]: `ACCESS_MEDIA_LOCATION` is granted and allowed by AppOps.
- * - [CAN_REQUEST]: Android can still present the runtime permission dialog.
- * - [OPEN_SETTINGS]: Android will no longer show the in-app dialog; the owner must enable
- *   `Photos and videos` -> `Always allow all` in Android app settings.
+ * - [NOT_AVAILABLE]: unsupported API level (`API < 26`).
+ * - [GRANTED]: Android 8–9 (`API 26–28`, zero OS redaction) or Android 10+ with required
+ *   permissions and AppOps allowed.
+ * - [CAN_REQUEST]: Android 10+ where Android can still present the runtime permission dialog.
+ * - [OPEN_SETTINGS]: Android 10+ where Android will no longer show the in-app dialog; the owner
+ *   must turn on the media permission in Android app settings.
  */
 enum class PhotoLocationAccessState {
     NOT_AVAILABLE,
     GRANTED,
     CAN_REQUEST,
     OPEN_SETTINGS,
+}
+
+/** Per-Android-version copy tier matching each OS release's permission dialog and Settings wording. */
+enum class PhotoLocationCopyTier {
+    NONE,
+    API_29,
+    API_30_32,
+    API_33,
+    API_34_PLUS,
 }
 
 /** Deferred folder action paused behind the one-time photo-locations explanation dialog. */
@@ -36,7 +46,8 @@ sealed class PendingPhotoLocationAction {
     data object InlineOnly : PendingPhotoLocationAction()
 }
 
-const val PHOTO_LOCATION_UI_MIN_SDK: Int = 34
+const val PHOTO_LOCATION_MIN_SDK: Int = 26
+const val PHOTO_LOCATION_PROMPT_MIN_SDK: Int = 29
 
 fun resolvePhotoLocationAccessState(
     sdkInt: Int,
@@ -44,10 +55,48 @@ fun resolvePhotoLocationAccessState(
     systemDialogRequested: Boolean,
     shouldShowRationale: Boolean,
 ): PhotoLocationAccessState = when {
-    sdkInt < PHOTO_LOCATION_UI_MIN_SDK -> PhotoLocationAccessState.NOT_AVAILABLE
+    sdkInt < PHOTO_LOCATION_MIN_SDK -> PhotoLocationAccessState.NOT_AVAILABLE
+    sdkInt < PHOTO_LOCATION_PROMPT_MIN_SDK -> PhotoLocationAccessState.GRANTED
     granted -> PhotoLocationAccessState.GRANTED
     !systemDialogRequested || shouldShowRationale -> PhotoLocationAccessState.CAN_REQUEST
     else -> PhotoLocationAccessState.OPEN_SETTINGS
+}
+
+fun resolvePhotoLocationCopyTier(sdkInt: Int): PhotoLocationCopyTier = when {
+    sdkInt < PHOTO_LOCATION_PROMPT_MIN_SDK -> PhotoLocationCopyTier.NONE
+    sdkInt == 29 -> PhotoLocationCopyTier.API_29
+    sdkInt in 30..32 -> PhotoLocationCopyTier.API_30_32
+    sdkInt == 33 -> PhotoLocationCopyTier.API_33
+    else -> PhotoLocationCopyTier.API_34_PLUS
+}
+
+fun photoLocationPromptBodyKey(tier: PhotoLocationCopyTier): String = when (tier) {
+    PhotoLocationCopyTier.API_29,
+    PhotoLocationCopyTier.API_30_32,
+    -> "android.folders.photos.locations.prompt.body.photos.media"
+    PhotoLocationCopyTier.API_33 -> "android.folders.photos.locations.prompt.body.allow"
+    PhotoLocationCopyTier.API_34_PLUS,
+    PhotoLocationCopyTier.NONE,
+    -> "android.folders.photos.locations.prompt.body"
+}
+
+fun photoLocationCanRequestDescKey(tier: PhotoLocationCopyTier): String = when (tier) {
+    PhotoLocationCopyTier.API_29,
+    PhotoLocationCopyTier.API_30_32,
+    PhotoLocationCopyTier.API_33,
+    -> "android.folders.photos.locations.desc.may.omit"
+    PhotoLocationCopyTier.API_34_PLUS,
+    PhotoLocationCopyTier.NONE,
+    -> "android.folders.photos.locations.desc"
+}
+
+fun photoLocationSettingsDescKey(tier: PhotoLocationCopyTier): String = when (tier) {
+    PhotoLocationCopyTier.API_29 -> "android.folders.photos.locations.settings.desc.storage"
+    PhotoLocationCopyTier.API_30_32 -> "android.folders.photos.locations.settings.desc.files.media"
+    PhotoLocationCopyTier.API_33 -> "android.folders.photos.locations.settings.desc.allow"
+    PhotoLocationCopyTier.API_34_PLUS,
+    PhotoLocationCopyTier.NONE,
+    -> "android.folders.photos.locations.settings.desc"
 }
 
 fun shouldAutoPromptPhotoLocations(
@@ -86,6 +135,7 @@ data class PhoneFoldersState(
     val offline: Boolean = false,
     val backgroundCheckProven: Boolean = false,
     val photoLocationState: PhotoLocationAccessState = PhotoLocationAccessState.NOT_AVAILABLE,
+    val photoLocationCopyTier: PhotoLocationCopyTier = PhotoLocationCopyTier.API_34_PLUS,
     val photoLocationPrePromptHandled: Boolean = false,
     val photoLocationRequestInFlight: Boolean = false,
 )

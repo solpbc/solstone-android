@@ -11118,6 +11118,13 @@
       "locales": []
     },
     {
+      "id": "android.folders.photos.locations.desc.may.omit",
+      "source": "fa6e70ca1cdc2eaf06e559e218e309583e3696043f31fd1cf37d1c74554c10b7",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.folders.photos.locations.heading",
       "source": "6679bfae5eb7abc2c7d63ff58e9067058b01b1ed284b1d9c2a48e98395682dd7",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -11139,6 +11146,20 @@
       "locales": []
     },
     {
+      "id": "android.folders.photos.locations.prompt.body.allow",
+      "source": "2fc8f3f9eff3aa26606f09c6fbc945ade87fa3ba8cf03211a7e8c185834a3e1c",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.folders.photos.locations.prompt.body.photos.media",
+      "source": "9e644cd97b511a116be1783585bcdbc9359580db5a0a790e86959dc26ab34f23",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.folders.photos.locations.prompt.title",
       "source": "fe75bd13e080ea8d4432fd87e6d65b438cfc0291b1ec3ea29e78780f4fa8cec5",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -11148,6 +11169,27 @@
     {
       "id": "android.folders.photos.locations.settings.desc",
       "source": "9ba8cb47161d8cb1b2814801463eb3fbff6fbb1b3d8b604f1f6306314cbb0e64",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.folders.photos.locations.settings.desc.allow",
+      "source": "c090411b87bcb889470c0813537f03414b1cd5dede6a162b93ee5aa8d238aa9e",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.folders.photos.locations.settings.desc.files.media",
+      "source": "458496d0b9ea2b05a07c85a57c552e0641300d6cdbe2c13442d4013eda6dd876",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.folders.photos.locations.settings.desc.storage",
+      "source": "fa0a70d73d45ab6ac4ec55de2476bde791ad7a01fb579b726d6c6ce99eb41940",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []

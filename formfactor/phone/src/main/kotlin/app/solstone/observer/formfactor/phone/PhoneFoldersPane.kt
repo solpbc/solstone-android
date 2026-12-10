@@ -662,6 +662,7 @@ internal fun PhoneFolderDetailPane(
                     folder = folder,
                     spec = photosUi,
                     photoLocationState = state.photoLocationState,
+                    photoLocationCopyTier = state.photoLocationCopyTier,
                     checking = state.checking,
                     isSetup = true,
                     onToggleOptIn = { checked -> binding.onSetPhotoPathOptedIn(folder.id, checked) },
@@ -905,6 +906,7 @@ internal fun PhoneFolderDetailPane(
                     folder = folder,
                     spec = photosUi,
                     photoLocationState = state.photoLocationState,
+                    photoLocationCopyTier = state.photoLocationCopyTier,
                     checking = state.checking,
                     isSetup = false,
                     onToggleOptIn = { checked ->
@@ -1025,7 +1027,7 @@ internal fun PhoneFolderDetailPane(
             title = { Text(phoneText("android.folders.photos.locations.prompt.title")) },
             text = {
                 Text(
-                    text = phoneText("android.folders.photos.locations.prompt.body"),
+                    text = phoneText(photoLocationPromptBodyKey(state.photoLocationCopyTier)),
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
             },
@@ -1224,6 +1226,7 @@ private fun FolderPhotosSection(
     folder: FolderSummary,
     spec: FolderPhotosUiSpec,
     photoLocationState: PhotoLocationAccessState,
+    photoLocationCopyTier: PhotoLocationCopyTier,
     checking: Boolean,
     isSetup: Boolean,
     onToggleOptIn: (Boolean) -> Unit,
@@ -1299,9 +1302,9 @@ private fun FolderPhotosSection(
                 )
                 Text(
                     text = if (openSettings) {
-                        phoneText("android.folders.photos.locations.settings.desc")
+                        phoneText(photoLocationSettingsDescKey(photoLocationCopyTier))
                     } else {
-                        phoneText("android.folders.photos.locations.desc")
+                        phoneText(photoLocationCanRequestDescKey(photoLocationCopyTier))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = shellSecondaryInk,

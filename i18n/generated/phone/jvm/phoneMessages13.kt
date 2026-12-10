@@ -2,6 +2,12 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.source.intake.couldn.t.start.from" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e636f756c646e2e742e73746172742e66726f6d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake couldn't start from the background"))),
+    "android.source.intake.couldn.t.start" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e636f756c646e2e742e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake couldn't start"))),
+    "android.source.intake.off.turn.any.time" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e6f66662e7475726e2e616e792e74696d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake is off. turn it on any time."))),
+    "android.source.intake.was.stopped.by.system" to PhoneMessage("m616e64726f69642e736f757263652e696e74616b652e7761732e73746f707065642e62792e73797374656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake was stopped by the system"))),
+    "android.source.journal" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal"))),
+    "android.source.journalconfirmed" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c636f6e6669726d6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal confirmed"))),
     "android.source.lastcheck" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last check-in"))),
     "android.source.lastcheck2" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b32", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s at last check-in"))),
     "android.source.licenses" to PhoneMessage("m616e64726f69642e736f757263652e6c6963656e736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "licenses"))),
@@ -56,10 +62,4 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.status.journal.version" to PhoneMessage("m616e64726f69642e7374617475732e6a6f75726e616c2e76657273696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal version"))),
     "android.status.journalstoppedacceptingdevice" to PhoneMessage("m616e64726f69642e7374617475732e6a6f75726e616c73746f70706564616363657074696e67646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal stopped accepting this device"))),
     "android.status.model.pendingcount.syncing" to PhoneMessage("m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e73796e63696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s syncing", "other" to "%1\$s syncing"))),
-    "android.status.n0.syncing" to PhoneMessage("m616e64726f69642e7374617475732e6e302e73796e63696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s syncing", "other" to "%1\$s syncing"))),
-    "android.status.nothing.waiting.goes.into.journal" to PhoneMessage("m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e676f65732e696e746f2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing waiting goes into your journal until you do."))),
-    "android.status.nothing.waiting.sync" to PhoneMessage("m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e73796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing waiting to sync"))),
-    "android.status.offline.model.pendingcount.waiting" to PhoneMessage("m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "offline · %1\$s waiting", "other" to "offline · %1\$s waiting"))),
-    "android.status.open.import.review.start" to PhoneMessage("m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open import to review and start."))),
-    "android.status.open.import.see.why" to PhoneMessage("m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open import to see why"))),
 )

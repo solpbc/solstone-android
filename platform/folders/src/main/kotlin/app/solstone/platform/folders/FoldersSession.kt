@@ -56,6 +56,7 @@ import app.solstone.core.folders.WalkOutcome
 import app.solstone.core.folders.WantedNonCopyStatus
 import app.solstone.core.folders.WantedPreparationOutcome
 import app.solstone.core.folders.extensionLower
+import app.solstone.core.folders.isExternalStorageTreeUri
 import app.solstone.core.folders.fetchFolderCapabilities
 import app.solstone.core.folders.fetchFolderEstimate
 import app.solstone.core.folders.fetchFolderFacets
@@ -171,17 +172,34 @@ class FoldersSession(
     private val photoCounters: PhotoIoCounters = PhotoIoCounters(),
     photoEdgeOverride: PhotoEdge? = null,
     private val hasMediaLocationAccess: () -> Boolean = { hasAndroidMediaLocationAccess(context) },
+    requiresMediaStoreOriginalRoute: Boolean = usesMediaStoreOriginalRoute(Build.VERSION.SDK_INT),
+    openMediaStoreOriginalDescriptor: ((Uri, String, CancellationSignal?) -> MediaStoreOpenResult)? =
+        if (requiresMediaStoreOriginalRoute && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            { treeUri, docId, signal ->
+                openAndroidMediaStoreOriginalDescriptor(context, treeUri, docId, signal)
+            }
+        } else {
+            null
+        },
 ) {
     private val saf = safFolder
     private val activeSignal = AtomicReference<CancellationSignal?>(null)
     private val screenshotCache = FolderScreenshotCache(screenshotCacheFile)
-    private val fs = AndroidFolderFileSystem(saf, screenshotCache) { activeSignal.get() }
+    private val fs = AndroidFolderFileSystem(
+        saf = saf,
+        screenshotCache = screenshotCache,
+        hasMediaLocationAccess = hasMediaLocationAccess,
+        requiresMediaStoreOriginalRoute = requiresMediaStoreOriginalRoute,
+        openMediaStoreOriginalDescriptor = openMediaStoreOriginalDescriptor,
+    ) { activeSignal.get() }
     private val photoEdge: PhotoEdge = photoEdgeOverride
         ?: AndroidPhotoEdge(
             saf = saf,
             cacheDir = context.cacheDir,
             counters = photoCounters,
             safOriginalBytesProvenProvider = hasMediaLocationAccess,
+            requiresMediaStoreOriginalRoute = requiresMediaStoreOriginalRoute,
+            openMediaStoreOriginalDescriptor = openMediaStoreOriginalDescriptor,
         )
     private val engine = FolderEngine(ledgerFile, fs, clock, photoSettleMs = photoSettleMs)
     private val networkExecutor = Executors.newSingleThreadExecutor { r ->
@@ -831,9 +849,10 @@ class FoldersSession(
                 context.cacheDir,
                 "folder-stage/${delivery.folderId}-${delivery.window.day}-${delivery.window.segment}-${System.nanoTime()}",
             )
+            val stagedSourceHashes = HashMap<String, String>()
             val reply = try {
                 stageDir.mkdirs()
-                val parts = stageCompanionParts(delivery, stageDir)
+                val parts = stageCompanionParts(delivery, stageDir, stagedSourceHashes)
                 if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
                 val prepared = prepareFolderUpload(delivery, parts)
                 val current = checks.blocking(10) { engine.folderById(delivery.folderId) }
@@ -864,7 +883,7 @@ class FoldersSession(
                         reply.metadataAck?.let { ack ->
                             engine.applyPhotoMetadataAck(delivery.folderId, ack)
                         }
-                        engine.recordOutcome(delivery, reply.outcome)
+                        engine.recordOutcome(delivery, reply.outcome, stagedSourceHashes)
                         publishLocked()
                     }
                     when (reply.outcome) {
@@ -2232,14 +2251,28 @@ class FoldersSession(
         return out
     }
 
+    private fun photoStatMatchesQueuedEvent(
+        delivery: SegmentDelivery,
+        eventId: String,
+        documentId: String?,
+        relPath: String,
+    ): Boolean {
+        val queued = delivery.events.firstOrNull { it.id == eventId } ?: return false
+        val live = fs.stat(delivery.treeUri, documentId, relPath) ?: return false
+        return live.sizeBytes == queued.metadata.sizeBytes &&
+            live.modifiedMs == queued.metadata.modifiedMs
+    }
+
     private fun stageCompanionParts(
         delivery: SegmentDelivery,
         stageDir: File,
+        stagedSourceHashes: MutableMap<String, String>,
     ): List<StagedPartPayload> {
         val out = ArrayList<StagedPartPayload>(delivery.contentFiles.size)
         var nextIndex = 1
         val maxContentBytes = engine.supported.maxContentBytes
         val maxImagePixels = engine.supported.maxImagePixels
+        val isLocalExternal = isExternalStorageTreeUri(delivery.treeUri)
 
         for (item in delivery.contentFiles) {
             val origExt = extensionLower(item.relPath)
@@ -2262,10 +2295,23 @@ class FoldersSession(
                 nextIndex++
             } else if (item.needsImageConvert) {
                 val rawFile = File(stageDir, "raw_$nextIndex.${origExt ?: "img"}")
-                val copiedHash = fs.copyToFileAndHash(delivery.treeUri, item.documentId, rawFile, maxContentBytes)
-                if (copiedHash == null || (item.contentHash != null && item.contentHash != copiedHash)) {
+                val copiedHash = fs.copyToFileAndHash(
+                    delivery.treeUri,
+                    item.documentId,
+                    item.relPath,
+                    rawFile,
+                    maxContentBytes,
+                )
+                if (copiedHash == null ||
+                    (item.contentHash != null &&
+                        item.contentHash != copiedHash &&
+                        !(item.kind == FileKind.PHOTO &&
+                            isLocalExternal &&
+                            photoStatMatchesQueuedEvent(delivery, item.eventId, item.documentId, item.relPath)))
+                ) {
                     throw IOException("folder item changed before staging")
                 }
+                stagedSourceHashes[item.eventId] = copiedHash
                 run {
                     val outExt = if (item.kind == FileKind.SCREENSHOT) "png" else "jpg"
                     val partName = String.format(Locale.ROOT, "c_%02d.%s", nextIndex, outExt)
@@ -2299,10 +2345,23 @@ class FoldersSession(
                 val ext = origExt ?: "bin"
                 val partName = String.format(Locale.ROOT, "c_%02d.%s", nextIndex, ext)
                 val staged = File(stageDir, partName)
-                val hash = fs.copyToFileAndHash(delivery.treeUri, item.documentId, staged, maxContentBytes)
-                if (hash == null || (item.contentHash != null && item.contentHash != hash)) {
+                val hash = fs.copyToFileAndHash(
+                    delivery.treeUri,
+                    item.documentId,
+                    item.relPath,
+                    staged,
+                    maxContentBytes,
+                )
+                if (hash == null ||
+                    (item.contentHash != null &&
+                        item.contentHash != hash &&
+                        !(item.kind == FileKind.PHOTO &&
+                            isLocalExternal &&
+                            photoStatMatchesQueuedEvent(delivery, item.eventId, item.documentId, item.relPath)))
+                ) {
                     throw IOException("folder item changed before staging")
                 }
+                stagedSourceHashes[item.eventId] = hash
                 run {
                     out.add(
                         StagedPartPayload(

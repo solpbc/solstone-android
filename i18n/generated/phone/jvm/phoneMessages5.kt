@@ -2,6 +2,12 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
+    "android.import.checking.journal" to PhoneMessage("m616e64726f69642e696d706f72742e636865636b696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking your journal."))),
+    "android.import.copy.already.gone.so.only" to PhoneMessage("m616e64726f69642e696d706f72742e636f70792e616c72656164792e676f6e652e736f2e6f6e6c79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the copy is already gone, so this only clears it from here."))),
+    "android.import.copy.device.missing" to PhoneMessage("m616e64726f69642e696d706f72742e636f70792e6465766963652e6d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the copy on this device is missing"))),
+    "android.import.couldn.t.be.read.add" to PhoneMessage("m616e64726f69642e696d706f72742e636f756c646e2e742e62652e726561642e616464", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this couldn't be read. add it again"))),
+    "android.import.couldn.t.be.read" to PhoneMessage("m616e64726f69642e696d706f72742e636f756c646e2e742e62652e72656164", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this couldn't be read"))),
+    "android.import.device.can.t.convert.photo" to PhoneMessage("m616e64726f69642e696d706f72742e6465766963652e63616e2e742e636f6e766572742e70686f746f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device can't convert this photo"))),
     "android.import.device" to PhoneMessage("m616e64726f69642e696d706f72742e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device"))),
     "android.import.device.not.paired.with.journal" to PhoneMessage("m616e64726f69642e696d706f72742e6465766963652e6e6f742e7061697265642e776974682e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device is not paired with your journal. imports wait here until you connect a journal."))),
     "android.import.done" to PhoneMessage("m616e64726f69642e696d706f72742e646f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "done"))),
@@ -56,10 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.import.review.in.journal" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "review in your journal"))),
     "android.import.review.scope.pair" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e73636f70652e70616972", listOf(PhoneArgument("days", "string", ""), PhoneArgument("thoughts", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),
     "android.import.review.thoughts" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e74686f7567687473", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "~1 thought", "other" to "~%1\$s thoughts"))),
-    "android.import.row.checking" to PhoneMessage("m616e64726f69642e696d706f72742e726f772e636865636b696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking the complete file"))),
-    "android.import.row.paused" to PhoneMessage("m616e64726f69642e696d706f72742e726f772e706175736564", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "paused at %1\$s of %2\$s. picks up from here."))),
-    "android.import.row.progress" to PhoneMessage("m616e64726f69642e696d706f72742e726f772e70726f6772657373", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", ""), PhoneArgument("percent", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s of %2\$s (%3\$s%%)"))),
-    "android.import.row.resuming" to PhoneMessage("m616e64726f69642e696d706f72742e726f772e726573756d696e67", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "resuming from %1\$s of %2\$s"))),
-    "android.import.row.sending.detail" to PhoneMessage("m616e64726f69642e696d706f72742e726f772e73656e64696e672e64657461696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending to your journal…"))),
-    "android.import.row.waiting.detail" to PhoneMessage("m616e64726f69642e696d706f72742e726f772e77616974696e672e64657461696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting to go to your journal"))),
 )

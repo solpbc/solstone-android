@@ -1888,7 +1888,11 @@ class FolderEngine(
         )
     }
 
-    fun recordOutcome(delivery: SegmentDelivery, outcome: DeliveryOutcome) {
+    fun recordOutcome(
+        delivery: SegmentDelivery,
+        outcome: DeliveryOutcome,
+        deliveredContentHashes: Map<String, String> = emptyMap(),
+    ) {
         val nowMs = clock.nowMs()
         val idx = folders.indexOfFirst { it.id == delivery.folderId }
         if (idx < 0) return
@@ -1922,9 +1926,11 @@ class FolderEngine(
                     lastTaken = nowMs
                     val tracked = folder.files[ev.relPath]
                     if (tracked != null) {
+                        val effectiveHash = deliveredContentHashes[ev.id] ?: ev.contentHash
                         folder.files[ev.relPath] = tracked.copy(
                             deliveredToJournal = true,
-                            lastSentHash = ev.contentHash ?: tracked.lastSentHash,
+                            contentHash = effectiveHash ?: tracked.contentHash,
+                            lastSentHash = effectiveHash ?: tracked.lastSentHash,
                             lastNoteText = if (ev.kind == FileKind.NOTE &&
                                 ev.delivery == DeliveryMode.CONTENT &&
                                 ev.notePayload != null

@@ -206,11 +206,17 @@ public final class Select {
             case "android.folders.photos.keep.originals.desc.with.location": return "m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c732e646573632e776974682e6c6f636174696f6e";
             case "android.folders.photos.locations.continue": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e636f6e74696e7565";
             case "android.folders.photos.locations.desc": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e64657363";
+            case "android.folders.photos.locations.desc.may.omit": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e646573632e6d61792e6f6d6974";
             case "android.folders.photos.locations.heading": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e68656164696e67";
             case "android.folders.photos.locations.open.settings": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e6f70656e2e73657474696e6773";
             case "android.folders.photos.locations.prompt.body": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e626f6479";
+            case "android.folders.photos.locations.prompt.body.allow": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e626f64792e616c6c6f77";
+            case "android.folders.photos.locations.prompt.body.photos.media": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e626f64792e70686f746f732e6d65646961";
             case "android.folders.photos.locations.prompt.title": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e7469746c65";
             case "android.folders.photos.locations.settings.desc": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e64657363";
+            case "android.folders.photos.locations.settings.desc.allow": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e646573632e616c6c6f77";
+            case "android.folders.photos.locations.settings.desc.files.media": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e646573632e66696c65732e6d65646961";
+            case "android.folders.photos.locations.settings.desc.storage": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e646573632e73746f72616765";
             case "android.folders.photos.locations.skip": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e736b6970";
             case "android.folders.photos.locations.turn.on": return "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e7475726e2e6f6e";
             case "android.folders.photos.mixed": return "m616e64726f69642e666f6c646572732e70686f746f732e6d69786564";

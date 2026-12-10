@@ -26,6 +26,7 @@ import app.solstone.observer.formfactor.phone.PhoneFoldersPickerNotice
 import app.solstone.observer.formfactor.phone.PhoneFoldersState
 import app.solstone.observer.formfactor.phone.PhotoLocationAccessState
 import app.solstone.observer.formfactor.phone.resolvePhotoLocationAccessState
+import app.solstone.observer.formfactor.phone.resolvePhotoLocationCopyTier
 import app.solstone.observer.formfactor.phone.PhoneObsidianBinding
 import app.solstone.observer.formfactor.phone.PhoneObsidianState
 import app.solstone.observer.formfactor.phone.PhoneScreenshotsBinding
@@ -33,6 +34,7 @@ import app.solstone.observer.formfactor.phone.PhoneScreenshotsState
 import app.solstone.platform.folders.FolderPickerNotice
 import app.solstone.platform.folders.FoldersRuntimes
 import app.solstone.platform.folders.FoldersUi
+import app.solstone.platform.folders.androidMediaLocationRequestPermissions
 import app.solstone.platform.folders.hasAndroidMediaLocationAccess
 import app.solstone.platform.obsidian.ObsidianRuntimes
 import app.solstone.platform.screenshots.ScreenshotUi
@@ -1802,6 +1804,7 @@ class PhoneShellActivity : ComponentActivity() {
                         offline = snapshot?.status?.online == false,
                         backgroundCheckProven = true,
                         photoLocationState = photoLocationState,
+                        photoLocationCopyTier = resolvePhotoLocationCopyTier(Build.VERSION.SDK_INT),
                         photoLocationPrePromptHandled = photoLocationPrePromptHandled,
                         photoLocationRequestInFlight = photoLocationRequestInFlight,
                     ),
@@ -2803,11 +2806,16 @@ class PhoneShellActivity : ComponentActivity() {
     private fun refreshPhotoLocationState(notifyFoldersOnGrant: Boolean) {
         val granted = hasAndroidMediaLocationAccess(this)
         val systemRequested = photoLocationPrompt.wasSystemDialogRequested()
-        val rationale = if (Build.VERSION.SDK_INT >= app.solstone.platform.folders.ANDROID_MEDIA_LOCATION_MIN_SDK) {
-            shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
-        } else {
-            false
-        }
+        val requiredPermissions = androidMediaLocationRequestPermissions(Build.VERSION.SDK_INT)
+        val rationale = resolvePhotoLocationRationale(
+            requiredPermissions = requiredPermissions,
+            isPermissionGranted = { permission ->
+                checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+            },
+            shouldShowRationale = { permission ->
+                shouldShowRequestPermissionRationale(permission)
+            },
+        )
         val next = resolvePhotoLocationAccessState(
             sdkInt = Build.VERSION.SDK_INT,
             granted = granted,
@@ -2835,16 +2843,14 @@ class PhoneShellActivity : ComponentActivity() {
         if (photoLocationRequestInFlight) return
         photoLocationPrompt.recordPrePromptHandled()
         photoLocationPrePromptHandled = true
-        if (Build.VERSION.SDK_INT < app.solstone.platform.folders.ANDROID_MEDIA_LOCATION_MIN_SDK) {
+        val permissions = androidMediaLocationRequestPermissions(Build.VERSION.SDK_INT)
+        if (permissions.isEmpty()) {
             executePendingPhotoLocationAction(action)
             return
         }
         photoLocationRequestInFlight = true
         pendingPhotoLocationAction = action
-        requestPermissions(
-            arrayOf(android.Manifest.permission.ACCESS_MEDIA_LOCATION),
-            PHOTO_LOCATION_PERMISSION_REQUEST,
-        )
+        requestPermissions(permissions, PHOTO_LOCATION_PERMISSION_REQUEST)
     }
 
     private fun skipPhotoLocationsPrompt(action: PendingPhotoLocationAction) {

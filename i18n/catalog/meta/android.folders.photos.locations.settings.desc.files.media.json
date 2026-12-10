@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, calm helper text in folder photo settings when photo locations must be enabled in android 11 to 12L app settings",
+  "context": "the solstone app, to the owner, non-alarming inline description under photo locations in folder settings on android 11 to 12L when android will no longer show the permission prompt and the owner must open permissions, then files and media, and choose \"Allow access to media only\" in app settings. translate \"Allow access to media only\" to match android's localized option label. keep solstone lowercase and straight quotes.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 380,
+  "source_revision": "458496d0b9ea2b05a07c85a57c552e0641300d6cdbe2c13442d4013eda6dd876",
+  "risk": "routine",
+  "auto_merge": true
+}

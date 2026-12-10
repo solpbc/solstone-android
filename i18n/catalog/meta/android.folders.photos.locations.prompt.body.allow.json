@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, dialog body explaining android's photos and videos permission prompt before requesting media location on android 13",
+  "context": "the solstone app, to the owner, brief dialog body shown right before android's system permission prompt for photo locations on android 13. translate \"Allow\" to match android's exact localized button label on the system photos and videos permission dialog in the target language. keep solstone lowercase and straight quotes.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 400,
+  "source_revision": "2fc8f3f9eff3aa26606f09c6fbc945ade87fa3ba8cf03211a7e8c185834a3e1c",
+  "risk": "routine",
+  "auto_merge": true
+}

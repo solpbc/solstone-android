@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, calm helper text in folder photo settings when photo locations must be enabled in android 13 app settings",
+  "context": "the solstone app, to the owner, non-alarming inline description under photo locations in folder settings on android 13 when android will no longer show the permission prompt and the owner must open permissions, then photos and videos, and choose \"Allow\" in app settings. translate \"Allow\" to match android's localized option label. keep solstone lowercase and straight quotes.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 360,
+  "source_revision": "c090411b87bcb889470c0813537f03414b1cd5dede6a162b93ee5aa8d238aa9e",
+  "risk": "routine",
+  "auto_merge": true
+}

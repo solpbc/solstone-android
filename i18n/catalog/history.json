@@ -3133,6 +3133,18 @@
       "selector": null
     },
     {
+      "id": "android.folders.photos.locations.desc.may.omit",
+      "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e646573632e6d61792e6f6d6974",
+      "namespace": "android.folders.photos.locations.desc.may",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.folders.photos.locations.heading",
       "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e68656164696e67",
       "namespace": "android.folders.photos.locations",
@@ -3169,6 +3181,30 @@
       "selector": null
     },
     {
+      "id": "android.folders.photos.locations.prompt.body.allow",
+      "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e626f64792e616c6c6f77",
+      "namespace": "android.folders.photos.locations.prompt.body",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.folders.photos.locations.prompt.body.photos.media",
+      "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e626f64792e70686f746f732e6d65646961",
+      "namespace": "android.folders.photos.locations.prompt.body.photos",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.folders.photos.locations.prompt.title",
       "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e70726f6d70742e7469746c65",
       "namespace": "android.folders.photos.locations.prompt",
@@ -3184,6 +3220,42 @@
       "id": "android.folders.photos.locations.settings.desc",
       "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e64657363",
       "namespace": "android.folders.photos.locations.settings",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.folders.photos.locations.settings.desc.allow",
+      "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e646573632e616c6c6f77",
+      "namespace": "android.folders.photos.locations.settings.desc",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.folders.photos.locations.settings.desc.files.media",
+      "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e646573632e66696c65732e6d65646961",
+      "namespace": "android.folders.photos.locations.settings.desc.files",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.folders.photos.locations.settings.desc.storage",
+      "resource": "m616e64726f69642e666f6c646572732e70686f746f732e6c6f636174696f6e732e73657474696e67732e646573632e73746f72616765",
+      "namespace": "android.folders.photos.locations.settings.desc",
       "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,

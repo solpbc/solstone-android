@@ -527,27 +527,131 @@ class PhoneFoldersStateTest {
     fun photoLocationAccessStateAndAutoPromptGatesHonorAllBoundaries() {
         assertEquals(
             PhotoLocationAccessState.NOT_AVAILABLE,
-            resolvePhotoLocationAccessState(sdkInt = 33, granted = true, systemDialogRequested = false, shouldShowRationale = false),
+            resolvePhotoLocationAccessState(sdkInt = 25, granted = true, systemDialogRequested = false, shouldShowRationale = false),
+        )
+        for (api in 26..28) {
+            assertEquals(
+                PhotoLocationAccessState.GRANTED,
+                resolvePhotoLocationAccessState(sdkInt = api, granted = false, systemDialogRequested = false, shouldShowRationale = false),
+            )
+        }
+        for (api in listOf(29, 30, 31, 32, 33, 34, 36, 37)) {
+            assertEquals(
+                PhotoLocationAccessState.GRANTED,
+                resolvePhotoLocationAccessState(sdkInt = api, granted = true, systemDialogRequested = true, shouldShowRationale = false),
+            )
+            assertEquals(
+                PhotoLocationAccessState.CAN_REQUEST,
+                resolvePhotoLocationAccessState(sdkInt = api, granted = false, systemDialogRequested = false, shouldShowRationale = false),
+            )
+            assertEquals(
+                PhotoLocationAccessState.CAN_REQUEST,
+                resolvePhotoLocationAccessState(sdkInt = api, granted = false, systemDialogRequested = true, shouldShowRationale = true),
+            )
+            assertEquals(
+                PhotoLocationAccessState.OPEN_SETTINGS,
+                resolvePhotoLocationAccessState(sdkInt = api, granted = false, systemDialogRequested = true, shouldShowRationale = false),
+            )
+        }
+
+        // Pin resolvePhotoLocationCopyTier across every API boundary.
+        assertEquals(PhotoLocationCopyTier.NONE, resolvePhotoLocationCopyTier(25))
+        assertEquals(PhotoLocationCopyTier.NONE, resolvePhotoLocationCopyTier(26))
+        assertEquals(PhotoLocationCopyTier.NONE, resolvePhotoLocationCopyTier(28))
+        assertEquals(PhotoLocationCopyTier.API_29, resolvePhotoLocationCopyTier(29))
+        assertEquals(PhotoLocationCopyTier.API_30_32, resolvePhotoLocationCopyTier(30))
+        assertEquals(PhotoLocationCopyTier.API_30_32, resolvePhotoLocationCopyTier(31))
+        assertEquals(PhotoLocationCopyTier.API_30_32, resolvePhotoLocationCopyTier(32))
+        assertEquals(PhotoLocationCopyTier.API_33, resolvePhotoLocationCopyTier(33))
+        assertEquals(PhotoLocationCopyTier.API_34_PLUS, resolvePhotoLocationCopyTier(34))
+        assertEquals(PhotoLocationCopyTier.API_34_PLUS, resolvePhotoLocationCopyTier(37))
+
+        // Pin exact literal i18n keys for every tier (including untouched API 34+ and safe NONE fallback).
+        assertEquals(
+            "android.folders.photos.locations.prompt.body.photos.media",
+            photoLocationPromptBodyKey(PhotoLocationCopyTier.API_29),
         )
         assertEquals(
-            PhotoLocationAccessState.GRANTED,
-            resolvePhotoLocationAccessState(sdkInt = 34, granted = true, systemDialogRequested = true, shouldShowRationale = false),
+            "android.folders.photos.locations.prompt.body.photos.media",
+            photoLocationPromptBodyKey(PhotoLocationCopyTier.API_30_32),
         )
         assertEquals(
-            PhotoLocationAccessState.CAN_REQUEST,
-            resolvePhotoLocationAccessState(sdkInt = 36, granted = false, systemDialogRequested = false, shouldShowRationale = false),
+            "android.folders.photos.locations.prompt.body.allow",
+            photoLocationPromptBodyKey(PhotoLocationCopyTier.API_33),
         )
         assertEquals(
-            PhotoLocationAccessState.CAN_REQUEST,
-            resolvePhotoLocationAccessState(sdkInt = 36, granted = false, systemDialogRequested = true, shouldShowRationale = true),
+            "android.folders.photos.locations.prompt.body",
+            photoLocationPromptBodyKey(PhotoLocationCopyTier.API_34_PLUS),
         )
         assertEquals(
-            PhotoLocationAccessState.OPEN_SETTINGS,
-            resolvePhotoLocationAccessState(sdkInt = 36, granted = false, systemDialogRequested = true, shouldShowRationale = false),
+            "android.folders.photos.locations.prompt.body",
+            photoLocationPromptBodyKey(PhotoLocationCopyTier.NONE),
         )
+
+        assertEquals(
+            "android.folders.photos.locations.desc.may.omit",
+            photoLocationCanRequestDescKey(PhotoLocationCopyTier.API_29),
+        )
+        assertEquals(
+            "android.folders.photos.locations.desc.may.omit",
+            photoLocationCanRequestDescKey(PhotoLocationCopyTier.API_30_32),
+        )
+        assertEquals(
+            "android.folders.photos.locations.desc.may.omit",
+            photoLocationCanRequestDescKey(PhotoLocationCopyTier.API_33),
+        )
+        assertEquals(
+            "android.folders.photos.locations.desc",
+            photoLocationCanRequestDescKey(PhotoLocationCopyTier.API_34_PLUS),
+        )
+        assertEquals(
+            "android.folders.photos.locations.desc",
+            photoLocationCanRequestDescKey(PhotoLocationCopyTier.NONE),
+        )
+
+        assertEquals(
+            "android.folders.photos.locations.settings.desc.storage",
+            photoLocationSettingsDescKey(PhotoLocationCopyTier.API_29),
+        )
+        assertEquals(
+            "android.folders.photos.locations.settings.desc.files.media",
+            photoLocationSettingsDescKey(PhotoLocationCopyTier.API_30_32),
+        )
+        assertEquals(
+            "android.folders.photos.locations.settings.desc.allow",
+            photoLocationSettingsDescKey(PhotoLocationCopyTier.API_33),
+        )
+        assertEquals(
+            "android.folders.photos.locations.settings.desc",
+            photoLocationSettingsDescKey(PhotoLocationCopyTier.API_34_PLUS),
+        )
+        assertEquals(
+            "android.folders.photos.locations.settings.desc",
+            photoLocationSettingsDescKey(PhotoLocationCopyTier.NONE),
+        )
+
+        // Every returned key across all tiers (including NONE) must exist in the compiled catalog.
+        for (tier in PhotoLocationCopyTier.entries) {
+            assertTrue(phoneText(photoLocationPromptBodyKey(tier)).isNotBlank())
+            assertTrue(phoneText(photoLocationCanRequestDescKey(tier)).isNotBlank())
+            assertTrue(phoneText(photoLocationSettingsDescKey(tier)).isNotBlank())
+        }
 
         val localTree = "content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FCamera"
         val cloudTree = "content://com.example.cloud.documents/tree/root"
+
+        // API 26–28 (GRANTED) never auto-prompts.
+        assertFalse(
+            shouldAutoPromptPhotoLocations(
+                folderPhotosCapability = true,
+                returning = false,
+                treeUri = localTree,
+                kindsPhotos = true,
+                photoLocationState = resolvePhotoLocationAccessState(28, granted = false, systemDialogRequested = false, shouldShowRationale = false),
+                prePromptHandled = false,
+                requestInFlight = false,
+            ),
+        )
 
         assertTrue(
             shouldAutoPromptPhotoLocations(
