@@ -2081,3 +2081,45 @@ android.folders.photos.use.selection.on = dein Journal wählt anhand der Fotodet
 android.folders.photos.use.selection.setup.off = wenn das aus ist, kommt jedes Foto direkt mit den Aktualisierungen dieses Ordners herein. schaltest du das ein, kann dein Journal wählen, welche Fotos standardmäßig als kleine Vorschauen hereinkommen.
 
 android.folders.photos.use.selection.setup.on = dein Journal wählt anhand der Fotodetails, welche Fotos hereinkommen, bevor die solstone-App ganze Dateien liest. wenn du unten einen Zeitraum wählst, bleiben ältere Fotos unberührt.
+
+android.deck.tile.a11y.kind = Kachel
+
+android.deck.tile.a11y.moved = auf { $position } von { $count } verschoben
+
+android.deck.tile.menu.earlier = nach vorn verschieben
+
+android.deck.tile.menu.later = nach hinten verschieben
+
+android.deck.tile.menu.unpin = von Start entfernen
+
+android.deck.tile.offline = öffnet sich bei Verbindung
+
+android.deck.tile.origin.agent = von { $agent }
+
+android.deck.tile.origin.file = aus einer Datei hinzugefügt
+
+android.deck.tile.origin.record = von @{ $handle }
+
+android.deck.tile.origin.record.nohandle = eine öffentliche Kachel
+
+android.webtile.bar.back = zurück
+
+android.webtile.bar.more = weitere Optionen
+
+android.webtile.menu.manage = unter Kacheln verwalten
+
+android.webtile.menu.reload = Kachel neu laden
+
+android.webtile.menu.unpin = von Start entfernen
+
+android.webtile.notice.android = Kacheln brauchen zum Öffnen eine neuere Version von Android.
+
+android.webtile.notice.busy = in deinem Journal sind zu viele Kacheln geöffnet. schließe eine ungenutzte oder versuch es später erneut.
+
+android.webtile.notice.closed = diese Kachel wurde geschlossen. öffne sie über Start erneut, wenn sie noch da ist.
+
+android.webtile.notice.failed = diese Kachel konnte nicht geöffnet werden. versuch es in einem Moment noch einmal.
+
+android.webtile.notice.offline = dein Journal ist gerade nicht erreichbar. verbinde dich erneut, um diese Kachel zu öffnen.
+
+android.webtile.notice.webview = Kacheln brauchen zum Öffnen eine neuere Version von Android System WebView.

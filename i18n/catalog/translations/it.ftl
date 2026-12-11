@@ -2159,3 +2159,25 @@ android.folders.photos.use.selection.on = il tuo diario sceglie quali foto impor
 android.folders.photos.use.selection.setup.off = se questa opzione è disattiva, ogni foto arriva direttamente con gli aggiornamenti di questa cartella. attivarla permette al tuo diario di scegliere quali foto importare come piccole anteprime per impostazione predefinita.
 
 android.folders.photos.use.selection.setup.on = il tuo diario sceglie quali foto importare in base ai dettagli delle foto prima che l'app di solstone legga i file completi. scegliere un intervallo qui sotto lascia intatte le foto meno recenti.
+
+android.webtile.bar.back = indietro
+
+android.webtile.bar.more = altre opzioni
+
+android.webtile.menu.manage = gestisci nei riquadri
+
+android.webtile.menu.reload = ricarica riquadro
+
+android.webtile.menu.unpin = rimuovi da inizio
+
+android.webtile.notice.android = per aprire i riquadri serve una versione più recente di android.
+
+android.webtile.notice.busy = ci sono troppi riquadri aperti nel tuo diario. chiudine uno che non usi o riprova più tardi.
+
+android.webtile.notice.closed = questo riquadro si è chiuso. riaprilo da inizio se è ancora lì.
+
+android.webtile.notice.failed = questo riquadro non si è aperto. riprova tra un momento.
+
+android.webtile.notice.offline = il tuo diario non è raggiungibile in questo momento. riconnettiti per aprire questo riquadro.
+
+android.webtile.notice.webview = per aprire i riquadri serve una versione più recente di Android System WebView.

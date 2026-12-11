@@ -2086,3 +2086,25 @@ android.folders.photos.use.selection.on = solstone ऐप के पूरी �
 android.folders.photos.use.selection.setup.off = इसके बंद रहने पर हर फ़ोटो इस फ़ोल्डर के अपडेट के साथ सीधे आती है। इसे चालू करने पर आपका जर्नल चुन सकता है कि कौन-सी फ़ोटो डिफ़ॉल्ट रूप से छोटे प्रीव्यू के तौर पर लानी हैं।
 
 android.folders.photos.use.selection.setup.on = solstone ऐप के पूरी फ़ाइलें पढ़ने से पहले, आपका जर्नल फ़ोटो विवरण के आधार पर चुनता है कि कौन-सी फ़ोटो लानी हैं। नीचे कोई अवधि चुनने से पुरानी फ़ोटो पर कोई असर नहीं पड़ता।
+
+android.webtile.bar.back = वापस
+
+android.webtile.bar.more = और विकल्प
+
+android.webtile.menu.manage = टाइलों में प्रबंधित करें
+
+android.webtile.menu.reload = टाइल फिर लोड करें
+
+android.webtile.menu.unpin = होम से हटाएँ
+
+android.webtile.notice.android = टाइलें खोलने के लिए android का नया वर्शन चाहिए।
+
+android.webtile.notice.busy = आपके जर्नल में बहुत ज़्यादा टाइलें खुली हैं। जो टाइल इस्तेमाल में नहीं है, उसे बंद करें या बाद में फिर कोशिश करें।
+
+android.webtile.notice.closed = यह टाइल बंद हो गई। अगर यह अब भी वहाँ है, तो इसे होम से फिर खोलें।
+
+android.webtile.notice.failed = यह टाइल नहीं खुली। थोड़ी देर में फिर कोशिश करें।
+
+android.webtile.notice.offline = आपके जर्नल से अभी कनेक्शन नहीं बन सकता। यह टाइल खोलने के लिए फिर कनेक्ट करें।
+
+android.webtile.notice.webview = टाइलें खोलने के लिए Android System WebView का नया वर्शन चाहिए।

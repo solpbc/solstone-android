@@ -2159,3 +2159,25 @@ android.folders.photos.use.selection.on = ton journal choisit quelles photos imp
 android.folders.photos.use.selection.setup.off = lorsque cette option est désactivée, chaque photo arrive directement avec les mises à jour de ce dossier. activer cette option permet à ton journal de choisir quelles photos importer sous forme de petits aperçus par défaut.
 
 android.folders.photos.use.selection.setup.on = ton journal choisit quelles photos importer à partir de leurs détails avant que l’app solstone ne lise les fichiers complets. choisir une plage ci-dessous ne touche pas aux photos plus anciennes.
+
+android.webtile.bar.back = retour
+
+android.webtile.bar.more = plus d’options
+
+android.webtile.menu.manage = gérer dans les tuiles
+
+android.webtile.menu.reload = recharger la tuile
+
+android.webtile.menu.unpin = retirer de l’accueil
+
+android.webtile.notice.android = les tuiles ont besoin d’une version plus récente d’android pour s’ouvrir.
+
+android.webtile.notice.busy = trop de tuiles sont ouvertes dans ton journal. ferme une tuile inutilisée ou réessaie plus tard.
+
+android.webtile.notice.closed = cette tuile s’est fermée. rouvre-la depuis l’accueil si elle y est encore.
+
+android.webtile.notice.failed = cette tuile ne s’est pas ouverte. réessaie dans un instant.
+
+android.webtile.notice.offline = ton journal n’est pas joignable pour l’instant. reconnecte-toi pour ouvrir cette tuile.
+
+android.webtile.notice.webview = les tuiles ont besoin d’une version plus récente d’Android System WebView pour s’ouvrir.

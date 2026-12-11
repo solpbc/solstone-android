@@ -2016,3 +2016,25 @@ android.folders.photos.use.selection.on = journal ของคุณจะเล
 android.folders.photos.use.selection.setup.off = เมื่อปิดอยู่ รูปภาพทุกรูปจะเข้ามาโดยตรงพร้อมการอัปเดตของโฟลเดอร์นี้ หากเปิดใช้ journal ของคุณจะเลือกได้ว่าจะนำเข้ารูปใดเป็นภาพตัวอย่างขนาดเล็กโดยค่าเริ่มต้น
 
 android.folders.photos.use.selection.setup.on = journal ของคุณจะเลือกจากรายละเอียดรูปภาพว่าจะนำเข้ารูปใดก่อนที่แอป solstone จะอ่านไฟล์ฉบับเต็ม การเลือกช่วงเวลาด้านล่างจะไม่แตะต้องรูปภาพเก่า
+
+android.webtile.bar.back = ย้อนกลับ
+
+android.webtile.bar.more = ตัวเลือกเพิ่มเติม
+
+android.webtile.menu.manage = จัดการในไทล์
+
+android.webtile.menu.reload = โหลดไทล์ใหม่
+
+android.webtile.menu.unpin = นำออกจากหน้าหลัก
+
+android.webtile.notice.android = ไทล์ต้องใช้ android เวอร์ชันใหม่กว่าเพื่อเปิด
+
+android.webtile.notice.busy = เปิดไทล์ไว้ใน journal ของคุณมากเกินไป ปิดไทล์ที่ไม่ได้ใช้ หรือลองอีกครั้งภายหลัง
+
+android.webtile.notice.closed = ไทล์นี้ปิดลง เปิดอีกครั้งจากหน้าหลักหากยังอยู่
+
+android.webtile.notice.failed = ไทล์นี้เปิดไม่ได้ ลองอีกครั้งในอีกสักครู่
+
+android.webtile.notice.offline = ตอนนี้เชื่อมต่อกับ journal ของคุณไม่ได้ เชื่อมต่อใหม่เพื่อเปิดไทล์นี้
+
+android.webtile.notice.webview = ไทล์ต้องใช้ Android System WebView เวอร์ชันใหม่กว่าเพื่อเปิด

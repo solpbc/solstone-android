@@ -2070,3 +2070,25 @@ android.folders.photos.use.selection.on = 在 solstone 应用读取完整文件�
 android.folders.photos.use.selection.setup.off = 关闭时，每张照片都会随此文件夹的更新直接导入。打开后，你的 journal 可选择要导入哪些照片，默认导入小尺寸预览图。
 
 android.folders.photos.use.selection.setup.on = 在 solstone 应用读取完整文件之前，你的 journal 会根据照片详细信息选择要导入哪些照片。在下方选择范围不会影响较早的照片。
+
+android.webtile.bar.back = 返回
+
+android.webtile.bar.more = 更多选项
+
+android.webtile.menu.manage = 在卡片中管理
+
+android.webtile.menu.reload = 重新加载卡片
+
+android.webtile.menu.unpin = 从主页移除
+
+android.webtile.notice.android = 卡片需要较新版本的 android 才能打开。
+
+android.webtile.notice.busy = 你的 journal 上打开的卡片过多。关闭一张未使用的卡片，或稍后再试。
+
+android.webtile.notice.closed = 这张卡片已关闭。如果它还在，从主页重新打开。
+
+android.webtile.notice.failed = 这张卡片未能打开。过一会儿重试。
+
+android.webtile.notice.offline = 现在连不上你的 journal。重新连接后即可打开这张卡片。
+
+android.webtile.notice.webview = 卡片需要较新版本的 Android System WebView 才能打开。

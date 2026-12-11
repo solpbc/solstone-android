@@ -2144,3 +2144,25 @@ android.folders.photos.use.selection.on = solstone యాప్ పూర్త�
 android.folders.photos.use.selection.setup.off = ఇది ఆఫ్‌లో ఉన్నప్పుడు, ఈ ఫోల్డర్ అప్‌డేట్‌లతో పాటు ప్రతి ఫోటో నేరుగా వస్తుంది. దీన్ని ఆన్ చేస్తే, ఏ ఫోటోలను డిఫాల్ట్‌గా చిన్న ప్రివ్యూలుగా తీసుకురావాలో మీ జర్నల్ ఎంచుకోగలదు.
 
 android.folders.photos.use.selection.setup.on = solstone యాప్ పూర్తి ఫైల్‌లను చదివే ముందే, ఫోటో వివరాల ఆధారంగా ఏ ఫోటోలు తీసుకురావాలో మీ జర్నల్ ఎంచుకుంటుంది. కింద పరిధిని ఎంచుకున్నా పాత ఫోటోలు అలాగే ఉంటాయి.
+
+android.webtile.bar.back = వెనుకకు
+
+android.webtile.bar.more = మరిన్ని ఆప్షన్‌లు
+
+android.webtile.menu.manage = టైల్‌లలో నిర్వహించండి
+
+android.webtile.menu.reload = టైల్‌ను మళ్ళీ లోడ్ చేయండి
+
+android.webtile.menu.unpin = హోమ్ నుండి తీసివేయండి
+
+android.webtile.notice.android = టైల్‌లు తెరవడానికి android కొత్త వెర్షన్ కావాలి.
+
+android.webtile.notice.busy = మీ జర్నల్‌లో తెరిచిన టైల్‌ల సంఖ్య పరిమితికి చేరింది. వాడని ఒకదాన్ని మూసివేయండి లేదా తర్వాత మళ్ళీ ప్రయత్నించండి.
+
+android.webtile.notice.closed = ఈ టైల్ మూసుకుంది. అది ఇంకా అక్కడ ఉంటే, హోమ్ నుండి మళ్ళీ తెరవండి.
+
+android.webtile.notice.failed = ఈ టైల్ తెరవలేదు. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
+
+android.webtile.notice.offline = మీ జర్నల్ ఇప్పుడు అందుబాటులో లేదు. ఈ టైల్ తెరవడానికి మళ్ళీ కనెక్ట్ చేయండి.
+
+android.webtile.notice.webview = టైల్‌లు తెరవడానికి Android System WebView కొత్త వెర్షన్ కావాలి.

@@ -2074,3 +2074,25 @@ android.folders.photos.use.selection.on = solstone အက်ပ်က ဖို�
 android.folders.photos.use.selection.setup.off = ပိတ်ထားချိန်တွင် ဓာတ်ပုံတိုင်းသည် ဤဖိုင်တွဲ၏ အပ်ဒိတ်များနှင့်အတူ တိုက်ရိုက် ဝင်လာသည်။ ဤအရာကို ဖွင့်ထားလျှင် မည်သည့်ဓာတ်ပုံများကို မူလသတ်မှတ်ချက်အရ အစမ်းကြည့်ပုံအသေးများအဖြစ် ထည့်သွင်းမည်ကို သင့်ဂျာနယ်က ရွေးနိုင်သည်။
 
 android.folders.photos.use.selection.setup.on = solstone အက်ပ်က ဖိုင်အပြည့်အစုံကို မဖတ်မီ ဓာတ်ပုံ အသေးစိတ်များမှတစ်ဆင့် မည်သည့်ဓာတ်ပုံများ ထည့်သွင်းမည်ကို သင့်ဂျာနယ်က ရွေးသည်။ အောက်တွင် အပိုင်းအခြား ရွေးခြင်းက ဓာတ်ပုံအဟောင်းများကို မပြောင်းလဲဘဲ ရှိနေသည့်အတိုင်း ထားသည်။
+
+android.webtile.bar.back = နောက်သို့
+
+android.webtile.bar.more = နောက်ထပ် ရွေးချယ်စရာများ
+
+android.webtile.menu.manage = tiles ထဲတွင် စီမံ
+
+android.webtile.menu.reload = tile ပြန်ဖွင့်
+
+android.webtile.menu.unpin = ပင်မမှ ဖယ်ရှား
+
+android.webtile.notice.android = tiles ကို ဖွင့်ရန် ပိုသစ်သည့် android ဗားရှင်း လိုသည်။
+
+android.webtile.notice.busy = သင့်ဂျာနယ်တွင် ဖွင့်ထားသည့် tiles များလွန်းသည်။ မသုံးသည့်တစ်ခုကို ပိတ်ပါ သို့မဟုတ် နောက်မှ ထပ်စမ်းပါ။
+
+android.webtile.notice.closed = ဤ tile ပိတ်သွားသည်။ ပင်မတွင် ရှိနေသေးပါက ပင်မမှ ပြန်ဖွင့်ပါ။
+
+android.webtile.notice.failed = ဤ tile မပွင့်ခဲ့ပါ။ ခဏကြာလျှင် ထပ်စမ်းပါ။
+
+android.webtile.notice.offline = သင့်ဂျာနယ်ကို ယခု ချိတ်ဆက်မရပါ။ ဤ tile ကို ဖွင့်ရန် ပြန်ချိတ်ဆက်ပါ။
+
+android.webtile.notice.webview = tiles ကို ဖွင့်ရန် ပိုသစ်သည့် Android System WebView ဗားရှင်း လိုသည်။

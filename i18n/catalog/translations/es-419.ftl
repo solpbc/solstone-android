@@ -2182,3 +2182,25 @@ android.folders.photos.use.selection.on = tu diario elige qué fotos agregar a p
 android.folders.photos.use.selection.setup.off = si está desactivado, cada foto entra directamente con las actualizaciones de esta carpeta. activar esto permite que tu diario elija qué fotos agregar como vistas previas pequeñas de forma predeterminada.
 
 android.folders.photos.use.selection.setup.on = tu diario elige qué fotos agregar a partir de sus detalles antes de que la app de solstone lea los archivos completos. elegir un período abajo deja las fotos anteriores sin cambios.
+
+android.webtile.bar.back = atrás
+
+android.webtile.bar.more = más opciones
+
+android.webtile.menu.manage = administrar en mosaicos
+
+android.webtile.menu.reload = recargar mosaico
+
+android.webtile.menu.unpin = quitar de inicio
+
+android.webtile.notice.android = los mosaicos necesitan una versión más reciente de android para abrirse.
+
+android.webtile.notice.busy = hay demasiados mosaicos abiertos en tu diario. cierra uno que no estés usando o vuelve a intentarlo más tarde.
+
+android.webtile.notice.closed = este mosaico se cerró. ábrelo de nuevo desde inicio si todavía está ahí.
+
+android.webtile.notice.failed = este mosaico no se abrió. vuelve a intentarlo en un momento.
+
+android.webtile.notice.offline = ahora mismo no se puede conectar con tu diario. vuelve a conectar para abrir este mosaico.
+
+android.webtile.notice.webview = los mosaicos necesitan una versión más reciente de Android System WebView para abrirse.
