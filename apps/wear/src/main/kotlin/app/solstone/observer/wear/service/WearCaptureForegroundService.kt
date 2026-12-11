@@ -62,13 +62,13 @@ class WearCaptureForegroundService : Service() {
         super.onConfigurationChanged(newConfig)
         val manager = getSystemService(NotificationManager::class.java)
         manager.getNotificationChannel(CHANNEL_ID)?.let { channel ->
-            channel.name = AndroidWatchCopy(resources).text(WatchMessage.APP_NAME)
+            channel.name = AndroidWatchCopy.from(this).text(WatchMessage.APP_NAME)
             manager.createNotificationChannel(channel)
         }
         if (isRunning && !ending) {
             val state = previousState ?: WatchSessionState.STARTING
             manager.notify(NOTIFICATION_ID, WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID,
-                WatchSessionCopy.label(WatchSessionReduction(state), AndroidWatchCopy(resources))))
+                WatchSessionCopy.label(WatchSessionReduction(state), AndroidWatchCopy.from(this))))
         }
     }
 
@@ -87,14 +87,14 @@ class WearCaptureForegroundService : Service() {
     private fun startCapture() {
         ending = false
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, AndroidWatchCopy(resources).text(WatchMessage.APP_NAME), NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, AndroidWatchCopy.from(this).text(WatchMessage.APP_NAME), NotificationManager.IMPORTANCE_LOW))
         try {
             val hasLocation = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION).any {
                 ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
             }
             val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
                 if (hasLocation) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
-            startForeground(NOTIFICATION_ID, WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID, AndroidWatchCopy(resources).text(WatchMessage.STARTING)), type)
+            startForeground(NOTIFICATION_ID, WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID, AndroidWatchCopy.from(this).text(WatchMessage.STARTING)), type)
             isRunning = true
             recorderSnapshot = WatchRecorderSnapshot(startSucceeded = true, startedAtEpochMs = System.currentTimeMillis(), startedAtElapsedMs = SystemClock.elapsedRealtime())
             statusStore.write(WatchSessionState.STARTING, null, recorderSnapshot.startedAtEpochMs)
@@ -132,7 +132,7 @@ class WearCaptureForegroundService : Service() {
             }
             previousState = reduction.state
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,
-                WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID, WatchSessionCopy.label(reduction, AndroidWatchCopy(resources))))
+                WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID, WatchSessionCopy.label(reduction, AndroidWatchCopy.from(this))))
         }
     }
 

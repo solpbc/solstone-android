@@ -29,6 +29,7 @@ import app.solstone.core.folders.ConfirmResult
 import app.solstone.core.folders.DEFAULT_PHOTO_SETTLE_MS
 import app.solstone.core.folders.DigestEvidence
 import app.solstone.core.folders.FacetOption
+import app.solstone.core.folders.FolderAttention
 import app.solstone.core.folders.FolderClock
 import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderInterpretation
@@ -5066,6 +5067,278 @@ class PhotoFolderAndroidTest {
         }
     }
 
+    @Test
+    fun pausedFolderWithholdsScanDetailsSurvivesConfigureRecoveryMidScanAndMidChangesPause() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tNow = 1_795_837_800_000L
+        val oldMs = tNow - 600_000L
+        val pic1 = makeSampleJpeg(orientation = 1)
+        val pic2 = makeSampleJpeg(orientation = 6)
+
+        // (1) Paused folder: configure(paused=true) survives, regrantFolder() recovery flushes /status,
+        //     local new photo sends ZERO scan/* requests with ZERO onQueued() spin, and resume + onPauseChanged()
+        //     delivers queued changes + pixels cleanly.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FPausedWithhold")
+            val root = "primary:DCIM/PausedWithhold"
+            val provider = FakeSafPhotoProvider(temp.newFolder("paused-withhold"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val ledgerFile = File(temp.newFolder("ledger-paused-withhold"), "ledger.json")
+            val appPaused = AtomicBoolean(false)
+            val treeGrantHeld = AtomicBoolean(true)
+            val queuedCount = java.util.concurrent.atomic.AtomicInteger(0)
+            val clock = TestAndroidClock(tNow)
+            val server = FakePhotoJournalServer(
+                devCid = "sha256:dev-paused",
+            )
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { appPaused.get() },
+                onQueued = { queuedCount.incrementAndGet() },
+                onChanged = {},
+                openLiveClient = { server },
+                clock = clock,
+                ledgerFile = ledgerFile,
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree && treeGrantHeld.get() },
+            )
+            try {
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-init"))
+                session.addFolder(tree)
+                waitUntil("folder added") { session.ui.folders.size == 1 }
+                val folderId = session.ui.folders.single().id
+                session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+                waitUntil("folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-1"))
+                assertEquals(1, server.scanStartRequests.size)
+                assertEquals(1, server.scanFinishRequests.size)
+                assertEquals(1, server.photoIngestCalls.size)
+
+                // Pause folder -> Step 4 MUST still flush configure(paused=true) (Step 3a/3b do NOT continue past Step 4).
+                server.configureRawBodies.clear()
+                server.scanStartRequests.clear()
+                server.scanBatchRequests.clear()
+                server.scanFinishRequests.clear()
+                server.scanChangesRequests.clear()
+                server.changesRawBodies.clear()
+                server.photoIngestCalls.clear()
+                session.pause(folderId)
+                waitUntil("folder paused") { session.ui.folders.single().mode == FolderMode.PAUSED }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-pause"))
+                assertEquals(
+                    linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to true),
+                    parseJson(server.configureRawBodies.single()),
+                )
+
+                // Lose and regain permission while STILL PAUSED -> POST /status reports revoked then authorized (scan_paused=true), zero scan/*.
+                server.statusRequests.clear()
+                treeGrantHeld.set(false)
+                session.checkNow(folderId)
+                waitUntil("permission lost recorded") { session.ui.folders.single().attention == FolderAttention.PERMISSION_LOST }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-lost"))
+                assertEquals("revoked", server.statusRequests.last()["access_state"])
+                assertEquals(true, server.statusRequests.last()["scan_paused"])
+
+                server.statusRequests.clear()
+                queuedCount.set(0)
+                treeGrantHeld.set(true)
+                session.regrantFolder(folderId, tree)
+                waitUntil("permission regranted while paused") {
+                    session.ui.folders.single().attention == null && session.ui.folders.single().mode == FolderMode.PAUSED
+                }
+                assertTrue("PAUSED attention recovery must trigger onQueued()", queuedCount.get() > 0)
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-regrant"))
+                assertEquals("authorized", server.statusRequests.last()["access_state"])
+                assertEquals(true, server.statusRequests.last()["scan_paused"])
+                assertEquals(0, server.scanStartRequests.size)
+                assertEquals(0, server.scanChangesRequests.size)
+
+                // Add brand-new photo while PAUSED -> tracked locally (photoScannedCount == 2), ZERO scan/* POSTs, ZERO onQueued() storm!
+                clock.now += 120_000L
+                provider.put("$root/pic2.jpg", "pic2.jpg", "image/jpeg", pic2, clock.now - 60_000L, flags = 0)
+                session.checkNow(folderId)
+                waitUntil("paused local walk counts 2 photos") {
+                    session.ui.folders.single().photoScannedCount == 2L
+                }
+                queuedCount.set(0)
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-add"))
+                assertEquals(0, server.scanStartRequests.size)
+                assertEquals(0, server.scanBatchRequests.size)
+                assertEquals(0, server.scanFinishRequests.size)
+                assertEquals(0, server.scanChangesRequests.size)
+                assertEquals(0, server.photoIngestCalls.size)
+                assertEquals("idle paused folder must not loop onQueued()", 0, queuedCount.get())
+
+                // Resume folder while appPaused=true -> configure(paused=false) flushes, still ZERO scan/changes/pixels!
+                appPaused.set(true)
+                server.configureRawBodies.clear()
+                session.resume(folderId)
+                waitUntil("folder ON under appPaused") { session.ui.folders.single().mode == FolderMode.ON }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-res-apppaused"))
+                assertEquals(
+                    linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to false),
+                    parseJson(server.configureRawBodies.single()),
+                )
+                assertEquals(0, server.scanChangesRequests.size)
+                assertEquals(0, server.photoIngestCalls.size)
+
+                // Flip appPaused -> false via onPauseChanged() -> onQueued() fires immediately and deliverStage ships queued changes + pixels!
+                queuedCount.set(0)
+                appPaused.set(false)
+                session.onPauseChanged()
+                waitUntil("onPauseChanged re-queued withheld changes") { queuedCount.get() > 0 }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-pw-unpaused"))
+                assertEquals(1, server.scanChangesRequests.size)
+                assertEquals(1, server.photoIngestCalls.size)
+            } finally {
+                session.close()
+            }
+        }
+
+        // (2) Pause during setup -> ZERO scan requests, ZERO onQueued() spin, photoScanning=false.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FPauseSetup")
+            val root = "primary:DCIM/PauseSetup"
+            val provider = FakeSafPhotoProvider(temp.newFolder("pause-setup"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val ledgerFile = File(temp.newFolder("ledger-pause-setup"), "ledger.json")
+            val queuedCount = java.util.concurrent.atomic.AtomicInteger(0)
+            val server = FakePhotoJournalServer(devCid = "sha256:dev-ps", enforceRangeLifecycle = true, supportsInitialRange = true)
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = { queuedCount.incrementAndGet() },
+                onChanged = {},
+                openLiveClient = { server },
+                clock = TestAndroidClock(tNow),
+                ledgerFile = ledgerFile,
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            )
+            try {
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-ps-init"))
+                session.addFolder(tree)
+                waitUntil("setup folder added") { session.ui.folders.size == 1 }
+                val folderId = session.ui.folders.single().id
+                session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+                session.pause(folderId)
+                waitUntil("setup folder PAUSED") { session.ui.folders.single().mode == FolderMode.PAUSED }
+                assertFalse(session.ui.folders.single().photoScanning)
+                queuedCount.set(0)
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-ps-1"))
+                assertEquals(0, server.scanStartRequests.size)
+                assertEquals(0, server.scanBatchRequests.size)
+                assertEquals(0, server.scanFinishRequests.size)
+                assertEquals("pauseDuringSetup must not trigger onQueued() loop", 0, queuedCount.get())
+                assertFalse(session.ui.folders.single().photoScanning)
+            } finally {
+                session.close()
+            }
+        }
+
+        // (3) Mid-scan pause (right after scan/start 200 OK) AND non-vacuous >=2-chunk mid-changes pause.
+        run {
+            val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FMidPause")
+            val root = "primary:DCIM/MidPause"
+            val provider = FakeSafPhotoProvider(temp.newFolder("mid-pause"), root).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            provider.put("$root/pic1.jpg", "pic1.jpg", "image/jpeg", pic1, oldMs, flags = 0)
+            val ledgerFile = File(temp.newFolder("ledger-mid-pause"), "ledger.json")
+            val clock = TestAndroidClock(tNow)
+            val server = FakePhotoJournalServer(devCid = "sha256:dev-mp", enforceRangeLifecycle = true, supportsInitialRange = true)
+            val session = FoldersSession(
+                context = app,
+                wishOn = { true },
+                setEnabled = { true },
+                ownerStopped = { false },
+                onQueued = {},
+                onChanged = {},
+                openLiveClient = { server },
+                clock = clock,
+                ledgerFile = ledgerFile,
+                safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+                photoChangesChunkLimit = 2,
+            )
+            try {
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-mp-init"))
+                session.addFolder(tree)
+                waitUntil("mid-pause folder added") { session.ui.folders.size == 1 }
+                val folderId = session.ui.folders.single().id
+                session.confirm(folderId, FolderSpan.LAST_30_DAYS)
+                waitUntil("mid-pause folder ON") { session.ui.folders.single().mode == FolderMode.ON }
+
+                // Pause right after scan/start 200 OK -> zero scan/batch and zero scan/finish!
+                val pauseOnStart = AtomicBoolean(true)
+                server.onScanStartAfterCommitHook = { fid ->
+                    if (pauseOnStart.compareAndSet(true, false)) {
+                        session.pause(fid)
+                        waitUntil("paused mid-scan") { session.ui.folders.single().mode == FolderMode.PAUSED }
+                    }
+                    null
+                }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-mp-scan"))
+                assertEquals(1, server.scanStartRequests.size)
+                assertEquals("mid-scan pause must stop scan/batch", 0, server.scanBatchRequests.size)
+                assertEquals("mid-scan pause must stop scan/finish", 0, server.scanFinishRequests.size)
+
+                // Resume -> full scan completes cleanly.
+                server.onScanStartAfterCommitHook = null
+                session.resume(folderId)
+                waitUntil("resumed after mid-scan") { session.ui.folders.single().mode == FolderMode.ON }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-mp-scan-resume"))
+                assertEquals(1, server.scanFinishRequests.size)
+
+                // Add 5 photos with chunkLimit=2 -> 3 chunks planned; pause after chunk 1 returns 200 OK!
+                clock.now += 120_000L
+                for (idx in 2..6) {
+                    val bytes = makeSampleJpeg(orientation = if (idx % 2 == 0) 6 else 1)
+                    provider.put("$root/pic$idx.jpg", "pic$idx.jpg", "image/jpeg", bytes, clock.now - 60_000L - (idx * 1000L), flags = 0)
+                }
+                session.checkNow(folderId)
+                waitUntil("5 new photos walked locally") { session.ui.folders.single().photoScannedCount == 6L }
+                server.scanChangesRequests.clear()
+                server.changesRawBodies.clear()
+                val pauseAfterChunk1 = AtomicBoolean(true)
+                server.onScanChangesAfterCommitHook = { fid ->
+                    if (pauseAfterChunk1.compareAndSet(true, false)) {
+                        session.pause(fid)
+                        waitUntil("paused mid-changes") { session.ui.folders.single().mode == FolderMode.PAUSED }
+                    }
+                }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-mp-chg-1"))
+                assertEquals("mid-changes pause must stop after chunk 1", 1, server.changesRawBodies.size)
+
+                // Resume -> remaining 2 chunks (3 photos) deliver cleanly!
+                server.onScanChangesAfterCommitHook = null
+                session.resume(folderId)
+                waitUntil("resumed after mid-changes") { session.ui.folders.single().mode == FolderMode.ON }
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-mp-chg-2"))
+                assertEquals("all 3 chunks (2+2+1) delivered after resume", 3, server.changesRawBodies.size)
+            } finally {
+                session.close()
+            }
+        }
+    }
+
     private data class FakeCollectionState(
         var interpretation: FolderInterpretation? = null,
         var keepOriginals: Boolean = false,
@@ -5106,13 +5379,16 @@ class PhotoFolderAndroidTest {
         val scanStartRequests = CopyOnWriteArrayList<Map<*, *>>()
         val scanStartRawBodies = CopyOnWriteArrayList<String>()
         val scanBatchRequests = CopyOnWriteArrayList<Map<*, *>>()
+        val scanFinishRequests = CopyOnWriteArrayList<Map<*, *>>()
         val scanChangesRequests = CopyOnWriteArrayList<Map<*, *>>()
+        val changesRawBodies = CopyOnWriteArrayList<String>()
         val configureRequests = CopyOnWriteArrayList<Map<*, *>>()
         val configureRawBodies = CopyOnWriteArrayList<String>()
         val statusRequests = CopyOnWriteArrayList<Map<*, *>>()
         var onScanFinishHook: ((folderId: String) -> Unit)? = null
         var onScanStartBeforeCommitHook: ((folderId: String) -> HttpResponse?)? = null
         var onScanStartAfterCommitHook: ((folderId: String) -> HttpResponse?)? = null
+        var onScanChangesAfterCommitHook: ((folderId: String) -> Unit)? = null
         var onAfterScanFinishResponseHook: ((folderId: String) -> Unit)? = null
         var onBeforeConfigureHook: ((folderId: String) -> Unit)? = null
         var onConfigureAfterCommitHook: ((folderId: String) -> HttpResponse?)? = null
@@ -5324,6 +5600,7 @@ class PhotoFolderAndroidTest {
                 }
                 path == "/app/devices/ingest/folder/photos/scan/finish" -> {
                     val req = parseJson(bodyText) as Map<*, *>
+                    scanFinishRequests.add(req)
                     val fid = req["folder_id"] as String
                     if (enforceRangeLifecycle && fid in turnedOffFolders) {
                         return HttpResponse(400, emptyMap(), toJson(mapOf("reason_code" to "invalid_request", "detail" to "photo collection is turned off")).toByteArray(Charsets.UTF_8))
@@ -5339,6 +5616,7 @@ class PhotoFolderAndroidTest {
                 }
                 path == "/app/devices/ingest/folder/photos/scan/changes" -> {
                     val req = parseJson(bodyText) as Map<*, *>
+                    changesRawBodies.add(bodyText)
                     scanChangesRequests.add(req)
                     val fid = req["folder_id"] as String
                     if (enforceRangeLifecycle && fid in turnedOffFolders) {
@@ -5347,11 +5625,13 @@ class PhotoFolderAndroidTest {
                     val added = req["added_or_updated"] as? List<*> ?: emptyList<Any?>()
                     val set = knownCandidates.getOrPut(fid) { LinkedHashSet() }
                     for (c in added) set.add((c as Map<*, *>)["candidate_id"] as String)
-                    HttpResponse(
+                    val resp = HttpResponse(
                         200,
                         emptyMap(),
                         toJson(mapOf("ok" to true, "selection_revision" to "srev-2", "status" to statusJson(fid))).toByteArray(Charsets.UTF_8),
                     )
+                    onScanChangesAfterCommitHook?.invoke(fid)
+                    resp
                 }
                 path == "/app/devices/ingest/folder/photos/configure" -> {
                     val req = parseJson(bodyText) as Map<*, *>

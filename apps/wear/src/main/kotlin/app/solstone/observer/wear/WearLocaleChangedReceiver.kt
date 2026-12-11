@@ -20,7 +20,7 @@ class WearLocaleChangedReceiver : BroadcastReceiver() {
             ComponentName(appContext, WatchComplicationService::class.java)).requestUpdateAll()
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.getNotificationChannel("solstone_wear_capture")?.let { channel ->
-            channel.name = AndroidWatchCopy(context.resources).text(WatchMessage.APP_NAME)
+            channel.name = AndroidWatchCopy.from(context).text(WatchMessage.APP_NAME)
             manager.createNotificationChannel(channel)
         }
     }

@@ -17,8 +17,8 @@ class WatchComplicationService : SuspendingComplicationDataSourceService() {
     override fun getPreviewData(type:ComplicationType):ComplicationData? =
         if(type==ComplicationType.SHORT_TEXT)unknown() else null
     private fun unknown():ShortTextComplicationData = ShortTextComplicationData.Builder(
-        PlainComplicationText.Builder(AndroidWatchCopy(resources).text(WatchMessage.COMPLICATION_UNKNOWN)).build(),
-        PlainComplicationText.Builder(AndroidWatchCopy(resources).text(WatchMessage.COMPLICATION_SPOKEN)).build()
+        PlainComplicationText.Builder(AndroidWatchCopy.from(this).text(WatchMessage.COMPLICATION_UNKNOWN)).build(),
+        PlainComplicationText.Builder(AndroidWatchCopy.from(this).text(WatchMessage.COMPLICATION_SPOKEN)).build()
     ).setMonochromaticImage(MonochromaticImage.Builder(Icon.createWithResource(this,R.drawable.ic_sun_mono)).build())
         .setTapAction(wearOpenFaceIntent(this)).build()
 }

@@ -145,6 +145,7 @@ class FolderEngine(
     private val fs: FolderFileSystem,
     private val clock: FolderClock = SystemFolderClock,
     private val photoSettleMs: Long = DEFAULT_PHOTO_SETTLE_MS,
+    private val photoChangesChunkLimit: Int = DEFAULT_CHANGES_CHUNK_ITEMS,
 ) {
     private val photosStateDir: File = File(ledgerFile.parentFile ?: File("."), "photos")
     private val loadedLedger: LoadedLedger = FolderLedgerStore.loadLedger(ledgerFile)
@@ -183,6 +184,7 @@ class FolderEngine(
         expectedEpoch: Long,
         appPaused: Boolean,
         requirePixelDelivery: Boolean = false,
+        requireScanMetadata: Boolean = false,
         wantedItem: CollectionWantedItem? = null,
     ): Boolean {
         if (photoAuthEpoch(folderId) != expectedEpoch) return false
@@ -190,6 +192,9 @@ class FolderEngine(
         if (!folder.sharedPhotoPathNetwork()) return false
         if (folder.mode != FolderMode.ON && folder.mode != FolderMode.PAUSED) return false
         val ps = photoStates[folderId] ?: return false
+        if (requireScanMetadata && !requirePixelDelivery) {
+            return folder.mode == FolderMode.ON && !appPaused && folder.attention == null
+        }
         if (!requirePixelDelivery) return true
 
         if (folder.mode != FolderMode.ON || appPaused || folder.attention != null) return false
@@ -2189,21 +2194,28 @@ class FolderEngine(
         for (f in folders) {
             if (!f.sharedPhotoPathLocal()) continue
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
-            if (f.id in pendingPhotoWalks) return true
-            val ps = photoStates[f.id] ?: return true
-            if (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs) continue
-            if (f.attention != null) {
-                val desired = accessTripleFor(f.attention)
-                if (ps.lastReportedAccess != (desired.first to desired.second)) return true
+            val activeUnpaused = f.mode == FolderMode.ON && !appPaused
+            val ps = photoStates[f.id]
+            if (ps == null) {
+                if (activeUnpaused) return true
                 continue
             }
-            if (ps.needsFullScan && (ps.bootstrapZeroScanPending || !ps.walkPending)) return true
-            if (ps.hasPendingConfigure()) return true
+            if (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs) continue
+            val (accessState, attentionCode, _) = accessTripleFor(f.attention)
+            val desired = accessState to attentionCode
+            val accessChanged = when (val prev = ps.lastReportedAccess) {
+                null -> attentionCode != null
+                else -> prev != desired
+            }
+            if (accessChanged) return true
+            if (f.attention != null) continue
             if (ps.scanCompleted && ps.runtimeCollection == null) return true
-            if (ps.buildPendingChanges(f.id, f.lastWalkComplete).isNotEmpty()) return true
-            if (f.mode == FolderMode.ON &&
-                !appPaused &&
-                !ps.journalPaused &&
+            if (ps.scanCompleted && !ps.needsFullScan && ps.hasPendingConfigure()) return true
+            if (!activeUnpaused) continue
+            if (f.id in pendingPhotoWalks) return true
+            if (ps.needsFullScan && (ps.bootstrapZeroScanPending || !ps.walkPending)) return true
+            if (ps.buildPendingChanges(f.id, f.lastWalkComplete, photoChangesChunkLimit).isNotEmpty()) return true
+            if (!ps.journalPaused &&
                 ps.lastStatus?.state != PhotoCollectionState.OFF &&
                 ps.pendingWanted.isNotEmpty()
             ) {
@@ -2286,9 +2298,12 @@ class FolderEngine(
         return true
     }
 
-    fun nextPhotoInitialSeedReconcileProbe(folderId: String): FolderPhotoStatusProbeRequest? {
+    fun nextPhotoInitialSeedReconcileProbe(
+        folderId: String,
+        appPaused: Boolean = false,
+    ): FolderPhotoStatusProbeRequest? {
         val folder = folderById(folderId) ?: return null
-        if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return null
+        if (!folder.sharedPhotoPathNetwork() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) return null
         val ps = photoStates[folderId] ?: return null
         if (!ps.bootstrapZeroScanPending &&
             (folderId in pendingPhotoWalks || ps.walkPending)
@@ -2334,9 +2349,12 @@ class FolderEngine(
         folderId: String,
         deviceName: String,
         consumeActivation: Boolean = false,
+        appPaused: Boolean = false,
     ): PhotoFullScanPlanOutcome {
         val folder = folderById(folderId) ?: return PhotoFullScanPlanOutcome.NoWork
-        if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return PhotoFullScanPlanOutcome.NoWork
+        if (!folder.sharedPhotoPathNetwork() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
+            return PhotoFullScanPlanOutcome.NoWork
+        }
         val ps = photoStates[folderId] ?: return PhotoFullScanPlanOutcome.NoWork
         if (!ps.bootstrapZeroScanPending &&
             (folderId in pendingPhotoWalks || ps.walkPending)
@@ -2405,14 +2423,16 @@ class FolderEngine(
         folderId: String,
         deviceName: String,
         consumeActivation: Boolean = false,
+        appPaused: Boolean = false,
     ): PhotoFullScanPlan? =
-        (nextPhotoFullScanPlanOutcome(folderId, deviceName, consumeActivation) as? PhotoFullScanPlanOutcome.Ready)?.plan
+        (nextPhotoFullScanPlanOutcome(folderId, deviceName, consumeActivation, appPaused) as? PhotoFullScanPlanOutcome.Ready)?.plan
 
     fun nextPhotoFullScan(
         folderId: String,
         deviceName: String,
+        appPaused: Boolean = false,
     ): Triple<FolderPhotoScanStartRequest, List<FolderPhotoScanBatchRequest>, FolderPhotoScanFinishRequest>? {
-        val plan = nextPhotoFullScanPlan(folderId, deviceName) ?: return null
+        val plan = nextPhotoFullScanPlan(folderId, deviceName, appPaused = appPaused) ?: return null
         return Triple(plan.start, plan.batches, plan.finish)
     }
 
@@ -2597,13 +2617,18 @@ class FolderEngine(
         return true
     }
 
-    fun nextPhotoChanges(folderId: String): List<FolderPhotoScanChangesRequest> {
+    fun nextPhotoChanges(
+        folderId: String,
+        appPaused: Boolean = false,
+    ): List<FolderPhotoScanChangesRequest> {
         val folder = folderById(folderId) ?: return emptyList()
-        if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return emptyList()
+        if (!folder.sharedPhotoPathNetwork() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
+            return emptyList()
+        }
         val ps = photoStates[folderId] ?: return emptyList()
         val nowMs = clock.nowMs()
         if (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs) return emptyList()
-        return ps.buildPendingChanges(folderId, folder.lastWalkComplete)
+        return ps.buildPendingChanges(folderId, folder.lastWalkComplete, photoChangesChunkLimit)
     }
 
     fun markPhotoChangesApplied(
@@ -2816,13 +2841,12 @@ class FolderEngine(
         val ps = photoStates[f.id]
         val suggested = suggestFolderInterpretation(f.treeUri, f.canonicalPath)
         val activePhotoLocal = f.sharedPhotoPathLocal() && (f.mode == FolderMode.ON || f.mode == FolderMode.PAUSED)
-        val activePhotoNet = f.sharedPhotoPathNetwork() && (f.mode == FolderMode.ON || f.mode == FolderMode.PAUSED)
         val deviceCid = ((ps?.runtimeCollection ?: ps?.lastStatus?.collection) as? PhotoCollectionRef.Folder)?.deviceCid
         val scannedCount = maxOf(
             ps?.items?.size?.toLong() ?: 0L,
             ps?.lastStatus?.counts?.scannedTotal ?: 0L,
         )
-        val scanning = activePhotoNet && (
+        val scanning = f.sharedPhotoPathNetwork() && f.mode == FolderMode.ON && !appPaused && (
             ps == null || !ps.scanCompleted || ps.needsFullScan ||
                 f.id in pendingPhotoWalks || ps.walkPending
             )

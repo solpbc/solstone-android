@@ -25,7 +25,7 @@ import app.solstone.observer.wear.worker.WatchPeerStatusStore
 import java.io.File
 
 class WearMainActivity : ComponentActivity() {
-    private val copy get() = AndroidWatchCopy(resources)
+    private val copy get() = AndroidWatchCopy.from(this)
     private lateinit var face: WatchFaceLayout
     private lateinit var statusStore: WatchCaptureStatusStore
     private val handler = Handler(Looper.getMainLooper())

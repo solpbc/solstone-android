@@ -28,9 +28,48 @@ class WatchCatalogResourcesTest {
     }
 
     @Test fun optionalFailureReasonsStayHandled() {
-        val copy = AndroidWatchCopy(InstrumentationRegistry.getInstrumentation().targetContext.resources)
+        val copy = AndroidWatchCopy.from(InstrumentationRegistry.getInstrumentation().targetContext)
         for (state in app.solstone.core.watch.courier.WatchSessionState.entries) {
             assertTrue(WatchSessionCopy.label(app.solstone.core.watch.courier.WatchSessionReduction(state),copy).isNotBlank())
+        }
+    }
+
+    @Test fun traditionalChineseWithBareZhFallbackResolvesEnglishAndExplicitHansResolvesChinese() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        for (tagList in listOf(
+            "zh-TW",
+            "zh-TW,zh",
+            "zh-TW,zh,en-US",
+            "zh-HK,zh-TW,zh,en-US",
+            "zh-Hant-CN,zh,en-US",
+            "zh-Latn,zh,en-US",
+            "zh-TW-u-fw-mon,zh-u-fw-mon,en-US",
+        )) {
+            val cfg = Configuration(context.resources.configuration)
+            cfg.setLocales(LocaleList.forLanguageTags(tagList))
+            val copy = AndroidWatchCopy.from(context.createConfigurationContext(cfg))
+            for (msg in listOf(WatchMessage.OPEN, WatchMessage.START_A_SESSION, WatchMessage.STARTING, WatchMessage.COMPLICATION_SPOKEN)) {
+                assertEquals("$tagList/$msg", EnglishWatchCopy.text(msg), copy.text(msg))
+            }
+        }
+
+        // Resolve zh-Hans copy dynamically from a zh-Hans Configuration context (no hardcoded copy literals).
+        val zhHansCfg = Configuration(context.resources.configuration).apply {
+            setLocales(LocaleList.forLanguageTags("zh-Hans"))
+        }
+        val zhHansCopy = AndroidWatchCopy.from(context.createConfigurationContext(zhHansCfg))
+        val zhHansOpen = zhHansCopy.text(WatchMessage.OPEN)
+        val zhHansStarting = zhHansCopy.text(WatchMessage.STARTING)
+        assertNotEquals(EnglishWatchCopy.text(WatchMessage.OPEN), zhHansOpen)
+        assertNotEquals(EnglishWatchCopy.text(WatchMessage.STARTING), zhHansStarting)
+
+        // Negative twin: explicit Simplified Chinese still resolves to values-b+zh+Hans.
+        for (tagList in listOf("zh-TW,zh-CN", "zh-CN,zh,en-US", "zh-Hans-TW,zh,en-US", "zh,en-US")) {
+            val cfg = Configuration(context.resources.configuration)
+            cfg.setLocales(LocaleList.forLanguageTags(tagList))
+            val copy = AndroidWatchCopy.from(context.createConfigurationContext(cfg))
+            assertEquals("$tagList/OPEN", zhHansOpen, copy.text(WatchMessage.OPEN))
+            assertEquals("$tagList/STARTING", zhHansStarting, copy.text(WatchMessage.STARTING))
         }
     }
 

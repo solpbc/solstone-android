@@ -8,6 +8,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.solstone.core.i18n.PhoneText
 import app.solstone.core.i18n.PhoneTextReader
+import app.solstone.core.i18n.journalLocaleHeaderValue
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.PushRenderCall
 import app.solstone.core.push.parsePushCatalog
@@ -90,5 +92,82 @@ class PhoneCatalogNativeTest {
         val presentation = mapOf("body" to mapOf("v" to java.math.BigDecimal.ONE, "catalog_epoch" to java.math.BigDecimal.ONE,
             "code" to "push.proof.state", "fallback_en" to "fallback", "args" to emptyMap<String, Any>()))
         assertEquals("fallback", renderer.renderPresentation("title", "body", presentation).second)
+    }
+
+    @Test fun traditionalChineseWithBareZhFallbackDoesNotResolveToSimplifiedChinese() {
+        val savedReader = PhoneText.reader
+        val savedLocale = PhoneText.locale
+        try {
+            val enContext = app.createConfigurationContext(
+                Configuration(app.resources.configuration).apply { setLocale(Locale.US) },
+            )
+            AndroidPhoneText(enContext).install()
+            val enStatus = phoneText("android.phone.status.unavailable")
+            val deContext = app.createConfigurationContext(
+                Configuration(app.resources.configuration).apply { setLocale(Locale.GERMAN) },
+            )
+            AndroidPhoneText(deContext).install()
+            val deStatus = phoneText("android.phone.status.unavailable")
+            val zhHansContext = app.createConfigurationContext(
+                Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("zh-Hans")) },
+            )
+            AndroidPhoneText(zhHansContext).install()
+            val zhHansStatus = phoneText("android.phone.status.unavailable")
+            assertNotEquals(enStatus, zhHansStatus)
+            assertNotEquals(deStatus, zhHansStatus)
+
+            // Non-Hans Chinese + bare zh fallbacks must fall through to English (or next supported language), NEVER zh-Hans.
+            for (tagList in listOf(
+                "zh-TW",
+                "zh-TW,zh",
+                "zh-TW,zh,en-US",
+                "zh-HK,zh-TW,zh,en-US",
+                "zh-Hant-CN,zh,en-US",
+                "zh-Latn,zh,en-US",
+                "zh-TW-u-fw-mon,zh-u-fw-mon,en-US",
+                "zh-TW,zh,en-US,zh-CN",
+            )) {
+                val ctx = app.createConfigurationContext(
+                    Configuration(app.resources.configuration).apply {
+                        setLocales(LocaleList.forLanguageTags(tagList))
+                    },
+                )
+                AndroidPhoneText(ctx).install()
+                assertEquals("tagList=$tagList copy", enStatus, phoneText("android.phone.status.unavailable"))
+                assertNull("tagList=$tagList X-Solstone-Locale", journalLocaleHeaderValue(phoneLocale()))
+            }
+
+            // zh-Hant,zh,de -> German, not zh-Hans.
+            run {
+                val ctx = app.createConfigurationContext(
+                    Configuration(app.resources.configuration).apply {
+                        setLocales(LocaleList.forLanguageTags("zh-Hant,zh,de"))
+                    },
+                )
+                AndroidPhoneText(ctx).install()
+                assertEquals(deStatus, phoneText("android.phone.status.unavailable"))
+                assertEquals("de", journalLocaleHeaderValue(phoneLocale()))
+            }
+
+            // Explicit Simplified Chinese still resolves to zh-Hans.
+            for (tagList in listOf(
+                "zh-TW,zh-CN",
+                "zh-CN,zh,en-US",
+                "zh-Hans-TW,zh,en-US",
+                "zh,en-US",
+            )) {
+                val ctx = app.createConfigurationContext(
+                    Configuration(app.resources.configuration).apply {
+                        setLocales(LocaleList.forLanguageTags(tagList))
+                    },
+                )
+                AndroidPhoneText(ctx).install()
+                assertEquals("tagList=$tagList copy", zhHansStatus, phoneText("android.phone.status.unavailable"))
+                assertEquals("tagList=$tagList X-Solstone-Locale", "zh-Hans", journalLocaleHeaderValue(phoneLocale()))
+            }
+        } finally {
+            PhoneText.reader = savedReader
+            PhoneText.locale = savedLocale
+        }
     }
 }

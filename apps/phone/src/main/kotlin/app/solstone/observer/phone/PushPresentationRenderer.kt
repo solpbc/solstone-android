@@ -9,6 +9,8 @@ import android.content.res.Resources
 import app.solstone.core.push.PushCatalog
 import app.solstone.core.push.PushRenderCall
 import app.solstone.core.push.applyPresentation
+import app.solstone.observer.formfactor.shared.primaryLocaleOrDefault
+import app.solstone.observer.formfactor.shared.sanitizedCatalogResources
 import solstone.i18n.Select
 import java.util.Locale
 
@@ -49,17 +51,15 @@ class PushPresentationRenderer(
     }
 
     private fun resolveResources(): Resources {
-        val configuration = context.resources.configuration
-        val localesList = configuration.locales
-
-        val finalTag = context.getString(R.string.push_catalog_locale)
+        val sanitizedRes = sanitizedCatalogResources(context)
+        val finalTag = sanitizedRes.getString(R.string.push_catalog_locale)
         val targetLocale = Locale.forLanguageTag(finalTag)
-        val primary = if (localesList.isEmpty) null else localesList[0]
+        val primary = primaryLocaleOrDefault(sanitizedRes)
 
-        return if (primary != null && primary == targetLocale) {
-            context.resources
+        return if (primary.toLanguageTag() == targetLocale.toLanguageTag()) {
+            sanitizedRes
         } else {
-            val newConfig = Configuration(configuration)
+            val newConfig = Configuration(sanitizedRes.configuration)
             newConfig.setLocale(targetLocale)
             context.createConfigurationContext(newConfig).resources
         }

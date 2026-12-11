@@ -13,7 +13,7 @@ internal object WearOngoingActivity {
     fun build(context: Context, channelId: String, notificationId: Int, status: String): Notification {
         val openFace = wearOpenFaceIntent(context)
         val notification = NotificationCompat.Builder(context, channelId)
-            .setContentTitle(AndroidWatchCopy(context.resources).text(WatchMessage.APP_NAME))
+            .setContentTitle(AndroidWatchCopy.from(context).text(WatchMessage.APP_NAME))
             .setContentText(status)
             .setSmallIcon(R.drawable.ic_sun_mono)
             .setContentIntent(openFace)

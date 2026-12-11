@@ -87,6 +87,7 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout:1.4.2")
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
 
+    implementation(project(":core:i18n"))
     implementation(project(":core:watch-courier"))
     implementation(project(":core:segment"))
     implementation(project(":platform:audio"))

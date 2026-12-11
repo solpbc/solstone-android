@@ -4,6 +4,7 @@
 package app.solstone.observer.phone
 
 import android.content.res.Configuration
+import android.os.LocaleList
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.solstone.core.pl.parseJson
@@ -198,5 +199,52 @@ class PushPresentationResourceTest {
             ),
         )
         assertEquals(expectedCount0, ptRenderer.renderPresentation("T", "B", count0Pres).second)
+    }
+
+    @Test
+    fun traditionalChineseWithBareZhFallbackDoesNotResolveToSimplifiedChinese() {
+        val pres = mapOf(
+            "body" to mapOf(
+                "v" to BigDecimal.ONE,
+                "catalog_epoch" to BigDecimal.ONE,
+                "code" to "push.test.body",
+                "args" to emptyMap<String, Any?>(),
+                "fallback_en" to "FALLBACK_SENTINEL",
+            ),
+        )
+        fun renderFor(tagList: String): String {
+            val cfg = Configuration(targetContext.resources.configuration)
+            cfg.setLocales(LocaleList.forLanguageTags(tagList))
+            return PushPresentationRenderer(targetContext.createConfigurationContext(cfg), catalog)
+                .renderPresentation("T", "B", pres).second
+        }
+
+        val expectedEn = renderFor("en-US")
+        val expectedDe = renderFor("de")
+        val expectedZhHans = renderFor("zh-Hans")
+        assertTrue(expectedEn != expectedZhHans)
+        assertTrue(expectedDe != expectedZhHans)
+
+        for (tagList in listOf(
+            "zh-TW",
+            "zh-TW,zh",
+            "zh-TW,zh,en-US",
+            "zh-HK,zh-TW,zh,en-US",
+            "zh-Hant-CN,zh,en-US",
+            "zh-Latn,zh,en-US",
+            "zh-TW-u-fw-mon,zh-u-fw-mon,en-US",
+        )) {
+            assertEquals("tagList=$tagList", expectedEn, renderFor(tagList))
+        }
+        assertEquals(expectedDe, renderFor("zh-Hant,zh,de"))
+
+        for (tagList in listOf(
+            "zh-TW,zh-CN",
+            "zh-CN,zh,en-US",
+            "zh-Hans-TW,zh,en-US",
+            "zh,en-US",
+        )) {
+            assertEquals("tagList=$tagList", expectedZhHans, renderFor(tagList))
+        }
     }
 }

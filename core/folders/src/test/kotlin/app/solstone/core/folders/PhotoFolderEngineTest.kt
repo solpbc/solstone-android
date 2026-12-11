@@ -2350,9 +2350,9 @@ class PhotoFolderEngineTest {
         assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = cfg1))
         assertFalse(engine.photoState(folderId)!!.configDirty)
 
-        // 2. restartSetup of a PAUSED folder -> confirmFolder restores PAUSED and sends paused=true on configure
-        //    without inventing activate=true (on an unmarked new journal activate=false succeeds);
-        //    setup-time edits on existing !scanCompleted state assign cleanly (no leaked interpretation or keep_originals=false).
+        // 2. restartSetup of a PAUSED folder -> confirmFolder restores PAUSED; full scan is withheld while PAUSED
+        //    (no sync storm, photoScanning=false), then runs on resume without inventing activate=true and without
+        //    leaking setup-time keep_originals/interpretation edits into configure.
         assertTrue(engine.pauseFolder(folderId))
         val pCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
         assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = pCfg))
@@ -2364,6 +2364,12 @@ class PhotoFolderEngineTest {
         assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
         assertEquals(FolderMode.PAUSED, engine.folderById(folderId)!!.mode)
         runPendingPhotoProbes(engine, edge)
+        assertNull(engine.nextPhotoFullScanPlan(folderId, "Pixel"), "PAUSED folder must withhold full scan")
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false), "PAUSED folder awaiting scan must not spin onQueued")
+        assertFalse(engine.summaries(appPaused = false).single().photoScanning, "PAUSED folder must not read photoScanning=true")
+
+        assertTrue(engine.resumeFolder(folderId))
+        assertEquals(FolderMode.ON, engine.folderById(folderId)!!.mode)
         val scan2 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
         assertEquals(false, scan2.start.activate, "restartSetup / branch restart must not invent activate=true")
         assertEquals(FolderInterpretation.PERSONAL_PHOTO_COLLECTION, scan2.start.interpretation)
@@ -2381,16 +2387,22 @@ class PhotoFolderEngineTest {
             linkedMapOf<String, Any?>(
                 "folder_id" to folderId,
                 "initial_range" to "none",
-                "paused" to true,
+                "paused" to false,
             ),
             cfg2.request.toJsonMap(),
         )
-        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = cfg2))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = cfg2))
+        assertTrue(engine.pauseFolder(folderId))
+        val pauseCfg2 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to true), pauseCfg2.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = pauseCfg2))
 
         // 3. Negative twin: steady-state confirmFolder ("Bring in older files", mode=ON) while !scanCompleted
         //    MUST preserve explicit in-flight interpretationDirty and keepOriginalsDirty edits.
         assertTrue(engine.resumeFolder(folderId))
-        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1")))
+        val resumeCfg2 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to false), resumeCfg2.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = resumeCfg2))
         assertTrue(engine.restartSetup())
         assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
         assertEquals(FolderMode.ON, engine.folderById(folderId)!!.mode)
@@ -3283,5 +3295,216 @@ class PhotoFolderEngineTest {
         assertTrue(engine.hasActiveLocalPhotosNeedingMediaLocationRefresh())
         assertTrue(engine.turnOffFolder(fid))
         assertFalse(engine.hasActiveLocalPhotosNeedingMediaLocationRefresh())
+    }
+
+    @Test
+    fun pausedPhotoFolderWithholdsScanAndChangesPersistsAcrossReloadAndResumesCleanly() {
+        val dir = tempDir()
+        val ledger = File(dir, "ledger.json")
+        val clock = PhotoTestClock(nowMs = 1_795_837_800_000L)
+        val fs = TestPhotoFs()
+        val pic1 = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        val pic2 = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:01:00")
+        val pic2Edited = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:02:00", width = 1200)
+        val pic3 = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:03:00")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic1, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+        fs.put(PRIMARY_CAMERA_TREE, "b.jpg", pic2, modifiedMs = clock.nowMs() - 110_000L, docId = "primary:DCIM/Camera/b.jpg")
+        val edge = TestPhotoEdge(fs)
+        val engine = FolderEngine(ledger, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, edge)
+        val scan1 = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
+        assertTrue(engine.hydratePhotoCollection(folderId, PhotoCollectionRef.Folder("dev-1", folderId), plan = scan1))
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = scan1))
+        val cfg1 = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = cfg1))
+
+        // Pause folder -> configure(paused=true) flushes cleanly.
+        assertTrue(engine.pauseFolder(folderId))
+        assertTrue(engine.hasPendingPhotoSyncWork(appPaused = false))
+        val pauseCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to true), pauseCfg.request.toJsonMap())
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = pauseCfg))
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false))
+
+        // While PAUSED: add c.jpg, modify b.jpg, delete a.jpg -> tracked locally, ZERO scan/change work emitted!
+        clock.advanceMs(120_000L)
+        fs.put(PRIMARY_CAMERA_TREE, "c.jpg", pic3, modifiedMs = clock.nowMs() - 60_000L, docId = "primary:DCIM/Camera/c.jpg")
+        fs.put(PRIMARY_CAMERA_TREE, "b.jpg", pic2Edited, modifiedMs = clock.nowMs() - 55_000L, docId = "primary:DCIM/Camera/b.jpg")
+        fs.remove(PRIMARY_CAMERA_TREE, "a.jpg")
+        engine.scanAll()
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false), "pendingPhotoWalks must not wake network sync while PAUSED")
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(2L, engine.summaries(appPaused = false).single().photoScannedCount)
+        assertFalse(engine.summaries(appPaused = false).single().photoScanning)
+        assertTrue(engine.nextPhotoChanges(folderId).isEmpty(), "PAUSED folder must withhold scan/changes")
+        assertNull(engine.nextPhotoFullScanPlan(folderId, "Pixel"), "PAUSED folder must withhold full scan")
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false), "PAUSED folder with local edits must not spin onQueued")
+
+        val epoch = engine.photoAuthEpoch(folderId)
+        assertFalse(engine.isPhotoPassAuthorized(folderId, epoch, appPaused = false, requireScanMetadata = true))
+        assertTrue(engine.isPhotoPassAuthorized(folderId, epoch, appPaused = false, requireScanMetadata = false))
+
+        // Process-death reload while PAUSED -> still emits zero scan/change work until resume!
+        val reloaded = FolderEngine(ledger, fs, clock)
+        reloaded.setJournalSupportsFolderPhotos(true)
+        val statusReq = reloaded.nextPhotoStatusReport(folderId, "Pixel", appPaused = false)!!
+        assertTrue(statusReq.scanPaused)
+        assertTrue(reloaded.markPhotoStatusReported(folderId, statusReq.accessState, statusReq.attentionCode, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED)))
+        assertTrue(reloaded.nextPhotoChanges(folderId).isEmpty())
+        assertFalse(reloaded.hasPendingPhotoSyncWork(appPaused = false))
+
+        // Resume + scanAll -> configure(paused=false) and all local add/edit/delete changes emit cleanly!
+        reloaded.scanAll()
+        runPendingPhotoProbes(reloaded, edge)
+        assertTrue(reloaded.resumeFolder(folderId))
+        val resumedEpoch = reloaded.photoAuthEpoch(folderId)
+        assertTrue(reloaded.isPhotoPassAuthorized(folderId, resumedEpoch, appPaused = false, requireScanMetadata = true))
+        assertFalse(reloaded.isPhotoPassAuthorized(folderId, resumedEpoch, appPaused = true, requireScanMetadata = true))
+        assertTrue(reloaded.hasPendingPhotoSyncWork(appPaused = false))
+        val resumeCfg = reloaded.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertEquals(linkedMapOf<String, Any?>("folder_id" to folderId, "paused" to false), resumeCfg.request.toJsonMap())
+        assertTrue(reloaded.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = resumeCfg))
+        val changes = reloaded.nextPhotoChanges(folderId, appPaused = false)
+        assertEquals(1, changes.size)
+        val addedPaths = changes.single().addedOrUpdated.map { it.relativePath }.toSet()
+        assertEquals(setOf("b.jpg", "c.jpg"), addedPaths)
+        assertEquals(1, changes.single().removedIds.size)
+    }
+
+    @Test
+    fun appPausedAndPausedBeforeFirstScanAndAttentionStatesNeverSpinSyncWork() {
+        val dir = tempDir()
+        val ledger = File(dir, "ledger.json")
+        val clock = PhotoTestClock(nowMs = 1_795_837_800_000L)
+        val fs = TestPhotoFs()
+        val pic = buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:00:00")
+        fs.put(PRIMARY_CAMERA_TREE, "a.jpg", pic, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:DCIM/Camera/a.jpg")
+        val edge = TestPhotoEdge(fs)
+        val engine = FolderEngine(ledger, fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+        val folderId = (engine.beginSetup(PRIMARY_CAMERA_TREE, "Camera", "Camera", "primary:DCIM/Camera") as BeginSetupResult.Started).folderId
+
+        // 1. Cold-started / paused-before-first-scan PAUSED folder with lastReportedAccess == null, attention == null, !scanCompleted:
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(folderId, FolderSpan.LAST_30_DAYS))
+        assertTrue(engine.pauseFolder(folderId))
+        runPendingPhotoProbes(engine, edge)
+        assertEquals(FolderMode.PAUSED, engine.folderById(folderId)!!.mode)
+        assertNull(engine.photoState(folderId)!!.lastReportedAccess)
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false), "cold paused-before-scan folder must not spin onQueued")
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = true))
+        assertFalse(engine.summaries(appPaused = false).single().photoScanning)
+        assertNull(engine.nextPhotoFullScanPlan(folderId, "Pixel"))
+
+        // 2. Resume -> prove appPaused=true and FolderMode.PAUSED block scan, initial-seed reconcile probe, changes, and photoScanning, while allowing configure.
+        assertTrue(engine.resumeFolder(folderId))
+        val scan1 = engine.nextPhotoFullScanPlan(folderId, "Pixel", appPaused = true)
+        assertNull(scan1, "appPaused=true must block full scan")
+        assertFalse(engine.summaries(appPaused = true).single().photoScanning, "appPaused=true must suppress photoScanning")
+        // Trigger InitialSetupSeedState.RECONCILE via a non-default setup option + consumeActivation=true without completing:
+        assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+        val reconcileAttempt = engine.nextPhotoFullScanPlanOutcome(folderId, "Pixel", consumeActivation = true)
+            as PhotoFullScanPlanOutcome.Ready
+        assertEquals(InitialSetupSeedState.RECONCILE, engine.photoState(folderId)!!.initialSeedState)
+        assertNull(
+            engine.nextPhotoInitialSeedReconcileProbe(folderId, appPaused = true),
+            "appPaused=true must block initial-seed reconcile probe",
+        )
+        assertTrue(engine.pauseFolder(folderId))
+        assertNull(
+            engine.nextPhotoInitialSeedReconcileProbe(folderId, appPaused = false),
+            "FolderMode.PAUSED must block initial-seed reconcile probe",
+        )
+        assertTrue(engine.resumeFolder(folderId))
+        assertNotNull(
+            engine.nextPhotoInitialSeedReconcileProbe(folderId, appPaused = false),
+            "ON && !appPaused must emit initial-seed reconcile probe",
+        )
+        assertTrue(engine.hydratePhotoCollection(folderId, PhotoCollectionRef.Folder("dev-1", folderId), plan = reconcileAttempt.plan))
+        assertTrue(engine.markPhotoFullScanCompleted(folderId, fakeStatus(folderId, "dev-1"), plan = reconcileAttempt.plan))
+        assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+        // Configure still allowed while appPaused=true.
+        val cfgAppPaused = engine.nextPhotoConfigurePlan(folderId, appPaused = true)!!
+        assertTrue(engine.hasPendingPhotoSyncWork(appPaused = true))
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = cfgAppPaused))
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = true))
+
+        // Add local photo while appPaused=true -> nextPhotoChanges(appPaused=true) is empty and hasPendingPhotoSyncWork(true) is false.
+        clock.advanceMs(120_000L)
+        fs.put(PRIMARY_CAMERA_TREE, "b.jpg", buildSyntheticJpeg(dateTimeOriginal = "2026:07:15 09:05:00"), modifiedMs = clock.nowMs() - 60_000L, docId = "primary:DCIM/Camera/b.jpg")
+        engine.scanAll()
+        runPendingPhotoProbes(engine, edge)
+        assertTrue(engine.nextPhotoChanges(folderId, appPaused = true).isEmpty())
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = true))
+        assertTrue(engine.hasPendingPhotoSyncWork(appPaused = false))
+
+        // 3. Attention states (both PERMISSION_LOST "revoked" and MISSING "unavailable") while PAUSED:
+        assertTrue(engine.pauseFolder(folderId))
+        val pauseCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+        assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = pauseCfg))
+
+        // 3a. Non-vacuous PAUSED attention-recovery wake-up with NO pending configure (!hasPendingConfigure()):
+        fs.walkOverrides[PRIMARY_CAMERA_TREE] = WalkOutcome.PermissionLost
+        engine.scanAll()
+        assertEquals(FolderAttention.PERMISSION_LOST, engine.folderById(folderId)!!.attention)
+        assertTrue(engine.hasPendingPhotoSyncWork(appPaused = false))
+        val lostOnly = engine.nextPhotoStatusReport(folderId, "Pixel", appPaused = false)!!
+        assertTrue(engine.markPhotoStatusReported(folderId, lostOnly.accessState, lostOnly.attentionCode, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED)))
+        assertFalse(engine.photoState(folderId)!!.hasPendingConfigure())
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false))
+        fs.walkOverrides.remove(PRIMARY_CAMERA_TREE)
+        assertTrue(engine.regrantAccess(folderId, PRIMARY_CAMERA_TREE))
+        assertNull(engine.folderById(folderId)!!.attention)
+        assertEquals(FolderMode.PAUSED, engine.folderById(folderId)!!.mode)
+        assertFalse(engine.photoState(folderId)!!.hasPendingConfigure(), "must prove accessChanged wake-up without pending configure")
+        assertTrue(engine.hasPendingPhotoSyncWork(appPaused = false), "PAUSED recovery with no pending configure must queue /status")
+        val recOnly = engine.nextPhotoStatusReport(folderId, "Pixel", appPaused = false)!!
+        assertEquals("authorized", recOnly.accessState)
+        assertNull(recOnly.attentionCode)
+        assertTrue(recOnly.scanPaused)
+        assertTrue(engine.markPhotoStatusReported(folderId, recOnly.accessState, recOnly.attentionCode, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED)))
+        assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false))
+
+        // 3b. Both PERMISSION_LOST ("revoked") and MISSING ("unavailable") with pending configure while PAUSED must NOT spin:
+
+        for (attention in listOf(FolderAttention.PERMISSION_LOST, FolderAttention.MISSING)) {
+            fs.walkOverrides[PRIMARY_CAMERA_TREE] = when (attention) {
+                FolderAttention.PERMISSION_LOST -> WalkOutcome.PermissionLost
+                FolderAttention.MISSING -> WalkOutcome.Missing
+                else -> error("unexpected")
+            }
+            engine.scanAll()
+            assertEquals(attention, engine.folderById(folderId)!!.attention)
+            assertTrue(engine.hasPendingPhotoSyncWork(appPaused = false), "unreported $attention must queue /status")
+            val attStatus = engine.nextPhotoStatusReport(folderId, "Pixel", appPaused = false)!!
+            assertTrue(attStatus.scanPaused)
+            assertTrue(engine.markPhotoStatusReported(folderId, attStatus.accessState, attStatus.attentionCode, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED)))
+
+            // Add pending configure edit while attention is active -> must NOT spin onQueued!
+            assertTrue(engine.setPhotoKeepOriginals(folderId, true))
+            assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false), "already-reported $attention with pending configure must not spin")
+            assertFalse(engine.hasPendingPhotoSyncWork(appPaused = true), "already-reported $attention with appPaused=true must not spin")
+
+            // Clear attention via regrantAccess while STILL PAUSED -> must queue /status recovery ("authorized", null)!
+            fs.walkOverrides.remove(PRIMARY_CAMERA_TREE)
+            assertTrue(engine.regrantAccess(folderId, PRIMARY_CAMERA_TREE))
+            assertNull(engine.folderById(folderId)!!.attention)
+            assertEquals(FolderMode.PAUSED, engine.folderById(folderId)!!.mode)
+            assertTrue(engine.hasPendingPhotoSyncWork(appPaused = false), "PAUSED recovery from $attention must queue /status")
+            val recStatus = engine.nextPhotoStatusReport(folderId, "Pixel", appPaused = false)!!
+            assertEquals("authorized", recStatus.accessState)
+            assertNull(recStatus.attentionCode)
+            assertTrue(recStatus.scanPaused)
+            assertTrue(engine.markPhotoStatusReported(folderId, recStatus.accessState, recStatus.attentionCode, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED)))
+            val keepCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+            assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = keepCfg))
+            assertFalse(engine.hasPendingPhotoSyncWork(appPaused = false))
+            // Reset keepOriginals for next loop iteration
+            assertTrue(engine.setPhotoKeepOriginals(folderId, false))
+            val resetCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
+            assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = resetCfg))
+        }
     }
 }

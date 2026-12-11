@@ -14,6 +14,7 @@ import app.solstone.core.folders.ActivityVerb
 import app.solstone.core.folders.BeginSetupResult
 import app.solstone.core.folders.CollectionWantedItem
 import app.solstone.core.folders.ConfirmResult
+import app.solstone.core.folders.DEFAULT_CHANGES_CHUNK_ITEMS
 import app.solstone.core.folders.DEFAULT_PHOTO_SETTLE_MS
 import app.solstone.core.folders.DeliveryOutcome
 import app.solstone.core.folders.EstimateFetchResult
@@ -169,6 +170,7 @@ class FoldersSession(
     safFolder: SafFolder = SafFolder(context.contentResolver),
     screenshotCacheFile: File = File(ledgerFile.parentFile ?: context.filesDir, "screenshot-cache.tsv"),
     photoSettleMs: Long = DEFAULT_PHOTO_SETTLE_MS,
+    photoChangesChunkLimit: Int = DEFAULT_CHANGES_CHUNK_ITEMS,
     private val photoCounters: PhotoIoCounters = PhotoIoCounters(),
     photoEdgeOverride: PhotoEdge? = null,
     private val hasMediaLocationAccess: () -> Boolean = { hasAndroidMediaLocationAccess(context) },
@@ -201,7 +203,13 @@ class FoldersSession(
             requiresMediaStoreOriginalRoute = requiresMediaStoreOriginalRoute,
             openMediaStoreOriginalDescriptor = openMediaStoreOriginalDescriptor,
         )
-    private val engine = FolderEngine(ledgerFile, fs, clock, photoSettleMs = photoSettleMs)
+    private val engine = FolderEngine(
+        ledgerFile,
+        fs,
+        clock,
+        photoSettleMs = photoSettleMs,
+        photoChangesChunkLimit = photoChangesChunkLimit,
+    )
     private val networkExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "solstone-folders-net").apply { isDaemon = true }
     }
@@ -277,7 +285,12 @@ class FoldersSession(
     }
 
     fun onPauseChanged() {
-        checks.submit { publishLocked() }
+        checks.submit {
+            publishLocked()
+            if (!ownerStopped() && hasPendingWorkToQueueLocked()) {
+                onQueued()
+            }
+        }
     }
 
     fun close() {
@@ -971,6 +984,7 @@ class FoldersSession(
             folderId: String,
             expectedEpoch: Long,
             requirePixelDelivery: Boolean = false,
+            requireScanMetadata: Boolean = false,
             wantedItem: CollectionWantedItem? = null,
         ): PhotoAuthStatus {
             val pairingBefore = pairingCurrent()
@@ -982,6 +996,7 @@ class FoldersSession(
                         expectedEpoch = expectedEpoch,
                         appPaused = ownerStopped(),
                         requirePixelDelivery = requirePixelDelivery,
+                        requireScanMetadata = requireScanMetadata,
                         wantedItem = wantedItem,
                     )
                 }
@@ -1233,10 +1248,11 @@ class FoldersSession(
             // (`ready_to_set_up`/`never_set_up` -> recover seed) from saved or turned-off state
             // (anything else -> clear seed, never replay initial choices over existing journal state).
             val reconcileStep = checks.blocking(10) {
-                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
+                val pausedNow = ownerStopped()
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
                     PhotoActorStep.Revoked
                 } else {
-                    val probeReq = engine.nextPhotoInitialSeedReconcileProbe(folderId)
+                    val probeReq = engine.nextPhotoInitialSeedReconcileProbe(folderId, appPaused = pausedNow)
                     if (probeReq != null) PhotoActorStep.Value(probeReq) else PhotoActorStep.NoWork
                 }
             }
@@ -1305,10 +1321,11 @@ class FoldersSession(
 
             // Step 3b: Initial, 0-item bootstrap, or restart full scan.
             val fullScanStep = checks.blocking(15) {
-                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
+                val pausedNow = ownerStopped()
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
                     PhotoActorStep.Revoked
                 } else {
-                    when (val planOutcome = engine.nextPhotoFullScanPlanOutcome(folderId, deviceName, consumeActivation = true)) {
+                    when (val planOutcome = engine.nextPhotoFullScanPlanOutcome(folderId, deviceName, consumeActivation = true, appPaused = pausedNow)) {
                         PhotoFullScanPlanOutcome.NoWork -> PhotoActorStep.NoWork
                         PhotoFullScanPlanOutcome.PersistenceFailed,
                         is PhotoFullScanPlanOutcome.Ready,
@@ -1377,7 +1394,7 @@ class FoldersSession(
                     }
                     if (scanOk) {
                         for (batch in plan.batches) {
-                            when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                            when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false, requireScanMetadata = true)) {
                                 PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
                                 PhotoAuthStatus.REVOKED -> {
                                     folderRevoked = true
@@ -1417,7 +1434,7 @@ class FoldersSession(
                         }
                     }
                     if (scanOk) {
-                        when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                        when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false, requireScanMetadata = true)) {
                             PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
                             PhotoAuthStatus.REVOKED -> {
                                 folderRevoked = true
@@ -1554,10 +1571,11 @@ class FoldersSession(
 
             // Step 5: Push chunked incremental changes.
             val changesStep = checks.blocking(15) {
-                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, ownerStopped(), requirePixelDelivery = false)) {
+                val pausedNow = ownerStopped()
+                if (!engine.isPhotoPassAuthorized(folderId, passEpoch, pausedNow, requirePixelDelivery = false)) {
                     PhotoActorStep.Revoked
                 } else {
-                    PhotoActorStep.Value(engine.nextPhotoChanges(folderId))
+                    PhotoActorStep.Value(engine.nextPhotoChanges(folderId, appPaused = pausedNow))
                 }
             }
             if (!pairingCurrent()) return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
@@ -1572,7 +1590,7 @@ class FoldersSession(
             }
             var changesOk = true
             for (chg in changes) {
-                when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false)) {
+                when (checkPhotoPassAuthorized(folderId, passEpoch, requirePixelDelivery = false, requireScanMetadata = true)) {
                     PhotoAuthStatus.PAIRING_LEFT -> return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
                     PhotoAuthStatus.REVOKED -> {
                         folderRevoked = true

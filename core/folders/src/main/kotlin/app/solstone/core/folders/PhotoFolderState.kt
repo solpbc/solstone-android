@@ -1472,6 +1472,7 @@ class PhotoFolderState(
     fun buildPendingChanges(
         folderId: String,
         completeListing: Boolean,
+        chunkLimit: Int = DEFAULT_CHANGES_CHUNK_ITEMS,
     ): List<FolderPhotoScanChangesRequest> {
         if (!scanCompleted || needsFullScan || pendingInitialRange != null) return emptyList()
         val dirtyCandidates = items.values
@@ -1500,7 +1501,7 @@ class PhotoFolderState(
             )
         }
 
-        val chunks = dirtyCandidates.chunked(DEFAULT_CHANGES_CHUNK_ITEMS)
+        val chunks = dirtyCandidates.chunked(chunkLimit.coerceAtLeast(1))
         val lastIdx = chunks.lastIndex
         return chunks.mapIndexed { idx, chunk ->
             FolderPhotoScanChangesRequest(
