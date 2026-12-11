@@ -6,9 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.69] - 2026-12-10
+
 ### Added
 
 - when paired with a journal that supports photo selection, photos from chosen folders on your device on android 8 to 13 can now keep where they were taken when they come into your journal. on android 8 and 9, photo locations come in with no extra prompt. on android 10 to 13, the solstone app asks once before android's permission prompt when you set up a photo folder, and still reads only the folders you choose. if you skip, say no, or already have a photo folder set up, photos still come in, though android may leave out locations. you can turn photo locations on later in that folder's photo settings.
+
+### Changed
+
+- the photo folder screens in the solstone app on android now follow your device's language in latin american spanish, german, italian, french, thai, hindi, telugu, burmese, and simplified chinese.
+
+### Fixed
+
+- photo details from a photo folder you've paused, and from every photo folder while you've stopped intake, no longer go into your journal, and those folders no longer show as scanning.
+- if your device is set to traditional chinese (taiwan, hong kong, or macau), the solstone app and its notifications no longer show simplified chinese. they use your next language, or english.
 
 ## [2.1.68] - 2026-12-09
 
