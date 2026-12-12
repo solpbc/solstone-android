@@ -605,7 +605,13 @@ class SocialJoinHeldRuntimeTest {
     @Test
     fun failedReplacementDoesNotRestartOrCancelAnActiveProbe() = replaceDuringProbe(save = false)
 
-    private fun replaceDuringProbe(save: Boolean) = withInviteFile { store, dir ->
+    @Test
+    fun replacementBeforeNextFrameMustNotStartOldBrowserSession() =
+        replaceDuringProbe(save = true, beforeFrame = true)
+
+    private fun replaceDuringProbe(save: Boolean, beforeFrame: Boolean = false) = withInviteFile { store, dir ->
+        val starts = AtomicInteger()
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(starts = starts) }
         val initial = DelayedSupport()
         val probes = AtomicInteger()
         PhoneJournalTestHooks.socialStatusProbeOverride = {
@@ -618,11 +624,24 @@ class SocialJoinHeldRuntimeTest {
         SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
             initial.awaitProbe()
             if (!save) assertTrue(dir.setWritable(false, false))
-            host.deliver(webRef)
+            if (beforeFrame) {
+                // The new intent has saved B but Compose has not yet consumed its pending open.
+                composeRule.mainClock.autoAdvance = false
+                try {
+                    host.deliver(webRef)
+                    assertTrue(store.read() == webRef)
+                    initial.finish()
+                } finally {
+                    composeRule.mainClock.autoAdvance = true
+                }
+            } else {
+                host.deliver(webRef)
+            }
             if (save) {
                 waitForTag("journalJoinHeldPane")
-                initial.finish()
+                if (!beforeFrame) initial.finish()
                 composeRule.waitForIdle()
+                assertEquals(0, starts.get())
                 assertTrue(loadedUrls.isEmpty() && store.read() == webRef)
                 composeRule.onNodeWithTag("journalJoinHeldTryAgain").performScrollTo().performClick()
                 assertOnlyJoin(webRef)
@@ -635,6 +654,7 @@ class SocialJoinHeldRuntimeTest {
                 assertOnlyJoin(plcRef)
                 assertEquals(1, probes.get())
             }
+            assertEquals(1, starts.get())
             assertTrue(store.read() == null)
         }
     }
@@ -834,10 +854,14 @@ class SocialJoinHeldRuntimeTest {
 
     private class FakeJournalSheetSession(
         private val originUrl: String = "http://127.0.0.1:8080/",
+        private val starts: AtomicInteger? = null,
     ) : JournalSheetSession {
         override fun addLifecycleListener(listener: JournalBrowserLifecycleListener) {}
         override fun removeLifecycleListener(listener: JournalBrowserLifecycleListener) {}
-        override fun start(): JournalBrowserOrigin = JournalBrowserOrigin(originUrl)
+        override fun start(): JournalBrowserOrigin {
+            starts?.incrementAndGet()
+            return JournalBrowserOrigin(originUrl)
+        }
         override fun stop() {}
     }
 }
