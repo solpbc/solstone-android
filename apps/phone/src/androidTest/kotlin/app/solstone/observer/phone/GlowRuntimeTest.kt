@@ -182,4 +182,101 @@ class GlowRuntimeTest {
         }
         assertTrue(count > 0)
     }
+
+    /** Real input lifetimes on an explicitly opted-in, unpaired disposable device.
+     * Keep content local and only inspect timing and item kinds. */
+    @Test fun disposableInputTransitions() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(BuildConfig.GLOW && Build.VERSION.SDK_INT >= 30 && args.getString("glowBench") == "disposable")
+        val test = InstrumentationRegistry.getInstrumentation()
+        val app = ApplicationProvider.getApplicationContext<PhoneApplication>()
+        val runtime = app.glow
+        assertTrue(app.granted(Manifest.permission.CAMERA))
+        assertTrue(app.granted(Manifest.permission.RECORD_AUDIO))
+        assertEquals(0, runtime.delivery.pending())
+        assertFalse(runtime.supported.value)
+        connectFixture(runtime)
+        runtime.preferences.edit().putBoolean("requested", true).commit()
+        val ready = CountDownLatch(1)
+        val typing = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        ActivityScenario.launch(GlowActivity::class.java).use { scenario ->
+            lateinit var camera: GlowCamera
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                fun checkReady() {
+                    if (activity.isFinishing) return
+                    val edit = editor(decor)
+                    if (activity.activeForTest && edit != null && !edit.isShown) {
+                        val root = edit.parent as ViewGroup
+                        camera = (0 until root.childCount).map { root.getChildAt(it) }.filterIsInstance<GlowCamera>().single()
+                        assertEquals(1, camera.childCount)
+                        ready.countDown()
+                    } else decor.postOnAnimation { checkReady() }
+                }
+                checkReady()
+                decor.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) = Unit
+                    override fun onViewDetachedFromWindow(v: View) { closed.countDown() }
+                })
+            }
+            assertTrue(ready.await(20, TimeUnit.SECONDS))
+            android.os.SystemClock.sleep(2300)
+            scenario.onActivity { activity ->
+                assertTrue(activity.activeForTest)
+                assertNull(CaptureExclusion.phone.ordinary())
+                val input = checkNotNull(editor(activity.window.decorView))
+                val root = input.parent as ViewGroup
+                assertTrue(root.getChildAt(1).performAccessibilityAction(0x01010002, null))
+                fun waitForEditor() {
+                    if (input.isShown) typing.countDown()
+                    else if (!activity.isFinishing) input.postOnAnimation { waitForEditor() }
+                }
+                waitForEditor()
+            }
+            assertTrue(typing.await(5, TimeUnit.SECONDS))
+            scenario.onActivity { activity ->
+                checkNotNull(editor(activity.window.decorView)).setText("fixture")
+                if (!GlowLenses(activity).dual) camera.toggle(0f)
+            }
+            android.os.SystemClock.sleep(2300)
+            scenario.onActivity {
+                camera.off()
+                assertEquals(0, camera.childCount)
+            }
+            android.os.SystemClock.sleep(1300)
+            test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+            assertTrue(closed.await(10, TimeUnit.SECONDS))
+        }
+        test.waitForIdleSync()
+        runtime.io.submit {}.get(20, TimeUnit.SECONDS)
+        test.waitForIdleSync()
+        assertFalse(CaptureExclusion.phone.held)
+        assertFalse(runtime.failed.value)
+        val parts = runtime.root.resolve("sealed").listFiles()!!.single().resolve("parts")
+        val end = ((parseJson(parts.resolve("finish").readText()) as Map<*, *>)["duration_ms"] as Number).toLong()
+        val items = parts.listFiles()!!.filter { it.name.toIntOrNull() != null }.flatMap {
+            ((parseJson(it.readText()) as Map<*, *>)["items"] as List<*>).map { row -> row as Map<*, *> }
+        }
+        fun bytes(row: Map<*, *>) = Base64.getDecoder().decode(row["data"] as String)
+        fun at(row: Map<*, *>) = (row["at_ms"] as Number).toLong()
+        val writing = parseJson(bytes(items.single { it["kind"] == "writing" }).decodeToString()) as Map<*, *>
+        val interval = (writing["typing_ms"] as List<*>).single() as List<*>
+        val from = (interval.first() as Number).toLong()
+        assertEquals(end, (interval.last() as Number).toLong())
+        val audio = items.filter { it["kind"] == "voice" }
+        assertTrue(audio.isNotEmpty())
+        assertTrue(audio.all { at(it) + (bytes(it).size - 44) / 32 <= from })
+        val lenses = if (GlowLenses(app).dual) listOf("rear") else listOf("front", "rear")
+        for (name in lenses) {
+            val frames = items.filter { it["kind"] == name }.map(::at)
+            assertTrue("no $name frames", frames.isNotEmpty())
+            assertEquals(frames.size, frames.distinctBy { it / 1000 }.size)
+            assertTrue(frames.all { it >= 0 && it < end - 1000 })
+            if (name == "front") assertTrue(frames.all { it >= from })
+            test.sendStatus(2, android.os.Bundle().apply {
+                putString("lens", "$name bins=${frames.size} first=${frames.min()} last=${frames.max()} typing=$from end=$end")
+            })
+        }
+    }
 }

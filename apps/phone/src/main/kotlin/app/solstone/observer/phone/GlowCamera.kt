@@ -9,6 +9,8 @@ import android.app.Activity
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.*
+import android.hardware.camera2.params.OutputConfiguration
+import android.hardware.camera2.params.SessionConfiguration
 import android.os.Handler
 import android.os.Looper
 import android.view.*
@@ -21,6 +23,7 @@ import kotlin.math.roundToInt
 
 /** The preview itself is the source. A replaced texture cannot publish, and
  * only a new frame in a visible elapsed-second bin produces a JPEG. */
+@androidx.annotation.RequiresApi(30)
 internal class GlowCamera(
     private val activity: Activity,
     private val runtime: PhoneGlow,
@@ -44,7 +47,7 @@ internal class GlowCamera(
     private var startY = 0f
     private var moved = false
     private var canSplit = lenses.dual
-    private var generation = 0
+    @Volatile private var generation = 0
 
     init {
         orientation = VERTICAL
@@ -207,7 +210,8 @@ internal class GlowCamera(
         var session: CameraCaptureSession? = null
         var target: Surface? = null
         var bin = -1L
-        var stopped = false
+        @Volatile var stopped = false
+        private lateinit var config: SessionConfiguration
         private fun active() = token == generation && !stopped && live()
 
         fun stop() {
@@ -242,21 +246,48 @@ internal class GlowCamera(
                 surface.setDefaultBufferSize(size.width, size.height)
                 val output = Surface(surface)
                 target = output
-                lenses.manager.openCamera(id, object : CameraDevice.StateCallback() {
+                config = SessionConfiguration(
+                    SessionConfiguration.SESSION_REGULAR, listOf(OutputConfiguration(output)), activity.mainExecutor,
+                    object : CameraCaptureSession.StateCallback() {
+                        override fun onConfigured(value: CameraCaptureSession) {
+                            if (!active()) { value.close(); return }
+                            session = value
+                            runCatching {
+                                val request = checkNotNull(camera).createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                                    .apply { addTarget(output) }.build()
+                                value.setRepeatingRequest(request, null, main)
+                            }.onFailure { failed() }
+                        }
+                        override fun onConfigureFailed(value: CameraCaptureSession) { value.close(); failed() }
+                    },
+                )
+                if (running.any { it.target == null }) return
+                if (layout == "both") {
+                    val proposed = running.associate { lenses.ids.getValue(it.name) to it.config }
+                    if (!lenses.manager.isConcurrentSessionConfigurationSupported(proposed)) {
+                        canSplit = false
+                        main.post { if (active()) show(last) }
+                        return
+                    }
+                }
+                running.toList().forEach { it.open() }
+            }.onFailure { main.post { failed() } }
+        }
+
+        @SuppressLint("MissingPermission")
+        private fun open() {
+            if (!active()) return
+            runCatching {
+                lenses.manager.openCamera(lenses.ids.getValue(name), object : CameraDevice.StateCallback() {
                     override fun onOpened(device: CameraDevice) {
                         if (!active()) { device.close(); return }
                         camera = device
-                        runCatching {
-                            val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply { addTarget(output) }.build()
-                            device.createCaptureSession(listOf(output), object : CameraCaptureSession.StateCallback() {
-                                override fun onConfigured(value: CameraCaptureSession) {
-                                    if (!active()) { value.close(); return }
-                                    session = value
-                                    runCatching { value.setRepeatingRequest(request, null, main) }.onFailure { failed() }
-                                }
-                                override fun onConfigureFailed(value: CameraCaptureSession) { value.close(); failed() }
-                            }, main)
-                        }.onFailure { failed() }
+                        if (running.any { it.camera == null }) return
+                        for (lens in running.toList()) {
+                            if (!lens.active()) return
+                            runCatching { checkNotNull(lens.camera).createCaptureSession(lens.config) }
+                                .onFailure { lens.failed() }
+                        }
                     }
                     override fun onDisconnected(device: CameraDevice) { device.close(); failed() }
                     override fun onError(device: CameraDevice, error: Int) {
@@ -264,7 +295,7 @@ internal class GlowCamera(
                         failed(error == ERROR_CAMERA_IN_USE || error == ERROR_MAX_CAMERAS_IN_USE)
                     }
                 }, main)
-            }.onFailure { failed() }
+            }.onFailure { main.post { failed() } }
         }
 
         override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, w: Int, h: Int) = transform(w, h)
@@ -279,7 +310,7 @@ internal class GlowCamera(
                 try {
                     val bytes = ByteArrayOutputStream()
                     check(image.compress(Bitmap.CompressFormat.JPEG, 85, bytes))
-                    capture.frame(name == "front", at, bytes.toByteArray())
+                    if (token == generation && !stopped) capture.frame(name == "front", at, bytes.toByteArray())
                 } catch (_: Exception) {
                     runtime.failed.value = true
                 } finally { image.recycle() }
