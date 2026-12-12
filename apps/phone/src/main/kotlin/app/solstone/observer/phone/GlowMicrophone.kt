@@ -67,11 +67,17 @@ internal class GlowMicrophone(
             val available = (boundary - start) / 62_500L * 2L - position
             val valid = available.coerceIn(0L, used.toLong()).toInt()
             if (valid > 0) capture.samples(at, chunk.copyOf(valid))
-            position += used
-            used = 0
+            position += valid
+            if (valid < used) chunk.copyInto(chunk, 0, valid, used)
+            used -= valid
         }
         try {
             while (stopAt == Long.MAX_VALUE) {
+                if (used == chunk.size) {
+                    Thread.sleep(1)
+                    commit()
+                    continue
+                }
                 val n = mic.read(buffer, 0, minOf(chunk.size - used, buffer.size))
                 if (n <= 0 || audio.isMicrophoneMute ||
                     (device.isNotEmpty() && mic.routedDevice?.id?.toString() != device) ||
