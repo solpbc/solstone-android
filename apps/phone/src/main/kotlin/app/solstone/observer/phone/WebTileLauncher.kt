@@ -81,6 +81,7 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
         epoch: Long,
         result: (WebTileOpenResult) -> Unit,
     ) {
+        if (port.lockEpoch() != epoch) return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
         val status = fresh?.status
         if (entry == WebTileEntry.LINK) {
             val availability = status?.availability
@@ -102,19 +103,19 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
                 return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.JOURNAL_OFFLINE.reason))
             }
         }
-        val request = WebTileOpenRequest(tileId, status.dashboardLockRevision, fresh.seq, port.deviceLock())
+        val request = WebTileOpenRequest(tileId, status.dashboardLockRevision, fresh.seq, port.deviceLock(), epoch)
         // The dashboard's `tile.open` comes from the sheet; it skips the unlock only while that sheet is
         // admitted. A lock that fired since this open began ends it.
         val admitted = entry == WebTileEntry.DASHBOARD && port.dashboardAdmitted()
+        if (port.lockEpoch() != epoch) return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
         if (admitted || !request.locked) {
-            if (port.lockEpoch() != epoch) return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
             return port.begin(request, result)
         }
         if (request.deviceLock) {
             port.confirmUnlock { ok ->
                 when {
                     mine != generation -> result(WebTileOpenResult.Unavailable(WebTileOpenFailure.BUSY.reason))
-                    !ok -> result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
+                    !ok || port.lockEpoch() != epoch -> result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
                     else -> port.begin(request, result)
                 }
             }

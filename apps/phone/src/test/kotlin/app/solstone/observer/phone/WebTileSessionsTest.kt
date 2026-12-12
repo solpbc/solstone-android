@@ -34,9 +34,9 @@ class WebTileSessionsTest {
     private val queue = ArrayDeque<Runnable>()
     private var now = 1_000_000L
 
-    private val html = "<!doctype html><title>t</title>".encodeToByteArray()
+    private var html = "<!doctype html><title>t</title>".encodeToByteArray()
     private var js = ByteArray(3 * 1024 * 1024) { (it % 251).toByte() }
-    private val manifest = "manifest-bytes".encodeToByteArray()
+    private var manifest = "manifest-bytes".encodeToByteArray()
     private val htmlCid get() = TilePackage.computeCidV1(0x55, html)
     private val jsCid get() = TilePackage.computeCidV1(0x55, js)
     private val manifestCid get() = TilePackage.computeCidV1(0x71, manifest)
@@ -146,7 +146,7 @@ class WebTileSessionsTest {
 
     private val results = mutableListOf<WebTileOpenResult>()
     private fun req(revision: String? = "off", seq: Long = 5, deviceLock: Boolean = false) =
-        WebTileOpenRequest(tileId, revision, seq, deviceLock)
+        WebTileOpenRequest(tileId, revision, seq, deviceLock, sessions.lockEpoch)
 
     private fun opened(revision: String? = "off", seq: Long = 5, deviceLock: Boolean = false): WebTileSession {
         val s = sessions.open(req(revision, seq, deviceLock)) { results += it }
@@ -199,6 +199,93 @@ class WebTileSessionsTest {
         assertEquals(WebTileOpenAnswer.Closed(WebTileClose.FAILED), sessions.awaitOpen(s))
         assertEquals(WebTileOpenResult.Unavailable("busy"), results.last())
         assertNull(sessions.attach(s.token))
+    }
+
+    @Test
+    fun theCacheKeepsOnlyThisPackageAndRechecksDeclaredBounds() {
+        opened()
+        val stale = jsCid
+        val temp = File(dir, ".interrupted.tmp").apply { writeText("scratch") }
+        js = "second".encodeToByteArray()
+        requests.clear()
+        opened()
+        assertFalse(File(dir, stale).exists())
+        assertFalse(temp.exists())
+        assertEquals(setOf(htmlCid, jsCid, manifestCid), dir.list()!!.toSet())
+        assertEquals(listOf("GET /app/tiles/api/blobs/$jsCid"), requests.filter { "/blobs/" in it })
+        File(dir, jsCid).writeBytes(ByteArray(js.size))
+        opened()
+        assertTrue(File(dir, jsCid).readBytes().contentEquals(js))
+        declaredJsSize = { 1 }
+        val denied = sessions.open(req()) { results += it }
+        drain()
+        assertEquals(WebTileOpenAnswer.Closed(WebTileClose.FAILED), sessions.awaitOpen(denied))
+        assertFalse(File(dir, jsCid).exists())
+    }
+
+    @Test
+    fun theCacheEvictsAnEntirelyDifferentPackage() {
+        opened()
+        manifest = "another manifest".encodeToByteArray()
+        js = "another script".encodeToByteArray()
+        html = "<title>second</title>".encodeToByteArray()
+        opened()
+        assertEquals(setOf(htmlCid, jsCid, manifestCid), dir.list()!!.toSet())
+    }
+
+    @Test
+    fun aRevokedRequestCannotDisplaceANewerViewAtInstallation() {
+        val stale = req()
+        sessions.onLock()
+        val current = opened()
+        val late = mutableListOf<WebTileOpenResult>()
+        val rejected = sessions.open(stale) { late += it }
+        drain()
+        assertEquals(WebTileOpenAnswer.Closed(WebTileClose.SILENT), sessions.awaitOpen(rejected))
+        assertEquals(WebTileOpenResult.Unavailable("not_available"), late.single())
+        assertNull(current.closed)
+    }
+
+    @Test
+    fun localCacheFailureDoesNotReportJournalOffline() {
+        assertTrue(dir.delete())
+        dir.writeText("no directory")
+        val s = sessions.open(req()) { results += it }
+        drain()
+        assertEquals(WebTileOpenAnswer.Closed(WebTileClose.FAILED), sessions.awaitOpen(s))
+        assertEquals(WebTileOpenResult.Unavailable("busy"), results.single())
+        assertTrue(liveSessions.isEmpty())
+    }
+
+    @Test
+    fun anUntakenHandoffEndsWithItsSessionEvenIfTheViewReturned() {
+        shellTakes = false
+        val previous = opened()
+        sessions.action(previous, WebTileAction.MANAGE)
+        sessions.visible(previous, true)
+        sessions.onLock()
+        assertNull(sessions.takeHandoff())
+        val next = opened()
+        sessions.action(next, WebTileAction.MANAGE)
+        sessions.closeFromView(previous)
+        assertEquals(WebTileSessions.MANAGE_PATH, sessions.takeHandoff())
+        assertNull(sessions.takeHandoff())
+    }
+
+    @Test
+    fun revocationAdvancesThePendingOpenEpochEvenWithNoActiveView() {
+        val on = TilesStatus(TilesAvailability.On("p"), "r1")
+        sessions.onFresh(TilesFresh(1, on))
+        var seq = 1L
+        for (next in listOf(on.copy(dashboardLockRevision = "r2"), on.copy(dashboardLockRevision = null),
+            TilesStatus(TilesAvailability.Off), null)) {
+            val before = sessions.lockEpoch
+            sessions.onFresh(TilesFresh(++seq, on))
+            assertEquals(before, sessions.lockEpoch)
+            sessions.onFresh(next?.let { TilesFresh(++seq, it) })
+            sessions.onFresh(TilesFresh(++seq, on))
+            assertTrue(sessions.lockEpoch > before)
+        }
     }
 
     @Test
@@ -1049,6 +1136,22 @@ class WebTileSessionsTest {
         task()
         assertEquals(listOf(WebTileClose.FAILED), got)
         assertEquals(WebTileOpenResult.Unavailable("busy"), results.single())
+    }
+
+    @Test
+    fun failureAfterMountEndsTheSessionOnceAndBlocksFurtherReads() {
+        val s = opened()
+        val read = """{"id":"r1","op":"store.get"}"""
+        assertNotNull(sessions.relay(s, read))
+        repeat(2) { sessions.viewStatus(s, WebTileViewStatus.Failed("renderer")) }
+        assertNull(sessions.attach(s.token))
+        assertNull(sessions.relay(s, read))
+        assertNull(sessions.resource(s, htmlCid))
+        assertEquals(WebTileNotice.FAILED, WebTileNotice.of(assertNotNull(s.closed)))
+        drain()
+        assertEquals(1, requests.count { it.endsWith("/close") })
+        assertEquals(WebTileOpenResult.Opened, results.single())
+        assertNotNull(sessions.relay(opened(), read))
     }
 
     @Test

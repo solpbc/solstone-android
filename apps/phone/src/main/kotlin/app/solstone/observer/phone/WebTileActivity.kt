@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -28,6 +29,7 @@ import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.pl.WebTileAction
@@ -292,7 +294,13 @@ class WebTileActivity : SolstoneTileActivity() {
         runCatching { SolstoneTileHost.retireOrphanProfiles() }
         val c = RemoteTileClient(r, p.readyJson)
         client = c
-        mountHost(SolstoneTileHost.open(this, built, c, onOwnerInput = { main.post { noteInput() } }))
+        mountHost(
+            SolstoneTileHost.open(
+                this, built, c,
+                onOwnerInput = { main.post { noteInput() } },
+                onRendererGone = ::onRendererGone,
+            ),
+        )
         spinner.visibility = View.GONE
         noticeView.visibility = View.GONE
         moreButton.visibility = View.VISIBLE
@@ -300,6 +308,14 @@ class WebTileActivity : SolstoneTileActivity() {
     } catch (_: Exception) {
         closeHost()
         false
+    }
+
+    private fun onRendererGone(failed: SolstoneTileHost) {
+        // Reload reuses the same session token and remote, but replaces the host.
+        if (host !== failed || isDestroyed) return
+        val r = remote ?: return
+        io.execute { r.status(WebTileViewStatus.Failed("renderer")) }
+        endWith(WebTileNotice.FAILED)
     }
 
     /** `TX_VISIBLE` for the attached token: reveal on `open`, otherwise act on how the session closed. */
@@ -407,10 +423,16 @@ class WebTileActivity : SolstoneTileActivity() {
 
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        (rootContainer.parent as? ViewGroup)?.removeView(rootContainer)
         setContentView(root)
+        // Android 15 draws the status icons directly over the activity's themed background.
+        if (Build.VERSION.SDK_INT >= 35) {
+            WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars =
+                resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime(),
+            )
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED
         }

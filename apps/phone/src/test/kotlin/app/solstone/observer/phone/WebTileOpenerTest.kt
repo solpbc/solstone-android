@@ -191,6 +191,35 @@ class WebTileOpenerTest {
     }
 
     @Test
+    fun lockCancelsPendingPinNavigationOrDevicePrompt() {
+        answerRead = false
+        for (device in listOf(false, true)) {
+            deviceLock = device
+            open()
+            epoch++
+            pendingReads.last()(TilesFresh(10, TilesStatus(TilesAvailability.On("p"), "r")))
+        }
+        assertEquals(0, pinPathCalls)
+        assertTrue(unlocks.isEmpty())
+        assertTrue(begun.isEmpty())
+        assertEquals(List<WebTileOpenResult>(2) { WebTileOpenResult.Unavailable("not_available") }, results)
+    }
+
+    @Test
+    fun aSuccessfulUnlockAfterRevocationCannotStartATile() {
+        deviceLock = true
+        open()
+        epoch++
+        unlocks.single()(true)
+        assertTrue(begun.isEmpty())
+        assertEquals(WebTileOpenResult.Unavailable("not_available"), results.single())
+        open()
+        unlocks.last()(true)
+        assertEquals(1, begun.size)
+        assertEquals(WebTileOpenResult.Opened, results.last())
+    }
+
+    @Test
     fun aBadTileIdOpensNothing() {
         opener.open(WebTileEntry.LINK, "tl_ABC") { results += it }
         assertEquals(WebTileOpenResult.Unavailable("not_available"), results.single())

@@ -201,7 +201,7 @@ class SolstoneTileHost private constructor(
     val deniedDialogs = AtomicInteger(0)
     val interceptedMisses = CopyOnWriteArrayList<String>()
 
-    private fun attachClientsAndLoad() {
+    private fun attachClientsAndLoad(onRendererGone: ((SolstoneTileHost) -> Unit)?) {
         WebViewCompat.addWebMessageListener(
             webView,
             bridgeObjectName,
@@ -354,7 +354,7 @@ class SolstoneTileHost private constructor(
             }
 
             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                close()
+                close(rendererGone = true) { onRendererGone?.invoke(this@SolstoneTileHost) }
                 return true
             }
         }
@@ -468,27 +468,27 @@ class SolstoneTileHost private constructor(
         }
     }
 
-    fun close() {
+    fun close() = close(rendererGone = false) {}
+
+    private fun close(rendererGone: Boolean, afterClose: () -> Unit) {
         if (!closed.compareAndSet(false, true)) return
         ready.set(false)
         replyProxy = null
         workerExec.shutdownNow()
         val teardown = Runnable {
-            try {
-                docStartHandle?.remove()
-            } catch (_: Throwable) {}
-            try {
-                WebViewCompat.removeWebMessageListener(webView, bridgeObjectName)
-            } catch (_: Throwable) {}
-            try {
-                webView.stopLoading()
-                webView.loadUrl("about:blank")
-                webView.clearHistory()
-                webView.clearCache(true)
-                webView.removeAllViews()
-                (webView.parent as? android.view.ViewGroup)?.removeView(webView)
-                webView.destroy()
-            } catch (_: Throwable) {}
+            // A lost renderer leaves an unusable WebView. Even then, detach and destroy it.
+            if (!rendererGone) {
+                runCatching { docStartHandle?.remove() }
+                runCatching { WebViewCompat.removeWebMessageListener(webView, bridgeObjectName) }
+                runCatching { webView.stopLoading() }
+                runCatching { webView.clearHistory() }
+                runCatching { webView.clearCache(true) }
+                // One private profile per opening in the dedicated process. Chromium can keep
+                // this profile's renderer bound after destroy. Never retry against a later view.
+                if (Build.VERSION.SDK_INT >= 29) runCatching { webView.webViewRenderProcess?.terminate() }
+            }
+            runCatching { (webView.parent as? android.view.ViewGroup)?.removeView(webView) }
+            runCatching { webView.destroy() }
             if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
                 // Clear the profile's web storage and cookies first, so a deletion Chromium defers
                 // leaves no tile data behind meanwhile.
@@ -505,6 +505,7 @@ class SolstoneTileHost private constructor(
                     // retireOrphanProfiles() removes it at the next opening or view teardown.
                 }
             }
+            afterClose()
         }
         if (Looper.myLooper() == Looper.getMainLooper()) teardown.run() else mainHandler.post(teardown)
     }
@@ -727,6 +728,7 @@ class SolstoneTileHost private constructor(
             session: TileSessionClient,
             fixedOpeningIdForTesting: String? = null,
             onOwnerInput: (() -> Unit)? = null,
+            onRendererGone: ((SolstoneTileHost) -> Unit)? = null,
         ): SolstoneTileHost {
             if (!session.isAuthorized()) {
                 throw TileHostException("unauthorized", "session not authorized")
@@ -834,7 +836,7 @@ class SolstoneTileHost private constructor(
                 docStartHandle = docStart,
                 workerExec = exec,
             )
-            host.attachClientsAndLoad()
+            host.attachClientsAndLoad(onRendererGone)
             return host
         }
 

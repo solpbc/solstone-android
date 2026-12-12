@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.TilesApi
+import app.solstone.core.pl.TilesAvailability
 import app.solstone.core.pl.WebTileAction
 import app.solstone.core.pl.WebTileClose
 import app.solstone.core.pl.WebTileDescriptor
@@ -23,6 +24,8 @@ import app.solstone.platform.tilehost.TilePackage
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.security.SecureRandom
 import java.util.concurrent.Executor
 
@@ -77,6 +80,7 @@ internal data class WebTileOpenRequest(
     val statusSeq: Long,
     /** The app's device lock: enabled and available, the rule that covers the sheet today. */
     val deviceLock: Boolean,
+    val lockEpoch: Long,
 ) {
     /** Either lock covers the dashboard, so either locks the tile: drives the unlock and the stop-close. */
     val locked: Boolean get() = WebTileLockRule.needsUnlock(revisionAtOpen) || deviceLock
@@ -114,6 +118,7 @@ internal class WebTileSession(val token: String, val request: WebTileOpenRequest
     var viewPending = true
     /** The sheet in front came from this session's hand-off: closing it brings the tile back. */
     var handedOff = false
+    var handoffSlot: Pair<String, Long>? = null
     /** Hidden, and the sheet's last report while it was hidden was covered: it comes back only through the unlock. */
     var coveredWhileHidden = false
     var sink: WebTileViewSink? = null
@@ -142,13 +147,13 @@ internal class WebTileSessions(
     private val lock = Object()
     private var current: WebTileSession? = null
     private val byToken = HashMap<String, WebTileSession>()
-    private var handoffSlot: Pair<String, Long>? = null
     /** The token of the tile the sheet in front was handed off from, until that sheet closes or a tile is in front. */
     private var handoffToken: String? = null
     /** The last `dashboardLock.policy` interval the app saw, with the lock revision current when it arrived. */
     private var policySeen: Pair<Int, String?>? = null
     /** The `dashboard_lock_revision` of the latest status read or open. */
     private var lastRevision: String? = null
+    private var revisionKnown = false
     /** Bumped by every app lock, so an open still before `begin()` when a lock fires can see it. */
     @Volatile var lockEpoch = 0L
         private set
@@ -172,19 +177,30 @@ internal class WebTileSessions(
     fun open(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit): WebTileSession {
         val s = WebTileSession(newToken(), request, result)
         val old = synchronized(lock) {
-            lastRevision = request.revisionAtOpen
-            // The dashboard's idle lock (dashboard-lock.js: `timeout_seconds || 60`, in PIN and device mode
-            // alike): with either lock on, no owner input in the journal view for that long closes the tile.
-            // It arms at `mounted`: loading isn't idle.
-            s.idleMs = idleSeconds(request)?.let { it * 1000L }
-            val o = current
-            current = s
-            byToken[s.token] = s
-            o
+            // A status callback can race the main thread between unlock and installation.
+            if (request.lockEpoch != lockEpoch) {
+                s.closed = WebTileClose.SILENT
+                null
+            } else {
+                revisionKnown = true
+                lastRevision = request.revisionAtOpen
+                // The dashboard's idle lock (dashboard-lock.js: `timeout_seconds || 60`, in PIN and device mode
+                // alike): with either lock on, no owner input in the journal view for that long closes the tile.
+                // It arms at `mounted`: loading isn't idle.
+                s.idleMs = idleSeconds(request)?.let { it * 1000L }
+                val o = current
+                current = s
+                byToken[s.token] = s
+                o
+            }
         }
         // The view is one singleTask activity: the new token reaches it through onNewIntent, so the
         // superseded session gets no revoke that could finish it first.
         old?.let { close(it, WebTileClose.SUPERSEDED, notify = false, failure = WebTileOpenFailure.BUSY) }
+        if (isClosed(s)) {
+            deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
+            return s
+        }
         effects.startView(s.token)
         worker.execute { fetchAndOpen(s) }
         return s
@@ -297,28 +313,52 @@ internal class WebTileSessions(
 
     /** Each file CID-cache-first; a fetched one is verified against its CID before it is written. */
     private fun fetchPackage(client: PlHttpClient, d: WebTileDescriptor) {
-        cacheDir.mkdirs()
         val wanted = linkedMapOf(d.manifestCid to WebTileDescriptor.MAX_MANIFEST_BYTES.toLong())
         d.resources.forEach { r -> wanted.merge(r.cid, r.size) { a, b -> maxOf(a, b) } }
+        // The single package writer keeps only the active descriptor's bounded set.
+        cacheIO {
+            Files.createDirectories(cacheDir.toPath())
+            if (!Files.isDirectory(cacheDir.toPath(), LinkOption.NOFOLLOW_LINKS)) throw IOException()
+            Files.newDirectoryStream(cacheDir.toPath()).use { entries ->
+                for (entry in entries) {
+                    if (entry.fileName.toString() !in wanted || !Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) {
+                        Files.deleteIfExists(entry)
+                    }
+                }
+            }
+        }
         for ((cid, size) in wanted) {
             val manifest = cid == d.manifestCid
             val file = File(cacheDir, cid)
-            if (file.isFile && TilePackage.verifyCidV1(cid, file.readBytes(), allowDrisl = manifest)) continue
-            val path = if (manifest) "/app/tiles/api/manifests/$cid" else TilesApi.blobPath(cid)
             val cap = minOf(size, WebTileDescriptor.MAX_RESOURCE_BYTES).toInt()
+            if (cacheIO {
+                    file.isFile && file.length() <= cap && TilePackage.verifyCidV1(cid, file.readBytes(), allowDrisl = manifest)
+                }) continue
+            cacheIO { Files.deleteIfExists(file.toPath()) }
+            val path = if (manifest) "/app/tiles/api/manifests/$cid" else TilesApi.blobPath(cid)
             val reply = client.request("GET", path, emptyMap(), null, cap + RESPONSE_HEAD_SLACK)
             if (reply.status != 200) throw OpenFailed(WebTileOpenFailure.fromHttp(reply.status, reply.bodyText()))
             if (reply.body.size > cap || !TilePackage.verifyCidV1(cid, reply.body, allowDrisl = manifest)) {
                 throw OpenFailed(WebTileOpenFailure.BUSY)
             }
-            val temp = File(cacheDir, ".$cid.${newToken().take(8)}.tmp")
-            try {
-                temp.writeBytes(reply.body)
-                if (!temp.renameTo(file)) throw OpenFailed(WebTileOpenFailure.BUSY)
-            } finally {
-                temp.delete()
+            cacheIO {
+                val temp = File.createTempFile(".$cid.", ".tmp", cacheDir)
+                try {
+                    temp.writeBytes(reply.body)
+                    if (!temp.renameTo(file)) throw OpenFailed(WebTileOpenFailure.BUSY)
+                } finally {
+                    Files.deleteIfExists(temp.toPath())
+                }
             }
         }
+    }
+
+    private inline fun <T> cacheIO(block: () -> T): T = try {
+        block()
+    } catch (_: IOException) {
+        throw OpenFailed(WebTileOpenFailure.BUSY)
+    } catch (_: java.nio.file.DirectoryIteratorException) {
+        throw OpenFailed(WebTileOpenFailure.BUSY)
     }
 
     /** `(session_id, manifest_cid, ready)`. */
@@ -594,8 +634,10 @@ internal class WebTileSessions(
 
     /** Screen off, or the app's own lock: close the tile, and any open still in flight. */
     fun onLock() {
-        lockEpoch++
-        val s = synchronized(lock) { current } ?: return
+        val s = synchronized(lock) {
+            lockEpoch++
+            current
+        } ?: return
         close(s, WebTileClose.SILENT, notify = true)
     }
 
@@ -605,7 +647,18 @@ internal class WebTileSessions(
      */
     fun onFresh(fresh: TilesFresh?) {
         val s = synchronized(lock) {
-            if (fresh != null) lastRevision = fresh.status.dashboardLockRevision
+            if (fresh == null) {
+                lockEpoch++
+                revisionKnown = false
+                lastRevision = null
+                policySeen = null
+            } else if (fresh.status.availability != TilesAvailability.Unknown &&
+                fresh.status.availability != TilesAvailability.Unavailable) {
+                if (fresh.status.availability == TilesAvailability.Off ||
+                    (revisionKnown && WebTileLockRule.revokes(lastRevision, fresh.status))) lockEpoch++
+                lastRevision = fresh.status.dashboardLockRevision
+                revisionKnown = true
+            }
             current
         } ?: return
         if (fresh == null) {
@@ -677,15 +730,16 @@ internal class WebTileSessions(
             if (s.closed != null || !s.visible) return
             s.handedOff = true
             handoffToken = s.token
-            handoffSlot = path to clock()
+            s.handoffSlot = path to clock()
         }
         effects.startShellHandoff()
     }
 
     /** The shell takes the hand-off path, once, if it is fresh. */
     fun takeHandoff(): String? = synchronized(lock) {
-        val slot = handoffSlot
-        handoffSlot = null
+        val s = current ?: return null
+        val slot = s.handoffSlot
+        s.handoffSlot = null
         slot?.takeIf { clock() - it.second in 0..HANDOFF_SLOT_MS }?.first
     }
 
