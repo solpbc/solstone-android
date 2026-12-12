@@ -568,6 +568,33 @@ class ResumableImportDeliveryTest {
     }
 
     @Test
+    fun replayAfterRewindHasBoundedAttemptsUntilProgress() = withStore { root, dao, store ->
+        val payload = ByteArray(900) { (it % 199).toByte() }
+        val id = enqueueFile(root, store, "rewind.bin", payload)
+        val journal = FakeResumableJournal(thresholdBytes = 500L, chunkBytes = 300L)
+        var rewinds = 0
+        journal.onPutChunkOverride = { uploadId, offset, _, _ ->
+            if (offset == 300L && rewinds++ < 7) {
+                if (rewinds != 6) journal.sessions.getValue(uploadId).data.reset()
+                HttpResponse(409, emptyMap(), ByteArray(0))
+            } else null
+        }
+        fun send() = deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0",
+            ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+
+        assertEquals(ImportStageResult.RETRY, send())
+        assertEquals(6, rewinds)
+        assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
+        assertTrue(journal.calls.none { it.second.endsWith("/commit") || it.second.endsWith("/start") })
+
+        // Resume from the last confirmed cursor, then recover from one genuine rewind.
+        assertEquals(ImportStageResult.CLEAN, send())
+        assertEquals(listOf(300L, 0L, 300L, 600L), journal.putOffsets.takeLast(4))
+        assertContentEquals(payload, journal.committedBytes[id])
+        assertNull(dao.byId(id))
+    }
+
+    @Test
     fun offsetMismatchWithAndWithoutBodyResyncsCleanly() = withStore { root, dao, store ->
         val payload = ByteArray(900) { (it % 199).toByte() }
         val id = enqueueFile(root, store, "mismatch.bin", payload)

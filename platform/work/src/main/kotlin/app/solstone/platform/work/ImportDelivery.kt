@@ -654,6 +654,7 @@ private fun deliverResumable(
     while (true) {
         var chunkMismatchAttempts = 0
         var offsetMismatchAttempts = 0
+        var furthestOffset = offset
         while (offset < totalBytes) {
             if (store.isCancelRequested(id)) {
                 if (pairingCurrent()) runCatching { wire.abortUpload(uploadId) }
@@ -729,8 +730,12 @@ private fun deliverResumable(
                     chunkLimit = ImportRules.growth(chunkBytes, minOf(chunkLimit, chunkBytes), chunkLen, putElapsed)
                     if (chunkLimit <= 0) return ItemStep.RETRY
                     chunkMismatchAttempts = 0
-                    offsetMismatchAttempts = 0
                     offset = chunkOutcome.nextOffset
+                    // Replaying a chunk after a rewind need not advance the upload.
+                    if (offset > furthestOffset) {
+                        furthestOffset = offset
+                        offsetMismatchAttempts = 0
+                    }
                     store.recordUploadProgress(
                         id = id,
                         uploadId = uploadId,
