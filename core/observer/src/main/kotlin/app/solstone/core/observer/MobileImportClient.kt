@@ -3,6 +3,7 @@
 
 package app.solstone.core.observer
 
+import app.solstone.core.model.matchesStagedPath
 import app.solstone.core.rust.ImportId
 import app.solstone.core.rust.ImportProof
 import app.solstone.core.rust.ImportRules
@@ -88,29 +89,7 @@ const val MOBILE_IMPORTED_VIA = "android"
 internal val GENERIC_REFUSAL get() = phoneText("android.import.journal.couldn.t.accept")
 private const val HEX_DIGITS = "0123456789abcdef"
 
-/** Strict ASCII `YYYYMMDD_HHMMSS` check (never accepts non-ASCII digits). */
-fun isValidImportId(raw: String?): Boolean {
-    if (raw == null || raw.length != 15 || raw[8] != '_') return false
-    for (i in 0 until 15) {
-        if (i == 8) continue
-        if (raw[i] !in '0'..'9') return false
-    }
-    return true
-}
-
-// The journal can resolve START from the path's parent instead of the supplied timestamp.
-private fun matchesStagedPath(path: String, timestamp: String): Boolean {
-    if (path.isBlank() || !isValidImportId(timestamp)) return false
-    // A backslash can also be a literal character in a Unix filename.
-    fun agrees(components: List<String>): Boolean {
-        val parts = components.filter { it.isNotEmpty() && it != "." }
-        if (".." in parts) return false
-        val parent = parts.getOrNull(parts.size - 2)
-        return "imports" !in parts || !isValidImportId(parent) || parent == timestamp
-    }
-    val trimmed = path.trim()
-    return agrees(trimmed.split('/')) && ('\\' !in trimmed || agrees(trimmed.split('/', '\\')))
-}
+fun isValidImportId(raw: String?): Boolean = app.solstone.core.model.isValidImportId(raw)
 
 fun isConfirmationRequiredKind(kind: String?): Boolean =
     kind != null && (
