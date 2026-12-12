@@ -52,6 +52,7 @@ import app.solstone.observer.formfactor.phone.measurementSystemNameBeforeApi28
 import androidx.compose.runtime.collectAsState
 import app.solstone.observer.formfactor.phone.LocalPhoneSharedSources
 import app.solstone.observer.formfactor.phone.LocalPhoneSourcesCatalog
+import app.solstone.observer.formfactor.phone.LocalPhoneGlow
 import app.solstone.observer.formfactor.phone.LocalPhoneTiles
 import app.solstone.observer.formfactor.phone.PhoneTilesBinding
 import app.solstone.observer.formfactor.phone.PhoneTilesUiState
@@ -1780,7 +1781,7 @@ class PhoneShellActivity : ComponentActivity() {
                     android.net.Uri.parse("package:$packageName"))) },
             )
             androidx.compose.runtime.CompositionLocalProvider(
-                app.solstone.observer.formfactor.phone.LocalPhoneGlow provides
+                LocalPhoneGlow provides
                     if (BuildConfig.GLOW) glowBinding(this@PhoneShellActivity) else null,
                 LocalPhoneImport provides importBinding,
                 LocalPhoneCalendar provides calendarBinding,
