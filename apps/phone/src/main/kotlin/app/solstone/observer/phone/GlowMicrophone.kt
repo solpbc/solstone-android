@@ -20,7 +20,7 @@ import kotlin.math.sqrt
 internal class GlowMicrophone(
     context: Context,
     private val capture: GlowCapture,
-    private val now: () -> Long,
+    private val nowNs: () -> Long,
     private val gain: Float,
     private val device: String,
     private val level: (Float) -> Unit,
@@ -45,7 +45,7 @@ internal class GlowMicrophone(
             if (input != null) check(mic.setPreferredDevice(input))
             mic.startRecording()
             check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-            val start = now()
+            val start = nowNs()
             reader = Thread({ read(mic, start) }, "glow-audio").also { it.start() }
             true
         } catch (_: Exception) {
@@ -60,8 +60,12 @@ internal class GlowMicrophone(
         var used = 0
         var position = 0L
         fun commit() {
-            val at = start + position / 32
-            val valid = if (stopAt == Long.MAX_VALUE) used else minOf(used.toLong(), ((stopAt - start) * 32 - position).coerceAtLeast(0L)).toInt()
+            val at = start / 1_000_000L + position / 32
+            // Each complete sample is 62,500 ns. Clip before flooring the
+            // wire timestamps, including a partial final millisecond.
+            val boundary = minOf(stopAt, nowNs())
+            val available = (boundary - start) / 62_500L * 2L - position
+            val valid = available.coerceIn(0L, used.toLong()).toInt()
             if (valid > 0) capture.samples(at, chunk.copyOf(valid))
             position += used
             used = 0
@@ -93,7 +97,7 @@ internal class GlowMicrophone(
     }
 
     fun fence() {
-        if (stopAt == Long.MAX_VALUE) stopAt = now()
+        if (stopAt == Long.MAX_VALUE) stopAt = nowNs()
     }
 
     override fun close() {

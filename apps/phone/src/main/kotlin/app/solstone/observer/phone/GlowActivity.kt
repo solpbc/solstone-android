@@ -57,7 +57,8 @@ class GlowActivity : Activity(), ServiceConnection {
     private var remote: Messenger? = null
     private var typing = false
     private var notice: TextView? = null
-    private fun elapsed() = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000
+    private fun elapsedNs() = SystemClock.elapsedRealtimeNanos() - started
+    private fun elapsed() = elapsedNs() / 1_000_000
     private fun live() = visible && capture != null && !ended && top && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
     private val lock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) { end() }
@@ -378,7 +379,7 @@ class GlowActivity : Activity(), ServiceConnection {
             editor.visibility = View.GONE
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(editor.windowToken, 0)
         }
-        val audio = GlowMicrophone(this, checkNotNull(capture), ::elapsed, runtime.preferences.getFloat("gain", 3f),
+        val audio = GlowMicrophone(this, checkNotNull(capture), ::elapsedNs, runtime.preferences.getFloat("gain", 3f),
             runtime.preferences.getString("mic", "") ?: "",
             { signal("voice", "level" to it) }, ::lostMic)
         if (granted(Manifest.permission.RECORD_AUDIO) && audio.start()) {

@@ -17,6 +17,34 @@ import kotlin.test.assertTrue
 
 class ScreenshotProofTest {
     @Test
+    fun stagedBytesOverrideTheCachedClassificationAfterAnEqualStatReplacement() {
+        val root = kotlin.io.path.createTempDirectory().toFile()
+        try {
+            val spans = PrivateScreens(root.resolve("history"))
+            val time = java.time.Instant.parse("2026-11-03T14:32:07Z").toEpochMilli()
+            spans.begin("one", time + 990, 1, ZoneOffset.UTC)
+            spans.close("one", time + 1100)
+            val staged = root.resolve("preview.raw")
+            for (kind in listOf("png", "jpg")) {
+                fun image(second: String) = if (kind == "png") png("Android 15", date = "2026:11:03 14:32:$second")
+                    else jpeg("Android 15", date = "2026:11:03 14:32:$second")
+                staged.writeBytes(image("06"))
+                val size = staged.length()
+                assertFalse(spans.excludes(staged, time))
+                for (second in listOf("07", "08")) {
+                    staged.writeBytes(image(second))
+                    assertEquals(size, staged.length())
+                    assertTrue(spans.excludes(staged, time + 5000))
+                }
+                staged.writeBytes(image("09"))
+                assertFalse(spans.excludes(staged, time))
+            }
+            assertTrue(spans.excludes(png("Android 15"), time))
+            assertFalse(spans.excludes(png("Android 15", make = "Google"), time))
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun anAndroidPngWithoutMakeIsAScreenshotAndACameraPhotoIsNot() {
         val shot = classifyScreenshot(png(software = "Android 15", date = "2026:11:03 14:32:07"))
         val hit = assertIs<ShotRead.Shot>(shot)
