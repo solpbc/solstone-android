@@ -584,12 +584,15 @@
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"verwerfen"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"um hier eine Datei hinzuzufügen, nimm die Import-Kachel oder teile sie mit deinem Journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"wird geprüft…"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"dieses Smartphone konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"Einladung verwerfen"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"diese Einladung konnte nicht verworfen werden."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"diese Einladung braucht eine neuere Version deines Journals, die das Teilen unterstützt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. sobald dein Journal aktualisiert ist, versuch es noch einmal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e7469746c65">"dein Journal kann diese Einladung noch nicht öffnen"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e626f6479">"dein Journal wird gerade noch eingerichtet oder wiederhergestellt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. schließ das in deinem Journal ab und versuch es dann noch einmal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e7469746c65">"dein Journal ist noch nicht bereit"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c">"dein Journal öffnen"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564">"diese Einladung konnte nicht gespeichert werden. öffne den Link für einen neuen Versuch erneut."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e656564732e757064617465">"gerade eben geprüft. dein Journal kann diese Einladung immer noch nicht öffnen."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e6f742e7265616479">"gerade eben geprüft. dein Journal wird immer noch eingerichtet oder wiederhergestellt."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7472792e616761696e">"erneut versuchen"</string>

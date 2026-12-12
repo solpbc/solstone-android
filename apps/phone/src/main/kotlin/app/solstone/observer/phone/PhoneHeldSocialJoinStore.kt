@@ -8,6 +8,9 @@ import app.solstone.core.identity.atomicWriteOwnerOnly
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
+import java.nio.file.Files
+
+internal enum class HeldInviteClear { Cleared, Mismatch, Failed }
 
 /**
  * Durable app-private storage for one held social space invite (`space_ref`).
@@ -67,10 +70,17 @@ internal class PhoneHeldSocialJoinStore(
         }
     }
 
-    fun clearIfMatches(spaceRef: String): Boolean = synchronized(lock) {
-        if (read() != spaceRef) return false
-        runCatching { file.delete() }
-        true
+    fun clearIfMatches(spaceRef: String): HeldInviteClear = synchronized(lock) {
+        runCatching {
+            val held = read()
+            when {
+                held == null && Files.notExists(file.toPath()) -> HeldInviteClear.Cleared
+                held == null -> HeldInviteClear.Failed
+                held != spaceRef -> HeldInviteClear.Mismatch
+                file.delete() -> HeldInviteClear.Cleared
+                else -> HeldInviteClear.Failed
+            }
+        }.getOrDefault(HeldInviteClear.Failed)
     }
 
     override fun toString(): String = "PhoneHeldSocialJoinStore"

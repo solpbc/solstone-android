@@ -637,6 +637,12 @@ android.journal.that.link.isn.t.available = ce lien n’est pas disponible dans 
 
 android.journal.join.held.checking = vérification en cours…
 
+android.journal.join.held.save.failed = impossible d'enregistrer cette invitation. ouvre à nouveau le lien pour réessayer.
+
+android.journal.join.held.discard.failed = impossible d'abandonner cette invitation.
+
+android.journal.join.held.cleanup.failed = ce téléphone n'a pas pu supprimer l'invitation enregistrée. elle pourrait s'ouvrir à nouveau quand tu ouvriras ton journal.
+
 android.journal.join.held.discard = abandonner l’invitation
 
 android.journal.join.held.needs.update.body = cette invitation nécessite une version plus récente de ton journal prenant en charge le partage. l’invitation reste enregistrée sur cet appareil ; inutile de te la renvoyer. une fois ton journal mis à jour, réessaie.

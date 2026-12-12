@@ -1933,6 +1933,12 @@ android.import.visuals = foto e video
 
 android.journal.join.held.checking = controllo in corso…
 
+android.journal.join.held.save.failed = non è stato possibile salvare questo invito. riapri il link per riprovare.
+
+android.journal.join.held.discard.failed = non è stato possibile scartare questo invito.
+
+android.journal.join.held.cleanup.failed = questo telefono non ha potuto rimuovere l'invito salvato. potrebbe riaprirsi quando apri il tuo diario.
+
 android.journal.join.held.discard = scarta invito
 
 android.journal.join.held.needs.update.body = questo invito richiede una versione più recente del tuo diario che supporti la condivisione. l'invito resta salvato su questo dispositivo, così non dovrai fartelo inviare di nuovo. una volta aggiornato il tuo diario, riprova.

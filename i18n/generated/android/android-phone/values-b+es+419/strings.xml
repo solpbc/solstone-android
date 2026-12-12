@@ -631,12 +631,15 @@
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"descartar"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"para agregar un archivo aquí, usa el mosaico de importación, o compártelo con tu diario."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"revisando…"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"este teléfono no pudo eliminar la invitación guardada. puede que vuelva a abrirse cuando abras tu diario."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"descartar invitación"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"no se pudo descartar esta invitación."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"esta invitación necesita una versión más reciente de tu diario que admita compartir. la invitación se queda guardada en este dispositivo, así que no necesitarás que te la vuelvan a enviar. cuando tu diario esté actualizado, vuelve a intentarlo."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e7469746c65">"tu diario todavía no puede abrir esta invitación"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e626f6479">"tu diario todavía se está configurando o restaurando. la invitación se queda guardada en este dispositivo, así que no necesitarás que te la vuelvan a enviar. termina en tu diario y luego vuelve a intentarlo."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e7469746c65">"tu diario todavía no está listo"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c">"abrir tu diario"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564">"no se pudo guardar esta invitación. vuelve a abrir el enlace para intentarlo de nuevo."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e656564732e757064617465">"revisado justo ahora. tu diario todavía no puede abrir esta invitación."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e6f742e7265616479">"revisado justo ahora. tu diario todavía se está configurando o restaurando."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7472792e616761696e">"reintentar"</string>

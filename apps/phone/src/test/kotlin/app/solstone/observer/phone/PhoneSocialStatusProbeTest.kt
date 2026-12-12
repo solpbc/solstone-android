@@ -140,10 +140,11 @@ class PhoneSocialStatusProbeTest {
             "android.journal.join.held.try.again",
             "android.journal.join.held.open.journal",
             "android.journal.join.held.discard",
-            "android.journal.join.held.checking",
+            "android.journal.join.held.save.failed",
+            "android.journal.join.held.cleanup.failed",
         )
         val allKeys = (reasonKeys + statusKeys + buttonKeys).distinct()
-        assertEquals(11, allKeys.size)
+        assertEquals(14, allKeys.size)
         allKeys.forEach { key ->
             assertTrue(key.startsWith("android.journal.join.held."), key)
             assertTrue(phoneText(key).isNotBlank(), key)

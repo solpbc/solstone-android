@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
@@ -27,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.GraphMutationResult
 import app.solstone.core.identity.GraphRevisions
@@ -38,6 +40,9 @@ import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
+import app.solstone.core.pl.browser.BrowserHttpResponse
+import app.solstone.core.pl.browser.JournalBrowserSession
+import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.browser.JournalBrowserOrigin
 import app.solstone.platform.work.syncStores
 import org.junit.After
@@ -49,6 +54,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -421,6 +427,377 @@ class SocialJoinHeldRuntimeTest {
         }
     }
 
+    private fun waitForTag(tag: String) {
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun dismissSaveFailure() {
+        waitForTag("inviteSaveFailureClose")
+        composeRule.onNodeWithText(phoneText("android.journal.join.held.save.failed")).assertIsDisplayed()
+        composeRule.onNodeWithText(phoneText("android.shellactivity.copyfulllinkchat")).assertDoesNotExist()
+        composeRule.onNodeWithTag("inviteSaveFailureClose").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun assertOnlyJoin(ref: String) {
+        composeRule.waitUntil(10_000) { loadedUrls.isNotEmpty() }
+        assertTrue(loadedUrls.singleOrNull() == "http://127.0.0.1:8080/app/experiences/?join=" + encodeComponent(ref))
+    }
+
+    private fun withInviteFile(block: (PhoneHeldSocialJoinStore, java.io.File) -> Unit) {
+        val dir = Files.createTempDirectory(context.cacheDir.toPath(), "held").toFile()
+        val store = PhoneHeldSocialJoinStore(dir.resolve(PhoneHeldSocialJoinStore.FILE_NAME))
+        PhoneJournalTestHooks.heldInviteStoreOverride = store
+        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession() }
+        try {
+            block(store, dir)
+        } finally {
+            PhoneJournalTestHooks.heldInviteStoreOverride = null
+            dir.setWritable(true)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedColdSaveWithoutPriorInviteDoesNotNavigate() = withInviteFile { store, dir ->
+        PhoneJournalTestHooks.socialStatusProbeOverride = { error("no invite to probe") }
+        assertTrue(dir.setWritable(false, false))
+        SocialLinkActivity(socialJoinIntent(webRef)).use { host ->
+            dismissSaveFailure()
+            host.onActivity { assertEquals(0L, it.journalOpenSequenceForTest()) }
+            assertTrue(store.read() == null && loadedUrls.isEmpty())
+        }
+    }
+
+    @Test
+    fun failedReplacementDoesNotReplayOldInviteUntilAnIndependentOpen() = withInviteFile { store, dir ->
+        val probes = AtomicInteger()
+        PhoneJournalTestHooks.socialStatusProbeOverride = {
+            probes.incrementAndGet()
+            SocialStatusProbeResult.Supported
+        }
+        assertTrue(store.save(plcRef))
+        assertTrue(dir.setWritable(false, false))
+        SocialLinkActivity(socialJoinIntent(webRef)).use { host ->
+            waitForTag("inviteSaveFailureClose")
+            host.recreate()
+            dismissSaveFailure()
+            host.onActivity { assertEquals(0L, it.journalOpenSequenceForTest()) }
+            assertTrue(store.read() == plcRef && loadedUrls.isEmpty())
+            assertEquals(0, probes.get())
+        }
+        assertTrue(dir.setWritable(true))
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            waitForTag("journalMarkPill")
+            assertEquals(0, probes.get())
+            composeRule.onNodeWithTag("journalMarkPill").performClick()
+            assertOnlyJoin(plcRef)
+            assertEquals(1, probes.get())
+            assertTrue(store.read() == null)
+        }
+    }
+
+    @Test
+    fun failedReplacementLeavesVisibleInviteAloneAndRetryOpensOnlyNewInvite() = withInviteFile { store, dir ->
+        val probes = AtomicInteger()
+        PhoneJournalTestHooks.socialStatusProbeOverride = {
+            if (probes.getAndIncrement() == 0) SocialStatusProbeResult.Held(JoinHeldReason.NeedsUpdate)
+            else SocialStatusProbeResult.Supported
+        }
+        SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+            waitForTag("journalJoinHeldPane")
+            assertTrue(dir.setWritable(false, false))
+            host.deliver(webRef)
+            dismissSaveFailure()
+            composeRule.onNodeWithTag("journalJoinHeldPane").assertIsDisplayed()
+            host.onActivity { assertEquals(1L, it.journalOpenSequenceForTest()) }
+            assertEquals(1, probes.get())
+            assertTrue(store.read() == plcRef && loadedUrls.isEmpty())
+            assertTrue(dir.setWritable(true))
+            host.deliver(webRef)
+            assertOnlyJoin(webRef)
+            assertTrue(store.read() == null)
+            assertEquals(2, probes.get())
+        }
+    }
+
+    @Test
+    fun successfulReplacementWaitsForConfirmationAcrossRecreation() = withInviteFile { store, _ ->
+        PhoneJournalTestHooks.pairingSnapshotOverride = null
+        seedUnconfirmedLinkPairing()
+        val probes = AtomicInteger()
+        PhoneJournalTestHooks.socialStatusProbeOverride = {
+            probes.incrementAndGet()
+            SocialStatusProbeResult.Supported
+        }
+        SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+            waitForTag("pairingYes")
+            host.deliver(webRef)
+            host.recreate()
+            waitForTag("pairingYes")
+            assertTrue(store.read() == webRef && loadedUrls.isEmpty())
+            assertEquals(0, probes.get())
+            composeRule.onNodeWithTag("pairingYes").performScrollTo().performClick()
+            assertOnlyJoin(webRef)
+            assertEquals(1, probes.get())
+            assertTrue(store.read() == null)
+        }
+    }
+
+    @Test
+    fun failedReplacementDisarmsRestoredInviteBeforeConfirmation() = waitingReplacement(social = true)
+
+    @Test
+    fun failedReplacementPreservesPendingJournalPathBeforeConfirmation() = waitingReplacement(social = false)
+
+    private fun waitingReplacement(social: Boolean) = withInviteFile { store, dir ->
+        PhoneJournalTestHooks.pairingSnapshotOverride = null
+        seedUnconfirmedLinkPairing()
+        PhoneJournalTestHooks.socialStatusProbeOverride = { error("superseded invite") }
+        assertTrue(store.save(plcRef))
+        val token = "ordinary_open_token_012345"
+        SocialLinkActivity(if (social) socialJoinIntent(plcRef) else journalLinkIntent(token)).use { host ->
+            waitForTag("pairingYes")
+            host.recreate()
+            waitForTag("pairingYes")
+            assertTrue(dir.setWritable(false, false))
+            host.deliver(webRef)
+            dismissSaveFailure()
+            host.recreate()
+            waitForTag("pairingYes")
+            composeRule.onNodeWithTag("pairingYes").performScrollTo().performClick()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("pairingYes").fetchSemanticsNodes().isEmpty() }
+            if (social) {
+                waitForTag("journalMarkPill")
+                host.onActivity { assertEquals(0L, it.journalOpenSequenceForTest()) }
+                assertTrue(loadedUrls.isEmpty())
+            } else {
+                composeRule.waitUntil(10_000) { loadedUrls.isNotEmpty() }
+                assertTrue(loadedUrls.singleOrNull() == "http://127.0.0.1:8080/app/open/$token")
+            }
+            assertTrue(store.read() == plcRef)
+        }
+    }
+
+    // Hold a real IO probe while the main thread accepts another intent or discards.
+    private inner class DelayedSupport {
+        private val entered = CountDownLatch(1)
+        private val release = CountDownLatch(1)
+        private val returned = CountDownLatch(1)
+
+        fun probe(): SocialStatusProbeResult {
+            entered.countDown()
+            check(release.await(30, TimeUnit.SECONDS))
+            returned.countDown()
+            return SocialStatusProbeResult.Supported
+        }
+
+        fun awaitProbe() = composeRule.waitUntil(10_000) { entered.count == 0L }
+
+        fun finish() {
+            release.countDown()
+            assertTrue(returned.await(10, TimeUnit.SECONDS))
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        }
+    }
+
+    @Test
+    fun lateSupportForReplacedInviteCannotOpenOrClearTheNewInvite() = replaceDuringProbe(save = true)
+
+    @Test
+    fun failedReplacementDoesNotRestartOrCancelAnActiveProbe() = replaceDuringProbe(save = false)
+
+    @Test
+    fun replacementBeforeNextFrameMustNotStartOldBrowserSession() =
+        replaceDuringProbe(save = true, beforeFrame = ProbeEntry.Explicit)
+
+    @Test
+    fun replacementBeforeNextFrameSupersedesAnOrdinaryHeldProbe() =
+        replaceDuringProbe(save = true, beforeFrame = ProbeEntry.Normal)
+
+    @Test
+    fun replacementBeforeNextFrameSupersedesAHeldRecheck() =
+        replaceDuringProbe(save = true, beforeFrame = ProbeEntry.Recheck)
+
+    @Test
+    fun failedThirdInviteCannotReviveSupersededProbe() =
+        replaceDuringProbe(save = true, beforeFrame = ProbeEntry.ThirdFailed)
+
+    private enum class ProbeEntry { Explicit, Normal, Recheck, ThirdFailed }
+
+    private fun replaceDuringProbe(save: Boolean, beforeFrame: ProbeEntry? = null) = withInviteFile { store, dir ->
+        val starts = AtomicInteger()
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(starts = starts) }
+        val initial = DelayedSupport()
+        val probes = AtomicInteger(if (beforeFrame == ProbeEntry.Recheck) -1 else 0)
+        PhoneJournalTestHooks.socialStatusProbeOverride = {
+            when (probes.getAndIncrement()) {
+                -1 -> SocialStatusProbeResult.Held(JoinHeldReason.NeedsUpdate)
+                0 -> initial.probe()
+                1 -> SocialStatusProbeResult.Held(JoinHeldReason.NotReady)
+                else -> SocialStatusProbeResult.Supported
+            }
+        }
+        val launch = if (beforeFrame == ProbeEntry.Normal) {
+            assertTrue(store.save(plcRef))
+            Intent(context, PhoneShellActivity::class.java)
+        } else socialJoinIntent(plcRef)
+        SocialLinkActivity(launch).use { host ->
+            if (beforeFrame == ProbeEntry.Normal) {
+                waitForTag("journalMarkPill")
+                composeRule.onNodeWithTag("journalMarkPill").performClick()
+            } else if (beforeFrame == ProbeEntry.Recheck) {
+                waitForTag("journalJoinHeldPane")
+                composeRule.onNodeWithTag("journalJoinHeldTryAgain").performScrollTo().performClick()
+            }
+            initial.awaitProbe()
+            if (!save) assertTrue(dir.setWritable(false, false))
+            if (beforeFrame != null) {
+                // The new intent has saved B but Compose has not yet consumed its pending open.
+                val resumed = CountDownLatch(1)
+                PhoneJournalTestHooks.onSocialProbeResumed = { resumed.countDown() }
+                composeRule.mainClock.autoAdvance = false
+                try {
+                    host.deliver(webRef)
+                    assertTrue(store.read() == webRef)
+                    if (beforeFrame == ProbeEntry.ThirdFailed) {
+                        assertTrue(dir.setWritable(false, false))
+                        host.deliver(webRef.replace("spaces.example.test", "third.example.test"))
+                    }
+                    initial.finish()
+                    assertTrue("old probe must resume before advancing", resumed.await(5, TimeUnit.SECONDS))
+                    // A main-thread barrier after the continuation, while the frame is still paused.
+                    host.onActivity { assertEquals(1L, it.journalOpenSequenceForTest()) }
+                    assertTrue(store.read() == webRef && loadedUrls.isEmpty())
+                    assertEquals(0, starts.get())
+                } finally {
+                    PhoneJournalTestHooks.onSocialProbeResumed = null
+                    composeRule.mainClock.autoAdvance = true
+                }
+            } else {
+                host.deliver(webRef)
+            }
+            if (beforeFrame == ProbeEntry.ThirdFailed) {
+                dismissSaveFailure()
+                host.recreate()
+                waitForTag("journalMarkPill")
+                host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                assertTrue(store.read() == webRef && loadedUrls.isEmpty())
+                assertEquals(1, probes.get())
+                assertTrue(dir.setWritable(true))
+                PhoneJournalTestHooks.socialStatusProbeOverride = { SocialStatusProbeResult.Supported }
+                composeRule.onNodeWithTag("journalMarkPill").performClick()
+                assertOnlyJoin(webRef)
+            } else if (save) {
+                waitForTag("journalJoinHeldPane")
+                if (beforeFrame == null) initial.finish()
+                composeRule.waitForIdle()
+                assertEquals(0, starts.get())
+                assertTrue(loadedUrls.isEmpty() && store.read() == webRef)
+                composeRule.onNodeWithTag("journalJoinHeldTryAgain").performScrollTo().performClick()
+                assertOnlyJoin(webRef)
+            } else {
+                dismissSaveFailure()
+                assertTrue(store.read() == plcRef && loadedUrls.isEmpty())
+                host.onActivity { assertEquals(1L, it.journalOpenSequenceForTest()) }
+                assertTrue(dir.setWritable(true))
+                initial.finish()
+                assertOnlyJoin(plcRef)
+                assertEquals(1, probes.get())
+            }
+            assertEquals(1, starts.get())
+            assertTrue(store.read() == null)
+        }
+    }
+
+    @Test
+    fun deniedDiscardResetsCheckingIgnoresLateSupportAndCanRetry() = discardDuringRecheck(deny = true)
+
+    @Test
+    fun successfulDiscardCannotReopenOnLateSupport() = discardDuringRecheck(deny = false)
+
+    private fun discardDuringRecheck(deny: Boolean) = withInviteFile { store, dir ->
+        val delayed = DelayedSupport()
+        val probes = AtomicInteger()
+        PhoneJournalTestHooks.socialStatusProbeOverride = {
+            if (probes.getAndIncrement() == 0) SocialStatusProbeResult.Held(JoinHeldReason.NeedsUpdate)
+            else delayed.probe()
+        }
+        SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+            waitForTag("journalJoinHeldPane")
+            composeRule.onNodeWithTag("journalJoinHeldTryAgain").performScrollTo().performClick()
+            delayed.awaitProbe()
+            if (deny) assertTrue(dir.setWritable(false, false))
+            composeRule.onNodeWithTag("journalJoinHeldDiscard").performScrollTo().performClick()
+            if (deny) {
+                composeRule.onNodeWithTag("journalJoinHeldTryAgain").assertIsEnabled()
+                composeRule.onNodeWithTag("journalJoinHeldDiscard").assertIsEnabled()
+                composeRule.onNodeWithText(phoneText("android.journal.join.held.discard.failed")).performScrollTo().assertIsDisplayed()
+                assertTrue(store.read() == plcRef)
+                assertTrue(dir.setWritable(true))
+            }
+            val resumed = CountDownLatch(1)
+            if (deny) PhoneJournalTestHooks.onSocialProbeResumed = { resumed.countDown() }
+            delayed.finish()
+            if (deny) assertTrue(resumed.await(5, TimeUnit.SECONDS))
+            composeRule.waitForIdle()
+            if (deny) {
+                assertTrue(store.read() == plcRef && loadedUrls.isEmpty())
+                composeRule.onNodeWithTag("journalJoinHeldDiscard").performScrollTo().performClick()
+            }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("journalSheetClose").fetchSemanticsNodes().isEmpty() }
+            host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+            assertTrue(store.read() == null && loadedUrls.isEmpty())
+        }
+    }
+
+    @Test
+    fun deniedCleanupAfterHandoffKeepsDestinationAndWarnsWithoutRetrying() = withInviteFile { store, dir ->
+        val delayed = DelayedSupport()
+        PhoneJournalTestHooks.socialStatusProbeOverride = delayed::probe
+        val expectedPath = "/app/experiences/?join=" + encodeComponent(webRef)
+        val requested = CountDownLatch(1)
+        val upstream = object : JournalBrowserUpstream {
+            override val isPoisoned = false
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+            ): BrowserHttpResponse {
+                if (path == expectedPath) requested.countDown()
+                return BrowserHttpResponse(
+                    status = 200,
+                    headers = listOf("Content-Type" to "text/html"),
+                    body = "<!doctype html><title>fixture</title>".encodeToByteArray(),
+                )
+            }
+            override fun close() {}
+        }
+        PhoneJournalTestHooks.sessionOverride = {
+            LiveJournalSheetSession(
+                JournalBrowserSession(
+                    pairing = { PairingGeneration("test-instance", "client-fp") },
+                    upstreamFactory = { upstream },
+                    diag = {},
+                ),
+            )
+        }
+        SocialLinkActivity(socialJoinIntent(webRef)).use {
+            delayed.awaitProbe()
+            assertTrue(dir.setWritable(false, false))
+            delayed.finish()
+            waitForTag("journalSheetNotice")
+            composeRule.onNodeWithText(phoneText("android.journal.join.held.cleanup.failed")).assertIsDisplayed()
+            composeRule.onNodeWithTag("journalSheetNotice-dismiss").performClick()
+            composeRule.onNodeWithTag("journalJoinHeldPane").assertDoesNotExist()
+            composeRule.waitUntil(10_000) { requested.count == 0L }
+            assertTrue(loadedUrls.singleOrNull()?.endsWith(expectedPath) == true)
+            assertTrue(store.read() == webRef)
+        }
+    }
+
     private fun collectText(node: SemanticsNode): String = buildString {
         node.config.getOrNull(SemanticsProperties.Text)?.forEach { append(it.text).append(' ') }
         node.children.forEach { append(collectText(it)) }
@@ -498,6 +875,8 @@ class SocialJoinHeldRuntimeTest {
         private val callbacks = object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
                 if (activity is PhoneShellActivity) {
+                    // A first process launch can recreate the gate-only instance before the shell.
+                    if (activities.size == 1 && state?.getBoolean("age_held") == true) expectedActivityCount++
                     activities.add(activity)
                     current = activity
                 }
@@ -532,6 +911,15 @@ class SocialJoinHeldRuntimeTest {
             }
         }
 
+        fun deliver(invite: String) {
+            onActivity { activity ->
+                val sequence = activity.journalOpenSequenceForTest()
+                instrumentation.callActivityOnNewIntent(activity, socialJoinIntent(invite))
+                assertTrue(activity.intent.data == null)
+                assertEquals(sequence, activity.journalOpenSequenceForTest())
+            }
+        }
+
         fun recreate() {
             val before = current
             onActivity { expectedActivityCount++; it.recreate() }
@@ -552,10 +940,14 @@ class SocialJoinHeldRuntimeTest {
 
     private class FakeJournalSheetSession(
         private val originUrl: String = "http://127.0.0.1:8080/",
+        private val starts: AtomicInteger? = null,
     ) : JournalSheetSession {
         override fun addLifecycleListener(listener: JournalBrowserLifecycleListener) {}
         override fun removeLifecycleListener(listener: JournalBrowserLifecycleListener) {}
-        override fun start(): JournalBrowserOrigin = JournalBrowserOrigin(originUrl)
+        override fun start(): JournalBrowserOrigin {
+            starts?.incrementAndGet()
+            return JournalBrowserOrigin(originUrl)
+        }
         override fun stop() {}
     }
 }

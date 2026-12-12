@@ -612,6 +612,12 @@ android.journal.that.link.isn.t.available = 这个链接在应用里不可用。
 
 android.journal.join.held.checking = 正在检查…
 
+android.journal.join.held.save.failed = 无法保存这份邀请。请重新打开链接再试。
+
+android.journal.join.held.discard.failed = 无法丢弃这份邀请。
+
+android.journal.join.held.cleanup.failed = 这部手机无法移除已保存的邀请。打开你的 journal 时，这份邀请可能会再次打开。
+
 android.journal.join.held.discard = 丢弃邀请
 
 android.journal.join.held.needs.update.body = 这条邀请需要你的 journal 的较新版本，且该版本支持分享。邀请会一直保存在这台设备上，不必让对方重新发送。更新你的 journal 后再试一次。

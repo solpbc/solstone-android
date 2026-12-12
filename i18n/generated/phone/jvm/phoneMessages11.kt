@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.screenshots.waitingjournalupdatescreenshots" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e77616974696e676a6f75726e616c75706461746573637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for a journal update. your screenshots wait on this device."))),
+    "android.screenshots.whatsalreadyjournal" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e7768617473616c72656164796a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what's already in your journal stays when you pause or turn this off."))),
+    "android.screenshots.whilesolstoneapptakes" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e7768696c65736f6c73746f6e6561707074616b6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "while this is on, the solstone app takes in the screenshots you take, and your journal keeps each one at the minute you took it."))),
     "android.setup.add.more" to PhoneMessage("m616e64726f69642e73657475702e6164642e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add more"))),
     "android.setup.good.afternoon" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good afternoon"))),
     "android.setup.good.evening" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e6576656e696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good evening"))),
@@ -59,7 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.notifications.from.journal.need.separate" to PhoneMessage("m616e64726f69642e7368656c662e6e6f74696669636174696f6e732e66726f6d2e6a6f75726e616c2e6e6565642e7365706172617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications from your journal need a separate app to reach this phone, and none is installed. install ntfy, open it once, then come back here."))),
     "android.shelf.off.until.turn.journal.encrypts" to PhoneMessage("m616e64726f69642e7368656c662e6f66662e756e74696c2e7475726e2e6a6f75726e616c2e656e637279707473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off until you turn it on. your journal encrypts each one to this phone's own key."))),
     "android.shelf.open.notification.settings" to PhoneMessage("m616e64726f69642e7368656c662e6f70656e2e6e6f74696669636174696f6e2e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open notification settings"))),
-    "android.shelf.pair.new.journal" to PhoneMessage("m616e64726f69642e7368656c662e706169722e6e65772e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair a new journal"))),
-    "android.shelf.privacy" to PhoneMessage("m616e64726f69642e7368656c662e70726976616379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "privacy"))),
-    "android.shelf.problem.reports" to PhoneMessage("m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "problem reports"))),
 )
