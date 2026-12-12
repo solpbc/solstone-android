@@ -1929,6 +1929,12 @@ android.import.visuals = ఫోటోలు, వీడియోలు
 
 android.journal.join.held.checking = సరిచూస్తోంది…
 
+android.journal.join.held.save.failed = ఈ ఆహ్వానాన్ని సేవ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించడానికి లింక్‌ను తిరిగి తెరవండి.
+
+android.journal.join.held.discard.failed = ఈ ఆహ్వానాన్ని తీసివేయలేకపోయాం.
+
+android.journal.join.held.cleanup.failed = ఈ ఫోన్‌లో సేవ్ చేసిన ఆహ్వానాన్ని తీసివేయలేకపోయాం. మీరు మీ జర్నల్‌ను తెరిచినప్పుడు ఆహ్వానం మళ్లీ తెరుచుకోవచ్చు.
+
 android.journal.join.held.discard = ఆహ్వానాన్ని వదలండి
 
 android.journal.join.held.needs.update.body = ఈ ఆహ్వానానికి పంచుకోవడానికి మద్దతు ఇచ్చే మీ జర్నల్ కొత్త వెర్షన్ అవసరం. ఆహ్వానం ఈ పరికరంలోనే సేవ్ అయి ఉంటుంది, కాబట్టి దాన్ని మళ్ళీ పంపాల్సిన అవసరం లేదు. మీ జర్నల్ అప్‌డేట్ అయిన తర్వాత మళ్ళీ ప్రయత్నించండి.

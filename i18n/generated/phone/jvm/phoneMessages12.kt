@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.pair.new.journal" to PhoneMessage("m616e64726f69642e7368656c662e706169722e6e65772e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair a new journal"))),
+    "android.shelf.privacy" to PhoneMessage("m616e64726f69642e7368656c662e70726976616379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "privacy"))),
+    "android.shelf.problem.reports" to PhoneMessage("m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "problem reports"))),
     "android.shelf.reached.journal" to PhoneMessage("m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reached your journal"))),
     "android.shelf.report.problem" to PhoneMessage("m616e64726f69642e7368656c662e7265706f72742e70726f626c656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "report a problem"))),
     "android.shelf.review.send.support.site" to PhoneMessage("m616e64726f69642e7368656c662e7265766965772e73656e642e737570706f72742e73697465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "review and send on the support site"))),
@@ -59,7 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.source.give.tile.home" to PhoneMessage("m616e64726f69642e736f757263652e676976652e74696c652e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "give this a tile on home"))),
     "android.source.grant.permissions" to PhoneMessage("m616e64726f69642e736f757263652e6772616e742e7065726d697373696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "grant permissions"))),
     "android.source.heardwatch" to PhoneMessage("m616e64726f69642e736f757263652e68656172647761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "heard from your watch"))),
-    "android.source.heldphone" to PhoneMessage("m616e64726f69642e736f757263652e68656c6470686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "held on this phone"))),
-    "android.source.heldwatch" to PhoneMessage("m616e64726f69642e736f757263652e68656c647761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "held on your watch"))),
-    "android.source.home" to PhoneMessage("m616e64726f69642e736f757263652e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on home"))),
 )

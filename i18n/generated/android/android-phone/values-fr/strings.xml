@@ -631,12 +631,15 @@
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"fermer"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"pour ajouter un fichier ici, utilise la tuile d’importation ou partage le fichier avec ton journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"vérification en cours…"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"ce téléphone n'a pas pu supprimer l'invitation enregistrée. elle pourrait s'ouvrir à nouveau quand tu ouvriras ton journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"abandonner l’invitation"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"impossible d'abandonner cette invitation."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"cette invitation nécessite une version plus récente de ton journal prenant en charge le partage. l’invitation reste enregistrée sur cet appareil ; inutile de te la renvoyer. une fois ton journal mis à jour, réessaie."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e7469746c65">"ton journal ne peut pas encore ouvrir cette invitation"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e626f6479">"ton journal est encore en cours de configuration ou de restauration. l’invitation reste enregistrée sur cet appareil ; inutile de te la renvoyer. termine dans ton journal, puis réessaie."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e7469746c65">"ton journal n’est pas encore prêt"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c">"ouvrir ton journal"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564">"impossible d'enregistrer cette invitation. ouvre à nouveau le lien pour réessayer."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e656564732e757064617465">"vérifié à l’instant. ton journal ne peut toujours pas ouvrir cette invitation."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e6f742e7265616479">"vérifié à l’instant. ton journal est encore en cours de configuration ou de restauration."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7472792e616761696e">"réessayer"</string>

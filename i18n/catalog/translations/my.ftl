@@ -616,6 +616,12 @@ android.journal.that.link.isn.t.available = ဤလင့်ခ်ကို အ�
 
 android.journal.join.held.checking = စစ်ဆေးနေသည်…
 
+android.journal.join.held.save.failed = ဒီဖိတ်ကြားချက်ကို မသိမ်းနိုင်ပါ။ ထပ်စမ်းရန် လင့်ခ်ကို ပြန်ဖွင့်ပါ။
+
+android.journal.join.held.discard.failed = ဒီဖိတ်ကြားချက်ကို မဖယ်ရှားနိုင်ပါ။
+
+android.journal.join.held.cleanup.failed = ဒီဖုန်းက သိမ်းထားတဲ့ ဖိတ်ကြားချက်ကို မဖယ်ရှားနိုင်ပါ။ သင့်ဂျာနယ်ကို ဖွင့်တဲ့အခါ ဖိတ်ကြားချက် ပြန်ပွင့်လာနိုင်ပါတယ်။
+
 android.journal.join.held.discard = ဖိတ်ကြားချက် ဖယ်ပစ်
 
 android.journal.join.held.needs.update.body = ဤဖိတ်ကြားချက်အတွက် မျှဝေမှု ပံ့ပိုးပေးသည့် ဂျာနယ် ဗားရှင်းအသစ် လိုအပ်သည်။ ဖိတ်ကြားချက်ကို ဤစက်တွင် သိမ်းထားသဖြင့် ပြန်ပို့ခိုင်းရန် မလိုပါ။ ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပြီးသည်နှင့် ထပ်စမ်းပါ။

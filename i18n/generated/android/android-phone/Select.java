@@ -461,12 +461,15 @@ public final class Select {
             case "android.journal.dismiss": return "m616e64726f69642e6a6f75726e616c2e6469736d697373";
             case "android.journal.file.selection.isn.t.available": return "m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65";
             case "android.journal.join.held.checking": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67";
+            case "android.journal.join.held.cleanup.failed": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564";
             case "android.journal.join.held.discard": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264";
+            case "android.journal.join.held.discard.failed": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564";
             case "android.journal.join.held.needs.update.body": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479";
             case "android.journal.join.held.needs.update.title": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e7469746c65";
             case "android.journal.join.held.not.ready.body": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e626f6479";
             case "android.journal.join.held.not.ready.title": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e7469746c65";
             case "android.journal.join.held.open.journal": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c";
+            case "android.journal.join.held.save.failed": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564";
             case "android.journal.join.held.still.needs.update": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e656564732e757064617465";
             case "android.journal.join.held.still.not.ready": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e6f742e7265616479";
             case "android.journal.join.held.try.again": return "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7472792e616761696e";

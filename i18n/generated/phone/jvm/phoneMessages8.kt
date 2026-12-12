@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
+    "android.migration.can.keep.both.or.choose" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e63616e2e6b6565702e626f74682e6f722e63686f6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you can keep both, or choose a device for this one to replace."))),
+    "android.migration.can.t.reach.journal" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e63616e2e742e72656163682e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "can't reach your journal"))),
+    "android.migration.check.again" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e636865636b2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "check again"))),
     "android.migration.checking.choice" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e636865636b696e672e63686f696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking your choice"))),
     "android.migration.choice.needs.attention" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e63686f6963652e6e656564732e617474656e74696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choice needs attention"))),
     "android.migration.choose.device" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e63686f6f73652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose a device"))),
@@ -59,7 +62,4 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.obsidian.lastchecked" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6c617374636865636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last checked"))),
     "android.obsidian.markdownnotesvaultchoose" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6d61726b646f776e6e6f7465737661756c7463686f6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "markdown notes from the vault you choose go into your journal. the vault stays unchanged."))),
     "android.obsidian.notavailable" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f74617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not available"))),
-    "android.obsidian.notes" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note", "other" to "%1\$s notes"))),
-    "android.obsidian.pauseobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pause Obsidian"))),
-    "android.obsidian.resumeobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "resume Obsidian"))),
 )

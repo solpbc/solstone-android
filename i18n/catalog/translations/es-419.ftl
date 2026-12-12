@@ -661,6 +661,12 @@ android.journal.that.link.isn.t.available = ese enlace no está disponible en la
 
 android.journal.join.held.checking = revisando…
 
+android.journal.join.held.save.failed = no se pudo guardar esta invitación. vuelve a abrir el enlace para intentarlo de nuevo.
+
+android.journal.join.held.discard.failed = no se pudo descartar esta invitación.
+
+android.journal.join.held.cleanup.failed = este teléfono no pudo eliminar la invitación guardada. puede que vuelva a abrirse cuando abras tu diario.
+
 android.journal.join.held.discard = descartar invitación
 
 android.journal.join.held.needs.update.body = esta invitación necesita una versión más reciente de tu diario que admita compartir. la invitación se queda guardada en este dispositivo, así que no necesitarás que te la vuelvan a enviar. cuando tu diario esté actualizado, vuelve a intentarlo.

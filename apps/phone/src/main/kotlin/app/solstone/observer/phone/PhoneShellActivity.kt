@@ -112,6 +112,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.solstone.core.watch.courier.WatchCourierStrings
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
@@ -244,7 +245,9 @@ class PhoneShellActivity : ComponentActivity() {
     private var photoLocationRequestInFlight by mutableStateOf(false)
     private var pendingPhotoLocationAction: PendingPhotoLocationAction? = null
     private val ownerStopped by lazy { OwnerStoppedStore(this) }
-    private val heldSocialJoinStore by lazy { PhoneHeldSocialJoinStore(this) }
+    private val heldSocialJoinStore by lazy {
+        PhoneJournalTestHooks.heldInviteStoreOverride ?: PhoneHeldSocialJoinStore(this)
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private fun webTiles(): WebTileSessions = (application as PhoneApplication).webTiles
@@ -305,6 +308,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var pendingJournalLinkPath by mutableStateOf<String?>(null)
     private var pendingSocialJoinOpen by mutableStateOf(false)
     private var pendingJournalRootOpen by mutableStateOf(false)
+    private var inviteSaveFailed by mutableStateOf(false)
     private var invalidJournalLink by mutableStateOf(false)
     internal lateinit var dashboardLock: DashboardDeviceLock
         private set
@@ -463,6 +467,7 @@ class PhoneShellActivity : ComponentActivity() {
     }
 
     internal fun isJournalOpenForTest(): Boolean = journalOpen
+    internal fun journalOpenSequenceForTest(): Long = journalOpenSequence
 
     private fun openScreenshots() {
         incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to app.solstone.observer.formfactor.phone.PhoneRoute.SourceDetail("screenshots")
@@ -793,6 +798,16 @@ class PhoneShellActivity : ComponentActivity() {
         }.getOrDefault(false)
     }
 
+    private fun clearCurrentInvite(spaceRef: String): HeldInviteClear {
+        val current = when (val target = journalTarget) {
+            is JournalSheetTarget.Normal -> target.heldSpaceRef
+            is JournalSheetTarget.SocialJoin -> target.spaceRef
+            else -> null
+        }
+        if (!journalOpen || current != spaceRef) return HeldInviteClear.Mismatch
+        return heldSocialJoinStore.clearIfMatches(spaceRef)
+    }
+
     private fun handleIntent(intent: Intent?, cold: Boolean) {
         if (intent == null) return
         if (intent.action == ACTION_TILE_HANDOFF) {
@@ -848,7 +863,14 @@ class PhoneShellActivity : ComponentActivity() {
                         pairingRefused = pairingRefused,
                         awaitingMarkConfirmation = isAwaitingMarkConfirmation(),
                     )
-                    transition.saveSocialJoinSpaceRef?.let(heldSocialJoinStore::save)
+                    val invite = transition.saveSocialJoinSpaceRef
+                    inviteSaveFailed = invite != null && !heldSocialJoinStore.save(invite)
+                    if (inviteSaveFailed) {
+                        // A pending open reads the last durable invite. Never replay it for this link.
+                        pendingSocialJoinOpen = false
+                        invalidJournalLink = false
+                        return
+                    }
                     pendingJournalLinkPath = transition.state.pendingJournalLinkPath
                     pendingSocialJoinOpen = transition.state.pendingSocialJoinOpen
                     pendingJournalRootOpen = transition.state.pendingJournalRootOpen
@@ -924,6 +946,7 @@ class PhoneShellActivity : ComponentActivity() {
             outState.putBoolean(STATE_PENDING_SOCIAL_JOIN, pendingSocialJoinOpen)
             outState.putBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN, pendingJournalRootOpen)
             outState.putBoolean(STATE_INVALID_JOURNAL_LINK, invalidJournalLink)
+            outState.putBoolean(STATE_INVITE_SAVE_FAILED, inviteSaveFailed)
             if (journalOpen) {
                 outState.putBoolean(STATE_JOURNAL_OPEN, true)
                 when (val current = journalTarget) {
@@ -1015,6 +1038,7 @@ class PhoneShellActivity : ComponentActivity() {
             pendingSocialJoinOpen = restored.getBoolean(STATE_PENDING_SOCIAL_JOIN)
             pendingJournalRootOpen = restored.getBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN)
             invalidJournalLink = restored.getBoolean(STATE_INVALID_JOURNAL_LINK)
+            inviteSaveFailed = restored.getBoolean(STATE_INVITE_SAVE_FAILED)
             if (restored.getBoolean(STATE_JOURNAL_OPEN)) {
                 when (restored.getString(STATE_JOURNAL_MODE)) {
                     JOURNAL_MODE_SOCIAL_JOIN -> {
@@ -2129,20 +2153,40 @@ class PhoneShellActivity : ComponentActivity() {
                                     ?: probePairedSocialStatus(stores)
                             },
                             onSocialJoinHandedOff = { spaceRef, joinPath ->
-                                heldSocialJoinStore.clearIfMatches(spaceRef)
-                                journalTarget = JournalSheetTarget.Path(joinPath)
+                                val result = clearCurrentInvite(spaceRef)
+                                if (result != HeldInviteClear.Mismatch) {
+                                    journalTarget = JournalSheetTarget.Path(joinPath)
+                                }
+                                result
                             },
                             onOpenedJournalRoot = {
                                 journalTarget = JournalSheetTarget.Normal(heldSpaceRef = null)
                             },
                             onDiscardHeldInvite = { spaceRef ->
-                                heldSocialJoinStore.clearIfMatches(spaceRef)
-                                journalOpen = false
-                                triggerImportReconciliation()
-                                (application as PhoneApplication).sourcesCatalog.refresh(force = true)
+                                val result = clearCurrentInvite(spaceRef)
+                                if (result == HeldInviteClear.Cleared) {
+                                    journalOpen = false
+                                    triggerImportReconciliation()
+                                    (application as PhoneApplication).sourcesCatalog.refresh(force = true)
+                                }
+                                result
                             },
                         )
                     }
+                }
+            }
+            if (inviteSaveFailed) {
+                PhoneTheme {
+                    AlertDialog(
+                        onDismissRequest = { inviteSaveFailed = false },
+                        text = { Text(phoneText("android.journal.join.held.save.failed")) },
+                        confirmButton = {
+                            TextButton(
+                                onClick = { inviteSaveFailed = false },
+                                modifier = Modifier.testTag("inviteSaveFailureClose"),
+                            ) { Text(phoneText("android.journal.close")) }
+                        },
+                    )
                 }
             }
             if (dashboardLock.settingsOpen) PhoneTheme { DashboardDeviceSettings(dashboardLock) }
@@ -3002,6 +3046,7 @@ class PhoneShellActivity : ComponentActivity() {
         private const val STATE_PENDING_JOURNAL_LINK = "pending_journal_link"
         private const val STATE_PENDING_SOCIAL_JOIN = "pending_social_join"
         private const val STATE_PENDING_JOURNAL_ROOT_OPEN = "pending_journal_root_open"
+        private const val STATE_INVITE_SAVE_FAILED = "invite_save_failed"
         private const val STATE_INVALID_JOURNAL_LINK = "invalid_journal_link"
         private const val JOURNAL_MODE_NORMAL = "normal"
         private const val JOURNAL_MODE_NORMAL_HELD = "normal_held"

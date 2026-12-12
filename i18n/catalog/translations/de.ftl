@@ -837,6 +837,12 @@ android.journal.file.selection.isn.t.available = um hier eine Datei hinzuzufüge
 
 android.journal.join.held.checking = wird geprüft…
 
+android.journal.join.held.save.failed = diese Einladung konnte nicht gespeichert werden. öffne den Link für einen neuen Versuch erneut.
+
+android.journal.join.held.discard.failed = diese Einladung konnte nicht verworfen werden.
+
+android.journal.join.held.cleanup.failed = dieses Smartphone konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest.
+
 android.journal.join.held.discard = Einladung verwerfen
 
 android.journal.join.held.needs.update.body = diese Einladung braucht eine neuere Version deines Journals, die das Teilen unterstützt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. sobald dein Journal aktualisiert ist, versuch es noch einmal.
