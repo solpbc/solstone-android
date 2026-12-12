@@ -15,6 +15,21 @@ import kotlin.math.pow
 import kotlin.test.*
 
 class GlowCaptureTest {
+    @Test fun guideSettingsAndPreviewNeverSubstituteAnUndisclosedCamera() {
+        val pair = setOf("front", "rear")
+        assertEquals("front", glowCameraLayout(null, pair, true))
+        assertEquals("front", glowCameraLayout(null, pair, false))
+        assertEquals("off", glowCameraLayout(null, setOf("rear"), false))
+        assertEquals("rear", glowCameraLayout("rear", setOf("rear"), false))
+        assertEquals("off", glowCameraLayout("rear", setOf("front"), false))
+        assertEquals("off", glowCameraLayout(null, emptySet(), false))
+        assertEquals("off", glowCameraLayout("both", pair, false))
+        assertEquals("off", glowCameraLayout("both", setOf("front"), true))
+        assertEquals("both", glowCameraLayout("both", pair, true))
+        assertEquals("off", glowCameraLayout("off", pair, true))
+        assertEquals("off", glowCameraLayout("invalid", pair, true))
+    }
+
     private val root = createTempDirectory("glow").toFile()
     private val at = OffsetDateTime.parse("2026-04-03T23:59:58.123-07:00")
     private fun open() = GlowCapture.open(root, at)

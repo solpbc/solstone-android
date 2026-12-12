@@ -4,6 +4,7 @@
 package app.solstone.observer.phone
 
 import android.Manifest
+import app.solstone.core.observer.glowCameraLayout
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -104,13 +105,10 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
         }
         if (guide && canOpen) {
             val prefs = glow.preferences
-            val dual = remember { GlowLenses(activity).dual }
-            val lead = when (prefs.getString("camera", "front")) {
-                "both" -> if (dual) "both" else "front"
-                "front" -> "front"
-                "off" -> "cameras.off"
-                else -> "rear"
-            }
+            val lenses = remember { GlowLenses(activity) }
+            val dual = lenses.dual
+            val layout = remember { glowCameraLayout(prefs.getString("camera", null), lenses.ids.keys, dual) }
+            val lead = if (layout == "off") "cameras.off" else layout
             val night = androidx.compose.foundation.isSystemInDarkTheme()
             AlertDialog(
                 modifier = Modifier.border(1.dp, Color(if (night) 0xff514840 else 0xffe2d7bf), AlertDialogDefaults.shape),
@@ -135,7 +133,8 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
                     ), onClick = {
                         guide = false
                         if (!opened) {
-                            glow.preferences.edit().putBoolean("opened", true).apply()
+                            // Keep the disclosed layout even if a lens reappears during permission prompts.
+                            prefs.edit().putBoolean("opened", true).putString("camera", layout).apply()
                             glow.opened.value = true
                             start()
                         }
@@ -162,8 +161,8 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
 @Composable
 private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) {
     val prefs = glow.preferences
-    @Composable fun choices(key: String, default: String, options: List<Pair<String, String>>) {
-        var selected by remember(key) { mutableStateOf(prefs.getString(key, default)) }
+    @Composable fun choices(key: String, initial: String?, options: List<Pair<String, String>>) {
+        var selected by remember(key) { mutableStateOf(initial) }
         for ((value, title) in options) {
             TextButton(onClick = {
                 selected = value
@@ -182,7 +181,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
         TextButton(onClick = { activity.appPermissions() }) { Text(glowText("settings.open.os.settings")) }
     }
     heading("scene.heading")
-    choices("scene", "stars", listOf("stars", "garden").map { it to glowText("settings.scene.$it") })
+    choices("scene", prefs.getString("scene", "stars"), listOf("stars", "garden").map { it to glowText("settings.scene.$it") })
     heading("sensitivity.heading")
     var sensitivity by remember { mutableFloatStateOf(prefs.getFloat("gain", 3f)) }
     Text(glowText("settings.sensitivity.help"))
@@ -207,12 +206,13 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
             android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
             android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
         ) }
-    choices("mic", "", listOf("" to glowText("settings.mic.auto")) + inputs.map { it.glowDeviceKey() to it.productName.toString() })
+    choices("mic", prefs.getString("mic", ""), listOf("" to glowText("settings.mic.auto")) + inputs.map { it.glowDeviceKey() to it.productName.toString() })
     if (!activity.granted(Manifest.permission.RECORD_AUDIO)) permission("mic")
     heading("cameras.label")
     val cameras = remember { GlowLenses(activity) }
     val layouts = listOf("rear", "front").filter { it in cameras.ids } + (if (cameras.dual) listOf("both") else emptyList()) + "off"
-    choices("camera", "front", layouts.map { it to glowText("settings.cameras.$it") })
+    val selected = glowCameraLayout(prefs.getString("camera", null), cameras.ids.keys, cameras.dual)
+    choices("camera", selected, layouts.map { it to glowText("settings.cameras.$it") })
     if (!activity.granted(Manifest.permission.CAMERA)) permission("cameras")
     TextButton(onClick = guide) { Text(glowText("settings.guide.button")) }
 }

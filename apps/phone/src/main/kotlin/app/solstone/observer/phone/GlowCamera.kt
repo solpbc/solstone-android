@@ -4,6 +4,7 @@
 package app.solstone.observer.phone
 
 import android.Manifest
+import app.solstone.core.observer.glowCameraLayout
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.*
@@ -113,12 +114,8 @@ internal class GlowCamera(
     private fun show(wanted: String, remember: Boolean = true) {
         close()
         changed()
-        layout = when {
-            wanted == "both" && canSplit -> "both"
-            wanted == "off" -> "off"
-            wanted in lenses.ids -> wanted
-            else -> lenses.ids.keys.firstOrNull() ?: "off"
-        }
+        layout = glowCameraLayout(wanted, lenses.ids.keys, canSplit)
+        if (layout != wanted) notice("state.camera.unavailable")
         if (layout in lenses.ids) last = layout
         if (remember) prefs.edit().putString("camera", layout).putString("lastLens", last).apply()
         contentDescription = glowText(when {
@@ -149,9 +146,13 @@ internal class GlowCamera(
             return
         }
         when {
-            layout == "off" -> { widthDp = 104f; show(last) }
+            layout == "off" -> {
+                widthDp = 104f
+                show(lenses.ids.keys.singleOrNull() ?: last)
+            }
             layout == "both" -> show(if (at < height / 2) last else other(last))
             canSplit -> show("both")
+            other(layout) !in lenses.ids -> notice("state.camera.unavailable")
             else -> {
                 val next = other(layout)
                 if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
