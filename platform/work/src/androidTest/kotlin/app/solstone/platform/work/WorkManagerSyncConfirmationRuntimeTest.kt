@@ -302,7 +302,7 @@ class WorkManagerSyncConfirmationRuntimeTest {
                         HttpResponse(
                             200,
                             mapOf("content-type" to "application/json"),
-                            """{"status":"staged","path":"/imports/20261124_101500/doc.txt","timestamp":"20261124_101500","replay":false}""".toByteArray(),
+                            """{"status":"staged","recommended_action":"start","client_item_id":"prior","path":"/imports/20261124_101500/doc.txt","timestamp":"20261124_101500","replay":false}""".toByteArray(),
                         )
                     }
                 }
@@ -420,7 +420,7 @@ class WorkManagerSyncConfirmationRuntimeTest {
                         HttpResponse(
                             200,
                             mapOf("content-type" to "application/json"),
-                            """{"status":"staged","path":"/imports/20261124_102000/doc.txt","timestamp":"20261124_102000","replay":false}""".toByteArray(),
+                            """{"status":"staged","recommended_action":"start","client_item_id":"prior","path":"/imports/20261124_102000/doc.txt","timestamp":"20261124_102000","replay":false}""".toByteArray(),
                         )
                     }
                 }
