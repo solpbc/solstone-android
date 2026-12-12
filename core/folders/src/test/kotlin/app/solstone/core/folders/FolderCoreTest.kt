@@ -38,6 +38,10 @@ private class FakeFolderFs(
 
     val trees = LinkedHashMap<String, MutableMap<String, Entry>>()
     val walkOverrides = LinkedHashMap<String, WalkOutcome>()
+    var statFailures = 0
+    var readFailures = 0
+    val reads = mutableListOf<String>()
+    var hashes = 0
     var unreadableCount: Long = 0L
     var deferredPartials: Long = 0L
     var walkComplete: Boolean = true
@@ -134,15 +138,27 @@ private class FakeFolderFs(
     }
 
     override fun readBytes(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): ByteArray? {
+        reads.add(relPath)
+        if (readFailures > 0) {
+            readFailures--
+            return null
+        }
         val entry = trees[treeUri]?.get(relPath) ?: return null
         if (entry.bytes.size.toLong() > maxBytes) return null
         return entry.bytes
     }
 
     override fun sha256Hex(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): String? =
-        readBytes(treeUri, documentId, relPath, maxBytes)?.let(::sha256Hex)
+        trees[treeUri]?.get(relPath)?.bytes?.takeIf { it.size <= maxBytes }?.let {
+            hashes++
+            sha256Hex(it)
+        }
 
     override fun stat(treeUri: String, documentId: String?, relPath: String): PlatformMetadata? {
+        if (statFailures > 0) {
+            statFailures--
+            return null
+        }
         val e = trees[treeUri]?.get(relPath) ?: return null
         return PlatformMetadata(
             sizeBytes = e.bytes.size.toLong(),
@@ -407,6 +423,281 @@ class FolderCoreTest {
         engine.scanAll()
         assertEquals(ActivityVerb.REVISED, engine.nextDelivery(false)!!.events.first().verb)
 
+    }
+
+    private inner class Overlap(
+        val enabled: Boolean = false,
+        initial: SupportedList = SupportedList(documentExtensions = setOf("tsv", "pdf")),
+    ) {
+        val clock = TestClock(1_795_689_600_000L)
+        val tree = "content://tree/primary:Drop"
+        val path = "chat.tsv"
+        val transcript = " start\tend\ttext \n0\t1\tHi".toByteArray()
+        val ordinary = "x".repeat(transcript.size).toByteArray()
+        val fs = FakeFolderFs()
+        val ledger = tempLedger()
+        val docs = SupportedList(documentExtensions = setOf("tsv", "pdf"))
+        val both = docs.copy(transcriptExtensions = setOf("tsv"))
+        val engine = reopen().apply { updateSupported(initial) }
+        val id = (engine.beginSetup(tree, "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+
+        init {
+            assertTrue(engine.setKinds(id, FolderKinds(transcripts = enabled, other = false)))
+        }
+
+        fun reopen() = FolderEngine(ledger, fs, clock)
+        fun put(bytes: ByteArray, name: String = path, document: String = "doc:$name") =
+            fs.put(tree, name, bytes, clock.nowMs() - 310_000L, document)
+
+        fun queue(bytes: ByteArray) {
+            put(bytes)
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+            assertEquals(sha256Hex(bytes), engine.nextDelivery(false)!!.contentFiles.single().contentHash)
+        }
+    }
+
+    @Test
+    fun missingProbeIsUnreadableWithoutHashOrBaseline() {
+        for (fresh in listOf(true, false)) with(Overlap()) {
+            engine.updateSupported(both)
+            if (!fresh) engine.confirmFolder(id, FolderSpan.ALL)
+            put(ordinary)
+            fs.readFailures = 2
+            val (summary, estimates) = engine.previewFolderWithItems(id, FolderSpan.ALL)!!
+            assertEquals(1L, summary.unreadable)
+            assertTrue(estimates.isEmpty())
+            if (fresh) engine.confirmFolder(id, FolderSpan.ALL) else engine.scanAll()
+            assertEquals(0, fs.hashes)
+            assertTrue(engine.folderById(id)!!.files.isEmpty())
+            assertNull(engine.nextDelivery(false))
+            engine.scanAll()
+            engine.scanAll()
+            assertEquals(sha256Hex(ordinary), engine.nextDelivery(false)!!.contentFiles.single().contentHash)
+        }
+    }
+
+    @Test
+    fun holdSurvivesStatThenReadFailureAndRestartWithoutBlockingSibling() {
+        for (disabled in listOf(true, false)) with(Overlap()) {
+            val bytes = if (disabled) transcript else ordinary
+            put("sibling".toByteArray(), "safe.pdf")
+            put(bytes)
+            engine.confirmFolder(id, FolderSpan.ALL)
+            val pendingId = engine.folderById(id)!!.pending.single { it.relPath == path }.id
+            val current = reopen()
+            fs.statFailures = 1
+            fs.readFailures = 1
+            current.updateSupported(both)
+            val sibling = current.nextDelivery(false)!!
+            assertEquals("safe.pdf", sibling.contentFiles.single().relPath)
+            current.recordOutcome(sibling, DeliveryOutcome.Delivered)
+            current.scanAll()
+            assertNull(current.nextDelivery(false))
+            assertEquals(pendingId, current.folderById(id)!!.pending.single().id)
+            val again = reopen()
+            again.updateSupported(both)
+            again.scanAll()
+            if (bytes.contentEquals(transcript)) {
+                assertNull(again.nextDelivery(false))
+                assertTrue(again.folderById(id)!!.pending.isEmpty())
+            } else {
+                val allowed = again.nextDelivery(false)!!.contentFiles.single()
+                assertEquals(pendingId, allowed.eventId)
+                assertEquals(sha256Hex(bytes), allowed.contentHash)
+            }
+        }
+    }
+
+    @Test
+    fun refusedDocumentStaysDetailsOnlyEvenWhenNewKindEnabled() {
+        for (outcome in listOf(
+            DeliveryOutcome.AllFilesRefused(listOf("chat.tsv")),
+            DeliveryOutcome.DeliveredWithRefusedContent(listOf("chat.tsv")),
+        )) with(Overlap(enabled = true)) {
+            queue(transcript)
+            engine.recordOutcome(engine.nextDelivery(false)!!, outcome)
+            for (current in listOf(engine, reopen())) {
+                current.updateSupported(both)
+                current.scanAll()
+                val details = current.nextDelivery(false)!!
+                assertTrue(details.contentFiles.isEmpty())
+                val event = details.events.single()
+                assertEquals(DeliveryMode.METADATA_ONLY, event.delivery)
+                assertNull(event.contentHash)
+                assertNull(event.notePayload)
+                assertTrue(fs.reads.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun changedWhileHeldReconcilesOnSettledWalkIncludingRenameAndSameStat() {
+        for (rename in listOf(false, true)) for (sameStat in listOf(false, true)) with(Overlap()) {
+            queue(ordinary)
+            fs.statFailures = 1
+            engine.updateSupported(both)
+            assertNull(engine.nextDelivery(false))
+            if (!sameStat) clock.advanceMs(400_000L)
+            val name = if (rename) "renamed.tsv" else path
+            if (rename) fs.remove(tree, path)
+            put(transcript, name, "doc:$path")
+            engine.scanAll()
+            assertNull(engine.nextDelivery(false))
+            assertTrue(engine.folderById(id)!!.pending.isEmpty())
+        }
+    }
+
+    @Test
+    fun modifiedUnreadableDoesNotReleaseStaleContentAndCanRecover() {
+        with(Overlap()) {
+            engine.updateSupported(both)
+            queue(ordinary)
+            clock.advanceMs(400_000L)
+            put("another document".toByteArray())
+            fs.readFailures = 1
+            engine.scanAll()
+            assertNull(engine.nextDelivery(false))
+            assertEquals(sha256Hex(ordinary), engine.folderById(id)!!.pending.single().contentHash)
+            engine.scanAll()
+            assertEquals(sha256Hex("another document".toByteArray()), engine.nextDelivery(false)!!.contentFiles.single().contentHash)
+            clock.advanceMs(400_000L)
+            put(transcript)
+            engine.scanAll()
+            assertNull(engine.nextDelivery(false))
+        }
+    }
+
+    @Test
+    fun ignoredChangeCannotSuppressReturnOfUnsentBytes() {
+        for (restart in listOf(false, true)) with(Overlap()) {
+            engine.updateSupported(both)
+            queue(ordinary)
+            clock.advanceMs(400_000L)
+            put(transcript)
+            engine.scanAll()
+            assertNull(engine.nextDelivery(false))
+            val current = if (restart) reopen().apply { updateSupported(both) } else engine
+            clock.advanceMs(400_000L)
+            put(ordinary)
+            current.scanAll()
+            current.scanAll()
+            assertEquals(sha256Hex(ordinary), current.nextDelivery(false)!!.contentFiles.single().contentHash)
+        }
+    }
+
+    @Test
+    fun ignoredChangeCancelsCoolingButOnlyDeliveredHashSuppressesReturn() {
+        for (restart in listOf(false, true)) for (revert in listOf(false, true)) with(Overlap()) {
+            engine.updateSupported(both)
+            queue(ordinary)
+            engine.recordOutcome(engine.nextDelivery(false)!!, DeliveryOutcome.Delivered)
+            val revision = "unsent revision".toByteArray()
+            for (bytes in listOf(revision, transcript)) {
+                clock.advanceMs(400_000L)
+                put(bytes)
+                engine.scanAll()
+                assertNull(engine.nextDelivery(false))
+            }
+            val current = if (restart) reopen().apply { updateSupported(both) } else engine
+            clock.advanceMs(400_000L)
+            put(if (revert) ordinary else revision)
+            current.scanAll()
+            assertNull(current.nextDelivery(false))
+            clock.advanceMs(3_600_000L)
+            current.scanAll()
+            if (revert) assertNull(current.nextDelivery(false))
+            else assertEquals(sha256Hex(revision), current.nextDelivery(false)!!.contentFiles.single().contentHash)
+        }
+    }
+
+    @Test
+    fun incompleteWalkKeepsHoldUntilRemovalOrPolicyRefresh() {
+        with(Overlap()) {
+            queue(ordinary)
+            fs.readFailures = 1
+            engine.updateSupported(both)
+            fs.remove(tree, path)
+            fs.walkComplete = false
+            engine.scanAll()
+            assertNull(engine.nextDelivery(false))
+            assertEquals(1, engine.folderById(id)!!.pending.size)
+            fs.walkComplete = true
+            engine.scanAll()
+            assertTrue(engine.folderById(id)!!.pending.isEmpty())
+            put(ordinary)
+            engine.scanAll()
+            assertEquals(path, engine.nextDelivery(false)!!.contentFiles.single().relPath)
+        }
+        with(Overlap()) {
+            queue(transcript)
+            fs.readFailures = 1
+            engine.updateSupported(both)
+            assertNull(engine.nextDelivery(false))
+            engine.restartSetup()
+            assertNull(engine.nextDelivery(false))
+            // Returning setup keeps previously confirmed work. The new journal only accepts documents.
+            engine.updateSupported(docs)
+            assertEquals(path, engine.nextDelivery(false)!!.contentFiles.single().relPath)
+            engine.confirmFolder(id, FolderSpan.ALL)
+            assertEquals(path, engine.nextDelivery(false)!!.contentFiles.single().relPath)
+        }
+    }
+
+    @Test
+    fun revisedAndCoolingDocumentsNeedClassificationBeforeRelease() {
+        for (released in listOf(true, false)) for (allowed in listOf(true, false)) with(Overlap(allowed)) {
+            queue(ordinary)
+            engine.recordOutcome(engine.nextDelivery(false)!!, DeliveryOutcome.Delivered)
+            clock.advanceMs(400_000L)
+            put(transcript)
+            engine.scanAll()
+            assertNull(engine.nextDelivery(false))
+            if (released) {
+                clock.advanceMs(3_600_000L)
+                engine.scanAll()
+                assertEquals(ActivityVerb.REVISED, engine.nextDelivery(false)!!.events.single().verb)
+            }
+            fs.readFailures = 1
+            engine.updateSupported(both)
+            assertNull(engine.nextDelivery(false))
+            if (!released) {
+                clock.advanceMs(3_600_000L)
+                engine.scanAll()
+                assertNull(engine.nextDelivery(false))
+            }
+            engine.scanAll()
+            if (allowed) assertEquals(FileKind.TRANSCRIPT, engine.nextDelivery(false)!!.contentFiles.single().kind)
+            else assertNull(engine.nextDelivery(false))
+        }
+    }
+
+    @Test
+    fun noteReclassificationUsesQueuedTextEvenWhenLiveBytesDiffer() {
+        val notes = SupportedList(noteExtensions = setOf("tsv"))
+        for (allowed in listOf(true, false)) with(Overlap(allowed, notes)) {
+            queue(transcript)
+            put(ordinary)
+            fs.reads.clear()
+            engine.updateSupported(notes.copy(transcriptExtensions = setOf("tsv")))
+            assertTrue(fs.reads.isEmpty())
+            if (allowed) {
+                val part = engine.nextDelivery(false)!!.contentFiles.single()
+                assertEquals(FileKind.TRANSCRIPT, part.kind)
+                assertEquals(transcript.toString(Charsets.UTF_8), part.notePayload)
+            } else assertNull(engine.nextDelivery(false))
+        }
+    }
+
+    @Test
+    fun intentionalNoProbeCasesStillUseExistingReadPlan() = with(Overlap(true)) {
+        engine.updateSupported(both.copy(transcriptExtensions = setOf("srt", "vtt", "tsv"), maxContentBytes = 30))
+        put(ByteArray(31))
+        put(ordinary, "a.pdf")
+        put(ordinary, "b.vtt")
+        put(ordinary, "c.srt")
+        engine.confirmFolder(id, FolderSpan.ALL)
+        assertTrue(fs.reads.isEmpty())
+        assertEquals(setOf("a.pdf", "b.vtt", "c.srt"), engine.nextDelivery(false)!!.contentFiles.map { it.relPath }.toSet())
     }
 
     @Test
