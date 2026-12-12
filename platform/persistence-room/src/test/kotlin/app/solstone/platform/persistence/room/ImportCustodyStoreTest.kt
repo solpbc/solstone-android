@@ -909,6 +909,23 @@ class ImportCustodyStoreTest {
             store.recordReviewRequired(id, "20261122_120500", "import_preview_required", "body_confirmation_required", null, "A"),
         )
 
+        val previous = requireNotNull(dao.byId(id))
+        val bytes = Files.readAllBytes(root.resolve(id).resolve("payload"))
+        for (conflict in listOf(
+            previous.copy(progressPath = "/imports/20261122_120501/other", progressTimestamp = "20261122_120500"),
+            previous.copy(progressTimestamp = "20261122_120501"),
+            previous.copy(progressInstanceId = "B"),
+        )) {
+            dao.update(conflict)
+            assertTrue(store.reviewCandidates("A").isEmpty())
+            assertEquals(ImportChange.REFUSED, store.reconcileConfirmed(id, "20261122_120500", "A"))
+            assertEquals(ImportChange.REFUSED, store.reconcileExpired(id, "20261122_120500", "A"))
+            assertTrue(store.recentReceipts("A").isEmpty())
+            assertTrue(bytes.contentEquals(Files.readAllBytes(root.resolve(id).resolve("payload"))))
+        }
+        dao.update(previous)
+        assertEquals(id, store.reviewCandidates("A").single().id)
+
         // Wrong import_id or instance_id is rejected without touching bytes or row.
         assertEquals(ImportChange.REFUSED, store.reconcileConfirmed(id, "20261122_999999", "A"))
         assertEquals(ImportChange.REFUSED, store.reconcileConfirmed(id, "20261122_120500", "B"))
