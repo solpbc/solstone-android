@@ -275,6 +275,7 @@ internal class JournalExportTransferManager(
     private val destinationReopener: (uriString: String, displayName: String) -> ExportDestination?,
     private val stateStore: ExportStateStore,
     private val drainClosed: () -> Boolean = { SyncDrainGate.closed() },
+    private val scheduleCleanup: (Runnable) -> Unit = { AndroidExportExecutionScheduler.executeCleanup(it) },
     private val schedulerFactory: (JournalExportTransferManager) -> ExportExecutionScheduler,
 ) {
     private class ActiveTransfer(
@@ -294,6 +295,8 @@ internal class JournalExportTransferManager(
     private val listeners = CopyOnWriteArrayList<(JournalExportStatusSnapshot) -> Unit>()
     private val loopRunning = AtomicBoolean(false)
     private var active: ActiveTransfer? = null
+    private val pendingCleanup = mutableMapOf<String, ActiveTransfer>()
+    private val deleting = mutableSetOf<String>()
     private var snapshot: JournalExportStatusSnapshot = JournalExportStatusSnapshot.IDLE
     private val scheduler: ExportExecutionScheduler = schedulerFactory(this)
 
@@ -345,7 +348,7 @@ internal class JournalExportTransferManager(
                 return
             }
             if (cur != null) {
-                cancelActiveLocked(cur, deleteDocument = true)
+                cancelActiveLocked(cur)
                 active = null
             }
             stateStore.clear()
@@ -370,6 +373,21 @@ internal class JournalExportTransferManager(
                 return@pickDestination
             }
 
+            // The picker wins while cleanup is queued. Once a provider has begun
+            // deleting this URI, refuse it until that call has actually returned.
+            val blocked = lock.withLock {
+                pendingCleanup.remove(destination.uriString)
+                if (destination.uriString in deleting) {
+                    publishLocked(snapshot.copy(phase = "error", errorCode = "dest_write_failed"))
+                    snapshot
+                } else {
+                    null
+                }
+            }
+            if (blocked != null) {
+                onStarted(blocked)
+                return@pickDestination
+            }
             val pickedSize = destination.currentSizeBytes()
             val ownsCreatedDocument = pickedSize == 0L
             val required = requiredDeviceBytes(request.sizeBytes)
@@ -496,7 +514,7 @@ internal class JournalExportTransferManager(
             val cur = active
             if (cur != null) {
                 if (!exportId.isNullOrEmpty() && cur.request.exportId != exportId) return snapshot
-                cancelActiveLocked(cur, deleteDocument = true)
+                cancelActiveLocked(cur)
                 active = null
             }
             stateStore.clear()
@@ -1096,15 +1114,31 @@ internal class JournalExportTransferManager(
         scheduler.onEnded(snap)
     }
 
-    private fun cancelActiveLocked(transfer: ActiveTransfer, deleteDocument: Boolean) {
+    private fun cancelActiveLocked(transfer: ActiveTransfer) {
         transfer.userCancelled = true
         runCatching { transfer.activeUpstream?.close() }
         transfer.activeUpstream = null
-        if (deleteDocument && transfer.ownsCreatedDocument && transfer.bytesWritten < transfer.request.sizeBytes &&
-            transfer.destination.currentSizeBytes()?.let { it < transfer.request.sizeBytes } == true
-        ) {
-            transfer.destination.deleteCreatedDocument()
-        }
+        val expected = transfer.bytesWritten
+        if (!transfer.ownsCreatedDocument || expected >= transfer.request.sizeBytes) return
+        val destination = transfer.destination
+        val uri = destination.uriString
+        pendingCleanup[uri] = transfer
+        scheduleCleanup(Runnable {
+            // Provider I/O must not block the manager lock or notification receiver.
+            val size = runCatching { destination.currentSizeBytes() }.getOrNull()
+            val current = lock.withLock {
+                if (pendingCleanup[uri] !== transfer) return@withLock false
+                pendingCleanup.remove(uri)
+                size == expected && deleting.add(uri)
+            }
+            if (current) {
+                try {
+                    destination.deleteCreatedDocument()
+                } finally {
+                    lock.withLock { deleting.remove(uri) }
+                }
+            }
+        })
     }
 
     private fun persistPausedStateLocked(transfer: ActiveTransfer, pauseReason: String) {
@@ -1348,6 +1382,8 @@ internal class AndroidExportExecutionScheduler(
     }
 
     companion object {
+        internal fun executeCleanup(task: Runnable) = fallbackExecutor.execute(task)
+
         private val fallbackExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "export-download-bg").apply { isDaemon = true }
         }
