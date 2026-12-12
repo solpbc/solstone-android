@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
-    "android.intake.yesterday" to PhoneMessage("m616e64726f69642e696e74616b652e796573746572646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "yesterday"))),
     "android.journal.close" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e636c6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "close"))),
     "android.journal.couldn.t.reach.journal.keep" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e72656163682e6a6f75726e616c2e6b656570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't reach your journal. keep the solstone app open and try again."))),
     "android.journal.couldn.t.save.that.try" to PhoneMessage("m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e736176652e746861742e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save that. try again."))),
@@ -62,4 +61,5 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.licences.cc30us" to PhoneMessage("m616e64726f69642e6c6963656e6365732e636333307573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "CC BY 3.0 US"))),
     "android.licences.comfortaa" to PhoneMessage("m616e64726f69642e6c6963656e6365732e636f6d666f72746161", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Comfortaa"))),
     "android.licences.efflongwordlist" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6566666c6f6e67776f72646c697374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "EFF long wordlist"))),
+    "android.licences.effwordlist" to PhoneMessage("m616e64726f69642e6c6963656e6365732e656666776f72646c697374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the EFF long wordlist is by the Electronic Frontier Foundation, under https://creativecommons.org/licenses/by/3.0/us/"))),
 )

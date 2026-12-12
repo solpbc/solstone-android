@@ -26,7 +26,6 @@ import app.solstone.core.i18n.phoneText
 class PhoneGlowBinding(
     val settings: () -> Unit,
     val open: (() -> Unit)?,
-    val hint: Boolean,
     val notice: String?,
 )
 

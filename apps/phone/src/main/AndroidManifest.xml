@@ -66,10 +66,14 @@
             android:value="false" />
         <service
             android:name=".GlowSceneService"
+            android:enabled="@bool/glow_renderer_supported"
+            tools:targetApi="30"
             android:process=":tile"
             android:exported="false" />
         <activity
             android:name=".GlowActivity"
+            android:enabled="@bool/glow_renderer_supported"
+            tools:targetApi="30"
             android:theme="@style/GlowTheme"
             android:exported="false"
             android:excludeFromRecents="true"

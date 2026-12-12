@@ -258,7 +258,7 @@ internal fun PhoneSourceGrid(
             )
         }
         val glow = LocalPhoneGlow.current.takeIf { paired }
-        val glowMessage = glow?.notice ?: if (glow?.hint == true) phoneText("android.glow.home.pull.hint") else null
+        val glowMessage = glow?.notice
         LazyVerticalGrid(
             // Fixed column count keeps rows balanced across all breakpoints.
             columns = GridCells.Fixed(columns),

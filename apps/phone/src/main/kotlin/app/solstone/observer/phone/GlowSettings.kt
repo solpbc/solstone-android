@@ -105,8 +105,8 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
         if (guide && canOpen) {
             val prefs = glow.preferences
             val dual = remember { GlowLenses(activity).dual }
-            val lead = when (prefs.getString("camera", "rear")) {
-                "both" -> if (dual) "both" else "rear"
+            val lead = when (prefs.getString("camera", "front")) {
+                "both" -> if (dual) "both" else "front"
                 "front" -> "front"
                 "off" -> "cameras.off"
                 else -> "rear"
@@ -150,7 +150,6 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
             glow.openFailed.value = false
             if (opened) start() else guide = true
         }) else null,
-        hint = canOpen && !opened,
         notice = when {
             failed -> glowText("state.save.failed.generic")
             conflicted -> glowText("state.send.conflict")
@@ -213,7 +212,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
     heading("cameras.label")
     val cameras = remember { GlowLenses(activity) }
     val layouts = listOf("rear", "front").filter { it in cameras.ids } + (if (cameras.dual) listOf("both") else emptyList()) + "off"
-    choices("camera", "rear", layouts.map { it to glowText("settings.cameras.$it") })
+    choices("camera", "front", layouts.map { it to glowText("settings.cameras.$it") })
     if (!activity.granted(Manifest.permission.CAMERA)) permission("cameras")
     TextButton(onClick = guide) { Text(glowText("settings.guide.button")) }
 }

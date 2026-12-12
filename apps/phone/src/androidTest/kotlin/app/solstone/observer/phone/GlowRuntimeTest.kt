@@ -267,13 +267,14 @@ class GlowRuntimeTest {
         val audio = items.filter { it["kind"] == "voice" }
         assertTrue(audio.isNotEmpty())
         assertTrue(audio.all { at(it) + (bytes(it).size - 44) / 32 <= from })
-        val lenses = if (GlowLenses(app).dual) listOf("rear") else listOf("front", "rear")
+        val lenses = if (GlowLenses(app).dual) listOf("front") else listOf("front", "rear")
         for (name in lenses) {
             val frames = items.filter { it["kind"] == name }.map(::at)
             assertTrue("no $name frames", frames.isNotEmpty())
             assertEquals(frames.size, frames.distinctBy { it / 1000 }.size)
             assertTrue(frames.all { it >= 0 && it < end - 1000 })
-            if (name == "front") assertTrue(frames.all { it >= from })
+            if (name == "rear") assertTrue(frames.all { it >= from })
+            if (name == "front") assertTrue(frames.first() < from)
             test.sendStatus(2, android.os.Bundle().apply {
                 putString("lens", "$name bins=${frames.size} first=${frames.min()} last=${frames.max()} typing=$from end=$end")
             })

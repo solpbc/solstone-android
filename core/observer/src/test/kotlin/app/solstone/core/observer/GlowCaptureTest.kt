@@ -127,6 +127,34 @@ class GlowCaptureTest {
 
     private fun thought() = open().apply { typing(0); edit("final", 1); finish(1); seal() }
 
+    @Test fun firstInvalidationFailureLeavesADurableMarkerAcrossRestart() {
+        for (crash in listOf(true, false)) {
+            var fail = false
+            val capture = GlowCapture.open(root, at) { if (fail) throw java.io.IOException("read only") }
+            capture.samples(0, ByteArray(32))
+            capture.typing(1)
+            capture.edit("erased", 2)
+            capture.checkpoint(3500)
+            fail = true
+            assertFails { capture.edit("", 3501) }
+            assertTrue(root.resolve("active/${capture.id}/writing").readText().contains("erased"))
+            if (crash) assertTrue(GlowCapture.recover(root))
+            else { capture.finish(3502); capture.seal() }
+            val items = sealed(capture.id).resolve("0").json()["items"] as List<*>
+            assertEquals("voice", (items.single() as Map<*, *>)["kind"])
+        }
+    }
+
+    @Test fun failedRefreshPersistenceDoesNotBlockSealedWork() {
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        assertTrue(root.resolve("cache/bundle.tmp").mkdir())
+        thought()
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        assertEquals(listOf("part", "finish"), journal.sent.map { it.first })
+        assertEquals(0, queue.pending())
+    }
+
     @Test fun throwingRefreshCannotStarveIngest() {
         var time = 10L
         val journal = Journal().apply { rejectBundle = true }

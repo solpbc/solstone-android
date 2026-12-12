@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
-    "android.source.garmin.watchfull" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch's storage is full. keep your watch near this phone so saved audio can move."))),
     "android.source.getting.ready.connecting.journal" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e72656164792e636f6e6e656374696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready. connecting to your journal."))),
     "android.source.getting.ready" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e7265616479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready…"))),
     "android.source.give.tile.home" to PhoneMessage("m616e64726f69642e736f757263652e676976652e74696c652e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "give this a tile on home"))),
@@ -62,4 +61,5 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.status.all.caught.up" to PhoneMessage("m616e64726f69642e7374617475732e616c6c2e6361756768742e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all caught up"))),
     "android.status.anythingwaitingstayshere" to PhoneMessage("m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "anything waiting stays here until you pair again."))),
     "android.status.calendar.notes.stay.phone.until" to PhoneMessage("m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar notes stay on this phone until your journal can take them."))),
+    "android.status.confirm.mark" to PhoneMessage("m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm the mark"))),
 )

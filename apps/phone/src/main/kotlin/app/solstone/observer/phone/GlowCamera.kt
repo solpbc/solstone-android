@@ -37,9 +37,9 @@ internal class GlowCamera(
     private val main = Handler(Looper.getMainLooper())
     private val prefs = runtime.preferences
     private val density = resources.displayMetrics.density
-    private var layout = prefs.getString("camera", "rear") ?: "rear"
+    private var layout = prefs.getString("camera", "front") ?: "front"
     private val running = mutableListOf<Lens>()
-    private var last = prefs.getString("lastLens", "rear") ?: "rear"
+    private var last = prefs.getString("lastLens", "front") ?: "front"
     private var widthDp = 0f
     private var initialX = 0f
     private var initialY = 0f

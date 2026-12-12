@@ -149,8 +149,13 @@ class GlowDelivery(
                 val time = now()
                 val due = !refreshed.isFile || time - refreshed.readText().toLong() >= 86_400_000L
                 if (due && (!attempt.isFile || time - attempt.readText().toLong() >= 30_000L)) {
-                    attempt.commitJson(time)
-                    true
+                    try {
+                        attempt.commitJson(time)
+                        true
+                    } catch (_: IOException) {
+                        outcome = GlowResult.RETRY
+                        false
+                    }
                 } else {
                     if (due) outcome = GlowResult.RETRY
                     false
@@ -170,9 +175,13 @@ class GlowDelivery(
                 else if (response.status == 200 && runCatching { GlowBundle.verified(response.body) }.isSuccess) {
                     synchronized(monitor) {
                         if (!valid()) return GlowResult.CHANGED
-                        bundle.commitBytes(response.body)
-                        refreshed.commitJson(now())
-                        changed()
+                        try {
+                            bundle.commitBytes(response.body)
+                            refreshed.commitJson(now())
+                            changed()
+                        } catch (_: IOException) {
+                            outcome = GlowResult.RETRY
+                        }
                     }
                 } else outcome = GlowResult.RETRY
             }

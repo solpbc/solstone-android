@@ -2124,7 +2124,6 @@ android.folders.photos.tile.receiving =
         [one] { $folder } · { $received } of { $selected } photo received
        *[other] { $folder } · { $received } of { $selected } photos received
     }
-android.glow.home.pull.hint = pull down to open a glow
 android.glow.home.action.a11y = open a glow
 android.glow.home.action.hint.mobile = opens a private space to speak, use your cameras, or type into your journal
 android.glow.close.a11y = close glow

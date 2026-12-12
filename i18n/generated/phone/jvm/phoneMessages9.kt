@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
-    "android.licences.effwordlist" to PhoneMessage("m616e64726f69642e6c6963656e6365732e656666776f72646c697374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the EFF long wordlist is by the Electronic Frontier Foundation, under https://creativecommons.org/licenses/by/3.0/us/"))),
     "android.licences.iscmit" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6973636d6974", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ISC and MIT"))),
     "android.licences.lucide" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6c7563696465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Lucide"))),
     "android.licences.markuses" to PhoneMessage("m616e64726f69642e6c6963656e6365732e6d61726b75736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal's mark uses icons from Lucide and words from the EFF long wordlist."))),
@@ -62,4 +61,5 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.obsidian.choosevaultdevicestorage" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f73657661756c7464657669636573746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose a vault in device storage. vaults kept only inside Obsidian aren't available here."))),
     "android.obsidian.continue" to PhoneMessage("m616e64726f69642e6f6273696469616e2e636f6e74696e7565", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue"))),
     "android.obsidian.earlierdate" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6561726c69657264617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "an earlier date"))),
+    "android.obsidian.firstsync" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666972737473796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first sync"))),
 )

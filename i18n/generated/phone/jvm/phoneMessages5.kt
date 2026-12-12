@@ -20,7 +20,6 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.guide.mobile.title" to PhoneMessage("m616e64726f69642e676c6f772e67756964652e6d6f62696c652e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "how glow works"))),
     "android.glow.home.action.a11y" to PhoneMessage("m616e64726f69642e676c6f772e686f6d652e616374696f6e2e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open a glow"))),
     "android.glow.home.action.hint.mobile" to PhoneMessage("m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "opens a private space to speak, use your cameras, or type into your journal"))),
-    "android.glow.home.pull.hint" to PhoneMessage("m616e64726f69642e676c6f772e686f6d652e70756c6c2e68696e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pull down to open a glow"))),
     "android.glow.mode.type.a11y" to PhoneMessage("m616e64726f69642e676c6f772e6d6f64652e747970652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "switch to typing"))),
     "android.glow.mode.voice.a11y" to PhoneMessage("m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "switch to voice"))),
     "android.glow.settings.allow.access" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "allow access"))),
@@ -62,4 +61,5 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.state.not.ready.retry" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try again"))),
     "android.glow.state.open.failed" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow couldn't open right now. try again in a moment."))),
     "android.glow.state.save.failed.generic" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved on this device. try again in a moment."))),
+    "android.glow.state.save.failed.storage.full" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved because storage is full. free up space on this device and try again."))),
 )

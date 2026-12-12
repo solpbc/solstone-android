@@ -38,7 +38,10 @@ internal const val GLOW_PART_LIMIT = 2 * GLOW_ITEM_LIMIT
 
 /** Each directory is private to one foreground session until closed. Recovery
  * only examines abandoned captures at process startup, before new opens. */
-class GlowCapture private constructor(private val dir: File) {
+class GlowCapture private constructor(
+    private val dir: File,
+    private val invalidate: (File) -> Unit,
+) {
     val id: String get() = dir.name
     private var elapsed = 0L
     private var voiceEnd = 0L
@@ -81,16 +84,19 @@ class GlowCapture private constructor(private val dir: File) {
             // a directory refusing creation and deletion cannot resurrect the
             // old draft. InputFilter accepts nothing before durable staging.
             val previous = dir.resolve("writing")
-            if (previous.isFile) java.io.RandomAccessFile(previous, "rw").use {
-                it.write(0)
-                it.fd.sync()
-            }
+            val invalidated = !previous.isFile || runCatching { invalidate(previous) }.isSuccess
             try {
                 dirty.commitBytes(byteArrayOf(1))
             } catch (error: Exception) {
-                check(!previous.exists() || previous.inputStream().use { it.read() } != '{'.code)
+                if (!invalidated) {
+                    // Both allocation and in-place edits failed. Unlink before
+                    // the caller can accept a replacement or publish anything.
+                    check(previous.delete())
+                    dir.forceDirectory()
+                }
                 throw error
             }
+            if (!invalidated) throw java.io.IOException("draft invalidation failed")
         }
         dir.resolve("writing").commitJson(mapOf(
             "typing_ms" to typing + listOf(listOf(from, ms)), "text" to value, "active" to active,
@@ -147,16 +153,23 @@ class GlowCapture private constructor(private val dir: File) {
 
     @Synchronized fun seal() {
         check(closed)
-        freeze(dir)
+        freeze(dir, failedEdit)
     }
 
     companion object {
-        fun open(root: File, at: OffsetDateTime): GlowCapture {
+        fun open(root: File, at: OffsetDateTime): GlowCapture = open(root, at) { previous ->
+            java.io.RandomAccessFile(previous, "rw").use {
+                it.write(0)
+                it.fd.sync()
+            }
+        }
+
+        internal fun open(root: File, at: OffsetDateTime, invalidate: (File) -> Unit): GlowCapture {
             val dir = root.resolve("active").resolve(UUID.randomUUID().toString())
             check(dir.mkdirs())
             dir.resolve("opened").commitBytes(at.format(DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSxxx", java.util.Locale.ROOT)).toByteArray())
             dir.parentFile!!.forceDirectory()
-            return GlowCapture(dir)
+            return GlowCapture(dir, invalidate)
         }
 
         fun recover(root: File): Boolean {
@@ -169,7 +182,7 @@ class GlowCapture private constructor(private val dir: File) {
             return ok
         }
 
-        private fun freeze(dir: File) {
+        private fun freeze(dir: File, failedEdit: Boolean = false) {
             val root = dir.parentFile!!.parentFile!!
             val queue = root.resolve("sealed").apply { mkdirs() }
             val id = dir.name
@@ -178,7 +191,7 @@ class GlowCapture private constructor(private val dir: File) {
             val media = checkNotNull(dir.listFiles()).filter { it.extension == "media" }
                 .sortedBy { it.name.substringBefore('-').toInt() }
             val writing = dir.resolve("writing")
-            val validText = !dir.resolve("editing").exists() && writing.isFile &&
+            val validText = !failedEdit && !dir.resolve("editing").exists() && writing.isFile &&
                 writing.inputStream().use { it.read() == '{'.code }
             val record = if (validText) writing.json() else null
             val hasText = !(record?.get("text") as String?).isNullOrEmpty()

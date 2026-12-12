@@ -374,7 +374,6 @@
   <string name="m616e64726f69642e676c6f772e67756964652e6d6f62696c652e7469746c65">"how glow works"</string>
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e61313179">"open a glow"</string>
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65">"opens a private space to speak, use your cameras, or type into your journal"</string>
-  <string name="m616e64726f69642e676c6f772e686f6d652e70756c6c2e68696e74">"pull down to open a glow"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e747970652e61313179">"switch to typing"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"switch to voice"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373">"allow access"</string>

@@ -2,7 +2,6 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
-    "android.phone.keep.both" to PhoneMessage("m616e64726f69642e70686f6e652e6b6565702e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep both"))),
     "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
     "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
     "android.phone.notifications" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications"))),
@@ -62,4 +61,5 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.screenshots" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots"))),
     "android.screenshots.screenshotsalreadyjournalaren" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots already in your journal aren't brought in again."))),
     "android.screenshots.screenshotstakewaitdevice" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the screenshots you take wait on this device until you connect a journal."))),
+    "android.screenshots.screenshottoobigcome" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this screenshot is too big to come in, so it stays in the folder."))),
 )

@@ -326,7 +326,6 @@ public final class Select {
             case "android.glow.guide.mobile.title": return "m616e64726f69642e676c6f772e67756964652e6d6f62696c652e7469746c65";
             case "android.glow.home.action.a11y": return "m616e64726f69642e676c6f772e686f6d652e616374696f6e2e61313179";
             case "android.glow.home.action.hint.mobile": return "m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65";
-            case "android.glow.home.pull.hint": return "m616e64726f69642e676c6f772e686f6d652e70756c6c2e68696e74";
             case "android.glow.mode.type.a11y": return "m616e64726f69642e676c6f772e6d6f64652e747970652e61313179";
             case "android.glow.mode.voice.a11y": return "m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179";
             case "android.glow.settings.allow.access": return "m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373";
