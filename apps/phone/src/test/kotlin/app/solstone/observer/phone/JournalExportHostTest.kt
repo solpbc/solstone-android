@@ -66,6 +66,7 @@ class JournalExportHostTest {
         override fun availableSpaceBytesOrNull(): Long? = availableSpaceBytes
 
         override fun openWriterAt(offset: Long, truncate: Boolean): OutputStream {
+            if (offset > 0) requireExportSize(file.length(), offset)
             if (offset > 0 && refuseSeek) {
                 supportsRandomWrite = false
                 throw IOException("no seeking")
@@ -898,10 +899,10 @@ class JournalExportHostTest {
             val dest = FileExportDestination(File(dir, "test.zip"), refuseSeek = true)
             val state = ExportStateStore(File(dir, "state.json"))
             val upstream = ScriptedExportUpstream(bytes, etag, truncateFirstAttemptAt = 3)
-            fun manager(source: ScriptedExportUpstream) = JournalExportTransferManager(
+            fun manager(source: ScriptedExportUpstream, drain: () -> Boolean = { false }) = JournalExportTransferManager(
                 upstreamOpener = { OpenedExportUpstream(source, "local") },
                 spaceProbe = { 500_000_000L }, destinationReopener = { _, _ -> dest },
-                stateStore = state, drainClosed = { false },
+                stateStore = state, drainClosed = drain,
                 schedulerFactory = {
                     object : ExportExecutionScheduler {
                         override fun scheduleRun(estimatedRemainingBytes: Long) {}
@@ -932,6 +933,25 @@ class JournalExportHostTest {
             assertTrue(dest.file.readBytes().contentEquals(bytes))
             assertEquals("saved", restored.currentSnapshot().phase)
 
+            for (seekable in listOf(true, false)) {
+                val changing = FileExportDestination(File(dir, "changed-$seekable"), supportsRandomWrite = seekable)
+                val source = ScriptedExportUpstream(bytes, etag, truncateFirstAttemptAt = 3)
+                val changed = manager(source)
+                changed.start(request, { _, pick -> pick(changing) }) {}
+                changed.runTransferAttemptBlocking()
+                source.beforeHeaders = { changing.file.writeText("edited") }
+                changed.resume(request.exportId)
+                changed.runTransferAttemptBlocking()
+                assertEquals("dest_write_failed", changed.currentSnapshot().errorCode)
+                changed.resume(request.exportId)
+                changed.runTransferAttemptBlocking()
+                assertEquals(2, source.seenHeaders.size)
+                assertEquals(1, changing.writerOpens)
+                assertEquals("edited", changing.file.readText())
+                assertFalse(changing.deleted)
+                assertEquals(null, state.load())
+            }
+
             val oversized = manager(ScriptedExportUpstream(bytes + byteArrayOf(0), etag, omitLength = true))
             val unknown = FileExportDestination(File(dir, "unknown"), unknownSize = true)
             oversized.start(request, { _, pick -> pick(unknown) }) {}
@@ -954,6 +974,22 @@ class JournalExportHostTest {
             assertEquals(0, replacement.writerOpens)
             assertEquals("transferring", raced.currentSnapshot().phase)
             assertEquals(replacement.uriString, state.load()?.uriString)
+
+            val newer = FileExportDestination(File(dir, "newer"))
+            lateinit var draining: JournalExportTransferManager
+            var replaceOnDrain = true
+            draining = manager(upstream) {
+                if (!replaceOnDrain) return@manager false
+                replaceOnDrain = false
+                draining.cancel(request.exportId)
+                draining.start(request, { _, pick -> pick(newer) }) {}
+                true
+            }
+            draining.resume(request.exportId)
+            draining.runTransferAttemptBlocking()
+            assertEquals("transferring", draining.currentSnapshot().phase)
+            assertEquals(newer.uriString, state.load()?.uriString)
+            assertEquals(0, newer.writerOpens)
         } finally {
             dir.deleteRecursively()
         }

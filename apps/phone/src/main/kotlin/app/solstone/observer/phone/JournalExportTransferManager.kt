@@ -36,6 +36,12 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
+internal class ExportDocumentChanged : IOException("Export document size changed")
+
+internal fun requireExportSize(actual: Long?, expected: Long) {
+    if (actual != expected) throw ExportDocumentChanged()
+}
+
 /** Destination document owned by an active export download (SAF `Uri` in production, file/memory in tests). */
 internal interface ExportDestination {
     val uriString: String
@@ -195,11 +201,12 @@ internal class SafExportDestination(
             if (rwPfd != null) {
                 return try {
                     val fos = ParcelFileDescriptor.AutoCloseOutputStream(rwPfd)
-                    check(fos.channel.size() == offset)
+                    requireExportSize(fos.channel.size(), offset)
                     fos.channel.position(offset)
                     fos
                 } catch (e: Throwable) {
                     runCatching { rwPfd.close() }
+                    if (e is ExportDocumentChanged) throw e
                     randomWriteSupported = false
                     throw IOException("SAF provider does not support seekable write", e)
                 }
@@ -421,9 +428,13 @@ internal class JournalExportTransferManager(
         }
     }
 
-    fun pause(exportId: String?, reason: String = "paused"): JournalExportStatusSnapshot {
+    fun pause(exportId: String?, reason: String = "paused"): JournalExportStatusSnapshot =
+        pauseCurrent(exportId, reason, null)
+
+    private fun pauseCurrent(exportId: String?, reason: String, expected: ActiveTransfer?): JournalExportStatusSnapshot {
         val paused = lock.withLock {
             val cur = active ?: return snapshot
+            if (expected != null && cur !== expected) return snapshot
             if (!exportId.isNullOrEmpty() && cur.request.exportId != exportId) return snapshot
             if (snapshot.phase != "transferring") return snapshot
             cur.userPaused = true
@@ -516,7 +527,7 @@ internal class JournalExportTransferManager(
                 cur
             }
             if (drainClosed()) {
-                pause(transfer.request.exportId, reason = "paused")
+                pauseCurrent(null, "paused", transfer)
                 return false
             }
 
@@ -580,7 +591,7 @@ internal class JournalExportTransferManager(
                 return false
             }
             if (shouldPauseForRelay) {
-                pause(transfer.request.exportId, reason = "relay_switched")
+                pauseCurrent(null, "relay_switched", transfer)
                 return false
             }
 
@@ -667,7 +678,12 @@ internal class JournalExportTransferManager(
                                                 transfer.freshSelection = false
                                             }
                                             writer = try {
+                                                if (restart && measured != null) {
+                                                    requireExportSize(transfer.destination.currentSizeBytes(), measured)
+                                                }
                                                 transfer.destination.openWriterAt(resumeOffset, truncate = restart)
+                                            } catch (e: ExportDocumentChanged) {
+                                                throw e
                                             } catch (e: Throwable) {
                                                 // A provider may reveal that it cannot seek only on first open.
                                                 if (!restart && !transfer.destination.supportsRandomWrite) {
@@ -807,6 +823,11 @@ internal class JournalExportTransferManager(
                         throw DestinationWriteException(primaryError)
                     }
                 }
+            } catch (_: ExportDocumentChanged) {
+                // The provider now contains different bytes. Retire this attempt without
+                // deleting the document or offering a destructive retry from zero.
+                finishFailure(transfer, "dest_write_failed", deleteDocument = false)
+                return false
             } catch (_: FullPartialProbeConfirmedException) {
                 fullPartialProbeConfirmed = true
                 bytesWritten = transfer.request.sizeBytes
@@ -825,7 +846,7 @@ internal class JournalExportTransferManager(
                     }
                 }
                 if (drainClosed() && !transfer.userCancelled) {
-                    pause(transfer.request.exportId, reason = "paused")
+                    pauseCurrent(null, "paused", transfer)
                 }
                 return false
             } catch (e: ExportProtocolFailureException) {
@@ -1079,7 +1100,9 @@ internal class JournalExportTransferManager(
         transfer.userCancelled = true
         runCatching { transfer.activeUpstream?.close() }
         transfer.activeUpstream = null
-        if (deleteDocument && transfer.ownsCreatedDocument && transfer.bytesWritten < transfer.request.sizeBytes) {
+        if (deleteDocument && transfer.ownsCreatedDocument && transfer.bytesWritten < transfer.request.sizeBytes &&
+            transfer.destination.currentSizeBytes()?.let { it < transfer.request.sizeBytes } == true
+        ) {
             transfer.destination.deleteCreatedDocument()
         }
     }
