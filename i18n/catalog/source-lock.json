@@ -18355,7 +18355,7 @@
     },
     {
       "id": "android.glow.camera.close.a11y",
-      "source": "e951558838db1a499b7722e357c572e6cb2439a9061fa7fd6aa6f180c0c22ef9",
+      "source": "2567ca010c1a67b3c456f4699fc154b1829b8f433b773cc9efed768340c85601",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -18376,7 +18376,7 @@
     },
     {
       "id": "android.glow.camera.reopen.a11y",
-      "source": "3e2a4d22e239ea57b0637474c33a8aab24beb05b2907b5f40492620d1d45be1e",
+      "source": "f01f2eadafc6a55dd55e2ef2314f06ade11b8165bd85304f215bd03a818380d4",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -18775,7 +18775,7 @@
     },
     {
       "id": "android.glow.state.send.conflict",
-      "source": "4edfb9e8edf433ed6102497c6a693022beccfcd6d044fed80b171b532ae56854",
+      "source": "c18af220d1e7196e4a251f8d6c1531ce0a9264c500eb6278ebd61be3c1e5a3f8",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []

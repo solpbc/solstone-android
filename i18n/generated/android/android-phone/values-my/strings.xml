@@ -352,10 +352,10 @@
   <string name="m616e64726f69642e6761702e756e7365656e">"မတွေ့ရှိသေး"</string>
   <string name="m616e64726f69642e6761702e76616c75652e726f772e6b696e642e726f772e736f75726365">"⁨%1$s⁩ ⁨%2$s⁩ ⁨%3$s⁩ ⁨%4$s⁩ ⁨%5$s⁩ ရယူချိန် ⁨%6$s⁩ ⁨%7$s⁩ အရေအတွက် ⁨%8$s⁩⁨%9$s⁩"</string>
   <string name="m616e64726f69642e6761702e7765646e6573646179">"ဗုဒ္ဓဟူး"</string>
-  <string name="m616e64726f69642e676c6f772e63616d6572612e636c6f73652e61313179">"turn cameras off"</string>
+  <string name="m616e64726f69642e676c6f772e63616d6572612e636c6f73652e61313179">"turn camera off"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e66726f6e742e61313179">"front camera"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e726561722e61313179">"rear camera"</string>
-  <string name="m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179">"turn cameras on"</string>
+  <string name="m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179">"turn camera on"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e73696e676c652e61313179">"show one camera"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179">"show both cameras"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179">"switch camera"</string>
@@ -412,7 +412,7 @@
   <string name="m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564">"glow couldn't open right now. try again in a moment."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"a glow couldn't be saved on this device. try again in a moment."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c">"a glow couldn't be saved because storage is full. free up space on this device and try again."</string>
-  <string name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374">"a glow couldn't be added to your journal and stayed on this device. other glows still send."</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374">"a glow couldn't be added to your journal and stayed on this device."</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"ဂျာနယ်ထဲ ထည့်မည်လား။"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"ဂျာနယ်ထဲ ထည့်"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"ဤနေရာတွင် ရွေးသည့်ဖိုင်ဖြစ်စေ၊ အခြားအက်ပ်မှ မျှဝေသည့်ဖိုင်ဖြစ်စေ ထည့်နိုင်သည်။ ဂျာနယ်က ဖိုင်အမျိုးအစားကို သိရှိအောင် လုပ်သည်။"</string>
