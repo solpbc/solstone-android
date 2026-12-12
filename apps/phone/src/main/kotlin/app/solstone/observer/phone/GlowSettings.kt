@@ -197,7 +197,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
             android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
             android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
         ) }
-    choices("mic", "", listOf("" to glowText("settings.mic.auto")) + inputs.map { it.id.toString() to it.productName.toString() })
+    choices("mic", "", listOf("" to glowText("settings.mic.auto")) + inputs.map { it.glowDeviceKey() to it.productName.toString() })
     if (!activity.granted(Manifest.permission.RECORD_AUDIO)) permission("mic")
     heading("cameras.label")
     val cameras = remember { GlowLenses(activity) }

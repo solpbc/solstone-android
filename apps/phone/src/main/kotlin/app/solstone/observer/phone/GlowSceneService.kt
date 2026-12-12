@@ -151,12 +151,6 @@ class GlowSceneService : Service() {
                         val holder = SurfaceControlViewHost(context, display, token)
                         surface = holder
                         holder.setView(host.webView, width, height)
-                        val pkgSurface = checkNotNull(holder.surfacePackage)
-                        try {
-                            peer.send(Message.obtain(null, MOUNT).apply {
-                                data = Bundle().apply { putParcelable("surface", pkgSurface) }
-                            })
-                        } finally { pkgSurface.release() }
                     }.onFailure { closeScene() }
                 }
             } catch (_: Exception) {
@@ -167,10 +161,27 @@ class GlowSceneService : Service() {
 
     private fun reveal(peer: Messenger, words: List<String>) {
         if (words.isNotEmpty()) channel?.push?.invoke(toJson(mapOf("type" to "glow.dictionary", "words" to words)))
-        channel?.push?.invoke(toJson(mapOf("type" to "glow.state", "mode" to "voice")))
+        channel?.push?.invoke(toJson(mapOf("type" to "glow.state", "mode" to "typing", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())))
         renderer?.webView?.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
             override fun onComplete(requestId: Long) {
-                if (peer == parent) runCatching { peer.send(Message.obtain(null, VISIBLE)) }.onFailure { closeScene() }
+                if (peer != parent) return
+                val scene = renderer?.webView ?: return
+                // Keep Home visible until the WebView has submitted a draw
+                // including the scene. Attach only under the private lease.
+                scene.viewTreeObserver.registerFrameCommitCallback {
+                    main.post {
+                        if (peer != parent) return@post
+                        runCatching {
+                            val pkg = checkNotNull(surface?.surfacePackage)
+                            try {
+                                peer.send(Message.obtain(null, VISIBLE).apply {
+                                    data = Bundle().apply { putParcelable("surface", pkg) }
+                                })
+                            } finally { pkg.release() }
+                        }.onFailure { closeScene() }
+                    }
+                }
+                scene.invalidate()
             }
         })
     }

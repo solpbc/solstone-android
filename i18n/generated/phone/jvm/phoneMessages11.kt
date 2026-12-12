@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.keep.both" to PhoneMessage("m616e64726f69642e70686f6e652e6b6565702e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep both"))),
+    "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
+    "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
+    "android.phone.notifications" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications"))),
+    "android.phone.open.any.source.change.what" to PhoneMessage("m616e64726f69642e70686f6e652e6f70656e2e616e792e736f757263652e6368616e67652e77686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open any source to change what it does, and to add or remove its tile."))),
     "android.phone.pdf" to PhoneMessage("m616e64726f69642e70686f6e652e706466", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "PDF"))),
     "android.phone.replace.device" to PhoneMessage("m616e64726f69642e70686f6e652e7265706c6163652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replace device"))),
     "android.phone.screen" to PhoneMessage("m616e64726f69642e70686f6e652e73637265656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screen"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.screenshots" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots"))),
     "android.screenshots.screenshotsalreadyjournalaren" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots already in your journal aren't brought in again."))),
     "android.screenshots.screenshotstakewaitdevice" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the screenshots you take wait on this device until you connect a journal."))),
-    "android.screenshots.screenshottoobigcome" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this screenshot is too big to come in, so it stays in the folder."))),
-    "android.screenshots.solstoneapplooksnew" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for new screenshots when you open it, so one can take a while to reach your journal."))),
-    "android.screenshots.solstoneapplooksnew2" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e657732", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for new screenshots when you open it and from time to time in the background, so one can take a while to reach your journal."))),
-    "android.screenshots.solstoneappreadsonly" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e6561707072656164736f6e6c79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app reads only the folder you choose."))),
-    "android.screenshots.startfromtoday" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e737461727466726f6d746f646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start from today"))),
 )

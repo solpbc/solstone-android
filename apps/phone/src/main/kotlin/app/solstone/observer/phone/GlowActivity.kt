@@ -36,7 +36,6 @@ class GlowActivity : Activity(), ServiceConnection {
     private lateinit var root: FrameLayout
     private lateinit var surface: SurfaceView
     private lateinit var editor: EditText
-    private lateinit var shade: View
     private var camera: GlowCamera? = null
     private var mic: GlowMicrophone? = null
     private var capture: GlowCapture? = null
@@ -66,11 +65,12 @@ class GlowActivity : Activity(), ServiceConnection {
     private val receiver = Messenger(Handler(Looper.getMainLooper()) { message ->
         if (!ended && message.sendingUid == Process.myUid()) {
             when (message.what) {
-                MOUNT -> {
+                VISIBLE -> {
                     val pkg = message.data.getParcelable<SurfaceControlViewHost.SurfacePackage>("surface")
-                    if (pkg == null) end(true) else surface.setChildSurfacePackage(pkg)
+                    if (pkg == null) end(true)
+                    else if (capture != null) pkg.release()
+                    else activate(pkg)
                 }
-                VISIBLE -> if (capture == null) activate()
                 END -> end(true)
             }
         }
@@ -89,12 +89,11 @@ class GlowActivity : Activity(), ServiceConnection {
         root.setBackgroundColor(Color.TRANSPARENT)
         surface = SurfaceView(this).apply {
             setSecure(true)
+            holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         root.addView(surface)
-        shade = View(this).apply { setBackgroundColor(0xfffefcf7.toInt()) }
-        root.addView(shade)
         setContentView(root)
         registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
         surface.holder.addCallback(object : SurfaceHolder.Callback {
@@ -190,9 +189,9 @@ class GlowActivity : Activity(), ServiceConnection {
         send(SIGNAL, Bundle().apply { putString("signal", toJson(mapOf("type" to "glow.$type", *values))) })
     }
 
-    private fun activate() {
+    private fun activate(pkg: SurfaceControlViewHost.SurfacePackage) {
         if (ended || !top || !hasWindowFocus() || !runtime.ready.value ||
-            getSystemService(KeyguardManager::class.java).isKeyguardLocked) { end(); return }
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked) { pkg.release(); end(); return }
         try {
             started = SystemClock.elapsedRealtimeNanos()
             val current = GlowCapture.open(runtime.root, OffsetDateTime.now())
@@ -204,7 +203,7 @@ class GlowActivity : Activity(), ServiceConnection {
                     if (ended) return@post
                     visible = true
                     if (!live() || !runtime.ready.value) { end(); return@post }
-                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice).also {
+                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, ::dismissNotice).also {
                         root.addView(it)
                         it.start()
                     }
@@ -212,7 +211,7 @@ class GlowActivity : Activity(), ServiceConnection {
                     main.postDelayed(tick, 250)
                 }
             }
-            shade.visibility = View.GONE
+            surface.setChildSurfacePackage(pkg)
             root.invalidate()
         } catch (_: Exception) { end(true) }
     }
@@ -229,6 +228,11 @@ class GlowActivity : Activity(), ServiceConnection {
             }
             main.postDelayed(this, 250)
         }
+    }
+
+    private fun dismissNotice() {
+        notice?.let(root::removeView)
+        notice = null
     }
 
     private fun showNotice(key: String) {
@@ -257,6 +261,10 @@ class GlowActivity : Activity(), ServiceConnection {
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 val edge = (min(root.width, root.height) * .16f).coerceIn(dp(52).toFloat(), dp(116).toFloat())
                 if (e.x < edge || e.x > root.width - edge) voice() else type(e.y)
+                return true
+            }
+            override fun onScroll(start: MotionEvent?, e: MotionEvent, dx: Float, dy: Float): Boolean {
+                if (start != null && start.y - e.y >= dp(88)) return onFling(start, e, 0f, 0f)
                 return true
             }
             override fun onFling(first: MotionEvent?, last: MotionEvent, vx: Float, vy: Float): Boolean {
@@ -382,16 +390,21 @@ class GlowActivity : Activity(), ServiceConnection {
         val audio = GlowMicrophone(this, checkNotNull(capture), ::elapsedNs, runtime.preferences.getFloat("gain", 3f),
             runtime.preferences.getString("mic", "") ?: "",
             { signal("voice", "level" to it) }, ::lostMic)
-        if (granted(Manifest.permission.RECORD_AUDIO) && audio.start()) {
+        val reason = if (granted(Manifest.permission.RECORD_AUDIO)) audio.start() else "denied"
+        if (reason == null) {
+            dismissNotice()
             mic = audio
             signal("state", "mode" to "voice", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())
-        } else lostMic()
+        } else lostMic(reason)
     }
 
-    private fun lostMic() {
+    private fun lostMic(reason: String) {
         if (!live()) return
         type()
         showNotice(when {
+            reason == "lost" -> "state.mic.lost"
+            reason == "unavailable" && camera?.active() != true -> "state.mic.unavailable.alone"
+            reason != "denied" -> "state.mic.$reason" + if (camera?.active() == true) ".mobile" else ""
             camera?.active() == true -> "state.mic.denied.mobile"
             !granted(Manifest.permission.CAMERA) -> "state.both.denied"
             else -> "state.mic.denied.desktop"

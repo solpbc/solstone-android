@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow input route mic unavailable mobile.",
+  "context": "Phone glow input route mic unavailable mobile.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 320,
+  "source_revision": "24d3da029ca0d9c73c1598624ab2fe850f4730b20df84594dd2273f1a871349f",
+  "risk": "routine",
+  "auto_merge": true
+}

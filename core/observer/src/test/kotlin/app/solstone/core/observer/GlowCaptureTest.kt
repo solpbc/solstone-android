@@ -11,6 +11,7 @@ import java.io.File
 import java.time.OffsetDateTime
 import java.util.Base64
 import kotlin.io.path.createTempDirectory
+import kotlin.math.pow
 import kotlin.test.*
 
 class GlowCaptureTest {
@@ -19,6 +20,23 @@ class GlowCaptureTest {
     private fun open() = GlowCapture.open(root, at)
     private fun sealed(id: String) = root.resolve("sealed/$id/parts")
     @AfterTest fun cleanup() { root.deleteRecursively() }
+
+    @Test fun meterHoldsASoftSyllableBetweenUpdatesWithoutClippingLoudVowels() {
+        fun response(db: Int, gain: Float): Float {
+            val meter = GlowMeter()
+            meter.accept(10.0.pow(db / 20.0))
+            meter.accept(0.0)
+            meter.accept(Double.NaN)
+            val level = meter.take(gain)
+            assertEquals(0f, meter.take(gain))
+            return level
+        }
+        assertEquals(0f, response(-75, 8f))
+        assertEquals(.3564f, response(-52, 3f), .001f)
+        assertTrue(response(-52, .5f) < response(-52, 3f))
+        assertTrue(response(-25, 8f) < response(-12, 8f))
+        assertTrue(response(0, 8f) <= 1f)
+    }
 
     @Test fun cutoffUsesLastDurableElapsedEvenWithoutRecentMedia() {
         val early = open().apply { samples(0, ByteArray(32)); typing(1); checkpoint(2999) }

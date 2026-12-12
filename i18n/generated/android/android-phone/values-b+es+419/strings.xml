@@ -463,6 +463,11 @@
   <string name="m616e64726f69642e676c6f772e73746174652e63616d6572612e756e617661696c61626c65">"camera unavailable"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e64656e6965642e6465736b746f70">"microphone is off · typing only"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e64656e6965642e6d6f62696c65">"microphone is off · typing mode"</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6d69632e6c6f7374">"microphone disconnected · switched to typing"</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e67">"selected microphone isn't connected · typing only"</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e672e6d6f62696c65">"selected microphone isn't connected · typing mode"</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e616c6f6e65">"microphone isn't available · typing only"</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e6d6f62696c65">"microphone isn't available · typing mode"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow isn't ready on this device yet. it will finish setting up once this device reaches your journal."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279">"try again"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564">"glow couldn't open right now. try again in a moment."</string>

@@ -12,8 +12,13 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import app.solstone.core.observer.GlowCapture
+import app.solstone.core.observer.GlowMeter
 import java.io.Closeable
 import kotlin.math.sqrt
+
+// A route ID alone can be reassigned to another input after unplugging.
+internal fun android.media.AudioDeviceInfo.glowDeviceKey(): String =
+    "$type/$id/$productName"
 
 /** A generation owns its recorder until release. Stop joins the reader before
  * the native editor becomes writable. Meter gain never touches the samples. */
@@ -24,19 +29,29 @@ internal class GlowMicrophone(
     private val gain: Float,
     private val device: String,
     private val level: (Float) -> Unit,
-    private val lost: () -> Unit,
+    private val lost: (String) -> Unit,
 ) : Closeable {
+    private fun selected() = audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
+        .firstOrNull { it.glowDeviceKey() == device }
+
     private val audio = context.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
+    private val meter = GlowMeter()
+    private val tick = object : Runnable {
+        override fun run() {
+            if (stopAt != Long.MAX_VALUE) return
+            level(meter.take(gain))
+            main.postDelayed(this, 40)
+        }
+    }
     private var record: AudioRecord? = null
     private var reader: Thread? = null
     @Volatile private var stopAt = Long.MAX_VALUE
 
     @SuppressLint("MissingPermission")
-    fun start(): Boolean {
-        if (audio.isMicrophoneMute) return false
-        val input = if (device.isEmpty()) null else audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
-            .firstOrNull { it.id.toString() == device } ?: return false
+    fun start(): String? {
+        if (audio.isMicrophoneMute) return "unavailable"
+        val input = if (device.isEmpty()) null else selected() ?: return "selected.missing"
         return try {
             val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val mic = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
@@ -47,15 +62,16 @@ internal class GlowMicrophone(
             check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             val start = nowNs()
             reader = Thread({ read(mic, start) }, "glow-audio").also { it.start() }
-            true
+            main.post(tick)
+            null
         } catch (_: Exception) {
             close()
-            false
+            "unavailable"
         }
     }
 
     private fun read(mic: AudioRecord, start: Long) {
-        val buffer = ByteArray(1280)
+        val buffer = ByteArray(320)
         val chunk = ByteArray(16000)
         var used = 0
         var position = 0L
@@ -80,7 +96,7 @@ internal class GlowMicrophone(
                 }
                 val n = mic.read(buffer, 0, minOf(chunk.size - used, buffer.size))
                 if (n <= 0 || audio.isMicrophoneMute ||
-                    (device.isNotEmpty() && mic.routedDevice?.id?.toString() != device) ||
+                    (device.isNotEmpty() && mic.routedDevice?.glowDeviceKey() != device) ||
                     (android.os.Build.VERSION.SDK_INT >= 29 && mic.activeRecordingConfiguration?.isClientSilenced == true)
                 ) break
                 buffer.copyInto(chunk, used, 0, n)
@@ -90,15 +106,18 @@ internal class GlowMicrophone(
                     val value = (buffer[i].toInt() and 255) or (buffer[i + 1].toInt() shl 8)
                     sum += value.toDouble() * value
                 }
-                val strength = (sqrt(sum / (n / 2)) / 32768 * gain).toFloat().coerceIn(0f, 1f)
-                main.post { if (stopAt == Long.MAX_VALUE) level(strength) }
+                meter.accept(sqrt(sum / (n / 2)) / 32768)
                 if (used == chunk.size) commit()
             }
             if (used > 0) commit()
         } catch (_: Exception) {
             // No media or device identifiers in diagnostics.
         } finally {
-            main.post { if (stopAt == Long.MAX_VALUE) lost() }
+            main.post {
+                if (stopAt == Long.MAX_VALUE) lost(
+                    if (device.isNotEmpty() && selected() == null) "lost" else "unavailable",
+                )
+            }
         }
     }
 

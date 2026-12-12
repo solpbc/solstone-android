@@ -28,6 +28,7 @@ internal class GlowCamera(
     private val clock: () -> Long,
     private val live: () -> Boolean,
     private val notice: (String) -> Unit,
+    private val changed: () -> Unit,
 ) : LinearLayout(activity) {
     private val lenses = GlowLenses(activity)
     private val main = Handler(Looper.getMainLooper())
@@ -79,6 +80,8 @@ internal class GlowCamera(
 
     fun close() {
         generation++
+        animate().cancel()
+        rotationY = 0f
         running.forEach { it.stop() }
         running.clear()
         removeAllViews()
@@ -86,6 +89,7 @@ internal class GlowCamera(
 
     private fun show(wanted: String, remember: Boolean = true) {
         close()
+        changed()
         layout = when {
             wanted == "both" && canSplit -> "both"
             wanted == "off" -> "off"
@@ -125,7 +129,21 @@ internal class GlowCamera(
             layout == "off" -> { widthDp = 104f; show(last) }
             layout == "both" -> show(if (at < height / 2) last else other(last))
             canSplit -> show("both")
-            else -> show(other(layout))
+            else -> {
+                val next = other(layout)
+                if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    show(next)
+                } else {
+                    val before = generation
+                    animate().rotationY(90f).setDuration(90).withEndAction {
+                        if (before == generation && live()) {
+                            show(next)
+                            rotationY = -90f
+                            animate().rotationY(0f).setDuration(90).start()
+                        }
+                    }.start()
+                }
+            }
         }
     }
 
@@ -252,7 +270,7 @@ internal class GlowCamera(
         override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, w: Int, h: Int) = transform(w, h)
         override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean { stop(); return true }
         override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-            if (!active() || !texture.isShown || !texture.isAvailable) return
+            if (!active() || abs(rotationY) > 89f || !texture.isShown || !texture.isAvailable) return
             val at = clock()
             if (at / 1000 <= bin) return
             val image = texture.getBitmap(432, if (layout == "both") 320 else 640) ?: return

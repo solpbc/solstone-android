@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.source.garmin.watchfull" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch's storage is full. keep your watch near this phone so saved audio can move."))),
+    "android.source.getting.ready.connecting.journal" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e72656164792e636f6e6e656374696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready. connecting to your journal."))),
+    "android.source.getting.ready" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e7265616479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready…"))),
+    "android.source.give.tile.home" to PhoneMessage("m616e64726f69642e736f757263652e676976652e74696c652e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "give this a tile on home"))),
+    "android.source.grant.permissions" to PhoneMessage("m616e64726f69642e736f757263652e6772616e742e7065726d697373696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "grant permissions"))),
     "android.source.heardwatch" to PhoneMessage("m616e64726f69642e736f757263652e68656172647761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "heard from your watch"))),
     "android.source.heldphone" to PhoneMessage("m616e64726f69642e736f757263652e68656c6470686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "held on this phone"))),
     "android.source.heldwatch" to PhoneMessage("m616e64726f69642e736f757263652e68656c647761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "held on your watch"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.status.all.caught.up" to PhoneMessage("m616e64726f69642e7374617475732e616c6c2e6361756768742e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all caught up"))),
     "android.status.anythingwaitingstayshere" to PhoneMessage("m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "anything waiting stays here until you pair again."))),
     "android.status.calendar.notes.stay.phone.until" to PhoneMessage("m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar notes stay on this phone until your journal can take them."))),
-    "android.status.confirm.mark" to PhoneMessage("m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm the mark"))),
-    "android.status.confirm.mark.model.pendingcount.waiting" to PhoneMessage("m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "confirm the mark · %1\$s waiting", "other" to "confirm the mark · %1\$s waiting"))),
-    "android.status.everything.journal" to PhoneMessage("m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "everything is in your journal"))),
-    "android.status.how.phone.connects" to PhoneMessage("m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "how your phone connects"))),
-    "android.status.imports.need" to PhoneMessage("m616e64726f69642e7374617475732e696d706f7274732e6e656564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "imports need you"))),
 )

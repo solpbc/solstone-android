@@ -359,6 +359,11 @@ public final class Select {
             case "android.glow.state.camera.unavailable": return "m616e64726f69642e676c6f772e73746174652e63616d6572612e756e617661696c61626c65";
             case "android.glow.state.mic.denied.desktop": return "m616e64726f69642e676c6f772e73746174652e6d69632e64656e6965642e6465736b746f70";
             case "android.glow.state.mic.denied.mobile": return "m616e64726f69642e676c6f772e73746174652e6d69632e64656e6965642e6d6f62696c65";
+            case "android.glow.state.mic.lost": return "m616e64726f69642e676c6f772e73746174652e6d69632e6c6f7374";
+            case "android.glow.state.mic.selected.missing": return "m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e67";
+            case "android.glow.state.mic.selected.missing.mobile": return "m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e672e6d6f62696c65";
+            case "android.glow.state.mic.unavailable.alone": return "m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e616c6f6e65";
+            case "android.glow.state.mic.unavailable.mobile": return "m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e6d6f62696c65";
             case "android.glow.state.not.ready": return "m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479";
             case "android.glow.state.not.ready.retry": return "m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279";
             case "android.glow.state.open.failed": return "m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564";

@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.obsidian.firstsync" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666972737473796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first sync"))),
+    "android.obsidian.folderisntobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this folder isn't an Obsidian vault. choose your vault's folder."))),
+    "android.obsidian.journalneedsupdatebefore" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal needs an update before these notes can go in. changes wait on this phone."))),
+    "android.obsidian.lastchecked" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6c617374636865636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last checked"))),
+    "android.obsidian.markdownnotesvaultchoose" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6d61726b646f776e6e6f7465737661756c7463686f6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "markdown notes from the vault you choose go into your journal. the vault stays unchanged."))),
     "android.obsidian.notavailable" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f74617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not available"))),
     "android.obsidian.notes" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note", "other" to "%1\$s notes"))),
     "android.obsidian.pauseobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pause Obsidian"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.phone.image" to PhoneMessage("m616e64726f69642e70686f6e652e696d616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "image"))),
     "android.phone.import.saved" to PhoneMessage("m616e64726f69642e70686f6e652e696d706f72742e7361766564", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "saved on this device: %1\$s", "other" to "saved on this device: %1\$s"))),
     "android.phone.item" to PhoneMessage("m616e64726f69642e70686f6e652e6974656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "item"))),
-    "android.phone.keep.both" to PhoneMessage("m616e64726f69642e70686f6e652e6b6565702e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep both"))),
-    "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
-    "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
-    "android.phone.notifications" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications"))),
-    "android.phone.open.any.source.change.what" to PhoneMessage("m616e64726f69642e70686f6e652e6f70656e2e616e792e736f757263652e6368616e67652e77686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open any source to change what it does, and to add or remove its tile."))),
 )

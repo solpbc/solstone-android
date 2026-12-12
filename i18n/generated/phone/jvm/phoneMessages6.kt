@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.state.save.failed.storage.full" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved because storage is full. free up space on this device and try again."))),
+    "android.glow.state.send.conflict" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be added to your journal and stayed on this device."))),
+    "android.import.add.journal" to PhoneMessage("m616e64726f69642e696d706f72742e6164642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add to your journal?"))),
+    "android.import.add.journal.n2" to PhoneMessage("m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add to your journal"))),
+    "android.import.adds.pdfs.audio.images.text" to PhoneMessage("m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "adds any file you choose here or share from other apps. your journal works out what it is."))),
     "android.import.cancel.row.name" to PhoneMessage("m616e64726f69642e696d706f72742e63616e63656c2e726f772e6e616d65", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "cancel %1\$s"))),
     "android.import.checking.journal" to PhoneMessage("m616e64726f69642e696d706f72742e636865636b696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking your journal."))),
     "android.import.copy.already.gone.so.only" to PhoneMessage("m616e64726f69642e696d706f72742e636f70792e616c72656164792e676f6e652e736f2e6f6e6c79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the copy is already gone, so this only clears it from here."))),
@@ -57,9 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.import.review.detail.general" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e64657461696c2e67656e6572616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved in your journal. preview and confirm to start."))),
     "android.import.review.detail.hour" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e64657461696c2e686f7572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved in your journal. review within an hour before your journal removes the waiting copy."))),
     "android.import.review.detail.journal" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e64657461696c2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting in your journal. preview and confirm to start."))),
-    "android.import.review.expired.detail" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the waiting copy in your journal expired. this device still holds the file."))),
-    "android.import.review.expired.label" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e657870697265642e6c6162656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "expired"))),
-    "android.import.review.in.journal.a11y" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c2e61313179", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "review %1\$s in your journal"))),
-    "android.import.review.in.journal" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "review in your journal"))),
-    "android.import.review.scope.pair" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e73636f70652e70616972", listOf(PhoneArgument("days", "string", ""), PhoneArgument("thoughts", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),
 )

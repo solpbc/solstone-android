@@ -70,6 +70,7 @@
             android:exported="false" />
         <activity
             android:name=".GlowActivity"
+            android:theme="@style/GlowTheme"
             android:exported="false"
             android:excludeFromRecents="true"
             android:windowSoftInputMode="adjustNothing"
