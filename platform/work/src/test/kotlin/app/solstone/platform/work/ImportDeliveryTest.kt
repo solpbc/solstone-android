@@ -30,11 +30,16 @@ import kotlin.test.assertTrue
 
 class ImportDeliveryTest {
     private class Dao : ImportDao {
+        var refuseProgress = false
         val rows = ConcurrentHashMap<String, ImportItemRow>()
         val recent = ConcurrentHashMap<String, ImportRecentReceiptRow>()
         var delivery: ImportDeliveryRow? = null
         override fun insert(row: ImportItemRow) { rows[row.id] = row }
-        override fun update(row: ImportItemRow): Int = if (rows.containsKey(row.id)) { rows[row.id] = row; 1 } else 0
+        override fun update(row: ImportItemRow): Int {
+            if (!rows.containsKey(row.id) || (refuseProgress && row.progressTimestamp != null)) return 0
+            rows[row.id] = row
+            return 1
+        }
         override fun delete(id: String): Int = if (rows.remove(id) != null) 1 else 0
         override fun byId(id: String): ImportItemRow? = rows[id]
         override fun all(): List<ImportItemRow> = rows.values.sortedWith(compareBy<ImportItemRow> { it.createdAt }.thenBy { it.id })
@@ -163,6 +168,30 @@ class ImportDeliveryTest {
         assertNull(dao.byId(id))
         assertFalse(Files.exists(root.resolve(id)))
         assertEquals("A", dao.delivery?.instanceId)
+    }
+
+    @Test
+    fun savedReceiptMustBeDurableAndStartMustNameThatReceipt() {
+        setUp()
+        val id = share()
+        val payload = root.resolve(id).resolve("payload")
+        val original = Files.readAllBytes(payload)
+        dao.refuseProgress = true
+        val refused = Journal(saved())
+        assertEquals(ImportStageResult.RETRY, deliver(refused))
+        assertEquals(listOf(save), refused.paths)
+        assertNull(dao.byId(id)!!.progressTimestamp)
+        assertTrue(original.contentEquals(Files.readAllBytes(payload)))
+
+        dao.refuseProgress = false
+        val wrong = Journal(saved(), started("20261019_101501"))
+        assertEquals(ImportStageResult.RETRY, deliver(wrong))
+        assertEquals("20261019_101500", dao.byId(id)!!.progressTimestamp)
+        assertTrue(original.contentEquals(Files.readAllBytes(payload)))
+        val retry = Journal(started())
+        assertEquals(ImportStageResult.CLEAN, deliver(retry))
+        assertEquals(listOf(start), retry.paths)
+        assertNull(dao.byId(id))
     }
 
     @Test

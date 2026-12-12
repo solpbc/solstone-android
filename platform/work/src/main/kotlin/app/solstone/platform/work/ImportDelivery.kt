@@ -471,7 +471,7 @@ private fun startSaved(
         }
     }
     stopped(store, id, pairingCurrent)?.let { return it }
-    val outcome = wire.start(path, timestamp)
+    val outcome = wire.start(path, timestamp, id)
     // A proved delivery belongs to the journal that accepted this item, even after re-pairing.
     if (outcome !is MobileImportOutcome.Delivered || store.isCancelRequested(id)) {
         stopped(store, id, pairingCurrent)?.let { return it }
@@ -824,6 +824,8 @@ private fun deliverResumable(
         val commitOutcome = wire.commitUpload(uploadId, id, sha256)
         stopped(store, id, pairingCurrent)?.let { return it }
         when (commitOutcome) {
+            is ResumableCommitOutcome.AlreadyImported ->
+                return acknowledge(store, id, instanceId, commitOutcome.importId) { retried("receipt", it) }
             is ResumableCommitOutcome.Saved -> {
                 return startSaved(wire, store, id, commitOutcome.path, commitOutcome.timestamp, instanceId, journalVersion, pairingCurrent, retried)
             }
@@ -913,7 +915,9 @@ private fun probeAlreadyCompleted(
         is ResumableCreateOutcome.AlreadyImported ->
             acknowledge(store, id, instanceId, probed.importId) { retried("receipt", it) }
         is ResumableCreateOutcome.Open -> {
-            if (probed.fresh) runCatching { wire.abortUpload(probed.uploadId) }
+            if (probed.fresh && probed.uploadId != store.item(id)?.uploadId) {
+                runCatching { wire.abortUpload(probed.uploadId) }
+            }
             null
         }
         ResumableCreateOutcome.AuthStop -> ItemStep.AUTH_STOP
