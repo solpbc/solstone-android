@@ -1668,9 +1668,9 @@ android.folders.off.reason = ce dossier est désactivé. ce qui est déjà dans 
 
 android.folders.fact.stays = ce qui est déjà dans ton journal y reste si tu supprimes un fichier du dossier, si tu mets cette source en pause ou si tu la désactives.
 
-android.folders.fact.other.on = pour les fichiers hors des types que tu choisis, y compris les types non reconnus, seuls les noms et les détails vont dans ton journal. pour les types choisis, il en va de même si un fichier est trop volumineux ou illisible.
+android.folders.fact.other.on = pour les types de fichiers que tu ne choisis pas ou que l’appli ne reconnaît pas, seuls les noms et les détails vont dans ton journal. si un fichier est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails.
 
-android.folders.fact.other.off = seuls les fichiers des types que tu choisis vont dans ton journal. si l’un de ces fichiers est trop volumineux ou illisible, seuls son nom et ses détails y vont.
+android.folders.fact.other.off = seuls les types de fichiers que tu choisis vont dans ton journal. l’appli ignore les fichiers qu’elle ne reconnaît pas, comme une transcription illisible. si un fichier d’un type que tu as choisi est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails.
 
 android.folders.items.count = { $count ->
     [one] { $count } élément

@@ -1646,9 +1646,9 @@ android.folders.off.reason = questa cartella è disattiva. quello che è già ne
 
 android.folders.fact.stays = quello che è già nel tuo diario resta se elimini un file dalla cartella, metti in pausa o disattivi questa fonte.
 
-android.folders.fact.other.on = per i file dei tipi che non scegli, anche quelli non riconosciuti, nel tuo diario arrivano solo il nome e i dettagli. lo stesso vale per i file dei tipi scelti troppo grandi o illeggibili.
+android.folders.fact.other.on = per i tipi di file che non scegli o che l'app non riconosce, nel tuo diario arrivano solo i nomi e i dettagli. se un file è troppo grande o il tuo diario non riesce a leggerne il contenuto, l'aggiornamento della cartella include solo il nome e i dettagli del file.
 
-android.folders.fact.other.off = nel tuo diario arrivano solo i tipi che scegli. se un file è troppo grande o illeggibile, arrivano solo il nome e i dettagli.
+android.folders.fact.other.off = nel tuo diario arrivano solo i tipi di file che scegli. l'app salta i file che non riconosce, come una trascrizione illeggibile. se un file di un tipo che hai scelto è troppo grande o il tuo diario non riesce a leggerne il contenuto, l'aggiornamento della cartella include solo il nome e i dettagli del file.
 
 android.folders.items.count = { $count ->
     [one] 1 elemento
