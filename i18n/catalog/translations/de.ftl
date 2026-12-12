@@ -296,9 +296,9 @@ android.folders.facet.setup.help = jedes Segment aus diesem Ordner wird { $facet
 
 android.folders.facet.unpaired = verbinde ein Journal, um eine Facette zu wählen.
 
-android.folders.fact.other.off = nur Dateien der gewählten Typen gelangen in dein Journal. Ist eine davon zu groß oder kann sie nicht gelesen werden, gelangen nur ihr Name und ihre Details hinein.
+android.folders.fact.other.off = nur die gewählten Dateitypen gelangen in dein Journal. die App überspringt Dateien, die sie nicht erkennt, etwa ein unlesbares Transkript. ist eine Datei eines gewählten Typs zu groß oder kann dein Journal ihren Inhalt nicht lesen, enthält der Ordnereintrag nur ihren Namen und ihre Details.
 
-android.folders.fact.other.on = bei Dateien anderer oder unbekannter Typen gelangen nur Namen und Details in dein Journal. Das gilt auch für Dateien der gewählten Typen, die zu groß sind oder nicht gelesen werden können.
+android.folders.fact.other.on = bei nicht gewählten oder von der App nicht erkannten Dateitypen gelangen nur Namen und Details in dein Journal. ist eine Datei zu groß oder kann dein Journal ihren Inhalt nicht lesen, enthält der Ordnereintrag nur ihren Namen und ihre Details.
 
 android.folders.fact.stays = was schon in deinem Journal ist, bleibt dort, wenn du eine Datei aus dem Ordner löschst, pausierst oder die Quelle ausschaltest.
 

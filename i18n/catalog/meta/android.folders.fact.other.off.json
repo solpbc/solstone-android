@@ -1,6 +1,6 @@
 {
   "description": "the solstone app, to the owner",
-  "context": "the solstone app, to the owner",
+  "context": "Folder details, other files off. Distinguish files the app cannot classify from selected files whose contents the journal declines.",
   "surfaces": [
     "phone"
   ],
@@ -9,8 +9,8 @@
   ],
   "arguments": [],
   "format_intent": "text",
-  "max_length": 141,
-  "source_revision": "9dc45c40fa5da474c4215d311dfbdc20b1d2af931ab0eea542e952fe7fcdc86c",
+  "max_length": 266,
+  "source_revision": "1804c62e0a5f913b90d66a89d2237370c483e4b7cc558ee136864bdefa84a1d8",
   "risk": "routine",
   "auto_merge": true
 }
