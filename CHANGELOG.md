@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- an import could look finished too soon. the copy now stays on your device until your journal confirms it received the item.
+
 ## [2.1.70] - 2026-12-12
 
 ### Fixed

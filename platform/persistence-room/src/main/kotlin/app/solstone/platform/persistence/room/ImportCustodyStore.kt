@@ -97,7 +97,7 @@ sealed interface ImportCancelResult {
     data object Gone : ImportCancelResult
     data object Delivered : ImportCancelResult
     data class SignalledInFlight(val uploadId: String?, val uploadInstanceId: String?) : ImportCancelResult
-    data class RemovedLocally(val uploadId: String?, val uploadInstanceId: String?) : ImportCancelResult
+    data class RemovedLocally(val uploadId: String?, val uploadInstanceId: String?, val size: Long) : ImportCancelResult
 }
 data class ImportBackoff(val attemptCount: Int, val nextAttemptAt: Long)
 data class ImportCandidate(
@@ -1042,7 +1042,7 @@ class ImportCustodyStore(
             resumingItems.remove(key)
             cancelRequested.remove(key)
             event = ImportUploadProgressEvent(id, row.uploadId, row.uploadOffset, row.byteSize, "cancelled", row.uploadResumable)
-            ImportCancelResult.RemovedLocally(row.uploadId, row.uploadInstanceId)
+            ImportCancelResult.RemovedLocally(row.uploadId, row.uploadInstanceId, row.byteSize)
         }
         event?.let(::notifyProgress)
         return result
@@ -1244,6 +1244,7 @@ class ImportCustodyStore(
             val importId = row.reviewImportId
             if (row.state == IMPORT_STATE_READY_TO_REVIEW &&
                 row.reviewInstanceId == instance &&
+                (row.progressTimestamp == null || row.progressTimestamp == importId) &&
                 isValidAsciiImportId(importId) &&
                 kindKey(root, row.id) !in inFlight
             ) {
@@ -1310,6 +1311,7 @@ class ImportCustodyStore(
             val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return@withLock ImportChange.GONE
             if (kindKey(root, id) in inFlight) return@withLock ImportChange.IN_FLIGHT
             if (row.state != IMPORT_STATE_READY_TO_REVIEW ||
+                (row.progressTimestamp != null && row.progressTimestamp != expectedImportId) ||
                 row.reviewImportId != expectedImportId ||
                 row.reviewInstanceId != expectedInstanceId
             ) {
@@ -1334,6 +1336,7 @@ class ImportCustodyStore(
             val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return@withLock ImportChange.GONE
             if (kindKey(root, id) in inFlight) return@withLock ImportChange.IN_FLIGHT
             if (row.state != IMPORT_STATE_READY_TO_REVIEW ||
+                (row.progressTimestamp != null && row.progressTimestamp != expectedImportId) ||
                 row.reviewImportId != expectedImportId ||
                 row.reviewInstanceId != expectedInstanceId
             ) {

@@ -186,11 +186,11 @@ class ResumableImportRunnerTest {
                             method == "GET" && path == "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
                             method == "GET" && path == "/api/system/status" -> HttpResponse(200, emptyMap(), """{"capabilities":["resumable_import_uploads"]}""".toByteArray())
                             method == "GET" && path == "/app/import/api/sources" -> HttpResponse(200, emptyMap(), """{"sources":[],"resumable":{"threshold_bytes":500,"chunk_bytes":$advertised,"max_file_bytes":${payload.size}}}""".toByteArray())
-                            method == "POST" && path == "/app/import/api/uploads" -> HttpResponse(201, emptyMap(), """{"status":"open","upload_id":"upl_run","next_offset":0,"total_bytes":${payload.size},"chunk_bytes":$advertised}""".toByteArray())
-                            method == "GET" && path == "/app/import/api/uploads/upl_run" -> HttpResponse(200, emptyMap(), """{"status":"open","upload_id":"upl_run","next_offset":${serverData.size()},"total_bytes":${payload.size},"chunk_bytes":$advertised,"phase":"sending"}""".toByteArray())
+                            method == "POST" && path == "/app/import/api/uploads" -> HttpResponse(201, emptyMap(), """{"status":"open","client_item_id":"$id","upload_id":"upl_run","next_offset":0,"total_bytes":${payload.size},"chunk_bytes":$advertised}""".toByteArray())
+                            method == "GET" && path == "/app/import/api/uploads/upl_run" -> HttpResponse(200, emptyMap(), """{"status":"open","client_item_id":"$id","upload_id":"upl_run","next_offset":${serverData.size()},"total_bytes":${payload.size},"chunk_bytes":$advertised,"phase":"sending"}""".toByteArray())
                             method == "POST" && path == "/app/import/api/uploads/upl_run/commit" -> {
                                 commitSha256 = (parseJson(body!!.toString(Charsets.UTF_8)) as Map<*, *>)["sha256"] as String
-                                HttpResponse(200, emptyMap(), """{"status":"staged","path":"/imports/20261125_120001/archive.bin","timestamp":"20261125_120001","replay":false}""".toByteArray())
+                                HttpResponse(200, emptyMap(), """{"status":"staged","client_item_id":"$id","recommended_action":"start","path":"/imports/20261125_120001/archive.bin","timestamp":"20261125_120001","replay":false}""".toByteArray())
                             }
                             method == "POST" && path == "/app/import/api/start" -> HttpResponse(200, emptyMap(), """{"status":"ok","task_id":"t1","import_id":"20261125_120001"}""".toByteArray())
                             else -> error("unexpected $method $path")
