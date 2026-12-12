@@ -167,6 +167,8 @@ internal fun classifyFile(
     val isImage = ext in supported.acceptedImageExtensions || ext in supported.convertibleImageExtensions
 
     val screenshot = isScreenshot && isImage
+    // Missing bytes after a required probe cannot authorize a document or note fallback.
+    if (!screenshot && noteBytes == null && supported.needsTranscriptProbe(ext, sizeBytes)) return null
     val layout = if (!screenshot && ext in supported.transcriptExtensions) recognize(ext, noteBytes) else Layout.NO_MATCH
     val fileKind = when {
         screenshot -> FileKind.SCREENSHOT
@@ -204,6 +206,10 @@ internal fun classifyFile(
 
 internal const val MAX_STRUCTURED_EXPORT_BYTES = 32L * 1024 * 1024
 private val structuredExtensions = setOf("json", "html", "csv", "tsv")
+
+internal fun SupportedList.needsTranscriptProbe(ext: String?, size: Long): Boolean =
+    ext in transcriptExtensions && (ext in documentExtensions || ext in noteExtensions) &&
+        classificationLimit(ext, this)?.let { size <= it } == true
 
 internal fun classificationLimit(extension: String?, supported: SupportedList): Long? {
     val ext = extension?.lowercase(Locale.ROOT) ?: return null

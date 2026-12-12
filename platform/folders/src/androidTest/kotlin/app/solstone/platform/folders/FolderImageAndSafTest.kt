@@ -20,6 +20,11 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.solstone.core.folders.StagedPartPayload
+import app.solstone.core.folders.prepareFolderUpload
+import app.solstone.core.folders.buildFolderMultipartBody
+import app.solstone.core.folders.mediaTypeForPartName
+import app.solstone.core.folders.FileExistence
 import app.solstone.core.folders.BeginSetupResult
 import app.solstone.core.folders.ConfirmResult
 import app.solstone.core.folders.DeliveryMode
@@ -96,6 +101,85 @@ class FolderImageAndSafTest {
         val uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FWork")
         assertEquals("primary:Documents/Work", AndroidFolderFileSystem.canonicalPathFor(uri, "primary:Documents/Work"))
         assertEquals("Documents › Work", AndroidFolderFileSystem.friendlyLabelFor(uri, "primary:Documents/Work", "Work"))
+    }
+
+    @Test
+    fun paddedTranscriptMultipart() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val tree = Uri.parse("content://app.solstone.test.folders.cache/tree/root")
+        val now = 1_795_689_600_000L
+        val both = SupportedList(documentExtensions = setOf("tsv"), transcriptExtensions = setOf("tsv"))
+        val transcript = " start\tend\ttext \n0\t1\tHi".toByteArray()
+        val ordinary = "id\tname\n0\tHi".toByteArray()
+        for (trial in listOf("stat", "open", "fresh", "ordinary")) {
+            val dir = temp.newFolder(trial)
+            val provider = FakeDocumentsProvider(dir).apply {
+                attachInfo(app, ProviderInfo().apply {
+                    authority = tree.authority
+                    exported = false
+                    applicationInfo = app.applicationInfo
+                })
+            }
+            val bytes = if (trial == "ordinary") ordinary else transcript
+            provider.put("valid", "valid.tsv", "text/tab-separated-values", bytes, now - 310_000L)
+            val fs = AndroidFolderFileSystem(
+                SafFolder(ContentResolver.wrap(provider)) { it == tree },
+                FolderScreenshotCache(File(dir, "cache")),
+            )
+            val ledger = File(dir, "ledger.json")
+            fun setup(list: SupportedList): FolderEngine {
+                val engine = FolderEngine(ledger, fs, MutableClock(now))
+                engine.updateSupported(list)
+                val id = (engine.beginSetup(tree.toString(), "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+                assertTrue(engine.setKinds(id, FolderKinds(transcripts = false, other = false)))
+                assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+                return engine
+            }
+
+            val engine = if (trial == "fresh") {
+                provider.failOpenOnce = true
+                setup(both)
+            } else {
+                // Reconstruct a document queued before the padded header was recognized.
+                val legacy = setup(both.copy(transcriptExtensions = emptySet()))
+                assertEquals(FileKind.DOCUMENT, legacy.nextDelivery(false)!!.contentFiles.single().kind)
+                provider.failQueryOnce = trial == "stat"
+                provider.failOpenOnce = trial != "stat"
+                FolderEngine(ledger, fs, MutableClock(now)).apply { updateSupported(both) }
+            }
+            assertFalse(provider.failQueryOnce || provider.failOpenOnce)
+            assertNull(trial, engine.nextDelivery(false))
+            engine.scanAll()
+            val delivery = engine.nextDelivery(false)
+            if (trial != "ordinary") {
+                assertNull(trial, delivery)
+                continue
+            }
+
+            val part = delivery!!.contentFiles.single()
+            val staged = File(dir, "c_01.tsv")
+            val hash = fs.copyToFileAndHash(delivery.treeUri, part.documentId, part.relPath, staged, both.maxContentBytes)!!
+            assertEquals(part.contentHash, hash)
+            assertEquals(sha256Hex(ordinary), hash)
+            assertEquals(FileExistence.Present, fs.checkExists(delivery.treeUri, part.documentId, part.relPath))
+            val item = StagedPartPayload(part.eventId, staged.name, hash, mediaTypeForPartName(staged.name), staged.length()) {
+                staged.inputStream()
+            }
+            val body = buildFolderMultipartBody(prepareFolderUpload(delivery, listOf(item)), "test-boundary")
+            val buffer = ByteArray(100)
+            val stream = java.io.ByteArrayOutputStream()
+            try {
+                while (true) {
+                    val n = body.readChunk(buffer, 0, buffer.size)
+                    if (n < 0) break
+                    stream.write(buffer, 0, n)
+                }
+            } finally {
+                body.close()
+            }
+            val ending = "\r\n\r\n" + ordinary.toString(Charsets.UTF_8) + "\r\n--test-boundary--\r\n"
+            assertTrue(stream.toByteArray().toString(Charsets.UTF_8).endsWith(ending))
+        }
     }
 
     @Test
@@ -344,6 +428,8 @@ class FolderImageAndSafTest {
 
     private class FakeDocumentsProvider(private val dir: File) : ContentProvider() {
         private val docs = LinkedHashMap<String, DocEntry>()
+        @Volatile var failQueryOnce = false
+        @Volatile var failOpenOnce = false
         val partialIds = HashSet<String>()
         val openedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         private fun flags(id: String) = if (id in partialIds) Document.FLAG_PARTIAL else 0
@@ -391,6 +477,10 @@ class FolderImageAndSafTest {
                     }
                 }
                 else -> MatrixCursor(cols).apply {
+                    if (last == "valid" && failQueryOnce) {
+                        failQueryOnce = false
+                        throw IllegalStateException("one synthetic query failure")
+                    }
                     val d = docs[last]
                     if (d != null) {
                         addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), flags(d.id)))
@@ -403,6 +493,10 @@ class FolderImageAndSafTest {
 
         override fun openFile(uri: Uri, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
             val id = uri.lastPathSegment ?: throw FileNotFoundException("missing id")
+            if (id == "valid" && failOpenOnce) {
+                failOpenOnce = false
+                throw FileNotFoundException("one synthetic open failure")
+            }
             openedIds.add(id)
             if (id in failOpenIds) throw FileNotFoundException("simulated transient failure for $id")
             val d = docs[id] ?: throw FileNotFoundException("missing $id")

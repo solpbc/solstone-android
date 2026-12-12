@@ -296,6 +296,9 @@ class FolderEngine(
         }
     }
 
+    private fun PendingEvent.hasLiveContentAt(path: String): Boolean =
+        relPath == path && notePayload == null && delivery == DeliveryMode.CONTENT
+
     private fun readClassification(tree: String, id: String?, path: String, ext: String?, size: Long): ByteArray? {
         val limit = classificationLimit(ext, supported) ?: return null
         return if (size <= limit) fs.readBytes(tree, id, path, limit) else null
@@ -351,6 +354,7 @@ class FolderEngine(
 
     fun updateSupported(list: SupportedList) {
         if (supported == list && awaitingClassification.isEmpty()) return
+        val retryOnly = supported == list
         val previouslyBlocked = awaitingClassification.toSet()
         awaitingClassification.clear()
         supported = list
@@ -359,30 +363,60 @@ class FolderEngine(
             val entries = folder.pending.listIterator()
             while (entries.hasNext()) {
                 val event = entries.next()
-                if (event.verb != ActivityVerb.ADDED && event.verb != ActivityVerb.EDITED) continue
-                val document = event.kind == FileKind.DOCUMENT && event.metadata.extension in list.transcriptExtensions
-                if (event.kind != FileKind.OTHER && event.kind != FileKind.NOTE && !document) continue
+                if (retryOnly && event.id !in previouslyBlocked) continue
+                if (event.verb != ActivityVerb.ADDED && event.verb != ActivityVerb.EDITED && event.verb != ActivityVerb.REVISED) continue
+                // A refused attachment has already fallen back to details. Only unrecognized
+                // files can acquire content when a new extension becomes supported.
+                if (event.delivery != DeliveryMode.CONTENT && event.kind != FileKind.OTHER) continue
                 val ext = event.metadata.extension ?: continue
+                val overlap = list.needsTranscriptProbe(ext, event.metadata.sizeBytes)
+                val document = event.kind == FileKind.DOCUMENT && ext in list.transcriptExtensions
+                val retry = event.id in previouslyBlocked
+                if (event.kind != FileKind.OTHER && event.kind != FileKind.NOTE && !document &&
+                    !(retry && event.kind == FileKind.TRANSCRIPT && overlap)) continue
                 if (ext !in list.documentExtensions && ext !in list.transcriptExtensions) continue
-                if (event.id in previouslyBlocked) awaitingClassification.add(event.id)
-                val meta = fs.stat(folder.treeUri, event.documentId, event.relPath) ?: continue
-                if (meta.sizeBytes != event.metadata.sizeBytes || meta.modifiedMs != event.metadata.modifiedMs) continue
-                val bytes = readClassification(folder.treeUri, event.documentId, event.relPath, ext, meta.sizeBytes)
-                if (event.id in previouslyBlocked && bytes == null) continue
+                // An existence check later in the pass cannot replace a failed classification.
+                if (overlap || retry) awaitingClassification.add(event.id)
+                val snapshot = event.notePayload?.toByteArray()
+                val meta = if (snapshot != null) event.metadata else {
+                    val live = fs.stat(folder.treeUri, event.documentId, event.relPath) ?: continue
+                    if (live.sizeBytes != event.metadata.sizeBytes || live.modifiedMs != event.metadata.modifiedMs) {
+                        // Wait until a settled walk has reconciled this exact version.
+                        val tracked = folder.files[event.relPath] ?: continue
+                        if (tracked.sizeBytes != live.sizeBytes || tracked.modifiedMs != live.modifiedMs ||
+                            tracked.documentId != event.documentId) continue
+                    }
+                    live
+                }
+                val bytes = snapshot ?: readClassification(folder.treeUri, event.documentId, event.relPath, ext, meta.sizeBytes)
+                if (retry && bytes == null && classificationLimit(ext, list)?.let { meta.sizeBytes <= it } == true) continue
                 val (kind, rawDelivery) = classifyFile(ext, meta.sizeBytes, false, bytes, folder.kinds, list, recognizeTranscript)
                     ?: run {
                         awaitingClassification.add(event.id)
                         continue
                     }
-                awaitingClassification.remove(event.id)
                 val delivery = folder.effectiveDelivery(kind, rawDelivery)
-                if (kind == event.kind || (kind != FileKind.DOCUMENT && kind != FileKind.TRANSCRIPT && kind != FileKind.OTHER)) continue
+                val refreshLiveHash = overlap && snapshot == null
+                if ((kind == event.kind && !refreshLiveHash) ||
+                    (kind != FileKind.DOCUMENT && kind != FileKind.TRANSCRIPT && kind != FileKind.OTHER)) {
+                    awaitingClassification.remove(event.id)
+                    continue
+                }
                 val hash = if (delivery == DeliveryMode.CONTENT) {
-                    bytes?.let(::sha256Hex) ?: fs.sha256Hex(folder.treeUri, event.documentId, event.relPath, list.maxContentBytes) ?: continue
+                    bytes?.let(::sha256Hex)
+                        ?: fs.sha256Hex(folder.treeUri, event.documentId, event.relPath, list.maxContentBytes)
+                        ?: continue
                 } else null
+                awaitingClassification.remove(event.id)
+                if (kind == event.kind && delivery == event.delivery && meta == event.metadata && hash == event.contentHash) continue
                 if (delivery == DeliveryMode.IGNORE) entries.remove()
-                else entries.set(event.copy(kind = kind, delivery = delivery, contentHash = hash, notePayload = null))
-                folder.files[event.relPath]?.let { folder.files[event.relPath] = it.copy(kind = kind, delivery = delivery, contentHash = hash) }
+                else entries.set(event.copy(
+                    kind = kind, delivery = delivery, contentHash = hash, metadata = meta,
+                    notePayload = event.notePayload.takeIf { delivery == DeliveryMode.CONTENT },
+                ))
+                if (snapshot == null) folder.files[event.relPath]?.let {
+                    folder.files[event.relPath] = it.copy(kind = kind, delivery = delivery, contentHash = hash)
+                }
                 changed = true
             }
         }
@@ -1250,7 +1284,6 @@ class FolderEngine(
      * opted-in folder's walk snapshot in [pendingPhotoWalks] for out-of-lock chunked probing.
      */
     fun scanAll(onlyFolderId: String? = null): Boolean {
-        if (awaitingClassification.isNotEmpty()) updateSupported(supported)
         val nowMs = clock.nowMs()
         var dirty = false
         for (idx in folders.indices) {
@@ -1263,6 +1296,8 @@ class FolderEngine(
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
             if (scanOne(idx, nowMs)) dirty = true
         }
+        // Also covers a renamed pending item or a revision released during this walk.
+        if (awaitingClassification.isNotEmpty()) updateSupported(supported)
         if (dirty) save()
         return dirty
     }
@@ -1399,16 +1434,20 @@ class FolderEngine(
                         sizeBytes = cand.sizeBytes,
                         modifiedMs = cand.modifiedMs,
                     )
-                    if (!oldTracked.deliveredToJournal) {
-                        for (i in current.pending.indices) {
-                            if (current.pending[i].relPath == matchedOld) {
-                                current.pending[i] = current.pending[i].copy(
-                                    relPath = cand.relPath,
-                                    documentId = cand.documentId,
-                                )
-                            }
-                        }
-                    } else {
+                    for (i in current.pending.indices) {
+                        val pending = current.pending[i]
+                        if (pending.relPath != matchedOld) continue
+                        val recheck = pending.notePayload == null && pending.delivery == DeliveryMode.CONTENT &&
+                            supported.needsTranscriptProbe(cand.metadata.extension, cand.sizeBytes)
+                        if (oldTracked.deliveredToJournal && !(pending.isRevision && recheck)) continue
+                        if (recheck) awaitingClassification.add(pending.id)
+                        current.pending[i] = pending.copy(
+                            relPath = cand.relPath,
+                            documentId = cand.documentId,
+                            metadata = if (recheck) cand.metadata else pending.metadata,
+                        )
+                    }
+                    if (oldTracked.deliveredToJournal) {
                         val evStamp = clock.stampAt(nowMs)
                         current.pending.add(
                             PendingEvent(
@@ -1560,9 +1599,22 @@ class FolderEngine(
                     recognize = recognizeTranscript,
                 ) ?: run {
                     extraUnreadable++
+                    if (supported.needsTranscriptProbe(file.metadata.extension, file.sizeBytes)) {
+                        current.pending.filter { it.hasLiveContentAt(file.relPath) }.forEach { awaitingClassification.add(it.id) }
+                    }
                     continue
                 }
                 val delivery = current.effectiveDelivery(kind, rawDelivery)
+                if (delivery != DeliveryMode.CONTENT && supported.needsTranscriptProbe(file.metadata.extension, file.sizeBytes)) {
+                    current.pending.removeAll { it.hasLiveContentAt(file.relPath) }
+                    current.files[file.relPath]?.let {
+                        // The superseded hash no longer has a queued copy. Keep lastSentHash
+                        // so reverting to an acknowledged version still cancels a revision.
+                        current.files[file.relPath] = it.copy(
+                            contentHash = null, pendingRevisionSaveMs = null, pendingRevisionHash = null,
+                        )
+                    }
+                }
                 if (delivery == DeliveryMode.IGNORE) continue
 
                 val newHash = if (delivery == DeliveryMode.CONTENT) {
@@ -1796,6 +1848,9 @@ class FolderEngine(
                     isRevision = true,
                 ),
             )
+            if (supported.needsTranscriptProbe(metadata.extension, metadata.sizeBytes)) {
+                awaitingClassification.add(current.pending.last().id)
+            }
             current.files[tracked.relPath] = tracked.copy(
                 pendingRevisionSaveMs = null,
                 pendingRevisionHash = null,
