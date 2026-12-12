@@ -154,7 +154,11 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     fun onResume() {
         resumed = true
-        tileUnlockAwaitingResume?.let { attempt -> activity.window.decorView.post { promptForTile(attempt) } }
+        tileUnlockAwaitingResume?.let { attempt ->
+            activity.window.decorView.post {
+                if (tileUnlockAwaitingResume == attempt) promptForTile(attempt)
+            }
+        }
         val secure = keyguard.isDeviceSecure
         if (available != secure) {
             val lostLock = available && !secure
@@ -282,8 +286,9 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
      * prompt waits for [onResume], at most [TILE_UNLOCK_WAIT_MS]. A prompt already showing, a pending
      * credential result or a device no longer secure refuses at once.
      */
-    fun confirmForTile(done: (Boolean) -> Unit) {
-        val attempt = tileUnlock.begin(done)
+    fun confirmForTile(valid: () -> Boolean, done: (Boolean) -> Unit) {
+        val attempt = tileUnlock.begin(done, valid)
+        if (!tileUnlock.isPending(attempt)) return
         if (activePrompt != null || credentialResult != null || !keyguard.isDeviceSecure) {
             tileUnlock.complete(attempt, false)
             return
@@ -299,15 +304,16 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     private fun promptForTile(attempt: Long) {
         tileUnlockAwaitingResume = null
         tileUnlockBound.removeCallbacksAndMessages(null)
-        if (!tileUnlock.isPending(attempt)) return
+        if (!tileUnlock.mayPrompt(attempt)) return
         challenge(
+            mayPrompt = { tileUnlock.mayPrompt(attempt) },
             success = { tileUnlock.complete(attempt, true) },
             failure = { tileUnlock.complete(attempt, false) },
         )
     }
 
     @Suppress("DEPRECATION")
-    private fun challenge(failure: () -> Unit = {}, success: () -> Unit) {
+    private fun challenge(mayPrompt: () -> Boolean = { true }, failure: () -> Unit = {}, success: () -> Unit) {
         if (!resumed || activePrompt != null || credentialResult != null || !keyguard.isDeviceSecure) {
             failure()
             return
@@ -332,7 +338,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             if (activePrompt != attempt) return
             try {
                 val intent = keyguard.createConfirmDeviceCredentialIntent(title, null)
-                if (intent == null) finish(false) else {
+                if (intent == null || !mayPrompt()) finish(false) else {
                     credentialResult = finish
                     credentials.launch(intent)
                 }
@@ -355,7 +361,9 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             }
             val cancel = CancellationSignal()
             cancellation = cancel
-            builder.build().authenticate(cancel, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            val prompt = builder.build()
+            if (!mayPrompt()) return finish(false)
+            prompt.authenticate(cancel, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = finish(true)
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
                     if (Build.VERSION.SDK_INT == 28 && code in setOf(BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE,

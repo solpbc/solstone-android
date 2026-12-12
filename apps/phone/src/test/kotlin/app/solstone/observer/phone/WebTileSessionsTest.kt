@@ -1151,6 +1151,114 @@ class WebTileSessionsTest {
         assertTrue(got.isEmpty())
     }
 
+    private inner class DeferredUnlock : WebTileLaunchPort {
+        val gate = WebTileUnlockGate()
+        var attempt = 0L
+        val answers = mutableListOf<WebTileOpenResult>()
+        val opener = WebTileOpener(this)
+        fun launch() = opener.open(WebTileEntry.LINK, tileId) { answers += it }
+        override fun platformShortfall(): String? = null
+        override fun checkNow(done: (TilesFresh?) -> Unit) {
+            val fresh = TilesFresh(10L, TilesStatus(TilesAvailability.On("p"), "A"))
+            sessions.onFresh(fresh)
+            done(fresh)
+        }
+        override fun lockEpoch() = sessions.lockEpoch
+        override fun epochAfterRead(start: Long, fresh: TilesFresh?) = sessions.epochAfterRead(start, fresh)
+        override fun deviceLock() = true
+        override fun confirmUnlock(valid: () -> Boolean, done: (Boolean) -> Unit) {
+            attempt = gate.begin(done, valid)
+        }
+        override fun openPinPath() = error("unexpected PIN")
+        override fun showNotice(notice: WebTileNotice) = error("unexpected notice")
+        override fun begin(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit) {
+            sessions.open(request, result)
+        }
+        override fun dashboardAdmitted() = false
+        override fun tilesSeenOn() = true
+        override fun post(task: () -> Unit) = task()
+        override fun postDelayed(delayMs: Long, task: () -> Unit) = Unit
+    }
+
+    @Test
+    fun deferredChallengesCheckAuthorityBeforePromptAndCredentialFallback() {
+        val pending = DeferredUnlock()
+        fun refused(revoke: () -> Unit) {
+            pending.launch()
+            val id = pending.attempt
+            val before = pending.answers.size
+            revoke()
+            assertFalse(pending.gate.mayPrompt(id))
+            assertFalse(pending.gate.mayPrompt(id))
+            pending.gate.complete(id, true)
+            assertEquals(WebTileOpenResult.Unavailable("not_available"), pending.answers.drop(before).single())
+            assertTrue(started.isEmpty())
+        }
+        refused { sessions.onLock() }
+        refused { sessions.onFresh(TilesFresh(11L, TilesStatus(TilesAvailability.On("p"), "B"))) }
+        refused {
+            assertTrue(pending.gate.mayPrompt(pending.attempt))
+            sessions.onFresh(null) // before the credential fallback
+        }
+        pending.launch()
+        val stale = pending.attempt
+        pending.launch()
+        assertFalse(pending.gate.mayPrompt(stale))
+        assertTrue(pending.gate.mayPrompt(pending.attempt))
+        pending.gate.complete(pending.attempt, true)
+        assertEquals(1, started.size)
+    }
+
+    @Test
+    fun idleStatusRevokesAConcurrentUnlockBeforeFetchingAnyDescriptor() {
+        val gone = HttpResponse(404, emptyMap(), """{"reason_code":"session_not_found"}""".encodeToByteArray())
+        dataReply = { _, _ -> gone }
+        for (reply in listOf(
+            """{"capabilities":["tiles"],"tiles_pins_rev":"p","dashboard_lock_revision":"B"}""",
+            """{"capabilities":["tiles"],"tiles_pins_rev":"p"}""",
+            """{"capabilities":[],"dashboard_lock_revision":"A"}""",
+        )) {
+            val s = opened(revision = "A")
+            val pending = DeferredUnlock()
+            pending.launch()
+            assertTrue(pending.gate.mayPrompt(pending.attempt))
+            val before = started.size
+            statusReply = { ok(reply) }
+            val packages = requests.count { it.endsWith("/package") }
+            assertNull(sessions.relay(s, """{"id":"a"}"""))
+            assertEquals(packages, requests.count { it.endsWith("/package") })
+            assertEquals(WebTileClose.SILENT, s.closed)
+            pending.gate.complete(pending.attempt, true)
+            assertEquals(WebTileOpenResult.Unavailable("not_available"), pending.answers.single())
+            assertEquals(before, started.size)
+        }
+    }
+
+    @Test
+    fun unchangedOrSupersededIdleReadsLeaveTheNextOpeningAlone() {
+        val gone = HttpResponse(404, emptyMap(), """{"reason_code":"session_not_found"}""".encodeToByteArray())
+        dataReply = { _, _ -> gone }
+        for (supersede in listOf(false, true)) {
+            val s = opened(revision = "A")
+            val pending = DeferredUnlock()
+            statusReply = {
+                if (supersede) {
+                    opened(revision = "A")
+                    pending.launch()
+                    ok("""{"capabilities":[]}""")
+                } else {
+                    pending.launch()
+                    ok("""{"capabilities":["tiles"],"tiles_pins_rev":"p","dashboard_lock_revision":"A"}""")
+                }
+            }
+            assertNull(sessions.relay(s, """{"id":"a"}"""))
+            val before = started.size
+            assertTrue(pending.gate.mayPrompt(pending.attempt))
+            pending.gate.complete(pending.attempt, true)
+            assertEquals(before + 1, started.size)
+        }
+    }
+
     @Test
     fun idleCheckClosesWhenTheLockOrPackageMoved() {
         val gone = HttpResponse(404, emptyMap(), """{"reason_code":"session_not_found"}""".encodeToByteArray())
@@ -1274,7 +1382,7 @@ class WebTileSessionsTest {
             override fun lockEpoch() = sessions.lockEpoch
             override fun epochAfterRead(start: Long, fresh: TilesFresh?) = sessions.epochAfterRead(start, fresh)
             override fun deviceLock() = false
-            override fun confirmUnlock(done: (Boolean) -> Unit) = error("unexpected prompt")
+            override fun confirmUnlock(valid: () -> Boolean, done: (Boolean) -> Unit) = error("unexpected prompt")
             override fun openPinPath(): Boolean { pinCalls++; return true }
             override fun showNotice(notice: WebTileNotice) { notices += notice }
             override fun begin(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit) = error("unexpected open")

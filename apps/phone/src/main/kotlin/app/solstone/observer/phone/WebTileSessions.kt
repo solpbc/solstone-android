@@ -641,8 +641,18 @@ internal class WebTileSessions(
         } catch (_: IOException) {
             null
         }
+        val atOpen = synchronized(lock) {
+            if (s.closed != null || current !== s) return WebTileIdleVerdict.CLOSE_SILENT
+            // This read bypasses the pins poller. Revoke pending opens before doing any more IO.
+            if (status != null && WebTileLockRule.revokes(s.request.revisionAtOpen, status)) {
+                lockEpoch++
+                revokingRead = null
+                lastRevision = status.dashboardLockRevision
+                return WebTileIdleVerdict.CLOSE_SILENT
+            }
+            s.descriptor?.manifestCid
+        } ?: return WebTileIdleVerdict.CLOSE_SILENT
         val descriptor = try { fetchDescriptor(client, s.request.tileId) } catch (_: Exception) { null }
-        val atOpen = synchronized(lock) { s.descriptor?.manifestCid } ?: return WebTileIdleVerdict.CLOSE_SILENT
         val verdict = WebTileLockRule.idleVerdict(s.request.revisionAtOpen, status, atOpen, descriptor)
         if (verdict != WebTileIdleVerdict.REOPEN) return verdict
         return try {

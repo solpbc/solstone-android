@@ -31,7 +31,7 @@ class WebTileOpenerTest {
         override fun platformShortfall() = shortfall
         override fun checkNow(done: (TilesFresh?) -> Unit) { if (answerRead) done(read()) else pendingReads += done }
         override fun deviceLock() = deviceLock
-        override fun confirmUnlock(done: (Boolean) -> Unit) { unlocks += done }
+        override fun confirmUnlock(valid: () -> Boolean, done: (Boolean) -> Unit) { unlocks += done }
         override fun openPinPath(): Boolean { pinPathCalls++; return pinOpens }
         override fun showNotice(notice: WebTileNotice) { notices += notice }
         override fun begin(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit) { begun += request; result(WebTileOpenResult.Opened) }

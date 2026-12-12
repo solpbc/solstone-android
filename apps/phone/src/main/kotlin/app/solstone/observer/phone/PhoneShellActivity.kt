@@ -258,8 +258,8 @@ class PhoneShellActivity : ComponentActivity() {
             )
             override fun checkNow(done: (TilesFresh?) -> Unit) = (application as PhoneApplication).tilePins.checkNow(done)
             override fun deviceLock(): Boolean = ::dashboardLock.isInitialized && dashboardLock.enabled && dashboardLock.available
-            override fun confirmUnlock(done: (Boolean) -> Unit) {
-                if (::dashboardLock.isInitialized) dashboardLock.confirmForTile(done) else done(false)
+            override fun confirmUnlock(valid: () -> Boolean, done: (Boolean) -> Unit) {
+                if (::dashboardLock.isInitialized) dashboardLock.confirmForTile(valid, done) else done(false)
             }
             override fun openPinPath(): Boolean = openJournalAt(WebTileSessions.MANAGE_PATH)
             override fun showNotice(notice: WebTileNotice) {

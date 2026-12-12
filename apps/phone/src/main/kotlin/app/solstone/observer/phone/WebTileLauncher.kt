@@ -27,7 +27,7 @@ internal interface WebTileLaunchPort {
     /** The app's device lock is enabled and available. */
     fun deviceLock(): Boolean
     /** The BiometricPrompt unlock; completes exactly once. */
-    fun confirmUnlock(done: (Boolean) -> Unit)
+    fun confirmUnlock(valid: () -> Boolean, done: (Boolean) -> Unit)
     /** Open the journal at `/app/tiles/` for the PIN; false when the sheet can't open. */
     fun openPinPath(): Boolean
     fun showNotice(notice: WebTileNotice)
@@ -115,7 +115,7 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
             return port.begin(request, result)
         }
         if (request.deviceLock) {
-            port.confirmUnlock { ok ->
+            port.confirmUnlock(valid = { mine == generation && port.lockEpoch() == epoch }) { ok ->
                 when {
                     mine != generation -> result(WebTileOpenResult.Unavailable(WebTileOpenFailure.BUSY.reason))
                     !ok || port.lockEpoch() != epoch -> result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
