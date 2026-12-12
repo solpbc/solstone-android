@@ -3,6 +3,7 @@
 
 package app.solstone.platform.screen
 
+import app.solstone.core.sources.CaptureExclusion
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SilencedFact
 import app.solstone.core.model.SourceKind
@@ -212,7 +213,8 @@ class ScreenContinuousSourceEngine(
                 val display = sessionHolder.currentVirtualDisplay.get() ?: break
                 val geometry = sessionHolder.currentGeometry.get() ?: break
                 val end = windowStart(nowProvider()) + ScreenConstants.WINDOW_MS
-                val finish = capturePortion(sink, run, display, geometry, end, permit)
+                val lease = CaptureExclusion.phone.ordinary() ?: continue
+                val finish = lease.use { capturePortion(sink, run, display, geometry, end, permit) }
                 pending = finish
                 run.finalizer.execute { try { finish() } catch (t: Throwable) { fail(run, t) } }
                 pending = null

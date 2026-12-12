@@ -10,6 +10,17 @@ import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 
 class ScreenCaptureGateTest {
+    @Test fun privateInputCutsThePortionWithoutStoppingTheProjection() {
+        val gate = ScreenCaptureGate()
+        val before = gate.openPortion()!!
+        checkNotNull(app.solstone.core.sources.CaptureExclusion.phone.reserve(100)).use {
+            assertFalse(before.allowsFrame())
+            assertNull(gate.openPortion())
+        }
+        assertFalse(before.allowsFrame())
+        assertTrue(gate.openPortion()!!.allowsFrame())
+    }
+
     @Test fun lockedAndDisplayOffCannotOpenAPortion() {
         var interactive = false
         var keyguard = true

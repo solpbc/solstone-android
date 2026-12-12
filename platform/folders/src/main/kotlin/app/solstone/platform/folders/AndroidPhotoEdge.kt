@@ -3,6 +3,7 @@
 
 package app.solstone.platform.folders
 
+import app.solstone.core.screenshots.PrivateScreens
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
@@ -680,6 +681,12 @@ class AndroidPhotoEdge(
                 if (!isExternal) counters.recordRemoteHydration()
                 counters.recordFullRead()
                 counters.recordOriginalPreparation()
+                if (PrivateScreens.current?.let {
+                        it.hasHistory() && it.excludes(targetFile, saf.documentMetadata(uri, docId, signal)?.file?.modifiedMs)
+                    } == true) {
+                    targetFile.delete()
+                    return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
+                }
                 val stagedHeader = inspectHeaderFromLocalFile(targetFile)
                 val transformReason = classifySafOriginalTrust(
                     isExternal = isExternal,
@@ -801,6 +808,10 @@ class AndroidPhotoEdge(
             return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not stat original photo"))
         }
 
+        if (PrivateScreens.current?.excludes(targetFile, before.file.modifiedMs) == true) {
+            targetFile.delete()
+            return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
+        }
         val provenAfter = safOriginalBytesProvenProvider()
         counters.recordFullRead()
         counters.recordOriginalPreparation()

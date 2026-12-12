@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state mic denied desktop. quiet inline pill inside Glow when mic permission denied and no camera is active.",
+  "context": "Phone glow state mic denied desktop. quiet inline pill inside Glow when mic permission denied and no camera is active.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "eaefe5d608b95e962bde2a5977fced47f1807682e49ec441d77434523aa80931",
+  "risk": "routine",
+  "auto_merge": true
+}

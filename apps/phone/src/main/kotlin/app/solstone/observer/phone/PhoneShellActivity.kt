@@ -1780,6 +1780,8 @@ class PhoneShellActivity : ComponentActivity() {
                     android.net.Uri.parse("package:$packageName"))) },
             )
             androidx.compose.runtime.CompositionLocalProvider(
+                app.solstone.observer.formfactor.phone.LocalPhoneGlow provides
+                    if (BuildConfig.GLOW) glowBinding(this@PhoneShellActivity) else null,
                 LocalPhoneImport provides importBinding,
                 LocalPhoneCalendar provides calendarBinding,
                 LocalPhoneSharedSources provides PhoneSharedSourceInfo(visibleSources) { shared.refresh(detail = true) },

@@ -3,6 +3,7 @@
 
 package app.solstone.platform.audio
 
+import app.solstone.core.sources.CaptureExclusion
 import app.solstone.core.model.GapEvent
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SilencedFact
@@ -265,10 +266,15 @@ class AudioContinuousSourceEngine(
                 val emission = gapEmission(windowStart, nowProvider(), "storage")
                 if (!emitSafely(sink, emission, token)) break
                 nextRestartGap = restartGap(emission.captureEndEpochMs)
-                if (!sleepUntilWindowEnd(windowEnd, token)) break
+                if (!sleepUntilWindowEnd(windowEnd, token) && Thread.currentThread().isInterrupted) break
                 continue
             }
 
+            val lease = CaptureExclusion.phone.ordinary()
+            if (lease == null) {
+                sleeper(100L)
+                continue
+            }
             val held = HeldWindow(sealHold)
             try {
                 val outcome = recordWindow(windowStart, windowEnd, nextRestartGap, token, held)
@@ -276,10 +282,11 @@ class AudioContinuousSourceEngine(
                     if (!emitSafely(sink, outcome.emission, token)) break
                 }
                 nextRestartGap = restartGap(outcome.emission.captureEndEpochMs)
-                if (outcome.interrupted) break
+                if (outcome.interrupted && Thread.currentThread().isInterrupted) break
             } finally {
                 // The sink queues the feed on the pipeline's one thread, so the window
                 // is released only after the recording has been fed into it.
+                lease.close()
                 held.release()
             }
         }
@@ -447,6 +454,7 @@ class AudioContinuousSourceEngine(
 
     private fun sleepUntilWindowEnd(windowEnd: Long, token: Any?): Boolean {
         while (running.get() && currentToken.get() === token) {
+            if (CaptureExclusion.phone.held) return false
             val remaining = windowEnd - nowProvider()
             if (remaining <= 0L) return true
             try {

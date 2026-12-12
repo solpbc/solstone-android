@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile body single. lead paragraph on single-concurrent-camera devices.",
+  "context": "Phone glow guide mobile body single. lead paragraph on single-concurrent-camera devices.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 201,
+  "source_revision": "e8079502e347d6d362979395b56edfbfa169ca5fac2b15c60b61e96da7235e36",
+  "risk": "routine",
+  "auto_merge": true
+}

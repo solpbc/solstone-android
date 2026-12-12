@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow settings cameras both. option.",
+  "context": "Phone glow settings cameras both. option.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "44f548ca0c3e8c11354b0a783f53cce4fdf7ce48a3531f4f3005086f0e831185",
+  "risk": "routine",
+  "auto_merge": true
+}

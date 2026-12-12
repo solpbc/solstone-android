@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow mode type a11y. accessible action to switch to typing mode.",
+  "context": "Phone glow mode type a11y. accessible action to switch to typing mode.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "1968f3bd417538073677dc7a52cdba7f7588197d13f8fef2ea01f4ec1b06dac5",
+  "risk": "routine",
+  "auto_merge": true
+}

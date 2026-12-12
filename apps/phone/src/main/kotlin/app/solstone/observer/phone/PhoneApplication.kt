@@ -87,7 +87,21 @@ class PhoneApplication : ObserverApplication(
     gapListener = { kind, source, reason, material ->
         PhoneDiagLog.emit(DiagEvent.GapRow(kind, source, reason, material))
     },
-), app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
+), app.solstone.platform.work.GlowWorkerHost, app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
+    internal val glow by lazy { PhoneGlow(this) }
+
+    override fun pendingGlows() = if (BuildConfig.GLOW && !AgeSignalGate.closed()) glow.delivery.pending() else 0
+
+    override fun deliverGlow(
+        client: app.solstone.core.pl.PlHttpClient,
+        fingerprint: String,
+        current: () -> Boolean,
+    ): app.solstone.core.observer.GlowResult {
+        if (!BuildConfig.GLOW || AgeSignalGate.closed()) return app.solstone.core.observer.GlowResult.CLEAN
+        runtime.container()
+        return glow.deliver(client, fingerprint, current)
+    }
+
     internal val sharedSources by lazy { phoneSharedSources(this) }
     internal val sourcesCatalog by lazy { phoneSourcesCatalog(this) }
     internal val tilePins by lazy { phoneTilePins(this) }
@@ -184,11 +198,13 @@ class PhoneApplication : ObserverApplication(
             SolstoneTileHost.initTileProcess(this)
             return
         }
+        if (BuildConfig.GLOW) glow.recover()
         PhoneDiagLog.install(applicationContext.filesDir)
         ObserverForegroundService.lifecycleDiag = { PhoneDiagLog.appendRaw(it) }
         SyncWorker.syncDiag = { PhoneDiagLog.appendRaw(it) }
         DialDiagnostics.sink = { PhoneDiagLog.appendRaw(it) }
         app.solstone.platform.work.ImportUploadWake.onNetworkRecovery = {
+            if (BuildConfig.GLOW && !AgeSignalGate.closed()) glow.reconnected()
             ImportUploadJobService.wakeOnNetworkRecovery()
             ImportUploadScheduler.resumePendingLargeImports(applicationContext)
         }
@@ -729,6 +745,7 @@ class PhoneApplication : ObserverApplication(
         sourcesCatalog // Subscribe to pairing/confirmation changes before showing the shell.
         tilePins // Restore or clear the pairing's stored pin list before showing the shell.
         followPairing()
+        if (BuildConfig.GLOW) glow.follow()
         // ⚠ Installed here rather than passed in, because the container is shared with surfaces that
         // have no stop control. Without it a stopped source reads `setting up / getting ready…`
         // while nothing is getting ready.

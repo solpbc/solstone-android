@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.core.observer
+
+import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.parseJson
+import app.solstone.core.pl.toJson
+import java.io.File
+import java.time.OffsetDateTime
+import java.util.Base64
+import kotlin.io.path.createTempDirectory
+import kotlin.test.*
+
+class GlowCaptureTest {
+    private val root = createTempDirectory("glow").toFile()
+    private val at = OffsetDateTime.parse("2026-04-03T23:59:58.123-07:00")
+    private fun open() = GlowCapture.open(root, at)
+    private fun sealed(id: String) = root.resolve("sealed/$id/parts")
+    @AfterTest fun cleanup() { root.deleteRecursively() }
+
+    @Test fun cutoffUsesLastDurableElapsedEvenWithoutRecentMedia() {
+        val early = open().apply { samples(0, ByteArray(32)); typing(1); checkpoint(2999) }
+        val later = open().apply { samples(0, ByteArray(32)); typing(1); checkpoint(3000) }
+        val empty = open().apply { typing(0); edit("draft", 200); edit("", 500); checkpoint(8000) }
+        assertTrue(GlowCapture.recover(root))
+        assertFalse(sealed(early.id).exists())
+        assertFalse(sealed(empty.id).exists())
+        val receipt = sealed(later.id).resolve("finish").json()
+        assertEquals("3000", receipt["duration_ms"].toString())
+        assertEquals(at.toString(), receipt["opened_at"])
+        assertEquals(true, receipt["owner"])
+        assertTrue(GlowCapture.recover(root))
+        assertEquals(1, GlowDelivery(root).pending())
+    }
+
+    @Test fun modesAndBins() {
+        val capture = open()
+        capture.samples(0, ByteArray(33 * 2))
+        assertFails { capture.typing(1) }
+        capture.typing(2)
+        assertFails { capture.samples(2, ByteArray(16)) }
+        capture.edit("gone", 4)
+        capture.edit("final", 5)
+        assertTrue(capture.frame(true, 6, byteArrayOf(1)))
+        assertTrue(capture.frame(false, 7, byteArrayOf(2)))
+        assertFalse(capture.frame(true, 8, byteArrayOf(3)))
+        capture.finish(10)
+        capture.seal()
+        assertFails { capture.frame(false, 1000, byteArrayOf(4)) }
+        val items = sealed(capture.id).resolve("0").json()["items"] as List<*>
+        assertEquals(listOf("voice", "front", "rear", "writing"), items.map { (it as Map<*, *>)["kind"] })
+        val body = Base64.getDecoder().decode((items.last() as Map<*, *>)["data"] as String)
+        assertEquals("""{"typing_ms":[[2,10]],"text":"final"}""", body.decodeToString())
+    }
+
+    @Test fun interruptedErasureCannotResurrectText() {
+        val capture = open().apply { samples(0, ByteArray(32)); typing(1); edit("gone", 10); checkpoint(3010) }
+        root.resolve("active/${capture.id}/editing").commitBytes(byteArrayOf(1))
+        assertTrue(GlowCapture.recover(root))
+        val items = sealed(capture.id).resolve("0").json()["items"] as List<*>
+        assertEquals("voice", (items.single() as Map<*, *>)["kind"])
+    }
+
+    @Test fun writingSplitsAcrossUtf8AndWavSlashesStayLiteral() {
+        val prefix = """{"typing_ms":[[60000,60000]],"text":""" + '"'
+        val text = "a".repeat(GLOW_ITEM_LIMIT - prefix.length - 1) + "🌌"
+        val capture = open().apply {
+            samples(0, ByteArray(1920000) { -1 })
+            typing(60000)
+            edit(text, 60000)
+            finish(60000)
+            seal()
+        }
+        val files = sealed(capture.id)
+        val data = files.listFiles()!!.filter { it.name != "finish" }.sortedBy { it.name.toInt() }
+        assertTrue(data.all { it.length() <= GLOW_PART_LIMIT })
+        val chunks = data.flatMap { it.json()["items"] as List<*> }.map { it as Map<*, *> }
+            .filter { it["kind"] == "writing" }.map { Base64.getDecoder().decode(it["data"] as String) }
+        assertEquals(2, chunks.size)
+        assertEquals(0xf0.toByte(), chunks[0].last())
+        assertEquals(text, (parseJson((chunks[0] + chunks[1]).decodeToString()) as Map<*, *>)["text"])
+        val hashes = data.fold(ByteArray(0)) { b, file -> b + file.readBytes().glowHash() }
+        assertEquals(hashes.glowHash().hexDigest(), files.resolve("finish").json()["parts_sha256"])
+    }
+
+    private class Journal : PlHttpClient {
+        var reply: (String, MutableMap<String, Any>) -> Int = { _, _ -> 201 }
+        var status = """{"capabilities":["glow"]}"""
+        val sent = mutableListOf<Pair<String, ByteArray>>()
+        var bundles = 0
+        var bundle = byteArrayOf()
+        override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
+            fun answer(code: Int, bytes: ByteArray) = HttpResponse(code, emptyMap(), bytes)
+            if (path == "/api/system/status") return answer(200, status.toByteArray())
+            if (path.endsWith("/bundle")) { bundles++; return answer(200, bundle) }
+            assertEquals("POST", method)
+            assertEquals("3", headers["X-Solstone-Protocol-Version"])
+            val request = parseJson(checkNotNull(body).decodeToString()) as Map<*, *>
+            sent.add(path.substringAfterLast('/') to body)
+            val fields = mutableMapOf("id" to request["id"]!!, "sha256" to body.glowHash().hexDigest())
+            request["index"]?.let { fields["index"] = it }
+            return answer(reply(path, fields), toJson(fields).toByteArray())
+        }
+    }
+
+    private fun thought() = open().apply { typing(0); edit("final", 1); finish(1); seal() }
+
+    @Test fun lostFinishReceiptAndNewWorker() {
+        thought()
+        val journal = Journal()
+        journal.reply = { path, _ -> if (path.endsWith("finish")) error("lost"); 201 }
+        val queue = GlowDelivery(root).apply { pair("a") }
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        assertEquals(1, queue.pending())
+        journal.reply = { _, _ -> 200 }
+        val resumed = GlowDelivery(root).apply { pair("a") }
+        assertEquals(GlowResult.CLEAN, resumed.sync(journal, "a") { true })
+        assertEquals(0, resumed.pending())
+        assertEquals(listOf("part","finish","finish"), journal.sent.map { it.first })
+        assertContentEquals(journal.sent[1].second, journal.sent[2].second)
+        assertEquals(1, journal.bundles)
+    }
+
+    @Test fun conflictDoesNotStrandOtherWorkAndWrongReceiptsCannotRetire() {
+        val bad = thought()
+        thought()
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        journal.reply = { _, fields -> if (fields["id"] == bad.id) { fields["reason_code"] = "glow_conflict"; 409 } else 201 }
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        assertEquals(1, queue.pending())
+        for (key in listOf("index", "sha256", "id")) {
+            journal.reply = { _, fields -> fields[key] = "wrong"; 200 }
+            assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        }
+        journal.reply = { path, fields -> if (path.endsWith("finish")) fields.remove("sha256"); 201 }
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        queue.pair(null)
+        queue.pair("b")
+        journal.reply = { _, _ -> 201 }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "b") { true })
+        assertEquals(listOf("part", "finish"), journal.sent.takeLast(2).map { it.first })
+        assertEquals(0, queue.pending())
+    }
+    private fun resource(name: String) = checkNotNull(javaClass.getResourceAsStream("/glow/$name")).use { it.readBytes() }
+
+    @Test fun publishedIngestBodiesMatchFrozenReplay() {
+        val cases = (parseJson(resource("ingest.json").decodeToString()) as Map<*, *>)["cases"] as List<*>
+        for (entry in cases) {
+            val fixture = entry as Map<*, *>
+            val finish = fixture["finish"] as Map<*, *>
+            val id = (parseJson(finish["body"] as String) as Map<*, *>)["id"] as String
+            val files = sealed(id).apply { mkdirs() }
+            val parts = fixture["parts"] as List<*>
+            parts.forEachIndexed { index, part ->
+                files.resolve(index.toString()).writeText((part as Map<*, *>)["body"] as String)
+            }
+            files.resolve("finish").writeText(finish["body"] as String)
+            val queue = GlowDelivery(root).apply { pair("a") }
+            val journal = Journal()
+            journal.reply = { _, fields ->
+                val index = (fields["index"] as? Number)?.toInt()
+                val expected = if (index == null) finish else parts[index] as Map<*, *>
+                assertEquals(expected["body"], journal.sent.last().second.decodeToString())
+                assertEquals(parseJson(expected["receipt"] as String), fields)
+                200
+            }
+            assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+            assertEquals(0, queue.pending())
+        }
+    }
+
+    private fun bundle(words: List<String>): ByteArray = toJson(mapOf(
+        "v" to 1, "stars" to Base64.getEncoder().encodeToString(resource("stars.glow")),
+        "garden" to Base64.getEncoder().encodeToString(resource("garden.glow")),
+        "words" to words,
+    )).toByteArray()
+
+    @Test fun freshCacheAfterFailureWithdrawalAndReplacement() {
+        val journal = Journal()
+        var time = 50000L
+        fun worker() = GlowDelivery(root, now = { time }).apply { pair("a") }
+        val queue = worker()
+        queue.sync(journal, "a") { true }
+        assertNull(queue.load())
+        journal.bundle = bundle(listOf("cedar"))
+        time += 31000
+        worker().sync(journal, "a") { true }
+        assertEquals(listOf("cedar"), queue.load()?.words)
+        journal.bundle = bundle(emptyList())
+        time += 86399999
+        worker().sync(journal, "a") { true }
+        assertEquals(2, journal.bundles)
+        time++
+        journal.bundle = bundle(listOf("🌌".repeat(25)))
+        worker().sync(journal, "a") { true }
+        assertEquals(listOf("cedar"), queue.load()?.words)
+        time += 31000
+        journal.bundle = bundle(emptyList())
+        worker().sync(journal, "a") { true }
+        assertTrue(queue.load()!!.words.isEmpty())
+        journal.status = "bad"
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        assertNotNull(queue.load())
+        journal.status = """{"capabilities":[]}"""
+        queue.sync(journal, "a") { true }
+        assertNull(worker().load())
+        queue.pair(null)
+        assertFalse(root.resolve("cache").exists())
+    }
+
+    @Test fun corruptAndSwappedPackagesAreRefused() {
+        val ok = bundle(listOf("🌌".repeat(24)))
+        val data = GlowBundle.verified(ok)
+        assertFalse(GlowBundle.pinned("stars", data.garden))
+        data.stars[17] = data.stars[17].inc()
+        assertFalse(GlowBundle.pinned("stars", data.stars))
+        for (words in listOf(listOf(""), listOf("A"), listOf(" x"), listOf("a","a"), listOf("a\nb"))) {
+            assertFails { GlowBundle.verified(bundle(words)) }
+        }
+    }
+    @Test fun lostStagingReplaysAndRevocationFencesTheFinalReply() {
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        thought()
+        var incomplete = true
+        journal.reply = { path, fields ->
+            if (path.endsWith("finish") && incomplete) {
+                incomplete = false
+                fields["reason_code"] = "glow_incomplete"
+                409
+            } else {
+                if (path.endsWith("finish")) { queue.pair(null); queue.pair("b") }
+                200
+            }
+        }
+        assertEquals(GlowResult.CHANGED, queue.sync(journal, "a") { true })
+        assertEquals(listOf("part", "finish", "part", "finish"), journal.sent.map { it.first })
+        assertContentEquals(journal.sent[0].second, journal.sent[2].second)
+        assertEquals(1, queue.pending())
+        journal.reply = { _, _ -> 200 }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "b") { true })
+        assertContentEquals(journal.sent[0].second, journal.sent[4].second)
+    }
+
+    @Test fun absentOrUnreadableCapabilityNeverSends() {
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        thought()
+        for (status in listOf("{}", "invalid", """{"capabilities":["glows"]}""", """{"capabilities":[1]}""")) {
+            journal.status = status
+            queue.sync(journal, "a") { true }
+            assertTrue(journal.sent.isEmpty())
+            assertEquals(0, journal.bundles)
+            assertEquals(1, queue.pending())
+        }
+    }
+}

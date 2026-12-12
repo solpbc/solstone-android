@@ -48,6 +48,26 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class AudioContinuousSourceEngineTest {
+    @Test fun privateInputWaitsForRecorderRelease() {
+        val entering = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val now = AtomicLong(OFF_BOUNDARY_EPOCH_MS)
+        val engine = createEngine(
+            nowProvider = now::get,
+            sleeper = { now.addAndGet(AudioContinuousSourceEngine.WINDOW_MS) },
+            recorderFactory = FirstFinishWaitsRecorderFactory(entering, resume),
+        )
+        try {
+            engine.start(EmissionSink { })
+            assertTrue(entering.await(2, TimeUnit.SECONDS))
+            assertEquals(null, app.solstone.core.sources.CaptureExclusion.phone.reserve(20))
+        } finally {
+            resume.countDown()
+            engine.stop()
+        }
+        checkNotNull(app.solstone.core.sources.CaptureExclusion.phone.reserve(2000)).close()
+    }
+
     @Test
     fun repeatedStartFailureClearsOnGoodStartEvenWhenTheWindowIsEmpty() {
         val permits = java.util.concurrent.Semaphore(0)

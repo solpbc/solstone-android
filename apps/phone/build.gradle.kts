@@ -89,6 +89,7 @@ android {
 
     defaultConfig {
         applicationId = "app.solstone.observer.phone"
+        buildConfigField("boolean", "GLOW", "false")
         minSdk = 26
         targetSdk = 36
         versionCode = 108
@@ -112,6 +113,7 @@ android {
         }
         named("androidTest") {
             assets.srcDir(rootProject.file("contracts/push-i18n/cases"))
+            assets.srcDir(rootProject.file("core/observer/src/test/resources/glow"))
         }
     }
 
@@ -133,6 +135,7 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "GLOW", providers.gradleProperty("solstone.glow").orNull?.toBooleanStrict()?.toString() ?: "false")
             buildConfigField("boolean", "PUSH_REGISTRATION", "true")
         }
         release {

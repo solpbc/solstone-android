@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow settings mic auto. default option.",
+  "context": "Phone glow settings mic auto. default option.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "dbbeb941befc437665ff04081b7ff8ac8d73f105ee1d157d764746e8dceef6a1",
+  "risk": "routine",
+  "auto_merge": true
+}

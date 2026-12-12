@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state android os floor sub. sub-line.",
+  "context": "Phone glow state android os floor sub. sub-line.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "3e284b14bbf7becdb065c0cac4c9b02e59bc9ceb8a3b1dbaff50bef19b0f4e3b",
+  "risk": "routine",
+  "auto_merge": true
+}

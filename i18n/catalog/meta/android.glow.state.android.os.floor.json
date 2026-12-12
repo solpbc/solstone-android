@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state android os floor. provisional plain notice.",
+  "context": "Phone glow state android os floor. provisional plain notice.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "5755d249511ec4f952a923c43b2fee46fdc81ec964b538d029fbafb58d7d97f0",
+  "risk": "routine",
+  "auto_merge": true
+}

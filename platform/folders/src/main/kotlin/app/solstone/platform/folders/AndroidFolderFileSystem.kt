@@ -3,6 +3,7 @@
 
 package app.solstone.platform.folders
 
+import app.solstone.core.screenshots.PrivateScreens
 import android.content.Context
 import android.net.Uri
 import android.os.CancellationSignal
@@ -135,6 +136,22 @@ class AndroidFolderFileSystem(
                     if (size == null || size < 0L || modified == null) {
                         unreadable++
                         return@walk null
+                    }
+                    // Filter before rename matching, cached classification and photo planning.
+                    val privateScreens = PrivateScreens.current
+                    if (privateScreens?.hasHistory() == true &&
+                        (ext in setOf("png", "jpg", "jpeg", "webp") || doc.mimeType?.startsWith("image/") == true) &&
+                        size <= SCREENSHOT_MAX_BYTES
+                    ) {
+                        when (detectScreenshot(uri, doc.file, relPath, signal)) {
+                            null -> { unreadable++; return@walk null }
+                            true -> {
+                                val bytes = readBytes(treeUri, doc.file.documentId, relPath, SCREENSHOT_MAX_BYTES)
+                                if (bytes == null) { unreadable++; return@walk null }
+                                if (privateScreens.excludes(bytes, modified)) return@walk null
+                            }
+                            false -> Unit
+                        }
                     }
                     WalkedFile(
                         relPath = relPath,
@@ -388,7 +405,9 @@ class AndroidFolderFileSystem(
         } catch (_: Exception) {
             false
         }
-        if (!ok) {
+        if (!ok || PrivateScreens.current?.let {
+                it.hasHistory() && it.excludes(targetFile, stat(treeUri, docId, relPath)?.modifiedMs)
+            } == true) {
             runCatching { targetFile.delete() }
             return null
         }

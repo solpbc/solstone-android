@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state not ready retry. action when journal is reachable.",
+  "context": "Phone glow state not ready retry. action when journal is reachable.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "792b970ee1cc04df695b3cc5b2f74194c23593ca0544074d1273612a9894e871",
+  "risk": "routine",
+  "auto_merge": true
+}

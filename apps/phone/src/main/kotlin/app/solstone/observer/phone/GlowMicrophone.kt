@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.observer.phone
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
+import app.solstone.core.observer.GlowCapture
+import java.io.Closeable
+import kotlin.math.sqrt
+
+/** A generation owns its recorder until release. Stop joins the reader before
+ * the native editor becomes writable. Meter gain never touches the samples. */
+internal class GlowMicrophone(
+    context: Context,
+    private val capture: GlowCapture,
+    private val now: () -> Long,
+    private val gain: Float,
+    private val device: String,
+    private val level: (Float) -> Unit,
+    private val lost: () -> Unit,
+) : Closeable {
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+    private var record: AudioRecord? = null
+    private var reader: Thread? = null
+    @Volatile private var stopAt = Long.MAX_VALUE
+
+    @SuppressLint("MissingPermission")
+    fun start(): Boolean {
+        if (audio.isMicrophoneMute) return false
+        val input = if (device.isEmpty()) null else audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .firstOrNull { it.id.toString() == device } ?: return false
+        return try {
+            val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val mic = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 32000))
+            record = mic
+            if (input != null) check(mic.setPreferredDevice(input))
+            mic.startRecording()
+            check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            val start = now()
+            reader = Thread({ read(mic, start) }, "glow-audio").also { it.start() }
+            true
+        } catch (_: Exception) {
+            close()
+            false
+        }
+    }
+
+    private fun read(mic: AudioRecord, start: Long) {
+        val buffer = ByteArray(1280)
+        val chunk = ByteArray(16000)
+        var used = 0
+        var position = 0L
+        fun commit() {
+            val at = start + position / 32
+            val valid = if (stopAt == Long.MAX_VALUE) used else minOf(used.toLong(), ((stopAt - start) * 32 - position).coerceAtLeast(0L)).toInt()
+            if (valid > 0) capture.samples(at, chunk.copyOf(valid))
+            position += used
+            used = 0
+        }
+        try {
+            while (stopAt == Long.MAX_VALUE) {
+                val n = mic.read(buffer, 0, minOf(chunk.size - used, buffer.size))
+                if (n <= 0 || audio.isMicrophoneMute ||
+                    (device.isNotEmpty() && mic.routedDevice?.id?.toString() != device) ||
+                    (android.os.Build.VERSION.SDK_INT >= 29 && mic.activeRecordingConfiguration?.isClientSilenced == true)
+                ) break
+                buffer.copyInto(chunk, used, 0, n)
+                used += n
+                var sum = 0.0
+                for (i in 0 until n - 1 step 2) {
+                    val value = (buffer[i].toInt() and 255) or (buffer[i + 1].toInt() shl 8)
+                    sum += value.toDouble() * value
+                }
+                val strength = (sqrt(sum / (n / 2)) / 32768 * gain).toFloat().coerceIn(0f, 1f)
+                main.post { if (stopAt == Long.MAX_VALUE) level(strength) }
+                if (used == chunk.size) commit()
+            }
+            if (used > 0) commit()
+        } catch (_: Exception) {
+            // No media or device identifiers in diagnostics.
+        } finally {
+            main.post { if (stopAt == Long.MAX_VALUE) lost() }
+        }
+    }
+
+    override fun close() {
+        stopAt = now()
+        val mic = record ?: return
+        record = null
+        runCatching { mic.stop() }
+        reader?.join()
+        mic.release()
+    }
+}

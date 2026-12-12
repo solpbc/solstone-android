@@ -3,6 +3,7 @@
 
 package app.solstone.platform.screenshots
 
+import app.solstone.core.screenshots.PrivateScreens
 import android.content.Context
 import android.net.Uri
 import android.os.CancellationSignal
@@ -403,6 +404,7 @@ class ScreenshotSession internal constructor(
                     }
                     else -> probe
                 }
+                if (PrivateScreens.current?.excludes(read.localDateTime, read.offset, file.modifiedMs) == true) continue
                 val whenShot = screenshotWhen(read.localDateTime, file.modifiedMs, zone, read.offset)
                 val full = read.bytes
                 val sha = full?.let { sha256(it) }
@@ -563,6 +565,7 @@ class ScreenshotSession internal constructor(
         return folder.walk(uri, signal) { document, _ -> document.file }.mapNotNull { file ->
             if (knownVerdict(known[file.documentId], file.size, file.modifiedMs) == KnownVerdict.NotScreenshot) return@mapNotNull null
             val shot = readShot(uri, file, signal)?.takeIf { it !== NOT_A_SCREENSHOT } ?: return@mapNotNull null
+            if (PrivateScreens.current?.excludes(shot.localDateTime, shot.offset, file.modifiedMs) == true) return@mapNotNull null
             val at = screenshotWhen(shot.localDateTime, file.modifiedMs, zone, shot.offset)?.epochMs ?: return@mapNotNull null
             val fate = shotFate(shot.classified, at, null, emptyList(), lower, book.pauses, confirmed = false)
             when (fate) {

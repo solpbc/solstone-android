@@ -3,6 +3,7 @@
 
 package app.solstone.platform.camera.still
 
+import app.solstone.core.sources.CaptureExclusion
 import app.solstone.core.model.GapEvent
 import app.solstone.core.model.SilencedFact
 import app.solstone.core.model.SourceKind
@@ -114,6 +115,10 @@ class StillCaptureEngine(
 
     private fun runLoop(sink: EmissionSink, token: Any) {
         while (running.get() && currentToken.get() === token) {
+            if (CaptureExclusion.phone.held) {
+                sleeper(100L)
+                continue
+            }
             val start = nowProvider()
             if (!cameraLock.tryAcquire()) {
                 val end = nowProvider()
@@ -124,7 +129,8 @@ class StillCaptureEngine(
 
             val result: StillCaptureResult
             try {
-                result = stillCamera.takeStill()
+                val lease = CaptureExclusion.phone.ordinary() ?: continue
+                result = lease.use { stillCamera.takeStill() }
             } finally {
                 cameraLock.release()
             }

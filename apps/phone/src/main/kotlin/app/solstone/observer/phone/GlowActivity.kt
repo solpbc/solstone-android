@@ -1,0 +1,417 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.observer.phone
+
+import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.*
+import android.graphics.Color
+import android.media.AudioManager
+import android.os.*
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.*
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.*
+import androidx.annotation.RequiresApi
+import app.solstone.core.observer.GlowCapture
+import app.solstone.core.pl.toJson
+import app.solstone.core.sources.CaptureExclusion
+import java.io.Closeable
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+@RequiresApi(30)
+class GlowActivity : Activity(), ServiceConnection {
+    private val runtime by lazy { (application as PhoneApplication).glow }
+    private val main = Handler(Looper.getMainLooper())
+    private val density get() = resources.displayMetrics.density
+    private lateinit var root: FrameLayout
+    private lateinit var surface: SurfaceView
+    private lateinit var editor: EditText
+    private lateinit var shade: View
+    private var camera: GlowCamera? = null
+    private var mic: GlowMicrophone? = null
+    private var capture: GlowCapture? = null
+    internal val activeForTest: Boolean get() = live()
+    private var started = 0L
+    private var lease: Closeable? = null
+    private var binding = false
+    private var ended = false
+    private var mounted = false
+    private var requesting = false
+    private var permitted = false
+    private var top = false
+    private var remote: Messenger? = null
+    private var typing = false
+    private var notice: TextView? = null
+    private fun elapsed() = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000
+    private fun live() = capture != null && !ended && top && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private val lock = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { end() }
+    }
+    private val receiver = Messenger(Handler(Looper.getMainLooper()) { message ->
+        if (!ended && message.sendingUid == Process.myUid()) {
+            when (message.what) {
+                MOUNT -> {
+                    val pkg = message.data.getParcelable<SurfaceControlViewHost.SurfacePackage>("surface")
+                    if (pkg == null) end(true) else surface.setChildSurfacePackage(pkg)
+                }
+                VISIBLE -> if (capture == null) activate()
+                END -> end(true)
+            }
+        }
+        true
+    })
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!BuildConfig.GLOW || AgeSignalGate.closed() || savedInstanceState != null || !runtime.ready.value) {
+            finish()
+            return
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.setDecorFitsSystemWindows(false)
+        root = FrameLayout(this)
+        root.setBackgroundColor(Color.TRANSPARENT)
+        surface = SurfaceView(this).apply {
+            setSecure(true)
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        root.addView(surface)
+        shade = View(this).apply { setBackgroundColor(0xfffefcf7.toInt()) }
+        root.addView(shade)
+        setContentView(root)
+        registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        surface.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) { mount() }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                if (mounted) send(RESIZE) else mount()
+            }
+            override fun surfaceDestroyed(holder: SurfaceHolder) { if (mounted) end() }
+        })
+        val permissions = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+            .filterNot { granted(it) }
+        if (permissions.isNotEmpty() && !runtime.preferences.getBoolean("requested", false)) {
+            requesting = true
+            runtime.preferences.edit().putBoolean("requested", true).apply()
+            requestPermissions(permissions.toTypedArray(), 101)
+        } else permitted = true
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        requesting = false
+        permitted = true
+        prepare()
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        top = isTopResumedActivity
+        if (top) prepare() else if (!requesting && binding) end()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) prepare() else if (!requesting && capture != null) end()
+    }
+
+    private fun prepare() {
+        if (!permitted || !top || !hasWindowFocus() || binding || ended || isFinishing) return
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) { end(); return }
+        binding = bindService(Intent(this, GlowSceneService::class.java), this, BIND_AUTO_CREATE)
+        if (!binding) end(true)
+        main.postDelayed({ if (!ended && capture == null) end(true) }, 15000)
+    }
+
+    override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+        if (ended) return
+        remote = Messenger(binder)
+        mount()
+    }
+    override fun onServiceDisconnected(name: ComponentName) = end(true)
+    override fun onBindingDied(name: ComponentName) = end(true)
+    override fun onNullBinding(name: ComponentName) = end(true)
+
+    private fun mount() {
+        if (mounted || ended || remote == null || surface.width == 0 || !surface.holder.surface.isValid) return
+        val token = surface.hostToken ?: return
+        mounted = true
+        runtime.io.execute {
+            val reserved = CaptureExclusion.phone.reserve(5000)
+            val bundle = runtime.delivery.load()
+            main.post {
+                if (ended || !top || reserved == null || bundle == null || !runtime.ready.value) {
+                    reserved?.close()
+                    end(true)
+                    return@post
+                }
+                lease = reserved
+                runtime.revoke = { end() }
+                val name = runtime.preferences.getString("scene", "stars") ?: "stars"
+                send(MOUNT, Bundle().apply {
+                    putBinder("token", token)
+                    putInt("display", surface.display.displayId)
+                    putString("name", name)
+                    putByteArray("scene", if (name == "garden") bundle.garden else bundle.stars)
+                    putStringArrayList("words", ArrayList(bundle.words))
+                })
+            }
+        }
+    }
+
+    private fun send(what: Int, args: Bundle = Bundle()) {
+        val peer = remote ?: return
+        runCatching {
+            peer.send(Message.obtain(null, what, surface.width, surface.height).apply {
+                data = args
+                replyTo = receiver
+            })
+        }.onFailure { end(true) }
+    }
+
+    private fun signal(type: String, vararg values: Pair<String, Any>) {
+        if (!live()) return
+        send(SIGNAL, Bundle().apply { putString("signal", toJson(mapOf("type" to "glow.$type", *values))) })
+    }
+
+    private fun activate() {
+        if (ended || !top || !hasWindowFocus() || !runtime.ready.value ||
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked) { end(); return }
+        try {
+            started = SystemClock.elapsedRealtimeNanos()
+            val current = GlowCapture.open(runtime.root, OffsetDateTime.now())
+            capture = current
+            runtime.screens.begin(current.id, System.currentTimeMillis(), Process.myPid(), ZoneId.systemDefault())
+            runtime.preferences.edit().putBoolean("opened", true).apply()
+            runtime.opened.value = true
+            installControls()
+            camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice).also {
+                root.addView(it)
+                it.start()
+            }
+            shade.visibility = View.GONE
+            voice()
+            main.postDelayed(tick, 250)
+        } catch (_: Exception) { end(true) }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (ended) return
+            val mode = getSystemService(AudioManager::class.java).mode
+            if (!live() || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_RINGTONE) { end(); return }
+            val current = capture ?: return
+            val at = elapsed()
+            runtime.io.execute {
+                runCatching { current.checkpoint(at) }.onFailure { main.post { failSave() } }
+            }
+            main.postDelayed(this, 250)
+        }
+    }
+
+    private fun showNotice(key: String) {
+        notice?.let(root::removeView)
+        val view = TextView(this).apply {
+            text = glowText(key)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0xdd262629.toInt())
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            if (key.contains("denied")) {
+                text = "$text   ${glowText("settings.open.os.settings")}"
+                setOnClickListener { end(); appPermissions() }
+            }
+        }
+        root.addView(view, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(64) })
+        notice = view
+        view.postDelayed({ root.removeView(view) }, if (key.startsWith("state.camera")) 4000 else 6000)
+    }
+
+    private fun dp(value: Int) = (value * density).roundToInt()
+
+    private fun installControls() {
+        val touch = View(this)
+        val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                val edge = (min(root.width, root.height) * .16f).coerceIn(dp(52).toFloat(), dp(116).toFloat())
+                if (e.x < edge || e.x > root.width - edge) voice() else type(e.y)
+                return true
+            }
+            override fun onFling(first: MotionEvent?, last: MotionEvent, vx: Float, vy: Float): Boolean {
+                val start = first ?: return false
+                val inset = root.rootWindowInsets?.getInsets(WindowInsets.Type.mandatorySystemGestures() or WindowInsets.Type.navigationBars())?.bottom ?: 0
+                if (start.y > root.height / 2 && start.y < root.height - inset &&
+                    (start.y - last.y >= dp(88) || vy <= -dp(420))) end()
+                return true
+            }
+        })
+        touch.setOnTouchListener { _, event ->
+            pointer(event, true)
+            gestures.onTouchEvent(event)
+        }
+        touch.setOnHoverListener { _, event -> pointer(event, false); true }
+        touch.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        touch.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                fun action(id: Int, name: String) = info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, glowText(name)))
+                action(0x01010001, "close.a11y")
+                action(0x01010002, if (typing) "mode.voice.a11y" else "mode.type.a11y")
+                action(0x01010003, if (camera?.active() == true) "camera.close.a11y" else "camera.reopen.a11y")
+            }
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                when (action) {
+                    0x01010001 -> end()
+                    0x01010002 -> if (typing) voice() else type()
+                    0x01010003 -> camera?.let { if (it.active()) it.off() else it.toggle(0f) }
+                    else -> return super.performAccessibilityAction(host, action, args)
+                }
+                return true
+            }
+        }
+        root.addView(touch)
+        editor = EditText(this).apply {
+            isSaveEnabled = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(Color.WHITE)
+            textSize = 21f
+            maxLines = 7
+            visibility = View.GONE
+            contentDescription = glowText("editor.placeholder.a11y")
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(value: Editable?) {
+                    if (!typing || !live()) return
+                    notice?.let(root::removeView)
+                    try { capture?.edit(value.toString(), elapsed()) } catch (_: Exception) { failSave(); return }
+                    post { if (typing) caret() }
+                }
+            })
+        }
+        root.addView(editor, FrameLayout.LayoutParams(-1, -2).apply { leftMargin = dp(54); rightMargin = dp(54) })
+    }
+
+    private fun pointer(e: MotionEvent, touch: Boolean) {
+        signal("pointer", "x" to e.x / density, "y" to e.y / density, "isTouch" to touch,
+            "tap" to (e.actionMasked == MotionEvent.ACTION_DOWN),
+            "active" to (e.actionMasked !in listOf(MotionEvent.ACTION_UP, MotionEvent.ACTION_HOVER_EXIT, MotionEvent.ACTION_CANCEL)))
+    }
+
+    private fun caret() {
+        val layout = editor.layout ?: return
+        val index = editor.selectionStart.coerceAtLeast(0)
+        val x = editor.x + editor.paddingLeft + layout.getPrimaryHorizontal(index)
+        val y = editor.y + editor.paddingTop + layout.getLineBottom(layout.getLineForOffset(index)) - editor.scrollY
+        signal("typing", "event" to "key", "caret" to mapOf("valid" to true, "x" to x/density, "y" to y/density),
+            "zone" to mapOf("left" to editor.x/density, "right" to editor.right/density,
+                "top" to editor.y/density, "bottom" to (editor.y + editor.height)/density, "hasText" to true))
+    }
+
+    private fun type(y: Float = root.height * .3f) {
+        if (!live()) return
+        if (!typing) {
+            mic?.close()
+            mic = null
+            try { capture?.typing(elapsed()) } catch (_: Exception) { failSave(); return }
+            typing = true
+            signal("state", "mode" to "typing", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())
+        }
+        editor.visibility = View.VISIBLE
+        editor.y = y.coerceIn(dp(60).toFloat(), maxOf(dp(60).toFloat(), root.height * .48f))
+        editor.requestFocus()
+        editor.post { if (typing && live()) getSystemService(InputMethodManager::class.java).showSoftInput(editor, 0) }
+    }
+
+    private fun voice() {
+        if (!live() || mic != null) return
+        if (typing) {
+            try { capture?.voice(elapsed()) } catch (_: Exception) { failSave(); return }
+            typing = false
+            editor.visibility = View.GONE
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(editor.windowToken, 0)
+        }
+        val audio = GlowMicrophone(this, checkNotNull(capture), ::elapsed, runtime.preferences.getFloat("gain", 3f),
+            runtime.preferences.getString("mic", "") ?: "",
+            { signal("voice", "level" to it) }, ::lostMic)
+        if (granted(Manifest.permission.RECORD_AUDIO) && audio.start()) {
+            mic = audio
+            signal("state", "mode" to "voice", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())
+        } else lostMic()
+    }
+
+    private fun lostMic() {
+        if (!live()) return
+        type()
+        showNotice(when {
+            camera?.active() == true -> "state.mic.denied.mobile"
+            !granted(Manifest.permission.CAMERA) -> "state.both.denied"
+            else -> "state.mic.denied.desktop"
+        })
+    }
+
+    private fun failSave() { runtime.failed.value = true; end() }
+
+    private fun end(failed: Boolean = false) {
+        if (ended) return
+        ended = true
+        if (failed) runtime.openFailed.value = true
+        val at = elapsed()
+        main.removeCallbacks(tick)
+        if (::root.isInitialized) {
+            root.visibility = View.INVISIBLE
+            surface.visibility = View.GONE
+        }
+        if (lease != null) runtime.revoke = null
+        mic?.close()
+        mic = null
+        camera?.close()
+        camera = null
+        send(END)
+        remote = null
+        if (binding) unbindService(this)
+        binding = false
+        val current = capture
+        val held = lease
+        lease = null
+        if (current != null) {
+            val hidden = System.currentTimeMillis()
+            runtime.io.execute {
+                try {
+                    runCatching { runtime.screens.close(current.id, hidden) }.onFailure { runtime.failed.value = true }
+                    current.finish(at)
+                    current.seal()
+                    runtime.reconnected()
+                } catch (_: Exception) { runtime.failed.value = true }
+            }
+        }
+        // Keep the ordinary sensors fenced until the secure window is hidden.
+        if (held != null) main.post { held.close() }
+        finish()
+    }
+
+    override fun onPause() {
+        if (!requesting && binding) end()
+        super.onPause()
+    }
+    override fun onStop() { if (!requesting) end(); super.onStop() }
+    override fun onDestroy() {
+        if (::root.isInitialized) unregisterReceiver(lock)
+        end()
+        super.onDestroy()
+    }
+}

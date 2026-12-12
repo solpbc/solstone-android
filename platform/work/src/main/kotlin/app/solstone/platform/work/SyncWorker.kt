@@ -660,6 +660,11 @@ private fun sync(
                         ?: (context?.applicationContext as? app.solstone.platform.screenshots.ScreenshotsWorkerHost)?.screenshotsSessionForWork()
                     source?.prepareDelivery(connected, pairingNow, credentials.identity.clientCertFingerprint) == true
                 },
+                glowStage = { connected, pairingNow ->
+                    (context?.applicationContext as? GlowWorkerHost)?.deliverGlow(
+                        connected, credentials.identity.clientCertFingerprint, pairingNow,
+                    ) ?: app.solstone.core.observer.GlowResult.CLEAN
+                },
                 foldersStage = { connected, pairingNow ->
                     val source = app.solstone.platform.folders.FoldersRuntimes.current
                         ?: (context?.applicationContext as? app.solstone.platform.folders.FoldersWorkerHost)?.foldersSessionForWork()

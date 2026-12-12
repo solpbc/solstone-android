@@ -22,6 +22,28 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StillCaptureEngineTest {
+    @Test fun cameraStartingDuringPrivateInputWaitsUntilRelease() {
+        val waiting = java.util.concurrent.CountDownLatch(1)
+        val lock = RecordingCameraLock()
+        val sink = CapturingSink()
+        val engine = StillCaptureEngine(
+            stillCamera = FakeStillCamera(listOf(StillCaptureResult.Image(byteArrayOf(1)))),
+            cameraLock = lock,
+            nowProvider = { BASE_EPOCH_MS },
+            stillEveryMs = STILL_EVERY_MS,
+            sleeper = { if (it == 100L) { waiting.countDown(); Thread.sleep(10) } else throw InterruptedException() },
+        )
+        try {
+            checkNotNull(app.solstone.core.sources.CaptureExclusion.phone.reserve(100)).use {
+                engine.start(sink)
+                assertTrue(waiting.await(2, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue(lock.events.isEmpty())
+            }
+            waitForEmissions(sink, 1)
+            assertEquals(listOf("acquire", "release"), lock.events)
+        } finally { engine.stop() }
+    }
+
     @Test
     fun successCapturesPayloadAndReleasesLock() {
         val bytes = "jpeg-a".encodeToByteArray()

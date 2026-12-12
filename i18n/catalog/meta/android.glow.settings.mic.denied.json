@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow settings mic denied. status when OS mic permission off.",
+  "context": "Phone glow settings mic denied. status when OS mic permission off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "7b3f46a1ebd4a26d5fb56834394ebd9d5829730bb299712f5ab746b82d6465aa",
+  "risk": "routine",
+  "auto_merge": true
+}

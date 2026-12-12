@@ -51,6 +51,7 @@ internal fun <C> syncWithTransport(
     prepareScreenshots: ((PlHttpClient, () -> Boolean) -> Boolean)? = null,
     foldersStage: ((PlHttpClient, () -> Boolean) -> FolderStageResult)? = null,
     onImportOnlyRetry: () -> Unit = {},
+    glowStage: ((PlHttpClient, () -> Boolean) -> app.solstone.core.observer.GlowResult)? = null,
 ): SyncOutcome where C : PlHttpClient, C : Closeable {
     val legs = attempt ?: JournalAttempt.untracked(PairingGeneration("", ""))
     val client = try {
@@ -158,6 +159,14 @@ internal fun <C> syncWithTransport(
                     else -> Unit
                 }
                 if (report.halted) onRefused()
+                val glow = if (!report.halted && pairingCurrent()) glowStage?.invoke(c, pairingCurrent) else null
+                if (glow == app.solstone.core.observer.GlowResult.REFUSED) {
+                    onRefused()
+                    return@use SyncOutcome.FAILURE
+                }
+                if (glow == app.solstone.core.observer.GlowResult.CHANGED ||
+                    glow == app.solstone.core.observer.GlowResult.RETRY
+                ) return@use SyncOutcome.RETRY
                 if ((imports == ImportStageResult.RETRY || foldersResult == FolderStageResult.RETRY) &&
                     report.workOutcome == SyncOutcome.SUCCESS
                 ) {

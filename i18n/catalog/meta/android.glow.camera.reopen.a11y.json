@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow camera reopen a11y. accessible action on closed camera capsule.",
+  "context": "Phone glow camera reopen a11y. accessible action on closed camera capsule.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "3e2a4d22e239ea57b0637474c33a8aab24beb05b2907b5f40492620d1d45be1e",
+  "risk": "routine",
+  "auto_merge": true
+}

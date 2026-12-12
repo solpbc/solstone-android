@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow camera switch a11y. accessible action on camera preview.",
+  "context": "Phone glow camera switch a11y. accessible action on camera preview.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "88b9fbb3e7a9bf29674e02da42afa69ffb868ceb4aba19c899ba33e34dec6bf1",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile gestures 3 android. bullet 3.",
+  "context": "Phone glow guide mobile gestures 3 android. bullet 3.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "0a63c4d9682389504d5b7df1c2af78e7c3d1cdd44be334857eb11141cf03bda6",
+  "risk": "routine",
+  "auto_merge": true
+}

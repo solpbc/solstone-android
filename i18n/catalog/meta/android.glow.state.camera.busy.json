@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state camera busy. quiet inline pill when camera is held by another app.",
+  "context": "Phone glow state camera busy. quiet inline pill when camera is held by another app.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "f5b74639b9f19d33423c686e2932b2e414905d523158e9d32bf41b2de7bd383e",
+  "risk": "routine",
+  "auto_merge": true
+}

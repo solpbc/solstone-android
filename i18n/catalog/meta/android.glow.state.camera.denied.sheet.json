@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state camera denied sheet. notice when tapping closed camera-off capsule while camera permission is off.",
+  "context": "Phone glow state camera denied sheet. notice when tapping closed camera-off capsule while camera permission is off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "da81480b7051259a59d17907d568790784afc7929381b3574d28652dd19e40c8",
+  "risk": "routine",
+  "auto_merge": true
+}

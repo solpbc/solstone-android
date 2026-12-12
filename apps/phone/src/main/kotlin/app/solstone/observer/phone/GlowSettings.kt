@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.observer.phone
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.webkit.WebViewCompat
+import app.solstone.core.i18n.phoneText
+import app.solstone.observer.formfactor.phone.PhoneGlowBinding
+import app.solstone.platform.work.SyncScheduler
+
+internal fun glowText(key: String) = phoneText("android.glow.$key")
+internal fun Context.granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+internal fun Context.appPermissions() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+
+internal class GlowLenses(context: Context) {
+    val manager = context.getSystemService(CameraManager::class.java)
+    val ids = runCatching {
+        manager.cameraIdList.mapNotNull { id ->
+            when (manager.getCameraCharacteristics(id)[CameraCharacteristics.LENS_FACING]) {
+                CameraCharacteristics.LENS_FACING_FRONT -> "front" to id
+                CameraCharacteristics.LENS_FACING_BACK -> "rear" to id
+                else -> null
+            }
+        }.distinctBy { it.first }.toMap()
+    }.getOrDefault(emptyMap())
+    val dual = Build.VERSION.SDK_INT >= 30 && ids.size == 2 && runCatching {
+        manager.concurrentCameraIds.any { it.containsAll(ids.values) }
+    }.getOrDefault(false)
+}
+
+@Composable
+internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
+    val glow = (activity.application as PhoneApplication).glow
+    val supported by glow.supported.collectAsState()
+    if (!supported) return null
+    val ready by glow.ready.collectAsState()
+    val opened by glow.opened.collectAsState()
+    val failed by glow.failed.collectAsState()
+    val unavailable by glow.openFailed.collectAsState()
+    var settings by remember { mutableStateOf(false) }
+    var guide by remember { mutableStateOf(false) }
+    val provider = remember { runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull() }
+    val modern = Build.VERSION.SDK_INT >= 30 && (provider?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= 152
+    val canOpen = modern && ready
+    fun start() {
+        if (canOpen) activity.startActivity(Intent(activity, GlowActivity::class.java))
+    }
+    if (settings) {
+        AlertDialog(
+            onDismissRequest = { settings = false },
+            title = { Text(glowText("settings.title")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    when {
+                        Build.VERSION.SDK_INT < 30 -> {
+                            Text(glowText("state.android.os.floor"))
+                            Text(glowText("state.android.os.floor.sub"))
+                        }
+                        !modern -> {
+                            Text(glowText("state.android.webview.floor"))
+                            TextButton(onClick = {
+                                val id = provider?.packageName ?: "com.google.android.webview"
+                                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) }
+                                    .onFailure { activity.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                            }) { Text(glowText("state.android.webview.floor.cta")) }
+                        }
+                        !ready -> {
+                            Text(glowText("state.not.ready"))
+                            TextButton(onClick = { SyncScheduler.enqueueFollowUp(activity, phoneSpec.stream) }) {
+                                Text(glowText("state.not.ready.retry"))
+                            }
+                        }
+                        else -> GlowChoices(activity, glow) { settings = false; guide = true }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { settings = false }) { Text(glowText("guide.mobile.cta")) } },
+        )
+    }
+    if (guide && canOpen) {
+        val prefs = glow.preferences
+        val dual = remember { GlowLenses(activity).dual }
+        val both = dual && prefs.getString("camera", "rear") == "both"
+        AlertDialog(
+            onDismissRequest = { guide = false },
+            title = { Text(glowText("guide.mobile.title")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(glowText(if (both) "guide.mobile.body.dual" else "guide.mobile.body.single"))
+                    for (line in listOf("step1", if (dual) "step2.dual" else "step2.single", "step3.android")) {
+                        Text(glowText("guide.mobile.gestures.$line"), Modifier.padding(top = 12.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    guide = false
+                    if (!opened) start()
+                }) { Text(glowText("guide.mobile.cta")) }
+            },
+        )
+    }
+    return PhoneGlowBinding(
+        settings = { settings = true },
+        open = if (canOpen) ({
+            glow.openFailed.value = false
+            if (opened) start() else guide = true
+        }) else null,
+        hint = canOpen && !opened,
+        notice = when {
+            failed -> glowText("state.save.failed.generic")
+            unavailable -> glowText("state.open.failed")
+            else -> null
+        },
+    )
+}
+
+@Composable
+private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) {
+    val prefs = glow.preferences
+    @Composable fun choices(key: String, default: String, options: List<Pair<String, String>>) {
+        var selected by remember(key) { mutableStateOf(prefs.getString(key, default)) }
+        for ((value, title) in options) {
+            TextButton(onClick = {
+                selected = value
+                prefs.edit().putString(key, value).apply()
+            }, modifier = Modifier.fillMaxWidth()) {
+                RadioButton(selected == value, onClick = null)
+                Text(title, Modifier.padding(start = 12.dp).weight(1f))
+            }
+        }
+    }
+    @Composable fun heading(key: String) {
+        Text(glowText("settings.$key"), Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleMedium)
+    }
+    @Composable fun permission(key: String) {
+        Text(glowText("settings.$key.denied"))
+        TextButton(onClick = { activity.appPermissions() }) { Text(glowText("settings.open.os.settings")) }
+    }
+    heading("scene.heading")
+    choices("scene", "stars", listOf("stars", "garden").map { it to glowText("settings.scene.$it") })
+    heading("sensitivity.heading")
+    var sensitivity by remember { mutableFloatStateOf(prefs.getFloat("gain", 3f)) }
+    Text(glowText("settings.sensitivity.help"))
+    Row {
+        Slider(value = sensitivity, onValueChange = {
+            sensitivity = it
+            prefs.edit().putFloat("gain", it).apply()
+        }, valueRange = 0.5f..8f, steps = 14, modifier = Modifier.weight(1f))
+        Text("${sensitivity}×")
+    }
+    if (sensitivity != 3f) TextButton(onClick = {
+        sensitivity = 3f
+        prefs.edit().putFloat("gain", 3f).apply()
+    }) { Text(glowText("settings.sensitivity.reset")) }
+    heading("inputs.heading")
+    heading("mic.label")
+    val inputs = activity.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS)
+        .filter { it.type in listOf(
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+        ) }
+    choices("mic", "", listOf("" to glowText("settings.mic.auto")) + inputs.map { it.id.toString() to it.productName.toString() })
+    if (!activity.granted(Manifest.permission.RECORD_AUDIO)) permission("mic")
+    heading("cameras.label")
+    val cameras = remember { GlowLenses(activity) }
+    val layouts = listOf("rear", "front").filter { it in cameras.ids } + (if (cameras.dual) listOf("both") else emptyList()) + "off"
+    choices("camera", "rear", layouts.map { it to glowText("settings.cameras.$it") })
+    if (!activity.granted(Manifest.permission.CAMERA)) permission("cameras")
+    TextButton(onClick = guide) { Text(glowText("settings.guide.button")) }
+}

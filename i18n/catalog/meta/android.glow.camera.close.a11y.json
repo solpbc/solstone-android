@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow camera close a11y. accessible action to close camera preview.",
+  "context": "Phone glow camera close a11y. accessible action to close camera preview.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "e951558838db1a499b7722e357c572e6cb2439a9061fa7fd6aa6f180c0c22ef9",
+  "risk": "routine",
+  "auto_merge": true
+}

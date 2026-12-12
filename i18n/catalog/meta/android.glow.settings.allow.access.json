@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow settings allow access. recovery button.",
+  "context": "Phone glow settings allow access. recovery button.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "7c2fd9ed978989ef05ad352db502351ef96d898a07a42b12fd6e0a1bc4e1139a",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -3,6 +3,7 @@
 
 package app.solstone.platform.screen
 
+import app.solstone.core.sources.CaptureExclusion
 /** Each portion belongs to one uninterrupted unlocked interval. */
 open class ScreenCaptureGate(
     private val eligible: () -> Boolean = { true },
@@ -21,7 +22,7 @@ open class ScreenCaptureGate(
 
     @Synchronized
     fun isAllowed(): Boolean {
-        val allowed = eligible()
+        val allowed = !CaptureExclusion.phone.held && eligible()
         if (!allowed) pause()
         return allowed
     }

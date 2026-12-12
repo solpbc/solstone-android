@@ -571,6 +571,7 @@ class RealBacklogStatusReader(
     private val pendingCalendarImports: () -> Int = { 0 },
     private val pendingObsidian: () -> Int = { 0 },
     private val pendingFolders: () -> Int = { 0 },
+    private val pendingGlows: () -> Int = { 0 },
     private val present: ((Int) -> PresentedStatus)? = null,
 ) : BacklogStatusReader {
     override fun read(): HarnessBacklogStatus {
@@ -589,7 +590,7 @@ class RealBacklogStatusReader(
         val obsidianPending = dao.pendingCount(OBSIDIAN_STREAM) + pendingObsidian()
         val screenshotsPending = dao.pendingCount(SCREENSHOTS_STREAM)
         val foldersPending = pendingFolders()
-        val pendingCount = dao.pendingCount(MAIN_STREAM) + calendarPending + obsidianPending + screenshotsPending + foldersPending + dao.pendingCount(WATCH_STREAM) + (importBacklog?.pendingCount ?: 0)
+        val pendingCount = dao.pendingCount(MAIN_STREAM) + calendarPending + obsidianPending + screenshotsPending + foldersPending + pendingGlows() + dao.pendingCount(WATCH_STREAM) + (importBacklog?.pendingCount ?: 0)
         val presented = present?.invoke(pendingCount)
         val backlog = HarnessBacklogStatus(
             plStatus = status,

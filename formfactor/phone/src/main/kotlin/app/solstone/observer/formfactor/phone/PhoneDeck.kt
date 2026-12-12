@@ -257,12 +257,15 @@ internal fun PhoneSourceGrid(
                     },
             )
         }
+        val glow = LocalPhoneGlow.current.takeIf { paired }
+        val glowMessage = glow?.notice ?: if (glow?.hint == true) phoneText("android.glow.home.pull.hint") else null
         LazyVerticalGrid(
             // Fixed column count keeps rows balanced across all breakpoints.
             columns = GridCells.Fixed(columns),
             state = gridState,
             modifier = Modifier
                 .fillMaxSize()
+                .glowPull(gridState, glow?.open)
                 .deckArrangeGestures(
                     enabled = tiles.arrangeable,
                     grid = gridState,
@@ -277,6 +280,11 @@ internal fun PhoneSourceGrid(
             horizontalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
             verticalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
         ) {
+            if (glowMessage != null) {
+                item(key = "glow", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(glowMessage, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (showWelcome) {
                 item(key = "welcome", span = { GridItemSpan(maxLineSpan) }) {
                     PhoneWelcomeCard(

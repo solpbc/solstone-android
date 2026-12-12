@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state android webview floor cta. actionable button.",
+  "context": "Phone glow state android webview floor cta. actionable button.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "a6b83600fde4742c06537654553196f202be8af2ae7f60421efaf89e4d66ce00",
+  "risk": "routine",
+  "auto_merge": true
+}

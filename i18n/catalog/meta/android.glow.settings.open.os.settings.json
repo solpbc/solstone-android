@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow settings open os settings. recovery button beside denied permission.",
+  "context": "Phone glow settings open os settings. recovery button beside denied permission.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "33374347f1a911a0c05f2b7613b89ffbfcf5d4ca37138429f8e5e044b9e45795",
+  "risk": "routine",
+  "auto_merge": true
+}

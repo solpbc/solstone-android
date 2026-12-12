@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow camera split a11y. accessible action on camera preview.",
+  "context": "Phone glow camera split a11y. accessible action on camera preview.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "a273b30f234307e01a51ed5189d53e28306a78b523ab2cb633e3f0cff5db8fda",
+  "risk": "routine",
+  "auto_merge": true
+}

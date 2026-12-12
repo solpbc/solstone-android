@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile cta. primary button.",
+  "context": "Phone glow guide mobile cta. primary button.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "fe99f44ac9f71825f4db874d3a19e584dc7e1b9ad346b319bbaf995d52c22cbf",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.core.observer
+
+import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.StreamingBody
+import app.solstone.core.pl.parseJson
+import app.solstone.core.pl.parseJournalCapability
+import app.solstone.core.pl.readSystemStatus
+import java.io.File
+import java.io.IOException
+import java.util.Base64
+import java.util.Locale
+
+class GlowBundle private constructor(val stars: ByteArray, val garden: ByteArray, val words: List<String>) {
+    companion object {
+        const val LIMIT = 524288
+        fun pinned(name: String, bytes: ByteArray): Boolean {
+            if (bytes.size != when (name) { "stars" -> 57981; "garden" -> 77970; else -> return false }) return false
+            return bytes.glowHash().hexDigest() == when (name) {
+                "stars" -> "5ae48a7311bd0ed2b7ad4ed96a34d693f980d6043e11a24968618a3715883c0d"
+                "garden" -> "702d5a5f7bd6a31a3c2da582d728149e05526330b12937d54718a04f40d6072b"
+                else -> ""
+            }
+        }
+
+        fun verified(body: ByteArray): GlowBundle {
+            require(body.size <= LIMIT)
+            val data = parseJson(body.decodeToString(throwOnInvalidSequence = true)) as Map<*, *>
+            require(data["v"].toString() == "1" && data["v"] is Number)
+            fun scene(name: String): ByteArray {
+                val encoded = data[name] as String
+                val bytes = Base64.getDecoder().decode(encoded)
+                require(pinned(name, bytes) && encoded == Base64.getEncoder().encodeToString(bytes))
+                return bytes
+            }
+            val words = (data["words"] as List<*>).map {
+                val word = it as String
+                require(word.length in 1..48 && word.trim() == word && word.lowercase(Locale.ROOT) == word)
+                require(word.none(Char::isISOControl))
+                word.encodeToByteArray(throwOnInvalidSequence = true)
+                word
+            }
+            require(words.size <= 256 && words.distinct().size == words.size)
+            return GlowBundle(
+                scene("stars"),
+                scene("garden"),
+                words,
+            )
+        }
+    }
+}
+
+enum class GlowResult { CLEAN, RETRY, REFUSED, CHANGED }
+
+private const val BASE = "/app/devices/ingest/glow"
+private val headers = mapOf("X-Solstone-Protocol-Version" to "3", "Content-Type" to "application/json")
+
+/** Cache lifetime follows a confirmed link. Held sends instead follow the device. */
+class GlowDelivery(
+    private val root: File,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val changed: () -> Unit = {},
+) {
+    private val cache = root.resolve("cache")
+    private val owner = cache.resolve("owner")
+    private val capable = cache.resolve("capable")
+    private val bundle = cache.resolve("bundle")
+    private val attempt = cache.resolve("attempt")
+    private val refreshed = cache.resolve("refreshed")
+    private val monitor = Any()
+    private var peer: String? = null
+    private var epoch = 0L
+
+    fun pair(key: String?) = synchronized(monitor) {
+        if (key == peer && epoch > 0) return@synchronized
+        epoch++
+        peer = null
+        if (key == null || !owner.isFile || owner.readText() != key) {
+            check(cache.deleteRecursively())
+            if (key != null) owner.commitBytes(key.toByteArray())
+        }
+        peer = key
+        changed()
+    }
+
+    fun supported(): Boolean = synchronized(monitor) { peer != null && capable.isFile }
+
+    fun available(): Boolean = synchronized(monitor) {
+        peer != null && capable.isFile && bundle.isFile
+    }
+
+    fun load(): GlowBundle? = synchronized(monitor) {
+        if (!available()) return null
+        runCatching {
+            require(bundle.length() <= GlowBundle.LIMIT)
+            GlowBundle.verified(bundle.readBytes())
+        }.onFailure {
+            bundle.delete()
+            refreshed.delete()
+            changed()
+        }.getOrNull()
+    }
+
+    fun pending(): Int = root.resolve("sealed").listFiles().orEmpty().count { it.isDirectory }
+
+    @Synchronized fun sync(client: PlHttpClient, key: String, current: () -> Boolean): GlowResult {
+        val generation = synchronized(monitor) { epoch }
+        fun valid() = current() && synchronized(monitor) { epoch == generation && key == peer }
+        if (!valid()) return GlowResult.CHANGED
+        return try {
+            val status = readSystemStatus(client)
+            if (!valid()) return GlowResult.CHANGED
+            if (status.status in listOf(401, 403)) return GlowResult.REFUSED
+            val supported = parseJournalCapability(status.status, status.bodyText(), "glow") ?: return GlowResult.RETRY
+            val fetch = synchronized(monitor) {
+                if (!valid()) return GlowResult.CHANGED
+                if (!supported) {
+                    if (capable.exists()) check(capable.delete())
+                    if (cache.exists()) cache.forceDirectory()
+                    changed()
+                    return GlowResult.CLEAN
+                }
+                if (!capable.isFile) {
+                    capable.commitBytes(byteArrayOf(1))
+                    changed()
+                }
+                val time = now()
+                val due = !refreshed.isFile || time - refreshed.readText().toLong() >= 86_400_000L
+                if (due && (!attempt.isFile || time - attempt.readText().toLong() >= 30_000L)) {
+                    attempt.commitJson(time)
+                    true
+                } else false
+            }
+            if (fetch && valid()) {
+                val response = client.request("GET", "$BASE/bundle", headers, null, GlowBundle.LIMIT)
+                if (!valid()) return GlowResult.CHANGED
+                if (response.status in listOf(401, 403)) return GlowResult.REFUSED
+                if (response.status in listOf(404, 405)) return refreshAfterMissing(client, ::valid)
+                if (response.status == 200 && runCatching { GlowBundle.verified(response.body) }.isSuccess) {
+                    synchronized(monitor) {
+                        if (!valid()) return GlowResult.CHANGED
+                        bundle.commitBytes(response.body)
+                        refreshed.commitJson(now())
+                        changed()
+                    }
+                } else if (pending() == 0) return GlowResult.RETRY
+            }
+            var outcome = GlowResult.CLEAN
+            for (dir in root.resolve("sealed").listFiles().orEmpty().filter { it.isDirectory }) {
+                if (!valid()) return GlowResult.CHANGED
+                when (val result = send(dir, client, key, ::valid)) {
+                    GlowResult.CLEAN -> Unit
+                    GlowResult.RETRY -> outcome = result
+                    else -> return result
+                }
+            }
+            outcome
+        } catch (_: Exception) {
+            if (valid()) GlowResult.RETRY else GlowResult.CHANGED
+        }
+    }
+
+    private fun refreshAfterMissing(client: PlHttpClient, current: () -> Boolean): GlowResult {
+        if (!current()) return GlowResult.CHANGED
+        val status = readSystemStatus(client)
+        synchronized(monitor) {
+            if (!current()) return GlowResult.CHANGED
+            if (status.status == 401 || status.status == 403) return GlowResult.REFUSED
+            if (parseJournalCapability(status.status, status.bodyText(), "glow") == false) {
+                if (capable.exists()) check(capable.delete())
+                cache.forceDirectory()
+                changed()
+            }
+        }
+        return GlowResult.CHANGED
+    }
+
+    private fun send(dir: File, client: PlHttpClient, key: String, current: () -> Boolean): GlowResult {
+        val parts = dir.resolve("parts")
+        val finish = parts.resolve("finish")
+        val count = (finish.json()["parts"] as Number).toInt()
+        val progress = dir.resolve("progress")
+        val saved = if (progress.isFile) progress.json() else null
+        var index = if (saved?.get("peer") == key) (saved["index"] as Number).toInt() else 0
+        fun save(next: Int) {
+            progress.commitJson(mapOf("peer" to key, "index" to next))
+            index = next
+        }
+        var replay = false
+        while (current()) {
+            val final = index == count
+            val file = if (final) finish else parts.resolve(index.toString())
+            require(file.length() in 1..GLOW_PART_LIMIT.toLong())
+            val data = file.readBytes()
+            val response = post(client, if (final) "finish" else "part", data, current)
+            if (!current()) return GlowResult.CHANGED
+            if (response.status == 401 || response.status == 403) return GlowResult.REFUSED
+            if (response.status in listOf(404, 405)) return refreshAfterMissing(client, current)
+            val receipt = runCatching { parseJson(response.body.decodeToString(throwOnInvalidSequence = true)) as? Map<*, *> }
+                .getOrNull() ?: return GlowResult.RETRY
+            if (response.status == 409) {
+                if (receipt["reason_code"] == "glow_incomplete" && !replay) {
+                    replay = true
+                    save(0)
+                    continue
+                }
+                return GlowResult.RETRY
+            }
+            if (response.status !in 200..201 || receipt["id"] != dir.name ||
+                receipt["sha256"] != data.glowHash().hexDigest() ||
+                (!final && (receipt["index"] !is Number || receipt["index"].toString() != index.toString()))
+            ) return GlowResult.RETRY
+            synchronized(monitor) {
+                if (!current()) return GlowResult.CHANGED
+                if (final) {
+                    GlowCapture.retire(dir)
+                    changed()
+                    return GlowResult.CLEAN
+                }
+                save(index + 1)
+            }
+        }
+        return GlowResult.CHANGED
+    }
+
+    private fun post(client: PlHttpClient, path: String, bytes: ByteArray, current: () -> Boolean): HttpResponse {
+        val stream = bytes.inputStream()
+        val body = object : StreamingBody {
+            override val contentLength = bytes.size.toLong()
+            override fun readChunk(target: ByteArray, offset: Int, length: Int): Int {
+                if (!current()) throw IOException("pairing changed")
+                return stream.read(target, offset, length)
+            }
+            override fun close() = stream.close()
+        }
+        return body.use { client.requestStreaming("POST", "$BASE/$path", headers, it, 65536) }
+    }
+}

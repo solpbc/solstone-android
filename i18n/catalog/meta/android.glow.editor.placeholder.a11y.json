@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow editor placeholder a11y. accessible label for the typing surface.",
+  "context": "Phone glow editor placeholder a11y. accessible label for the typing surface.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "384eeb81f7d79a0c52868ca9c3af40b50173d33116bfaa6e713bd70537495461",
+  "risk": "routine",
+  "auto_merge": true
+}

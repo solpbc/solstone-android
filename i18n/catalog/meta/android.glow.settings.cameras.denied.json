@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow settings cameras denied. status when OS camera permission off.",
+  "context": "Phone glow settings cameras denied. status when OS camera permission off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "dde2a9fd28aa101845988318d5d88fa2bfd3a97ca03f3a3d73db0d697547a60a",
+  "risk": "routine",
+  "auto_merge": true
+}

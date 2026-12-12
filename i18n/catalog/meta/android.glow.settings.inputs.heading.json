@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow settings inputs heading. section label.",
+  "context": "Phone glow settings inputs heading. section label.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "7ea32b57ae376819bc8e1f946692b38ccfa6487bcc9380679ab2a61816097512",
+  "risk": "routine",
+  "auto_merge": true
+}

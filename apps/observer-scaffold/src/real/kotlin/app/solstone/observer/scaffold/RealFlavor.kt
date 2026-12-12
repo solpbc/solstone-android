@@ -42,6 +42,7 @@ fun buildObserverFlavor(
 ): SharedObserverFlavor {
     val stores = syncStores(context)
     val external = (context.getExternalFilesDir(null) ?: context.filesDir.resolve("exports-external")).toPath()
+    val glowHost = context.applicationContext as? app.solstone.platform.work.GlowWorkerHost
     val evidenceReader = RealEvidenceReader(
         dao = database.segmentDao(),
         pendingImports = {
@@ -51,7 +52,7 @@ fun buildObserverFlavor(
                 rows = database.importDao().all(),
                 instance = identity?.instanceId,
                 journalVersion = version,
-            )
+            ) + (glowHost?.pendingGlows() ?: 0)
         },
     )
     val syncEnqueue = RealSyncEnqueue(context, spec.stream)
@@ -185,6 +186,7 @@ fun buildObserverFlavor(
         pendingCalendarImports = { database.calendarDao().pendingImportCount() },
         pendingObsidian = pendingObsidian,
         pendingFolders = pendingFolders,
+        pendingGlows = { glowHost?.pendingGlows() ?: 0 },
         present = controller::presentConnection,
     )
     return SharedObserverFlavor(

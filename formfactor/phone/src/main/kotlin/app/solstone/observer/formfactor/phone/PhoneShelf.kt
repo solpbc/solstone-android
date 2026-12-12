@@ -119,6 +119,14 @@ internal fun PhoneShelfContent(
             onClick = { onNavigate(PhoneRoute.YourJournal) },
             modifier = Modifier.focusRequester(firstRowFocusRequester),
         )
+        LocalPhoneGlow.current?.let { glow ->
+            PhoneShelfRow(
+                text = phoneText("android.glow.settings.title"),
+                rowTag = "shelfRow-glow",
+                textTag = "shelfRowText-glow",
+                onClick = glow.settings,
+            )
+        }
         PhoneShelfRow(
             text = phoneText("android.source.device"),
             rowTag = "shelfRow-thisDevice",
