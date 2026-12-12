@@ -15,6 +15,22 @@ import kotlin.math.pow
 import kotlin.test.*
 
 class GlowCaptureTest {
+    @Test fun aReturningCameraRespectsTheGuideWithoutChangingTheSavedChoice() {
+        val missing = setOf("rear")
+        val restored = setOf("front", "rear")
+        for (preference in listOf(null, "front", "both")) {
+            assertNull(glowCameraSelection(preference, missing, false))
+            val disclosed = glowCameraLayout(preference, missing, false)
+            assertEquals("off", glowCameraLayout(preference, restored, true, disclosed))
+            // A subsequent launch without a guide uses the actual setting.
+            assertEquals(preference ?: "front", glowCameraLayout(preference, restored, true))
+        }
+        assertEquals("off", glowCameraSelection("off", missing, false))
+        assertEquals("off", glowCameraLayout("off", restored, true))
+        assertEquals("off", glowCameraLayout("rear", restored, true, "front"))
+        assertEquals("front", glowCameraLayout(null, restored, true, "front"))
+    }
+
     @Test fun guideSettingsAndPreviewNeverSubstituteAnUndisclosedCamera() {
         val pair = setOf("front", "rear")
         assertEquals("front", glowCameraLayout(null, pair, true))

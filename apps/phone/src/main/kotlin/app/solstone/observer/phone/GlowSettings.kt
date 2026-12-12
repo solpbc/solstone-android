@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import android.Manifest
 import app.solstone.core.observer.glowCameraLayout
+import app.solstone.core.observer.glowCameraSelection
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -67,8 +68,10 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
     val provider = remember { runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull() }
     val modern = Build.VERSION.SDK_INT >= 30 && (provider?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= 152
     val canOpen = modern && ready
-    fun start() {
-        if (canOpen) activity.startActivity(Intent(activity, GlowActivity::class.java))
+    fun start(disclosed: String? = null) {
+        if (canOpen) activity.startActivity(Intent(activity, GlowActivity::class.java).apply {
+            if (disclosed != null) putExtra("disclosedCamera", disclosed)
+        })
     }
     if (settings || guide) app.solstone.observer.formfactor.phone.PhoneTheme {
         if (settings) {
@@ -133,10 +136,9 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
                     ), onClick = {
                         guide = false
                         if (!opened) {
-                            // Keep the disclosed layout even if a lens reappears during permission prompts.
-                            prefs.edit().putBoolean("opened", true).putString("camera", layout).apply()
+                            prefs.edit().putBoolean("opened", true).apply()
                             glow.opened.value = true
-                            start()
+                            start(layout)
                         }
                     }) { Text(glowText("guide.mobile.cta")) }
                 },
@@ -163,6 +165,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
     val prefs = glow.preferences
     @Composable fun choices(key: String, initial: String?, options: List<Pair<String, String>>) {
         var selected by remember(key) { mutableStateOf(initial) }
+        if (key == "camera" && selected == null) Text(glowText("state.camera.unavailable"))
         for ((value, title) in options) {
             TextButton(onClick = {
                 selected = value
@@ -211,7 +214,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
     heading("cameras.label")
     val cameras = remember { GlowLenses(activity) }
     val layouts = listOf("rear", "front").filter { it in cameras.ids } + (if (cameras.dual) listOf("both") else emptyList()) + "off"
-    val selected = glowCameraLayout(prefs.getString("camera", null), cameras.ids.keys, cameras.dual)
+    val selected = glowCameraSelection(prefs.getString("camera", null), cameras.ids.keys, cameras.dual)
     choices("camera", selected, layouts.map { it to glowText("settings.cameras.$it") })
     if (!activity.granted(Manifest.permission.CAMERA)) permission("cameras")
     TextButton(onClick = guide) { Text(glowText("settings.guide.button")) }

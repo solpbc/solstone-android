@@ -65,7 +65,8 @@ internal class GlowCamera(
         widthDp = (parent.width / density * .32f).coerceIn(136f, 220f)
         x = parent.width - (widthDp + 20) * density
         y = 64 * density
-        show(if (activity.granted(Manifest.permission.CAMERA)) layout else "off", false)
+        show(if (activity.granted(Manifest.permission.CAMERA)) layout else "off", false,
+            activity.intent.getStringExtra("disclosedCamera"))
     }
 
     private fun resize() {
@@ -111,10 +112,10 @@ internal class GlowCamera(
         removeAllViews()
     }
 
-    private fun show(wanted: String, remember: Boolean = true) {
+    private fun show(wanted: String, remember: Boolean = true, disclosed: String? = null) {
         close()
         changed()
-        layout = glowCameraLayout(wanted, lenses.ids.keys, canSplit)
+        layout = glowCameraLayout(wanted, lenses.ids.keys, canSplit, disclosed)
         if (layout != wanted) notice("state.camera.unavailable")
         if (layout in lenses.ids) last = layout
         if (remember) prefs.edit().putString("camera", layout).putString("lastLens", last).apply()

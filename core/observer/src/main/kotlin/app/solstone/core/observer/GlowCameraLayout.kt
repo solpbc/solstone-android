@@ -3,10 +3,20 @@
 
 package app.solstone.core.observer
 
-/** Never substitute another lens for the one the owner was shown. */
-fun glowCameraLayout(preference: String?, available: Set<String>, concurrent: Boolean): String =
+/** An unavailable choice is distinct from the owner turning capture off. */
+fun glowCameraSelection(preference: String?, available: Set<String>, concurrent: Boolean): String? =
     when (val wanted = preference ?: "front") {
-        "front", "rear" -> if (wanted in available) wanted else "off"
-        "both" -> if (concurrent && "front" in available && "rear" in available) "both" else "off"
-        else -> "off"
+        "front", "rear" -> wanted.takeIf { it in available }
+        "both" -> wanted.takeIf { concurrent && "front" in available && "rear" in available }
+        "off" -> "off"
+        else -> null
     }
+
+/** A guide can narrow the first opening, never authorize a different lens. */
+fun glowCameraLayout(
+    preference: String?,
+    available: Set<String>,
+    concurrent: Boolean,
+    disclosed: String? = null,
+): String = glowCameraSelection(preference, available, concurrent)
+    ?.takeIf { disclosed == null || it == disclosed } ?: "off"
