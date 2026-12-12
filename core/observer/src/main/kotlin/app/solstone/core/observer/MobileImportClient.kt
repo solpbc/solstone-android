@@ -98,6 +98,15 @@ fun isValidImportId(raw: String?): Boolean {
     return true
 }
 
+// The journal can resolve START from the path's parent instead of the supplied timestamp.
+private fun matchesStagedPath(path: String, timestamp: String): Boolean {
+    if (path.isBlank() || !isValidImportId(timestamp)) return false
+    val parts = path.split('/', '\\').filter { it.isNotEmpty() && it != "." }
+    if (".." in parts) return false
+    val parent = parts.getOrNull(parts.size - 2)
+    return "imports" !in parts || !isValidImportId(parent) || parent == timestamp
+}
+
 fun isConfirmationRequiredKind(kind: String?): Boolean =
     kind != null && (
         kind == "body_confirmation_required" ||
@@ -144,6 +153,7 @@ class MobileImportClient(
     }
 
     fun start(path: String, timestamp: String, item: String? = null): MobileImportOutcome {
+        if (!matchesStagedPath(path, timestamp)) return MobileImportOutcome.Retry("answer-incomplete")
         val requestBody = toJson(linkedMapOf("path" to path, "timestamp" to timestamp))
             .toByteArray(Charsets.UTF_8)
         return try {
@@ -442,7 +452,7 @@ internal fun Map<*, *>.staged(expectedItem: String?): MobileImportOutcome.Saved?
     val time = this["timestamp"] as? String ?: return null
     val item = this["client_item_id"] as? String ?: return null
     val replay = this["replay"] as? Boolean ?: return null
-    if (expectedItem == null || path.isBlank() || item.isBlank() || !isValidImportId(time) ||
+    if (expectedItem == null || item.isBlank() || !matchesStagedPath(path, time) ||
         (replay && expectedItem != item) || this["recommended_action"] != "start" ||
         (containsKey("import_id") && this["import_id"] != time) ||
         proof(ImportStep.SAVE, 200) != ImportProof.STAGED
