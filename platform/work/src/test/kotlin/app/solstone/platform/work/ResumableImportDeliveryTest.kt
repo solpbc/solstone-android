@@ -323,6 +323,10 @@ class ResumableImportDeliveryTest {
         }
         held()
         journal.onCreateOverride = {
+            HttpResponse(200, emptyMap(), """{"status":"already_imported","reason_code":"invalid_operation_for_state","kind":"already_imported","import_id":null,"client_item_id":"other"}""".toByteArray())
+        }
+        held()
+        journal.onCreateOverride = {
             HttpResponse(201, emptyMap(), """{"status":"open","upload_id":"foreign","client_item_id":"other","next_offset":0,"total_bytes":1024,"chunk_bytes":300}""".toByteArray())
         }
         held()
@@ -342,6 +346,63 @@ class ResumableImportDeliveryTest {
         assertEquals(ImportStageResult.CLEAN, deliver())
         assertContentEquals(payload, journal.committedBytes[id])
         assertEquals(1, journal.calls.count { it.second.endsWith("/start") })
+    }
+
+    @Test
+    fun staleResumeAndForeignLostCommitProbeCannotAffectEitherUpload() = withStore { root, _, store ->
+        val payload = ByteArray(1024) { it.toByte() }
+        val id = enqueueFile(root, store, "pending.bin", payload)
+        val journal = FakeResumableJournal()
+        assertTrue(store.recordUploadProgress(id, "old", "inst-1", 300L))
+        journal.onGetStatusOverride = {
+            HttpResponse(200, emptyMap(), """{"status":"open","upload_id":"old","client_item_id":"$id","total_bytes":1024,"next_offset":299,"chunk_bytes":300}""".toByteArray())
+        }
+        fun deliver() = deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0",
+            ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+        assertEquals(ImportStageResult.RETRY, deliver())
+        assertEquals(300L, store.item(id)!!.uploadOffset)
+        assertTrue(store.recordUploadProgress(id, "old", "inst-1", 1024L))
+        journal.onGetStatusOverride = null
+        journal.onCreateOverride = {
+            HttpResponse(201, emptyMap(), """{"status":"open","upload_id":"sibling","client_item_id":"other","total_bytes":1024,"next_offset":0,"chunk_bytes":300}""".toByteArray())
+        }
+        deliver()
+        assertTrue(journal.calls.contains("POST" to "/app/import/api/uploads"))
+        assertTrue(journal.calls.none { it.first == "DELETE" || it.first == "PUT" || it.second.endsWith("/start") })
+        assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
+    }
+
+    @Test
+    fun deferredDuplicateNeedsBothMarkersAndNeverStarts() {
+        for (extra in listOf("", ""","kind":"already_imported" """, ""","kind":"already_imported","client_item_id":"other" """)) {
+            withStore { root, dao, store ->
+                val payload = ByteArray(1024) { it.toByte() }
+                val id = enqueueFile(root, store, "generic.zip", payload)
+                val journal = FakeResumableJournal()
+                journal.onCommitOverride = {
+                    HttpResponse(400, emptyMap(), """{"error":"duplicate","reason_code":"invalid_operation_for_state"$extra}""".toByteArray())
+                }
+                deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+                assertTrue(journal.calls.any { it.second.endsWith("/commit") })
+                assertTrue(journal.calls.none { it.second.endsWith("/start") })
+                if (extra.isNotEmpty() && "other" !in extra) assertNull(dao.byId(id))
+                else assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
+            }
+        }
+    }
+
+    @Test
+    fun missingCommitWithFreshProbeAbortsOnlyTheEmptyReplacementAndKeepsBytes() = withStore { root, dao, store ->
+        val payload = ByteArray(1024) { it.toByte() }
+        val id = enqueueFile(root, store, "deferred.zip", payload)
+        assertTrue(store.recordUploadProgress(id, "old", "inst-1", 1024L))
+        val journal = FakeResumableJournal()
+        deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+        assertEquals(IMPORT_STATE_ATTENTION, dao.byId(id)!!.state)
+        assertEquals(1, journal.deletedUploadIds.size)
+        assertTrue("old" !in journal.deletedUploadIds)
+        assertTrue(journal.putOffsets.isEmpty())
+        assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
     }
 
     @Test
