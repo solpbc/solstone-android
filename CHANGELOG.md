@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - an import could look finished too soon. the copy now stays on your device until your journal confirms it received the item.
+- when you cancel a paused journal export, the solstone app now leaves the file alone if its size differs from what the app saved. it can't detect edits that keep the file the same size.
 
 ## [2.1.70] - 2026-12-12
 
