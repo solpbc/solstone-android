@@ -3,6 +3,7 @@
 
 package app.solstone.core.folders
 
+import app.solstone.core.rust.PhoneRust
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.Locale
@@ -182,12 +183,21 @@ internal fun classifyFile(
         else -> FileKind.OTHER
     }
 
-    val withinSize = sizeBytes <= supported.maxContentBytes
-    val delivery = when {
-        fileKind == FileKind.OTHER -> if (kinds.other) DeliveryMode.METADATA_ONLY else DeliveryMode.IGNORE
-        kinds.enabledFor(fileKind) && withinSize -> DeliveryMode.CONTENT
-        kinds.enabledFor(fileKind) || kinds.other -> DeliveryMode.METADATA_ONLY
-        else -> DeliveryMode.IGNORE
+    val result = try {
+        PhoneRust.folderDelivery(
+            selected = kinds.enabledFor(fileKind),
+            other = kinds.other,
+            withinLimit = sizeBytes <= supported.maxContentBytes,
+            detailsOnly = fileKind == FileKind.OTHER,
+        )
+    } catch (_: LinkageError) {
+        return null
+    }
+    val delivery = when (result) {
+        0 -> DeliveryMode.IGNORE
+        1 -> DeliveryMode.METADATA_ONLY
+        2 -> DeliveryMode.CONTENT
+        else -> return null
     }
     return fileKind to delivery
 }

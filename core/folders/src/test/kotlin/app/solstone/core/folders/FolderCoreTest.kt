@@ -410,6 +410,35 @@ class FolderCoreTest {
     }
 
     @Test
+    fun onlyOrdinaryTableIsEstimatedAndStagedWithTranscriptsOff() {
+        val now = 1_795_689_600_000L
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Drop"
+        val table = "id\tname\n0\tHi".toByteArray()
+        fs.put(tree, "table.tsv", table, now - 310_000L)
+        fs.put(tree, "valid.tsv", " start\tend\ttext \n0\t1\tHi".toByteArray(), now - 310_000L)
+        fs.put(tree, "damaged.tsv", " start\tend\ttext \nx\t1\tHi".toByteArray(), now - 310_000L)
+        fs.put(tree, "unfinished.tsv.part", table, now - 310_000L)
+        val engine = FolderEngine(tempLedger(), fs, TestClock(now))
+        engine.updateSupported(SupportedList(documentExtensions = setOf("tsv"), transcriptExtensions = setOf("tsv")))
+        val id = (engine.beginSetup(tree, "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+        engine.setKinds(id, FolderKinds(transcripts = false, other = false))
+        val item = engine.previewFolderWithItems(id, FolderSpan.ALL)!!.second.single()
+        assertEquals("table.tsv", item.path)
+        assertTrue(item.hasContent)
+        assertEquals("documents", item.kindHint)
+        assertEquals(sha256Hex(table), item.contentHash)
+        assertNull(engine.nextDelivery(false))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        engine.scanAll()
+        val delivery = engine.nextDelivery(false)!!
+        assertEquals("table.tsv", delivery.events.single().relPath)
+        val staged = delivery.contentFiles.single()
+        assertEquals("table.tsv", staged.relPath)
+        assertEquals(sha256Hex(table), staged.contentHash)
+    }
+
+    @Test
     fun failedProbeLeavesNoLedgerEntryAndRetriesOnScan() {
         val now = 1_795_689_600_000L
         val fs = FakeFolderFs()

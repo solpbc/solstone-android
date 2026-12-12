@@ -12,6 +12,13 @@ object PhoneRust {
         return recognize(format, bytes)
     }
 
+    fun folderDelivery(selected: Boolean, other: Boolean, withinLimit: Boolean, detailsOnly: Boolean): Int {
+        loaded
+        return decideFolder(selected, other, withinLimit, detailsOnly)
+    }
+
+    private external fun decideFolder(selected: Boolean, other: Boolean, withinLimit: Boolean, detailsOnly: Boolean): Int
+
     internal fun exportDecision(total: Long, saved: Long, seekable: Boolean, status: Int, fields: ByteArray): Int {
         loaded
         return download(total, saved, seekable, status, fields)

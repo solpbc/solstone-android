@@ -119,16 +119,27 @@ class FolderImageAndSafTest {
             val bytes = " start\tend\ttext \n$start\t1\tHi".toByteArray()
             provider.put(name, "$name.tsv", "text/tab-separated-values", bytes, recentMs)
         }
-        val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+        provider.put("cloud", "cloud.tsv", "text/tab-separated-values", table, recentMs)
+        provider.partialIds.add("cloud")
+        var granted = true
+        val saf = SafFolder(ContentResolver.wrap(provider)) { granted && it == tree }
         val fs = AndroidFolderFileSystem(saf, FolderScreenshotCache(File(temp.root, "cache.tsv")))
         val engine = FolderEngine(File(temp.root, "ledger.json"), fs, MutableClock(tNow))
         engine.updateSupported(SupportedList(documentExtensions = setOf("tsv"), transcriptExtensions = setOf("tsv")))
         val id = (engine.beginSetup(tree.toString(), "Mix", "Mix", "primary:Mix") as BeginSetupResult.Started).folderId
         assertTrue(engine.setKinds(id, FolderKinds(transcripts = false, other = false)))
         assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        engine.scanAll()
+        assertTrue("table" in provider.openedIds)
+        assertFalse("cloud" in provider.openedIds)
         val file = engine.nextDelivery(false)!!.contentFiles.single()
         assertEquals("table.tsv", file.relPath)
         assertEquals(sha256Hex(table), file.contentHash)
+
+        granted = false
+        provider.openedIds.clear()
+        engine.scanAll()
+        assertTrue(provider.openedIds.isEmpty())
     }
 
     @Test
@@ -328,6 +339,9 @@ class FolderImageAndSafTest {
 
     private class FakeDocumentsProvider(private val dir: File) : ContentProvider() {
         private val docs = LinkedHashMap<String, DocEntry>()
+        val partialIds = HashSet<String>()
+        val openedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        private fun flags(id: String) = if (id in partialIds) Document.FLAG_PARTIAL else 0
         val openCount = AtomicInteger(0)
         val failOpenIds = HashSet<String>()
         @Volatile var errorListing = false
@@ -367,14 +381,14 @@ class FolderImageAndSafTest {
                         extras = Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "offline") }
                     } else {
                         for (d in docs.values) {
-                            addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), 0))
+                            addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), flags(d.id)))
                         }
                     }
                 }
                 else -> MatrixCursor(cols).apply {
                     val d = docs[last]
                     if (d != null) {
-                        addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), 0))
+                        addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), flags(d.id)))
                     }
                 }
             }
@@ -384,6 +398,7 @@ class FolderImageAndSafTest {
 
         override fun openFile(uri: Uri, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
             val id = uri.lastPathSegment ?: throw FileNotFoundException("missing id")
+            openedIds.add(id)
             if (id in failOpenIds) throw FileNotFoundException("simulated transient failure for $id")
             val d = docs[id] ?: throw FileNotFoundException("missing $id")
             openCount.incrementAndGet()

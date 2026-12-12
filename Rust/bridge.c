@@ -20,6 +20,13 @@ static jint recognize(JNIEnv *env, jobject self, jint format, jbyteArray bytes) 
     return result;
 }
 
+static jint decide_folder(JNIEnv *env, jobject self, jboolean selected, jboolean other,
+                          jboolean within_limit, jboolean details_only) {
+    FolderDelivery result = solstone_folder_delivery(selected, other, within_limit, details_only);
+    if (!result.included) return 0;
+    return result.content ? 2 : 1;
+}
+
 static jint download(JNIEnv *env, jobject self, jlong total, jlong saved, jboolean seekable,
                      jint status, jbyteArray fields) {
     if (!fields) return -1;
@@ -76,6 +83,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"piece", "(JJJ)J", (void *)piece},
         {"resume", "(JJJJZ)J", (void *)resume},
         {"grow", "(JJJJ)J", (void *)grow},
+        {"decideFolder", "(ZZZZ)I", (void *)decide_folder},
         {"recognize", "(I[B)I", (void *)recognize},
     };
     if (!type || (*env)->RegisterNatives(env, type, methods, sizeof(methods) / sizeof(methods[0])) != JNI_OK) return JNI_ERR;
