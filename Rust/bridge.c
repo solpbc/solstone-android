@@ -23,10 +23,10 @@ static jint recognize(JNIEnv *env, jobject self, jint format, jbyteArray bytes) 
 JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     JNIEnv *env;
     if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
-    jclass type = (*env)->FindClass(env, "app/solstone/core/folders/StructuredExport");
+    jclass type = (*env)->FindClass(env, "app/solstone/core/rust/PhoneRust");
     JNINativeMethod methods[] = {
         {"recognize", "(I[B)I", (void *)recognize},
     };
-    if (!type || (*env)->RegisterNatives(env, type, methods, 1) != JNI_OK) return JNI_ERR;
+    if (!type || (*env)->RegisterNatives(env, type, methods, sizeof(methods) / sizeof(methods[0])) != JNI_OK) return JNI_ERR;
     return JNI_VERSION_1_6;
 }

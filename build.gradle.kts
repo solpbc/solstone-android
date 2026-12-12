@@ -25,6 +25,14 @@ plugins {
 }
 
 subprojects {
+    if (path in setOf(":core:folders", ":core:observer", ":platform:work", ":platform:folders", ":apps:phone", ":core:phone-rust")) {
+        val hostLibraries = rootProject.layout.projectDirectory.dir("core/phone-rust/build/rust/host")
+        tasks.withType<Test>().configureEach {
+            dependsOn(":core:phone-rust:hostRust")
+            inputs.dir(hostLibraries)
+            systemProperty("java.library.path", hostLibraries.asFile)
+        }
+    }
     tasks.withType<Test>().all {
         val fixtureDirectory = temporaryDir.resolve("fixtures")
         val cleanup = tasks.register<Delete>("${name}CleanupTemp") {

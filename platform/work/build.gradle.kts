@@ -36,6 +36,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:phone-rust"))
     implementation(project(":platform:obsidian"))
     implementation(project(":platform:screenshots"))
     implementation(project(":platform:folders"))

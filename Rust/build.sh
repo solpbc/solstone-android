@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 shasum -a 256 -c vendor/solstone-core-structured-exports.sha256
+shasum -a 256 -c vendor/solstone-import-transfer.sha256
 cd Rust
 lock=$(shasum -a 256 Cargo.lock)
 grep -Fqx "Cargo.lock SHA-256 ${lock%% *}" notices/RustNotices.txt || {
@@ -42,7 +43,7 @@ out="$2"
 build() {
     local abi="$1" rust="$2" clang="$tools/${3:-$2}26-clang"
     if [[ ! -x "$clang" ]]; then
-        echo "Missing $clang. Install the NDK version in platform/folders/build.gradle.kts." >&2
+        echo "Missing $clang. Install the NDK version in platform/phone-rust/build.gradle.kts." >&2
         exit 1
     fi
     cargo build --release --locked --target "$rust"

@@ -1,0 +1,15 @@
+plugins {
+    `java-library`
+    id("org.jetbrains.kotlin.jvm")
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+val hostLibraries = layout.buildDirectory.dir("rust/host")
+val hostRust = tasks.register<Exec>("hostRust") {
+    inputs.files(rootProject.fileTree("Rust") { exclude("build/**") }, rootProject.fileTree("vendor"))
+    outputs.dir(hostLibraries)
+    commandLine("bash", rootProject.file("Rust/build.sh"), "host", hostLibraries.get().asFile, System.getProperty("java.home"))
+}
