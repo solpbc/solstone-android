@@ -7,6 +7,7 @@ import app.solstone.core.model.BundleFile
 import app.solstone.core.model.BundleManifest
 import app.solstone.core.model.QueueState
 import app.solstone.core.model.SegmentKey
+import app.solstone.core.observer.GlowResult
 import app.solstone.core.observer.INGEST_PATH
 import app.solstone.core.observer.PROTOCOL_VERSION_HEADER
 import app.solstone.core.observer.SEGMENTS_PATH
@@ -36,6 +37,40 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SyncWithTransportTest {
+    @Test
+    fun glowRunsAloneOnlyWithConfirmedAccessAndPropagatesRefusal() {
+        for (allowed in listOf(true, false)) for (result in GlowResult.entries) {
+            val client = RecordingPlHttpClient(statusOk())
+            var invoked = 0
+            var refused = 0
+            val outcome = syncWithTransport(
+                transport = DIRECT,
+                openClient = { client },
+                store = FakeDrainStore(rows = emptyList()),
+                openPayload = { _, _ -> error("no ordinary segments") },
+                host = "test-device",
+                now = { NOW },
+                log = { _, _ -> },
+                finisher = dummyFinisher(),
+                allowsOwnerMaterial = allowed,
+                onRefused = { refused++ },
+                glowStage = { connection, current ->
+                    assertTrue(current())
+                    assertTrue(connection === client)
+                    invoked++
+                    result
+                },
+            )
+            assertEquals(if (allowed) 1 else 0, invoked)
+            assertEquals(if (allowed && result == GlowResult.REFUSED) 1 else 0, refused)
+            assertEquals(when {
+                !allowed || result == GlowResult.CLEAN -> SyncOutcome.SUCCESS
+                result == GlowResult.REFUSED -> SyncOutcome.FAILURE
+                else -> SyncOutcome.RETRY
+            }, outcome)
+        }
+    }
+
     private class Signals {
         var refused = 0
         var authorized = 0
