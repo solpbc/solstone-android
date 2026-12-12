@@ -73,6 +73,8 @@ private class WebTileSessionBinder(
     private val sessions: WebTileSessions,
     private val session: WebTileSession,
 ) : Binder() {
+    @Volatile private var attachment = 0L
+
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
         if (code == INTERFACE_TRANSACTION) {
             reply?.writeString(WebTileWire.SESSION)
@@ -82,7 +84,7 @@ private class WebTileSessionBinder(
         data.enforceInterface(WebTileWire.SESSION)
         when (code) {
             WebTileWire.TX_OPEN -> {
-                val answer = sessions.awaitOpen(session)
+                val answer = sessions.awaitOpen(session, attachment = attachment)
                 reply?.writeNoException()
                 when (answer) {
                     is WebTileOpenAnswer.Payload -> { reply?.writeInt(1); reply?.writeString(answer.json) }
@@ -91,7 +93,7 @@ private class WebTileSessionBinder(
                 }
             }
             WebTileWire.TX_RESOURCE -> {
-                val file = data.readString()?.let { sessions.resource(session, it) }
+                val file = data.readString()?.let { sessions.resource(session, it, attachment) }
                 val fd = file?.let { runCatching { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }.getOrNull() }
                 reply?.writeNoException()
                 if (fd == null) reply?.writeInt(0) else {
@@ -106,34 +108,37 @@ private class WebTileSessionBinder(
                 if (tileReply == null) reply?.writeInt(0) else { reply?.writeInt(1); reply?.writeString(tileReply) }
             }
             WebTileWire.TX_STATUS -> {
-                WebTileViewStatus.decode(data.readString())?.let { sessions.viewStatus(session, it) }
+                val generation = data.readLong()
+                WebTileViewStatus.decode(data.readString())?.let { sessions.viewStatus(session, it, generation) }
                 reply?.writeNoException()
             }
             WebTileWire.TX_VISIBLE -> {
-                val closed = sessions.visible(session, data.readInt() == 1)
+                val closed = sessions.visible(session, data.readInt() == 1, attachment)
                 reply?.writeNoException()
                 if (closed == null) reply?.writeInt(1) else { reply?.writeInt(0); reply?.writeString(closed.wire) }
             }
             WebTileWire.TX_ACTION -> {
-                WebTileAction.decode(data.readString())?.let { sessions.action(session, it) }
+                val generation = data.readLong()
+                WebTileAction.decode(data.readString())?.let { sessions.action(session, it, generation) }
                 reply?.writeNoException()
             }
             WebTileWire.TX_CLOSE -> {
-                sessions.closeFromView(session)
+                sessions.closeFromView(session, attachment)
                 reply?.writeNoException()
             }
             WebTileWire.TX_INPUT -> {
-                sessions.input(session)
+                sessions.input(session, data.readLong())
                 reply?.writeNoException()
             }
             WebTileWire.TX_SET_SINK -> {
                 val sink = data.readStrongBinder()
-                if (sink != null) {
-                    // `:tile` going away closes its session.
-                    runCatching { sink.linkToDeath({ sessions.closeFromView(session) }, 0) }
-                        .onFailure { sessions.closeFromView(session) }
-                }
                 val generation = sink?.let { sessions.setSink(session, RemoteSink(it)) } ?: 0L
+                attachment = generation
+                if (sink != null && generation != 0L) {
+                    // Close only this attachment even if its death arrives after recreation.
+                    runCatching { sink.linkToDeath({ sessions.closeFromView(session, generation) }, 0) }
+                        .onFailure { sessions.closeFromView(session, generation) }
+                }
                 reply?.writeNoException()
                 reply?.writeLong(generation)
             }
@@ -217,8 +222,8 @@ internal class WebTileRemote(private val binder: IBinder) {
         call(WebTileWire.TX_READ, { it.writeLong(generation); it.writeString(envelope) }) { r -> if (r.readInt() == 1) r.readString() else null }
     }.getOrNull()
 
-    fun status(status: WebTileViewStatus) {
-        runCatching { call(WebTileWire.TX_STATUS, { it.writeString(WebTileViewStatus.encode(status)) }) {} }
+    fun status(status: WebTileViewStatus, generation: Long) {
+        runCatching { call(WebTileWire.TX_STATUS, { it.writeLong(generation); it.writeString(WebTileViewStatus.encode(status)) }) {} }
     }
 
     /** Null while the session is open; otherwise how it closed (`silent` when the owner is gone). */
@@ -228,8 +233,8 @@ internal class WebTileRemote(private val binder: IBinder) {
         }
     }.getOrDefault(WebTileClose.SILENT)
 
-    fun action(action: WebTileAction) {
-        runCatching { call(WebTileWire.TX_ACTION, { it.writeString(action.wire) }) {} }
+    fun action(action: WebTileAction, generation: Long) {
+        runCatching { call(WebTileWire.TX_ACTION, { it.writeLong(generation); it.writeString(action.wire) }) {} }
     }
 
     fun close() {
@@ -237,8 +242,8 @@ internal class WebTileRemote(private val binder: IBinder) {
     }
 
     /** The owner touched or typed in the tile view: it restarts the idle close. */
-    fun input() {
-        runCatching { call(WebTileWire.TX_INPUT, {}) {} }
+    fun input(generation: Long) {
+        runCatching { call(WebTileWire.TX_INPUT, { it.writeLong(generation) }) {} }
     }
 
     /** [onRevoked] runs on a binder thread with the session's token and how it closed. */

@@ -118,6 +118,8 @@ internal class WebTileSession(val token: String, val request: WebTileOpenRequest
     var viewPending = true
     /** The sheet in front came from this session's hand-off: closing it brings the tile back. */
     var handedOff = false
+    // Lifecycle events belong to an activity. Its hosts change on every reload.
+    @Volatile var attachment = 0L
     @Volatile var hostGeneration = 0L
     var handoffSlot: Pair<String, Long>? = null
     /** Hidden, and the sheet's last report while it was hidden was covered: it comes back only through the unlock. */
@@ -226,8 +228,8 @@ internal class WebTileSessions(
     }
 
     /** `TX_INPUT`: the owner touched or typed in the tile view, which only a visible view can take. */
-    fun input(s: WebTileSession) = synchronized(lock) {
-        if (s.closed == null && s.visible) s.lastInput = clock()
+    fun input(s: WebTileSession, generation: Long = s.hostGeneration) = synchronized(lock) {
+        if (s.closed == null && s.visible && s.hostGeneration == generation) s.lastInput = clock()
     }
 
     /**
@@ -316,7 +318,8 @@ internal class WebTileSessions(
     /** Each file CID-cache-first; a fetched one is verified against its CID before it is written. */
     private fun fetchPackage(client: PlHttpClient, d: WebTileDescriptor) {
         val wanted = linkedMapOf(d.manifestCid to WebTileDescriptor.MAX_MANIFEST_BYTES.toLong())
-        d.resources.forEach { r -> wanted.merge(r.cid, r.size) { a, b -> maxOf(a, b) } }
+        // All paths naming a CID must accept the same file, including on cache hits.
+        d.resources.forEach { r -> wanted.merge(r.cid, r.size) { a, b -> minOf(a, b) } }
         // The single package writer keeps only the active descriptor's bounded set.
         cacheIO {
             Files.createDirectories(cacheDir.toPath())
@@ -389,7 +392,7 @@ internal class WebTileSessions(
     fun setSink(s: WebTileSession, sink: WebTileViewSink?): Long = synchronized(lock) {
         if (s.closed != null || current !== s) return 0L
         s.sink = sink
-        advanceHost(s)
+        advanceHost(s).also { s.attachment = it }
     }
 
     /** A menu reload retains the session but retires the previous host's reads and pending navigation. */
@@ -413,9 +416,9 @@ internal class WebTileSessions(
      * answers [WebTileOpenAnswer.Pending]. There is no total bound: each journal request has its own
      * socket timeout, and a failure closes the session.
      */
-    fun awaitOpen(s: WebTileSession, timeoutMs: Long = OPEN_POLL_MS): WebTileOpenAnswer = synchronized(lock) {
+    fun awaitOpen(s: WebTileSession, timeoutMs: Long = OPEN_POLL_MS, attachment: Long = s.attachment): WebTileOpenAnswer = synchronized(lock) {
         val deadline = clock() + timeoutMs
-        while (s.closed == null && !s.ready) {
+        while (s.closed == null && !s.ready && s.attachment == attachment) {
             val left = deadline - clock()
             if (left <= 0) break
             lock.wait(minOf(left, 1_000L))
@@ -423,6 +426,7 @@ internal class WebTileSessions(
         val closed = s.closed
         when {
             closed != null -> WebTileOpenAnswer.Closed(closed)
+            s.attachment != attachment -> WebTileOpenAnswer.Closed(WebTileClose.SILENT)
             s.ready -> WebTileOpenAnswer.Payload(
                 WebTileOpenPayload(s.descriptor!!, s.readyJson!!, s.request.protect).encode(),
             )
@@ -431,17 +435,17 @@ internal class WebTileSessions(
     }
 
     /** `TX_RESOURCE`: only a CID this session's package names, and only while it is open and cached. */
-    fun resource(s: WebTileSession, cid: String): File? {
-        val d = synchronized(lock) { if (s.closed != null) null else s.descriptor } ?: return null
+    fun resource(s: WebTileSession, cid: String, attachment: Long = s.attachment): File? {
+        val d = synchronized(lock) { if (s.closed != null || s.attachment != attachment) null else s.descriptor } ?: return null
         if (cid !in d.cids) return null
         return File(cacheDir, cid).takeIf { it.isFile }
     }
 
-    fun viewStatus(s: WebTileSession, status: WebTileViewStatus) {
+    fun viewStatus(s: WebTileSession, status: WebTileViewStatus, generation: Long = s.hostGeneration) {
         when (status) {
             WebTileViewStatus.Mounted -> {
                 val idle = synchronized(lock) {
-                    if (s.closed != null || !s.ready) return
+                    if (s.closed != null || !s.ready || current !== s || s.hostGeneration != generation) return
                     val first = !s.mounted
                     s.mounted = true
                     s.lastInput = clock()
@@ -452,12 +456,14 @@ internal class WebTileSessions(
                 deliver(s, WebTileOpenResult.Opened)
             }
             is WebTileViewStatus.Refused -> {
-                deliver(s, WebTileOpenResult.Unsupported(WebTileOpenFailure.PLATFORM_GATE.reason))
-                close(s, WebTileClose.SILENT, notify = false)
+                close(s, WebTileClose.SILENT, notify = false,
+                    result = WebTileOpenResult.Unsupported(WebTileOpenFailure.PLATFORM_GATE.reason),
+                ) { current === s && s.hostGeneration == generation }
             }
             is WebTileViewStatus.Failed -> {
-                deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.BUSY.reason))
-                close(s, WebTileClose.FAILED, notify = false)
+                close(s, WebTileClose.FAILED, notify = false, failure = WebTileOpenFailure.BUSY) {
+                    current === s && s.hostGeneration == generation
+                }
             }
         }
     }
@@ -466,21 +472,21 @@ internal class WebTileSessions(
      * `TX_VISIBLE`. Answers null while the session is open, else how it closed, so a view coming back
      * reveals nothing for a closed session and can show its notice. Visible: the poll runs and checks at once.
      */
-    fun visible(s: WebTileSession, visible: Boolean): WebTileClose? {
+    fun visible(s: WebTileSession, visible: Boolean, attachment: Long = s.attachment): WebTileClose? {
         val refused = synchronized(lock) {
             s.closed?.let { return it }
-            if (current !== s) return WebTileClose.SILENT
+            if (current !== s || s.attachment != attachment) return WebTileClose.SILENT
             // Recents, or any other way back, to a tile hidden behind a covered sheet (the page's lock now,
             // a cancelled prompt, a hand-off that landed covered): the cover is the lock, so it closes.
             visible && s.request.locked && !s.visible && !s.viewPending && s.coveredWhileHidden
         }
         if (refused) {
-            close(s, WebTileClose.SILENT, notify = false)
+            closeFromView(s, attachment)
             return WebTileClose.SILENT
         }
         synchronized(lock) {
             s.closed?.let { return it }
-            if (current !== s) return WebTileClose.SILENT
+            if (current !== s || s.attachment != attachment) return WebTileClose.SILENT
             // The last cover report, even from a sheet already closed: fail closed.
             if (!visible) s.coveredWhileHidden = sheetCovered
             s.visible = visible
@@ -569,10 +575,10 @@ internal class WebTileSessions(
         effects.startView(token)
     }
 
-    fun action(s: WebTileSession, action: WebTileAction) {
-        if (isClosed(s)) return
+    fun action(s: WebTileSession, action: WebTileAction, generation: Long = s.hostGeneration) {
+        synchronized(lock) { if (s.closed != null || current !== s || s.hostGeneration != generation) return }
         when (action) {
-            WebTileAction.MANAGE -> handoff(s, MANAGE_PATH)
+            WebTileAction.MANAGE -> handoff(s, MANAGE_PATH, generation)
             WebTileAction.UNPIN -> effects.unpin(s.request.tileId) { r ->
                 if (r == TileUnpinResult.UNPINNED || r == TileUnpinResult.NOT_FOUND) close(s, WebTileClose.SILENT, notify = true)
             }
@@ -580,7 +586,9 @@ internal class WebTileSessions(
     }
 
     /** `TX_CLOSE`, or `:tile` dying: the view already knows. */
-    fun closeFromView(s: WebTileSession) = close(s, WebTileClose.SILENT, notify = false)
+    fun closeFromView(s: WebTileSession, attachment: Long = s.attachment) {
+        close(s, WebTileClose.SILENT, notify = false) { current === s && s.attachment == attachment }
+    }
 
     /**
      * `TX_READ`: one relayed read, serialised on the session's one client. Returns the `tile_reply`
@@ -715,9 +723,11 @@ internal class WebTileSessions(
         close: WebTileClose,
         notify: Boolean,
         failure: WebTileOpenFailure = WebTileOpenFailure.NOT_AVAILABLE,
+        result: WebTileOpenResult = WebTileOpenResult.Unavailable(failure.reason),
+        onlyIf: () -> Boolean = { true },
     ) {
         val (sink, wasCurrent, client, sid) = synchronized(lock) {
-            if (s.closed != null) return
+            if (s.closed != null || !onlyIf()) return
             s.closed = close
             byToken.remove(s.token)
             closedTokens[s.token] = close
@@ -727,7 +737,7 @@ internal class WebTileSessions(
             Quad(s.sink.also { s.sink = null }, was, s.client, s.sessionId)
         }
         s.cancelWatchdog?.invoke()
-        deliver(s, WebTileOpenResult.Unavailable(failure.reason))
+        deliver(s, result)
         client?.closeQuietly()
         if (notify) runCatching { sink?.revoked(s.token, close) }
         if (wasCurrent) effects.setTileVisible(false)
@@ -748,10 +758,7 @@ internal class WebTileSessions(
     private data class Quad(val sink: WebTileViewSink?, val wasCurrent: Boolean, val client: PlHttpClient?, val sid: String?)
 
     private fun watchdog(s: WebTileSession) {
-        val waiting = synchronized(lock) { s.closed == null && !s.mounted }
-        if (!waiting) return
-        deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.BUSY.reason))
-        close(s, WebTileClose.FAILED, notify = true)
+        close(s, WebTileClose.FAILED, notify = true, failure = WebTileOpenFailure.BUSY) { !s.mounted }
     }
 
     private fun deliver(s: WebTileSession, r: WebTileOpenResult) {
@@ -760,7 +767,7 @@ internal class WebTileSessions(
     }
 
     /** Only from a visible tile: a record link relayed from the background never moves the sheet. */
-    private fun handoff(s: WebTileSession, path: String, generation: Long = s.hostGeneration) {
+    private fun handoff(s: WebTileSession, path: String, generation: Long) {
         synchronized(lock) {
             if (s.closed != null || !s.visible || s.hostGeneration != generation) return
             s.handedOff = true

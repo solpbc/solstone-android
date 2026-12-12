@@ -139,7 +139,8 @@ class WebTileActivity : SolstoneTileActivity() {
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastInputSent < INPUT_REPORT_MS) return
         lastInputSent = now
-        inputIo.execute { r.input() }
+        val generation = client?.generation ?: r.hostGeneration
+        inputIo.execute { r.input(generation) }
     }
 
     override fun onDestroy() {
@@ -239,7 +240,7 @@ class WebTileActivity : SolstoneTileActivity() {
             }
             main.post {
                 if (!attached(token, r)) return@post
-                io.execute { r.status(WebTileViewStatus.Refused(shortfall)) }
+                report(r, WebTileViewStatus.Refused(shortfall))
                 endWith(notice)
             }
             return
@@ -261,7 +262,7 @@ class WebTileActivity : SolstoneTileActivity() {
             } catch (_: Exception) {
                 main.post {
                     if (!attached(token, r)) return@post
-                    io.execute { r.status(WebTileViewStatus.Failed("verify")) }
+                    report(r, WebTileViewStatus.Failed("verify"))
                     onClosed(token, WebTileClose.FAILED)
                 }
             }
@@ -302,9 +303,9 @@ class WebTileActivity : SolstoneTileActivity() {
         originView.text = origin?.let(::barText) ?: ""
         originView.visibility = if (origin == null) View.GONE else View.VISIBLE
         if (buildHost(r, p, built)) {
-            io.execute { r.status(WebTileViewStatus.Mounted) }
+            report(r, WebTileViewStatus.Mounted)
         } else {
-            io.execute { r.status(WebTileViewStatus.Failed("mount")) }
+            report(r, WebTileViewStatus.Failed("mount"))
             onClosed(token, WebTileClose.FAILED)
         }
     }
@@ -319,7 +320,7 @@ class WebTileActivity : SolstoneTileActivity() {
         mountHost(
             SolstoneTileHost.open(
                 this, built, c,
-                onOwnerInput = { main.post { noteInput() } },
+                onOwnerInput = { main.post { if (client === c) noteInput() } },
                 onRendererGone = ::onRendererGone,
             ),
         )
@@ -333,11 +334,17 @@ class WebTileActivity : SolstoneTileActivity() {
         false
     }
 
+    private fun report(r: WebTileRemote, status: WebTileViewStatus) {
+        val generation = r.hostGeneration
+        io.execute { r.status(status, generation) }
+    }
+
     private fun onRendererGone(failed: SolstoneTileHost) {
         val r = remote ?: return
-        if (isDestroyed || isFinishing) return
+        // The menu disables itself while retiring this host for a reload.
+        if (isDestroyed || isFinishing || !moreButton.isEnabled) return
         tokens.rendererGone(failed, host) {
-            io.execute { r.status(WebTileViewStatus.Failed("renderer")) }
+            report(r, WebTileViewStatus.Failed("renderer"))
             endWith(WebTileNotice.FAILED)
         }
     }
@@ -469,15 +476,17 @@ class WebTileActivity : SolstoneTileActivity() {
 
     private fun showMenu(anchor: View) {
         val r = remote ?: return
+        val generation = client?.generation ?: return
         PopupMenu(this, anchor).apply {
             menu.add(0, MENU_RELOAD, 0, phoneText("android.webtile.menu.reload"))
             menu.add(0, MENU_MANAGE, 1, phoneText("android.webtile.menu.manage"))
             menu.add(0, MENU_UNPIN, 2, phoneText("android.webtile.menu.unpin"))
             setOnMenuItemClickListener { item ->
+                if (remote !== r || client?.generation != generation) return@setOnMenuItemClickListener true
                 when (item.itemId) {
                     MENU_RELOAD -> reload(r)
-                    MENU_MANAGE -> Thread({ r.action(WebTileAction.MANAGE) }, "solstone-tile-action").start()
-                    MENU_UNPIN -> Thread({ r.action(WebTileAction.UNPIN) }, "solstone-tile-action").start()
+                    MENU_MANAGE -> Thread({ r.action(WebTileAction.MANAGE, generation) }, "solstone-tile-action").start()
+                    MENU_UNPIN -> Thread({ r.action(WebTileAction.UNPIN, generation) }, "solstone-tile-action").start()
                 }
                 true
             }
@@ -497,7 +506,7 @@ class WebTileActivity : SolstoneTileActivity() {
                 if (!attached(token, r)) return@post
                 moreButton.isEnabled = true
                 if (!advanced || !buildHost(r, p, built)) {
-                    io.execute { r.status(WebTileViewStatus.Failed("mount")) }
+                    report(r, WebTileViewStatus.Failed("mount"))
                     onClosed(token, WebTileClose.FAILED)
                 }
             }
@@ -579,7 +588,7 @@ private fun InputStream.readCapped(cap: Int): ByteArray {
 
 /** The tile host's session, over the owner channel. Reads relay; there are no tile preferences in stage 1. */
 private class RemoteTileClient(private val remote: WebTileRemote, private val readyJson: String) : TileSessionClient {
-    private val generation = remote.hostGeneration
+    val generation = remote.hostGeneration
     @Volatile private var closed = false
     @Volatile private var push: ((String) -> Unit)? = null
     private val readySent = AtomicBoolean(false)

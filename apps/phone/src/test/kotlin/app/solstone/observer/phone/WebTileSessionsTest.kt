@@ -56,14 +56,15 @@ class WebTileSessionsTest {
     private val clientsClosed = mutableListOf<Int>()
     private var clientSerial = 0
 
-    private fun descriptorJson() = toJson(
+    private fun descriptorJson(aliasSize: Int? = null) = toJson(
         mapOf(
             "tile_id" to tileId,
             "manifest_cid" to manifestCid,
             "name" to "Weather",
             "origin" to mapOf("kind" to "owner_file"),
-            "resources" to listOf(
+            "resources" to listOfNotNull(
                 mapOf("path" to "/", "cid" to htmlCid, "size" to html.size, "content_type" to "text/html"),
+                aliasSize?.let { mapOf("path" to "/alias.js", "cid" to jsCid, "size" to it, "content_type" to "text/javascript") },
                 mapOf("path" to "/app.js", "cid" to jsCid, "size" to declaredJsSize(), "content_type" to "text/javascript"),
             ),
         ),
@@ -296,6 +297,26 @@ class WebTileSessionsTest {
         assertEquals(WebTileOpenAnswer.Closed(WebTileClose.FAILED), sessions.awaitOpen(s))
         assertEquals(WebTileOpenResult.Unavailable("busy"), results.single())
         assertTrue(requests.none { it.contains("/blobs/") })
+    }
+
+    @Test
+    fun sharedCidsRespectEveryPathSizeOnCacheHitsAndMisses() {
+        js = "sample".encodeToByteArray()
+        fun rejected() {
+            packageReply = { ok(descriptorJson(aliasSize = 1)) }
+            val s = sessions.open(req()) { results += it }
+            drain()
+            assertEquals(WebTileClose.FAILED, s.closed)
+            assertFalse(File(dir, jsCid).exists())
+        }
+        rejected()
+        requests.clear()
+        packageReply = { ok(descriptorJson(aliasSize = js.size)) }
+        opened()
+        opened()
+        assertEquals(1, requests.count { it.endsWith("/$jsCid") })
+        assertTrue(File(dir, jsCid).exists())
+        rejected()
     }
 
     @Test
@@ -1019,6 +1040,54 @@ class WebTileSessionsTest {
         val reply = assertNotNull(sessions.relay(s, """{"proto":"solstone.journal.tile","v":1,"id":"r2","op":"host.openRecord","params":{}}"""))
         assertFalse(reply.contains("host_action"))
         assertEquals(listOf("/app/transcripts/2026-12-07?stream=a#seg"), journalOpens)
+    }
+
+    @Test
+    fun queuedReportsCannotCloseOrHideANewerAttachment() {
+        val s = sessions.open(req(deviceLock = true)) { results += it }
+        drain()
+        val first = sessions.setSink(s) { _, _ -> error("old attachment") }
+        val delayed = { sessions.viewStatus(s, WebTileViewStatus.Failed("verify"), first) }
+        val revoked = mutableListOf<WebTileClose>()
+        val second = sessions.setSink(s) { _, reason -> revoked += reason }
+        sessions.viewStatus(s, WebTileViewStatus.Mounted, first)
+        assertTrue(results.isEmpty())
+        sessions.visible(s, true, second)
+        sessions.viewStatus(s, WebTileViewStatus.Mounted, second)
+        delayed()
+        sessions.viewStatus(s, WebTileViewStatus.Refused("android"), first)
+        sessions.closeFromView(s, first)
+        assertEquals(WebTileClose.SILENT, sessions.visible(s, false, first))
+        assertTrue(s.visible)
+        assertNull(sessions.resource(s, jsCid, first))
+        assertIs<WebTileOpenAnswer.Closed>(sessions.awaitOpen(s, attachment = first))
+        assertEquals(listOf<WebTileOpenResult>(WebTileOpenResult.Opened), results)
+        val third = sessions.reload(s, second)
+        sessions.viewStatus(s, WebTileViewStatus.Failed("renderer"), second)
+        sessions.action(s, WebTileAction.MANAGE, second)
+        sessions.action(s, WebTileAction.UNPIN, second)
+        assertTrue(journalOpens.isEmpty() && unpins.isEmpty())
+        val idle = s.lastInput
+        now++
+        sessions.input(s, second)
+        assertEquals(idle, s.lastInput)
+        sessions.input(s, third)
+        assertEquals(now, s.lastInput)
+        assertNotNull(sessions.relay(s, """{"id":"r1","op":"store.get"}""", third))
+        sessions.onLock()
+        assertEquals(listOf(WebTileClose.SILENT), revoked)
+        assertNull(sessions.attach(s.token))
+    }
+
+    @Test
+    fun activityLifecycleReportsRemainValidAcrossMenuReload() {
+        val s = opened()
+        val activity = sessions.setSink(s) { _, _ -> }
+        assertTrue(sessions.reload(s, activity) > activity)
+        assertNull(sessions.visible(s, false, activity))
+        assertFalse(s.visible)
+        sessions.closeFromView(s, activity)
+        assertNull(sessions.attach(s.token))
     }
 
     @Test
