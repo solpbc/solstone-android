@@ -615,6 +615,7 @@ private fun JournalBrowserPane(
                     notice = null
                     state = BrowserPaneState.Loading
                     val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+                    PhoneJournalTestHooks.onSocialProbeResumed?.invoke()
                     if (!alive.get() || gen != probeGeneration) return@LaunchedEffect
                     when (result) {
                         SocialStatusProbeResult.Supported -> {
@@ -651,6 +652,7 @@ private fun JournalBrowserPane(
                 notice = null
                 state = BrowserPaneState.Loading
                 val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+                PhoneJournalTestHooks.onSocialProbeResumed?.invoke()
                 if (!alive.get() || gen != probeGeneration) return@LaunchedEffect
                 when (result) {
                     SocialStatusProbeResult.Supported -> {
@@ -714,6 +716,7 @@ private fun JournalBrowserPane(
                 )
                 paneScope.launch {
                     val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+                    PhoneJournalTestHooks.onSocialProbeResumed?.invoke()
                     if (!alive.get() || gen != probeGeneration) return@launch
                     when (result) {
                         SocialStatusProbeResult.Supported -> {

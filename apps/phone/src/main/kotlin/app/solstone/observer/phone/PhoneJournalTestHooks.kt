@@ -30,6 +30,7 @@ internal object PhoneJournalTestHooks {
     @Volatile var sessionOverride: (() -> JournalSheetSession)? = null
     @Volatile var heldInviteStoreOverride: PhoneHeldSocialJoinStore? = null
     @Volatile var socialStatusProbeOverride: (() -> SocialStatusProbeResult)? = null
+    @Volatile var onSocialProbeResumed: (() -> Unit)? = null
     @Volatile var onLoadUrl: ((String) -> Unit)? = null
     @Volatile var onVisitedHistory: ((url: String, canGoBack: Boolean) -> Unit)? = null
     @Volatile var externalViewStarter: ((Intent) -> Unit)? = null
@@ -40,6 +41,7 @@ internal object PhoneJournalTestHooks {
         sessionOverride = null
         heldInviteStoreOverride = null
         socialStatusProbeOverride = null
+        onSocialProbeResumed = null
         onLoadUrl = null
         onVisitedHistory = null
         externalViewStarter = null

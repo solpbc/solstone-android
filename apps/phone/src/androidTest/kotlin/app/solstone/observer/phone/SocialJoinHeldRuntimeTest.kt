@@ -607,31 +607,61 @@ class SocialJoinHeldRuntimeTest {
 
     @Test
     fun replacementBeforeNextFrameMustNotStartOldBrowserSession() =
-        replaceDuringProbe(save = true, beforeFrame = true)
+        replaceDuringProbe(save = true, beforeFrame = ProbeEntry.Explicit)
 
-    private fun replaceDuringProbe(save: Boolean, beforeFrame: Boolean = false) = withInviteFile { store, dir ->
+    @Test
+    fun replacementBeforeNextFrameSupersedesAnOrdinaryHeldProbe() =
+        replaceDuringProbe(save = true, beforeFrame = ProbeEntry.Normal)
+
+    @Test
+    fun replacementBeforeNextFrameSupersedesAHeldRecheck() =
+        replaceDuringProbe(save = true, beforeFrame = ProbeEntry.Recheck)
+
+    private enum class ProbeEntry { Explicit, Normal, Recheck }
+
+    private fun replaceDuringProbe(save: Boolean, beforeFrame: ProbeEntry? = null) = withInviteFile { store, dir ->
         val starts = AtomicInteger()
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(starts = starts) }
         val initial = DelayedSupport()
-        val probes = AtomicInteger()
+        val probes = AtomicInteger(if (beforeFrame == ProbeEntry.Recheck) -1 else 0)
         PhoneJournalTestHooks.socialStatusProbeOverride = {
             when (probes.getAndIncrement()) {
+                -1 -> SocialStatusProbeResult.Held(JoinHeldReason.NeedsUpdate)
                 0 -> initial.probe()
                 1 -> SocialStatusProbeResult.Held(JoinHeldReason.NotReady)
                 else -> SocialStatusProbeResult.Supported
             }
         }
-        SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+        val launch = if (beforeFrame == ProbeEntry.Normal) {
+            assertTrue(store.save(plcRef))
+            Intent(context, PhoneShellActivity::class.java)
+        } else socialJoinIntent(plcRef)
+        SocialLinkActivity(launch).use { host ->
+            if (beforeFrame == ProbeEntry.Normal) {
+                waitForTag("journalMarkPill")
+                composeRule.onNodeWithTag("journalMarkPill").performClick()
+            } else if (beforeFrame == ProbeEntry.Recheck) {
+                waitForTag("journalJoinHeldPane")
+                composeRule.onNodeWithTag("journalJoinHeldTryAgain").performScrollTo().performClick()
+            }
             initial.awaitProbe()
             if (!save) assertTrue(dir.setWritable(false, false))
-            if (beforeFrame) {
+            if (beforeFrame != null) {
                 // The new intent has saved B but Compose has not yet consumed its pending open.
+                val resumed = CountDownLatch(1)
+                PhoneJournalTestHooks.onSocialProbeResumed = { resumed.countDown() }
                 composeRule.mainClock.autoAdvance = false
                 try {
                     host.deliver(webRef)
                     assertTrue(store.read() == webRef)
                     initial.finish()
+                    assertTrue("old probe must resume before advancing", resumed.await(5, TimeUnit.SECONDS))
+                    // A main-thread barrier after the continuation, while the frame is still paused.
+                    host.onActivity { assertEquals(1L, it.journalOpenSequenceForTest()) }
+                    assertTrue(store.read() == webRef && loadedUrls.isEmpty())
+                    assertEquals(0, starts.get())
                 } finally {
+                    PhoneJournalTestHooks.onSocialProbeResumed = null
                     composeRule.mainClock.autoAdvance = true
                 }
             } else {
@@ -639,7 +669,7 @@ class SocialJoinHeldRuntimeTest {
             }
             if (save) {
                 waitForTag("journalJoinHeldPane")
-                if (!beforeFrame) initial.finish()
+                if (beforeFrame == null) initial.finish()
                 composeRule.waitForIdle()
                 assertEquals(0, starts.get())
                 assertTrue(loadedUrls.isEmpty() && store.read() == webRef)
@@ -685,7 +715,10 @@ class SocialJoinHeldRuntimeTest {
                 assertTrue(store.read() == plcRef)
                 assertTrue(dir.setWritable(true))
             }
+            val resumed = CountDownLatch(1)
+            if (deny) PhoneJournalTestHooks.onSocialProbeResumed = { resumed.countDown() }
             delayed.finish()
+            if (deny) assertTrue(resumed.await(5, TimeUnit.SECONDS))
             composeRule.waitForIdle()
             if (deny) {
                 assertTrue(store.read() == plcRef && loadedUrls.isEmpty())
