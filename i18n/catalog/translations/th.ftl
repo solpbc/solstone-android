@@ -794,6 +794,12 @@ android.journal.file.selection.isn.t.available = หากต้องการ�
 
 android.journal.join.held.checking = กำลังตรวจสอบ…
 
+android.journal.join.held.save.failed = บันทึกคำเชิญนี้ไม่ได้ เปิดลิงก์อีกครั้งเพื่อลองใหม่
+
+android.journal.join.held.discard.failed = ละทิ้งคำเชิญนี้ไม่ได้
+
+android.journal.join.held.cleanup.failed = โทรศัพท์เครื่องนี้นำคำเชิญที่บันทึกไว้ออกไม่ได้ คำเชิญอาจเปิดขึ้นอีกครั้งเมื่อคุณเปิดบันทึกของคุณ
+
 android.journal.join.held.discard = ละทิ้งคำเชิญ
 
 android.journal.join.held.needs.update.body = คำเชิญนี้ต้องใช้ journal เวอร์ชันใหม่กว่าที่รองรับการแชร์ คำเชิญจะยังบันทึกอยู่บนอุปกรณ์นี้ จึงไม่ต้องให้ส่งใหม่ เมื่ออัปเดต journal ของคุณแล้ว ลองอีกครั้ง

@@ -75,10 +75,10 @@ class PhoneHeldSocialJoinStoreTest {
         assertTrue(store.save(plcRef))
         assertTrue(store.save(webRef))
 
-        assertFalse(store.clearIfMatches(plcRef))
+        assertEquals(HeldInviteClear.Mismatch, store.clearIfMatches(plcRef))
         assertEquals(webRef, store.read())
 
-        assertTrue(store.clearIfMatches(webRef))
+        assertEquals(HeldInviteClear.Cleared, store.clearIfMatches(webRef))
         assertNull(store.read())
         assertFalse(file.exists())
 
@@ -86,6 +86,39 @@ class PhoneHeldSocialJoinStoreTest {
         store.clear()
         assertNull(store.read())
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun failedReplacementAndDeletePreserveTheReadableInvite() {
+        val file = tempFile()
+        val store = PhoneHeldSocialJoinStore(file)
+        val parent = file.parentFile!!
+        try {
+            assertTrue(parent.setWritable(false, false))
+            org.junit.Assume.assumeFalse(parent.canWrite())
+            assertFalse(store.save(webRef))
+            assertNull(store.read())
+            assertTrue(parent.setWritable(true))
+            assertTrue(store.save(plcRef))
+            assertTrue(parent.setWritable(false, false))
+            assertFalse(store.save(webRef))
+            assertEquals(HeldInviteClear.Failed, store.clearIfMatches(plcRef))
+            assertTrue(PhoneHeldSocialJoinStore(file).read() == plcRef)
+        } finally {
+            assertTrue(parent.setWritable(true))
+        }
+        assertTrue(store.save(webRef))
+        assertTrue(store.read() == webRef)
+    }
+
+    @Test
+    fun absentIsAlreadyClearButUnreadableIsNot() {
+        val file = tempFile()
+        val store = PhoneHeldSocialJoinStore(file)
+        assertEquals(HeldInviteClear.Cleared, store.clearIfMatches(plcRef))
+        file.writeBytes(byteArrayOf(0xff.toByte()))
+        assertEquals(HeldInviteClear.Failed, store.clearIfMatches(plcRef))
+        assertTrue(file.isFile)
     }
 
     @Test

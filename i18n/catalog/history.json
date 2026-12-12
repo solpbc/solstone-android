@@ -7311,9 +7311,33 @@
       "selector": null
     },
     {
+      "id": "android.journal.join.held.cleanup.failed",
+      "resource": "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564",
+      "namespace": "android.journal.join.held.cleanup",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.journal.join.held.discard",
       "resource": "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264",
       "namespace": "android.journal.join.held",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.journal.join.held.discard.failed",
+      "resource": "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564",
+      "namespace": "android.journal.join.held.discard",
       "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,
@@ -7374,6 +7398,18 @@
       "id": "android.journal.join.held.open.journal",
       "resource": "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c",
       "namespace": "android.journal.join.held.open",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.journal.join.held.save.failed",
+      "resource": "m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564",
+      "namespace": "android.journal.join.held.save",
       "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,

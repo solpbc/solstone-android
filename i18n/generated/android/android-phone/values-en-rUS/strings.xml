@@ -584,12 +584,15 @@
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"dismiss"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"to add a file here, use the import tile, or share it to your journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"checking…"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"this phone couldn't remove the saved invite. it may open again when you open your journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"discard invite"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"couldn't discard this invite."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"this invite needs a newer version of your journal that supports sharing. the invite stays saved on this device, so you won't need it re-sent. once your journal is updated, try again."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e7469746c65">"your journal can't open this invite yet"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e626f6479">"your journal is still being set up or restored. the invite stays saved on this device, so you won't need it re-sent. finish in your journal, then try again."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e7469746c65">"your journal isn't ready yet"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c">"open your journal"</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564">"couldn't save this invite. open the link again."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e656564732e757064617465">"checked just now. your journal still can't open this invite."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e6f742e7265616479">"checked just now. your journal is still being set up or restored."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7472792e616761696e">"try again"</string>

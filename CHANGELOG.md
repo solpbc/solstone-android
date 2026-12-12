@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- opening a new invite could bring up an older one if your phone couldn't save the new invite. you'll now see how to try again. your phone also tells you if it couldn't remove a saved invite.
+
 - an import could look finished too soon. the copy now stays on your device until your journal confirms it received the item.
 
 ## [2.1.70] - 2026-12-12

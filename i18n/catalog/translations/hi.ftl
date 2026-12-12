@@ -613,6 +613,12 @@ android.journal.that.link.isn.t.available = वह लिंक ऐप में
 
 android.journal.join.held.checking = जाँच जारी है…
 
+android.journal.join.held.save.failed = यह न्योता सहेजा नहीं जा सका। फिर से कोशिश करने के लिए लिंक दोबारा खोलें।
+
+android.journal.join.held.discard.failed = यह न्योता हटाया नहीं जा सका।
+
+android.journal.join.held.cleanup.failed = यह फ़ोन सहेजे गए न्योते को हटा नहीं सका। आपका जर्नल खोलने पर यह न्योता फिर से खुल सकता है।
+
 android.journal.join.held.discard = न्योता हटाएँ
 
 android.journal.join.held.needs.update.body = इस न्योते के लिए आपके जर्नल का वह नया वर्शन चाहिए जो साझा करने की सुविधा देता हो। यह न्योता इस डिवाइस पर सहेजा रहता है, इसलिए इसे दोबारा भेजने की ज़रूरत नहीं होगी। जर्नल अपडेट होने के बाद फिर कोशिश करें।

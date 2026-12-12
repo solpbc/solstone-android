@@ -147,6 +147,7 @@ internal enum class JoinHeldStatusLine {
     Checking,
     StillNeedsUpdate,
     StillNotReady,
+    DiscardFailed,
     Unreachable,
 }
 
@@ -173,9 +174,9 @@ internal fun JournalSheet(
     onVisitedUrl: (String) -> Unit = {},
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
     probeSocialStatus: () -> SocialStatusProbeResult = { SocialStatusProbeResult.Unreachable },
-    onSocialJoinHandedOff: (spaceRef: String, joinPath: String) -> Unit = { _, _ -> },
+    onSocialJoinHandedOff: (spaceRef: String, joinPath: String) -> HeldInviteClear = { _, _ -> HeldInviteClear.Cleared },
     onOpenedJournalRoot: () -> Unit = {},
-    onDiscardHeldInvite: (spaceRef: String) -> Unit = {},
+    onDiscardHeldInvite: (spaceRef: String) -> HeldInviteClear = { HeldInviteClear.Cleared },
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var retryGeneration by remember { mutableIntStateOf(0) }
@@ -337,9 +338,9 @@ private fun JournalBrowserPane(
     onVisitedUrl: (String) -> Unit,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
     probeSocialStatus: () -> SocialStatusProbeResult = { SocialStatusProbeResult.Unreachable },
-    onSocialJoinHandedOff: (spaceRef: String, joinPath: String) -> Unit = { _, _ -> },
+    onSocialJoinHandedOff: (spaceRef: String, joinPath: String) -> HeldInviteClear = { _, _ -> HeldInviteClear.Cleared },
     onOpenedJournalRoot: () -> Unit = {},
-    onDiscardHeldInvite: (spaceRef: String) -> Unit = {},
+    onDiscardHeldInvite: (spaceRef: String) -> HeldInviteClear = { HeldInviteClear.Cleared },
 ) {
     val hostView = LocalView.current
     val context = LocalContext.current
@@ -552,6 +553,12 @@ private fun JournalBrowserPane(
         }
     }
 
+    fun finishHandoff(spaceRef: String, joinPath: String) {
+        if (onSocialJoinHandedOff(spaceRef, joinPath) == HeldInviteClear.Failed) {
+            notice = phoneText("android.journal.join.held.cleanup.failed")
+        }
+    }
+
     DisposableEffect(Unit) {
         alive.set(true)
         onDispose {
@@ -612,7 +619,7 @@ private fun JournalBrowserPane(
                     when (result) {
                         SocialStatusProbeResult.Supported -> {
                             if (openSessionAndShow(joinPath)) {
-                                onSocialJoinHandedOff(heldRef, joinPath)
+                                finishHandoff(heldRef, joinPath)
                             } else {
                                 state = BrowserPaneState.Failed(INITIAL_FAILURE)
                             }
@@ -648,7 +655,7 @@ private fun JournalBrowserPane(
                 when (result) {
                     SocialStatusProbeResult.Supported -> {
                         if (openSessionAndShow(joinPath)) {
-                            onSocialJoinHandedOff(spaceRef, joinPath)
+                            finishHandoff(spaceRef, joinPath)
                         } else {
                             state = BrowserPaneState.Failed(INITIAL_FAILURE)
                         }
@@ -711,7 +718,7 @@ private fun JournalBrowserPane(
                     when (result) {
                         SocialStatusProbeResult.Supported -> {
                             if (openSessionAndShow(joinPath)) {
-                                onSocialJoinHandedOff(held.spaceRef, joinPath)
+                                finishHandoff(held.spaceRef, joinPath)
                             } else {
                                 state = held.copy(
                                     rechecking = false,
@@ -750,7 +757,14 @@ private fun JournalBrowserPane(
             onDiscardInvite = {
                 val held = state as? BrowserPaneState.JoinHeld ?: return@JournalJoinHeldPane
                 probeGeneration += 1
-                onDiscardHeldInvite(held.spaceRef)
+                when (onDiscardHeldInvite(held.spaceRef)) {
+                    HeldInviteClear.Cleared -> Unit
+                    HeldInviteClear.Mismatch -> state = held.copy(rechecking = false, statusLine = null)
+                    HeldInviteClear.Failed -> state = held.copy(
+                        rechecking = false,
+                        statusLine = JoinHeldStatusLine.DiscardFailed,
+                    )
+                }
             },
         )
         is BrowserPaneState.Showing -> Box(Modifier.fillMaxSize()) {
@@ -907,6 +921,7 @@ internal fun joinHeldBodyKey(reason: JoinHeldReason): String = when (reason) {
 }
 
 internal fun joinHeldStatusKey(statusLine: JoinHeldStatusLine): String = when (statusLine) {
+    JoinHeldStatusLine.DiscardFailed -> "android.journal.join.held.discard.failed"
     JoinHeldStatusLine.Checking -> "android.journal.join.held.checking"
     JoinHeldStatusLine.StillNeedsUpdate -> "android.journal.join.held.still.needs.update"
     JoinHeldStatusLine.StillNotReady -> "android.journal.join.held.still.not.ready"
