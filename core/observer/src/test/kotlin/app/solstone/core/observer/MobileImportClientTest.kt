@@ -131,9 +131,13 @@ class MobileImportClientTest {
         for ((value, expected) in listOf("20240517_052000" to "20240517_052000", "original" to null)) {
             val body = """{"reason_code":"invalid_operation_for_state","kind":"already_imported","import_id":"$value"}""".toByteArray()
             for (operation in listOf(MobileImportOperation.SAVE, MobileImportOperation.START)) {
-                assertEquals(MobileImportOutcome.Delivered(expected), classifyMobileImportResponse(operation, 400, body))
+                val answer = classifyMobileImportResponse(operation, 400, body)
+                if (expected == null) assertTrue(answer is MobileImportOutcome.NeedsAttention)
+                else assertEquals(MobileImportOutcome.Delivered(expected), answer)
             }
-            assertEquals(ResumableCreateOutcome.AlreadyImported(expected), classifyResumableCreateResponse(400, body))
+            val answer = classifyResumableCreateResponse(400, body, "item", 10)
+            if (expected == null) assertTrue(answer is ResumableCreateOutcome.NeedsAttention)
+            else assertEquals(ResumableCreateOutcome.AlreadyImported(expected), answer)
         }
     }
 
@@ -194,7 +198,7 @@ class MobileImportClientTest {
         var drainedBytes: ByteArray? = null
         http.streamingHandler = { body ->
             drainedBytes = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
 
         val client = MobileImportClient(http)
@@ -207,7 +211,7 @@ class MobileImportClientTest {
         )
 
         val outcome = client.save(fileItem)
-        assertEquals(MobileImportOutcome.Saved("/p", "ts"), outcome)
+        assertEquals(MobileImportOutcome.Saved("/p", "20261019_101500"), outcome)
 
         assertEquals(1, http.streamed.size)
         assertTrue(http.buffered.isEmpty())
@@ -241,11 +245,11 @@ class MobileImportClientTest {
         val timestamp = startRequest["timestamp"] as String
 
         val http = ScriptedPlHttpClient()
-        http.response = HttpResponse(200, emptyMap(), "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"i\"}".toByteArray(Charsets.UTF_8))
+        http.response = HttpResponse(200, emptyMap(), "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"20261019_101500\"}".toByteArray(Charsets.UTF_8))
 
         val client = MobileImportClient(http)
         val outcome = client.start(path, timestamp)
-        assertEquals(MobileImportOutcome.Delivered("i"), outcome)
+        assertEquals(MobileImportOutcome.Delivered("20261019_101500"), outcome)
 
         assertEquals(1, http.buffered.size)
         assertTrue(http.streamed.isEmpty())
@@ -308,7 +312,7 @@ class MobileImportClientTest {
             val bodyMap = vector["body"] as Map<*, *>
             val bodyBytes = toJson(bodyMap).toByteArray(Charsets.UTF_8)
             val expectedOutcome = expectedFn(bodyMap)
-            val outcome = classifyMobileImportResponse(op, status, bodyBytes)
+            val outcome = classifyMobileImportResponse(op, status, bodyBytes, "20261019_101500", "123e4567-e89b-42d3-a456-426614174000")
             assertEquals(expectedOutcome, outcome, "Failed for vector $vectorName")
         }
     }
@@ -327,7 +331,7 @@ class MobileImportClientTest {
             val bodyBytes = toJson(bodyMap).toByteArray(Charsets.UTF_8)
 
             for (op in listOf(MobileImportOperation.SAVE, MobileImportOperation.START)) {
-                val outcome = classifyMobileImportResponse(op, status, bodyBytes)
+                val outcome = classifyMobileImportResponse(op, status, bodyBytes, "20261019_101500", "123e4567-e89b-42d3-a456-426614174000")
                 when (status) {
                     500, 503 -> assertEquals(MobileImportOutcome.Retry("http-$status"), outcome, "Status $status should retry for $op")
                     else -> assertEquals(
@@ -355,7 +359,7 @@ class MobileImportClientTest {
             drainedBytes = drainStreamingBody(body, 64 * 1024)
             body.close()
             body.close() // Second close should be safe
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
 
         val client = MobileImportClient(http)
@@ -368,7 +372,7 @@ class MobileImportClientTest {
         )
 
         val outcome = client.save(fileItem)
-        assertEquals(MobileImportOutcome.Saved("/p", "ts"), outcome)
+        assertEquals(MobileImportOutcome.Saved("/p", "20261019_101500"), outcome)
 
         val bytes = requireNotNull(drainedBytes)
         assertEquals(bytes.size.toLong(), declaredContentLength)
@@ -394,13 +398,13 @@ class MobileImportClientTest {
         var drainedBytes: ByteArray? = null
         http.streamingHandler = { body ->
             drainedBytes = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
 
         val client = MobileImportClient(http)
         val textValue = "  hello \r\n "
         val outcome = client.save(MobileImportText(clientItemId = "text-1", text = textValue))
-        assertEquals(MobileImportOutcome.Saved("/p", "ts"), outcome)
+        assertEquals(MobileImportOutcome.Saved("/p", "20261019_101500"), outcome)
 
         val contentType = http.streamed.single().headers["Content-Type"] ?: error("missing header")
         val boundary = contentType.removePrefix("multipart/form-data; boundary=")
@@ -422,7 +426,7 @@ class MobileImportClientTest {
         var drainedBytes: ByteArray? = null
         http.streamingHandler = { body ->
             drainedBytes = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
 
         val client = MobileImportClient(http)
@@ -440,7 +444,7 @@ class MobileImportClientTest {
         var drainedBytes2: ByteArray? = null
         http.streamingHandler = { body ->
             drainedBytes2 = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         client.save(MobileImportFile("id-fn2", "\"\\\\\r\n.pdf", "application/pdf", payload.size.toLong(), SimpleSource(payload)))
         val boundary2 = http.streamed.last().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
@@ -458,7 +462,7 @@ class MobileImportClientTest {
         var drainedBytes1: ByteArray? = null
         http.streamingHandler = { body ->
             drainedBytes1 = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         client.save(MobileImportFile("id-ext1", "." + "a".repeat(200), "", payload.size.toLong(), SimpleSource(payload)))
         val boundary1 = http.streamed.last().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
@@ -469,7 +473,7 @@ class MobileImportClientTest {
         var drainedBytes2: ByteArray? = null
         http.streamingHandler = { body ->
             drainedBytes2 = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         client.save(MobileImportFile("id-ext2", "." + "a".repeat(126) + "é", "", payload.size.toLong(), SimpleSource(payload)))
         val boundary2 = http.streamed.last().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
@@ -490,7 +494,7 @@ class MobileImportClientTest {
         var fileDrained: ByteArray? = null
         http.streamingHandler = { body ->
             fileDrained = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         client.save(MobileImportFile("id-fake", "file.bin", "application/octet-stream", fakeBoundaryPayload.size.toLong(), SimpleSource(fakeBoundaryPayload)))
         val boundaryFile = http.streamed.last().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
@@ -501,7 +505,7 @@ class MobileImportClientTest {
         var textDrained: ByteArray? = null
         http.streamingHandler = { body ->
             textDrained = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         client.save(MobileImportText("id-fake-text", "prefix\r\n--not-the-boundary--\r\nsuffix"))
         val boundaryText = http.streamed.last().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
@@ -518,7 +522,7 @@ class MobileImportClientTest {
 
         http.streamingHandler = { body ->
             inspectedContentLength = body.contentLength
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
 
         val client = MobileImportClient(http)
@@ -605,19 +609,19 @@ class MobileImportClientTest {
         // SAVE given start-shaped 200
         assertEquals(
             MobileImportOutcome.Retry("answer-ok"),
-            classifyMobileImportResponse(MobileImportOperation.SAVE, 200, "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"i\"}".toByteArray(Charsets.UTF_8)),
+            classifyMobileImportResponse(MobileImportOperation.SAVE, 200, "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"20261019_101500\"}".toByteArray(Charsets.UTF_8)),
         )
 
         // START given save-shaped 200
         assertEquals(
             MobileImportOutcome.Retry("answer-staged"),
-            classifyMobileImportResponse(MobileImportOperation.START, 200, "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8)),
+            classifyMobileImportResponse(MobileImportOperation.START, 200, "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8)),
         )
 
         // HTTP 201 with valid staged body on SAVE
         assertEquals(
             MobileImportOutcome.Retry("http-201"),
-            classifyMobileImportResponse(MobileImportOperation.SAVE, 201, "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8)),
+            classifyMobileImportResponse(MobileImportOperation.SAVE, 201, "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8)),
         )
 
         // HTTP 201 with valid ok body on START
@@ -626,9 +630,9 @@ class MobileImportClientTest {
             classifyMobileImportResponse(MobileImportOperation.START, 201, "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"i\"}".toByteArray(Charsets.UTF_8)),
         )
 
-        // Staged 200 with path " p" and timestamp " t" is Saved(" p", " t")
+        // A malformed timestamp cannot authorize a start.
         val stagedPadded = "{\"status\":\"staged\",\"path\":\" p\",\"timestamp\":\" t\"}".toByteArray(Charsets.UTF_8)
-        assertEquals(MobileImportOutcome.Saved(" p", " t"), classifyMobileImportResponse(MobileImportOperation.SAVE, 200, stagedPadded))
+        assertEquals(MobileImportOutcome.Retry("answer-incomplete"), classifyMobileImportResponse(MobileImportOperation.SAVE, 200, stagedPadded))
     }
 
     @Test
@@ -681,11 +685,11 @@ class MobileImportClientTest {
 
         // One text save: one streaming POST to schema save route, 0 buffered requests
         http.streamingHandler = {
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         val textItem = MobileImportText("text-id", "some text")
         val saveOutcome = client.save(textItem)
-        assertEquals(MobileImportOutcome.Saved("/p", "ts"), saveOutcome)
+        assertEquals(MobileImportOutcome.Saved("/p", "20261019_101500"), saveOutcome)
         assertEquals(1, http.streamed.size)
         assertTrue(http.buffered.isEmpty())
         assertEquals(saveRoute[0], http.streamed[0].method)
@@ -696,9 +700,9 @@ class MobileImportClientTest {
         // Then one start: clear both lists first. buffered.size == 1, streamed empty, method and path from x-solstone-routes.start.
         http.buffered.clear()
         http.streamed.clear()
-        http.response = HttpResponse(200, emptyMap(), "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"i\"}".toByteArray(Charsets.UTF_8))
-        val startOutcome = client.start("/p", "ts")
-        assertEquals(MobileImportOutcome.Delivered("i"), startOutcome)
+        http.response = HttpResponse(200, emptyMap(), "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"20261019_101500\"}".toByteArray(Charsets.UTF_8))
+        val startOutcome = client.start("/p", "20261019_101500")
+        assertEquals(MobileImportOutcome.Delivered("20261019_101500"), startOutcome)
         assertEquals(1, http.buffered.size)
         assertTrue(http.streamed.isEmpty())
         assertEquals(startRoute[0], http.buffered[0].method)
@@ -712,7 +716,7 @@ class MobileImportClientTest {
         val drainedBodies = mutableListOf<ByteArray>()
         http.streamingHandler = { body ->
             drainedBodies.add(drainStreamingBody(body))
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         client.save(textItem)
         client.save(textItem)
@@ -746,7 +750,7 @@ class MobileImportClientTest {
         http.buffered.clear()
         http.streamed.clear()
         http.response = HttpResponse(500, emptyMap(), "server error".toByteArray(Charsets.UTF_8))
-        assertEquals(MobileImportOutcome.Retry("http-500"), client.start("/p", "ts"))
+        assertEquals(MobileImportOutcome.Retry("http-500"), client.start("/p", "20261019_101500"))
         assertEquals(1, http.buffered.size)
         assertTrue(http.streamed.isEmpty())
     }
@@ -761,7 +765,7 @@ class MobileImportClientTest {
         var drained1: ByteArray? = null
         http.streamingHandler = { body ->
             drained1 = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         val fileItem1 = MobileImportFile(
             clientItemId = "id-media-1",
@@ -771,7 +775,7 @@ class MobileImportClientTest {
             source = SimpleSource(filePayload),
         )
         val outcome1 = client.save(fileItem1)
-        assertEquals(MobileImportOutcome.Saved("/p", "ts"), outcome1)
+        assertEquals(MobileImportOutcome.Saved("/p", "20261019_101500"), outcome1)
 
         val boundary1 = http.streamed.single().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
         val parts1 = parseMultipart(requireNotNull(drained1), boundary1)
@@ -793,7 +797,7 @@ class MobileImportClientTest {
         var drained2: ByteArray? = null
         http.streamingHandler = { body ->
             drained2 = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
         val fileItem2 = MobileImportFile(
             clientItemId = "id-media-2",
@@ -803,7 +807,7 @@ class MobileImportClientTest {
             source = SimpleSource(filePayload),
         )
         val outcome2 = client.save(fileItem2)
-        assertEquals(MobileImportOutcome.Saved("/p", "ts"), outcome2)
+        assertEquals(MobileImportOutcome.Saved("/p", "20261019_101500"), outcome2)
 
         val boundary2 = http.streamed.single().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
         val parts2 = parseMultipart(requireNotNull(drained2), boundary2)
@@ -855,7 +859,7 @@ class MobileImportClientTest {
             ): HttpResponse = throw SocketTimeoutException("timed out")
         }
         val timeoutClient = MobileImportClient(throwingHttpClient)
-        assertEquals(MobileImportOutcome.Retry("io-SocketTimeoutException"), timeoutClient.start("/p", "ts"))
+        assertEquals(MobileImportOutcome.Retry("io-SocketTimeoutException"), timeoutClient.start("/p", "20261019_101500"))
 
         // request throws IllegalStateException -> start throws IllegalStateException
         val iseHttpClient = object : PlHttpClient {
@@ -868,7 +872,7 @@ class MobileImportClientTest {
             ): HttpResponse = throw IllegalStateException("unexpected state")
         }
         assertFailsWith<IllegalStateException> {
-            MobileImportClient(iseHttpClient).start("/p", "ts")
+            MobileImportClient(iseHttpClient).start("/p", "20261019_101500")
         }
 
         // requestStreaming throws IllegalStateException -> save throws IllegalStateException
@@ -888,7 +892,7 @@ class MobileImportClientTest {
         http.streamingHandler = { body ->
             declaredLength = body.contentLength
             drained = drainStreamingBody(body)
-            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+            HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
         }
 
         val outcome = MobileImportClient(http).save(
@@ -901,7 +905,7 @@ class MobileImportClientTest {
                 caption = "  $caption  ",
             ),
         )
-        assertEquals(MobileImportOutcome.Saved("/p", "ts"), outcome)
+        assertEquals(MobileImportOutcome.Saved("/p", "20261019_101500"), outcome)
         val raw = requireNotNull(drained)
         assertEquals(raw.size.toLong(), declaredLength)
         val boundary = http.streamed.single().headers["Content-Type"]!!.removePrefix("multipart/form-data; boundary=")
@@ -920,7 +924,7 @@ class MobileImportClientTest {
             var drained: ByteArray? = null
             http.streamingHandler = { body ->
                 drained = drainStreamingBody(body)
-                HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8))
+                HttpResponse(200, emptyMap(), "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"20261019_101500\",\"recommended_action\":\"start\",\"client_item_id\":\"prior\",\"replay\":false}".toByteArray(Charsets.UTF_8))
             }
             MobileImportClient(http).save(
                 MobileImportFile("handoff-1", "conversations.zip", "application/zip", payload.size.toLong(), SimpleSource(payload), area = area, context = context),
@@ -945,9 +949,10 @@ class MobileImportClientTest {
             val body = """{"error":"preview needed","reason_code":"import_preview_required","kind":"$kind","import_id":"$validId"}""".toByteArray()
             assertEquals(
                 MobileImportOutcome.ReviewRequired("preview needed", "import_preview_required", kind, validId),
-                classifyMobileImportResponse(MobileImportOperation.START, 409, body, fallbackImportId = fallbackId),
+                classifyMobileImportResponse(MobileImportOperation.START, 409, body, fallbackImportId = validId),
                 "kind=$kind with response import_id",
             )
+            assertTrue(classifyMobileImportResponse(MobileImportOperation.START, 409, body, fallbackId) is MobileImportOutcome.NeedsAttention)
             // Falls back to persisted /save timestamp when response omits import_id.
             val noIdBody = """{"error":"preview needed","reason_code":"import_preview_required","kind":"$kind"}""".toByteArray()
             assertEquals(
@@ -1001,44 +1006,52 @@ class MobileImportClientTest {
         for (status in listOf("running", "success", "failed", "unconfirmed", "noted", "unavailable")) {
             assertEquals(
                 MobileImportInspectOutcome.Confirmed,
-                classifyMobileImportInspectResponse(200, """{"status":"$status"}""".toByteArray()),
+                classifyMobileImportInspectResponse(200, """{"timestamp":"20261122_143000","status":"$status"}""".toByteArray(), "20261122_143000"),
                 "status=$status",
             )
         }
         assertEquals(
             MobileImportInspectOutcome.Confirmed,
-            classifyMobileImportInspectResponse(200, """{"status":"pending","saved_start":{"active":true,"state":"eligible"}}""".toByteArray()),
+            classifyMobileImportInspectResponse(200, """{"timestamp":"20261122_143000","status":"pending","saved_start":{"active":true,"state":"eligible"}}""".toByteArray(), "20261122_143000"),
         )
         assertEquals(
             MobileImportInspectOutcome.Confirmed,
-            classifyMobileImportInspectResponse(200, """{"status":"pending","saved_start":{"active":false,"state":"consumed"}}""".toByteArray()),
+            classifyMobileImportInspectResponse(200, """{"timestamp":"20261122_143000","status":"pending","saved_start":{"active":false,"state":"consumed"}}""".toByteArray(), "20261122_143000"),
         )
 
         // Still waiting: NEVER delete on eligible, unknown, or omitted saved_start.
         assertEquals(
             MobileImportInspectOutcome.StillWaiting,
-            classifyMobileImportInspectResponse(200, """{"status":"pending","saved_start":{"active":false,"state":"eligible"}}""".toByteArray()),
+            classifyMobileImportInspectResponse(200, """{"timestamp":"20261122_143000","status":"pending","saved_start":{"active":false,"state":"eligible"}}""".toByteArray(), "20261122_143000"),
         )
         assertEquals(
             MobileImportInspectOutcome.StillWaiting,
-            classifyMobileImportInspectResponse(200, """{"status":"pending","saved_start":{"active":false,"state":"unknown"}}""".toByteArray()),
+            classifyMobileImportInspectResponse(200, """{"timestamp":"20261122_143000","status":"pending","saved_start":{"active":false,"state":"unknown"}}""".toByteArray(), "20261122_143000"),
         )
         assertEquals(
             MobileImportInspectOutcome.StillWaiting,
-            classifyMobileImportInspectResponse(200, """{"status":"pending"}""".toByteArray()),
+            classifyMobileImportInspectResponse(200, """{"timestamp":"20261122_143000","status":"pending"}""".toByteArray(), "20261122_143000"),
         )
 
         // 404 -> Expired, 401/403 -> AuthStop, 400/429/5xx/bad JSON -> Transient.
-        assertEquals(MobileImportInspectOutcome.Expired, classifyMobileImportInspectResponse(404, ByteArray(0)))
-        assertEquals(MobileImportInspectOutcome.AuthStop, classifyMobileImportInspectResponse(401, ByteArray(0)))
-        assertEquals(MobileImportInspectOutcome.AuthStop, classifyMobileImportInspectResponse(403, ByteArray(0)))
-        assertTrue(classifyMobileImportInspectResponse(400, ByteArray(0)) is MobileImportInspectOutcome.Transient)
-        assertTrue(classifyMobileImportInspectResponse(429, ByteArray(0)) is MobileImportInspectOutcome.Transient)
-        assertTrue(classifyMobileImportInspectResponse(503, ByteArray(0)) is MobileImportInspectOutcome.Transient)
-        assertTrue(classifyMobileImportInspectResponse(200, "not-json".toByteArray()) is MobileImportInspectOutcome.Transient)
+        assertEquals(MobileImportInspectOutcome.Expired, classifyMobileImportInspectResponse(404, ByteArray(0), "20261122_143000"))
+        assertEquals(MobileImportInspectOutcome.AuthStop, classifyMobileImportInspectResponse(401, ByteArray(0), "20261122_143000"))
+        assertEquals(MobileImportInspectOutcome.AuthStop, classifyMobileImportInspectResponse(403, ByteArray(0), "20261122_143000"))
+        assertTrue(classifyMobileImportInspectResponse(400, ByteArray(0), "20261122_143000") is MobileImportInspectOutcome.Transient)
+        assertTrue(classifyMobileImportInspectResponse(429, ByteArray(0), "20261122_143000") is MobileImportInspectOutcome.Transient)
+        assertTrue(classifyMobileImportInspectResponse(503, ByteArray(0), "20261122_143000") is MobileImportInspectOutcome.Transient)
+        assertTrue(classifyMobileImportInspectResponse(200, "not-json".toByteArray(), "20261122_143000") is MobileImportInspectOutcome.Transient)
 
+        for (bad in listOf(
+            """{"timestamp":"20261122_143001","status":"running"}""",
+            """{"timestamp":"20261122_143000","status":"pending","saved_start":{"active":"true"}}""",
+        )) {
+            http.response = HttpResponse(200, emptyMap(), bad.toByteArray())
+            assertTrue(client.inspect("20261122_143000") is MobileImportInspectOutcome.Transient)
+        }
+        http.buffered.clear()
         // Wire path check.
-        http.response = HttpResponse(200, emptyMap(), """{"status":"running"}""".toByteArray())
+        http.response = HttpResponse(200, emptyMap(), """{"timestamp":"20261122_143000","status":"running"}""".toByteArray())
         assertEquals(MobileImportInspectOutcome.Confirmed, client.inspect("20261122_143000"))
         assertEquals("GET", http.buffered.single().method)
         assertEquals("/app/import/api/20261122_143000", http.buffered.single().path)

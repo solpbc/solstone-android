@@ -12,5 +12,14 @@ object PhoneRust {
         return recognize(format, bytes)
     }
 
+    internal fun ensureLoaded() { loaded }
+
+    external fun proof(step: Int, http: Int, id: Int, words: ByteArray): Int
+    external fun session(http: Int, item: Int, upload: Int, total: Long, reported: Long, next: Long, chunk: Long, minimum: Long): Int
+    external fun receipt(offset: Long, total: Long, sent: Long, next: Long, reported: Long, complete: Int): Int
+    external fun piece(size: Long, offset: Long, total: Long): Long
+    external fun resume(advertised: Long, previous: Long, next: Long, total: Long, retry: Boolean): Long
+    external fun grow(advertised: Long, current: Long, sent: Long, nanos: Long): Long
+
     private external fun recognize(format: Int, bytes: ByteArray): Int
 }

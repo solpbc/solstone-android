@@ -35,7 +35,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.util.concurrent.TimeUnit
+import app.solstone.core.rust.ImportRules
 
 /** How many distinct imports one sync run takes on, across all its transport attempts. */
 internal const val IMPORTS_PER_RUN = 16
@@ -136,6 +136,7 @@ fun reconcileReadyToReviewImports(
                 log("import ${candidate.id} reconcile threw", e)
                 MobileImportInspectOutcome.Transient("threw-${e.javaClass.simpleName}")
             }
+            if (!pairingCurrent()) return ImportReconcileOutcome.PAIRING_LEFT
             when (outcome) {
                 MobileImportInspectOutcome.Confirmed -> {
                     store.reconcileConfirmed(candidate.id, candidate.importId, candidate.instanceId)
@@ -387,8 +388,7 @@ private fun deliverOne(
     shouldYield: () -> Boolean,
     retried: (stage: String, cause: String) -> Unit,
 ): ItemStep {
-    var progress = saved
-    if (progress == null) {
+    if (saved == null) {
         val descriptor = store.item(id) ?: return ItemStep.RETRY
         if (descriptor.captionUnreadable) {
             return if (store.markLocalUnreadable(id) == ImportChange.DONE) ItemStep.DONE else ItemStep.RETRY
@@ -423,22 +423,61 @@ private fun deliverOne(
                 }
             }
         }
-        when (val outcome = save(wire, descriptor)) {
-            is MobileImportOutcome.Saved -> {
-                if (!pairingCurrent()) return ItemStep.PAIRING_LEFT
-                if (store.recordSaved(id, outcome.path, outcome.timestamp, instanceId) == ImportChange.GONE) return ItemStep.DONE
-                progress = outcome.path to outcome.timestamp
-            }
-            else -> return settle(store, id, outcome, instanceId, journalVersion) { retried("save", it) }
-        }
+        return saveAndStart(wire, store, descriptor, instanceId, journalVersion, pairingCurrent, retried)
     }
-    if (!pairingCurrent()) return ItemStep.PAIRING_LEFT
-    return settle(store, id, wire.start(progress.first, progress.second), instanceId, journalVersion) { retried("start", it) }
+    return startSaved(wire, store, id, saved.first, saved.second, instanceId, journalVersion, pairingCurrent, retried, persist = false)
 }
 
-// A smaller PUT lets a slow uplink receive a journal receipt before the next mux window grant.
-private const val RECOVERY_CHUNK_BYTES = 256L * 1024L
-private val PROMPT_CHUNK_ACK_NANOS = TimeUnit.SECONDS.toNanos(5)
+private fun stopped(store: ImportCustodyStore, id: String, pairingCurrent: () -> Boolean): ItemStep? {
+    if (store.isCancelRequested(id)) {
+        store.completeCancelled(id)
+        return ItemStep.DONE
+    }
+    return if (pairingCurrent()) null else ItemStep.PAIRING_LEFT
+}
+
+private fun saveAndStart(
+    wire: MobileImportClient, store: ImportCustodyStore, descriptor: ImportItemDescriptor,
+    instanceId: String, journalVersion: String, pairingCurrent: () -> Boolean, retried: (String, String) -> Unit,
+): ItemStep {
+    val id = descriptor.id
+    stopped(store, id, pairingCurrent)?.let { return it }
+    val outcome = save(wire, descriptor)
+    // A proved delivery belongs to the journal that accepted this item, even after re-pairing.
+    if (outcome !is MobileImportOutcome.Delivered || store.isCancelRequested(id)) {
+        stopped(store, id, pairingCurrent)?.let { return it }
+    }
+    return when (outcome) {
+        is MobileImportOutcome.Saved ->
+            startSaved(wire, store, id, outcome.path, outcome.timestamp, instanceId, journalVersion, pairingCurrent, retried)
+        else -> settle(store, id, outcome, instanceId, journalVersion) { retried("save", it) }
+    }
+}
+
+private fun startSaved(
+    wire: MobileImportClient, store: ImportCustodyStore, id: String, path: String, timestamp: String,
+    instanceId: String, journalVersion: String, pairingCurrent: () -> Boolean, retried: (String, String) -> Unit,
+    persist: Boolean = true,
+): ItemStep {
+    stopped(store, id, pairingCurrent)?.let { return it }
+    if (persist) {
+        when (store.recordSaved(id, path, timestamp, instanceId)) {
+            ImportChange.DONE -> Unit
+            ImportChange.GONE -> return ItemStep.DONE
+            else -> {
+                retried("save", "receipt_write_failed")
+                return ItemStep.RETRY
+            }
+        }
+    }
+    stopped(store, id, pairingCurrent)?.let { return it }
+    val outcome = wire.start(path, timestamp)
+    // A proved delivery belongs to the journal that accepted this item, even after re-pairing.
+    if (outcome !is MobileImportOutcome.Delivered || store.isCancelRequested(id)) {
+        stopped(store, id, pairingCurrent)?.let { return it }
+    }
+    return settle(store, id, outcome, instanceId, journalVersion) { retried("start", it) }
+}
 
 private fun deliverResumable(
     wire: MobileImportClient,
@@ -471,7 +510,7 @@ private fun deliverResumable(
     }
 
     if (store.isCancelRequested(id)) {
-        abortIfKnown(wire, descriptor.uploadId, descriptor.uploadInstanceId, instanceId)
+        abortIfKnown(wire, descriptor, instanceId, pairingCurrent)
         store.completeCancelled(id)
         return ItemStep.DONE
     }
@@ -493,7 +532,7 @@ private fun deliverResumable(
         if (computed == null) {
             return when {
                 store.isCancelRequested(id) -> {
-                    abortIfKnown(wire, descriptor.uploadId, descriptor.uploadInstanceId, instanceId)
+                    abortIfKnown(wire, descriptor, instanceId, pairingCurrent)
                     store.completeCancelled(id)
                     ItemStep.DONE
                 }
@@ -525,14 +564,15 @@ private fun deliverResumable(
 
     val existingUploadId = descriptor.uploadId?.takeIf { descriptor.uploadInstanceId == instanceId }
     if (existingUploadId != null) {
-        when (val status = wire.uploadStatus(existingUploadId)) {
+        val status = wire.uploadStatus(existingUploadId, id, totalBytes, descriptor.uploadOffset)
+        stopped(store, id, pairingCurrent)?.let { return it }
+        when (status) {
             is ResumableStatusOutcome.Open -> {
                 uploadId = status.uploadId
-                offset = status.nextOffset.coerceIn(0L, totalBytes)
+                offset = status.nextOffset
                 chunkBytes = status.chunkBytes
-                if (retrying && offset == descriptor.uploadOffset) {
-                    chunkLimit = RECOVERY_CHUNK_BYTES
-                }
+                chunkLimit = ImportRules.resumed(chunkBytes, descriptor.uploadOffset, offset, totalBytes, retrying)
+                if (chunkLimit <= 0) return ItemStep.RETRY
                 store.recordUploadProgress(
                     id = id,
                     uploadId = uploadId,
@@ -566,10 +606,13 @@ private fun deliverResumable(
             }
         }
     } else {
-        when (val created = wire.createUpload(createReq)) {
+        val created = wire.createUpload(createReq)
+        if (!pairingCurrent()) return ItemStep.PAIRING_LEFT
+        if (created !is ResumableCreateOutcome.Open) stopped(store, id, pairingCurrent)?.let { return it }
+        when (created) {
             is ResumableCreateOutcome.Open -> {
                 uploadId = created.uploadId
-                offset = created.nextOffset.coerceIn(0L, totalBytes)
+                offset = created.nextOffset
                 chunkBytes = created.chunkBytes
                 store.recordUploadProgress(
                     id = id,
@@ -581,23 +624,14 @@ private fun deliverResumable(
                 )
             }
             is ResumableCreateOutcome.AlreadyStaged -> {
-                if (!pairingCurrent()) return ItemStep.PAIRING_LEFT
-                if (store.recordSaved(id, created.path, created.timestamp, instanceId) == ImportChange.GONE) return ItemStep.DONE
-                return settle(store, id, wire.start(created.path, created.timestamp), instanceId, journalVersion) { retried("start", it) }
+                return startSaved(wire, store, id, created.path, created.timestamp, instanceId, journalVersion, pairingCurrent, retried)
             }
             is ResumableCreateOutcome.AlreadyImported -> {
                 return acknowledge(store, id, instanceId, created.importId) { retried("receipt", it) }
             }
             ResumableCreateOutcome.RouteUnavailable -> {
                 // 404/405 fallback to single-POST /save for older journals.
-                return when (val outcome = save(wire, descriptor)) {
-                    is MobileImportOutcome.Saved -> {
-                        if (!pairingCurrent()) return ItemStep.PAIRING_LEFT
-                        if (store.recordSaved(id, outcome.path, outcome.timestamp, instanceId) == ImportChange.GONE) return ItemStep.DONE
-                        settle(store, id, wire.start(outcome.path, outcome.timestamp), instanceId, journalVersion) { retried("start", it) }
-                    }
-                    else -> settle(store, id, outcome, instanceId, journalVersion) { retried("save", it) }
-                }
+                return saveAndStart(wire, store, descriptor, instanceId, journalVersion, pairingCurrent, retried)
             }
             is ResumableCreateOutcome.InsufficientSpace -> {
                 store.recordAttention(id, created.error, created.reasonCode, null, instanceId, journalVersion)
@@ -622,7 +656,7 @@ private fun deliverResumable(
         var offsetMismatchAttempts = 0
         while (offset < totalBytes) {
             if (store.isCancelRequested(id)) {
-                runCatching { wire.abortUpload(uploadId) }
+                if (pairingCurrent()) runCatching { wire.abortUpload(uploadId) }
                 store.completeCancelled(id)
                 return ItemStep.DONE
             }
@@ -635,7 +669,8 @@ private fun deliverResumable(
                 return ItemStep.YIELDED
             }
 
-            val chunkLen = minOf(chunkBytes, chunkLimit, totalBytes - offset)
+            val chunkLen = ImportRules.length(minOf(chunkBytes, chunkLimit), offset, totalBytes)
+            if (chunkLen <= 0) return ItemStep.RETRY
             val chunkSha = try {
                 sha256SliceHex(
                     path = descriptor.payloadPath,
@@ -650,7 +685,7 @@ private fun deliverResumable(
             if (chunkSha == null) {
                 return when {
                     store.isCancelRequested(id) -> {
-                        runCatching { wire.abortUpload(uploadId) }
+                        if (pairingCurrent()) runCatching { wire.abortUpload(uploadId) }
                         store.completeCancelled(id)
                         ItemStep.DONE
                     }
@@ -672,11 +707,11 @@ private fun deliverResumable(
                 shouldStop = { store.isCancelRequested(id) || !pairingCurrent() },
             )
             val putStarted = monotonicNanos()
-            val chunkOutcome = wire.uploadChunk(uploadId, offset, chunkLen, chunkSha, source)
+            val chunkOutcome = wire.uploadChunk(uploadId, offset, chunkLen, chunkSha, source, totalBytes)
             val putElapsed = monotonicNanos() - putStarted
 
             if (store.isCancelRequested(id)) {
-                runCatching { wire.abortUpload(uploadId) }
+                if (pairingCurrent()) runCatching { wire.abortUpload(uploadId) }
                 store.completeCancelled(id)
                 return ItemStep.DONE
             }
@@ -691,15 +726,11 @@ private fun deliverResumable(
 
             when (chunkOutcome) {
                 is ResumableChunkOutcome.Accepted -> {
-                    // A prompt receipt for the whole reduced PUT lets this file try a larger piece.
-                    if (chunkLimit < chunkBytes && chunkOutcome.nextOffset == offset + chunkLen &&
-                        putElapsed < PROMPT_CHUNK_ACK_NANOS
-                    ) {
-                        chunkLimit = minOf(chunkBytes, 2 * chunkLimit)
-                    }
+                    chunkLimit = ImportRules.growth(chunkBytes, minOf(chunkLimit, chunkBytes), chunkLen, putElapsed)
+                    if (chunkLimit <= 0) return ItemStep.RETRY
                     chunkMismatchAttempts = 0
                     offsetMismatchAttempts = 0
-                    offset = chunkOutcome.nextOffset.coerceIn(0L, totalBytes)
+                    offset = chunkOutcome.nextOffset
                     store.recordUploadProgress(
                         id = id,
                         uploadId = uploadId,
@@ -717,46 +748,34 @@ private fun deliverResumable(
                         retried("upload-chunk", "offset-mismatch-loop")
                         return ItemStep.RETRY
                     }
-                    val hinted = chunkOutcome.nextOffset?.takeIf { it in 0L..totalBytes }
-                    if (hinted != null) {
-                        offset = hinted
-                        store.recordUploadProgress(
-                            id = id,
-                            uploadId = uploadId,
-                            instanceId = instanceId,
-                            confirmedOffset = offset,
-                            phase = RESUMABLE_UPLOAD_PHASE_SENDING,
-                            resuming = true,
-                        )
-                    } else {
-                        when (val resync = wire.uploadStatus(uploadId)) {
-                            is ResumableStatusOutcome.Open -> {
-                                offset = resync.nextOffset.coerceIn(0L, totalBytes)
-                                chunkBytes = resync.chunkBytes
-                                store.recordUploadProgress(
-                                    id = id,
-                                    uploadId = uploadId,
-                                    instanceId = instanceId,
-                                    confirmedOffset = offset,
-                                    phase = RESUMABLE_UPLOAD_PHASE_SENDING,
-                                    resuming = true,
-                                )
-                            }
-                            ResumableStatusOutcome.UploadNotFound -> {
-                                store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
-                                return ItemStep.DONE
-                            }
-                            ResumableStatusOutcome.AuthStop -> return ItemStep.AUTH_STOP
-                            is ResumableStatusOutcome.Retry -> {
-                                store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
-                                retried("upload-resync", resync.cause)
-                                return ItemStep.RETRY
-                            }
+                    val resync = wire.uploadStatus(uploadId, id, totalBytes, 0)
+                    stopped(store, id, pairingCurrent)?.let { return it }
+                    when (resync) {
+                        is ResumableStatusOutcome.Open -> {
+                            offset = resync.nextOffset
+                            chunkBytes = resync.chunkBytes
+                            store.recordUploadProgress(
+                                id = id,
+                                uploadId = uploadId,
+                                instanceId = instanceId,
+                                confirmedOffset = offset,
+                                phase = RESUMABLE_UPLOAD_PHASE_SENDING,
+                                resuming = true,
+                            )
+                        }
+                        ResumableStatusOutcome.UploadNotFound -> {
+                            store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
+                            return ItemStep.DONE
+                        }
+                        ResumableStatusOutcome.AuthStop -> return ItemStep.AUTH_STOP
+                        is ResumableStatusOutcome.Retry -> {
+                            store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
+                            retried("upload-resync", resync.cause)
+                            return ItemStep.RETRY
                         }
                     }
                 }
                 is ResumableChunkOutcome.ChunkChecksumMismatch -> {
-                    chunkOutcome.nextOffset?.takeIf { it in 0L..totalBytes }?.let { offset = it }
                     chunkMismatchAttempts++
                     if (chunkMismatchAttempts > MAX_CHUNK_CHECKSUM_RETRIES) {
                         store.recordAttention(
@@ -792,7 +811,7 @@ private fun deliverResumable(
         }
 
         if (store.isCancelRequested(id)) {
-            runCatching { wire.abortUpload(uploadId) }
+            if (pairingCurrent()) runCatching { wire.abortUpload(uploadId) }
             store.completeCancelled(id)
             return ItemStep.DONE
         }
@@ -802,15 +821,11 @@ private fun deliverResumable(
         }
 
         store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_CHECKING)
-        when (val commitOutcome = wire.commitUpload(uploadId, sha256)) {
+        val commitOutcome = wire.commitUpload(uploadId, id, sha256)
+        stopped(store, id, pairingCurrent)?.let { return it }
+        when (commitOutcome) {
             is ResumableCommitOutcome.Saved -> {
-                if (!pairingCurrent()) return ItemStep.PAIRING_LEFT
-                if (store.recordSaved(id, commitOutcome.path, commitOutcome.timestamp, instanceId) == ImportChange.GONE) {
-                    return ItemStep.DONE
-                }
-                return settle(store, id, wire.start(commitOutcome.path, commitOutcome.timestamp), instanceId, journalVersion) {
-                    retried("start", it)
-                }
+                return startSaved(wire, store, id, commitOutcome.path, commitOutcome.timestamp, instanceId, journalVersion, pairingCurrent, retried)
             }
             is ResumableCommitOutcome.Incomplete -> {
                 commitIncompleteResyncs++
@@ -819,27 +834,23 @@ private fun deliverResumable(
                     retried("upload-commit", "incomplete-loop")
                     return ItemStep.RETRY
                 }
-                val hinted = commitOutcome.nextOffset?.takeIf { it in 0L until totalBytes }
-                if (hinted != null) {
-                    offset = hinted
-                    store.recordUploadProgress(id, uploadId, instanceId, offset, RESUMABLE_UPLOAD_PHASE_SENDING, resuming = true)
-                } else {
-                    when (val resync = wire.uploadStatus(uploadId)) {
-                        is ResumableStatusOutcome.Open -> {
-                            offset = resync.nextOffset.coerceIn(0L, totalBytes)
-                            chunkBytes = resync.chunkBytes
-                            store.recordUploadProgress(id, uploadId, instanceId, offset, RESUMABLE_UPLOAD_PHASE_SENDING, resuming = true)
-                        }
-                        ResumableStatusOutcome.UploadNotFound -> {
-                            store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
-                            return ItemStep.DONE
-                        }
-                        ResumableStatusOutcome.AuthStop -> return ItemStep.AUTH_STOP
-                        is ResumableStatusOutcome.Retry -> {
-                            store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
-                            retried("upload-resync", resync.cause)
-                            return ItemStep.RETRY
-                        }
+                val resync = wire.uploadStatus(uploadId, id, totalBytes, 0)
+                stopped(store, id, pairingCurrent)?.let { return it }
+                when (resync) {
+                    is ResumableStatusOutcome.Open -> {
+                        offset = resync.nextOffset.coerceIn(0L, totalBytes)
+                        chunkBytes = resync.chunkBytes
+                        store.recordUploadProgress(id, uploadId, instanceId, offset, RESUMABLE_UPLOAD_PHASE_SENDING, resuming = true)
+                    }
+                    ResumableStatusOutcome.UploadNotFound -> {
+                        store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
+                        return ItemStep.DONE
+                    }
+                    ResumableStatusOutcome.AuthStop -> return ItemStep.AUTH_STOP
+                    is ResumableStatusOutcome.Retry -> {
+                        store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
+                        retried("upload-resync", resync.cause)
+                        return ItemStep.RETRY
                     }
                 }
             }
@@ -893,35 +904,29 @@ private fun probeAlreadyCompleted(
     journalVersion: String,
     pairingCurrent: () -> Boolean,
     retried: (stage: String, cause: String) -> Unit,
-): ItemStep? =
-    when (val probed = wire.createUpload(request)) {
-        is ResumableCreateOutcome.AlreadyStaged -> {
-            if (!pairingCurrent()) {
-                ItemStep.PAIRING_LEFT
-            } else if (store.recordSaved(id, probed.path, probed.timestamp, instanceId) == ImportChange.GONE) {
-                ItemStep.DONE
-            } else {
-                settle(store, id, wire.start(probed.path, probed.timestamp), instanceId, journalVersion) { retried("start", it) }
-            }
-        }
-        is ResumableCreateOutcome.AlreadyImported -> {
+): ItemStep? {
+    val probed = wire.createUpload(request)
+    stopped(store, id, pairingCurrent)?.let { return it }
+    return when (probed) {
+        is ResumableCreateOutcome.AlreadyStaged ->
+            startSaved(wire, store, id, probed.path, probed.timestamp, instanceId, journalVersion, pairingCurrent, retried)
+        is ResumableCreateOutcome.AlreadyImported ->
             acknowledge(store, id, instanceId, probed.importId) { retried("receipt", it) }
-        }
         is ResumableCreateOutcome.Open -> {
-            runCatching { wire.abortUpload(probed.uploadId) }
+            if (probed.fresh) runCatching { wire.abortUpload(probed.uploadId) }
             null
         }
         ResumableCreateOutcome.AuthStop -> ItemStep.AUTH_STOP
         else -> null
     }
+}
 
 private fun abortIfKnown(
-    wire: MobileImportClient,
-    uploadId: String?,
-    uploadInstanceId: String?,
-    currentInstanceId: String,
+    wire: MobileImportClient, descriptor: ImportItemDescriptor, currentInstanceId: String, pairingCurrent: () -> Boolean,
 ) {
-    if (uploadId != null && uploadInstanceId == currentInstanceId) {
+    val uploadId = descriptor.uploadId ?: return
+    if (descriptor.uploadInstanceId != currentInstanceId || !pairingCurrent()) return
+    if (wire.uploadStatus(uploadId, descriptor.id, descriptor.size, 0) is ResumableStatusOutcome.Open && pairingCurrent()) {
         runCatching { wire.abortUpload(uploadId) }
     }
 }

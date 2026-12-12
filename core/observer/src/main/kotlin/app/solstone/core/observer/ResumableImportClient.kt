@@ -3,6 +3,9 @@
 
 package app.solstone.core.observer
 
+import app.solstone.core.rust.ImportProof
+import app.solstone.core.rust.ImportRules
+import app.solstone.core.rust.ImportStep
 import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.parseJournalCapability
 import app.solstone.core.pl.parseJson
@@ -62,6 +65,7 @@ sealed interface ResumableCreateOutcome {
         val totalBytes: Long,
         val chunkBytes: Long,
         val expiresAt: String?,
+        val fresh: Boolean,
     ) : ResumableCreateOutcome
 
     data class AlreadyStaged(
@@ -221,7 +225,7 @@ fun MobileImportClient.createUpload(request: ResumableUploadCreateRequest): Resu
             body = bodyBytes,
             maxResponseBytes = MAX_CONTROL_RESPONSE_BYTES,
         )
-        classifyResumableCreateResponse(response.status, response.body)
+        classifyResumableCreateResponse(response.status, response.body, request.clientItemId, request.totalBytes)
     } catch (e: IOException) {
         ResumableCreateOutcome.Retry(ioCause(e))
     }
@@ -233,6 +237,7 @@ fun MobileImportClient.uploadChunk(
     length: Long,
     chunkSha256: String,
     source: MobileImportSource,
+    total: Long,
 ): ResumableChunkOutcome {
     if (!isSafeUploadId(uploadId) || offset < 0L || length <= 0L) {
         source.close()
@@ -252,7 +257,7 @@ fun MobileImportClient.uploadChunk(
             body = body,
             maxResponseBytes = MAX_CONTROL_RESPONSE_BYTES,
         )
-        classifyResumableChunkResponse(response.status, response.body)
+        classifyResumableChunkResponse(response.status, response.body, uploadId, offset, length, total)
     } catch (e: IOException) {
         ResumableChunkOutcome.Retry(ioCause(e))
     } finally {
@@ -260,7 +265,7 @@ fun MobileImportClient.uploadChunk(
     }
 }
 
-fun MobileImportClient.uploadStatus(uploadId: String): ResumableStatusOutcome {
+fun MobileImportClient.uploadStatus(uploadId: String, item: String, total: Long, minimum: Long): ResumableStatusOutcome {
     if (!isSafeUploadId(uploadId)) {
         return ResumableStatusOutcome.UploadNotFound
     }
@@ -272,13 +277,13 @@ fun MobileImportClient.uploadStatus(uploadId: String): ResumableStatusOutcome {
             body = null,
             maxResponseBytes = MAX_CONTROL_RESPONSE_BYTES,
         )
-        classifyResumableStatusResponse(response.status, response.body)
+        classifyResumableStatusResponse(response.status, response.body, uploadId, item, total, minimum)
     } catch (e: IOException) {
         ResumableStatusOutcome.Retry(ioCause(e))
     }
 }
 
-fun MobileImportClient.commitUpload(uploadId: String, sha256: String? = null): ResumableCommitOutcome {
+fun MobileImportClient.commitUpload(uploadId: String, item: String, sha256: String? = null): ResumableCommitOutcome {
     if (!isSafeUploadId(uploadId)) {
         return ResumableCommitOutcome.UploadNotFound(GENERIC_REFUSAL)
     }
@@ -295,7 +300,7 @@ fun MobileImportClient.commitUpload(uploadId: String, sha256: String? = null): R
             body = payload.toByteArray(Charsets.UTF_8),
             maxResponseBytes = MAX_CONTROL_RESPONSE_BYTES,
         )
-        classifyResumableCommitResponse(response.status, response.body)
+        classifyResumableCommitResponse(response.status, response.body, item)
     } catch (e: IOException) {
         ResumableCommitOutcome.Retry(ioCause(e))
     }
@@ -346,7 +351,7 @@ internal fun classifyResumableSourcesResponse(httpStatus: Int, body: ByteArray):
     )
 }
 
-internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray): ResumableCreateOutcome {
+internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray, item: String, total: Long): ResumableCreateOutcome {
     if (httpStatus == 401 || httpStatus == 403) return ResumableCreateOutcome.AuthStop
     if (httpStatus == 404 || httpStatus == 405) return ResumableCreateOutcome.RouteUnavailable
     if (httpStatus == 507) {
@@ -367,8 +372,8 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray): 
                 val nextOffset = jsonLong(root["next_offset"])
                 val totalBytes = jsonLong(root["total_bytes"])
                 val chunkBytes = jsonLong(root["chunk_bytes"])
-                if (uploadId != null && nextOffset != null && nextOffset >= 0L &&
-                    totalBytes != null && totalBytes >= 1L && chunkBytes != null && chunkBytes >= 1L
+                if (uploadId != null && nextOffset != null && totalBytes != null && chunkBytes != null &&
+                    ImportRules.open(httpStatus, root["client_item_id"] == item, true, total, totalBytes, nextOffset, chunkBytes, -1)
                 ) {
                     ResumableCreateOutcome.Open(
                         uploadId = uploadId,
@@ -376,6 +381,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray): 
                         totalBytes = totalBytes,
                         chunkBytes = chunkBytes.coerceAtMost(MAX_CHUNK_BYTES_CEILING),
                         expiresAt = root["expires_at"] as? String,
+                        fresh = httpStatus == 201,
                     )
                 } else {
                     ResumableCreateOutcome.Retry("answer-incomplete")
@@ -384,17 +390,21 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray): 
             "already_staged" -> {
                 val saveResp = root["save_response"] as? Map<*, *>
                     ?: return ResumableCreateOutcome.Retry("answer-incomplete")
-                val saveStatus = saveResp["status"] as? String
-                val path = (saveResp["path"] as? String)?.takeIf { it.isNotEmpty() }
-                val timestamp = (saveResp["timestamp"] as? String)?.takeIf { it.isNotEmpty() }
-                val replay = root["replay"] as? Boolean ?: false
-                if (saveStatus == "staged" && path != null && timestamp != null) {
-                    ResumableCreateOutcome.AlreadyStaged(path, timestamp, replay)
+                val saved = saveResp.staged(item)
+                val replay = root["replay"] as? Boolean
+                if (httpStatus == 200 && saved != null && replay != null && saveResp["replay"] == replay &&
+                    (!root.containsKey("import_id") || root["import_id"] == saved.timestamp) &&
+                    (!root.containsKey("client_item_id") || root["client_item_id"] == item)
+                ) {
+                    ResumableCreateOutcome.AlreadyStaged(saved.path, saved.timestamp, replay)
                 } else {
                     ResumableCreateOutcome.Retry("answer-incomplete")
                 }
             }
             "already_imported" -> {
+                if (root.proof(ImportStep.CREATE, httpStatus) != ImportProof.DUPLICATE) {
+                    return ResumableCreateOutcome.Retry("answer-incomplete")
+                }
                 val importId = (root["import_id"] as? String)?.takeIf(::isValidImportId)
                 ResumableCreateOutcome.AlreadyImported(importId)
             }
@@ -411,7 +421,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray): 
     if (httpStatus == 409 && reasonCode == "journal_busy") {
         return ResumableCreateOutcome.Retry("http-409-journal_busy")
     }
-    if (httpStatus == 400 && reasonCode == "invalid_operation_for_state" && kind == "already_imported") {
+    if (root.proof(ImportStep.CREATE, httpStatus) == ImportProof.DUPLICATE) {
         return ResumableCreateOutcome.AlreadyImported((root["import_id"] as? String)?.takeIf(::isValidImportId))
     }
     return if (error != null && reasonCode != null) {
@@ -421,7 +431,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray): 
     }
 }
 
-internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray): ResumableChunkOutcome {
+internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray, expected: String, offset: Long, length: Long, total: Long): ResumableChunkOutcome {
     if (httpStatus == 401 || httpStatus == 403) return ResumableChunkOutcome.AuthStop
     if (httpStatus == 507) {
         val root = parseJsonObject(body)
@@ -439,8 +449,8 @@ internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray): R
         val nextOffset = jsonLong(root["next_offset"])
         val totalBytes = jsonLong(root["total_bytes"])
         val complete = root["complete"] as? Boolean
-        return if (uploadId != null && nextOffset != null && nextOffset >= 1L &&
-            totalBytes != null && totalBytes >= 1L && complete != null
+        return if (uploadId == expected && nextOffset != null && totalBytes != null && complete != null &&
+            ImportRules.accepted(offset, total, length, nextOffset, totalBytes, complete)
         ) {
             ResumableChunkOutcome.Accepted(
                 nextOffset = nextOffset,
@@ -481,7 +491,7 @@ internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray): R
     }
 }
 
-internal fun classifyResumableStatusResponse(httpStatus: Int, body: ByteArray): ResumableStatusOutcome {
+internal fun classifyResumableStatusResponse(httpStatus: Int, body: ByteArray, expected: String, item: String, total: Long, minimum: Long): ResumableStatusOutcome {
     if (httpStatus == 401 || httpStatus == 403) return ResumableStatusOutcome.AuthStop
     if (httpStatus == 404) return ResumableStatusOutcome.UploadNotFound
     if (httpStatus != 200) return ResumableStatusOutcome.Retry("http-$httpStatus")
@@ -492,8 +502,8 @@ internal fun classifyResumableStatusResponse(httpStatus: Int, body: ByteArray): 
     val totalBytes = jsonLong(root["total_bytes"])
     val chunkBytes = jsonLong(root["chunk_bytes"])
     val phase = (root["phase"] as? String)?.takeIf { it in VALID_PHASES } ?: RESUMABLE_UPLOAD_PHASE_SENDING
-    return if (status == "open" && uploadId != null && nextOffset != null && nextOffset >= 0L &&
-        totalBytes != null && totalBytes >= 1L && chunkBytes != null && chunkBytes >= 1L
+    return if (status == "open" && uploadId != null && nextOffset != null && totalBytes != null && chunkBytes != null && minimum >= 0 &&
+        ImportRules.open(httpStatus, root["client_item_id"] == item, uploadId == expected, total, totalBytes, nextOffset, chunkBytes, minimum)
     ) {
         ResumableStatusOutcome.Open(
             uploadId = uploadId,
@@ -508,7 +518,7 @@ internal fun classifyResumableStatusResponse(httpStatus: Int, body: ByteArray): 
     }
 }
 
-internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray): ResumableCommitOutcome {
+internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, item: String): ResumableCommitOutcome {
     if (httpStatus == 401 || httpStatus == 403) return ResumableCommitOutcome.AuthStop
     if (httpStatus == 507) {
         val root = parseJsonObject(body)
@@ -523,13 +533,8 @@ internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray): 
     if (httpStatus == 200) {
         val root = parseJsonObject(body) ?: return ResumableCommitOutcome.Retry("unreadable-answer")
         val status = root["status"] as? String
-        val path = (root["path"] as? String)?.takeIf { it.isNotEmpty() }
-        val timestamp = (root["timestamp"] as? String)?.takeIf { it.isNotEmpty() }
-        return if (status == "staged" && path != null && timestamp != null) {
-            ResumableCommitOutcome.Saved(path, timestamp)
-        } else {
-            ResumableCommitOutcome.Retry(unexpectedAnswer(status, "staged"))
-        }
+        val saved = root.staged(item) ?: return ResumableCommitOutcome.Retry(unexpectedAnswer(status, "staged"))
+        return ResumableCommitOutcome.Saved(saved.path, saved.timestamp)
     }
     if (httpStatus in 200..299) return ResumableCommitOutcome.Retry("http-$httpStatus")
 
@@ -579,8 +584,9 @@ private fun parseJsonObject(body: ByteArray): Map<*, *>? =
 
 private fun jsonLong(value: Any?): Long? =
     when (value) {
-        is BigDecimal -> runCatching { value.longValueExact() }.getOrNull()
-        is Number -> value.toLong()
+        is BigDecimal -> value.takeIf { it.scale() == 0 }?.let { runCatching { it.longValueExact() }.getOrNull() }
+        is Long -> value
+        is Int -> value.toLong()
         else -> null
     }
 

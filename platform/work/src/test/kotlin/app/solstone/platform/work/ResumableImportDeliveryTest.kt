@@ -116,7 +116,7 @@ class ResumableImportDeliveryTest {
                                 mapOf(
                                     "status" to "already_staged",
                                     "replay" to true,
-                                    "save_response" to mapOf("status" to "staged", "path" to stagedPath, "timestamp" to ts, "replay" to true),
+                                    "save_response" to mapOf("status" to "staged", "client_item_id" to clientItemId, "recommended_action" to "start", "path" to stagedPath, "timestamp" to ts, "replay" to true),
                                 ),
                             ),
                         )
@@ -125,7 +125,7 @@ class ResumableImportDeliveryTest {
                     if (existing != null) {
                         return json(
                             200,
-                            """{"status":"open","upload_id":"${existing.uploadId}","next_offset":${existing.data.size()},"total_bytes":${existing.totalBytes},"chunk_bytes":$chunkBytes,"expires_at":"2026-12-02T00:00:00Z"}""",
+                            """{"status":"open","client_item_id":"$clientItemId","upload_id":"${existing.uploadId}","next_offset":${existing.data.size()},"total_bytes":${existing.totalBytes},"chunk_bytes":$chunkBytes,"expires_at":"2026-12-02T00:00:00Z"}""",
                         )
                     }
                     val uploadId = "upl_${++seq}"
@@ -140,7 +140,7 @@ class ResumableImportDeliveryTest {
                     sessions[uploadId] = session
                     json(
                         201,
-                        """{"status":"open","upload_id":"$uploadId","next_offset":0,"total_bytes":$total,"chunk_bytes":$chunkBytes,"expires_at":"2026-12-02T00:00:00Z"}""",
+                        """{"status":"open","client_item_id":"$clientItemId","upload_id":"$uploadId","next_offset":0,"total_bytes":$total,"chunk_bytes":$chunkBytes,"expires_at":"2026-12-02T00:00:00Z"}""",
                     )
                 }
                 method == "GET" && path.startsWith("/app/import/api/uploads/") -> {
@@ -149,7 +149,7 @@ class ResumableImportDeliveryTest {
                     val session = sessions[uploadId] ?: return json(404, """{"error":"upload not found","reason_code":"upload_not_found"}""")
                     json(
                         200,
-                        """{"status":"open","upload_id":"$uploadId","next_offset":${session.data.size()},"total_bytes":${session.totalBytes},"chunk_bytes":$chunkBytes,"phase":"sending","expires_at":"2026-12-02T00:00:00Z"}""",
+                        """{"status":"open","client_item_id":"${session.clientItemId}","upload_id":"$uploadId","next_offset":${session.data.size()},"total_bytes":${session.totalBytes},"chunk_bytes":$chunkBytes,"phase":"sending","expires_at":"2026-12-02T00:00:00Z"}""",
                     )
                 }
                 method == "POST" && path.startsWith("/app/import/api/uploads/") && path.endsWith("/commit") -> {
@@ -172,7 +172,7 @@ class ResumableImportDeliveryTest {
                     val ts = "20261125_12000$seq"
                     val stagedPath = "/imports/$ts/${session.filename}"
                     stagedByClientItem[session.clientItemId] = stagedPath to ts
-                    json(200, """{"status":"staged","path":"$stagedPath","timestamp":"$ts","replay":false}""")
+                    json(200, """{"status":"staged","client_item_id":"${session.clientItemId}","recommended_action":"start","path":"$stagedPath","timestamp":"$ts","replay":false}""")
                 }
                 method == "DELETE" && path.startsWith("/app/import/api/uploads/") -> {
                     val uploadId = path.removePrefix("/app/import/api/uploads/")
@@ -182,10 +182,11 @@ class ResumableImportDeliveryTest {
                 }
                 method == "POST" && path == "/app/import/api/save" -> {
                     val ts = "20261125_11000${++seq}"
-                    json(200, """{"status":"staged","path":"/imports/$ts/small.bin","timestamp":"$ts","replay":false}""")
+                    json(200, """{"status":"staged","client_item_id":"prior","recommended_action":"start","path":"/imports/$ts/small.bin","timestamp":"$ts","replay":false}""")
                 }
                 method == "POST" && path == "/app/import/api/start" -> {
-                    json(200, """{"status":"ok","task_id":"task-1","import_id":"20261125_120001"}""")
+                    val ts = (parseJson(body!!.toString(Charsets.UTF_8)) as Map<*, *>)["timestamp"]
+                    json(200, """{"status":"ok","task_id":"task-1","import_id":"$ts"}""")
                 }
                 else -> error("unexpected request $method $path")
             }
@@ -212,7 +213,7 @@ class ResumableImportDeliveryTest {
             assertEquals(body.contentLength, bytes.size.toLong(), "exact Content-Length must match streamed bytes")
             if (method == "POST" && path == "/app/import/api/save") {
                 val ts = "20261125_11000${++seq}"
-                return json(200, """{"status":"staged","path":"/imports/$ts/small.bin","timestamp":"$ts","replay":false}""")
+                return json(200, """{"status":"staged","client_item_id":"prior","recommended_action":"start","path":"/imports/$ts/small.bin","timestamp":"$ts","replay":false}""")
             }
             if (method == "PUT" && path.startsWith("/app/import/api/uploads/")) {
                 val rest = path.removePrefix("/app/import/api/uploads/")
@@ -301,6 +302,59 @@ class ResumableImportDeliveryTest {
         assertEquals(listOf(0L, 300L, 600L, 900L), journal.putOffsets)
         assertTrue(journal.putChunkShas.all { it != null && it.length == 64 })
         assertContentEquals(largeBytes, journal.committedBytes[largeId])
+    }
+
+    @Test
+    fun unboundRepliesNeverAdvanceOrDeleteAndFreshStatusRecovers() = withStore { root, dao, store ->
+        val payload = ByteArray(1024) { it.toByte() }
+        val id = enqueueFile(root, store, "first.bin", payload)
+        val journal = FakeResumableJournal()
+        fun deliver() = deliverImports(journal, ImportCustodyStore(root, dao), ImportRun(),
+            "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+        fun held() {
+            assertEquals(ImportStageResult.RETRY, deliver())
+            assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
+            assertEquals(0L, store.item(id)!!.uploadOffset)
+            assertTrue(journal.deletedUploadIds.isEmpty())
+            assertTrue(journal.calls.none { it.second.endsWith("/commit") || it.second.endsWith("/start") })
+        }
+        journal.onCreateOverride = {
+            HttpResponse(200, emptyMap(), """{"status":"already_imported","import_id":null}""".toByteArray())
+        }
+        held()
+        journal.onCreateOverride = {
+            HttpResponse(201, emptyMap(), """{"status":"open","upload_id":"foreign","client_item_id":"other","next_offset":0,"total_bytes":1024,"chunk_bytes":300}""".toByteArray())
+        }
+        held()
+        assertTrue(journal.putOffsets.isEmpty())
+        journal.onCreateOverride = null
+        journal.onPutChunkOverride = { upload, _, _, _ ->
+            HttpResponse(200, emptyMap(), """{"upload_id":"$upload","next_offset":1024,"total_bytes":1024,"complete":true}""".toByteArray())
+        }
+        held()
+        journal.onGetStatusOverride = {
+            HttpResponse(200, emptyMap(), """{"status":"open","upload_id":"foreign","client_item_id":"$id","next_offset":0,"total_bytes":1024,"chunk_bytes":300}""".toByteArray())
+        }
+        held()
+        assertEquals(listOf(0L), journal.putOffsets)
+        journal.onGetStatusOverride = null
+        journal.onPutChunkOverride = null
+        assertEquals(ImportStageResult.CLEAN, deliver())
+        assertContentEquals(payload, journal.committedBytes[id])
+        assertEquals(1, journal.calls.count { it.second.endsWith("/start") })
+    }
+
+    @Test
+    fun cancellationDuringCommitDoesNotStartTheItem() = withStore { root, dao, store ->
+        val id = enqueueFile(root, store, "cancel.bin", ByteArray(1024))
+        val journal = FakeResumableJournal()
+        journal.onCommitOverride = {
+            store.requestCancel(id)
+            null
+        }
+        deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+        assertNull(dao.byId(id))
+        assertTrue(journal.calls.none { it.second.endsWith("/start") })
     }
 
     @Test
@@ -438,16 +492,17 @@ class ResumableImportDeliveryTest {
         }
         val run = ImportRun()
         val confirmed = mutableListOf<Long>()
-        for (pass in 0..10) {
+        for (pass in 0..14) {
             val result = deliverImports(journal, store, run, "inst-1", "2.1.0", ImportVersionGate.SUPPORTED,
                 { true }, { 20_000L }, { _, _ -> }, monotonicNanos = { 0L })
             if (result == ImportStageResult.CLEAN) break
             assertEquals(ImportStageResult.RETRY, result)
             confirmed += store.item(id)!!.uploadOffset
         }
-        assertEquals(ceiling / 2L to ceiling, attempts[2], "partial receipt keeps the smaller size")
+        assertEquals(listOf(0L, 0L), confirmed.take(2), "partial receipt cannot advance the cursor")
+        assertEquals(ceiling / 2L to 4 * ceiling, attempts[2], "GET proves the partial write")
         assertTrue(confirmed.size > 2)
-        assertTrue(confirmed.zipWithNext().all { (before, after) -> after > before })
+        assertTrue(confirmed.drop(1).zipWithNext().all { (before, after) -> after > before })
         assertContentEquals(payload, journal.committedBytes[id])
     }
 

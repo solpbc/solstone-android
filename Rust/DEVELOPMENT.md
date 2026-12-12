@@ -24,10 +24,22 @@ cargo deny --manifest-path Rust/Cargo.toml --locked --offline check licenses ban
 
 Use cargo-deny 0.20.2. Run the release advisory check against a fresh authenticated database separately. Commit the lock and notices together.
 
+## Refresh the import rules
+
+Set `LINUX` to your solpbc/solstone-linux checkout and `REV` to the reviewed commit. Run these commands from the app root.
+
+```sh
+python3 "$LINUX/scripts/vendor-import-transfer.py" --rev "$REV" .
+python3 "$LINUX/scripts/vendor-import-transfer.py" --rev "$REV" --check .
+git diff -- vendor/solstone-import-transfer*
+```
+
+The app checks identifiers and field types. Rust checks the reply against the request and calculates the next chunk size. Keep files, clocks and queue updates in the app.
+
 ## Add a call
 
 Add a reviewed path dependency to `Rust/Cargo.toml`. Reuse the static library. Keep the format rules and examples upstream. Declare the entry point in `Rust/include/SolstoneRust.h`, validate lengths before borrowing memory and contain panics. The bridge receives bytes for one call. File access, settings and delivery stay in native code.
 
 For structured exports, keep no match, transcript, unreadable and bridge failure distinct. Only no match can fall through to document handling. The parser runs serially. A mobile guard checks JSON structural density before the shared parser builds a tree. A refusal withholds contents even for an otherwise valid export. The budget estimates expansion and does not measure process memory.
 
-Register the matching Kotlin method in `Rust/bridge.c` and protect its name in `platform/folders/consumer-rules.pro`. Run `./gradlew :core:folders:test :platform:folders:buildRust` to exercise the host library and cross-build the phone libraries. Use `make ci` and `make ci-device` for app and instrumentation tests. Check native registration again in a minified build.
+Declare the method on `app.solstone.core.rust.PhoneRust` in `core/phone-rust`. Register the matching Kotlin method in `Rust/bridge.c` and protect its name in `platform/phone-rust/consumer-rules.pro`. Run `./gradlew :core:folders:test :core:observer:test :platform:phone-rust:buildRust` to exercise the host library and cross-build the phone libraries. Use `make ci` and `make ci-device` for app and instrumentation tests. Check native registration again in a minified build.

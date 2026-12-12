@@ -18,6 +18,31 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ResumableImportClientTest {
+    @Test
+    fun onlyExactReceiptsAndBoundStagedReplaysAdvance() {
+        fun chunk(next: String, complete: String = "false", total: Long = 16384) =
+            classifyResumableChunkResponse(200,
+                """{"upload_id":"u","next_offset":$next,"total_bytes":$total,"complete":$complete}""".toByteArray(),
+                "u", 8192, 4096, total)
+        assertTrue(chunk("12288") is ResumableChunkOutcome.Accepted)
+        assertTrue(chunk("12288", "true", 12288) is ResumableChunkOutcome.Accepted)
+        for (next in listOf("8192", "12287", "12288.5", "16384", "9223372036854775808")) {
+            assertTrue(chunk(next) is ResumableChunkOutcome.Retry)
+        }
+        assertTrue(chunk("12288", "true") is ResumableChunkOutcome.Retry)
+        assertTrue(chunk("12288", "1") is ResumableChunkOutcome.Retry)
+        val summary = """{"status":"staged","client_item_id":"prior","path":"p","timestamp":"20261212_100000","recommended_action":"start","replay":false}"""
+        fun staged(json: String) = classifyResumableCommitResponse(200, json.toByteArray(), "item")
+        assertTrue(staged(summary) is ResumableCommitOutcome.Saved)
+        assertTrue(staged(summary.replace("false", "true")) is ResumableCommitOutcome.Retry)
+        assertTrue(staged(summary.replace("{", """{"import_id":"20261212_100001",""")) is ResumableCommitOutcome.Retry)
+        val dup = """{"status":"already_imported","reason_code":"invalid_operation_for_state","kind":"already_imported","import_id":null}"""
+        fun create(json: String) = classifyResumableCreateResponse(200, json.toByteArray(), "item", 1024)
+        assertTrue(create(dup) is ResumableCreateOutcome.AlreadyImported)
+        assertTrue(create(dup.replace("null", "42")) is ResumableCreateOutcome.Retry)
+        assertTrue(create(dup.substringBeforeLast(",") + "}") is ResumableCreateOutcome.Retry)
+    }
+
     private data class Call(
         val method: String,
         val path: String,
@@ -150,9 +175,10 @@ class ResumableImportClientTest {
                 nextOffset = 0L,
                 totalBytes = 33_554_432L,
                 chunkBytes = 4_194_304L,
+                fresh = true,
                 expiresAt = "2026-12-01T22:00:00Z",
             ),
-            classifyResumableCreateResponse(c201, c201Body),
+            classifyResumableCreateResponse(c201, c201Body, "123e4567-e89b-42d3-a456-426614174000", 33554432),
         )
 
         val (c200, c200Body) = statusAndBytes("upload_resumed_200")
@@ -162,9 +188,10 @@ class ResumableImportClientTest {
                 nextOffset = 4_194_304L,
                 totalBytes = 33_554_432L,
                 chunkBytes = 4_194_304L,
+                fresh = false,
                 expiresAt = "2026-12-01T22:05:00Z",
             ),
-            classifyResumableCreateResponse(c200, c200Body),
+            classifyResumableCreateResponse(c200, c200Body, "123e4567-e89b-42d3-a456-426614174000", 33554432),
         )
 
         val (stagedStatus, stagedBody) = statusAndBytes("upload_already_staged_200")
@@ -174,13 +201,13 @@ class ResumableImportClientTest {
                 timestamp = "20261019_101500",
                 replay = true,
             ),
-            classifyResumableCreateResponse(stagedStatus, stagedBody),
+            classifyResumableCreateResponse(stagedStatus, stagedBody, "123e4567-e89b-42d3-a456-426614174000", 33554432),
         )
 
         val (impStatus, impBody) = statusAndBytes("upload_already_imported_200")
         assertEquals(
             ResumableCreateOutcome.AlreadyImported("20261019_101500"),
-            classifyResumableCreateResponse(impStatus, impBody),
+            classifyResumableCreateResponse(impStatus, impBody, "123e4567-e89b-42d3-a456-426614174000", 33554432),
         )
 
         val (chunk200, chunk200Body) = statusAndBytes("upload_chunk_200")
@@ -191,32 +218,32 @@ class ResumableImportClientTest {
                 complete = false,
                 expiresAt = "2026-12-01T22:00:02Z",
             ),
-            classifyResumableChunkResponse(chunk200, chunk200Body),
+            classifyResumableChunkResponse(chunk200, chunk200Body, "550e8400-e29b-41d4-a716-446655440000", 0, 4194304, 33554432),
         )
 
         val (off409, off409Body) = statusAndBytes("upload_offset_mismatch_409")
         assertEquals(
             ResumableChunkOutcome.OffsetMismatch(4_194_304L),
-            classifyResumableChunkResponse(off409, off409Body),
+            classifyResumableChunkResponse(off409, off409Body, "550e8400-e29b-41d4-a716-446655440000", 0, 4194304, 33554432),
         )
         // Bodyless 409 from intermediary triggers GET resync.
         assertEquals(
             ResumableChunkOutcome.OffsetMismatch(null),
-            classifyResumableChunkResponse(409, ByteArray(0)),
+            classifyResumableChunkResponse(409, ByteArray(0), "550e8400-e29b-41d4-a716-446655440000", 0, 4194304, 33554432),
         )
 
         val (chk422, chk422Body) = statusAndBytes("upload_chunk_checksum_mismatch_422")
         assertEquals(
             ResumableChunkOutcome.ChunkChecksumMismatch(0L),
-            classifyResumableChunkResponse(chk422, chk422Body),
+            classifyResumableChunkResponse(chk422, chk422Body, "550e8400-e29b-41d4-a716-446655440000", 0, 4194304, 33554432),
         )
 
         val (space507, space507Body) = statusAndBytes("upload_insufficient_space_507")
-        val createSpace = classifyResumableCreateResponse(space507, space507Body) as ResumableCreateOutcome.InsufficientSpace
+        val createSpace = classifyResumableCreateResponse(space507, space507Body, "123e4567-e89b-42d3-a456-426614174000", 33554432) as ResumableCreateOutcome.InsufficientSpace
         assertEquals("insufficient_journal_space", createSpace.reasonCode)
         assertEquals(301_989_888L, createSpace.requiredBytes)
         assertEquals(104_857_600L, createSpace.availableBytes)
-        val chunkSpace = classifyResumableChunkResponse(space507, space507Body) as ResumableChunkOutcome.InsufficientSpace
+        val chunkSpace = classifyResumableChunkResponse(space507, space507Body, "550e8400-e29b-41d4-a716-446655440000", 0, 4194304, 33554432) as ResumableChunkOutcome.InsufficientSpace
         assertEquals("insufficient_journal_space", chunkSpace.reasonCode)
 
         val (st200, st200Body) = statusAndBytes("upload_status_200")
@@ -229,17 +256,17 @@ class ResumableImportClientTest {
                 phase = "sending",
                 expiresAt = "2026-12-01T22:00:02Z",
             ),
-            classifyResumableStatusResponse(st200, st200Body),
+            classifyResumableStatusResponse(st200, st200Body, "550e8400-e29b-41d4-a716-446655440000", "123e4567-e89b-42d3-a456-426614174000", 33554432, 0),
         )
 
         val (commit200, commit200Body) = statusAndBytes("upload_committed_200")
         assertEquals(
             ResumableCommitOutcome.Saved("/journal/imports/20261019_101500/scan.pdf", "20261019_101500"),
-            classifyResumableCommitResponse(commit200, commit200Body),
+            classifyResumableCommitResponse(commit200, commit200Body, "123e4567-e89b-42d3-a456-426614174000"),
         )
 
         val (whole422, whole422Body) = statusAndBytes("upload_whole_checksum_mismatch_422")
-        val mismatch = classifyResumableCommitResponse(whole422, whole422Body)
+        val mismatch = classifyResumableCommitResponse(whole422, whole422Body, "123e4567-e89b-42d3-a456-426614174000")
         assertTrue(mismatch is ResumableCommitOutcome.WholeFileChecksumMismatch)
 
         val (abort200, _) = statusAndBytes("upload_abort_200")
@@ -249,8 +276,8 @@ class ResumableImportClientTest {
 
     @Test
     fun createTreats404And405AsRouteUnavailableForOlderJournalFallback() {
-        assertEquals(ResumableCreateOutcome.RouteUnavailable, classifyResumableCreateResponse(404, ByteArray(0)))
-        assertEquals(ResumableCreateOutcome.RouteUnavailable, classifyResumableCreateResponse(405, ByteArray(0)))
+        assertEquals(ResumableCreateOutcome.RouteUnavailable, classifyResumableCreateResponse(404, ByteArray(0), "123e4567-e89b-42d3-a456-426614174000", 33554432))
+        assertEquals(ResumableCreateOutcome.RouteUnavailable, classifyResumableCreateResponse(405, ByteArray(0), "123e4567-e89b-42d3-a456-426614174000", 33554432))
     }
 
     @Test
@@ -276,7 +303,7 @@ class ResumableImportClientTest {
             HttpResponse(
                 200,
                 emptyMap(),
-                """{"status":"staged","path":"/imports/20261125_120000/export.zip","timestamp":"20261125_120000"}""".toByteArray(),
+                """{"status":"staged","replay":false,"recommended_action":"start","client_item_id":"item-1","path":"/imports/20261125_120000/export.zip","timestamp":"20261125_120000"}""".toByteArray(),
             )
         }
         http.responses.add {
@@ -303,10 +330,11 @@ class ResumableImportClientTest {
             length = chunkPayload.size.toLong(),
             chunkSha256 = sha.uppercase(),
             source = ArraySource(chunkPayload),
+            total = 21,
         )
         assertTrue(put is ResumableChunkOutcome.Accepted)
 
-        val commit = client.commitUpload("u-123", sha.uppercase())
+        val commit = client.commitUpload("u-123", "item-1", sha.uppercase())
         assertEquals(
             ResumableCommitOutcome.Saved("/imports/20261125_120000/export.zip", "20261125_120000"),
             commit,

@@ -13,6 +13,8 @@ import app.solstone.core.model.BundleFile
 import app.solstone.core.observer.MobileImportClient
 import app.solstone.core.observer.ResumableAbortOutcome
 import app.solstone.core.observer.abortUpload
+import app.solstone.core.observer.uploadStatus
+import app.solstone.core.observer.ResumableStatusOutcome
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.ClientReportedDescription
 import app.solstone.core.identity.IdentityMutator
@@ -956,6 +958,8 @@ fun reconcileReviewImportsForPairing(
  * [expectedInstanceId] so another journal is never sent an old upload id.
  */
 fun abortRemoteUploadForPairing(
+    itemId: String,
+    size: Long,
     stores: SyncStores,
     uploadId: String,
     expectedInstanceId: String,
@@ -998,7 +1002,15 @@ fun abortRemoteUploadForPairing(
                         openSyncClient(selectedTransport, credentials.credential, attempt)
                     },
                 ).use { client ->
-                    val outcome = MobileImportClient(client).abortUpload(uploadId)
+                    val wire = MobileImportClient(client)
+                    val outcome = when (wire.uploadStatus(uploadId, itemId, size, 0)) {
+                        is ResumableStatusOutcome.Open -> if (stores.identityMutator.currentPairingGeneration() == attemptPairing) {
+                            wire.abortUpload(uploadId)
+                        } else ResumableAbortOutcome.Retry("pairing-left")
+                        ResumableStatusOutcome.UploadNotFound -> ResumableAbortOutcome.Deleted
+                        ResumableStatusOutcome.AuthStop -> ResumableAbortOutcome.AuthStop
+                        is ResumableStatusOutcome.Retry -> ResumableAbortOutcome.Retry("unverified-upload")
+                    }
                     if (outcome == ResumableAbortOutcome.AuthStop) {
                         stores.pairingRefusalStore?.markRefused(attemptPairing)
                     }

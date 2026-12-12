@@ -1352,7 +1352,7 @@ class ImportCustodyStoreTest {
         assertTrue(store.recordUploadProgress(idPaused, "upl_paused", "inst-a", 64L))
 
         val pausedCancel = store.requestCancel(idPaused)
-        assertEquals(ImportCancelResult.RemovedLocally("upl_paused", "inst-a"), pausedCancel)
+        assertEquals(ImportCancelResult.RemovedLocally("upl_paused", "inst-a", sizePaused), pausedCancel)
         assertNull(dao.byId(idPaused))
         assertFalse(Files.exists(root.resolve(idPaused)))
     }

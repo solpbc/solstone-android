@@ -58,6 +58,8 @@ class ImportUploadCancelReceiver : BroadcastReceiver() {
                         runCatching {
                             abortRemoteUploadForPairing(
                                 stores = syncStores(app),
+                                itemId = targetId,
+                                size = result.size,
                                 uploadId = uploadId,
                                 expectedInstanceId = instanceId,
                             )

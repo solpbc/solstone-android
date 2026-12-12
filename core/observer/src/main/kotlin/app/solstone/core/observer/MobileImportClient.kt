@@ -3,6 +3,10 @@
 
 package app.solstone.core.observer
 
+import app.solstone.core.rust.ImportId
+import app.solstone.core.rust.ImportProof
+import app.solstone.core.rust.ImportRules
+import app.solstone.core.rust.ImportStep
 import app.solstone.core.i18n.JOURNAL_LOCALE_HEADER
 import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.core.i18n.phoneText
@@ -79,14 +83,6 @@ sealed interface MobileImportInspectOutcome {
 private const val SAVE_PATH = "/app/import/api/save"
 private const val START_PATH = "/app/import/api/start"
 private const val INSPECT_PATH_PREFIX = "/app/import/api/"
-private val CONFIRMED_INSPECT_STATUSES = setOf(
-    "running",
-    "success",
-    "failed",
-    "unconfirmed",
-    "noted",
-    "unavailable",
-)
 /** The door every import from this app names, so the journal's history says it came from the solstone app for android. */
 const val MOBILE_IMPORTED_VIA = "android"
 internal val GENERIC_REFUSAL get() = phoneText("android.import.journal.couldn.t.accept")
@@ -138,6 +134,7 @@ class MobileImportClient(
                 operation = MobileImportOperation.SAVE,
                 httpStatus = response.status,
                 body = response.body,
+                expectedItem = item.clientItemId,
             )
         } catch (e: IOException) {
             MobileImportOutcome.Retry(ioCause(e))
@@ -178,7 +175,7 @@ class MobileImportClient(
                 headers = emptyMap(),
                 body = null,
             )
-            classifyMobileImportInspectResponse(response.status, response.body)
+            classifyMobileImportInspectResponse(response.status, response.body, importId)
         } catch (e: IOException) {
             MobileImportInspectOutcome.Transient(ioCause(e))
         }
@@ -419,11 +416,41 @@ internal fun sanitizeMediaType(mediaType: String): String = buildString(mediaTyp
 
 internal enum class MobileImportOperation { SAVE, START }
 
+internal fun Map<*, *>.proof(step: ImportStep, http: Int, expected: String? = null): ImportProof {
+    val id = this["import_id"]
+    val identity = when {
+        !containsKey("import_id") -> ImportId.MISSING
+        id == null -> ImportId.NULL
+        id !is String || !isValidImportId(id) -> ImportId.INVALID
+        id == expected -> ImportId.MATCHING
+        else -> ImportId.OTHER
+    }
+    if (listOf("status", "reason_code", "kind").any { containsKey(it) && this[it] !is String }) {
+        return ImportProof.OTHER
+    }
+    return ImportRules.answer(step, http, identity, this["status"], this["reason_code"], this["kind"])
+}
+
+// A hash match can reuse another item's summary. An explicit replay is keyed to this item.
+internal fun Map<*, *>.staged(expectedItem: String?): MobileImportOutcome.Saved? {
+    val path = this["path"] as? String ?: return null
+    val time = this["timestamp"] as? String ?: return null
+    val item = this["client_item_id"] as? String ?: return null
+    val replay = this["replay"] as? Boolean ?: return null
+    if (expectedItem == null || path.isBlank() || item.isBlank() || !isValidImportId(time) ||
+        (replay && expectedItem != item) || this["recommended_action"] != "start" ||
+        (containsKey("import_id") && this["import_id"] != time) ||
+        proof(ImportStep.SAVE, 200) != ImportProof.STAGED
+    ) return null
+    return MobileImportOutcome.Saved(path, time)
+}
+
 internal fun classifyMobileImportResponse(
     operation: MobileImportOperation,
     httpStatus: Int,
     body: ByteArray,
     fallbackImportId: String? = null,
+    expectedItem: String? = null,
 ): MobileImportOutcome {
     if (httpStatus == 401 || httpStatus == 403) {
         return MobileImportOutcome.AuthStop
@@ -441,19 +468,13 @@ internal fun classifyMobileImportResponse(
         return when (operation) {
             MobileImportOperation.SAVE -> {
                 val status = root["status"] as? String
-                val path = root["path"] as? String
-                val timestamp = root["timestamp"] as? String
-                if (status == "staged" && path != null && path.isNotEmpty() && timestamp != null && timestamp.isNotEmpty()) {
-                    MobileImportOutcome.Saved(path, timestamp)
-                } else {
-                    MobileImportOutcome.Retry(unexpectedAnswer(status, "staged"))
-                }
+                root.staged(expectedItem) ?: MobileImportOutcome.Retry(unexpectedAnswer(status, "staged"))
             }
             MobileImportOperation.START -> {
                 val status = root["status"] as? String
                 val taskId = root["task_id"] as? String
                 val importId = root["import_id"] as? String
-                if (status == "ok" && taskId != null && taskId.isNotEmpty() && importId != null && importId.isNotEmpty()) {
+                if (!taskId.isNullOrBlank() && root.proof(ImportStep.START, httpStatus, fallbackImportId) == ImportProof.STARTED) {
                     MobileImportOutcome.Delivered(importId)
                 } else {
                     MobileImportOutcome.Retry(unexpectedAnswer(status, "ok"))
@@ -471,7 +492,9 @@ internal fun classifyMobileImportResponse(
         null
     } ?: return MobileImportOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
 
-    if (httpStatus == 400 && root["reason_code"] == "invalid_operation_for_state" && root["kind"] == "already_imported") {
+    val step = if (operation == MobileImportOperation.START) ImportStep.START else ImportStep.SAVE
+    val answer = root.proof(step, httpStatus, fallbackImportId)
+    if (answer == ImportProof.DUPLICATE) {
         val original = (root["import_id"] as? String)?.takeIf(::isValidImportId)
         return MobileImportOutcome.Delivered(original)
     }
@@ -482,7 +505,7 @@ internal fun classifyMobileImportResponse(
     if (operation == MobileImportOperation.START &&
         httpStatus == 409 &&
         reasonCode == "import_preview_required" &&
-        isConfirmationRequiredKind(kind)
+        answer == ImportProof.REVIEW
     ) {
         val importId = (root["import_id"] as? String)?.takeIf(::isValidImportId)
             ?: fallbackImportId?.takeIf(::isValidImportId)
@@ -505,6 +528,7 @@ internal fun classifyMobileImportResponse(
 internal fun classifyMobileImportInspectResponse(
     httpStatus: Int,
     body: ByteArray,
+    expected: String,
 ): MobileImportInspectOutcome {
     if (httpStatus == 401 || httpStatus == 403) return MobileImportInspectOutcome.AuthStop
     if (httpStatus == 404) return MobileImportInspectOutcome.Expired
@@ -518,10 +542,17 @@ internal fun classifyMobileImportInspectResponse(
 
     val status = root["status"] as? String
     val savedStart = root["saved_start"] as? Map<*, *>
-    val savedStartActive = savedStart?.get("active") as? Boolean == true
+    val active = savedStart?.get("active")
     val savedStartState = savedStart?.get("state") as? String
-
-    if (status in CONFIRMED_INSPECT_STATUSES || savedStartActive || savedStartState == "consumed") {
+    if (status == null || root["timestamp"] != expected ||
+        (root.containsKey("import_id") && root["import_id"] != expected) ||
+        (root.containsKey("saved_start") && savedStart == null) ||
+        (savedStart?.containsKey("active") == true && active !is Boolean) ||
+        (savedStart?.containsKey("state") == true && savedStartState == null)
+    ) return MobileImportInspectOutcome.Transient("answer-incomplete")
+    if (ImportRules.answer(ImportStep.INSPECT, httpStatus, ImportId.MATCHING, status,
+            if (active == true) "true" else "", savedStartState) == ImportProof.STARTED
+    ) {
         return MobileImportInspectOutcome.Confirmed
     }
     if (status == "pending" && (savedStartState == null || savedStartState == "eligible" || savedStartState == "unknown")) {

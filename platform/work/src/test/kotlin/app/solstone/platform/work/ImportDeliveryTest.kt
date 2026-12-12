@@ -82,8 +82,8 @@ class ImportDeliveryTest {
 
     private val save = "/app/import/api/save"
     private val start = "/app/import/api/start"
-    private fun saved(ts: String = "20261019_101500") = json(200, """{"status":"staged","path":"/imports/$ts/doc.pdf","timestamp":"$ts","replay":false}""")
-    private fun started() = json(200, """{"status":"ok","task_id":"t1","import_id":"20261019_101500"}""")
+    private fun saved(ts: String = "20261019_101500") = json(200, """{"status":"staged","client_item_id":"prior","recommended_action":"start","path":"/imports/$ts/doc.pdf","timestamp":"$ts","replay":false}""")
+    private fun started(ts: String = "20261019_101500") = json(200, """{"status":"ok","task_id":"t1","import_id":"$ts"}""")
     private fun alreadyImported() = json(400, """{"error":"already imported","reason_code":"invalid_operation_for_state","kind":"already_imported"}""")
     private fun refused413() = json(413, """{"error":"that file is too large","reason_code":"multipart_part_too_large"}""")
     private fun json(status: Int, body: String) = HttpResponse(status, mapOf("content-type" to "application/json"), body.toByteArray())
@@ -319,7 +319,7 @@ class ImportDeliveryTest {
     fun oneRunTakesAtMostItsCapAndSaysSo() {
         setUp()
         repeat(20) { share("doc$it.pdf") }
-        val script = (0 until 16).flatMap { listOf(saved("20261019_1015${"%02d".format(it)}"), started()) }.toTypedArray()
+        val script = (0 until 16).flatMap { listOf(saved("20261019_1015${"%02d".format(it)}"), started("20261019_1015${"%02d".format(it)}")) }.toTypedArray()
         val run = ImportRun(cap = 16)
         assertEquals(ImportStageResult.CLEAN, deliver(Journal(*script), run))
         assertEquals(16, run.selected.size)
@@ -386,7 +386,7 @@ class ImportDeliveryTest {
         setUp()
         val id = share("photo.jpg", mime = "image/jpeg", caption = "already staged")
         assertTrue(store.markSaved(id, "/imports/20261120_100000/photo.jpg", "20261120_100000", "A"))
-        val journal = Journal(started())
+        val journal = Journal(started("20261120_100000"))
         assertEquals(ImportStageResult.CLEAN, deliver(journal, ImportRun(), version = "2.0.85"))
         assertEquals(listOf(start), journal.paths)
         assertNull(dao.byId(id))
@@ -445,8 +445,8 @@ class ImportDeliveryTest {
         assertEquals(ImportChange.DONE, store.recordReviewRequired(idTransient, "20261122_140004", "import_preview_required", "body_confirmation_required", null, "A"))
 
         val inspectJournal = Journal(
-            json(200, """{"status":"running","saved_start":{"state":"consumed","active":true}}"""),
-            json(200, """{"status":"pending","saved_start":{"state":"unknown","active":false}}"""),
+            json(200, """{"timestamp":"20261122_140001","status":"running","saved_start":{"state":"consumed","active":true}}"""),
+            json(200, """{"timestamp":"20261122_140002","status":"pending","saved_start":{"state":"unknown","active":false}}"""),
             json(404, """{"error":"not found"}"""),
             json(503, """{"error":"busy"}"""),
         )

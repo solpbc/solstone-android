@@ -776,7 +776,7 @@ class SyncWorkerGateTest {
                 method == "GET" && path == "/app/import/api/sources" ->
                     HttpResponse(200, emptyMap(), """{"sources":[],"resumable":{"threshold_bytes":512,"chunk_bytes":400,"max_file_bytes":100000}}""".toByteArray())
                 method == "POST" && path == "/app/import/api/uploads" ->
-                    HttpResponse(201, emptyMap(), """{"status":"open","upload_id":"upl_budget","next_offset":0,"total_bytes":1024,"chunk_bytes":400}""".toByteArray())
+                    HttpResponse(201, emptyMap(), """{"status":"open","client_item_id":"$id","upload_id":"upl_budget","next_offset":0,"total_bytes":1024,"chunk_bytes":400}""".toByteArray())
                 method == "PUT" && path == "/app/import/api/uploads/upl_budget?offset=0" -> {
                     // Advance fake clock past the worker budget after the first chunk succeeds.
                     nowMs += 10_000L
