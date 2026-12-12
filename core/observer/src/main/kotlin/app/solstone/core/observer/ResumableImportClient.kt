@@ -128,6 +128,7 @@ sealed interface ResumableStatusOutcome {
 }
 
 sealed interface ResumableCommitOutcome {
+    data class AlreadyImported(val importId: String?) : ResumableCommitOutcome
     data class Saved(val path: String, val timestamp: String) : ResumableCommitOutcome
     data class Incomplete(val nextOffset: Long?) : ResumableCommitOutcome
     data class WholeFileChecksumMismatch(val error: String) : ResumableCommitOutcome
@@ -300,7 +301,7 @@ fun MobileImportClient.commitUpload(uploadId: String, item: String, sha256: Stri
             body = payload.toByteArray(Charsets.UTF_8),
             maxResponseBytes = MAX_CONTROL_RESPONSE_BYTES,
         )
-        classifyResumableCommitResponse(response.status, response.body, item)
+        classifyResumableCommitResponse(response.status, response.body, item, uploadId)
     } catch (e: IOException) {
         ResumableCommitOutcome.Retry(ioCause(e))
     }
@@ -402,7 +403,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray, i
                 }
             }
             "already_imported" -> {
-                if (root.proof(ImportStep.CREATE, httpStatus) != ImportProof.DUPLICATE) {
+                if (root.proof(ImportStep.CREATE, httpStatus, item = item) != ImportProof.DUPLICATE) {
                     return ResumableCreateOutcome.Retry("answer-incomplete")
                 }
                 val importId = (root["import_id"] as? String)?.takeIf(::isValidImportId)
@@ -421,7 +422,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray, i
     if (httpStatus == 409 && reasonCode == "journal_busy") {
         return ResumableCreateOutcome.Retry("http-409-journal_busy")
     }
-    if (root.proof(ImportStep.CREATE, httpStatus) == ImportProof.DUPLICATE) {
+    if (root.proof(ImportStep.CREATE, httpStatus, item = item) == ImportProof.DUPLICATE) {
         return ResumableCreateOutcome.AlreadyImported((root["import_id"] as? String)?.takeIf(::isValidImportId))
     }
     return if (error != null && reasonCode != null) {
@@ -518,7 +519,7 @@ internal fun classifyResumableStatusResponse(httpStatus: Int, body: ByteArray, e
     }
 }
 
-internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, item: String): ResumableCommitOutcome {
+internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, item: String, uploadId: String? = null): ResumableCommitOutcome {
     if (httpStatus == 401 || httpStatus == 403) return ResumableCommitOutcome.AuthStop
     if (httpStatus == 507) {
         val root = parseJsonObject(body)
@@ -533,6 +534,9 @@ internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, i
     if (httpStatus == 200) {
         val root = parseJsonObject(body) ?: return ResumableCommitOutcome.Retry("unreadable-answer")
         val status = root["status"] as? String
+        if (root.containsKey("upload_id") && (uploadId == null || root["upload_id"] != uploadId)) {
+            return ResumableCommitOutcome.Retry("answer-incomplete")
+        }
         val saved = root.staged(item) ?: return ResumableCommitOutcome.Retry(unexpectedAnswer(status, "staged"))
         return ResumableCommitOutcome.Saved(saved.path, saved.timestamp)
     }
@@ -542,6 +546,11 @@ internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, i
     val error = root?.get("error") as? String
     val reasonCode = root?.get("reason_code") as? String
     val kind = root?.get("kind") as? String
+    if (httpStatus == 400 && root?.proof(ImportStep.SAVE, httpStatus, item = item) == ImportProof.DUPLICATE &&
+        (!root.containsKey("upload_id") || (uploadId != null && root["upload_id"] == uploadId))
+    ) {
+        return ResumableCommitOutcome.AlreadyImported(root["import_id"] as? String)
+    }
     if (httpStatus == 404) {
         return ResumableCommitOutcome.UploadNotFound(error ?: GENERIC_REFUSAL)
     }
