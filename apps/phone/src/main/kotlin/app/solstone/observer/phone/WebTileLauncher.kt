@@ -36,6 +36,8 @@ internal interface WebTileLaunchPort {
     fun dashboardAdmitted(): Boolean
     /** Bumped by every app lock. */
     fun lockEpoch(): Long
+    /** The pin poller publishes the open's own response before invoking its callback. */
+    fun epochAfterRead(start: Long, fresh: TilesFresh?): Long? = lockEpoch().takeIf { it == start }
     /** The last successful status read for this pairing said tiles are on (persisted with the pins). */
     fun tilesSeenOn(): Boolean
     /** Run on the main thread. */
@@ -78,10 +80,11 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
         tileId: String,
         fresh: TilesFresh?,
         mine: Long,
-        epoch: Long,
+        start: Long,
         result: (WebTileOpenResult) -> Unit,
     ) {
-        if (port.lockEpoch() != epoch) return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
+        val epoch = port.epochAfterRead(start, fresh)
+            ?: return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
         val status = fresh?.status
         if (entry == WebTileEntry.LINK) {
             val availability = status?.availability

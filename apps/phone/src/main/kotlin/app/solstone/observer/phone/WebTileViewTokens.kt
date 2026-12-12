@@ -26,6 +26,25 @@ internal class WebTileViewTokens {
         current = null
     }
 
+    // Overlapping activity workers can attach to the same token during recreation. Serialize
+    // registration off the UI thread so an older Binder call cannot overtake the replacement.
+    fun registerSink(token: String, install: () -> Unit): Boolean = synchronized(sinkLock) {
+        if (token != current) return false
+        install()
+        true
+    }
+
+    /** Reload keeps the token and remote, but replaces the host. */
+    fun rendererGone(failed: Any, mounted: Any?, end: () -> Unit) {
+        if (current == null || mounted !== failed) return
+        clear()
+        end()
+    }
+
+    private companion object {
+        val sinkLock = Any()
+    }
+
     /** A deferred revoke or refusal for [token]: act only if it is still the newest. */
     fun shouldEnd(token: String): Boolean = token == current
 }

@@ -154,6 +154,7 @@ internal class WebTileSessions(
     /** The `dashboard_lock_revision` of the latest status read or open. */
     private var lastRevision: String? = null
     private var revisionKnown = false
+    private var revokingRead: TilesFresh? = null
     /** Bumped by every app lock, so an open still before `begin()` when a lock fires can see it. */
     @Volatile var lockEpoch = 0L
         private set
@@ -632,10 +633,17 @@ internal class WebTileSessions(
 
     // ---- lock signals ----
 
+    /** Only the very same read published by checkNow may account for one transition.
+     * A different status, a real lock or a pairing change always cancels the opening. */
+    fun epochAfterRead(start: Long, fresh: TilesFresh?): Long? = synchronized(lock) {
+        lockEpoch.takeIf { it == start || (it == start + 1 && fresh != null && fresh === revokingRead) }
+    }
+
     /** Screen off, or the app's own lock: close the tile, and any open still in flight. */
     fun onLock() {
         val s = synchronized(lock) {
             lockEpoch++
+            revokingRead = null
             current
         } ?: return
         close(s, WebTileClose.SILENT, notify = true)
@@ -649,13 +657,17 @@ internal class WebTileSessions(
         val s = synchronized(lock) {
             if (fresh == null) {
                 lockEpoch++
+                revokingRead = null
                 revisionKnown = false
                 lastRevision = null
                 policySeen = null
             } else if (fresh.status.availability != TilesAvailability.Unknown &&
                 fresh.status.availability != TilesAvailability.Unavailable) {
                 if (fresh.status.availability == TilesAvailability.Off ||
-                    (revisionKnown && WebTileLockRule.revokes(lastRevision, fresh.status))) lockEpoch++
+                    (revisionKnown && WebTileLockRule.revokes(lastRevision, fresh.status))) {
+                    lockEpoch++
+                    revokingRead = fresh
+                }
                 lastRevision = fresh.status.dashboardLockRevision
                 revisionKnown = true
             }

@@ -1139,11 +1139,88 @@ class WebTileSessionsTest {
     }
 
     @Test
+    fun aLateWorkerCannotTakeTheReplacementViewsLockNotification() {
+        val s = opened()
+        val first = WebTileViewTokens().apply { receive(s.token) }
+        val lateRegistration = { first.registerSink(s.token) { sessions.setSink(s) { _, _ -> error("old view") } } }
+        first.clear() // destroyed before the Binder attach completed
+        val replacement = WebTileViewTokens().apply { receive(s.token) }
+        val revoked = mutableListOf<WebTileClose>()
+        assertTrue(replacement.registerSink(s.token) {
+            sessions.setSink(s) { _, close -> revoked += close }
+        })
+        sessions.viewStatus(s, WebTileViewStatus.Mounted)
+        assertFalse(lateRegistration())
+        sessions.onLock()
+        assertEquals(listOf(WebTileClose.SILENT), revoked)
+    }
+
+    @Test
+    fun theOpenUsesItsOwnPublishedStatusButNeverCrossesAnInterveningRevocation() {
+        val notices = mutableListOf<WebTileNotice>()
+        var pinCalls = 0
+        var seq = 0L
+        var status = TilesStatus(TilesAvailability.Off)
+        var before: () -> Unit = {}
+        var after: () -> Unit = {}
+        val opener = WebTileOpener(object : WebTileLaunchPort {
+            override fun platformShortfall(): String? = null
+            override fun checkNow(done: (TilesFresh?) -> Unit) {
+                before()
+                val fresh = TilesFresh(++seq, status)
+                sessions.onFresh(fresh)
+                after()
+                done(fresh)
+            }
+            override fun lockEpoch() = sessions.lockEpoch
+            override fun epochAfterRead(start: Long, fresh: TilesFresh?) = sessions.epochAfterRead(start, fresh)
+            override fun deviceLock() = false
+            override fun confirmUnlock(done: (Boolean) -> Unit) = error("unexpected prompt")
+            override fun openPinPath(): Boolean { pinCalls++; return true }
+            override fun showNotice(notice: WebTileNotice) { notices += notice }
+            override fun begin(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit) = error("unexpected open")
+            override fun dashboardAdmitted() = false
+            override fun tilesSeenOn() = true
+            override fun post(task: () -> Unit) = task()
+            override fun postDelayed(delayMs: Long, task: () -> Unit) = Unit
+        })
+        fun tap(entry: WebTileEntry) = opener.open(entry, tileId) { results += it }
+        tap(WebTileEntry.CARD)
+        tap(WebTileEntry.LINK)
+        assertEquals(listOf(WebTileNotice.ENDED), notices)
+        assertEquals(List<WebTileOpenResult>(2) { WebTileOpenResult.Unsupported("not_available") }, results)
+        status = TilesStatus(TilesAvailability.On("p"), null)
+        repeat(2) { tap(WebTileEntry.CARD) }
+        assertEquals(2, pinCalls)
+        before = { sessions.onLock() }
+        tap(WebTileEntry.CARD)
+        before = {}
+        after = { sessions.onFresh(TilesFresh(++seq, status)) }
+        tap(WebTileEntry.CARD)
+        after = { sessions.onFresh(null) }
+        tap(WebTileEntry.LINK)
+        assertEquals(2, pinCalls)
+        assertEquals(List<WebTileOpenResult>(5) { WebTileOpenResult.Unavailable("not_available") }, results.drop(2))
+    }
+
+    @Test
     fun failureAfterMountEndsTheSessionOnceAndBlocksFurtherReads() {
         val s = opened()
         val read = """{"id":"r1","op":"store.get"}"""
         assertNotNull(sessions.relay(s, read))
-        repeat(2) { sessions.viewStatus(s, WebTileViewStatus.Failed("renderer")) }
+        val tokens = WebTileViewTokens().apply { receive(s.token) }
+        val previous = Any()
+        val mounted = Any()
+        var failures = 0
+        fun lose(host: Any) = tokens.rendererGone(host, mounted) {
+            failures++
+            sessions.viewStatus(s, WebTileViewStatus.Failed("renderer"))
+        }
+        lose(previous)
+        assertEquals(0, failures)
+        assertNotNull(sessions.relay(s, read))
+        repeat(2) { lose(mounted) }
+        assertEquals(1, failures)
         assertNull(sessions.attach(s.token))
         assertNull(sessions.relay(s, read))
         assertNull(sessions.resource(s, htmlCid))

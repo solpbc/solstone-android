@@ -279,6 +279,7 @@ class PhoneShellActivity : ComponentActivity() {
                 return !dashboardLock.pageCovered
             }
             override fun lockEpoch(): Long = webTiles().lockEpoch
+            override fun epochAfterRead(start: Long, fresh: TilesFresh?) = webTiles().epochAfterRead(start, fresh)
             override fun tilesSeenOn(): Boolean = (application as PhoneApplication).tilePins.seenOn
             override fun post(task: () -> Unit) {
                 mainHandler.post(task)

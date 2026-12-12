@@ -143,6 +143,7 @@ class WebTileActivity : SolstoneTileActivity() {
     }
 
     override fun onDestroy() {
+        tokens.clear()
         val r = remote
         if (isFinishing && r != null) {
             // Its own thread: the view's io thread may be waiting in TX_OPEN, which this answers.
@@ -213,7 +214,9 @@ class WebTileActivity : SolstoneTileActivity() {
 
     /** On the io thread: the gate, `TX_OPEN` until it answers, the package from the owner's verified files. */
     private fun openOn(token: String, r: WebTileRemote) {
-        r.setSink { t, close -> main.post { onClosed(t, close) } }
+        val registered = tokens.registerSink(token) {
+            r.setSink { t, close -> main.post { onClosed(t, close) } }
+        }
         r.linkToDeath { main.post { if (tokens.current == token) ownerGone() } }
         main.post {
             if (isChangingConfigurations || (isDestroyed && !isFinishing)) return@post
@@ -225,6 +228,7 @@ class WebTileActivity : SolstoneTileActivity() {
             // The attach always reports, started or not: that ends the session's visible-until-attached default.
             sendVisible(started)
         }
+        if (!registered) return
         val gate = runCatching { SolstoneTileHost.checkProcessGate(this) }.getOrNull()
         val shortfall = gate?.shortfall() ?: if (gate == null) "other" else null
         if (shortfall != null) {
@@ -328,11 +332,12 @@ class WebTileActivity : SolstoneTileActivity() {
     }
 
     private fun onRendererGone(failed: SolstoneTileHost) {
-        // Reload reuses the same session token and remote, but replaces the host.
-        if (host !== failed || isDestroyed) return
         val r = remote ?: return
-        io.execute { r.status(WebTileViewStatus.Failed("renderer")) }
-        endWith(WebTileNotice.FAILED)
+        if (isDestroyed || isFinishing) return
+        tokens.rendererGone(failed, host) {
+            io.execute { r.status(WebTileViewStatus.Failed("renderer")) }
+            endWith(WebTileNotice.FAILED)
+        }
     }
 
     /** `TX_VISIBLE` for the attached token: reveal on `open`, otherwise act on how the session closed. */
