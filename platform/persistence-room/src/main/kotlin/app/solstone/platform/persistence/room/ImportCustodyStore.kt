@@ -3,6 +3,7 @@
 
 package app.solstone.platform.persistence.room
 
+import app.solstone.core.model.matchesStagedPath
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -24,15 +25,7 @@ const val IMPORT_STATE_DELIVERED = "delivered"
 const val RECENT_RECEIPT_WINDOW_MS = 24L * 60L * 60L * 1000L
 const val RECENT_RECEIPT_MAX_COUNT = 5
 
-/** Strict ASCII `YYYYMMDD_HHMMSS` validation (never matches Unicode digits). */
-fun isValidAsciiImportId(raw: String?): Boolean {
-    if (raw == null || raw.length != 15 || raw[8] != '_') return false
-    for (i in 0 until 15) {
-        if (i == 8) continue
-        if (raw[i] !in '0'..'9') return false
-    }
-    return true
-}
+fun isValidAsciiImportId(raw: String?): Boolean = app.solstone.core.model.isValidImportId(raw)
 
 /**
  * Refusals a manual `try now` could plausibly change. Confirmation-required `409`s never enter
@@ -1246,6 +1239,8 @@ class ImportCustodyStore(
                 row.reviewInstanceId == instance &&
                 (row.progressTimestamp == null || row.progressTimestamp == importId) &&
                 isValidAsciiImportId(importId) &&
+                (row.progressInstanceId == null || row.progressInstanceId == instance) &&
+                (row.progressPath == null || matchesStagedPath(row.progressPath, importId!!)) &&
                 kindKey(root, row.id) !in inFlight
             ) {
                 ImportReviewCandidate(row.id, importId!!, instance)
@@ -1312,6 +1307,8 @@ class ImportCustodyStore(
             if (kindKey(root, id) in inFlight) return@withLock ImportChange.IN_FLIGHT
             if (row.state != IMPORT_STATE_READY_TO_REVIEW ||
                 (row.progressTimestamp != null && row.progressTimestamp != expectedImportId) ||
+                (row.progressInstanceId != null && row.progressInstanceId != expectedInstanceId) ||
+                (row.progressPath != null && !matchesStagedPath(row.progressPath, expectedImportId)) ||
                 row.reviewImportId != expectedImportId ||
                 row.reviewInstanceId != expectedInstanceId
             ) {
@@ -1337,6 +1334,8 @@ class ImportCustodyStore(
             if (kindKey(root, id) in inFlight) return@withLock ImportChange.IN_FLIGHT
             if (row.state != IMPORT_STATE_READY_TO_REVIEW ||
                 (row.progressTimestamp != null && row.progressTimestamp != expectedImportId) ||
+                (row.progressInstanceId != null && row.progressInstanceId != expectedInstanceId) ||
+                (row.progressPath != null && !matchesStagedPath(row.progressPath, expectedImportId)) ||
                 row.reviewImportId != expectedImportId ||
                 row.reviewInstanceId != expectedInstanceId
             ) {

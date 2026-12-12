@@ -584,6 +584,12 @@ class MobileImportClientTest {
             classifyMobileImportResponse(operation, 200, json.toByteArray(), time, "current")
 
         assertEquals(MobileImportOutcome.Saved("/p", time), classify(MobileImportOperation.SAVE, save))
+        for (path in listOf(""" /journal/imports/$time/doc\name """, """C:\journal\imports\$time\file""")) {
+            val receipt = save.replace(toJson("/p"), toJson(path))
+            assertEquals(MobileImportOutcome.Saved(path, time), classify(MobileImportOperation.SAVE, receipt))
+            val conflict = save.replace(toJson("/p"), toJson(path.replace(time, "20261212_100001")))
+            assertEquals(MobileImportOutcome.Retry("answer-incomplete"), classify(MobileImportOperation.SAVE, conflict))
+        }
         assertEquals(MobileImportOutcome.Delivered(time), classify(MobileImportOperation.START, start))
         for ((operation, body, fields) in listOf(
             Triple(MobileImportOperation.SAVE, save, listOf("path", "timestamp")),
