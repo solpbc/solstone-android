@@ -1084,6 +1084,11 @@ class PhotoFolderState(
                                 changed = true
                             }
                         }
+                        PhotoEdgeMetadataResult.Excluded -> {
+                            items.remove(existingId)
+                            pendingWanted.remove(existingId)
+                            changed = true
+                        }
                         PhotoEdgeMetadataResult.NotSupportedStill -> {
                             rejectedHeaders[file.relPath] = file.sizeBytes to file.mtimeMs
                             val removed = items.remove(existingId)
