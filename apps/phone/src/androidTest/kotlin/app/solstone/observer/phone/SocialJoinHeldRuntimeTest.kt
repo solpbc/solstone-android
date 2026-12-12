@@ -578,7 +578,7 @@ class SocialJoinHeldRuntimeTest {
     }
 
     // Hold a real IO probe while the main thread accepts another intent or discards.
-    private class DelayedSupport {
+    private inner class DelayedSupport {
         private val entered = CountDownLatch(1)
         private val release = CountDownLatch(1)
         private val returned = CountDownLatch(1)
@@ -590,7 +590,7 @@ class SocialJoinHeldRuntimeTest {
             return SocialStatusProbeResult.Supported
         }
 
-        fun awaitProbe() = assertTrue(entered.await(10, TimeUnit.SECONDS))
+        fun awaitProbe() = composeRule.waitUntil(10_000) { entered.count == 0L }
 
         fun finish() {
             release.countDown()
