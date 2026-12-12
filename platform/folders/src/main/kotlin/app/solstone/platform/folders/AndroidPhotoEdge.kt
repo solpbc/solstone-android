@@ -569,6 +569,9 @@ class AndroidPhotoEdge(
                 SafStreamResult.Unavailable -> return PhotoEdgeResult.Err(PhotoPrepareFailure.Unavailable("Could not read photo for preview"))
             }
 
+            if (PrivateScreens.current?.let {
+                    it.hasHistory() && it.excludes(tempSrc, saf.documentMetadata(uri, docId, signal)?.file?.modifiedMs)
+                } == true) return PhotoEdgeResult.Err(PhotoPrepareFailure.Missing)
             val ok = FolderImageConverter.preparePreview512(
                 sourceFile = tempSrc,
                 targetFile = tempOut,

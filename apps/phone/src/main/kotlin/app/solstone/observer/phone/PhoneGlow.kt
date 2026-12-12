@@ -32,15 +32,18 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     val preferences = app.getSharedPreferences("glow", 0)
     val opened = MutableStateFlow(preferences.getBoolean("opened", false))
     val openFailed = MutableStateFlow(false)
+    val conflicted = MutableStateFlow(false)
     val failed = MutableStateFlow(false)
     private val main = Handler(Looper.getMainLooper())
     var revoke: (() -> Unit)? = null
     val delivery: GlowDelivery = GlowDelivery(root) {
+        conflicted.value = hasConflict()
         supported.value = deliverySupported()
         ready.value = deliveryReady()
         if (!ready.value) main.post { revoke?.invoke() }
     }
 
+    private fun hasConflict(): Boolean = delivery.conflicted()
     private fun deliverySupported() = delivery.supported()
     private fun deliveryReady(): Boolean = delivery.available()
 

@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile gestures step2 cameras off single.",
+  "context": "Phone glow guide mobile gestures step2 cameras off single.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "4264eea256d9cfd20bf5cf7a45bf13a171784ea4d966790124b458fcbc9acc09",
+  "risk": "routine",
+  "auto_merge": true
+}

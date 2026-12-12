@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state camera unavailable",
+  "context": "Camera state on a phone or tablet. Match the chosen camera layout.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 320,
+  "source_revision": "8b501b5541ddd152033aa187dd31a1583b0415a3b001e9ccf61bc1f67546dcce",
+  "risk": "routine",
+  "auto_merge": true
+}

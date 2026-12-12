@@ -104,6 +104,10 @@ class GlowDelivery(
         }.getOrNull()
     }
 
+    fun conflicted(): Boolean = synchronized(monitor) {
+        peer != null && cache.resolve("conflicts").listFiles().orEmpty().any { it.isFile }
+    }
+
     fun pending(): Int = root.resolve("sealed").listFiles().orEmpty().count { it.isDirectory }
 
     @Synchronized fun sync(client: PlHttpClient, key: String, current: () -> Boolean): GlowResult {
@@ -115,6 +119,7 @@ class GlowDelivery(
             if (!valid()) return GlowResult.CHANGED
             if (status.status in listOf(401, 403)) return GlowResult.REFUSED
             val supported = parseJournalCapability(status.status, status.bodyText(), "glow") ?: return GlowResult.RETRY
+            var outcome = GlowResult.CLEAN
             val fetch = synchronized(monitor) {
                 if (!valid()) return GlowResult.CHANGED
                 if (!supported) {
@@ -132,7 +137,10 @@ class GlowDelivery(
                 if (due && (!attempt.isFile || time - attempt.readText().toLong() >= 30_000L)) {
                     attempt.commitJson(time)
                     true
-                } else false
+                } else {
+                    if (due) outcome = GlowResult.RETRY
+                    false
+                }
             }
             if (fetch && valid()) {
                 val response = client.request("GET", "$BASE/bundle", headers, null, GlowBundle.LIMIT)
@@ -146,12 +154,11 @@ class GlowDelivery(
                         refreshed.commitJson(now())
                         changed()
                     }
-                } else if (pending() == 0) return GlowResult.RETRY
+                } else outcome = GlowResult.RETRY
             }
-            var outcome = GlowResult.CLEAN
             for (dir in root.resolve("sealed").listFiles().orEmpty().filter { it.isDirectory }) {
                 if (!valid()) return GlowResult.CHANGED
-                when (val result = send(dir, client, key, ::valid)) {
+                when (val result = send(dir, client, ::valid)) {
                     GlowResult.CLEAN -> Unit
                     GlowResult.RETRY -> outcome = result
                     else -> return result
@@ -178,15 +185,23 @@ class GlowDelivery(
         return GlowResult.CHANGED
     }
 
-    private fun send(dir: File, client: PlHttpClient, key: String, current: () -> Boolean): GlowResult {
+    private fun send(dir: File, client: PlHttpClient, current: () -> Boolean): GlowResult {
         val parts = dir.resolve("parts")
         val finish = parts.resolve("finish")
         val count = (finish.json()["parts"] as Number).toInt()
-        val progress = dir.resolve("progress")
-        val saved = if (progress.isFile) progress.json() else null
-        var index = if (saved?.get("peer") == key) (saved["index"] as Number).toInt() else 0
-        fun save(next: Int) {
-            progress.commitJson(mapOf("peer" to key, "index" to next))
+        // Only immutable requests follow the device across confirmed links.
+        val progress = cache.resolve("progress").resolve(dir.name)
+        val conflict = cache.resolve("conflicts").resolve(dir.name)
+        val saved = synchronized(monitor) {
+            if (!current()) return GlowResult.CHANGED
+            if (conflict.isFile) return GlowResult.CLEAN
+            if (progress.isFile) progress.json() else null
+        }
+        if (((saved?.get("after") as? Number)?.toLong() ?: 0) > now()) return GlowResult.RETRY
+        var index = (saved?.get("index") as? Number)?.toInt() ?: 0
+        fun save(next: Int, after: Long = 0) = synchronized(monitor) {
+            check(current())
+            progress.commitJson(mapOf("index" to next, "after" to after))
             index = next
         }
         var replay = false
@@ -202,6 +217,13 @@ class GlowDelivery(
             val receipt = runCatching { parseJson(response.body.decodeToString(throwOnInvalidSequence = true)) as? Map<*, *> }
                 .getOrNull() ?: return GlowResult.RETRY
             if (response.status == 409) {
+                if (receipt["reason_code"] == "glow_conflict") synchronized(monitor) {
+                    if (!current()) return GlowResult.CHANGED
+                    conflict.commitBytes(byteArrayOf(1))
+                    changed()
+                    return GlowResult.CLEAN
+                }
+                if (receipt["reason_code"] == "glow_ahead") save(index, now() + 3_600_000L)
                 if (receipt["reason_code"] == "glow_incomplete" && !replay) {
                     replay = true
                     save(0)
@@ -217,6 +239,7 @@ class GlowDelivery(
                 if (!current()) return GlowResult.CHANGED
                 if (final) {
                     GlowCapture.retire(dir)
+                    progress.delete()
                     changed()
                     return GlowResult.CLEAN
                 }

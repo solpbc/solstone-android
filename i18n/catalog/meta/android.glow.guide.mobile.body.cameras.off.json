@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile body cameras off",
+  "context": "Camera state on a phone or tablet. Match the chosen camera layout.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 320,
+  "source_revision": "195e7e6215a3ab2acff1db54a0331f7d61e963e99398e5c874df6772c2719d7a",
+  "risk": "routine",
+  "auto_merge": true
+}

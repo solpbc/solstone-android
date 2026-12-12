@@ -92,12 +92,21 @@ internal class GlowMicrophone(
         }
     }
 
+    fun fence() {
+        if (stopAt == Long.MAX_VALUE) stopAt = now()
+    }
+
     override fun close() {
-        stopAt = now()
+        fence()
         val mic = record ?: return
         record = null
         runCatching { mic.stop() }
-        reader?.join()
+        reader?.join(2000)
         mic.release()
+        if (reader?.isAlive == true) {
+            reader?.interrupt()
+            reader?.join(500)
+            check(reader?.isAlive != true)
+        }
     }
 }

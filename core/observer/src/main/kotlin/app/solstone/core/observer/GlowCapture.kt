@@ -46,6 +46,7 @@ class GlowCapture private constructor(private val dir: File) {
     private val typing = mutableListOf<List<Long>>()
     private val lastFrame = mutableMapOf<String, Long>()
     private var text = ""
+    private var failedEdit = false
     private var closed = false
     private var serial = 0
 
@@ -71,10 +72,21 @@ class GlowCapture private constructor(private val dir: File) {
         require(ms >= from)
         // Once editing begins the previous draft must not be sent on a failed save.
         val dirty = dir.resolve("editing")
-        dirty.commitBytes(byteArrayOf(1))
+        check(!failedEdit)
+        failedEdit = true
+        try {
+            dirty.commitBytes(byteArrayOf(1))
+        } catch (error: Exception) {
+            // A full disk may not admit the invalidation marker. The caller
+            // rejects the edit and the previous value must never be replayed.
+            dir.resolve("writing").delete()
+            dir.forceDirectory()
+            throw error
+        }
         dir.resolve("writing").commitJson(mapOf("typing_ms" to typing + listOf(listOf(from, ms)), "text" to value))
         text = value
         check(dirty.delete())
+        failedEdit = false
         dir.forceDirectory()
         elapsed = maxOf(elapsed, ms)
     }
@@ -116,7 +128,7 @@ class GlowCapture private constructor(private val dir: File) {
 
     @Synchronized fun finish(ms: Long) {
         check(!closed)
-        voice(ms)
+        if (!failedEdit) voice(ms)
         checkpoint(ms)
         closed = true
     }

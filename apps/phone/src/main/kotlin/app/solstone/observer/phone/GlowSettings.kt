@@ -56,6 +56,7 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
     if (!supported) return null
     val ready by glow.ready.collectAsState()
     val opened by glow.opened.collectAsState()
+    val conflicted by glow.conflicted.collectAsState()
     val failed by glow.failed.collectAsState()
     val unavailable by glow.openFailed.collectAsState()
     var settings by remember { mutableStateOf(false) }
@@ -101,14 +102,21 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
     if (guide && canOpen) {
         val prefs = glow.preferences
         val dual = remember { GlowLenses(activity).dual }
-        val both = dual && prefs.getString("camera", "rear") == "both"
+        val lead = when (prefs.getString("camera", "rear")) {
+            "both" -> if (dual) "both" else "rear"
+            "front" -> "front"
+            "off" -> "cameras.off"
+            else -> "rear"
+        }
         AlertDialog(
             onDismissRequest = { guide = false },
             title = { Text(glowText("guide.mobile.title")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(glowText(if (both) "guide.mobile.body.dual" else "guide.mobile.body.single"))
-                    for (line in listOf("step1", if (dual) "step2.dual" else "step2.single", "step3.android")) {
+                    Text(glowText("guide.mobile.body.$lead"))
+                    val action = if (lead == "cameras.off") "step2.cameras.off" else "step2"
+                    val lens = if (dual && lead != "cameras.off") "dual" else "single"
+                    for (line in listOf("step1", "$action.$lens", "step3.android")) {
                         Text(glowText("guide.mobile.gestures.$line"), Modifier.padding(top = 12.dp))
                     }
                 }
@@ -116,7 +124,11 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
             confirmButton = {
                 Button(onClick = {
                     guide = false
-                    if (!opened) start()
+                    if (!opened) {
+                        glow.preferences.edit().putBoolean("opened", true).apply()
+                        glow.opened.value = true
+                        start()
+                    }
                 }) { Text(glowText("guide.mobile.cta")) }
             },
         )
@@ -130,6 +142,7 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
         hint = canOpen && !opened,
         notice = when {
             failed -> glowText("state.save.failed.generic")
+            conflicted -> glowText("state.send.conflict")
             unavailable -> glowText("state.open.failed")
             else -> null
         },

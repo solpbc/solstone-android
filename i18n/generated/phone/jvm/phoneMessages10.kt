@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.obsidian.notavailable" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f74617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not available"))),
+    "android.obsidian.notes" to PhoneMessage("m616e64726f69642e6f6273696469616e2e6e6f746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note", "other" to "%1\$s notes"))),
+    "android.obsidian.pauseobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pause Obsidian"))),
+    "android.obsidian.resumeobsidian" to PhoneMessage("m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "resume Obsidian"))),
+    "android.obsidian.sinitialdonesinitialtotal" to PhoneMessage("m616e64726f69642e6f6273696469616e2e73696e697469616c646f6e6573696e697469616c746f74616c", listOf(PhoneArgument("initialdone", "string", ""), PhoneArgument("initialtotal", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s of %2\$s notes"))),
     "android.obsidian.somechangescouldnt" to PhoneMessage("m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some changes couldn't go into your journal. they stay on this phone."))),
     "android.obsidian.somenotescouldnt" to PhoneMessage("m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some notes couldn't be read. they will be checked again."))),
     "android.obsidian.toolarge" to PhoneMessage("m616e64726f69642e6f6273696469616e2e746f6f6c61726765", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note is too large to bring in.", "other" to "%1\$s notes are too large to bring in."))),
@@ -57,9 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
     "android.phone.notifications" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications"))),
     "android.phone.open.any.source.change.what" to PhoneMessage("m616e64726f69642e70686f6e652e6f70656e2e616e792e736f757263652e6368616e67652e77686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open any source to change what it does, and to add or remove its tile."))),
-    "android.phone.pdf" to PhoneMessage("m616e64726f69642e70686f6e652e706466", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "PDF"))),
-    "android.phone.replace.device" to PhoneMessage("m616e64726f69642e70686f6e652e7265706c6163652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replace device"))),
-    "android.phone.screen" to PhoneMessage("m616e64726f69642e70686f6e652e73637265656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screen"))),
-    "android.phone.solstone.phone" to PhoneMessage("m616e64726f69642e70686f6e652e736f6c73746f6e652e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone phone"))),
-    "android.phone.some.events.couldn.t.be" to PhoneMessage("m616e64726f69642e70686f6e652e736f6d652e6576656e74732e636f756c646e2e742e6265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "some events couldn't be read."))),
 )

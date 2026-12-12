@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow state send conflict.",
+  "context": "Phone glow state send conflict.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "4edfb9e8edf433ed6102497c6a693022beccfcd6d044fed80b171b532ae56854",
+  "risk": "routine",
+  "auto_merge": true
+}

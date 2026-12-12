@@ -18382,6 +18382,13 @@
       "locales": []
     },
     {
+      "id": "android.glow.camera.single.a11y",
+      "source": "450148da8b1cb4d8fe17c43f0933f9c41c430a9718ad0ff76d55db03fe21115b",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.glow.camera.split.a11y",
       "source": "a273b30f234307e01a51ed5189d53e28306a78b523ab2cb633e3f0cff5db8fda",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -18410,15 +18417,29 @@
       "locales": []
     },
     {
-      "id": "android.glow.guide.mobile.body.dual",
-      "source": "5973fe0e3a4e5b42c8df6c48c271ca71f31414bec092b3c36064f0b8782ee5df",
+      "id": "android.glow.guide.mobile.body.both",
+      "source": "07ac776afb31428984d0a004534a317f57a94a77c36cc9225c33d801c9322d9e",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
     },
     {
-      "id": "android.glow.guide.mobile.body.single",
-      "source": "e8079502e347d6d362979395b56edfbfa169ca5fac2b15c60b61e96da7235e36",
+      "id": "android.glow.guide.mobile.body.cameras.off",
+      "source": "195e7e6215a3ab2acff1db54a0331f7d61e963e99398e5c874df6772c2719d7a",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.glow.guide.mobile.body.front",
+      "source": "b012670c9ebf3c55a288d00237a7f336b9a92905f5d2f05694c5e388b6eb22ed",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.glow.guide.mobile.body.rear",
+      "source": "b79bd9f48481c277112f2b3bb8144d9bd4dfc6207282c65cf8bd6f3a1879cc41",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -18438,8 +18459,15 @@
       "locales": []
     },
     {
+      "id": "android.glow.guide.mobile.gestures.step2.cameras.off.single",
+      "source": "4264eea256d9cfd20bf5cf7a45bf13a171784ea4d966790124b458fcbc9acc09",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.glow.guide.mobile.gestures.step2.dual",
-      "source": "6161c703774f3f87f57e81bf32e121427cc3c51c850f32ce6e286d481e1aaccd",
+      "source": "9995d683f20ffe4f22aee54b809ccde99dcfd4c06b2d91950c7e5905d99e6534",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -18453,7 +18481,7 @@
     },
     {
       "id": "android.glow.guide.mobile.gestures.step3.android",
-      "source": "0a63c4d9682389504d5b7df1c2af78e7c3d1cdd44be334857eb11141cf03bda6",
+      "source": "81da2fbd2014f1f9acb5b223ec89ec52b69fe99101638f2ebd5497fa6a3f9a49",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -18690,6 +18718,13 @@
       "locales": []
     },
     {
+      "id": "android.glow.state.camera.unavailable",
+      "source": "8b501b5541ddd152033aa187dd31a1583b0415a3b001e9ccf61bc1f67546dcce",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.glow.state.mic.denied.desktop",
       "source": "eaefe5d608b95e962bde2a5977fced47f1807682e49ec441d77434523aa80931",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -18699,13 +18734,6 @@
     {
       "id": "android.glow.state.mic.denied.mobile",
       "source": "d6fc7cab7648ea5ee8790784618bc918edfdcb820db9d1e2db8c68463ec7470d",
-      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
-      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
-      "locales": []
-    },
-    {
-      "id": "android.glow.state.mic.unavailable",
-      "source": "b572476555c4ad09ec1db59a56572e94a76881d1373e85a2b37ff62429657f6b",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -18741,6 +18769,13 @@
     {
       "id": "android.glow.state.save.failed.storage.full",
       "source": "15638e3e40f5018cf4b7e491d276c67a7287fe348ae05b2182c7b4b2ea505e3a",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.glow.state.send.conflict",
+      "source": "4edfb9e8edf433ed6102497c6a693022beccfcd6d044fed80b171b532ae56854",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []

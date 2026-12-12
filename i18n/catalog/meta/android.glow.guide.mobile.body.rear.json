@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile body rear",
+  "context": "Camera state on a phone or tablet. Match the chosen camera layout.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 320,
+  "source_revision": "b79bd9f48481c277112f2b3bb8144d9bd4dfc6207282c65cf8bd6f3a1879cc41",
+  "risk": "routine",
+  "auto_merge": true
+}

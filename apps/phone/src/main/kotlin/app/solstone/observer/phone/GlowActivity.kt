@@ -46,6 +46,11 @@ class GlowActivity : Activity(), ServiceConnection {
     private var binding = false
     private var ended = false
     private var mounted = false
+    private var visible = false
+    private var changing = false
+    private var stopped = false
+    private var released = true
+    private var closing: GlowCapture? = null
     private var requesting = false
     private var permitted = false
     private var top = false
@@ -53,7 +58,7 @@ class GlowActivity : Activity(), ServiceConnection {
     private var typing = false
     private var notice: TextView? = null
     private fun elapsed() = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000
-    private fun live() = capture != null && !ended && top && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private fun live() = visible && capture != null && !ended && top && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
     private val lock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) { end() }
     }
@@ -192,16 +197,22 @@ class GlowActivity : Activity(), ServiceConnection {
             val current = GlowCapture.open(runtime.root, OffsetDateTime.now())
             capture = current
             runtime.screens.begin(current.id, System.currentTimeMillis(), Process.myPid(), ZoneId.systemDefault())
-            runtime.preferences.edit().putBoolean("opened", true).apply()
-            runtime.opened.value = true
             installControls()
-            camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice).also {
-                root.addView(it)
-                it.start()
+            root.viewTreeObserver.registerFrameCommitCallback {
+                main.post {
+                    if (ended) return@post
+                    visible = true
+                    if (!live() || !runtime.ready.value) { end(); return@post }
+                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice).also {
+                        root.addView(it)
+                        it.start()
+                    }
+                    voice()
+                    main.postDelayed(tick, 250)
+                }
             }
             shade.visibility = View.GONE
-            voice()
-            main.postDelayed(tick, 250)
+            root.invalidate()
         } catch (_: Exception) { end(true) }
     }
 
@@ -292,13 +303,23 @@ class GlowActivity : Activity(), ServiceConnection {
             maxLines = 7
             visibility = View.GONE
             contentDescription = glowText("editor.placeholder.a11y")
+            filters = arrayOf(android.text.InputFilter { source, start, end, dest, from, to ->
+                if (!typing || !live()) return@InputFilter dest.subSequence(from, to)
+                val next = dest.substring(0, from) + source.subSequence(start, end) + dest.substring(to)
+                try {
+                    capture!!.edit(next, elapsed())
+                    null
+                } catch (_: Exception) {
+                    main.post { failSave() }
+                    dest.subSequence(from, to)
+                }
+            })
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
                 override fun afterTextChanged(value: Editable?) {
                     if (!typing || !live()) return
                     notice?.let(root::removeView)
-                    try { capture?.edit(value.toString(), elapsed()) } catch (_: Exception) { failSave(); return }
                     post { if (typing) caret() }
                 }
             })
@@ -323,10 +344,22 @@ class GlowActivity : Activity(), ServiceConnection {
     }
 
     private fun type(y: Float = root.height * .3f) {
-        if (!live()) return
-        if (!typing) {
-            mic?.close()
+        if (!live() || changing) return
+        val old = mic
+        if (old != null) {
+            changing = true
+            old.fence()
             mic = null
+            runtime.io.execute {
+                val complete = runCatching { old.close() }.isSuccess
+                main.post {
+                    changing = false
+                    if (complete) type(y) else failSave()
+                }
+            }
+            return
+        }
+        if (!typing) {
             try { capture?.typing(elapsed()) } catch (_: Exception) { failSave(); return }
             typing = true
             signal("state", "mode" to "typing", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())
@@ -338,7 +371,7 @@ class GlowActivity : Activity(), ServiceConnection {
     }
 
     private fun voice() {
-        if (!live() || mic != null) return
+        if (!live() || changing || mic != null) return
         if (typing) {
             try { capture?.voice(elapsed()) } catch (_: Exception) { failSave(); return }
             typing = false
@@ -370,14 +403,16 @@ class GlowActivity : Activity(), ServiceConnection {
         if (ended) return
         ended = true
         if (failed) runtime.openFailed.value = true
+        val old = mic
+        old?.fence()
         val at = elapsed()
         main.removeCallbacks(tick)
         if (::root.isInitialized) {
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(root.windowToken, 0)
             root.visibility = View.INVISIBLE
             surface.visibility = View.GONE
         }
         if (lease != null) runtime.revoke = null
-        mic?.close()
         mic = null
         camera?.close()
         camera = null
@@ -386,32 +421,52 @@ class GlowActivity : Activity(), ServiceConnection {
         if (binding) unbindService(this)
         binding = false
         val current = capture
-        val held = lease
-        lease = null
-        if (current != null) {
-            val hidden = System.currentTimeMillis()
-            runtime.io.execute {
+        closing = current
+        released = false
+        runtime.io.execute {
+            val ok = runCatching { old?.close() }.isSuccess
+            main.post {
+                if (!ok) runtime.failed.value = true
+                released = true
+                resumeOrdinary()
+            }
+            if (current != null) {
                 try {
-                    runCatching { runtime.screens.close(current.id, hidden) }.onFailure { runtime.failed.value = true }
                     current.finish(at)
                     current.seal()
                     runtime.reconnected()
                 } catch (_: Exception) { runtime.failed.value = true }
             }
         }
-        // Keep the ordinary sensors fenced until the secure window is hidden.
-        if (held != null) main.post { held.close() }
         finish()
+    }
+
+    private fun resumeOrdinary() {
+        if (!stopped || !released) return
+        val held = lease ?: return
+        lease = null
+        val current = closing
+        val hidden = System.currentTimeMillis()
+        if (current != null) runtime.io.execute {
+            runCatching { runtime.screens.close(current.id, hidden) }.onFailure { runtime.failed.value = true }
+        }
+        held.close()
     }
 
     override fun onPause() {
         if (!requesting && binding) end()
         super.onPause()
     }
-    override fun onStop() { if (!requesting) end(); super.onStop() }
+    override fun onStop() {
+        if (::root.isInitialized && !requesting) end()
+        super.onStop()
+        if (ended) { stopped = true; resumeOrdinary() }
+    }
     override fun onDestroy() {
         if (::root.isInitialized) unregisterReceiver(lock)
-        end()
+        if (::root.isInitialized) end()
+        stopped = true
+        resumeOrdinary()
         super.onDestroy()
     }
 }

@@ -96,7 +96,8 @@ internal class GlowCamera(
         if (remember) prefs.edit().putString("camera", layout).putString("lastLens", last).apply()
         contentDescription = glowText(when {
             layout == "off" -> "camera.reopen.a11y"
-            layout != "both" && canSplit -> "camera.split.a11y"
+            layout == "both" -> "camera.single.a11y"
+            canSplit -> "camera.split.a11y"
             else -> "camera.switch.a11y"
         })
         resize()
@@ -129,11 +130,18 @@ internal class GlowCamera(
     }
 
     private val scale = ScaleGestureDetector(activity, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleEnd(detector: ScaleGestureDetector) {
+            if (layout != "off") resize()
+        }
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             moved = true
             if (layout == "off") return true
             widthDp *= detector.scaleFactor
-            if (widthDp < 104f * .79f) off() else if (widthDp >= 104f) resize()
+            if (widthDp < 104f * .79f) off() else {
+                val desired = widthDp
+                resize()
+                if (desired < 104f) widthDp = desired
+            }
             return true
         }
     })
@@ -162,6 +170,21 @@ internal class GlowCamera(
             surfaceTextureListener = this@Lens
             contentDescription = glowText("camera.$name.a11y")
         }
+        private var bufferWidth = 0f
+        private var bufferHeight = 0f
+
+        // TextureView applies sensor orientation, but stretches the resulting
+        // buffer into the view. Undo that stretch, rotate for display and crop.
+        private fun transform(w: Int, h: Int) {
+            if (bufferWidth <= 0 || w <= 0 || h <= 0) return
+            val rotation = texture.display?.rotation ?: Surface.ROTATION_0
+            val scale = if (rotation % 2 == 0) maxOf(w / bufferWidth, h / bufferHeight)
+                else maxOf(h / bufferWidth, w / bufferHeight)
+            texture.setTransform(Matrix().apply {
+                setScale(scale * bufferWidth / w, scale * bufferHeight / h, w * .5f, h * .5f)
+                postRotate(-90f * rotation, w * .5f, h * .5f)
+            })
+        }
         var camera: CameraDevice? = null
         var session: CameraCaptureSession? = null
         var target: Surface? = null
@@ -170,6 +193,7 @@ internal class GlowCamera(
         private fun active() = token == generation && !stopped && live()
 
         fun stop() {
+            if (stopped) return
             stopped = true
             session?.close()
             camera?.close()
@@ -193,6 +217,10 @@ internal class GlowCamera(
                 val sizes = checkNotNull(info[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP])
                     .getOutputSizes(SurfaceTexture::class.java)
                 val size = sizes.minBy { abs(it.width - 640) + abs(it.height - 480) }
+                val swap = (info[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0) % 180 != 0
+                bufferWidth = (if (swap) size.height else size.width).toFloat()
+                bufferHeight = (if (swap) size.width else size.height).toFloat()
+                transform(width, height)
                 surface.setDefaultBufferSize(size.width, size.height)
                 val output = Surface(surface)
                 target = output
@@ -221,7 +249,7 @@ internal class GlowCamera(
             }.onFailure { failed() }
         }
 
-        override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, w: Int, h: Int) = Unit
+        override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, w: Int, h: Int) = transform(w, h)
         override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean { stop(); return true }
         override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
             if (!active() || !texture.isShown || !texture.isAvailable) return

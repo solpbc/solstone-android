@@ -260,6 +260,10 @@ class AudioContinuousSourceEngine(
     private fun runLoop(sink: EmissionSink, token: Any) {
         var nextRestartGap: GapEvent? = null
         while (running.get() && currentToken.get() === token) {
+            if (CaptureExclusion.phone.held) {
+                sleeper(100L)
+                continue
+            }
             val windowStart = windowStart(nowProvider())
             val windowEnd = windowStart + WINDOW_MS
             if (!storageStatus.isStorageOk()) {

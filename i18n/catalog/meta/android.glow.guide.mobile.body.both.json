@@ -1,0 +1,16 @@
+{
+  "description": "Phone glow guide mobile body both",
+  "context": "Camera state on a phone or tablet. Match the chosen camera layout.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 320,
+  "source_revision": "07ac776afb31428984d0a004534a317f57a94a77c36cc9225c33d801c9322d9e",
+  "risk": "routine",
+  "auto_merge": true
+}

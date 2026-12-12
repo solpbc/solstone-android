@@ -85,12 +85,12 @@ class GlowCaptureTest {
         assertEquals(hashes.glowHash().hexDigest(), files.resolve("finish").json()["parts_sha256"])
     }
 
-    private class Journal : PlHttpClient {
+    private inner class Journal : PlHttpClient {
         var reply: (String, MutableMap<String, Any>) -> Int = { _, _ -> 201 }
         var status = """{"capabilities":["glow"]}"""
         val sent = mutableListOf<Pair<String, ByteArray>>()
         var bundles = 0
-        var bundle = byteArrayOf()
+        var bundle = bundle(emptyList())
         override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
             fun answer(code: Int, bytes: ByteArray) = HttpResponse(code, emptyMap(), bytes)
             if (path == "/api/system/status") return answer(200, status.toByteArray())
@@ -123,14 +123,47 @@ class GlowCaptureTest {
         assertEquals(1, journal.bundles)
     }
 
-    @Test fun conflictDoesNotStrandOtherWorkAndWrongReceiptsCannotRetire() {
+    @Test fun conflictDoesNotStrandOtherWorkOrRetryOnThisPairing() {
         val bad = thought()
         thought()
         val journal = Journal()
         val queue = GlowDelivery(root).apply { pair("a") }
         journal.reply = { _, fields -> if (fields["id"] == bad.id) { fields["reason_code"] = "glow_conflict"; 409 } else 201 }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertTrue(queue.conflicted())
+        assertEquals(1, queue.pending())
+        val resumed = GlowDelivery(root).apply { pair("a") }
+        journal.sent.clear()
+        assertEquals(GlowResult.CLEAN, resumed.sync(journal, "a") { true })
+        assertTrue(journal.sent.isEmpty())
+        resumed.pair(null)
+        resumed.pair("a")
+        assertFalse(resumed.conflicted())
+        journal.reply = { _, _ -> 201 }
+        assertEquals(GlowResult.CLEAN, resumed.sync(journal, "a") { true })
+        assertEquals(0, resumed.pending())
+    }
+
+    @Test fun aheadDefersOnlyThisEntry() {
+        var time = 100L
+        val queue = GlowDelivery(root, now = { time }).apply { pair("a") }
+        val journal = Journal()
+        thought()
+        journal.reply = { _, fields -> fields["reason_code"] = "glow_ahead"; 409 }
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        journal.reply = { _, _ -> 201 }
+        thought()
         assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
         assertEquals(1, queue.pending())
+        time += 3_600_000
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertEquals(0, queue.pending())
+    }
+
+    @Test fun wrongReceiptsCannotRetire() {
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        thought()
         for (key in listOf("index", "sha256", "id")) {
             journal.reply = { _, fields -> fields[key] = "wrong"; 200 }
             assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
@@ -179,7 +212,7 @@ class GlowCaptureTest {
     )).toByteArray()
 
     @Test fun freshCacheAfterFailureWithdrawalAndReplacement() {
-        val journal = Journal()
+        val journal = Journal().apply { bundle = byteArrayOf() }
         var time = 50000L
         fun worker() = GlowDelivery(root, now = { time }).apply { pair("a") }
         val queue = worker()
@@ -255,6 +288,19 @@ class GlowCaptureTest {
             assertTrue(journal.sent.isEmpty())
             assertEquals(0, journal.bundles)
             assertEquals(1, queue.pending())
+        }
+    }
+    @Test fun failedEditCannotBeRewrittenAtCloseOrRecoveredAfterDeath() {
+        for (failure in listOf("editing.tmp", "writing.tmp")) for (normal in listOf(true, false)) {
+            val capture = open().apply { samples(0, ByteArray(32)); typing(1); edit("obsolete", 2); checkpoint(4000) }
+            val obstruction = root.resolve("active/${capture.id}/$failure")
+            assertTrue(obstruction.mkdir())
+            assertFails { capture.edit("", 4001) }
+            assertTrue(obstruction.delete())
+            if (normal) { capture.finish(4100); capture.seal() }
+            else assertTrue(GlowCapture.recover(root))
+            val items = sealed(capture.id).resolve("0").json()["items"] as List<*>
+            assertEquals("voice", (items.single() as Map<*, *>)["kind"])
         }
     }
 }
