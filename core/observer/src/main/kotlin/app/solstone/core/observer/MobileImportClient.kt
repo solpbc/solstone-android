@@ -101,10 +101,15 @@ fun isValidImportId(raw: String?): Boolean {
 // The journal can resolve START from the path's parent instead of the supplied timestamp.
 private fun matchesStagedPath(path: String, timestamp: String): Boolean {
     if (path.isBlank() || !isValidImportId(timestamp)) return false
-    val parts = path.split('/', '\\').filter { it.isNotEmpty() && it != "." }
-    if (".." in parts) return false
-    val parent = parts.getOrNull(parts.size - 2)
-    return "imports" !in parts || !isValidImportId(parent) || parent == timestamp
+    // A backslash can also be a literal character in a Unix filename.
+    fun agrees(components: List<String>): Boolean {
+        val parts = components.filter { it.isNotEmpty() && it != "." }
+        if (".." in parts) return false
+        val parent = parts.getOrNull(parts.size - 2)
+        return "imports" !in parts || !isValidImportId(parent) || parent == timestamp
+    }
+    val trimmed = path.trim()
+    return agrees(trimmed.split('/')) && ('\\' !in trimmed || agrees(trimmed.split('/', '\\')))
 }
 
 fun isConfirmationRequiredKind(kind: String?): Boolean =
