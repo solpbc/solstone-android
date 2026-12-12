@@ -6,9 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.70] - 2026-12-12
+
 ### Fixed
 
-- when you turn off transcripts for a folder, the solstone app now keeps more chat and transcript exports out of your journal. for example, if it recognizes a transcript header in a spreadsheet but can't read the rows, it skips the contents even when documents are on.
+- if a chat or transcript export has a part the solstone app can't read, it no longer comes into your journal as a document. only its name, size and details can come in.
 
 ## [2.1.69] - 2026-12-10
 
