@@ -18,6 +18,9 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
@@ -50,6 +53,7 @@ class JournalExportHostTest {
         private val failOnClose: Boolean = false,
         private val truncateStoredOnCloseTo: Long? = null,
     ) : ExportDestination {
+        var beforeDelete: () -> Unit = {}
         var deleted = false
         var sizeReads = 0
         var hashReads = 0
@@ -129,6 +133,7 @@ class JournalExportHostTest {
         }
 
         override fun deleteCreatedDocument() {
+            beforeDelete()
             deleted = true
             file.delete()
         }
@@ -984,6 +989,35 @@ class JournalExportHostTest {
                 }
             }
             reopened = dest
+
+            val slow = FileExportDestination(File(dir, "slow"))
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            slow.beforeDelete = {
+                entered.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            }
+            val blocked = manager(upstream)
+            blocked.start(request, { _, pick -> pick(slow) }) {}
+            blocked.cancel(request.exportId)
+            val deleting = FutureTask(cleanup.single(), Unit)
+            cleanup.clear()
+            Thread(deleting).start()
+            try {
+                assertTrue(entered.await(10, TimeUnit.SECONDS))
+                blocked.start(request, { _, pick -> pick(slow) }) {}
+                assertEquals("dest_write_failed", blocked.currentSnapshot().errorCode)
+                blocked.runTransferAttemptBlocking()
+                assertEquals(0, slow.writerOpens)
+                assertEquals(null, state.load())
+            } finally {
+                release.countDown()
+                deleting.get(10, TimeUnit.SECONDS)
+            }
+            assertTrue(slow.deleted)
+            blocked.start(request, { _, pick -> pick(slow) }) {}
+            assertEquals("transferring", blocked.currentSnapshot().phase)
+            state.clear()
 
             val oversized = manager(ScriptedExportUpstream(bytes + byteArrayOf(0), etag, omitLength = true))
             val unknown = FileExportDestination(File(dir, "unknown"), unknownSize = true)

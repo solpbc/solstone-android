@@ -296,6 +296,7 @@ internal class JournalExportTransferManager(
     private val loopRunning = AtomicBoolean(false)
     private var active: ActiveTransfer? = null
     private val pendingCleanup = mutableMapOf<String, ActiveTransfer>()
+    private val deleting = mutableSetOf<String>()
     private var snapshot: JournalExportStatusSnapshot = JournalExportStatusSnapshot.IDLE
     private val scheduler: ExportExecutionScheduler = schedulerFactory(this)
 
@@ -372,8 +373,21 @@ internal class JournalExportTransferManager(
                 return@pickDestination
             }
 
-            // A new selection supersedes any queued cleanup of the same URI.
-            lock.withLock { pendingCleanup.remove(destination.uriString) }
+            // The picker wins while cleanup is queued. Once a provider has begun
+            // deleting this URI, refuse it until that call has actually returned.
+            val blocked = lock.withLock {
+                pendingCleanup.remove(destination.uriString)
+                if (destination.uriString in deleting) {
+                    publishLocked(snapshot.copy(phase = "error", errorCode = "dest_write_failed"))
+                    snapshot
+                } else {
+                    null
+                }
+            }
+            if (blocked != null) {
+                onStarted(blocked)
+                return@pickDestination
+            }
             val pickedSize = destination.currentSizeBytes()
             val ownsCreatedDocument = pickedSize == 0L
             val required = requiredDeviceBytes(request.sizeBytes)
@@ -1115,9 +1129,15 @@ internal class JournalExportTransferManager(
             val current = lock.withLock {
                 if (pendingCleanup[uri] !== transfer) return@withLock false
                 pendingCleanup.remove(uri)
-                true
+                size == expected && deleting.add(uri)
             }
-            if (current && size == expected) destination.deleteCreatedDocument()
+            if (current) {
+                try {
+                    destination.deleteCreatedDocument()
+                } finally {
+                    lock.withLock { deleting.remove(uri) }
+                }
+            }
         })
     }
 
