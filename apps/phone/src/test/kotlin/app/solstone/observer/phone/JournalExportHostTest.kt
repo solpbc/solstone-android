@@ -899,9 +899,12 @@ class JournalExportHostTest {
             val dest = FileExportDestination(File(dir, "test.zip"), refuseSeek = true)
             val state = ExportStateStore(File(dir, "state.json"))
             val upstream = ScriptedExportUpstream(bytes, etag, truncateFirstAttemptAt = 3)
+            val cleanup = mutableListOf<Runnable>()
+            var reopened = dest
             fun manager(source: ScriptedExportUpstream, drain: () -> Boolean = { false }) = JournalExportTransferManager(
                 upstreamOpener = { OpenedExportUpstream(source, "local") },
-                spaceProbe = { 500_000_000L }, destinationReopener = { _, _ -> dest },
+                spaceProbe = { 500_000_000L }, destinationReopener = { _, _ -> reopened },
+                scheduleCleanup = { cleanup.add(it) },
                 stateStore = state, drainClosed = drain,
                 schedulerFactory = {
                     object : ExportExecutionScheduler {
@@ -951,6 +954,36 @@ class JournalExportHostTest {
                 assertFalse(changing.deleted)
                 assertEquals(null, state.load())
             }
+
+            for (restore in listOf(false, true)) {
+                for (operation in listOf("cancel", "replace", "reselect", "unchanged")) {
+                    val partial = FileExportDestination(File(dir, "paused-$operation-$restore"))
+                    val source = ScriptedExportUpstream(bytes, etag, truncateFirstAttemptAt = 3)
+                    val running = manager(source)
+                    running.start(request, { _, pick -> pick(partial) }) {}
+                    running.runTransferAttemptBlocking()
+                    assertEquals(3L, state.load()?.bytesWritten)
+                    reopened = partial
+                    val paused = if (restore) manager(source) else running
+                    if (operation == "cancel" || operation == "replace") partial.file.writeText("x")
+                    val reads = partial.sizeReads
+                    if (operation == "replace") {
+                        paused.start(request, { _, pick -> pick(null) }) {}
+                    } else {
+                        paused.cancel(request.exportId)
+                    }
+                    assertEquals(reads, partial.sizeReads)
+                    if (operation == "reselect") paused.start(request, { _, pick -> pick(partial) }) {}
+                    cleanup.single().run()
+                    cleanup.clear()
+                    assertEquals(operation == "unchanged", partial.deleted)
+                    if (operation != "unchanged") {
+                        assertEquals(if (operation == "reselect") "abc" else "x", partial.file.readText())
+                    }
+                    state.clear()
+                }
+            }
+            reopened = dest
 
             val oversized = manager(ScriptedExportUpstream(bytes + byteArrayOf(0), etag, omitLength = true))
             val unknown = FileExportDestination(File(dir, "unknown"), unknownSize = true)
