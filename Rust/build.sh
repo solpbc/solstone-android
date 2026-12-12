@@ -1,0 +1,57 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.cargo/bin:$PATH"
+shasum -a 256 -c vendor/solstone-core-structured-exports.sha256
+cd Rust
+lock=$(shasum -a 256 Cargo.lock)
+grep -Fqx "Cargo.lock SHA-256 ${lock%% *}" notices/RustNotices.txt || {
+    echo "Refresh Rust notices after changing Cargo.lock" >&2
+    exit 1
+}
+export CARGO_TARGET_DIR="$PWD/build/cargo"
+case "$1" in
+    test)
+        cargo fmt --check
+        cargo clippy --locked --all-targets -- -D warnings
+        cargo test --locked
+        exit ;;
+    host)
+        cargo build --locked --release
+        case "$(uname -s)" in
+            Linux) os=linux; suffix=so ;;
+            Darwin) os=darwin; suffix=dylib ;;
+            *) echo "Host JNI tests require Linux or macOS" >&2; exit 1 ;;
+        esac
+        mkdir -p "$2"
+        cc -O2 -shared -fPIC -I"$3/include" -I"$3/include/$os" bridge.c \
+            "$CARGO_TARGET_DIR/release/libsolstone_mobile.a" -ldl -lpthread -lm \
+            -o "$2/libsolstone_mobile.$suffix"
+        exit ;;
+    android)
+        case "$(uname -s)" in
+            Linux) host=linux-x86_64 ;;
+            Darwin) host=darwin-x86_64 ;;
+            *) exit 1 ;;
+        esac ;;
+    *) exit 1 ;;
+esac
+tools="$3/toolchains/llvm/prebuilt/$host/bin"
+out="$2"
+build() {
+    local abi="$1" rust="$2" clang="$tools/${3:-$2}26-clang"
+    if [[ ! -x "$clang" ]]; then
+        echo "Missing $clang. Install the NDK version in platform/folders/build.gradle.kts." >&2
+        exit 1
+    fi
+    cargo build --release --locked --target "$rust"
+    mkdir -p "$out/$abi"
+    "$clang" -O2 -shared -fPIC bridge.c "$CARGO_TARGET_DIR/$rust/release/libsolstone_mobile.a" \
+        -Wl,--no-undefined,--gc-sections,--version-script=export.map,-soname,libsolstone_mobile.so \
+        -ldl -lm -llog -o "$out/$abi/libsolstone_mobile.so"
+}
+build arm64-v8a aarch64-linux-android
+build armeabi-v7a armv7-linux-androideabi armv7a-linux-androideabi
+build x86 i686-linux-android
+build x86_64 x86_64-linux-android

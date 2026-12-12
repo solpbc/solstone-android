@@ -346,23 +346,33 @@ class FolderEngine(
         if (changed) save()
     }
 
+    internal var recognizeTranscript: (String, ByteArray?) -> Layout = ::transcriptLayout
+    private val awaitingClassification = mutableSetOf<String>()
+
     fun updateSupported(list: SupportedList) {
-        if (supported == list) return
+        if (supported == list && awaitingClassification.isEmpty()) return
+        awaitingClassification.clear()
         supported = list
         var changed = false
         for (folder in folders) {
             val entries = folder.pending.listIterator()
             while (entries.hasNext()) {
                 val event = entries.next()
-                if ((event.kind != FileKind.OTHER && event.kind != FileKind.NOTE) || (event.verb != ActivityVerb.ADDED && event.verb != ActivityVerb.EDITED)) continue
+                if (event.verb != ActivityVerb.ADDED && event.verb != ActivityVerb.EDITED) continue
+                val document = event.kind == FileKind.DOCUMENT && event.metadata.extension in list.transcriptExtensions
+                if (event.kind != FileKind.OTHER && event.kind != FileKind.NOTE && !document) continue
                 val ext = event.metadata.extension ?: continue
                 if (ext !in list.documentExtensions && ext !in list.transcriptExtensions) continue
                 val meta = fs.stat(folder.treeUri, event.documentId, event.relPath) ?: continue
                 if (meta.sizeBytes != event.metadata.sizeBytes || meta.modifiedMs != event.metadata.modifiedMs) continue
                 val bytes = readClassification(folder.treeUri, event.documentId, event.relPath, ext, meta.sizeBytes)
-                val (kind, rawDelivery) = classifyFile(ext, meta.sizeBytes, false, bytes, folder.kinds, list)
+                val (kind, rawDelivery) = classifyFile(ext, meta.sizeBytes, false, bytes, folder.kinds, list, recognizeTranscript)
+                    ?: run {
+                        awaitingClassification.add(event.id)
+                        continue
+                    }
                 val delivery = folder.effectiveDelivery(kind, rawDelivery)
-                if (kind == event.kind || (kind != FileKind.DOCUMENT && kind != FileKind.TRANSCRIPT)) continue
+                if (kind == event.kind || (kind != FileKind.DOCUMENT && kind != FileKind.TRANSCRIPT && kind != FileKind.OTHER)) continue
                 val hash = if (delivery == DeliveryMode.CONTENT) {
                     bytes?.let(::sha256Hex) ?: fs.sha256Hex(folder.treeUri, event.documentId, event.relPath, list.maxContentBytes) ?: continue
                 } else null
@@ -767,7 +777,11 @@ class FolderEngine(
                     noteBytes = noteBytes,
                     kinds = folder.kinds,
                     supported = supported,
-                )
+                    recognize = recognizeTranscript,
+                ) ?: run {
+                    unreadable++
+                    continue
+                }
                 val delivery = folder.effectiveDelivery(kind, rawDelivery)
                 if (delivery == DeliveryMode.IGNORE) continue
 
@@ -954,7 +968,11 @@ class FolderEngine(
                     noteBytes = noteBytes,
                     kinds = updated.kinds,
                     supported = supported,
-                )
+                    recognize = recognizeTranscript,
+                ) ?: run {
+                    unreadable++
+                    continue
+                }
                 val delivery = updated.effectiveDelivery(kind, rawDelivery)
                 if (delivery == DeliveryMode.IGNORE) continue
 
@@ -1228,6 +1246,7 @@ class FolderEngine(
      * opted-in folder's walk snapshot in [pendingPhotoWalks] for out-of-lock chunked probing.
      */
     fun scanAll(onlyFolderId: String? = null): Boolean {
+        if (awaitingClassification.isNotEmpty()) updateSupported(supported)
         val nowMs = clock.nowMs()
         var dirty = false
         for (idx in folders.indices) {
@@ -1466,7 +1485,11 @@ class FolderEngine(
                     noteBytes = noteBytes,
                     kinds = current.kinds,
                     supported = supported,
-                )
+                    recognize = recognizeTranscript,
+                ) ?: run {
+                    extraUnreadable++
+                    continue
+                }
                 val delivery = current.effectiveDelivery(kind, rawDelivery)
                 if (delivery == DeliveryMode.IGNORE) continue
 
@@ -1530,7 +1553,11 @@ class FolderEngine(
                     noteBytes = noteBytes,
                     kinds = current.kinds,
                     supported = supported,
-                )
+                    recognize = recognizeTranscript,
+                ) ?: run {
+                    extraUnreadable++
+                    continue
+                }
                 val delivery = current.effectiveDelivery(kind, rawDelivery)
                 if (delivery == DeliveryMode.IGNORE) continue
 
@@ -1791,7 +1818,7 @@ class FolderEngine(
             val folder = folders[idx]
             if (!folder.canDeliverPending() || folder.attention != null) continue
             for (ev in folder.pending) {
-                if (ev.windowEndMs > nowMs) continue
+                if (ev.id in awaitingClassification || ev.windowEndMs > nowMs) continue
                 if (ev.retryAtMs != null && ev.retryAtMs > nowMs) continue
                 if (bestWindow == null || ev.window > bestWindow) {
                     bestIdx = idx
@@ -1805,7 +1832,7 @@ class FolderEngine(
         val sharedPhotoLocal = folder.sharedPhotoPathLocal()
         val candidates = folder.pending
             .filter {
-                it.window == bestWindow &&
+                it.id !in awaitingClassification && it.window == bestWindow &&
                     it.windowEndMs <= nowMs &&
                     (it.retryAtMs == null || it.retryAtMs <= nowMs)
             }
@@ -2812,7 +2839,7 @@ class FolderEngine(
         val nowMs = clock.nowMs()
         return folders.any { folder ->
             folder.canDeliverPending() && folder.attention == null && folder.pending.any { ev ->
-                ev.windowEndMs <= nowMs && (ev.retryAtMs == null || ev.retryAtMs <= nowMs)
+                ev.id !in awaitingClassification && ev.windowEndMs <= nowMs && (ev.retryAtMs == null || ev.retryAtMs <= nowMs)
             }
         }
     }

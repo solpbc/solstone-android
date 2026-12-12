@@ -31,6 +31,7 @@ test-release:
 # will see it. ⛔ Do not put a `#` comment inside the recipe: make hands it to the shell and
 # echoes it, which is how it ended up in the gate's own output.
 ci: test-release check-i18n
+	bash Rust/build.sh test
 	$(GRADLE) --parallel :check \
 	  :core:push:test :core:model:test :core:sources:test :core:segment:test :core:calendar:test :core:obsidian:test :core:screenshots:test :core:folders:test :core:spool:test :core:queue:test :core:diagnostics:test :core:crypto:test :core:pl:test :core:identity:test :core:observer:test :core:metadata:test :core:gate:test :core:watch-courier:test :core:i18n:test :testing:test :platform:camera-still:test \
 	  :harness:testDebugUnitTest :formfactor:shared:testDebugUnitTest :formfactor:phone:assembleDebug :formfactor:phone:testDebugUnitTest :formfactor:phone:assembleDebugAndroidTest \

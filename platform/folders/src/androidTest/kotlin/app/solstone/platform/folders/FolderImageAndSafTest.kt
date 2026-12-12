@@ -29,7 +29,9 @@ import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
+import app.solstone.core.folders.SupportedList
 import app.solstone.core.folders.WalkOutcome
+import app.solstone.core.folders.sha256Hex
 import app.solstone.core.screenshots.SCREENSHOT_HEAD_BYTES
 import app.solstone.platform.foldersync.SafFolder
 import org.junit.Assert.assertEquals
@@ -94,6 +96,39 @@ class FolderImageAndSafTest {
         val uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FWork")
         assertEquals("primary:Documents/Work", AndroidFolderFileSystem.canonicalPathFor(uri, "primary:Documents/Work"))
         assertEquals("Documents › Work", AndroidFolderFileSystem.friendlyLabelFor(uri, "primary:Documents/Work", "Work"))
+    }
+
+    @Test
+    fun documentsOnlyWithOverlappingTranscriptTypes() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-cache-test")
+        val tree = Uri.parse("content://app.solstone.test.folders.cache/tree/root")
+        val tNow = 1_795_837_800_000L
+        val recentMs = tNow - 2L * 86_400_000L
+
+        val provider = FakeDocumentsProvider(backingDir).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = tree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val table = "id\tname\n0\tHi".toByteArray()
+        provider.put("table", "table.tsv", "text/tab-separated-values", table, recentMs)
+        for ((name, start) in listOf("valid" to "0", "broken" to "x")) {
+            val bytes = " start\tend\ttext \n$start\t1\tHi".toByteArray()
+            provider.put(name, "$name.tsv", "text/tab-separated-values", bytes, recentMs)
+        }
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+        val fs = AndroidFolderFileSystem(saf, FolderScreenshotCache(File(temp.root, "cache.tsv")))
+        val engine = FolderEngine(File(temp.root, "ledger.json"), fs, MutableClock(tNow))
+        engine.updateSupported(SupportedList(documentExtensions = setOf("tsv"), transcriptExtensions = setOf("tsv")))
+        val id = (engine.beginSetup(tree.toString(), "Mix", "Mix", "primary:Mix") as BeginSetupResult.Started).folderId
+        assertTrue(engine.setKinds(id, FolderKinds(transcripts = false, other = false)))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        val file = engine.nextDelivery(false)!!.contentFiles.single()
+        assertEquals("table.tsv", file.relPath)
+        assertEquals(sha256Hex(table), file.contentHash)
     }
 
     @Test

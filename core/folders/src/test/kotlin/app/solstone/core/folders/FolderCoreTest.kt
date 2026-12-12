@@ -410,6 +410,27 @@ class FolderCoreTest {
     }
 
     @Test
+    fun failedRefreshHoldsPendingDocumentUntilRetry() {
+        val now = 1_795_689_600_000L
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Drop"
+        fs.put(tree, "chat.tsv", "start\tend\ttext\n0\t1\tHi".toByteArray(), now - 310_000L)
+        val engine = FolderEngine(tempLedger(), fs, TestClock(now))
+        val docs = SupportedList(documentExtensions = setOf("tsv"))
+        engine.updateSupported(docs)
+        val id = (engine.beginSetup(tree, "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+        engine.confirmFolder(id, FolderSpan.TODAY)
+        assertEquals(FileKind.DOCUMENT, engine.nextDelivery(false)!!.contentFiles.single().kind)
+        val rules = docs.copy(transcriptExtensions = setOf("tsv"))
+        engine.recognizeTranscript = { _, _ -> Layout.FAILED }
+        engine.updateSupported(rules)
+        assertNull(engine.nextDelivery(false))
+        engine.recognizeTranscript = ::transcriptLayout
+        engine.updateSupported(rules)
+        assertEquals(FileKind.TRANSCRIPT, engine.nextDelivery(false)!!.contentFiles.single().kind)
+    }
+
+    @Test
     fun structuredExportsAboveTheNoteLimitUseTheirOwnProbeBound() {
         val now = 1_795_689_600_000L
         val fs = FakeFolderFs()
@@ -979,8 +1000,8 @@ class FolderCoreTest {
                         val asShot = classifyFile(ext, 1024L, true, null, kinds, supported)
                         val asPhoto = classifyFile(ext, 1024L, false, null, kinds, supported)
                         if (!needsScreenshotCheck(ext, kinds, supported)) {
-                            assertEquals(DeliveryMode.IGNORE, asShot.second)
-                            assertEquals(DeliveryMode.IGNORE, asPhoto.second)
+                            assertEquals(DeliveryMode.IGNORE, asShot?.second)
+                            assertEquals(DeliveryMode.IGNORE, asPhoto?.second)
                         }
                     }
                 }
@@ -1076,11 +1097,13 @@ class FolderExportTest {
     @Test
     fun telegramExportsAcceptServiceRowsAndJoinedMessageClasses() {
         val messages = """{"type":"personal_chat","messages":[{"type":"service","date":"2026-04-01"},{"type":"message","date":"2026-04-01","from_id":"user101","text":"Ready?"}]}"""
-        assertTrue(transcriptLayout("json", messages.toByteArray()))
-        assertFalse(transcriptLayout("json", """{"type":"personal_chat","messages":[{"type":"service","date":"2026-04-01"}]}""".toByteArray()))
+        assertEquals(Layout.NO_MATCH, transcriptLayout("json", messages.toByteArray()))
+        val dated = messages.replace("2026-04-01", "2026-04-01T11:05:00")
+        assertEquals(Layout.TRANSCRIPT, transcriptLayout("json", dated.toByteArray()))
+        assertEquals(Layout.NO_MATCH, transcriptLayout("json", """{"type":"personal_chat","messages":[{"type":"service","date":"2026-04-01"}]}""".toByteArray()))
         val html = """<html><body><div class="page_body chat_page"><div class="history"><div class="message default clearfix"><div class="body"><div class="pull_right date details" title="01.04.2026 11:05:00 UTC+03:00">11:05</div><div class="text">Ready?</div></div></div></div></div></body></html>"""
-        assertTrue(transcriptLayout("html", html.toByteArray()))
-        assertFalse(transcriptLayout("html", html.replace("01.04.2026", "next week").toByteArray()))
+        assertEquals(Layout.TRANSCRIPT, transcriptLayout("html", html.toByteArray()))
+        assertEquals(Layout.TRANSCRIPT, transcriptLayout("html", html.replace("01.04.2026", "next week").toByteArray()))
     }
 
     @Test
@@ -1092,7 +1115,7 @@ class FolderExportTest {
             "Unknown Speaker  0:04\nThe wind is picking up.\nUnknown Speaker  2:13\nThe smaller boats have tied up.\nTranscribed by https://otter.ai\n" to true,
             "---\ntitle: Kiln\n---\n\n# First firing\n\n#### You:\nIs the glaze dry?\n\n#### ChatGPT:\nIt takes a day.\n" to true,
             "I meant to find this later.\nTranscribed by https://otter.ai\n" to false,
-        )) assertEquals(expected, transcriptLayout("txt", text.toByteArray()))
+        )) assertEquals(expected, transcriptLayout("txt", text.toByteArray()) == Layout.TRANSCRIPT)
     }
 
     @Test
@@ -1104,7 +1127,37 @@ class FolderExportTest {
             Triple("json", """{"text":"Hi","language":"en","segments":[{"start":0,"end":1,"text":"Hi"}]}""", FileKind.TRANSCRIPT),
             Triple("json", """{"name":"Hi","values":[1]}""", FileKind.OTHER),
         )) {
-            assertEquals(kind, classifyFile(ext, text.length.toLong(), false, text.toByteArray(), FolderKinds(), list).first)
+            assertEquals(kind, classifyFile(ext, text.length.toLong(), false, text.toByteArray(), FolderKinds(), list)?.first)
+        }
+    }
+
+    @Test
+    fun structuredDeliveryUsesTheMatchingSwitch() {
+        val list = SupportedList.parse("""{"kinds":{"documents":{"extensions":["csv","tsv","html"]},"transcripts":{"extensions":["json","csv","tsv","html"]}}}""")!!
+        val header = "start\tend\ttext\n0\t1\t"
+        val html = """<div class="page_body chat_page"><div class="history"><div class="message default"><div class="text">"""
+        val csv = "Speaker,Start Time,End Time,Sentence\nA,00:01,00:03,"
+        for ((ext, text, expected) in listOf(
+            Triple("tsv", " start\tend\ttext \n0\t1\tHi", FileKind.TRANSCRIPT),
+            Triple("tsv", header + "a".repeat(8168), FileKind.TRANSCRIPT),
+            Triple("tsv", header + "a".repeat(8169), FileKind.OTHER),
+            Triple("tsv", header + "   ", FileKind.OTHER),
+            Triple("tsv", "start\tend\ttext\nx\t1\tHi", FileKind.OTHER),
+            Triple("tsv", "start\tend\ttext\n0\t2592001000\tHi", FileKind.OTHER),
+            Triple("tsv", "id\tname\n0\tHi", FileKind.DOCUMENT),
+            Triple("csv", csv + "Hi", FileKind.TRANSCRIPT),
+            Triple("csv", csv + "\"open", FileKind.OTHER),
+            Triple("csv", "a,b\n1,2", FileKind.DOCUMENT),
+            Triple("html", html + "Hi</div></div></div></div>", FileKind.TRANSCRIPT),
+            Triple("html", html, FileKind.OTHER),
+            Triple("html", "<p>Hi</p>", FileKind.DOCUMENT),
+        )) {
+            for (transcripts in listOf(true, false)) for (other in listOf(true, false)) {
+                val kinds = FolderKinds(documents = !transcripts, transcripts = transcripts, other = other)
+                val enabled = if (expected == FileKind.TRANSCRIPT) transcripts else expected == FileKind.DOCUMENT && !transcripts
+                val mode = if (enabled) DeliveryMode.CONTENT else if (other) DeliveryMode.METADATA_ONLY else DeliveryMode.IGNORE
+                assertEquals(expected to mode, classifyFile(ext, text.length.toLong(), false, text.toByteArray(), kinds, list))
+            }
         }
     }
 }

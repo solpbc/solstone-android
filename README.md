@@ -26,6 +26,8 @@ tools/rogbid/          Parked Rogbid hardware-evidence scripts
 
 Prerequisites:
 
+- [rustup](https://rustup.rs/) and a C compiler for the folder tests on Linux or macOS
+- Android NDK r30. Run `sdkmanager "ndk;30.0.16248370"` once. Gradle builds the phone library for all four Android ABIs.
 - JDK 17
 - android SDK with API 36
 - android build tools usable by Gradle

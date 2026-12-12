@@ -153,20 +153,25 @@ fun needsScreenshotCheck(
 }
 
 /** Deterministic sorting table matching protocol v3 / triage v8. */
-fun classifyFile(
+internal fun classifyFile(
     extension: String?,
     sizeBytes: Long,
     isScreenshot: Boolean,
     noteBytes: ByteArray?,
     kinds: FolderKinds,
     supported: SupportedList,
-): Pair<FileKind, DeliveryMode> {
+    recognize: (String, ByteArray?) -> Layout = ::transcriptLayout,
+): Pair<FileKind, DeliveryMode>? {
     val ext = extension?.lowercase(Locale.ROOT).orEmpty()
     val isImage = ext in supported.acceptedImageExtensions || ext in supported.convertibleImageExtensions
 
+    val screenshot = isScreenshot && isImage
+    val layout = if (!screenshot && ext in supported.transcriptExtensions) recognize(ext, noteBytes) else Layout.NO_MATCH
     val fileKind = when {
-        isScreenshot && isImage -> FileKind.SCREENSHOT
-        ext in supported.transcriptExtensions && transcriptLayout(ext, noteBytes) -> FileKind.TRANSCRIPT
+        screenshot -> FileKind.SCREENSHOT
+        layout == Layout.FAILED -> return null
+        layout == Layout.UNREADABLE -> FileKind.OTHER
+        layout == Layout.TRANSCRIPT -> FileKind.TRANSCRIPT
         ext in supported.noteExtensions -> when {
             sizeBytes > supported.maxNoteBytes -> FileKind.DOCUMENT
             noteBytes != null -> classifyTextFile(noteBytes, supported)
