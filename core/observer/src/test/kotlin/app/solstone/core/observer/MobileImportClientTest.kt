@@ -577,33 +577,27 @@ class MobileImportClientTest {
             classifyMobileImportResponse(MobileImportOperation.SAVE, 200, "{\"status\":\"held\",\"path\":\"/p\",\"timestamp\":\"ts\"}".toByteArray(Charsets.UTF_8)),
         )
 
-        // missing, null, "", or numeric path, timestamp, task_id, or import_id
-        val saveMissing = listOf(
-            "{\"status\":\"staged\",\"timestamp\":\"ts\"}",
-            "{\"status\":\"staged\",\"path\":null,\"timestamp\":\"ts\"}",
-            "{\"status\":\"staged\",\"path\":\"\",\"timestamp\":\"ts\"}",
-            "{\"status\":\"staged\",\"path\":123,\"timestamp\":\"ts\"}",
-            "{\"status\":\"staged\",\"path\":\"/p\"}",
-            "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":null}",
-            "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":\"\"}",
-            "{\"status\":\"staged\",\"path\":\"/p\",\"timestamp\":456}",
-        )
-        for (jsonStr in saveMissing) {
-            assertEquals(MobileImportOutcome.Retry("answer-incomplete"), classifyMobileImportResponse(MobileImportOperation.SAVE, 200, jsonStr.toByteArray(Charsets.UTF_8)))
-        }
+        val time = "20261019_101500"
+        val save = """{"status":"staged","client_item_id":"prior","replay":false,"recommended_action":"start","path":"/p","timestamp":"$time"}"""
+        val start = """{"status":"ok","task_id":"t","import_id":"$time"}"""
+        fun classify(operation: MobileImportOperation, json: String) =
+            classifyMobileImportResponse(operation, 200, json.toByteArray(), time, "current")
 
-        val startMissing = listOf(
-            "{\"status\":\"ok\",\"import_id\":\"i\"}",
-            "{\"status\":\"ok\",\"task_id\":null,\"import_id\":\"i\"}",
-            "{\"status\":\"ok\",\"task_id\":\"\",\"import_id\":\"i\"}",
-            "{\"status\":\"ok\",\"task_id\":123,\"import_id\":\"i\"}",
-            "{\"status\":\"ok\",\"task_id\":\"t\"}",
-            "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":null}",
-            "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":\"\"}",
-            "{\"status\":\"ok\",\"task_id\":\"t\",\"import_id\":456}",
-        )
-        for (jsonStr in startMissing) {
-            assertEquals(MobileImportOutcome.Retry("answer-incomplete"), classifyMobileImportResponse(MobileImportOperation.START, 200, jsonStr.toByteArray(Charsets.UTF_8)))
+        assertEquals(MobileImportOutcome.Saved("/p", time), classify(MobileImportOperation.SAVE, save))
+        assertEquals(MobileImportOutcome.Delivered(time), classify(MobileImportOperation.START, start))
+        for ((operation, body, fields) in listOf(
+            Triple(MobileImportOperation.SAVE, save, listOf("path", "timestamp")),
+            Triple(MobileImportOperation.START, start, listOf("task_id", "import_id")),
+        )) {
+            for (field in fields) {
+                val original = parseJson(body) as Map<*, *>
+                val entry = ",\"" + field + "\":" + toJson(original[field])
+                for (suffix in listOf("", "null", "\"\"", "123")) {
+                    val replacement = if (suffix.isEmpty()) "" else ",\"$field\":$suffix"
+                    val malformed = body.replace(entry, replacement)
+                    assertEquals(MobileImportOutcome.Retry("answer-incomplete"), classify(operation, malformed))
+                }
+            }
         }
 
         // SAVE given start-shaped 200
@@ -631,8 +625,7 @@ class MobileImportClientTest {
         )
 
         // A malformed timestamp cannot authorize a start.
-        val stagedPadded = "{\"status\":\"staged\",\"path\":\" p\",\"timestamp\":\" t\"}".toByteArray(Charsets.UTF_8)
-        assertEquals(MobileImportOutcome.Retry("answer-incomplete"), classifyMobileImportResponse(MobileImportOperation.SAVE, 200, stagedPadded))
+        assertEquals(MobileImportOutcome.Retry("answer-incomplete"), classify(MobileImportOperation.SAVE, save.replace(time, " $time")))
     }
 
     @Test

@@ -373,6 +373,33 @@ class ResumableImportDeliveryTest {
     }
 
     @Test
+    fun conflictingImportDirectoryCannotStartOnCommitOrFromAnOlderQueue() {
+        for (persisted in listOf(false, true)) {
+            withStore { root, _, store ->
+                val payload = ByteArray(1024) { it.toByte() }
+                val id = enqueueFile(root, store, "original.zip", payload)
+                val path = "/journal/imports/20261212_100001/doc.pdf"
+                val timestamp = "20261212_100000"
+                if (persisted) store.recordSaved(id, path, timestamp, "inst-1")
+                val journal = FakeResumableJournal()
+                val sibling = byteArrayOf(4, 5, 6)
+                journal.committedBytes["20261212_100001"] = sibling.copyOf()
+                journal.onCommitOverride = {
+                    val body = """{"status":"staged","path":"$path","timestamp":"$timestamp","recommended_action":"start","client_item_id":"$id","replay":true}"""
+                    HttpResponse(200, emptyMap(), body.toByteArray())
+                }
+                val result = deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0",
+                    ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+                assertEquals(ImportStageResult.RETRY, result)
+                assertEquals(!persisted, journal.calls.any { it.second.endsWith("/commit") })
+                assertTrue(journal.calls.none { it.second.endsWith("/start") || it.first == "DELETE" })
+                assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
+                assertContentEquals(sibling, journal.committedBytes["20261212_100001"])
+            }
+        }
+    }
+
+    @Test
     fun deferredDuplicateNeedsBothMarkersAndNeverStarts() {
         for (extra in listOf("", ""","kind":"already_imported" """, ""","kind":"already_imported","client_item_id":"other" """)) {
             withStore { root, dao, store ->
