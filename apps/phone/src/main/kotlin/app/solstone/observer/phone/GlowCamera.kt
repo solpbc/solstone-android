@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import android.Manifest
 import app.solstone.core.observer.glowCameraLayout
+import app.solstone.core.observer.glowReopenLens
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.*
@@ -147,10 +148,10 @@ internal class GlowCamera(
             return
         }
         when {
-            layout == "off" && lenses.ids.isEmpty() -> notice("state.camera.unavailable")
             layout == "off" -> {
+                val target = glowReopenLens(last, lenses.ids.keys) ?: return notice("state.camera.unavailable")
                 widthDp = 104f
-                show(lenses.ids.keys.singleOrNull() ?: last)
+                show(target)
             }
             layout == "both" -> show(if (at < height / 2) last else other(last))
             canSplit -> show("both")

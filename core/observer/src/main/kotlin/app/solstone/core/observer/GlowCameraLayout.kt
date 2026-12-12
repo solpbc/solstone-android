@@ -20,3 +20,7 @@ fun glowCameraLayout(
     disclosed: String? = null,
 ): String = glowCameraSelection(preference, available, concurrent)
     ?.takeIf { disclosed == null || it == disclosed } ?: "off"
+
+/** Only an explicit tap can choose the sole remaining lens. No lens means no settings write. */
+fun glowReopenLens(last: String, available: Set<String>): String? =
+    available.singleOrNull() ?: last.takeIf { it in available }

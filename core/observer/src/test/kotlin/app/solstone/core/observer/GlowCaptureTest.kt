@@ -15,6 +15,14 @@ import kotlin.math.pow
 import kotlin.test.*
 
 class GlowCaptureTest {
+    @Test fun reopeningWithoutAnyLensesLeavesTheNextLaunchAlone() {
+        var saved = "rear"
+        glowReopenLens("front", emptySet())?.let { saved = it }
+        assertEquals("rear", glowCameraLayout(saved, setOf("front", "rear"), false))
+        assertEquals("rear", glowReopenLens("front", setOf("rear")))
+        assertEquals("front", glowReopenLens("front", setOf("front", "rear")))
+    }
+
     @Test fun aReturningCameraRespectsTheGuideWithoutChangingTheSavedChoice() {
         val missing = setOf("rear")
         val restored = setOf("front", "rear")
