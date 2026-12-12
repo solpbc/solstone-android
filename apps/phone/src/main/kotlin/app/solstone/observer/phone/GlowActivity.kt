@@ -56,11 +56,14 @@ class GlowActivity : Activity(), ServiceConnection {
     private var top = false
     private var remote: Messenger? = null
     private var typing = false
+    private var micReason = ""
     private val notices by lazy {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            root.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-                topMargin = dp(64)
+            root.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.TOP).apply {
+                topMargin = dp(48)
+                rightMargin = (root.width * .32f).toInt().coerceIn(dp(136), dp(220)) + dp(24)
+                leftMargin = dp(12)
             })
         }
     }
@@ -217,7 +220,7 @@ class GlowActivity : Activity(), ServiceConnection {
                     started = SystemClock.elapsedRealtimeNanos()
                     visible = true
                     if (!live() || interrupted()) { end(); return@post }
-                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, { notices.removeAllViews() }).also {
+                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, ::cameraChanged).also {
                         root.addView(it)
                         it.start()
                     }
@@ -247,17 +250,26 @@ class GlowActivity : Activity(), ServiceConnection {
         notices.findViewWithTag<TextView>(input)?.let(notices::removeView)
     }
 
+    private fun cameraChanged() {
+        dismissNotice("camera")
+        // Update in place. Keep the Settings action and the original dismissal deadline.
+        notices.findViewWithTag<TextView>("mic")?.let { it.text = noticeText(micNoticeKey(micReason)) }
+    }
+
+    private fun noticeText(key: String) = if (key.contains("denied")) {
+        "${glowText(key)}   ${glowText("settings.open.os.settings")}"
+    } else glowText(key)
+
     private fun showNotice(key: String) {
         val input = if (key.startsWith("state.camera")) "camera" else "mic"
         dismissNotice(input)
         val view = TextView(this).apply {
             tag = input
-            text = glowText(key)
+            text = noticeText(key)
             setTextColor(Color.WHITE)
             setBackgroundColor(0xdd262629.toInt())
             setPadding(dp(18), dp(12), dp(18), dp(12))
             if (key.contains("denied")) {
-                text = "$text   ${glowText("settings.open.os.settings")}"
                 setOnClickListener { end(); appPermissions() }
             }
         }
@@ -416,14 +428,17 @@ class GlowActivity : Activity(), ServiceConnection {
     private fun lostMic(reason: String) {
         if (!live()) return
         type()
-        showNotice(when {
-            reason == "lost" -> "state.mic.lost"
-            reason == "unavailable" && camera?.active() != true -> "state.mic.unavailable.alone"
-            reason != "denied" -> "state.mic.$reason" + if (camera?.active() == true) ".mobile" else ""
-            camera?.active() == true -> "state.mic.denied.mobile"
-            !granted(Manifest.permission.CAMERA) -> "state.both.denied"
-            else -> "state.mic.denied.desktop"
-        })
+        micReason = reason
+        showNotice(micNoticeKey(reason))
+    }
+
+    private fun micNoticeKey(reason: String) = when {
+        reason == "lost" -> "state.mic.lost"
+        reason == "unavailable" && camera?.active() != true -> "state.mic.unavailable.alone"
+        reason != "denied" -> "state.mic.$reason" + if (camera?.active() == true) ".mobile" else ""
+        camera?.active() == true -> "state.mic.denied.mobile"
+        !granted(Manifest.permission.CAMERA) -> "state.both.denied"
+        else -> "state.mic.denied.desktop"
     }
 
     private fun failSave() { runtime.failed.value = true; end() }

@@ -225,7 +225,8 @@ class GlowRuntimeTest {
         val runtime = app.glow
         assertFalse(runtime.supported.value)
         connectFixture(runtime)
-        runtime.preferences.edit().putBoolean("requested", true).putString("camera", "off").commit()
+        val dual = GlowLenses(app).dual
+        runtime.preferences.edit().putBoolean("requested", true).putString("camera", if (dual) "off" else "both").commit()
         val ready = CountDownLatch(1)
         ActivityScenario.launch(GlowActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -243,11 +244,21 @@ class GlowRuntimeTest {
                 assertTrue(activity.activeForTest)
                 val edit = checkNotNull(editor(decor))
                 assertTrue(edit.isShown)
-                assertTrue(decor.findViewWithTag<View>("mic")?.isShown == true)
+                if (!dual) assertTrue(decor.findViewWithTag<View>("camera")?.isShown == true)
+                val warning = checkNotNull(decor.findViewWithTag<android.widget.TextView>("mic"))
+                val before = warning.text
+                assertTrue(warning.isShown && warning.hasOnClickListeners())
                 val root = edit.parent as ViewGroup
                 assertTrue(root.getChildAt(1).performAccessibilityAction(0x01010003, null))
-                assertNull(decor.findViewWithTag<View>("mic"))
+                assertSame(warning, decor.findViewWithTag<View>("mic"))
+                assertTrue(warning.isShown && warning.hasOnClickListeners())
+                assertNotEquals(before, warning.text)
                 assertEquals("front", runtime.preferences.getString("camera", null))
+                assertTrue(root.getChildAt(1).performAccessibilityAction(0x01010003, null))
+                assertSame(warning, decor.findViewWithTag<View>("mic"))
+                assertEquals(before, warning.text)
+                edit.setText("fixture")
+                assertNull(decor.findViewWithTag<View>("mic"))
             }
         }
     }

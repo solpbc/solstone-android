@@ -115,8 +115,8 @@ internal class GlowCamera(
 
     private fun show(wanted: String, remember: Boolean = true, disclosed: String? = null) {
         close()
-        changed()
         layout = glowCameraLayout(wanted, lenses.ids.keys, canSplit, disclosed)
+        changed()
         if (layout != wanted) notice("state.camera.unavailable")
         if (layout in lenses.ids) last = layout
         if (remember && layout == wanted) prefs.edit().putString("camera", layout).putString("lastLens", last).apply()
