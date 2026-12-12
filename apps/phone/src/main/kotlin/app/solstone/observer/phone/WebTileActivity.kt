@@ -313,6 +313,7 @@ class WebTileActivity : SolstoneTileActivity() {
         closeHost()
         // Every opening retries removing earlier tiles' profiles: a deletion Chromium deferred is retried.
         runCatching { SolstoneTileHost.retireOrphanProfiles() }
+        check(r.hostGeneration != 0L)
         val c = RemoteTileClient(r, p.readyJson)
         client = c
         mountHost(
@@ -324,6 +325,7 @@ class WebTileActivity : SolstoneTileActivity() {
         )
         spinner.visibility = View.GONE
         noticeView.visibility = View.GONE
+        moreButton.isEnabled = true
         moreButton.visibility = View.VISIBLE
         true
     } catch (_: Exception) {
@@ -487,9 +489,18 @@ class WebTileActivity : SolstoneTileActivity() {
         val p = payload ?: return
         val built = pkg ?: return
         val token = attachedToken ?: return
-        if (!buildHost(r, p, built)) {
-            io.execute { r.status(WebTileViewStatus.Failed("mount")) }
-            onClosed(token, WebTileClose.FAILED)
+        if (!attached(token, r) || !moreButton.isEnabled) return
+        moreButton.isEnabled = false
+        io.execute {
+            val advanced = r.reload()
+            main.post {
+                if (!attached(token, r)) return@post
+                moreButton.isEnabled = true
+                if (!advanced || !buildHost(r, p, built)) {
+                    io.execute { r.status(WebTileViewStatus.Failed("mount")) }
+                    onClosed(token, WebTileClose.FAILED)
+                }
+            }
         }
     }
 
@@ -568,6 +579,7 @@ private fun InputStream.readCapped(cap: Int): ByteArray {
 
 /** The tile host's session, over the owner channel. Reads relay; there are no tile preferences in stage 1. */
 private class RemoteTileClient(private val remote: WebTileRemote, private val readyJson: String) : TileSessionClient {
+    private val generation = remote.hostGeneration
     @Volatile private var closed = false
     @Volatile private var push: ((String) -> Unit)? = null
     private val readySent = AtomicBoolean(false)
@@ -576,7 +588,7 @@ private class RemoteTileClient(private val remote: WebTileRemote, private val re
 
     override fun read(requestJson: String): Result<String> {
         if (closed) return Result.failure(TileHostException("closed", "closed"))
-        return remote.read(requestJson)?.let { Result.success(it) } ?: Result.failure(TileHostException("closed", "closed"))
+        return remote.read(requestJson, generation)?.let { Result.success(it) } ?: Result.failure(TileHostException("closed", "closed"))
     }
 
     override fun prefGet(key: String): Result<String?> = Result.failure(TileHostException("unavailable", "no preferences"))

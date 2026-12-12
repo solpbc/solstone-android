@@ -43,6 +43,7 @@ internal object WebTileWire {
     const val TX_CLOSE = IBinder.FIRST_CALL_TRANSACTION + 6
     const val TX_SET_SINK = IBinder.FIRST_CALL_TRANSACTION + 7
     const val TX_INPUT = IBinder.FIRST_CALL_TRANSACTION + 8
+    const val TX_RELOAD = IBinder.FIRST_CALL_TRANSACTION + 9
 
     const val TX_REVOKED = IBinder.FIRST_CALL_TRANSACTION
 
@@ -99,7 +100,8 @@ private class WebTileSessionBinder(
                 }
             }
             WebTileWire.TX_READ -> {
-                val tileReply = data.readString()?.let { sessions.relay(session, it) }
+                val generation = data.readLong()
+                val tileReply = data.readString()?.let { sessions.relay(session, it, generation) }
                 reply?.writeNoException()
                 if (tileReply == null) reply?.writeInt(0) else { reply?.writeInt(1); reply?.writeString(tileReply) }
             }
@@ -130,9 +132,15 @@ private class WebTileSessionBinder(
                     // `:tile` going away closes its session.
                     runCatching { sink.linkToDeath({ sessions.closeFromView(session) }, 0) }
                         .onFailure { sessions.closeFromView(session) }
-                    sessions.setSink(session, RemoteSink(sink))
                 }
+                val generation = sink?.let { sessions.setSink(session, RemoteSink(it)) } ?: 0L
                 reply?.writeNoException()
+                reply?.writeLong(generation)
+            }
+            WebTileWire.TX_RELOAD -> {
+                val generation = sessions.reload(session, data.readLong())
+                reply?.writeNoException()
+                reply?.writeLong(generation)
             }
             else -> return super.onTransact(code, data, reply, flags)
         }
@@ -195,8 +203,18 @@ internal class WebTileRemote(private val binder: IBinder) {
         }
     }.getOrNull()
 
-    fun read(envelope: String): String? = runCatching {
-        call(WebTileWire.TX_READ, { it.writeString(envelope) }) { r -> if (r.readInt() == 1) r.readString() else null }
+    @Volatile var hostGeneration = 0L
+        private set
+
+    fun reload(): Boolean {
+        val next = runCatching { call(WebTileWire.TX_RELOAD, { it.writeLong(hostGeneration) }) { it.readLong() } }.getOrNull()
+        if (next == null || next == 0L) return false
+        hostGeneration = next
+        return true
+    }
+
+    fun read(envelope: String, generation: Long): String? = runCatching {
+        call(WebTileWire.TX_READ, { it.writeLong(generation); it.writeString(envelope) }) { r -> if (r.readInt() == 1) r.readString() else null }
     }.getOrNull()
 
     fun status(status: WebTileViewStatus) {
@@ -239,7 +257,9 @@ internal class WebTileRemote(private val binder: IBinder) {
                 return true
             }
         }
-        runCatching { call(WebTileWire.TX_SET_SINK, { it.writeStrongBinder(sink) }) {} }
+        hostGeneration = runCatching {
+            call(WebTileWire.TX_SET_SINK, { it.writeStrongBinder(sink) }) { it.readLong() }
+        }.getOrDefault(0L)
     }
 
     fun linkToDeath(onDeath: () -> Unit): Boolean =

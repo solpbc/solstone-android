@@ -118,6 +118,7 @@ internal class WebTileSession(val token: String, val request: WebTileOpenRequest
     var viewPending = true
     /** The sheet in front came from this session's hand-off: closing it brings the tile back. */
     var handedOff = false
+    @Volatile var hostGeneration = 0L
     var handoffSlot: Pair<String, Long>? = null
     /** Hidden, and the sheet's last report while it was hidden was covered: it comes back only through the unlock. */
     var coveredWhileHidden = false
@@ -385,7 +386,27 @@ internal class WebTileSessions(
     }
 
     /** The latest attach owns the push sink. */
-    fun setSink(s: WebTileSession, sink: WebTileViewSink?) = synchronized(lock) { s.sink = sink }
+    fun setSink(s: WebTileSession, sink: WebTileViewSink?): Long = synchronized(lock) {
+        if (s.closed != null || current !== s) return 0L
+        s.sink = sink
+        advanceHost(s)
+    }
+
+    /** A menu reload retains the session but retires the previous host's reads and pending navigation. */
+    fun reload(s: WebTileSession, generation: Long): Long = synchronized(lock) {
+        if (s.closed != null || current !== s || generation != s.hostGeneration) return 0L
+        advanceHost(s)
+    }
+
+    private fun advanceHost(s: WebTileSession): Long {
+        // Under the same lock as handoff and takeHandoff, invalidate only an unclaimed request.
+        if (s.handoffSlot != null) {
+            s.handoffSlot = null
+            s.handedOff = false
+            if (handoffToken == s.token) handoffToken = null
+        }
+        return ++s.hostGeneration
+    }
 
     /**
      * `TX_OPEN`: waits until the package is ready or the session closes, at most [timeoutMs], then
@@ -565,13 +586,15 @@ internal class WebTileSessions(
      * `TX_READ`: one relayed read, serialised on the session's one client. Returns the `tile_reply`
      * for the tile, or null when the session is closed (or closes because of this read).
      */
-    fun relay(s: WebTileSession, envelope: String): String? = synchronized(s.ioLock) {
-        val client = synchronized(lock) { if (s.closed != null || !s.ready) null else s.client } ?: return null
+    fun relay(s: WebTileSession, envelope: String, generation: Long = s.hostGeneration): String? = synchronized(s.ioLock) {
+        val client = synchronized(lock) {
+            if (s.closed != null || !s.ready || s.hostGeneration != generation) null else s.client
+        } ?: return null
         if (WebTileRelay.tooLarge(envelope)) return WebTileRelay.errorReply(envelope, "invalid")
         var retried = false
         while (true) {
             val outcome = try {
-                val sid = synchronized(lock) { s.sessionId } ?: return null
+                val sid = synchronized(lock) { s.sessionId.takeIf { s.hostGeneration == generation } } ?: return null
                 val reply = client.request("POST", WebTileRelay.dataPath(sid), JSON, envelope.encodeToByteArray(), WebTileRelay.MAX_OUT_BYTES)
                 WebTileRelay.outcome(reply.status, reply.bodyText(), envelope)
             } catch (e: IOException) {
@@ -579,10 +602,10 @@ internal class WebTileSessions(
                 log("tile read deferred (${e.javaClass.simpleName})")
                 WebTileRelay.transportFailure(envelope)
             }
+            if (s.hostGeneration != generation || isClosed(s)) return null
             when (outcome) {
                 is WebTileRelayOutcome.Reply -> {
-                    if (isClosed(s)) return null
-                    outcome.recordPath?.let { handoff(s, it) }
+                    outcome.recordPath?.let { handoff(s, it, generation) }
                     return outcome.tileReply
                 }
                 WebTileRelayOutcome.SessionGone -> {
@@ -737,9 +760,9 @@ internal class WebTileSessions(
     }
 
     /** Only from a visible tile: a record link relayed from the background never moves the sheet. */
-    private fun handoff(s: WebTileSession, path: String) {
+    private fun handoff(s: WebTileSession, path: String, generation: Long = s.hostGeneration) {
         synchronized(lock) {
-            if (s.closed != null || !s.visible) return
+            if (s.closed != null || !s.visible || s.hostGeneration != generation) return
             s.handedOff = true
             handoffToken = s.token
             s.handoffSlot = path to clock()

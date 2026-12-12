@@ -1022,6 +1022,36 @@ class WebTileSessionsTest {
     }
 
     @Test
+    fun reloadRetiresHeldAndQueuedRecordRequestsAndUntakenPaths() {
+        val s = opened()
+        val first = sessions.setSink(s) { _, _ -> }
+        val request = """{"id":"r","op":"host.openRecord"}"""
+        val response = ok("""{"tile_reply":{"id":"r","ok":true},"host_action":{"kind":"open_record","target_kind":"recording","dashboard_path":"/app/calendar/20261207"}}""")
+        var second = 0L
+        dataReply = { _, _ ->
+            second = sessions.reload(s, first) // the response is still in flight
+            response
+        }
+        assertNull(sessions.relay(s, request, first))
+        assertTrue(second > first)
+        val sent = requests.size
+        assertNull(sessions.relay(s, request, first))
+        assertEquals(sent, requests.size, "an old client's queued read never starts")
+        assertTrue(journalOpens.isEmpty())
+        assertNull(sessions.takeHandoff())
+        shellTakes = false
+        dataReply = { _, _ -> response }
+        assertNotNull(sessions.relay(s, request, second))
+        val third = sessions.reload(s, second)
+        assertNull(sessions.takeHandoff())
+        assertEquals(0L, sessions.reload(s, second))
+        val reply = assertNotNull(sessions.relay(s, request, third))
+        assertFalse(reply.contains("host_action"))
+        assertEquals("/app/calendar/20261207", sessions.takeHandoff())
+        assertNull(sessions.takeHandoff())
+    }
+
+    @Test
     fun relayErrorsKeepTheTileOpen() {
         val s = opened()
         val got = revokes(s)
