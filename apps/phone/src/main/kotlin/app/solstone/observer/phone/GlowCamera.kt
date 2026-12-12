@@ -290,7 +290,12 @@ internal class GlowCamera(
                     val proposed = running.associate { lenses.ids.getValue(it.name) to it.config }
                     if (!lenses.manager.isConcurrentSessionConfigurationSupported(proposed)) {
                         canSplit = false
-                        main.post { if (active()) show(last) }
+                        main.post {
+                            if (active()) {
+                                show(last, remember = false)
+                                notice("state.camera.unavailable")
+                            }
+                        }
                         return
                     }
                 }

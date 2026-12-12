@@ -217,7 +217,7 @@ class GlowActivity : Activity(), ServiceConnection {
                     started = SystemClock.elapsedRealtimeNanos()
                     visible = true
                     if (!live() || interrupted()) { end(); return@post }
-                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, { dismissNotice("camera") }).also {
+                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, { notices.removeAllViews() }).also {
                         root.addView(it)
                         it.start()
                     }
