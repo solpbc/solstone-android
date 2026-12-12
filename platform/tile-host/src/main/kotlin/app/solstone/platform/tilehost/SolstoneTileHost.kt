@@ -193,6 +193,11 @@ internal class TileProxyGate {
     }
 }
 
+/** The session can be revoked after a worker finishes and before the UI thread handles its reply. */
+internal fun tileReply(closed: AtomicBoolean, authorized: () -> Boolean, send: () -> Unit) = Runnable {
+    if (!closed.get() && authorized()) send()
+}
+
 class SolstoneTileHost private constructor(
     private val context: Context,
     private val pkg: TilePackage,
@@ -393,16 +398,21 @@ class SolstoneTileHost private constructor(
         val raw = message.data ?: return
         val obj = try { JSONObject(raw) } catch (_: Throwable) { return }
         val id = obj.optString("id", "")
+        fun postReply(env: String) {
+            mainHandler.post(tileReply(closed, session::isAuthorized) {
+                try { proxy.postMessage(env) } catch (_: Throwable) {}
+            })
+        }
         fun replyErr(code: String) {
             if (id.isEmpty()) return
             val env = JSONObject().put("type", "reply").put("id", id).put("ok", false).put("error", code).toString()
-            mainHandler.post { try { proxy.postMessage(env) } catch (_: Throwable) {} }
+            postReply(env)
         }
         fun replyOk(value: Any?) {
             if (id.isEmpty()) return
             val env = JSONObject().put("type", "reply").put("id", id).put("ok", true)
                 .put("value", value ?: JSONObject.NULL).toString()
-            mainHandler.post { try { proxy.postMessage(env) } catch (_: Throwable) {} }
+            postReply(env)
         }
 
         if (closed.get() || view !== webView || !isMainFrame || sourceOrigin.toString() != origin || !session.isAuthorized()) {

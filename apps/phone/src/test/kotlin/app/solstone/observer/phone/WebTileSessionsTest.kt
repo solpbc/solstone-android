@@ -54,6 +54,7 @@ class WebTileSessionsTest {
     private var openReply: (() -> HttpResponse)? = null
     private var statusReply: () -> HttpResponse = { ok("""{"capabilities":["tiles"],"tiles_pins_rev":"p1","dashboard_lock_revision":"off"}""") }
     private val clientsClosed = mutableListOf<Int>()
+    private var onClientClose: () -> Unit = {}
     private var clientSerial = 0
 
     private fun descriptorJson(aliasSize: Int? = null) = toJson(
@@ -104,6 +105,7 @@ class WebTileSessionsTest {
         override fun close() {
             closed = true
             clientsClosed += serial
+            onClientClose()
         }
     }
 
@@ -393,15 +395,39 @@ class WebTileSessionsTest {
     }
 
     @Test
+    fun aRevocationDuringSupersessionLeavesNeitherView() {
+        val first = opened()
+        val tokens = WebTileViewTokens().apply { receive(first.token) }
+        val dismissed = mutableListOf<String>()
+        sessions.setSink(first) { token, reason ->
+            assertEquals(WebTileClose.SUPERSEDED, reason)
+            if (tokens.shouldEnd(token)) dismissed += token
+        }
+        onClientClose = {
+            onClientClose = {}
+            sessions.onFresh(TilesFresh(6, TilesStatus(TilesAvailability.On("p"), "changed")))
+        }
+        val next = sessions.open(req()) { results += it }
+        drain()
+        assertEquals(listOf(first.token), dismissed)
+        assertEquals(listOf(first.token), started)
+        assertEquals(WebTileClose.SILENT, next.closed)
+        assertEquals(WebTileOpenResult.Unavailable("not_available"), results.last())
+        assertFalse(sessions.active())
+        assertTrue(liveSessions.isEmpty())
+    }
+
+    @Test
     fun aSupersededSessionsRevokeNeverReachesTheNewOne() {
         val first = opened()
         val firstRevokes = revokes(first)
         val second = opened()
         val secondRevokes = revokes(second)
-        assertTrue(firstRevokes.isEmpty(), "supersede sends no revoke to the shared view")
+        assertEquals(listOf(WebTileClose.SUPERSEDED), firstRevokes)
+        assertNotNull(sessions.relay(second, """{"id":"r1","op":"store.get"}"""))
         sessions.onLock()
         assertEquals(listOf(WebTileClose.SILENT), secondRevokes)
-        assertTrue(firstRevokes.isEmpty())
+        assertEquals(listOf(WebTileClose.SUPERSEDED), firstRevokes)
     }
 
     // ---- lock, close half ----

@@ -3,6 +3,7 @@
 
 package app.solstone.platform.tilehost
 
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,6 +12,22 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
 class TileHostFoundationTest {
+    @Test
+    fun aQueuedReplyRechecksItsHostAndSessionOnDelivery() {
+        val closed = AtomicBoolean(false)
+        var admitted = true
+        val delivered = mutableListOf<String>()
+        val success = tileReply(closed, { admitted }) { delivered += "stale data" }
+        val error = tileReply(closed, { admitted }) { delivered += "stale error" }
+        admitted = false
+        error.run()
+        closed.set(true)
+        admitted = true
+        success.run()
+        tileReply(AtomicBoolean(false), { admitted }) { delivered += "replacement" }.run()
+        assertEquals(listOf("replacement"), delivered)
+    }
+
     @Test
     fun proxyAdmissionRequiresTheCurrentOpeningsOwnAcknowledgement() {
         val gate = TileProxyGate()

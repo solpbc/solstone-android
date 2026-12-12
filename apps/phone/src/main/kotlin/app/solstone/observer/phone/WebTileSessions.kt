@@ -198,9 +198,9 @@ internal class WebTileSessions(
                 o
             }
         }
-        // The view is one singleTask activity: the new token reaches it through onNewIntent, so the
-        // superseded session gets no revoke that could finish it first.
-        old?.let { close(it, WebTileClose.SUPERSEDED, notify = false, failure = WebTileOpenFailure.BUSY) }
+        // Revoke the old token even if a lock cancels this opening before it can send its intent.
+        // SUPERSEDED detaches the old content without finishing the shared singleTask activity.
+        old?.let { close(it, WebTileClose.SUPERSEDED, notify = true, failure = WebTileOpenFailure.BUSY) }
         if (isClosed(s)) {
             deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
             return s
@@ -746,10 +746,10 @@ internal class WebTileSessions(
             lock.notifyAll()
             Quad(s.sink.also { s.sink = null }, was, s.client, s.sessionId)
         }
+        if (notify) runCatching { sink?.revoked(s.token, close) }
         s.cancelWatchdog?.invoke()
         deliver(s, result)
         client?.closeQuietly()
-        if (notify) runCatching { sink?.revoked(s.token, close) }
         if (wasCurrent) effects.setTileVisible(false)
         if (sid != null) closeLater(sid)
     }

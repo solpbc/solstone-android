@@ -360,10 +360,12 @@ class WebTileActivity : SolstoneTileActivity() {
 
     /** A push, an answer or a refusal: acts only for the newest token. */
     private fun onClosed(token: String, close: WebTileClose) {
-        if (token != tokens.current || isDestroyed) return
+        if (!tokens.shouldEnd(token) || isDestroyed) return
         if (close == WebTileClose.SUPERSEDED) {
-            // `begin()` always starts the view with the new token; wait for it, briefly.
+            // The next intent may already be in flight or may have been canceled by a lock.
             hide()
+            detach()
+            showLoading()
             if (supersedeWait == null) {
                 val wait = Runnable { if (tokens.current == token) finish() }
                 supersedeWait = wait
@@ -371,7 +373,7 @@ class WebTileActivity : SolstoneTileActivity() {
             }
             return
         }
-        val notice = WebTileNotice.of(close) ?: return finish()
+        val notice = WebTileNotice.of(close) ?: return ownerGone()
         endWith(notice)
     }
 
@@ -382,7 +384,10 @@ class WebTileActivity : SolstoneTileActivity() {
     }
 
     private fun ownerGone() {
+        hide()
+        tokens.clear()
         detach()
+        showLoading()
         finish()
     }
 
