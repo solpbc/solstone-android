@@ -748,11 +748,6 @@ private fun deliverResumable(
                 }
                 is ResumableChunkOutcome.OffsetMismatch -> {
                     offsetMismatchAttempts++
-                    if (offsetMismatchAttempts > MAX_OFFSET_RESYNC_ATTEMPTS) {
-                        store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
-                        retried("upload-chunk", "offset-mismatch-loop")
-                        return ItemStep.RETRY
-                    }
                     val resync = wire.uploadStatus(uploadId, id, totalBytes, 0)
                     stopped(store, id, pairingCurrent)?.let { return it }
                     when (resync) {
@@ -767,6 +762,11 @@ private fun deliverResumable(
                                 phase = RESUMABLE_UPLOAD_PHASE_SENDING,
                                 resuming = true,
                             )
+                            if (offsetMismatchAttempts > MAX_OFFSET_RESYNC_ATTEMPTS) {
+                                store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
+                                retried("upload-chunk", "offset-mismatch-loop")
+                                return ItemStep.RETRY
+                            }
                         }
                         ResumableStatusOutcome.UploadNotFound -> {
                             store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
@@ -836,18 +836,18 @@ private fun deliverResumable(
             }
             is ResumableCommitOutcome.Incomplete -> {
                 commitIncompleteResyncs++
-                if (commitIncompleteResyncs > MAX_COMMIT_INCOMPLETE_RESYNCS) {
-                    store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
-                    retried("upload-commit", "incomplete-loop")
-                    return ItemStep.RETRY
-                }
                 val resync = wire.uploadStatus(uploadId, id, totalBytes, 0)
                 stopped(store, id, pairingCurrent)?.let { return it }
                 when (resync) {
                     is ResumableStatusOutcome.Open -> {
-                        offset = resync.nextOffset.coerceIn(0L, totalBytes)
+                        offset = resync.nextOffset
                         chunkBytes = resync.chunkBytes
                         store.recordUploadProgress(id, uploadId, instanceId, offset, RESUMABLE_UPLOAD_PHASE_SENDING, resuming = true)
+                        if (commitIncompleteResyncs > MAX_COMMIT_INCOMPLETE_RESYNCS) {
+                            store.recordUploadPhase(id, RESUMABLE_UPLOAD_PHASE_PAUSED)
+                            retried("upload-commit", "incomplete-loop")
+                            return ItemStep.RETRY
+                        }
                     }
                     ResumableStatusOutcome.UploadNotFound -> {
                         store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
