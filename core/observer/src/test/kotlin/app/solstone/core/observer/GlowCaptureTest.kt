@@ -106,12 +106,13 @@ class GlowCaptureTest {
     private inner class Journal : PlHttpClient {
         var reply: (String, MutableMap<String, Any>) -> Int = { _, _ -> 201 }
         var status = """{"capabilities":["glow"]}"""
+        var statusBytes: ByteArray? = null
         val sent = mutableListOf<Pair<String, ByteArray>>()
         var bundles = 0
         var bundle = bundle(emptyList())
         override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
             fun answer(code: Int, bytes: ByteArray) = HttpResponse(code, emptyMap(), bytes)
-            if (path == "/api/system/status") return answer(200, status.toByteArray())
+            if (path == "/api/system/status") return answer(200, statusBytes ?: status.toByteArray())
             if (path.endsWith("/bundle")) { bundles++; return answer(200, bundle) }
             assertEquals("POST", method)
             assertEquals("3", headers["X-Solstone-Protocol-Version"])
@@ -262,6 +263,30 @@ class GlowCaptureTest {
         assertFalse(root.resolve("cache").exists())
     }
 
+    @Test fun aLoadedSceneLosesItsGenerationOnUnlinkEvenForTheSamePeer() {
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        val original = queue.generation()
+        assertNotNull(queue.load())
+        queue.pair(null)
+        queue.pair("a")
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertTrue(queue.available())
+        assertNotEquals(original, queue.generation())
+        val second = queue.generation()
+        thought()
+        journal.statusBytes = """{"capabilities":["glow"],"bad":"x"}""".toByteArray().apply { this[size - 3] = -1 }
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        assertTrue(journal.sent.isEmpty())
+        assertNotNull(queue.load())
+        journal.statusBytes = null
+        journal.status = """{"capabilities":[]}"""
+        queue.sync(journal, "a") { true }
+        assertFalse(queue.available())
+        assertNotEquals(second, queue.generation())
+    }
+
     @Test fun corruptAndSwappedPackagesAreRefused() {
         val ok = bundle(listOf("🌌".repeat(24)))
         val data = GlowBundle.verified(ok)
@@ -308,6 +333,28 @@ class GlowCaptureTest {
             assertEquals(1, queue.pending())
         }
     }
+    @Test fun modeAndCloseFailuresRetainWordsAndOnlyExtendAnOpenTypingInterval() {
+        for (phase in listOf("typing", "voice", "enter", "return", "finish")) {
+            val capture = open().apply { typing(100); edit("saved", 200) }
+            if (phase == "voice" || phase == "enter") capture.voice(250)
+            capture.checkpoint(8000)
+            val file = if (phase == "finish") "elapsed" else "writing"
+            val obstruction = root.resolve("active/${capture.id}/$file.tmp")
+            assertTrue(obstruction.mkdir())
+            when (phase) {
+                "enter" -> assertFails { capture.typing(8100) }
+                "return" -> assertFails { capture.voice(8100) }
+                "finish" -> assertFails { capture.finish(8100) }
+            }
+            assertTrue(obstruction.delete())
+            assertTrue(GlowCapture.recover(root))
+            val items = sealed(capture.id).resolve("0").json()["items"] as List<*>
+            val data = Base64.getDecoder().decode((items.single() as Map<*, *>)["data"] as String)
+            val end = if (phase == "voice" || phase == "enter") 250 else 8000
+            assertEquals("""{"typing_ms":[[100,$end]],"text":"saved"}""", data.decodeToString())
+        }
+    }
+
     @Test fun failedEditCannotBeRewrittenAtCloseOrRecoveredAfterDeath() {
         for (failure in listOf("editing.tmp", "writing.tmp")) for (normal in listOf(true, false)) {
             val capture = open().apply { samples(0, ByteArray(32)); typing(1); edit("obsolete", 2); checkpoint(4000) }

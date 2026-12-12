@@ -59,41 +59,47 @@ class GlowCapture private constructor(private val dir: File) {
     @Synchronized fun typing(ms: Long) {
         check(!closed && typingStart == null && ms >= voiceEnd)
         typingStart = ms
-        writeText(text, ms)
+        writeText(text, ms, active = true)
     }
 
     @Synchronized fun edit(value: String, ms: Long) {
         check(!closed && typingStart != null)
-        writeText(value, ms)
+        writeText(value, ms, active = true)
     }
 
-    private fun writeText(value: String, ms: Long) {
+    private fun writeText(value: String, ms: Long, active: Boolean) {
         val from = checkNotNull(typingStart)
         require(ms >= from)
-        // Once editing begins the previous draft must not be sent on a failed save.
-        val dirty = dir.resolve("editing")
         check(!failedEdit)
-        failedEdit = true
-        try {
-            dirty.commitBytes(byteArrayOf(1))
-        } catch (error: Exception) {
-            // A full disk may not admit the invalidation marker. The caller
-            // rejects the edit and the previous value must never be replayed.
-            dir.resolve("writing").delete()
-            dir.forceDirectory()
-            throw error
+        val replaced = value != text
+        val dirty = dir.resolve("editing")
+        // Never invalidate acknowledged words for a mode or timing update.
+        // A replacement/erasure must invalidate the superseded draft first.
+        if (replaced) {
+            failedEdit = true
+            try {
+                dirty.commitBytes(byteArrayOf(1))
+            } catch (error: Exception) {
+                dir.resolve("writing").delete()
+                dir.forceDirectory()
+                throw error
+            }
         }
-        dir.resolve("writing").commitJson(mapOf("typing_ms" to typing + listOf(listOf(from, ms)), "text" to value))
+        dir.resolve("writing").commitJson(mapOf(
+            "typing_ms" to typing + listOf(listOf(from, ms)), "text" to value, "active" to active,
+        ))
         text = value
-        check(dirty.delete())
-        failedEdit = false
-        dir.forceDirectory()
+        if (replaced) {
+            check(dirty.delete())
+            failedEdit = false
+            dir.forceDirectory()
+        }
         elapsed = maxOf(elapsed, ms)
     }
 
     @Synchronized fun voice(ms: Long) {
         val from = typingStart ?: return
-        writeText(text, ms)
+        writeText(text, ms, active = false)
         typing.add(listOf(from, ms))
         typingStart = null
         voiceEnd = ms
@@ -128,7 +134,6 @@ class GlowCapture private constructor(private val dir: File) {
 
     @Synchronized fun finish(ms: Long) {
         check(!closed)
-        if (!failedEdit) voice(ms)
         checkpoint(ms)
         closed = true
     }
@@ -212,12 +217,19 @@ class GlowCapture private constructor(private val dir: File) {
                 val fields = file.nameWithoutExtension.split('-')
                 add(fields[1], fields[2].toLong(), file.readBytes())
             }
-            if (validText) writing.inputStream().use { input ->
-                val buf = ByteArray(GLOW_ITEM_LIMIT)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n <= 0) break
-                    add("writing", null, buf.copyOf(n))
+            if (record != null) {
+                val intervals = record["typing_ms"] as List<*>
+                val times = if (record["active"] == true) {
+                    val last = intervals.last() as List<*>
+                    intervals.dropLast(1) + listOf(listOf(last.first(), duration))
+                } else intervals
+                val data = toJson(mapOf("typing_ms" to times, "text" to record["text"]))
+                    .encodeToByteArray(throwOnInvalidSequence = true)
+                var offset = 0
+                while (offset < data.size) {
+                    val end = offset + minOf(GLOW_ITEM_LIMIT, data.size - offset)
+                    add("writing", null, data.copyOfRange(offset, end))
+                    offset = end
                 }
             }
             flush()

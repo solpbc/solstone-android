@@ -536,6 +536,7 @@ sealed class WalkOutcome {
 }
 
 sealed class FileExistence {
+    data object Excluded : FileExistence()
     data object Present : FileExistence()
     data object Missing : FileExistence()
     data object Unknown : FileExistence()

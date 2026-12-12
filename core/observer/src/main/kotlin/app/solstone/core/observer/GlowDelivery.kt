@@ -72,24 +72,30 @@ class GlowDelivery(
     private val refreshed = cache.resolve("refreshed")
     private val monitor = Any()
     private var peer: String? = null
-    private var epoch = 0L
+    private var withdrawn = false
+    @Volatile private var epoch = 0L
+
+    // Fence callbacks independently of disk cleanup and of the next peer's readiness.
+    fun generation(): Long = epoch
 
     fun pair(key: String?) = synchronized(monitor) {
-        if (key == peer && epoch > 0) return@synchronized
+        if (key != null && key == peer && epoch > 0) return@synchronized
         epoch++
         peer = null
+        changed()
         if (key == null || !owner.isFile || owner.readText() != key) {
             check(cache.deleteRecursively())
             if (key != null) owner.commitBytes(key.toByteArray())
         }
         peer = key
+        withdrawn = false
         changed()
     }
 
-    fun supported(): Boolean = synchronized(monitor) { peer != null && capable.isFile }
+    fun supported(): Boolean = synchronized(monitor) { !withdrawn && peer != null && capable.isFile }
 
     fun available(): Boolean = synchronized(monitor) {
-        peer != null && capable.isFile && bundle.isFile
+        !withdrawn && peer != null && capable.isFile && bundle.isFile
     }
 
     fun load(): GlowBundle? = synchronized(monitor) {
@@ -98,6 +104,7 @@ class GlowDelivery(
             require(bundle.length() <= GlowBundle.LIMIT)
             GlowBundle.verified(bundle.readBytes())
         }.onFailure {
+            epoch++
             bundle.delete()
             refreshed.delete()
             changed()
@@ -106,6 +113,14 @@ class GlowDelivery(
 
     fun conflicted(): Boolean = synchronized(monitor) {
         peer != null && cache.resolve("conflicts").listFiles().orEmpty().any { it.isFile }
+    }
+
+    private fun withdraw() {
+        if (!withdrawn && capable.exists()) epoch++
+        withdrawn = true
+        changed()
+        if (capable.exists()) check(capable.delete())
+        if (cache.exists()) cache.forceDirectory()
     }
 
     fun pending(): Int = root.resolve("sealed").listFiles().orEmpty().count { it.isDirectory }
@@ -118,17 +133,16 @@ class GlowDelivery(
             val status = readSystemStatus(client)
             if (!valid()) return GlowResult.CHANGED
             if (status.status in listOf(401, 403)) return GlowResult.REFUSED
-            val supported = parseJournalCapability(status.status, status.bodyText(), "glow") ?: return GlowResult.RETRY
+            val supported = parseJournalCapability(status.status, status.body.decodeToString(throwOnInvalidSequence = true), "glow") ?: return GlowResult.RETRY
             var outcome = GlowResult.CLEAN
             val fetch = synchronized(monitor) {
                 if (!valid()) return GlowResult.CHANGED
                 if (!supported) {
-                    if (capable.exists()) check(capable.delete())
-                    if (cache.exists()) cache.forceDirectory()
-                    changed()
+                    withdraw()
                     return GlowResult.CLEAN
                 }
-                if (!capable.isFile) {
+                if (withdrawn || !capable.isFile) {
+                    withdrawn = false
                     capable.commitBytes(byteArrayOf(1))
                     changed()
                 }
@@ -176,10 +190,8 @@ class GlowDelivery(
         synchronized(monitor) {
             if (!current()) return GlowResult.CHANGED
             if (status.status == 401 || status.status == 403) return GlowResult.REFUSED
-            if (parseJournalCapability(status.status, status.bodyText(), "glow") == false) {
-                if (capable.exists()) check(capable.delete())
-                cache.forceDirectory()
-                changed()
+            if (parseJournalCapability(status.status, status.body.decodeToString(throwOnInvalidSequence = true), "glow") == false) {
+                withdraw()
             }
         }
         return GlowResult.CHANGED

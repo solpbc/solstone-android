@@ -54,6 +54,8 @@ data class TreeDescriptor(
     val canonicalPath: String?,
 )
 
+internal class ExcludedCompanion(val documentId: String) : Exception()
+
 /**
  * SAF-backed [FolderFileSystem] built directly on `:platform:folder-sync`'s [SafFolder].
  * Honors complete-or-refused directory walks, skips virtual cloud placeholders,
@@ -405,11 +407,15 @@ class AndroidFolderFileSystem(
         } catch (_: Exception) {
             false
         }
-        if (!ok || PrivateScreens.current?.let {
-                it.hasHistory() && it.excludes(targetFile, stat(treeUri, docId, relPath)?.modifiedMs)
-            } == true) {
+        if (!ok) {
             runCatching { targetFile.delete() }
             return null
+        }
+        if (PrivateScreens.current?.let {
+                it.hasHistory() && it.excludes(targetFile, stat(treeUri, docId, relPath)?.modifiedMs)
+            } == true) {
+            targetFile.delete()
+            throw ExcludedCompanion(docId)
         }
         return digest.digest().toHex()
     }
@@ -525,6 +531,21 @@ class AndroidFolderFileSystem(
             when {
                 doc == null || doc.directory -> FileExistence.Missing
                 doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0 -> FileExistence.Unknown
+                PrivateScreens.current?.hasHistory() == true &&
+                    (doc.file.size ?: 0) <= SCREENSHOT_MAX_BYTES &&
+                    (doc.mimeType?.startsWith("image/") == true ||
+                        extensionLower(relPath) in setOf("png", "jpg", "jpeg", "webp")) -> {
+                    when (detectScreenshot(uri, doc.file, relPath, signal ?: CancellationSignal())) {
+                        null -> FileExistence.Unknown
+                        false -> FileExistence.Present
+                        true -> {
+                            val bytes = readBytes(treeUri, docId, relPath, SCREENSHOT_MAX_BYTES)
+                                ?: return FileExistence.Unknown
+                            if (PrivateScreens.current?.excludes(bytes, doc.file.modifiedMs) == true)
+                                FileExistence.Excluded else FileExistence.Present
+                        }
+                    }
+                }
                 else -> FileExistence.Present
             }
         } catch (_: Exception) {

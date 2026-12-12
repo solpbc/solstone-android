@@ -188,6 +188,31 @@ class AndroidPhotoEdge(
         var usedOriginalRoute = !requiresMediaStoreOriginalRoute
         var extracted: ExtractedPhotoMetadata? = null
         var inspectedViaMediaStore = false
+        var excluded = false
+        fun inspect(bytes: ByteArray, modified: Long?): ExtractedPhotoMetadata? {
+            if (PrivateScreens.current?.excludes(bytes, modified) == true) {
+                excluded = true
+                return null
+            }
+            return inspectStillHeader(bytes)
+        }
+        fun inspectFile(channel: FileChannel, length: Long, modified: Long?): ExtractedPhotoMetadata? {
+            val source = FileChannelSeekableSource(channel, length)
+            if (PrivateScreens.current?.hasHistory() == true && length in 1L..app.solstone.core.screenshots.SCREENSHOT_MAX_BYTES) {
+                val head = ByteArray(minOf(MAX_HEADER_READ_BYTES, length).toInt())
+                if (source.readAt(0L, head, 0, head.size) != head.size) return null
+                if (!app.solstone.core.screenshots.headRulesOutScreenshot(head)) {
+                    val bytes = if (length == head.size.toLong()) head else ByteArray(length.toInt()).also {
+                        if (source.readAt(0L, it, 0, it.size) != it.size) return null
+                    }
+                    if (PrivateScreens.current?.excludes(bytes, modified) == true) {
+                        excluded = true
+                        return null
+                    }
+                }
+            }
+            return inspectStillHeader(source)
+        }
 
         if (requiresMediaStoreOriginalRoute && isExternal && provenBefore && openMediaStoreOriginalDescriptor != null) {
             val before = when (val pre = precheckSafDocument(uri, docId, signal, allowPlaceholder = allowRemote)) {
@@ -211,14 +236,14 @@ class AndroidPhotoEdge(
                             val parsed = if (firstStat != null) {
                                 val channel = FileInputStream(pfd.fileDescriptor).channel
                                 val fileLen = runCatching { channel.size() }.getOrNull() ?: firstStat.st_size
-                                inspectStillHeader(FileChannelSeekableSource(channel, fileLen))
+                                inspectFile(channel, fileLen, before.file.modifiedMs)
                             } else {
                                 val buf = readCappedSequential(
                                     FileInputStream(pfd.fileDescriptor),
                                     MAX_HEADER_READ_BYTES.toInt(),
                                     signal,
                                 )
-                                inspectStillHeader(buf)
+                                inspect(buf, before.file.modifiedMs)
                             }
                             val lastStat = firstStat?.let { Os.fstat(pfd.fileDescriptor) }
                             val after = saf.documentMetadata(uri, docId, signal)
@@ -256,10 +281,10 @@ class AndroidPhotoEdge(
                     if (regular) {
                         val channel = FileInputStream(pfd.fileDescriptor).channel
                         val fileLen = runCatching { channel.size() }.getOrNull() ?: doc.file.size ?: 0L
-                        inspectStillHeader(FileChannelSeekableSource(channel, fileLen))
+                        inspectFile(channel, fileLen, doc.file.modifiedMs)
                     } else {
                         val buf = readCappedSequential(FileInputStream(pfd.fileDescriptor), MAX_HEADER_READ_BYTES.toInt(), signal)
-                        inspectStillHeader(buf)
+                        inspect(buf, doc.file.modifiedMs)
                     }
                 }
             ) {
@@ -270,6 +295,7 @@ class AndroidPhotoEdge(
             }
         }
 
+        if (excluded) return PhotoEdgeMetadataResult.Excluded
         val parsedHeader = extracted ?: return PhotoEdgeMetadataResult.NotSupportedStill
 
         val provenAfter = safOriginalBytesProvenProvider()

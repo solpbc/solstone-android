@@ -168,7 +168,9 @@ private class FakeFolderFs(
         )
     }
 
+    var excluded = setOf<String>()
     override fun checkExists(treeUri: String, documentId: String?, relPath: String): FileExistence {
+        if (relPath in excluded) return FileExistence.Excluded
         if (walkOverrides[treeUri] != null) return FileExistence.Unknown
         return if (trees[treeUri]?.containsKey(relPath) == true) FileExistence.Present else FileExistence.Missing
     }
@@ -803,6 +805,32 @@ class FolderCoreTest {
         assertEquals(FileKind.NOTE, engine.nextDelivery(false)!!.contentFiles.single().kind)
         engine.updateSupported(SupportedList(documentExtensions = setOf("pdf", "pptx"), transcriptExtensions = setOf("txt")))
         assertEquals(setOf(FileKind.DOCUMENT, FileKind.TRANSCRIPT), engine.nextDelivery(false)!!.contentFiles.map { it.kind }.toSet())
+    }
+
+    @Test
+    fun excludedReplacementDropsPendingDetailsAndCompanionWhileANeighborDelivers() {
+        val t0 = 1_795_689_600_000L
+        val clock = TestClock(t0 + 10_000L, 0)
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Private"
+        val engine = FolderEngine(tempLedger(), fs, clock)
+        val id = (engine.beginSetup(tree, "Private", "Private", "primary:Private") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+        for (path in listOf("first.md", "second.md", "kept.md", "details.bin")) {
+            fs.put(tree, path, "data".toByteArray(), t0 + 1000L)
+        }
+        engine.scanAll()
+        clock.advanceMs(300_000L)
+        fs.excluded = setOf("first.md", "details.bin")
+        val staged = engine.nextDelivery(false)!!
+        assertEquals(setOf("second.md", "kept.md"), staged.events.map { it.relPath }.toSet())
+        val replaced = staged.contentFiles.single { it.relPath == "second.md" }
+        engine.excludePending(id, checkNotNull(replaced.documentId))
+        val accepted = engine.nextDelivery(false)!!
+        assertEquals("kept.md", accepted.events.single().relPath)
+        assertEquals("kept.md", accepted.contentFiles.single().relPath)
+        engine.recordOutcome(accepted, DeliveryOutcome.Delivered)
+        assertNull(engine.nextDelivery(false))
     }
 
     @Test

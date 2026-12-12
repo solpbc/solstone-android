@@ -872,12 +872,23 @@ class FoldersSession(
                 if (current == null || current.kinds != delivery.kinds || current.mode == FolderMode.OFF ||
                     current.mode == FolderMode.PAUSED || current.pauseDuringSetup || ownerStopped()
                 ) return FolderStageResult.RETRY
-                if (delivery.events.any { event ->
-                        event.verb != ActivityVerb.REMOVED &&
-                            fs.checkExists(delivery.treeUri, event.documentId, event.relPath) != FileExistence.Present
+                for (event in delivery.events) {
+                    if (event.verb == ActivityVerb.REMOVED) continue
+                    when (fs.checkExists(delivery.treeUri, event.documentId, event.relPath)) {
+                        FileExistence.Present -> Unit
+                        FileExistence.Excluded -> throw ExcludedCompanion(checkNotNull(event.documentId))
+                        else -> return FolderStageResult.RETRY
                     }
-                ) return FolderStageResult.RETRY
+                }
                 uploadPreparedFolderSegment(client, prepared)
+            } catch (excluded: ExcludedCompanion) {
+                if (checks.blocking(15) {
+                        engine.excludePending(delivery.folderId, excluded.documentId)
+                        publishLocked()
+                        true
+                    } != true
+                ) return FolderStageResult.RETRY
+                continue
             } catch (e: IOException) {
                 throw e
             } catch (e: Exception) {

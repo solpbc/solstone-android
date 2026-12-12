@@ -123,6 +123,7 @@ sealed class PhotoEdgeMetadataResult {
         val mediaLocationAccessHeld: Boolean = sourceOriginalTrustworthy,
     ) : PhotoEdgeMetadataResult()
 
+    data object Excluded : PhotoEdgeMetadataResult()
     data object CloudOnly : PhotoEdgeMetadataResult()
     data object NotSupportedStill : PhotoEdgeMetadataResult()
     data object Unavailable : PhotoEdgeMetadataResult()
@@ -1222,7 +1223,7 @@ class PhotoFolderState(
                     rejectedHeaders[file.relPath] = file.sizeBytes to file.mtimeMs
                     changed = true
                 }
-                PhotoEdgeMetadataResult.Unavailable -> Unit
+                PhotoEdgeMetadataResult.Excluded, PhotoEdgeMetadataResult.Unavailable -> Unit
             }
         }
 

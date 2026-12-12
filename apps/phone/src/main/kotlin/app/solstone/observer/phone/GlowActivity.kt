@@ -40,6 +40,7 @@ class GlowActivity : Activity(), ServiceConnection {
     private var mic: GlowMicrophone? = null
     private var capture: GlowCapture? = null
     internal val activeForTest: Boolean get() = live()
+    private var generation = -1L
     private var started = 0L
     private var lease: Closeable? = null
     private var binding = false
@@ -56,9 +57,14 @@ class GlowActivity : Activity(), ServiceConnection {
     private var remote: Messenger? = null
     private var typing = false
     private var notice: TextView? = null
-    private fun elapsedNs() = SystemClock.elapsedRealtimeNanos() - started
+    private fun elapsedNs() = if (started == 0L) 0L else SystemClock.elapsedRealtimeNanos() - started
     private fun elapsed() = elapsedNs() / 1_000_000
-    private fun live() = visible && capture != null && !ended && top && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private fun authorized() = runtime.ready.value && generation == runtime.delivery.generation()
+    private fun interrupted() = getSystemService(AudioManager::class.java).mode in listOf(
+        AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION,
+    )
+    private fun live() = visible && capture != null && !ended && top && authorized() &&
+        !getSystemService(KeyguardManager::class.java).isKeyguardLocked
     private val lock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) { end() }
     }
@@ -150,18 +156,19 @@ class GlowActivity : Activity(), ServiceConnection {
     private fun mount() {
         if (mounted || ended || remote == null || surface.width == 0 || !surface.holder.surface.isValid) return
         val token = surface.hostToken ?: return
+        generation = runtime.delivery.generation()
         mounted = true
         runtime.io.execute {
             val reserved = CaptureExclusion.phone.reserve(5000)
             val bundle = runtime.delivery.load()
             main.post {
-                if (ended || !top || reserved == null || bundle == null || !runtime.ready.value) {
+                if (ended || !top || reserved == null || bundle == null || !authorized() || interrupted()) {
                     reserved?.close()
                     end(true)
                     return@post
                 }
                 lease = reserved
-                runtime.revoke = { end() }
+                runtime.revoke = { if (!authorized()) end() }
                 val name = runtime.preferences.getString("scene", "stars") ?: "stars"
                 send(MOUNT, Bundle().apply {
                     putBinder("token", token)
@@ -190,10 +197,9 @@ class GlowActivity : Activity(), ServiceConnection {
     }
 
     private fun activate(pkg: SurfaceControlViewHost.SurfacePackage) {
-        if (ended || !top || !hasWindowFocus() || !runtime.ready.value ||
+        if (ended || !top || !hasWindowFocus() || !authorized() || interrupted() ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked) { pkg.release(); end(); return }
         try {
-            started = SystemClock.elapsedRealtimeNanos()
             val current = GlowCapture.open(runtime.root, OffsetDateTime.now())
             capture = current
             runtime.screens.begin(current.id, System.currentTimeMillis(), Process.myPid(), ZoneId.systemDefault())
@@ -201,8 +207,9 @@ class GlowActivity : Activity(), ServiceConnection {
             root.viewTreeObserver.registerFrameCommitCallback {
                 main.post {
                     if (ended) return@post
+                    started = SystemClock.elapsedRealtimeNanos()
                     visible = true
-                    if (!live() || !runtime.ready.value) { end(); return@post }
+                    if (!live() || interrupted()) { end(); return@post }
                     camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, ::dismissNotice).also {
                         root.addView(it)
                         it.start()
@@ -219,8 +226,7 @@ class GlowActivity : Activity(), ServiceConnection {
     private val tick = object : Runnable {
         override fun run() {
             if (ended) return
-            val mode = getSystemService(AudioManager::class.java).mode
-            if (!live() || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_RINGTONE) { end(); return }
+            if (!live() || interrupted()) { end(); return }
             val current = capture ?: return
             val at = elapsed()
             runtime.io.execute {
@@ -389,7 +395,7 @@ class GlowActivity : Activity(), ServiceConnection {
         }
         val audio = GlowMicrophone(this, checkNotNull(capture), ::elapsedNs, runtime.preferences.getFloat("gain", 3f),
             runtime.preferences.getString("mic", "") ?: "",
-            { signal("voice", "level" to it) }, ::lostMic)
+            { signal("voice", "level" to it) }, ::failSave, ::authorized, ::lostMic)
         val reason = if (granted(Manifest.permission.RECORD_AUDIO)) audio.start() else "denied"
         if (reason == null) {
             dismissNotice()

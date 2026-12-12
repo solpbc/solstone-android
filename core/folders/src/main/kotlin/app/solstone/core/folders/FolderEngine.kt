@@ -1930,7 +1930,7 @@ class FolderEngine(
                         }
                         continue
                     }
-                    FileExistence.Missing -> {
+                    FileExistence.Excluded, FileExistence.Missing -> {
                         droppedIds.add(ev.id)
                         continue
                     }
@@ -1977,6 +1977,13 @@ class FolderEngine(
             events = selectedEvents,
             contentFiles = stagedFiles,
         )
+    }
+
+    /** A stable document may have been replaced between selection and copying.
+     * Drop that event, never downgrade it to metadata or count it as delivered. */
+    fun excludePending(folderId: String, documentId: String) {
+        val folder = folders.firstOrNull { it.id == folderId } ?: return
+        if (folder.pending.removeAll { it.documentId == documentId }) save()
     }
 
     fun recordOutcome(

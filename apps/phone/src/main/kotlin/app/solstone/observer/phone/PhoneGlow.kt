@@ -40,7 +40,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         conflicted.value = hasConflict()
         supported.value = deliverySupported()
         ready.value = deliveryReady()
-        if (!ready.value) main.post { revoke?.invoke() }
+        main.post { revoke?.invoke() }
     }
 
     private fun hasConflict(): Boolean = delivery.conflicted()

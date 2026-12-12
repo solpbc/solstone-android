@@ -29,6 +29,8 @@ internal class GlowMicrophone(
     private val gain: Float,
     private val device: String,
     private val level: (Float) -> Unit,
+    private val failed: () -> Unit,
+    private val valid: () -> Boolean,
     private val lost: (String) -> Unit,
 ) : Closeable {
     private fun selected() = audio.getDevices(AudioManager.GET_DEVICES_INPUTS)
@@ -46,6 +48,7 @@ internal class GlowMicrophone(
     }
     private var record: AudioRecord? = null
     private var reader: Thread? = null
+    @Volatile private var saveFailed = false
     @Volatile private var stopAt = Long.MAX_VALUE
 
     @SuppressLint("MissingPermission")
@@ -82,7 +85,12 @@ internal class GlowMicrophone(
             val boundary = minOf(stopAt, nowNs())
             val available = (boundary - start) / 62_500L * 2L - position
             val valid = available.coerceIn(0L, used.toLong()).toInt()
-            if (valid > 0) capture.samples(at, chunk.copyOf(valid))
+            if (valid > 0) try {
+                capture.samples(at, chunk.copyOf(valid))
+            } catch (error: Exception) {
+                saveFailed = true
+                throw error
+            }
             position += valid
             if (valid < used) chunk.copyInto(chunk, 0, valid, used)
             used -= valid
@@ -95,7 +103,7 @@ internal class GlowMicrophone(
                     continue
                 }
                 val n = mic.read(buffer, 0, minOf(chunk.size - used, buffer.size))
-                if (n <= 0 || audio.isMicrophoneMute ||
+                if (!valid() || n <= 0 || audio.isMicrophoneMute ||
                     (device.isNotEmpty() && mic.routedDevice?.glowDeviceKey() != device) ||
                     (android.os.Build.VERSION.SDK_INT >= 29 && mic.activeRecordingConfiguration?.isClientSilenced == true)
                 ) break
@@ -114,7 +122,8 @@ internal class GlowMicrophone(
             // No media or device identifiers in diagnostics.
         } finally {
             main.post {
-                if (stopAt == Long.MAX_VALUE) lost(
+                if (saveFailed) failed()
+                else if (stopAt == Long.MAX_VALUE) lost(
                     if (device.isNotEmpty() && selected() == null) "lost" else "unavailable",
                 )
             }
@@ -137,5 +146,6 @@ internal class GlowMicrophone(
             reader?.join(500)
             check(reader?.isAlive != true)
         }
+        check(!saveFailed)
     }
 }
