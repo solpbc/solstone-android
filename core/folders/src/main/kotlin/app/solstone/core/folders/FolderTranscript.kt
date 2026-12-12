@@ -54,11 +54,15 @@ private fun textExportLayout(text: String): Boolean {
 }
 
 internal object StructuredExport {
-    init {
-        System.loadLibrary("solstone_mobile")
+    // A failed class initializer would prevent retry until process restart.
+    private val loaded by lazy { System.loadLibrary("solstone_mobile") }
+
+    fun read(format: Int, bytes: ByteArray): Int {
+        loaded
+        return recognize(format, bytes)
     }
 
-    external fun recognize(format: Int, bytes: ByteArray): Int
+    private external fun recognize(format: Int, bytes: ByteArray): Int
 }
 
 internal enum class Layout { NO_MATCH, TRANSCRIPT, UNREADABLE, FAILED }
@@ -78,7 +82,7 @@ internal fun transcriptLayout(ext: String, bytes: ByteArray?): Layout {
         else -> return Layout.NO_MATCH
     }
     return try {
-        when (StructuredExport.recognize(format, bytes)) {
+        when (StructuredExport.read(format, bytes)) {
             0 -> Layout.NO_MATCH
             1 -> Layout.TRANSCRIPT
             2 -> Layout.UNREADABLE

@@ -410,6 +410,27 @@ class FolderCoreTest {
     }
 
     @Test
+    fun failedProbeLeavesNoLedgerEntryAndRetriesOnScan() {
+        val now = 1_795_689_600_000L
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Drop"
+        fs.put(tree, "chat.tsv", "start\tend\ttext\n0\t1\tHi".toByteArray(), now - 310_000L)
+        val engine = FolderEngine(tempLedger(), fs, TestClock(now))
+        engine.updateSupported(SupportedList(documentExtensions = setOf("tsv"), transcriptExtensions = setOf("tsv")))
+        val id = (engine.beginSetup(tree, "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+        engine.recognizeTranscript = { _, _ -> Layout.FAILED }
+        assertEquals(1L, engine.previewFolderWithItems(id, FolderSpan.TODAY)!!.first.unreadable)
+        engine.confirmFolder(id, FolderSpan.TODAY)
+        engine.scanAll()
+        assertTrue(engine.folderById(id)!!.files.isEmpty())
+        assertNull(engine.nextDelivery(false))
+        engine.recognizeTranscript = ::transcriptLayout
+        engine.scanAll()
+        engine.scanAll()
+        assertEquals(FileKind.TRANSCRIPT, engine.nextDelivery(false)!!.contentFiles.single().kind)
+    }
+
+    @Test
     fun failedRefreshHoldsPendingDocumentUntilRetry() {
         val now = 1_795_689_600_000L
         val fs = FakeFolderFs()

@@ -46,10 +46,13 @@ build() {
         exit 1
     fi
     cargo build --release --locked --target "$rust"
-    mkdir -p "$out/$abi"
+    mkdir -p "$out/$abi" "build/symbols/$abi"
     "$clang" -O2 -shared -fPIC bridge.c "$CARGO_TARGET_DIR/$rust/release/libsolstone_mobile.a" \
         -Wl,--no-undefined,--gc-sections,--version-script=export.map,-soname,libsolstone_mobile.so \
-        -ldl -lm -llog -o "$out/$abi/libsolstone_mobile.so"
+        -ldl -lm -llog -o "build/symbols/$abi/libsolstone_mobile.so"
+    # The consuming application can have a different (or absent) NDK.
+    "$tools/llvm-strip" --strip-unneeded "build/symbols/$abi/libsolstone_mobile.so" \
+        -o "$out/$abi/libsolstone_mobile.so"
 }
 build arm64-v8a aarch64-linux-android
 build armeabi-v7a armv7-linux-androideabi armv7a-linux-androideabi

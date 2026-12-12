@@ -351,6 +351,7 @@ class FolderEngine(
 
     fun updateSupported(list: SupportedList) {
         if (supported == list && awaitingClassification.isEmpty()) return
+        val previouslyBlocked = awaitingClassification.toSet()
         awaitingClassification.clear()
         supported = list
         var changed = false
@@ -363,14 +364,17 @@ class FolderEngine(
                 if (event.kind != FileKind.OTHER && event.kind != FileKind.NOTE && !document) continue
                 val ext = event.metadata.extension ?: continue
                 if (ext !in list.documentExtensions && ext !in list.transcriptExtensions) continue
+                if (event.id in previouslyBlocked) awaitingClassification.add(event.id)
                 val meta = fs.stat(folder.treeUri, event.documentId, event.relPath) ?: continue
                 if (meta.sizeBytes != event.metadata.sizeBytes || meta.modifiedMs != event.metadata.modifiedMs) continue
                 val bytes = readClassification(folder.treeUri, event.documentId, event.relPath, ext, meta.sizeBytes)
+                if (event.id in previouslyBlocked && bytes == null) continue
                 val (kind, rawDelivery) = classifyFile(ext, meta.sizeBytes, false, bytes, folder.kinds, list, recognizeTranscript)
                     ?: run {
                         awaitingClassification.add(event.id)
                         continue
                     }
+                awaitingClassification.remove(event.id)
                 val delivery = folder.effectiveDelivery(kind, rawDelivery)
                 if (kind == event.kind || (kind != FileKind.DOCUMENT && kind != FileKind.TRANSCRIPT && kind != FileKind.OTHER)) continue
                 val hash = if (delivery == DeliveryMode.CONTENT) {

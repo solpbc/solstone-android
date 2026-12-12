@@ -70,7 +70,7 @@ abstract class BuildRust @Inject constructor(private val exec: ExecOperations) :
     }
 }
 
-// All variants use the same optimized library. AGP strips the packaged copy.
+// All variants use the same optimized library. Keep the symbols outside the APK.
 val sdk = androidComponents.sdkComponents.sdkDirectory
 val pinnedNdk = android.ndkVersion
 val buildRust = tasks.register<BuildRust>("buildRust") {
