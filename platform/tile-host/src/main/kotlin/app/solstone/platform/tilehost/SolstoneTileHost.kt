@@ -304,40 +304,53 @@ class SolstoneTileHost private constructor(
                 view: WebView?,
                 request: WebResourceRequest?,
             ): WebResourceResponse {
-                if (closed.get() || !session.isAuthorized()) {
-                    return emptyStatus(403, "Forbidden")
-                }
                 val req = request ?: return emptyStatus(403, "Forbidden")
                 val method = req.method?.uppercase() ?: ""
                 val uri = req.url ?: return emptyStatus(403, "Forbidden")
                 val reqOrigin = "${uri.scheme?.lowercase()}://${uri.host?.lowercase()}" +
                     if (uri.port != -1) ":${uri.port}" else ""
-
-                if (method != "GET" || reqOrigin != origin || uri.encodedQuery != null) {
-                    interceptedMisses.add("$method $uri")
-                    return emptyStatus(403, "Forbidden")
-                }
                 val path = uri.encodedPath?.ifEmpty { "/" } ?: "/"
-                if (path == TilePackage.DATA_MODULE_PATH) {
-                    return jsResponse(buildDataModuleSource(bridgeObjectName))
+
+                val isClosed = closed.get()
+                return when (
+                    val decision = resolveIntercept(
+                        closed = isClosed,
+                        authorized = !isClosed && session.isAuthorized(),
+                        method = method,
+                        reqOrigin = reqOrigin,
+                        expectedOrigin = origin,
+                        hasQuery = uri.encodedQuery != null,
+                        path = path,
+                        pkg = pkg,
+                    )
+                ) {
+                    is InterceptDecision.Forbidden -> {
+                        if (decision.recordMiss) {
+                            interceptedMisses.add("$method $uri")
+                        }
+                        emptyStatus(403, "Forbidden")
+                    }
+                    InterceptDecision.DataModule -> jsResponse(buildDataModuleSource(bridgeObjectName))
+                    InterceptDecision.SolstoneModule -> jsResponse(SOLSTONE_MODULE_SOURCE)
+                    InterceptDecision.PinStoreModule -> jsResponse(buildPinStoreModuleSource(bridgeObjectName))
+                    is InterceptDecision.PackageAsset -> {
+                        val res = decision.resource
+                        val (mime, charset) = splitContentType(res.contentType)
+                        val headers = synthesizedHeaders(res.contentType, res.extraCsp)
+                        WebResourceResponse(
+                            mime,
+                            charset,
+                            200,
+                            "OK",
+                            headers,
+                            ByteArrayInputStream(res.bytes),
+                        )
+                    }
+                    is InterceptDecision.NotFound -> {
+                        interceptedMisses.add("MISS ${decision.path}")
+                        emptyStatus(404, "Not Found")
+                    }
                 }
-                if (path == TilePackage.PIN_STORE_MODULE_PATH) {
-                    return jsResponse(buildPinStoreModuleSource(bridgeObjectName))
-                }
-                val res = pkg.get(path) ?: run {
-                    interceptedMisses.add("MISS $path")
-                    return emptyStatus(404, "Not Found")
-                }
-                val (mime, charset) = splitContentType(res.contentType)
-                val headers = synthesizedHeaders(res.contentType, res.extraCsp)
-                return WebResourceResponse(
-                    mime,
-                    charset,
-                    200,
-                    "OK",
-                    headers,
-                    ByteArrayInputStream(res.bytes),
-                )
             }
 
             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
@@ -496,6 +509,15 @@ class SolstoneTileHost private constructor(
         if (Looper.myLooper() == Looper.getMainLooper()) teardown.run() else mainHandler.post(teardown)
     }
 
+    internal sealed interface InterceptDecision {
+        data class Forbidden(val recordMiss: Boolean) : InterceptDecision
+        data object DataModule : InterceptDecision
+        data object SolstoneModule : InterceptDecision
+        data object PinStoreModule : InterceptDecision
+        data class PackageAsset(val resource: TileResource) : InterceptDecision
+        data class NotFound(val path: String) : InterceptDecision
+    }
+
     companion object {
         /** The journal's `max_message_bytes`: nothing larger crosses the bridge either way. */
         const val MAX_MESSAGE_BYTES = 65_536
@@ -506,6 +528,38 @@ class SolstoneTileHost private constructor(
         const val MAX_PREF_VALUE_BYTES = 4096
         const val TILE_DATA_SUFFIX = "tile"
         const val PROFILE_PREFIX = "soltile-"
+
+        const val SOLSTONE_MODULE_SOURCE =
+            "export const proto = 'solstone.journal.tile'\nexport const v = 1\n"
+
+        internal fun resolveIntercept(
+            closed: Boolean,
+            authorized: Boolean,
+            method: String,
+            reqOrigin: String,
+            expectedOrigin: String,
+            hasQuery: Boolean,
+            path: String,
+            pkg: TilePackage,
+        ): InterceptDecision {
+            if (closed || !authorized) {
+                return InterceptDecision.Forbidden(recordMiss = false)
+            }
+            if (method != "GET" || reqOrigin != expectedOrigin || hasQuery) {
+                return InterceptDecision.Forbidden(recordMiss = true)
+            }
+            if (path == TilePackage.DATA_MODULE_PATH) {
+                return InterceptDecision.DataModule
+            }
+            if (path == TilePackage.SOLSTONE_MODULE_PATH) {
+                return InterceptDecision.SolstoneModule
+            }
+            if (path == TilePackage.PIN_STORE_MODULE_PATH) {
+                return InterceptDecision.PinStoreModule
+            }
+            val res = pkg.get(path) ?: return InterceptDecision.NotFound(path)
+            return InterceptDecision.PackageAsset(res)
+        }
 
         const val HOST_CSP =
             "default-src 'none'; " +

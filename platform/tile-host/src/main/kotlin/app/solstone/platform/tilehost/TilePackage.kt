@@ -49,6 +49,7 @@ class TilePackage private constructor(
         const val MAX_TOTAL_BYTES = 32 * 1024 * 1024
         const val WELL_KNOWN_PREFIX = "/.well-known/web-tiles/"
         const val DATA_MODULE_PATH = "/.well-known/web-tiles/data.js"
+        const val SOLSTONE_MODULE_PATH = "/.well-known/web-tiles/solstone.js"
         const val PIN_STORE_MODULE_PATH = "/.well-known/web-tiles/pin-store.js"
 
         private val BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567"

@@ -116,16 +116,19 @@ class TileHostFoundationTest {
             "/has\u0000null",
             "/double//slash",
             "/.well-known/web-tiles/data.js",
+            "/.well-known/web-tiles/solstone.js",
+            "/.WELL-KNOWN/web-tiles/solstone.js",
             "/.WELL-KNOWN/web-tiles/pin-store.js",
         )
         for (path in rejected) {
             val error = assertFailsWith<TileHostException>("path $path") {
                 TilePackage.validatePath(path)
             }
-            assertTrue(
-                error.code == "invalid_path" || error.code == "reserved_well_known",
-                "path $path code ${error.code}",
-            )
+            if (path.lowercase().startsWith(TilePackage.WELL_KNOWN_PREFIX)) {
+                assertEquals("reserved_well_known", error.code, "path $path")
+            } else {
+                assertEquals("invalid_path", error.code, "path $path")
+            }
         }
         TilePackage.validatePath("/")
         TilePackage.validatePath("/index.html")
@@ -165,6 +168,76 @@ class TileHostFoundationTest {
         val csp = headers["Content-Security-Policy"] ?: error("missing CSP")
         assertTrue(csp.contains("script-src 'self' 'unsafe-inline'"))
         assertTrue(csp.contains("worker-src 'none'"))
+    }
+
+    @Test
+    fun solstoneMarkerDispatchAndClosedRejection() {
+        val manifest = "manifest".toByteArray()
+        val manifestCid = TilePackage.computeCidV1(0x71, manifest)
+        val body = "<p>ok</p>".toByteArray()
+        val bodyCid = TilePackage.computeCidV1(0x55, body)
+        val pkg = TilePackage.fromVerifiedInputs(
+            manifest,
+            manifestCid,
+            listOf(TilePackageInput("/", "text/html; charset=utf-8", body, bodyCid)),
+        )
+        val origin = "https://11111111-2222-4333-8444-555555555555.tile.invalid"
+
+        assertEquals("/.well-known/web-tiles/solstone.js", TilePackage.SOLSTONE_MODULE_PATH)
+        assertEquals(
+            "export const proto = 'solstone.journal.tile'\nexport const v = 1\n",
+            SolstoneTileHost.SOLSTONE_MODULE_SOURCE,
+        )
+
+        fun resolve(
+            path: String,
+            closed: Boolean = false,
+            authorized: Boolean = true,
+            method: String = "GET",
+            reqOrigin: String = origin,
+            hasQuery: Boolean = false,
+        ) = SolstoneTileHost.resolveIntercept(
+            closed = closed,
+            authorized = authorized,
+            method = method,
+            reqOrigin = reqOrigin,
+            expectedOrigin = origin,
+            hasQuery = hasQuery,
+            path = path,
+            pkg = pkg,
+        )
+
+        assertEquals(SolstoneTileHost.InterceptDecision.SolstoneModule, resolve(TilePackage.SOLSTONE_MODULE_PATH))
+        assertEquals(SolstoneTileHost.InterceptDecision.DataModule, resolve(TilePackage.DATA_MODULE_PATH))
+        assertEquals(SolstoneTileHost.InterceptDecision.PinStoreModule, resolve(TilePackage.PIN_STORE_MODULE_PATH))
+        val root = resolve("/")
+        assertTrue(root is SolstoneTileHost.InterceptDecision.PackageAsset && root.resource.path == "/")
+        assertEquals(
+            SolstoneTileHost.InterceptDecision.NotFound("/.well-known/web-tiles/unknown.js"),
+            resolve("/.well-known/web-tiles/unknown.js"),
+        )
+
+        // Closed, deauthorized, query-string, non-GET, or wrong-origin requests return 403, never 404.
+        assertEquals(
+            SolstoneTileHost.InterceptDecision.Forbidden(recordMiss = false),
+            resolve(TilePackage.SOLSTONE_MODULE_PATH, closed = true),
+        )
+        assertEquals(
+            SolstoneTileHost.InterceptDecision.Forbidden(recordMiss = false),
+            resolve(TilePackage.SOLSTONE_MODULE_PATH, authorized = false),
+        )
+        assertEquals(
+            SolstoneTileHost.InterceptDecision.Forbidden(recordMiss = true),
+            resolve(TilePackage.SOLSTONE_MODULE_PATH, hasQuery = true),
+        )
+        assertEquals(
+            SolstoneTileHost.InterceptDecision.Forbidden(recordMiss = true),
+            resolve(TilePackage.SOLSTONE_MODULE_PATH, method = "POST"),
+        )
+        assertEquals(
+            SolstoneTileHost.InterceptDecision.Forbidden(recordMiss = true),
+            resolve(TilePackage.SOLSTONE_MODULE_PATH, reqOrigin = "https://other.tile.invalid"),
+        )
     }
 
     @Test
