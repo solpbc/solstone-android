@@ -575,7 +575,7 @@ class ResumableImportDeliveryTest {
         var rewinds = 0
         journal.onPutChunkOverride = { uploadId, offset, _, _ ->
             if (offset == 300L && rewinds++ < 7) {
-                if (rewinds != 6) journal.sessions.getValue(uploadId).data.reset()
+                journal.sessions.getValue(uploadId).data.reset()
                 HttpResponse(409, emptyMap(), ByteArray(0))
             } else null
         }
@@ -584,12 +584,37 @@ class ResumableImportDeliveryTest {
 
         assertEquals(ImportStageResult.RETRY, send())
         assertEquals(6, rewinds)
+        assertEquals(0L, store.item(id)!!.uploadOffset)
         assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
         assertTrue(journal.calls.none { it.second.endsWith("/commit") || it.second.endsWith("/start") })
 
         // Resume from the last confirmed cursor, then recover from one genuine rewind.
         assertEquals(ImportStageResult.CLEAN, send())
-        assertEquals(listOf(300L, 0L, 300L, 600L), journal.putOffsets.takeLast(4))
+        assertEquals(listOf(0L, 300L, 0L, 300L, 600L), journal.putOffsets.takeLast(5))
+        assertContentEquals(payload, journal.committedBytes[id])
+        assertNull(dao.byId(id))
+    }
+
+    @Test
+    fun repeatedIncompleteCommitsPersistLastRewindBeforeRetry() = withStore { root, dao, store ->
+        val payload = ByteArray(900) { it.toByte() }
+        val id = enqueueFile(root, store, "incomplete.bin", payload)
+        val journal = FakeResumableJournal(thresholdBytes = 500L, chunkBytes = 300L)
+        var attempts = 0
+        journal.onCommitOverride = { uploadId ->
+            if (++attempts <= 3) {
+                journal.sessions.getValue(uploadId).data.reset()
+                HttpResponse(409, emptyMap(), """{"reason_code":"incomplete_upload","next_offset":300}""".toByteArray())
+            } else null
+        }
+        fun send() = deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0",
+            ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+
+        assertEquals(ImportStageResult.RETRY, send())
+        assertEquals(3, attempts)
+        assertEquals(0L, store.item(id)!!.uploadOffset)
+        assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
+        assertEquals(ImportStageResult.CLEAN, send())
         assertContentEquals(payload, journal.committedBytes[id])
         assertNull(dao.byId(id))
     }
