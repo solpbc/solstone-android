@@ -142,7 +142,6 @@ class AndroidFolderFileSystem(
                     // Filter before rename matching, cached classification and photo planning.
                     val privateScreens = PrivateScreens.current
                     if (privateScreens?.hasHistory() == true &&
-                        (ext in setOf("png", "jpg", "jpeg", "webp") || doc.mimeType?.startsWith("image/") == true) &&
                         size <= SCREENSHOT_MAX_BYTES
                     ) {
                         when (detectScreenshot(uri, doc.file, relPath, signal)) {
@@ -532,9 +531,7 @@ class AndroidFolderFileSystem(
                 doc == null || doc.directory -> FileExistence.Missing
                 doc.flags and (Document.FLAG_VIRTUAL_DOCUMENT or Document.FLAG_PARTIAL) != 0 -> FileExistence.Unknown
                 PrivateScreens.current?.hasHistory() == true &&
-                    (doc.file.size ?: 0) <= SCREENSHOT_MAX_BYTES &&
-                    (doc.mimeType?.startsWith("image/") == true ||
-                        extensionLower(relPath) in setOf("png", "jpg", "jpeg", "webp")) -> {
+                    (doc.file.size ?: 0) <= SCREENSHOT_MAX_BYTES -> {
                     when (detectScreenshot(uri, doc.file, relPath, signal ?: CancellationSignal())) {
                         null -> FileExistence.Unknown
                         false -> FileExistence.Present

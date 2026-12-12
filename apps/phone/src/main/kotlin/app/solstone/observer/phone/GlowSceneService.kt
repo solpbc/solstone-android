@@ -129,6 +129,11 @@ class GlowSceneService : Service() {
         io.execute {
             try {
                 val pkg = glowPackage(name, raw)
+                val marker = noBackupFilesDir.resolve("glow-renderer")
+                if (!marker.isFile) {
+                    java.io.FileOutputStream(marker).use { it.write(1); it.fd.sync() }
+                    java.nio.channels.FileChannel.open(noBackupFilesDir.toPath()).use { it.force(true) }
+                }
                 val accept = SolstoneTileHost.prepareProxy(gate)
                 main.post {
                     if (parent != peer) return@post

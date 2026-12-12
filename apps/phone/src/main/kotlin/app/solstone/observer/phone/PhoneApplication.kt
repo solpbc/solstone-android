@@ -195,6 +195,17 @@ class PhoneApplication : ObserverApplication(
     override fun onCreate() {
         if (isIsolatedSecondaryProcess()) {
             super.onCreate()
+            if (BuildConfig.GLOW && TileProcessSupport.isTileProcess(this)) {
+                // Chromium may defer deletion of a profile that is still bound
+                // to a renderer. No tile has persistent profile state. Wipe
+                // only this process's disposable store before WebView starts.
+                val marker = noBackupFilesDir.resolve("glow-renderer")
+                if (marker.isFile) {
+                    val tiles = getDir("webview_" + SolstoneTileHost.TILE_DATA_SUFFIX, MODE_PRIVATE)
+                    check(tiles.deleteRecursively())
+                    check(marker.delete())
+                }
+            }
             SolstoneTileHost.initTileProcess(this)
             return
         }

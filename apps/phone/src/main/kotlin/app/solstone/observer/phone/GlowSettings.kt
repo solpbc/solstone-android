@@ -15,6 +15,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -67,71 +69,80 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
     fun start() {
         if (canOpen) activity.startActivity(Intent(activity, GlowActivity::class.java))
     }
-    if (settings) {
-        AlertDialog(
-            onDismissRequest = { settings = false },
-            title = { Text(glowText("settings.title")) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    when {
-                        Build.VERSION.SDK_INT < 30 -> {
-                            Text(glowText("state.android.os.floor"))
-                            Text(glowText("state.android.os.floor.sub"))
-                        }
-                        !modern -> {
-                            Text(glowText("state.android.webview.floor"))
-                            TextButton(onClick = {
-                                val id = provider?.packageName ?: "com.google.android.webview"
-                                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) }
-                                    .onFailure { activity.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                            }) { Text(glowText("state.android.webview.floor.cta")) }
-                        }
-                        !ready -> {
-                            Text(glowText("state.not.ready"))
-                            TextButton(onClick = { SyncScheduler.enqueueFollowUp(activity, phoneSpec.stream) }) {
-                                Text(glowText("state.not.ready.retry"))
+    if (settings || guide) app.solstone.observer.formfactor.phone.PhoneTheme {
+        if (settings) {
+            AlertDialog(
+                onDismissRequest = { settings = false },
+                title = { Text(glowText("settings.title")) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        when {
+                            Build.VERSION.SDK_INT < 30 -> {
+                                Text(glowText("state.android.os.floor"))
+                                Text(glowText("state.android.os.floor.sub"))
                             }
+                            !modern -> {
+                                Text(glowText("state.android.webview.floor"))
+                                TextButton(onClick = {
+                                    val id = provider?.packageName ?: "com.google.android.webview"
+                                    runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) }
+                                        .onFailure { activity.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                                }) { Text(glowText("state.android.webview.floor.cta")) }
+                            }
+                            !ready -> {
+                                Text(glowText("state.not.ready"))
+                                TextButton(onClick = { SyncScheduler.enqueueFollowUp(activity, phoneSpec.stream) }) {
+                                    Text(glowText("state.not.ready.retry"))
+                                }
+                            }
+                            else -> GlowChoices(activity, glow) { settings = false; guide = true }
                         }
-                        else -> GlowChoices(activity, glow) { settings = false; guide = true }
                     }
-                }
-            },
-            confirmButton = { TextButton(onClick = { settings = false }) { Text(glowText("guide.mobile.cta")) } },
-        )
-    }
-    if (guide && canOpen) {
-        val prefs = glow.preferences
-        val dual = remember { GlowLenses(activity).dual }
-        val lead = when (prefs.getString("camera", "rear")) {
-            "both" -> if (dual) "both" else "rear"
-            "front" -> "front"
-            "off" -> "cameras.off"
-            else -> "rear"
+                },
+                confirmButton = { TextButton(onClick = { settings = false }) { Text(glowText("guide.mobile.cta")) } },
+            )
         }
-        AlertDialog(
-            onDismissRequest = { guide = false },
-            title = { Text(glowText("guide.mobile.title")) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(glowText("guide.mobile.body.$lead"))
-                    val action = if (lead == "cameras.off") "step2.cameras.off" else "step2"
-                    val lens = if (dual && lead != "cameras.off") "dual" else "single"
-                    for (line in listOf("step1", "$action.$lens", "step3.android")) {
-                        Text(glowText("guide.mobile.gestures.$line"), Modifier.padding(top = 12.dp))
+        if (guide && canOpen) {
+            val prefs = glow.preferences
+            val dual = remember { GlowLenses(activity).dual }
+            val lead = when (prefs.getString("camera", "rear")) {
+                "both" -> if (dual) "both" else "rear"
+                "front" -> "front"
+                "off" -> "cameras.off"
+                else -> "rear"
+            }
+            val night = androidx.compose.foundation.isSystemInDarkTheme()
+            AlertDialog(
+                modifier = Modifier.border(1.dp, Color(if (night) 0xff514840 else 0xffe2d7bf), AlertDialogDefaults.shape),
+                containerColor = Color(if (night) 0xff2b231c else 0xfffefcf8),
+                titleContentColor = Color(if (night) 0xfffcf3e4 else 0xff1a1a1a),
+                textContentColor = Color(if (night) 0xffd0c6b8 else 0xff5b5246),
+                onDismissRequest = { guide = false },
+                title = { Text(glowText("guide.mobile.title")) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(glowText("guide.mobile.body.$lead"))
+                        val action = if (lead == "cameras.off") "step2.cameras.off" else "step2"
+                        val lens = if (dual && lead != "cameras.off") "dual" else "single"
+                        for (line in listOf("step1", "$action.$lens", "step3.android")) {
+                            Text(glowText("guide.mobile.gestures.$line"), Modifier.padding(top = 12.dp))
+                        }
                     }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    guide = false
-                    if (!opened) {
-                        glow.preferences.edit().putBoolean("opened", true).apply()
-                        glow.opened.value = true
-                        start()
-                    }
-                }) { Text(glowText("guide.mobile.cta")) }
-            },
-        )
+                },
+                confirmButton = {
+                    Button(colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xffe8913a), contentColor = Color(0xff1a1a1a),
+                    ), onClick = {
+                        guide = false
+                        if (!opened) {
+                            glow.preferences.edit().putBoolean("opened", true).apply()
+                            glow.opened.value = true
+                            start()
+                        }
+                    }) { Text(glowText("guide.mobile.cta")) }
+                },
+            )
+        }
     }
     return PhoneGlowBinding(
         settings = { settings = true },

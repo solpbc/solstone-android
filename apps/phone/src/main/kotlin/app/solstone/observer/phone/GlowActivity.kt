@@ -377,6 +377,7 @@ class GlowActivity : Activity(), ServiceConnection {
         if (!typing) {
             try { capture?.typing(elapsed()) } catch (_: Exception) { failSave(); return }
             typing = true
+            androidx.core.view.WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = false
             signal("state", "mode" to "typing", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())
         }
         editor.visibility = View.VISIBLE
@@ -399,6 +400,7 @@ class GlowActivity : Activity(), ServiceConnection {
         val reason = if (granted(Manifest.permission.RECORD_AUDIO)) audio.start() else "denied"
         if (reason == null) {
             dismissNotice()
+            androidx.core.view.WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = true
             mic = audio
             signal("state", "mode" to "voice", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())
         } else lostMic(reason)

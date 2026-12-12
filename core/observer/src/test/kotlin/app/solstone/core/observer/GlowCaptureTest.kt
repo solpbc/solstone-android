@@ -109,11 +109,12 @@ class GlowCaptureTest {
         var statusBytes: ByteArray? = null
         val sent = mutableListOf<Pair<String, ByteArray>>()
         var bundles = 0
+        var rejectBundle = false
         var bundle = bundle(emptyList())
         override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
             fun answer(code: Int, bytes: ByteArray) = HttpResponse(code, emptyMap(), bytes)
             if (path == "/api/system/status") return answer(200, statusBytes ?: status.toByteArray())
-            if (path.endsWith("/bundle")) { bundles++; return answer(200, bundle) }
+            if (path.endsWith("/bundle")) { bundles++; check(!rejectBundle); return answer(200, bundle) }
             assertEquals("POST", method)
             assertEquals("3", headers["X-Solstone-Protocol-Version"])
             val request = parseJson(checkNotNull(body).decodeToString()) as Map<*, *>
@@ -125,6 +126,19 @@ class GlowCaptureTest {
     }
 
     private fun thought() = open().apply { typing(0); edit("final", 1); finish(1); seal() }
+
+    @Test fun throwingRefreshCannotStarveIngest() {
+        var time = 10L
+        val journal = Journal().apply { rejectBundle = true }
+        val queue = GlowDelivery(root, now = { time }).apply { pair("a") }
+        repeat(2) {
+            thought()
+            assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+            assertEquals(0, queue.pending())
+            time += 31_000
+        }
+        assertEquals(2, journal.bundles)
+    }
 
     @Test fun lostFinishReceiptAndNewWorker() {
         thought()
@@ -361,6 +375,9 @@ class GlowCaptureTest {
             val obstruction = root.resolve("active/${capture.id}/$failure")
             assertTrue(obstruction.mkdir())
             assertFails { capture.edit("", 4001) }
+            // No deletion succeeded or was needed, even if the temporary
+            // marker could not be created. The stale file still exists.
+            assertEquals(0, root.resolve("active/${capture.id}/writing").inputStream().use { it.read() })
             assertTrue(obstruction.delete())
             if (normal) { capture.finish(4100); capture.seal() }
             else assertTrue(GlowCapture.recover(root))

@@ -81,18 +81,35 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         }
     }
 
+    private val links = Any()
+
+    private fun reconcile(snapshot: PairingGraphSnapshot? = null): String? = synchronized(links) {
+        // An unlink may have been followed by another confirmation before its
+        // observer runs. Honor the invalidation, then use the latest authority.
+        if (snapshot != null && (snapshot !is PairingGraphSnapshot.Committed ||
+                snapshot.home.state != IdentityState.PAIRED)) delivery.pair(null)
+        authorized().also { delivery.pair(it) }
+    }
+
     fun follow() {
         var previous: String? = null
-        fun update() {
-            val peer = authorized()
-            runCatching { delivery.pair(peer) }.onFailure { ready.value = false; failed.value = true }
-            val old = previous
-            previous = peer
-            if (peer != null && peer != old) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)
+        fun update(snapshot: PairingGraphSnapshot? = null) {
+            val enqueue = synchronized(links) {
+                val peer = runCatching { reconcile(snapshot) }.getOrElse {
+                    ready.value = false
+                    main.post { revoke?.invoke() }
+                    failed.value = true
+                    null
+                }
+                val old = previous
+                previous = peer
+                peer != null && (peer != old || snapshot != null && snapshot !is PairingGraphSnapshot.Committed)
+            }
+            if (enqueue) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)
         }
-        stores.publisher.subscribe { update() }
-        stores.journalConfirmationStore.addListener(::update)
-        stores.pairingRefusalStore?.addListener(::update)
+        stores.publisher.subscribe { update(it) }
+        stores.journalConfirmationStore.addListener { update() }
+        stores.pairingRefusalStore?.addListener { update() }
         update()
     }
 
@@ -101,7 +118,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     }
 
     fun deliver(client: PlHttpClient, fingerprint: String, current: () -> Boolean): GlowResult {
-        if (authorized() != fingerprint) return GlowResult.CHANGED
+        if (reconcile() != fingerprint) return GlowResult.CHANGED
         val outcome = delivery.sync(client, fingerprint) { current() && authorized() == fingerprint }
         return outcome
     }

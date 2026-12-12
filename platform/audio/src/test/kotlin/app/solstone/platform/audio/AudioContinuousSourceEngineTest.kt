@@ -972,7 +972,37 @@ class AudioContinuousSourceEngineTest {
         return sink.emissions.first()
     }
 
+    @Test
+    fun failedNativeReleasePreventsPrivateCaptureAfterTheEngineStops() {
+        val gate = app.solstone.core.sources.CaptureExclusion()
+        val finished = CountDownLatch(1)
+        val now = AtomicLong(OFF_BOUNDARY_EPOCH_MS)
+        val engine = createEngine(
+            exclusion = gate,
+            nowProvider = now::get,
+            sleeper = { now.addAndGet(AudioContinuousSourceEngine.WINDOW_MS) },
+            recorderFactory = object : AudioRecorderFactory {
+                override fun create(output: File) = object : AudioRecording {
+                    override val released = false
+                    override fun start() = Unit
+                    override fun finish(): RecordingFinishResult {
+                        finished.countDown()
+                        throw IllegalStateException("no release")
+                    }
+                    override fun discard() = Unit
+                    override fun silenced() = app.solstone.core.model.SilencedFact.UNKNOWN
+                }
+            },
+        )
+        try {
+            engine.start(EmissionSink { })
+            assertTrue(finished.await(2, TimeUnit.SECONDS))
+        } finally { engine.stop() }
+        assertEquals(null, gate.reserve(20))
+    }
+
     private fun createEngine(
+        exclusion: app.solstone.core.sources.CaptureExclusion = app.solstone.core.sources.CaptureExclusion.phone,
         outputDirectory: File = tempDirectory(),
         storageStatus: StorageStatus = okStorage(),
         remuxer: AacAdtsRemuxer = FakeAacRemuxer(),
@@ -983,6 +1013,7 @@ class AudioContinuousSourceEngineTest {
         zoneProvider: () -> ZoneId = { ZoneId.systemDefault() },
         diag: (String) -> Unit = {},
     ): AudioContinuousSourceEngine = AudioContinuousSourceEngine(
+        exclusion = exclusion,
         outputDirectory = outputDirectory,
         storageStatus = storageStatus,
         remuxer = remuxer,
@@ -1030,6 +1061,7 @@ class AudioContinuousSourceEngineTest {
         private val finishError: RuntimeException?,
         private val silenced: SilencedFact,
     ) : AudioRecording {
+        override val released = true
         override fun start() {
             startError?.let { throw it }
             output.parentFile?.mkdirs()
@@ -1053,6 +1085,7 @@ class AudioContinuousSourceEngineTest {
     ) : AudioRecorderFactory {
         override fun create(output: File): AudioRecording =
             object : AudioRecording {
+                override val released = true
                 override fun start() {
                     output.parentFile?.mkdirs()
                     output.writeBytes(AUDIO_BYTES)
@@ -1081,6 +1114,7 @@ class AudioContinuousSourceEngineTest {
         override fun create(output: File): AudioRecording {
             val waits = creations.getAndIncrement() == 0
             return object : AudioRecording {
+                override val released = true
                 override fun start() {
                     output.parentFile?.mkdirs()
                     output.writeBytes(AUDIO_BYTES)
@@ -1164,6 +1198,7 @@ class AudioContinuousSourceEngineTest {
         override fun create(output: File): AudioRecording =
             if (creations.getAndIncrement() == 0) {
                 object : AudioRecording {
+                    override val released = true
                     override fun start() {
                         firstStartEntered.countDown()
                         awaitIgnoringInterrupts(allowFirstStart)

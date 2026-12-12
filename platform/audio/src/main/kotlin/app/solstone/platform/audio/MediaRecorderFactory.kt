@@ -13,11 +13,14 @@ class MediaRecorderFactory : AudioRecorderFactory {
 }
 
 private class MediaRecording(private val output: File) : AudioRecording {
+    @Volatile override var released = true
+        private set
     private val lock = Any()
     private var recorder: MediaRecorder? = null
 
     override fun start() {
         val localRecorder = MediaRecorder()
+        released = false
         try {
             localRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
             localRecorder.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
@@ -30,7 +33,7 @@ private class MediaRecording(private val output: File) : AudioRecording {
             localRecorder.start()
             synchronized(lock) { recorder = localRecorder }
         } catch (error: Exception) {
-            runCatching { localRecorder.release() }
+            released = runCatching { localRecorder.release() }.isSuccess
             throw error
         }
     }
@@ -41,7 +44,7 @@ private class MediaRecording(private val output: File) : AudioRecording {
         }
         if (localRecorder != null) {
             val stopResult = runCatching { localRecorder.stop() }
-            runCatching { localRecorder.release() }
+            released = runCatching { localRecorder.release() }.isSuccess
             stopResult.exceptionOrNull()?.let { return RecordingFinishResult.Failure(it) }
         }
         return RecordingFinishResult.Success(output.length())
@@ -53,7 +56,7 @@ private class MediaRecording(private val output: File) : AudioRecording {
         }
         if (localRecorder != null) {
             runCatching { localRecorder.stop() }
-            runCatching { localRecorder.release() }
+            released = runCatching { localRecorder.release() }.isSuccess
         }
     }
 

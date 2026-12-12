@@ -157,11 +157,17 @@ class GlowDelivery(
                 }
             }
             if (fetch && valid()) {
-                val response = client.request("GET", "$BASE/bundle", headers, null, GlowBundle.LIMIT)
+                val response = try {
+                    client.request("GET", "$BASE/bundle", headers, null, GlowBundle.LIMIT)
+                } catch (_: Exception) {
+                    // Bundle size and decoding limits are independent of ingestion.
+                    null
+                }
                 if (!valid()) return GlowResult.CHANGED
-                if (response.status in listOf(401, 403)) return GlowResult.REFUSED
-                if (response.status in listOf(404, 405)) return refreshAfterMissing(client, ::valid)
-                if (response.status == 200 && runCatching { GlowBundle.verified(response.body) }.isSuccess) {
+                if (response == null) outcome = GlowResult.RETRY
+                else if (response.status in listOf(401, 403)) return GlowResult.REFUSED
+                else if (response.status in listOf(404, 405)) return refreshAfterMissing(client, ::valid)
+                else if (response.status == 200 && runCatching { GlowBundle.verified(response.body) }.isSuccess) {
                     synchronized(monitor) {
                         if (!valid()) return GlowResult.CHANGED
                         bundle.commitBytes(response.body)

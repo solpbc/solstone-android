@@ -77,11 +77,18 @@ class GlowCapture private constructor(private val dir: File) {
         // A replacement/erasure must invalidate the superseded draft first.
         if (replaced) {
             failedEdit = true
+            // Invalidate in place before allocating a replacement. ENOSPC or
+            // a directory refusing creation and deletion cannot resurrect the
+            // old draft. InputFilter accepts nothing before durable staging.
+            val previous = dir.resolve("writing")
+            if (previous.isFile) java.io.RandomAccessFile(previous, "rw").use {
+                it.write(0)
+                it.fd.sync()
+            }
             try {
                 dirty.commitBytes(byteArrayOf(1))
             } catch (error: Exception) {
-                dir.resolve("writing").delete()
-                dir.forceDirectory()
+                check(!previous.exists() || previous.inputStream().use { it.read() } != '{'.code)
                 throw error
             }
         }
@@ -171,7 +178,8 @@ class GlowCapture private constructor(private val dir: File) {
             val media = checkNotNull(dir.listFiles()).filter { it.extension == "media" }
                 .sortedBy { it.name.substringBefore('-').toInt() }
             val writing = dir.resolve("writing")
-            val validText = !dir.resolve("editing").exists() && writing.exists()
+            val validText = !dir.resolve("editing").exists() && writing.isFile &&
+                writing.inputStream().use { it.read() == '{'.code }
             val record = if (validText) writing.json() else null
             val hasText = !(record?.get("text") as String?).isNullOrEmpty()
             val elapsed = dir.resolve("elapsed")

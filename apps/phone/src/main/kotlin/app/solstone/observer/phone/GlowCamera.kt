@@ -72,7 +72,27 @@ internal class GlowCamera(
         val cap = minOf(.86f * area.width, .82f * area.height / 1.48f) / density
         widthDp = widthDp.coerceIn(104f, maxOf(104f, cap))
         val w = ((if (layout == "off") 56f else widthDp) * density).roundToInt()
-        layoutParams = FrameLayout.LayoutParams(w, (w * 1.48f).roundToInt())
+        layoutParams = FrameLayout.LayoutParams(w, if (layout == "off") w else (w * 1.48f).roundToInt())
+        invalidate()
+    }
+
+    private val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xaaffffff.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 1.6f * density
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (layout != "off") return
+        val x = width * .5f
+        val y = height * .5f
+        val u = density
+        canvas.drawRoundRect(x - 10*u, y - 6*u, x + 10*u, y + 7*u, 2*u, 2*u, muted)
+        canvas.drawLine(x - 3*u, y - 9*u, x + 3*u, y - 9*u, muted)
+        canvas.drawCircle(x, y, 3.5f*u, muted)
+        canvas.drawLine(x - 10*u, y - 10*u, x + 10*u, y + 10*u, muted)
     }
 
     private fun bound() {

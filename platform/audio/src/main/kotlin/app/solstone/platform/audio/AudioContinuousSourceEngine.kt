@@ -44,6 +44,7 @@ sealed interface RecordingFinishResult {
 }
 
 interface AudioRecording {
+    val released: Boolean
     fun start()
     fun finish(): RecordingFinishResult
     fun discard()
@@ -136,6 +137,7 @@ class AudioContinuousSourceEngine(
     private val recorderFactory: AudioRecorderFactory = MediaRecorderFactory(),
     private val zoneProvider: () -> ZoneId = { ZoneId.systemDefault() },
     private val diag: (String) -> Unit = {},
+    private val exclusion: CaptureExclusion = CaptureExclusion.phone,
 ) : ContinuousSourceEngine, PayloadBytesProvider, SealWindowHoldClient {
     private val running = AtomicBoolean(false)
     private val currentToken = AtomicReference<Any?>(null)
@@ -260,7 +262,7 @@ class AudioContinuousSourceEngine(
     private fun runLoop(sink: EmissionSink, token: Any) {
         var nextRestartGap: GapEvent? = null
         while (running.get() && currentToken.get() === token) {
-            if (CaptureExclusion.phone.held) {
+            if (exclusion.held) {
                 sleeper(100L)
                 continue
             }
@@ -274,7 +276,7 @@ class AudioContinuousSourceEngine(
                 continue
             }
 
-            val lease = CaptureExclusion.phone.ordinary()
+            val lease = exclusion.ordinary()
             if (lease == null) {
                 sleeper(100L)
                 continue
@@ -290,7 +292,10 @@ class AudioContinuousSourceEngine(
             } finally {
                 // The sink queues the feed on the pipeline's one thread, so the window
                 // is released only after the recording has been fed into it.
-                lease.close()
+                // A failed remux can still have released the mic, and a successful
+                // file cannot prove release. Refuse private opens until restart
+                // if the native resource was never positively released.
+                if (held.recorder?.released != false) lease.close()
                 held.release()
             }
         }
@@ -334,6 +339,7 @@ class AudioContinuousSourceEngine(
         var active: ActiveRecording? = null
         try {
             recording = recorderFactory.create(adtsFile)
+            held.recorder = recording
             recording.start()
             active = ActiveRecording(token, recording, attemptId)
             publishActiveRecording(active)
@@ -458,7 +464,7 @@ class AudioContinuousSourceEngine(
 
     private fun sleepUntilWindowEnd(windowEnd: Long, token: Any?): Boolean {
         while (running.get() && currentToken.get() === token) {
-            if (CaptureExclusion.phone.held) return false
+            if (exclusion.held) return false
             val remaining = windowEnd - nowProvider()
             if (remaining <= 0L) return true
             try {
@@ -555,6 +561,7 @@ class AudioContinuousSourceEngine(
     // the window until the recording is fed keeps another source's payload in that window
     // from sealing it first, which would leave the audio late and drop it.
     private class HeldWindow(private val hold: SealWindowHold?) {
+        var recorder: AudioRecording? = null
         private var windowStartEpochMs: Long? = null
 
         fun take(windowStartEpochMs: Long) {
