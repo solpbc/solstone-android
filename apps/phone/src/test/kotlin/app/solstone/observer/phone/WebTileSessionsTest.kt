@@ -1088,7 +1088,7 @@ class WebTileSessionsTest {
         assertNull(sessions.resource(s, jsCid, first))
         assertIs<WebTileOpenAnswer.Closed>(sessions.awaitOpen(s, attachment = first))
         assertEquals(listOf<WebTileOpenResult>(WebTileOpenResult.Opened), results)
-        val third = sessions.reload(s, second)
+        val third = sessions.reload(s, second).generation
         sessions.viewStatus(s, WebTileViewStatus.Failed("renderer"), second)
         sessions.action(s, WebTileAction.MANAGE, second)
         sessions.action(s, WebTileAction.UNPIN, second)
@@ -1106,10 +1106,51 @@ class WebTileSessionsTest {
     }
 
     @Test
+    fun queuedUiWorkCannotOvertakeBinderRevocationOrHostReplacement() {
+        val state = WebTileRemoteState()
+        assertFalse(state.allows(0))
+        state.advance(WebTileReload(1))
+        val old = { state.allows(1) }
+        assertTrue(old())
+        state.advance(WebTileReload(2))
+        assertFalse(old())
+        val queued = { state.allows(2) }
+        assertTrue(queued())
+        state.revoke(WebTileClose.SILENT) // UI thread still busy, no client cleanup yet
+        assertFalse(queued())
+        assertFalse(state.advance(WebTileReload(3)))
+        assertFalse(state.allows(3))
+        val replacement = WebTileRemoteState()
+        assertTrue(replacement.advance(WebTileReload(1)))
+        assertTrue(replacement.allows(1))
+    }
+
+    @Test
+    fun aRejectedReloadCarriesTheLockReasonBeforeTheOneWayRevoke() {
+        val s = opened()
+        val remote = WebTileRemoteState()
+        var pending: WebTileClose? = null
+        val initial = sessions.setSink(s) { _, reason -> pending = reason }
+        remote.advance(WebTileReload(initial))
+        sessions.onLock()
+        assertFalse(remote.advance(sessions.reload(s, initial)))
+        assertEquals(WebTileClose.SILENT, remote.terminal)
+        assertNull(WebTileNotice.of(remote.terminal!!))
+        assertEquals(WebTileClose.SILENT, remote.revoke(assertNotNull(pending)))
+        val next = opened()
+        val live = WebTileRemoteState()
+        val generation = sessions.setSink(next) { _, _ -> }
+        assertTrue(live.advance(sessions.reload(next, generation)))
+        assertNull(live.terminal)
+        sessions.viewStatus(next, WebTileViewStatus.Failed("mount"), live.generation)
+        assertEquals(WebTileClose.FAILED, next.closed)
+    }
+
+    @Test
     fun activityLifecycleReportsRemainValidAcrossMenuReload() {
         val s = opened()
         val activity = sessions.setSink(s) { _, _ -> }
-        assertTrue(sessions.reload(s, activity) > activity)
+        assertTrue(sessions.reload(s, activity).generation > activity)
         assertNull(sessions.visible(s, false, activity))
         assertFalse(s.visible)
         sessions.closeFromView(s, activity)
@@ -1124,7 +1165,7 @@ class WebTileSessionsTest {
         val response = ok("""{"tile_reply":{"id":"r","ok":true},"host_action":{"kind":"open_record","target_kind":"recording","dashboard_path":"/app/calendar/20261207"}}""")
         var second = 0L
         dataReply = { _, _ ->
-            second = sessions.reload(s, first) // the response is still in flight
+            second = sessions.reload(s, first).generation // the response is still in flight
             response
         }
         assertNull(sessions.relay(s, request, first))
@@ -1137,9 +1178,9 @@ class WebTileSessionsTest {
         shellTakes = false
         dataReply = { _, _ -> response }
         assertNotNull(sessions.relay(s, request, second))
-        val third = sessions.reload(s, second)
+        val third = sessions.reload(s, second).generation
         assertNull(sessions.takeHandoff())
-        assertEquals(0L, sessions.reload(s, second))
+        assertEquals(0L, sessions.reload(s, second).generation)
         val reply = assertNotNull(sessions.relay(s, request, third))
         assertFalse(reply.contains("host_action"))
         assertEquals("/app/calendar/20261207", sessions.takeHandoff())

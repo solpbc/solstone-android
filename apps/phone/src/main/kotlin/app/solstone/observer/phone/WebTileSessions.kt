@@ -396,9 +396,11 @@ internal class WebTileSessions(
     }
 
     /** A menu reload retains the session but retires the previous host's reads and pending navigation. */
-    fun reload(s: WebTileSession, generation: Long): Long = synchronized(lock) {
-        if (s.closed != null || current !== s || generation != s.hostGeneration) return 0L
-        advanceHost(s)
+    fun reload(s: WebTileSession, generation: Long): WebTileReload = synchronized(lock) {
+        s.closed?.let { return WebTileReload(0, it) }
+        if (current !== s) return WebTileReload(0, WebTileClose.SUPERSEDED)
+        if (generation != s.hostGeneration) return WebTileReload(0, WebTileClose.SILENT)
+        WebTileReload(advanceHost(s))
     }
 
     private fun advanceHost(s: WebTileSession): Long {

@@ -218,7 +218,8 @@ class WebTileActivity : SolstoneTileActivity() {
         val registered = tokens.registerSink(token) {
             r.setSink { t, close -> main.post { onClosed(t, close) } }
         }
-        r.linkToDeath { main.post { if (tokens.current == token) ownerGone() } }
+        val generation = r.hostGeneration
+        r.linkToDeath { close -> main.post { onClosed(token, close) } }
         main.post {
             if (isChangingConfigurations || (isDestroyed && !isFinishing)) return@post
             if (tokens.current != token || isFinishing) {
@@ -239,7 +240,7 @@ class WebTileActivity : SolstoneTileActivity() {
                 else -> WebTileNotice.FAILED
             }
             main.post {
-                if (!attached(token, r)) return@post
+                if (!attached(token, r) || !r.state.allows(generation)) return@post
                 report(r, WebTileViewStatus.Refused(shortfall))
                 endWith(notice)
             }
@@ -255,13 +256,13 @@ class WebTileActivity : SolstoneTileActivity() {
                 val built = buildPackage(r, p.descriptor)
                 val acceptProxy = SolstoneTileHost.prepareProxy(checkNotNull(gate))
                 main.post {
-                    if (!attached(token, r)) return@post
+                    if (!attached(token, r) || !r.state.allows(generation)) return@post
                     acceptProxy()
-                    mount(token, r, p, built)
+                    if (r.state.allows(generation)) mount(token, r, p, built)
                 }
             } catch (_: Exception) {
                 main.post {
-                    if (!attached(token, r)) return@post
+                    if (!attached(token, r) || !r.state.allows(generation)) return@post
                     report(r, WebTileViewStatus.Failed("verify"))
                     onClosed(token, WebTileClose.FAILED)
                 }
@@ -305,25 +306,33 @@ class WebTileActivity : SolstoneTileActivity() {
         if (buildHost(r, p, built)) {
             report(r, WebTileViewStatus.Mounted)
         } else {
-            report(r, WebTileViewStatus.Failed("mount"))
-            onClosed(token, WebTileClose.FAILED)
+            mountFailed(token, r)
         }
+    }
+
+    private fun mountFailed(token: String, r: WebTileRemote) {
+        val reason = r.state.terminal
+        if (reason == null) report(r, WebTileViewStatus.Failed("mount"))
+        onClosed(token, reason ?: WebTileClose.FAILED)
     }
 
     private fun buildHost(r: WebTileRemote, p: WebTileOpenPayload, built: TilePackage): Boolean = try {
         closeHost()
         // Every opening retries removing earlier tiles' profiles: a deletion Chromium deferred is retried.
         runCatching { SolstoneTileHost.retireOrphanProfiles() }
-        check(r.hostGeneration != 0L)
+        check(r.state.allows(r.hostGeneration))
         val c = RemoteTileClient(r, p.readyJson)
         client = c
-        mountHost(
-            SolstoneTileHost.open(
-                this, built, c,
-                onOwnerInput = { main.post { if (client === c) noteInput() } },
-                onRendererGone = ::onRendererGone,
-            ),
+        val opened = SolstoneTileHost.open(
+            this, built, c,
+            onOwnerInput = { main.post { if (client === c) noteInput() } },
+            onRendererGone = ::onRendererGone,
         )
+        if (!c.isAuthorized()) {
+            opened.close()
+            throw IllegalStateException("tile session closed")
+        }
+        mountHost(opened)
         spinner.visibility = View.GONE
         noticeView.visibility = View.GONE
         moreButton.isEnabled = true
@@ -342,7 +351,7 @@ class WebTileActivity : SolstoneTileActivity() {
     private fun onRendererGone(failed: SolstoneTileHost) {
         val r = remote ?: return
         // The menu disables itself while retiring this host for a reload.
-        if (isDestroyed || isFinishing || !moreButton.isEnabled) return
+        if (isDestroyed || isFinishing || !moreButton.isEnabled || client?.isAuthorized() != true) return
         tokens.rendererGone(failed, host) {
             report(r, WebTileViewStatus.Failed("renderer"))
             endWith(WebTileNotice.FAILED)
@@ -355,7 +364,8 @@ class WebTileActivity : SolstoneTileActivity() {
         val token = attachedToken ?: return
         val closed = r.visible(visible)
         if (!visible) return
-        if (closed == null) reveal() else onClosed(token, closed)
+        val reason = closed ?: r.state.terminal
+        if (reason == null) reveal() else onClosed(token, reason)
     }
 
     /** A push, an answer or a refusal: acts only for the newest token. */
@@ -505,14 +515,15 @@ class WebTileActivity : SolstoneTileActivity() {
         val token = attachedToken ?: return
         if (!attached(token, r) || !moreButton.isEnabled) return
         moreButton.isEnabled = false
+        client?.close()
         io.execute {
             val advanced = r.reload()
+            val generation = r.hostGeneration
             main.post {
                 if (!attached(token, r)) return@post
                 moreButton.isEnabled = true
-                if (!advanced || !buildHost(r, p, built)) {
-                    report(r, WebTileViewStatus.Failed("mount"))
-                    onClosed(token, WebTileClose.FAILED)
+                if (!advanced || !r.state.allows(generation) || !buildHost(r, p, built)) {
+                    mountFailed(token, r)
                 }
             }
         }
@@ -598,10 +609,10 @@ private class RemoteTileClient(private val remote: WebTileRemote, private val re
     @Volatile private var push: ((String) -> Unit)? = null
     private val readySent = AtomicBoolean(false)
 
-    override fun isAuthorized(): Boolean = !closed
+    override fun isAuthorized(): Boolean = !closed && remote.state.allows(generation)
 
     override fun read(requestJson: String): Result<String> {
-        if (closed) return Result.failure(TileHostException("closed", "closed"))
+        if (!isAuthorized()) return Result.failure(TileHostException("closed", "closed"))
         return remote.read(requestJson, generation)?.let { Result.success(it) } ?: Result.failure(TileHostException("closed", "closed"))
     }
 
@@ -611,7 +622,7 @@ private class RemoteTileClient(private val remote: WebTileRemote, private val re
 
     /** The tile is listening: the journal's `ready` is its first data push. */
     override fun notifyReady() {
-        if (closed || !readySent.compareAndSet(false, true)) return
+        if (!isAuthorized() || !readySent.compareAndSet(false, true)) return
         if (readyJson.trimStart().startsWith("{")) push?.invoke(readyJson)
     }
 

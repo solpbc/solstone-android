@@ -6,6 +6,7 @@ package app.solstone.observer.phone
 import android.app.Service
 import android.content.Intent
 import android.os.Binder
+import android.os.DeadObjectException
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
@@ -14,6 +15,7 @@ import android.os.Process
 import app.solstone.core.pl.WebTileAction
 import app.solstone.core.pl.WebTileClose
 import app.solstone.core.pl.WebTileViewStatus
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The channel between the networkless `:tile` process and the owner process. `:tile` binds this
@@ -143,9 +145,10 @@ private class WebTileSessionBinder(
                 reply?.writeLong(generation)
             }
             WebTileWire.TX_RELOAD -> {
-                val generation = sessions.reload(session, data.readLong())
+                val answer = sessions.reload(session, data.readLong())
                 reply?.writeNoException()
-                reply?.writeLong(generation)
+                reply?.writeLong(answer.generation)
+                reply?.writeString(answer.close?.wire)
             }
             else -> return super.onTransact(code, data, reply, flags)
         }
@@ -167,6 +170,30 @@ private class RemoteSink(private val binder: IBinder) : WebTileViewSink {
             data.recycle()
         }
     }
+}
+
+internal data class WebTileReload(val generation: Long, val close: WebTileClose? = null)
+
+/** Binder can revoke while UI work is queued. No pending open or reload can restore a closed remote. */
+internal class WebTileRemoteState {
+    @Volatile var generation = 0L
+        private set
+    private val reason = AtomicReference<WebTileClose?>()
+    val terminal: WebTileClose? get() = reason.get()
+
+    fun revoke(close: WebTileClose): WebTileClose {
+        reason.compareAndSet(null, close)
+        return checkNotNull(terminal)
+    }
+
+    fun advance(answer: WebTileReload): Boolean {
+        answer.close?.let { revoke(it) }
+        if (answer.generation == 0L) return false
+        generation = answer.generation
+        return allows(generation)
+    }
+
+    fun allows(captured: Long): Boolean = captured != 0L && captured == generation && terminal == null
 }
 
 /** The `:tile` side: the owner's session, reached over its binder. Calls block; run them off the main thread. */
@@ -208,14 +235,19 @@ internal class WebTileRemote(private val binder: IBinder) {
         }
     }.getOrNull()
 
-    @Volatile var hostGeneration = 0L
-        private set
+    val state = WebTileRemoteState()
+    val hostGeneration get() = state.generation
 
-    fun reload(): Boolean {
-        val next = runCatching { call(WebTileWire.TX_RELOAD, { it.writeLong(hostGeneration) }) { it.readLong() } }.getOrNull()
-        if (next == null || next == 0L) return false
-        hostGeneration = next
-        return true
+    fun reload(): Boolean = try {
+        val answer = call(WebTileWire.TX_RELOAD, { it.writeLong(hostGeneration) }) { reply ->
+            WebTileReload(reply.readLong(), reply.readString()?.let { WebTileClose.decode(it) })
+        }
+        state.advance(answer)
+    } catch (_: DeadObjectException) {
+        state.revoke(WebTileClose.SILENT)
+        false
+    } catch (_: Exception) {
+        false
     }
 
     fun read(envelope: String, generation: Long): String? = runCatching {
@@ -231,7 +263,7 @@ internal class WebTileRemote(private val binder: IBinder) {
         call(WebTileWire.TX_VISIBLE, { it.writeInt(if (visible) 1 else 0) }) { r ->
             if (r.readInt() == 1) null else WebTileClose.decode(r.readString())
         }
-    }.getOrDefault(WebTileClose.SILENT)
+    }.getOrDefault(WebTileClose.SILENT)?.let { state.revoke(it) }
 
     fun action(action: WebTileAction, generation: Long) {
         runCatching { call(WebTileWire.TX_ACTION, { it.writeLong(generation); it.writeString(action.wire) }) {} }
@@ -258,17 +290,20 @@ internal class WebTileRemote(private val binder: IBinder) {
                 if (!WebTileWire.sameUid()) return false
                 data.enforceInterface(WebTileWire.SINK)
                 val token = data.readString() ?: return true
-                onRevoked(token, WebTileClose.decode(data.readString()))
+                onRevoked(token, state.revoke(WebTileClose.decode(data.readString())))
                 return true
             }
         }
-        hostGeneration = runCatching {
+        val initial = runCatching {
             call(WebTileWire.TX_SET_SINK, { it.writeStrongBinder(sink) }) { it.readLong() }
         }.getOrDefault(0L)
+        state.advance(WebTileReload(initial))
     }
 
-    fun linkToDeath(onDeath: () -> Unit): Boolean =
-        runCatching { binder.linkToDeath({ onDeath() }, 0) }.isSuccess
+    fun linkToDeath(onDeath: (WebTileClose) -> Unit) {
+        fun lost() = onDeath(state.revoke(WebTileClose.SILENT))
+        runCatching { binder.linkToDeath({ lost() }, 0) }.onFailure { lost() }
+    }
 
     companion object {
         /** What `TX_ATTACH` on the broker answered. */
