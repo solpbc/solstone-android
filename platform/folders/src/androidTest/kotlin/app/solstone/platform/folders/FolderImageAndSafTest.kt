@@ -135,6 +135,11 @@ class FolderImageAndSafTest {
         val file = engine.nextDelivery(false)!!.contentFiles.single()
         assertEquals("table.tsv", file.relPath)
         assertEquals(sha256Hex(table), file.contentHash)
+        val staged = File(temp.root, "c_01.tsv")
+        val hash = fs.copyToFileAndHash(tree.toString(), file.documentId, file.relPath, staged, SupportedList().maxContentBytes)
+        assertEquals(file.contentHash, hash)
+        assertTrue(table.contentEquals(staged.readBytes()))
+        assertFalse("cloud" in provider.openedIds)
 
         granted = false
         provider.openedIds.clear()
