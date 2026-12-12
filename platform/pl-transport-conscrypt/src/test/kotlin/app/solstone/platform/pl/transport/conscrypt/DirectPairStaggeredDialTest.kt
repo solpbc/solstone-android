@@ -194,22 +194,15 @@ class DirectPairStaggeredDialTest {
                 byteArrayOf(10, 0, 0, 2),
             ),
         )
-        val bothStarted = CountDownLatch(2)
-        val release = CountDownLatch(1)
+        val loserStarted = CountDownLatch(1)
         val loserClosed = CountDownLatch(1)
+        lateinit var loserOutput: ByteArrayOutputStream
         val requestsSent = AtomicInteger(0)
         val loserRequestsSent = AtomicInteger(0)
 
-        val releaser = Thread {
-            if (bothStarted.await(2, TimeUnit.SECONDS)) {
-                release.countDown()
-            }
-        }.apply { isDaemon = true; start() }
-
         val result = runPair(link = link, staggerMs = 30L) { endpoint, _ ->
-            bothStarted.countDown()
-            assertTrue(release.await(2, TimeUnit.SECONDS))
             if (endpoint.host == "10.0.0.1") {
+                assertTrue(loserStarted.await(2, TimeUnit.SECONDS))
                 CertlessSession(
                     MuxSession(responseDuplex(200, responseJson, requestsSent)),
                     true,
@@ -218,20 +211,23 @@ class DirectPairStaggeredDialTest {
                 // Wait until candidate 1 settles and interrupts us, then return a late
                 // CertlessSession to prove the coordinator closes late losers without writing.
                 try {
+                    loserStarted.countDown()
                     Thread.sleep(5_000L)
+                    error("the losing dial was never interrupted")
                 } catch (_: InterruptedException) {
                     // Expected once candidate 1 wins.
                 }
                 val duplex = responseDuplex(200, responseJson, loserRequestsSent, onClose = { loserClosed.countDown() })
+                loserOutput = duplex.output as ByteArrayOutputStream
                 CertlessSession(MuxSession(duplex), true)
             }
         }
-        releaser.join(2_000L)
 
         assertEquals("10.0.0.1", result.endpoint.host)
         assertEquals(1, requestsSent.get())
-        assertEquals(0, loserRequestsSent.get())
         assertTrue(loserClosed.await(2, TimeUnit.SECONDS), "losing session must be closed")
+        assertEquals(0, loserRequestsSent.get())
+        assertEquals(0, loserOutput.size())
     }
 
     // Falsified by waiting the full stagger interval after an immediate connect refusal instead of

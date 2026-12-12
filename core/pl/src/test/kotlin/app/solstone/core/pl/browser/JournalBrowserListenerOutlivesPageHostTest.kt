@@ -18,7 +18,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -46,7 +48,8 @@ class JournalBrowserListenerOutlivesPageHostTest {
         override fun clear() { record = null }
     }
 
-    private val keeper = JournalBrowserOriginKeeper(MemoryOriginStore())
+    private val store = MemoryOriginStore()
+    private val keeper = JournalBrowserOriginKeeper(store)
 
     private fun session(pairing: PairingGeneration = pairingA) = JournalBrowserSession(
         pairing = { pairing },
@@ -142,13 +145,17 @@ class JournalBrowserListenerOutlivesPageHostTest {
     fun aRetiredOriginLetsItsPortGoAndIsNeverServedAgain() {
         val underA = session(pairingA)
         val a = URI(underA.start().url)
+        val kept = keeper.acquire(pairingA)
+        assertEquals("held", kept.outcome)
+        assertEquals(a.port, kept.listener.port)
+        assertEquals(a.host, "${kept.record.token}.localhost")
         underA.stop()
-        // Unpairing deletes the origin and lets its port go.
+        assertFalse(kept.listener.isClosed)
+        assertEquals(kept.record, store.record)
+        // Another process can claim the port as soon as this listener closes.
         keeper.clear()
-        ServerSocket().use { other ->
-            other.reuseAddress = true
-            other.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), a.port))
-        }
+        assertNull(store.record)
+        assertTrue(kept.listener.isClosed)
         // A different pairing never gets the old token.
         val underB = session(pairingB)
         val b = URI(underB.start().url)
