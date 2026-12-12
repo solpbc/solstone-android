@@ -118,7 +118,7 @@ internal class GlowCamera(
         layout = glowCameraLayout(wanted, lenses.ids.keys, canSplit, disclosed)
         if (layout != wanted) notice("state.camera.unavailable")
         if (layout in lenses.ids) last = layout
-        if (remember) prefs.edit().putString("camera", layout).putString("lastLens", last).apply()
+        if (remember && layout == wanted) prefs.edit().putString("camera", layout).putString("lastLens", last).apply()
         contentDescription = glowText(when {
             layout == "off" -> "camera.reopen.a11y"
             layout == "both" -> "camera.single.a11y"
@@ -147,6 +147,7 @@ internal class GlowCamera(
             return
         }
         when {
+            layout == "off" && lenses.ids.isEmpty() -> notice("state.camera.unavailable")
             layout == "off" -> {
                 widthDp = 104f
                 show(lenses.ids.keys.singleOrNull() ?: last)

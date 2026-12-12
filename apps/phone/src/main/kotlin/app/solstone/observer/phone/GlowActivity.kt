@@ -56,7 +56,14 @@ class GlowActivity : Activity(), ServiceConnection {
     private var top = false
     private var remote: Messenger? = null
     private var typing = false
-    private var notice: TextView? = null
+    private val notices by lazy {
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            root.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = dp(64)
+            })
+        }
+    }
     private fun elapsedNs() = if (started == 0L) 0L else SystemClock.elapsedRealtimeNanos() - started
     private fun elapsed() = elapsedNs() / 1_000_000
     private fun authorized() = runtime.ready.value && generation == runtime.delivery.generation()
@@ -210,7 +217,7 @@ class GlowActivity : Activity(), ServiceConnection {
                     started = SystemClock.elapsedRealtimeNanos()
                     visible = true
                     if (!live() || interrupted()) { end(); return@post }
-                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, ::dismissNotice).also {
+                    camera = GlowCamera(this, runtime, current, ::elapsed, ::live, ::showNotice, { dismissNotice("camera") }).also {
                         root.addView(it)
                         it.start()
                     }
@@ -236,14 +243,15 @@ class GlowActivity : Activity(), ServiceConnection {
         }
     }
 
-    private fun dismissNotice() {
-        notice?.let(root::removeView)
-        notice = null
+    private fun dismissNotice(input: String) {
+        notices.findViewWithTag<TextView>(input)?.let(notices::removeView)
     }
 
     private fun showNotice(key: String) {
-        notice?.let(root::removeView)
+        val input = if (key.startsWith("state.camera")) "camera" else "mic"
+        dismissNotice(input)
         val view = TextView(this).apply {
+            tag = input
             text = glowText(key)
             setTextColor(Color.WHITE)
             setBackgroundColor(0xdd262629.toInt())
@@ -253,9 +261,8 @@ class GlowActivity : Activity(), ServiceConnection {
                 setOnClickListener { end(); appPermissions() }
             }
         }
-        root.addView(view, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(64) })
-        notice = view
-        view.postDelayed({ root.removeView(view) }, if (key.startsWith("state.camera")) 4000 else 6000)
+        notices.addView(view)
+        view.postDelayed({ notices.removeView(view) }, if (input == "camera") 4000 else 6000)
     }
 
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -334,7 +341,7 @@ class GlowActivity : Activity(), ServiceConnection {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
                 override fun afterTextChanged(value: Editable?) {
                     if (!typing || !live()) return
-                    notice?.let(root::removeView)
+                    notices.removeAllViews()
                     post { if (typing) caret() }
                 }
             })
@@ -399,7 +406,7 @@ class GlowActivity : Activity(), ServiceConnection {
             { signal("voice", "level" to it) }, ::failSave, ::authorized, ::lostMic)
         val reason = if (granted(Manifest.permission.RECORD_AUDIO)) audio.start() else "denied"
         if (reason == null) {
-            dismissNotice()
+            dismissNotice("mic")
             androidx.core.view.WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = true
             mic = audio
             signal("state", "mode" to "voice", "reducedMotion" to !android.animation.ValueAnimator.areAnimatorsEnabled())

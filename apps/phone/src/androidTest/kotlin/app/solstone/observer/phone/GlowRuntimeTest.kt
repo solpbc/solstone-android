@@ -183,6 +183,39 @@ class GlowRuntimeTest {
         assertTrue(count > 0)
     }
 
+    @Test fun unavailableLensWithWorkingMicrophone() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(BuildConfig.GLOW && Build.VERSION.SDK_INT >= 30 && args.getString("glowBench") == "disposable")
+        val app = ApplicationProvider.getApplicationContext<PhoneApplication>()
+        assumeTrue(!GlowLenses(app).dual)
+        assertTrue(app.granted(Manifest.permission.CAMERA))
+        assertTrue(app.granted(Manifest.permission.RECORD_AUDIO))
+        val runtime = app.glow
+        assertFalse(runtime.supported.value)
+        connectFixture(runtime)
+        runtime.preferences.edit().putString("camera", "both").commit()
+        val ready = CountDownLatch(1)
+        ActivityScenario.launch(GlowActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                fun checkReady() {
+                    if (activity.isFinishing) return
+                    if (activity.activeForTest) ready.countDown() else decor.postOnAnimation { checkReady() }
+                }
+                checkReady()
+            }
+            assertTrue(ready.await(20, TimeUnit.SECONDS))
+            android.os.SystemClock.sleep(500)
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                assertTrue(activity.activeForTest)
+                assertFalse(checkNotNull(editor(decor)).isShown)
+                assertTrue(decor.findViewWithTag<View>("camera")?.isShown == true)
+                assertEquals("both", runtime.preferences.getString("camera", null))
+            }
+        }
+    }
+
     /** Real input lifetimes on an explicitly opted-in, unpaired disposable device.
      * Keep content local and only inspect timing and item kinds. */
     @Test fun disposableInputTransitions() {
