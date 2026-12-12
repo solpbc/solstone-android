@@ -103,7 +103,7 @@ import java.io.ByteArrayInputStream
 import java.io.FileDescriptor
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -169,6 +169,27 @@ data class TileProcessGateStatus(
 
     companion object {
         const val MIN_WEBVIEW_MAJOR = 152
+    }
+}
+
+/** A callback only completes its own attempt. The current attachment accepts it on the UI thread. */
+internal class TileProxyGate {
+    @Volatile private var installed = false
+
+    fun prepare(
+        supported: Boolean,
+        timeoutMs: Long = 2_000,
+        install: (CompletableFuture<Unit>) -> Unit,
+    ): () -> Unit {
+        if (!supported || installed) return {}
+        val ack = CompletableFuture<Unit>()
+        install(ack)
+        ack.get(timeoutMs, TimeUnit.MILLISECONDS)
+        return { installed = true }
+    }
+
+    fun requireReady(supported: Boolean) {
+        if (supported && !installed) throw TileHostException("gate_failed", "proxy unavailable")
     }
 }
 
@@ -721,6 +742,30 @@ class SolstoneTileHost private constructor(
             )
         }
 
+        private val proxy = TileProxyGate()
+
+        /** Wait on the open worker. The override and its completion both need the main thread. */
+        fun prepareProxy(gate: TileProcessGateStatus): () -> Unit {
+            if (!gate.isAdmissible() || gate.processName != currentProcessName()) {
+                throw TileHostException("gate_failed", gate.toJson().toString())
+            }
+            check(Looper.myLooper() != Looper.getMainLooper())
+            return proxy.prepare(gate.proxyOverrideSupported) { ack ->
+                Handler(Looper.getMainLooper()).post {
+                    try {
+                        // Process-wide sink in :tile only. No implicit exclusions or fallback.
+                        val cfg = ProxyConfig.Builder()
+                            .addProxyRule("http://127.0.0.1:9")
+                            .removeImplicitRules()
+                            .build()
+                        ProxyController.getInstance().setProxyOverride(cfg, { it.run() }) { ack.complete(Unit) }
+                    } catch (e: Exception) {
+                        ack.completeExceptionally(e)
+                    }
+                }
+            }
+        }
+
         @SuppressLint("SetJavaScriptEnabled", "UnsafeOptInUsageError")
         fun open(
             context: Context,
@@ -738,17 +783,7 @@ class SolstoneTileHost private constructor(
                 throw TileHostException("gate_failed", gate.toJson().toString())
             }
 
-            // Sink proxy inside the dedicated `:tile` process (never affects main journal process).
-            // RFC 863 discard port 9 on loopback; combined with EACCES on AF_INET, fails immediately.
-            if (gate.proxyOverrideSupported) {
-                val latch = CountDownLatch(1)
-                val cfg = ProxyConfig.Builder()
-                    .addProxyRule("http://127.0.0.1:9")
-                    .removeImplicitRules()
-                    .build()
-                ProxyController.getInstance().setProxyOverride(cfg, { it.run() }) { latch.countDown() }
-                latch.await(2, TimeUnit.SECONDS)
-            }
+            proxy.requireReady(gate.proxyOverrideSupported)
 
             // Deny all service worker fetches across the `:tile` WebView engine.
             try {

@@ -12,6 +12,33 @@ import kotlin.test.assertFailsWith
 
 class TileHostFoundationTest {
     @Test
+    fun proxyAdmissionRequiresTheCurrentOpeningsOwnAcknowledgement() {
+        val gate = TileProxyGate()
+        gate.prepare(false) { error("unsupported") }()
+        gate.requireReady(false)
+        assertFailsWith<TileHostException> { gate.requireReady(true) }
+
+        lateinit var late: java.util.concurrent.CompletableFuture<Unit>
+        assertFailsWith<java.util.concurrent.TimeoutException> { gate.prepare(true, 0) { late = it } }
+        assertFailsWith<java.util.concurrent.ExecutionException> {
+            gate.prepare(true) { it.completeExceptionally(IllegalStateException()) }
+        }
+        gate.prepare(true) { it.complete(Unit) }
+        // The old activity finished before it could accept the acknowledgement.
+        assertFailsWith<TileHostException> { gate.requireReady(true) }
+        val accept = gate.prepare(true) {
+            late.complete(Unit)
+            assertFalse(it.isDone)
+            assertFailsWith<TileHostException> { gate.requireReady(true) }
+            it.complete(Unit)
+        }
+        assertFailsWith<TileHostException> { gate.requireReady(true) }
+        accept()
+        gate.requireReady(true)
+        gate.prepare(true) { error("already installed") }()
+    }
+
+    @Test
     fun webViewMajorParsesQualifiedVersionsAndRefusesMalformed() {
         assertEquals(152, SolstoneTileHost.parseWebViewMajorVersion("152.0.0.0"))
         assertEquals(157, SolstoneTileHost.parseWebViewMajorVersion("157.0.8103.50"))

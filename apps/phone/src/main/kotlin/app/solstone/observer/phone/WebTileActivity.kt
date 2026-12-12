@@ -216,7 +216,8 @@ class WebTileActivity : SolstoneTileActivity() {
         r.setSink { t, close -> main.post { onClosed(t, close) } }
         r.linkToDeath { main.post { if (tokens.current == token) ownerGone() } }
         main.post {
-            if (tokens.current != token || isDestroyed) {
+            if (isChangingConfigurations || (isDestroyed && !isFinishing)) return@post
+            if (tokens.current != token || isFinishing) {
                 closeOffMain(r) // displaced before it attached: nothing will show it
                 return@post
             }
@@ -227,13 +228,16 @@ class WebTileActivity : SolstoneTileActivity() {
         val gate = runCatching { SolstoneTileHost.checkProcessGate(this) }.getOrNull()
         val shortfall = gate?.shortfall() ?: if (gate == null) "other" else null
         if (shortfall != null) {
-            r.status(WebTileViewStatus.Refused(shortfall))
             val notice = when (shortfall) {
                 "android" -> WebTileNotice.ANDROID
                 "webview" -> WebTileNotice.WEBVIEW
                 else -> WebTileNotice.FAILED
             }
-            main.post { if (tokens.current == token) endWith(notice) }
+            main.post {
+                if (!attached(token, r)) return@post
+                io.execute { r.status(WebTileViewStatus.Refused(shortfall)) }
+                endWith(notice)
+            }
             return
         }
         var answer = r.open()
@@ -244,13 +248,26 @@ class WebTileActivity : SolstoneTileActivity() {
             is WebTileRemote.Open.Payload -> try {
                 val p = WebTileOpenPayload.decode(answer.json) ?: throw TileHostException("payload", "unreadable")
                 val built = buildPackage(r, p.descriptor)
-                main.post { mount(token, r, p, built) }
+                val acceptProxy = SolstoneTileHost.prepareProxy(checkNotNull(gate))
+                main.post {
+                    if (!attached(token, r)) return@post
+                    acceptProxy()
+                    mount(token, r, p, built)
+                }
             } catch (_: Exception) {
-                r.status(WebTileViewStatus.Failed("verify"))
-                main.post { onClosed(token, WebTileClose.FAILED) }
+                main.post {
+                    if (!attached(token, r)) return@post
+                    io.execute { r.status(WebTileViewStatus.Failed("verify")) }
+                    onClosed(token, WebTileClose.FAILED)
+                }
             }
         }
     }
+
+    // A recreated activity can attach to the same session while our open worker is finishing.
+    private fun attached(token: String, r: WebTileRemote) =
+        !isFinishing && !isDestroyed && !isChangingConfigurations &&
+            tokens.current == token && attachedToken == token && remote === r
 
     private fun buildPackage(r: WebTileRemote, d: WebTileDescriptor): TilePackage {
         val bytesByCid = HashMap<String, ByteArray>()
