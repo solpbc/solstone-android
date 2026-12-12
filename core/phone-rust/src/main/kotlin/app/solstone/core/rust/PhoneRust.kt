@@ -12,5 +12,12 @@ object PhoneRust {
         return recognize(format, bytes)
     }
 
+    internal fun exportDecision(total: Long, saved: Long, seekable: Boolean, status: Int, fields: ByteArray): Int {
+        loaded
+        return download(total, saved, seekable, status, fields)
+    }
+
+    private external fun download(total: Long, saved: Long, seekable: Boolean, status: Int, fields: ByteArray): Int
+
     private external fun recognize(format: Int, bytes: ByteArray): Int
 }

@@ -16,6 +16,8 @@ import app.solstone.core.pl.browser.JournalBrowserIdentityException
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
+import app.solstone.core.rust.ExportDownload
+import app.solstone.core.rust.ExportDownload.Decision
 import app.solstone.platform.work.JournalBrowserUpstreamAdapter
 import app.solstone.platform.work.SyncDrainGate
 import app.solstone.platform.work.syncStores
@@ -39,7 +41,7 @@ internal interface ExportDestination {
     val uriString: String
     val displayName: String
     val supportsRandomWrite: Boolean
-    fun currentSizeBytes(): Long
+    fun currentSizeBytes(): Long?
     fun availableSpaceBytesOrNull(): Long? = null
     fun openWriterAt(offset: Long, truncate: Boolean): OutputStream
     fun computeSha256AndSizeOrNull(): Pair<String, Long>?
@@ -168,34 +170,23 @@ internal class SafExportDestination(
     override val supportsRandomWrite: Boolean
         get() = randomWriteSupported
 
-    override fun currentSizeBytes(): Long = runCatching {
+    override fun currentSizeBytes(): Long? = runCatching {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-            val stat = pfd.statSize
-            if (stat >= 0L) stat else 0L
-        } ?: 0L
-    }.getOrDefault(0L)
-
-    override fun availableSpaceBytesOrNull(): Long? {
-        val resolver = context.contentResolver
-        for (mode in listOf("r", "w")) {
-            val result = runCatching {
-                resolver.openFileDescriptor(uri, mode)?.use { pfd ->
-                    val st = Os.fstatvfs(pfd.fileDescriptor)
-                    if (st.f_blocks > 0L && st.f_frsize > 0L && st.f_bavail >= 0L) {
-                        if (st.f_bavail > Long.MAX_VALUE / st.f_frsize) {
-                            Long.MAX_VALUE
-                        } else {
-                            st.f_bavail * st.f_frsize
-                        }
-                    } else {
-                        null
-                    }
-                }
-            }.getOrNull()
-            if (result != null) return result
+            pfd.statSize.takeIf { it >= 0L }
         }
-        return null
-    }
+    }.getOrNull()
+
+    override fun availableSpaceBytesOrNull(): Long? = runCatching {
+        // Opening for write just to query capacity may truncate the document.
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            val st = Os.fstatvfs(pfd.fileDescriptor)
+            when {
+                st.f_blocks <= 0L || st.f_frsize <= 0L || st.f_bavail < 0L -> null
+                st.f_bavail > Long.MAX_VALUE / st.f_frsize -> Long.MAX_VALUE
+                else -> st.f_bavail * st.f_frsize
+            }
+        }
+    }.getOrNull()
 
     override fun openWriterAt(offset: Long, truncate: Boolean): OutputStream {
         val resolver = context.contentResolver
@@ -204,6 +195,7 @@ internal class SafExportDestination(
             if (rwPfd != null) {
                 return try {
                     val fos = ParcelFileDescriptor.AutoCloseOutputStream(rwPfd)
+                    check(fos.channel.size() == offset)
                     fos.channel.position(offset)
                     fos
                 } catch (e: Throwable) {
@@ -285,6 +277,7 @@ internal class JournalExportTransferManager(
         var bytesWritten: Long,
         var hasher: ResumableSha256,
         val ownsCreatedDocument: Boolean,
+        var freshSelection: Boolean = false,
         var userPaused: Boolean = false,
         var userCancelled: Boolean = false,
         var activeUpstream: JournalBrowserUpstream? = null,
@@ -370,7 +363,8 @@ internal class JournalExportTransferManager(
                 return@pickDestination
             }
 
-            val ownsCreatedDocument = destination.currentSizeBytes() == 0L
+            val pickedSize = destination.currentSizeBytes()
+            val ownsCreatedDocument = pickedSize == 0L
             val required = requiredDeviceBytes(request.sizeBytes)
             // Check the picked destination volume's capacity when the provider reports it.
             // Never reject an external SD/USB or cloud provider using internal app-sandbox free space.
@@ -407,6 +401,7 @@ internal class JournalExportTransferManager(
                     bytesWritten = 0L,
                     hasher = ResumableSha256(),
                     ownsCreatedDocument = ownsCreatedDocument,
+                    freshSelection = pickedSize == null,
                 )
                 active = transfer
                 val transferring = JournalExportStatusSnapshot(
@@ -527,22 +522,40 @@ internal class JournalExportTransferManager(
 
             // Measure existing disk bytes on this worker thread (never during init) and ALWAYS
             // consult the live journal before confirming a recovered/resumed full document.
-            val existingDiskOffset = transfer.destination.currentSizeBytes()
-            val isFullDocumentRecovery = existingDiskOffset == transfer.request.sizeBytes &&
-                transfer.request.sizeBytes > 0L
+            val measured = transfer.destination.currentSizeBytes()
+            // A new write-only selection can accept one full pass. A restored URI
+            // of unknown length may already contain a complete document.
+            val diskOffset = measured ?: if (transfer.freshSelection) 0L else {
+                markDisconnectedPause(transfer, transfer.bytesWritten)
+                return false
+            }
+            val download = ExportDownload(
+                transfer.request.sizeBytes, diskOffset, transfer.destination.supportsRandomWrite, transfer.request.etag,
+            )
+            val plan = download.decision()
+            var resumeOffset = when (plan) {
+                Decision.PROBE -> diskOffset - 1
+                Decision.RESUME -> diskOffset
+                Decision.FRESH -> 0L
+                else -> {
+                    markDisconnectedPause(transfer, transfer.bytesWritten)
+                    return false
+                }
+            }
+            val isFullDocumentRecovery = plan == Decision.PROBE
             val preserveExistingDocumentOnFailure = isFullDocumentRecovery || !transfer.ownsCreatedDocument
 
             val opened = try {
                 upstreamOpener.open()
             } catch (_: JournalBrowserIdentityException) {
                 finishFailure(
-                    transfer.request.exportId,
+                    transfer,
                     "export_requester_revoked",
                     deleteDocument = !preserveExistingDocumentOnFailure,
                 )
                 return false
             } catch (_: Throwable) {
-                markDisconnectedPause(transfer.request.exportId, transfer.bytesWritten)
+                markDisconnectedPause(transfer, transfer.bytesWritten)
                 return false
             }
 
@@ -571,16 +584,6 @@ internal class JournalExportTransferManager(
                 return false
             }
 
-            val diskOffset = existingDiskOffset
-            val canResume = transfer.destination.supportsRandomWrite &&
-                diskOffset > 0L &&
-                diskOffset < transfer.request.sizeBytes
-            var resumeOffset = when {
-                isFullDocumentRecovery -> transfer.request.sizeBytes - 1L
-                canResume -> diskOffset
-                else -> 0L
-            }
-
             lock.withLock {
                 val cur = active
                 if (cur !== transfer || cur.userPaused || cur.userCancelled) {
@@ -604,7 +607,7 @@ internal class JournalExportTransferManager(
 
             val headers = mutableListOf<Pair<String, String>>()
             if (isFullDocumentRecovery) {
-                val lastByte = transfer.request.sizeBytes - 1L
+                val lastByte = resumeOffset
                 headers.add("Range" to "bytes=$lastByte-$lastByte")
                 headers.add("If-Range" to transfer.request.etag)
             } else if (resumeOffset > 0L) {
@@ -638,72 +641,43 @@ internal class JournalExportTransferManager(
                             reason: String,
                             headers: List<Pair<String, String>>,
                         ) {
+                            if (lock.withLock { active !== transfer || transfer.userPaused || transfer.userCancelled }) {
+                                throw ExportInterruptedException()
+                            }
                             responseStatus = status
                             when (status) {
-                                200 -> {
-                                    if (fullPartialProbeMode) {
-                                        val rawEtag = headers.firstOrNull {
-                                            it.first.equals("etag", ignoreCase = true)
-                                        }?.second?.trim()?.takeIf { it.isNotEmpty() }
-                                        val contentLength = headers.firstOrNull {
-                                            it.first.equals("content-length", ignoreCase = true)
-                                        }?.second?.trim()?.toLongOrNull()
-                                        val lengthMatches = contentLength == null ||
-                                            contentLength == transfer.request.sizeBytes
-                                        if (matchesStrongEtag(rawEtag, transfer.request.etag) && lengthMatches) {
-                                            throw FullPartialProbeConfirmedException()
+                                200, 206, 416 -> {
+                                    val decision = download.decision(status, headers)
+                                    when (decision) {
+                                        Decision.VERIFY -> throw FullPartialProbeConfirmedException()
+                                        Decision.READ_ONE -> return
+                                        Decision.UNCONFIRMED -> throw ExportProtocolFailureException("export_copy_unconfirmed")
+                                        Decision.BAD_RANGE, Decision.BAD_VALIDATOR, Decision.UNSATISFIED ->
+                                            throw ExportProtocolFailureException("save_failed")
+                                        Decision.RESTART, Decision.APPEND -> {
+                                            val restart = decision == Decision.RESTART
+                                            if (restart) {
+                                                resumeOffset = 0L
+                                                transfer.hasher = ResumableSha256()
+                                            }
+                                            lock.withLock {
+                                                if (active !== transfer || transfer.userPaused || transfer.userCancelled) {
+                                                    throw ExportInterruptedException()
+                                                }
+                                                transfer.freshSelection = false
+                                            }
+                                            writer = try {
+                                                transfer.destination.openWriterAt(resumeOffset, truncate = restart)
+                                            } catch (e: Throwable) {
+                                                // A provider may reveal that it cannot seek only on first open.
+                                                if (!restart && !transfer.destination.supportsRandomWrite) {
+                                                    throw IOException("Cannot resume this document in place", e)
+                                                }
+                                                throw DestinationWriteException(e)
+                                            }
+                                            bytesWritten = resumeOffset
                                         }
-                                        // SAF writes directly to the owner's document URI with no atomic
-                                        // staging rename: never open or truncate an already-complete file
-                                        // when live headers cannot strongly confirm the copy (changed,
-                                        // weak, mismatched length, or absent ETag).
-                                        throw ExportProtocolFailureException("export_copy_unconfirmed")
-                                    }
-                                    // Server returned full archive (first attempt or ETag changed under If-Range).
-                                    resumeOffset = 0L
-                                    bytesWritten = 0L
-                                    transfer.hasher = ResumableSha256()
-                                    writer = try {
-                                        transfer.destination.openWriterAt(0L, truncate = true)
-                                    } catch (e: Throwable) {
-                                        throw DestinationWriteException(e)
-                                    }
-                                }
-                                206 -> {
-                                    val contentRange = headers.firstOrNull {
-                                        it.first.equals("content-range", ignoreCase = true)
-                                    }?.second
-                                    val responseEtag = headers.firstOrNull {
-                                        it.first.equals("etag", ignoreCase = true)
-                                    }?.second
-                                    if (fullPartialProbeMode) {
-                                        val lastByte = transfer.request.sizeBytes - 1L
-                                        if (!matchesContentRange(contentRange, lastByte, transfer.request.sizeBytes) ||
-                                            !matchesStrongEtag(responseEtag, transfer.request.etag)
-                                        ) {
-                                            throw ExportProtocolFailureException("export_copy_unconfirmed")
-                                        }
-                                        // Do not open a writer: drain the 1-byte eligibility probe only.
-                                        return
-                                    }
-                                    if (!matchesContentRange(contentRange, resumeOffset, transfer.request.sizeBytes) ||
-                                        !matchesStrongEtag(responseEtag, transfer.request.etag)
-                                    ) {
-                                        throw ExportProtocolFailureException("save_failed")
-                                    }
-                                    writer = try {
-                                        transfer.destination.openWriterAt(resumeOffset, truncate = false)
-                                    } catch (e: Throwable) {
-                                        throw DestinationWriteException(e)
-                                    }
-                                }
-                                416 -> {
-                                    if (fullPartialProbeMode) {
-                                        sinkFailureCode = "export_copy_unconfirmed"
-                                    } else {
-                                        // Offset out of range; fail cleanly so a fresh start can retry.
-                                        bytesWritten = 0L
-                                        sinkFailureCode = "save_failed"
+                                        else -> throw IOException("Invalid download metadata")
                                     }
                                 }
                                 401, 403 -> {
@@ -734,13 +708,16 @@ internal class JournalExportTransferManager(
                             }
                             if (sinkFailureCode != null) return
                             if (fullPartialProbeMode && responseStatus == 206) {
-                                fullPartialProbeBytes += length
-                                if (fullPartialProbeBytes > 1) {
+                                if (length > 1 - fullPartialProbeBytes) {
                                     throw ExportProtocolFailureException("export_copy_unconfirmed")
                                 }
+                                fullPartialProbeBytes += length
                                 return
                             }
                             val out = writer ?: return
+                            if (length.toLong() > transfer.request.sizeBytes - bytesWritten) {
+                                throw ExportProtocolFailureException("checksum_mismatch")
+                            }
                             try {
                                 out.write(chunk, offset, length)
                             } catch (e: Throwable) {
@@ -861,7 +838,7 @@ internal class JournalExportTransferManager(
                 }
                 if (transfer.userCancelled) return false
                 finishFailure(
-                    transfer.request.exportId,
+                    transfer,
                     e.code,
                     deleteDocument = !preserveExistingDocumentOnFailure,
                 )
@@ -877,7 +854,7 @@ internal class JournalExportTransferManager(
                 if (transfer.userCancelled) return false
                 val code = if (isDiskSpaceError(e)) "insufficient_device_space" else "dest_write_failed"
                 finishFailure(
-                    transfer.request.exportId,
+                    transfer,
                     code,
                     deleteDocument = !preserveExistingDocumentOnFailure,
                 )
@@ -895,7 +872,7 @@ internal class JournalExportTransferManager(
                 if (transfer.userPaused || transfer.userCancelled) return false
                 if (e is JournalBrowserIdentityException) {
                     finishFailure(
-                        transfer.request.exportId,
+                        transfer,
                         "export_requester_revoked",
                         deleteDocument = !preserveExistingDocumentOnFailure,
                     )
@@ -903,13 +880,13 @@ internal class JournalExportTransferManager(
                 }
                 if (isDiskSpaceError(e)) {
                     finishFailure(
-                        transfer.request.exportId,
+                        transfer,
                         "insufficient_device_space",
                         deleteDocument = !preserveExistingDocumentOnFailure,
                     )
                     return false
                 }
-                markDisconnectedPause(transfer.request.exportId, bytesWritten)
+                markDisconnectedPause(transfer, bytesWritten)
                 return false
             } finally {
                 runCatching { writer?.close() }
@@ -926,7 +903,7 @@ internal class JournalExportTransferManager(
             if (responseStatus == 410) {
                 val parsed = errorBody?.toByteArray()?.let(::extractErrorCode)
                 finishFailure(
-                    transfer.request.exportId,
+                    transfer,
                     parsed ?: "export_invalidated_by_erasure",
                     deleteDocument = !preserveExistingDocumentOnFailure,
                 )
@@ -934,14 +911,14 @@ internal class JournalExportTransferManager(
             }
             if (sinkFailureCode != null) {
                 finishFailure(
-                    transfer.request.exportId,
+                    transfer,
                     sinkFailureCode!!,
                     deleteDocument = !preserveExistingDocumentOnFailure,
                 )
                 return false
             }
             if (!streamCompleted || bytesWritten != transfer.request.sizeBytes) {
-                markDisconnectedPause(transfer.request.exportId, bytesWritten)
+                markDisconnectedPause(transfer, bytesWritten)
                 return false
             }
 
@@ -971,7 +948,7 @@ internal class JournalExportTransferManager(
                     !actualSha.equals(transfer.request.sha256, ignoreCase = true)
                 ) {
                     finishFailure(
-                        transfer.request.exportId,
+                        transfer,
                         "checksum_mismatch",
                         deleteDocument = !preserveExistingDocumentOnFailure,
                     )
@@ -1011,7 +988,7 @@ internal class JournalExportTransferManager(
             }
             if (streamSha == null || !streamSha.equals(transfer.request.sha256, ignoreCase = true)) {
                 finishFailure(
-                    transfer.request.exportId,
+                    transfer,
                     "checksum_mismatch",
                     deleteDocument = !preserveExistingDocumentOnFailure,
                 )
@@ -1045,15 +1022,15 @@ internal class JournalExportTransferManager(
         }
     }
 
-    private fun markDisconnectedPause(exportId: String, bytesWritten: Long) {
+    private fun markDisconnectedPause(transfer: ActiveTransfer, bytesWritten: Long) {
         val snap = lock.withLock {
             val cur = active ?: return
-            if (cur.request.exportId != exportId || cur.userCancelled || cur.userPaused) return
+            if (cur !== transfer || cur.userCancelled || cur.userPaused) return
             cur.bytesWritten = bytesWritten
             persistPausedStateLocked(cur, "disconnected")
             publishLocked(
                 JournalExportStatusSnapshot(
-                    exportId = exportId,
+                    exportId = transfer.request.exportId,
                     phase = "paused",
                     bytesWritten = bytesWritten,
                     totalBytes = cur.request.sizeBytes,
@@ -1069,13 +1046,13 @@ internal class JournalExportTransferManager(
     }
 
     private fun finishFailure(
-        exportId: String,
+        transfer: ActiveTransfer,
         errorCode: String,
         deleteDocument: Boolean = true,
     ) {
         val snap = lock.withLock {
             val cur = active ?: return
-            if (cur.request.exportId != exportId || cur.userCancelled) return
+            if (cur !== transfer || cur.userCancelled) return
             if (deleteDocument && cur.ownsCreatedDocument) {
                 cur.destination.deleteCreatedDocument()
             }
@@ -1083,7 +1060,7 @@ internal class JournalExportTransferManager(
             stateStore.clear()
             publishLocked(
                 JournalExportStatusSnapshot(
-                    exportId = exportId,
+                    exportId = transfer.request.exportId,
                     phase = "error",
                     bytesWritten = 0L,
                     totalBytes = cur.request.sizeBytes,
@@ -1250,29 +1227,6 @@ internal class JournalExportTransferManager(
         internal fun requiredDeviceBytes(exportSizeBytes: Long): Long {
             val headroom = minOf(64L * 1024L * 1024L, maxOf(1L * 1024L * 1024L, exportSizeBytes / 100L))
             return if (exportSizeBytes > Long.MAX_VALUE - headroom) Long.MAX_VALUE else exportSizeBytes + headroom
-        }
-
-        internal fun matchesStrongEtag(actual: String?, expected: String): Boolean {
-            val got = actual?.trim() ?: return false
-            val exp = expected.trim()
-            if (got.isEmpty() || got.startsWith("W/", ignoreCase = true)) return false
-            if (exp.isEmpty() || exp.startsWith("W/", ignoreCase = true)) return false
-            return got == exp
-        }
-
-        internal fun matchesContentRange(header: String?, expectedStart: Long, expectedTotal: Long): Boolean {
-            if (header == null || !header.startsWith("bytes ")) return false
-            val rest = header.removePrefix("bytes ")
-            val slash = rest.indexOf('/')
-            if (slash < 0) return false
-            val total = rest.substring(slash + 1).trim().toLongOrNull() ?: return false
-            if (total != expectedTotal) return false
-            val rangePart = rest.substring(0, slash).trim()
-            val dash = rangePart.indexOf('-')
-            if (dash < 0) return false
-            val start = rangePart.substring(0, dash).toLongOrNull() ?: return false
-            val end = rangePart.substring(dash + 1).toLongOrNull() ?: return false
-            return start == expectedStart && end >= start && end < expectedTotal
         }
 
         private fun extractErrorCode(bytes: ByteArray): String? = runCatching {

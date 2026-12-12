@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.BrowserRequestBodySource
+import app.solstone.core.rust.ExportDownload
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.parseJson
@@ -40,7 +41,9 @@ class JournalExportHostTest {
     private class FileExportDestination(
         val file: File,
         override val displayName: String = file.name,
-        override val supportsRandomWrite: Boolean = true,
+        override var supportsRandomWrite: Boolean = true,
+        var refuseSeek: Boolean = false,
+        var unknownSize: Boolean = false,
         private val allowReadBack: Boolean = true,
         private val availableSpaceBytes: Long? = 500_000_000L,
         private val failOnFlushMessage: String? = null,
@@ -54,7 +57,8 @@ class JournalExportHostTest {
         var closeCalls = 0
         override val uriString: String = file.toURI().toString()
 
-        override fun currentSizeBytes(): Long {
+        override fun currentSizeBytes(): Long? {
+            if (unknownSize) return null
             sizeReads += 1
             return if (file.exists()) file.length() else 0L
         }
@@ -62,6 +66,10 @@ class JournalExportHostTest {
         override fun availableSpaceBytesOrNull(): Long? = availableSpaceBytes
 
         override fun openWriterAt(offset: Long, truncate: Boolean): OutputStream {
+            if (offset > 0 && refuseSeek) {
+                supportsRandomWrite = false
+                throw IOException("no seeking")
+            }
             writerOpens += 1
             file.parentFile?.mkdirs()
             val raf = RandomAccessFile(file, "rw")
@@ -131,6 +139,8 @@ class JournalExportHostTest {
         private val response206Etag: String = etag,
         private val truncateFirstAttemptAt: Int? = null,
         private val fixedStatus: Int? = null,
+        var beforeHeaders: (() -> Unit)? = null,
+        val omitLength: Boolean = false,
         private val fixedBody: ByteArray = ByteArray(0),
         private val attempts: AtomicInteger = AtomicInteger(0),
         val seenHeaders: MutableList<List<Pair<String, String>>> = mutableListOf(),
@@ -147,6 +157,7 @@ class JournalExportHostTest {
             responseSink: BrowserResponseSink,
         ) {
             seenHeaders += headers
+            beforeHeaders?.invoke()
             val attempt = attempts.incrementAndGet()
             if (fixedStatus != null) {
                 responseSink.onStatusAndHeaders(
@@ -186,9 +197,8 @@ class JournalExportHostTest {
                 "OK",
                 listOf(
                     "Content-Type" to "application/zip",
-                    "Content-Length" to payload.size.toString(),
                     "ETag" to etag,
-                ),
+                ) + if (omitLength) emptyList() else listOf("Content-Length" to payload.size.toString()),
             )
             if (attempt == 1 && truncateFirstAttemptAt != null && truncateFirstAttemptAt < payload.size) {
                 responseSink.onBodyChunk(payload, 0, truncateFirstAttemptAt)
@@ -858,6 +868,92 @@ class JournalExportHostTest {
                 assertTrue(manager.currentSnapshot().verified, "case=$label")
                 assertTrue(destFile.readBytes().contentEquals(payload), "case=$label")
             }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nativeRangeUsesLongOffsetsAndRejectsDuplicateFields() {
+        val logic = ExportDownload(4294967298L, 4294967296L, true, "\"a\"")
+        val headers = listOf("ETag" to "\"a\"", "Content-Range" to "bytes 4294967296-4294967297/4294967298")
+        assertEquals(ExportDownload.Decision.RESUME, logic.decision())
+        assertEquals(ExportDownload.Decision.APPEND, logic.decision(206, headers))
+        assertEquals(null, logic.decision(206, headers + ("etag" to "\"b\"")))
+        assertEquals(null, logic.decision(206, headers + ("Content-Length" to "-2")))
+    }
+
+    @Test
+    fun providerRecoveryPreservesUnknownDocumentsAndNeverWritesASuffixAtZero() {
+        val dir = createTempDir("export-provider")
+        try {
+            val bytes = "abcdefgh".encodeToByteArray()
+            val prefix = bytes.copyOf(3)
+            val etag = "\"a\""
+            val request = JournalExportStartRequest(
+                exportId = "exp_test", downloadPath = "/app/export/api/ready/exp_test/download",
+                filename = "test.zip", sizeBytes = bytes.size.toLong(), sha256 = sha256Hex(bytes),
+                etag = etag, mode = "full",
+            )
+            val dest = FileExportDestination(File(dir, "test.zip"), refuseSeek = true)
+            val state = ExportStateStore(File(dir, "state.json"))
+            val upstream = ScriptedExportUpstream(bytes, etag, truncateFirstAttemptAt = 3)
+            fun manager(source: ScriptedExportUpstream) = JournalExportTransferManager(
+                upstreamOpener = { OpenedExportUpstream(source, "local") },
+                spaceProbe = { 500_000_000L }, destinationReopener = { _, _ -> dest },
+                stateStore = state, drainClosed = { false },
+                schedulerFactory = {
+                    object : ExportExecutionScheduler {
+                        override fun scheduleRun(estimatedRemainingBytes: Long) {}
+                        override fun onProgressUpdated(snapshot: JournalExportStatusSnapshot, filename: String) {}
+                        override fun onEnded(snapshot: JournalExportStatusSnapshot) {}
+                    }
+                },
+            )
+            val first = manager(upstream)
+            first.start(request, { _, pick -> pick(dest) }) {}
+            first.runTransferAttemptBlocking()
+            assertTrue(dest.file.readBytes().contentEquals(prefix))
+            dest.unknownSize = true
+            val restored = manager(upstream)
+            restored.resume(request.exportId)
+            restored.runTransferAttemptBlocking()
+            assertEquals("paused", restored.currentSnapshot().phase)
+            assertEquals(1, dest.writerOpens)
+            dest.unknownSize = false
+            restored.resume(request.exportId)
+            restored.runTransferAttemptBlocking()
+            assertEquals("paused", restored.currentSnapshot().phase)
+            assertTrue(dest.file.readBytes().contentEquals(prefix))
+            assertTrue(upstream.seenHeaders.last().contains("Range" to "bytes=3-"))
+            restored.resume(request.exportId)
+            restored.runTransferAttemptBlocking()
+            assertTrue(upstream.seenHeaders.last().isEmpty())
+            assertTrue(dest.file.readBytes().contentEquals(bytes))
+            assertEquals("saved", restored.currentSnapshot().phase)
+
+            val oversized = manager(ScriptedExportUpstream(bytes + byteArrayOf(0), etag, omitLength = true))
+            val unknown = FileExportDestination(File(dir, "unknown"), unknownSize = true)
+            oversized.start(request, { _, pick -> pick(unknown) }) {}
+            oversized.runTransferAttemptBlocking()
+            assertEquals("error", oversized.currentSnapshot().phase)
+            assertEquals(0L, unknown.file.length())
+            assertFalse(unknown.deleted)
+
+            val late = ScriptedExportUpstream(bytes, etag)
+            val raced = manager(late)
+            val replacement = FileExportDestination(File(dir, "new"))
+            val old = FileExportDestination(File(dir, "old"))
+            raced.start(request, { _, pick -> pick(old) }) {}
+            late.beforeHeaders = {
+                raced.cancel(request.exportId)
+                raced.start(request, { _, pick -> pick(replacement) }) {}
+            }
+            raced.runTransferAttemptBlocking()
+            assertEquals(0, old.writerOpens)
+            assertEquals(0, replacement.writerOpens)
+            assertEquals("transferring", raced.currentSnapshot().phase)
+            assertEquals(replacement.uriString, state.load()?.uriString)
         } finally {
             dir.deleteRecursively()
         }

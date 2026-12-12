@@ -20,11 +20,23 @@ static jint recognize(JNIEnv *env, jobject self, jint format, jbyteArray bytes) 
     return result;
 }
 
+static jint download(JNIEnv *env, jobject self, jlong total, jlong saved, jboolean seekable,
+                     jint status, jbyteArray fields) {
+    if (!fields) return -1;
+    jsize n = (*env)->GetArrayLength(env, fields);
+    jbyte copy[1024];
+    if (n <= 0 || (size_t)n > sizeof(copy)) return -1;
+    (*env)->GetByteArrayRegion(env, fields, 0, n, copy);
+    if ((*env)->ExceptionCheck(env)) return -1;
+    return sol_export_download(total, saved, seekable, 0, status, (const uint8_t *)copy, (size_t)n);
+}
+
 JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     JNIEnv *env;
     if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
     jclass type = (*env)->FindClass(env, "app/solstone/core/rust/PhoneRust");
     JNINativeMethod methods[] = {
+        {"download", "(JJZI[B)I", (void *)download},
         {"recognize", "(I[B)I", (void *)recognize},
     };
     if (!type || (*env)->RegisterNatives(env, type, methods, sizeof(methods) / sizeof(methods[0])) != JNI_OK) return JNI_ERR;

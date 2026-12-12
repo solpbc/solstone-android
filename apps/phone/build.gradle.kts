@@ -410,6 +410,7 @@ dependencies {
     implementation(project(":platform:calendar"))
     implementation(project(":platform:obsidian"))
     implementation(project(":platform:screenshots"))
+    implementation(project(":core:phone-rust"))
     implementation(project(":platform:phone-rust"))
     implementation(project(":platform:folders"))
     implementation(project(":core:screenshots"))
