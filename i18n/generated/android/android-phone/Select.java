@@ -415,6 +415,13 @@ public final class Select {
             case "android.import.queue.offline": return "m616e64726f69642e696d706f72742e71756575652e6f66666c696e65";
             case "android.import.recent": return "m616e64726f69642e696d706f72742e726563656e74";
             case "android.import.recent.all.history": return "m616e64726f69642e696d706f72742e726563656e742e616c6c2e686973746f7279";
+            case "android.import.recent.arrived.a11y": return "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179";
+            case "android.import.recent.complete": return "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465";
+            case "android.import.recent.complete.a11y": return "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179";
+            case "android.import.recent.complete.open.a11y": return "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179";
+            case "android.import.recent.failed": return "m616e64726f69642e696d706f72742e726563656e742e6661696c6564";
+            case "android.import.recent.failed.a11y": return "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179";
+            case "android.import.recent.failed.open.a11y": return "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179";
             case "android.import.recent.in.journal": return "m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c";
             case "android.import.recent.open.a11y": return "m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179";
             case "android.import.remove": return "m616e64726f69642e696d706f72742e72656d6f7665";

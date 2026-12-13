@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- recent imports now show when a file reached your journal and only mark it complete or failed once your journal confirms the outcome, instead of marking every file as already in your journal.
+- the screenshots row in import no longer says screenshots come in on their own before you set them up.
+
 ## [2.1.71] - 2026-12-13
 
 ### Fixed

@@ -862,14 +862,16 @@ fun reconcileReviewImportsForPairing(
     if (guard != null && guard.stopped(attemptPairing)) return false
 
     val resetCount = importStore.resetReviewItemsForInstanceChange(credentials.identity.instanceId)
-    if (importStore.reviewCandidates(credentials.identity.instanceId).isEmpty()) {
+    val hasReviews = importStore.reviewCandidates(credentials.identity.instanceId).isNotEmpty()
+    val hasRecent = importStore.recentReceiptCandidates(credentials.identity.instanceId).isNotEmpty()
+    if (!hasReviews && !hasRecent) {
         return resetCount > 0
     }
 
     val pairingCurrent = { stores.identityMutator.currentPairingGeneration() == attemptPairing }
     val poster = defaultHttpsPoster()
     val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
-    var attempted = false
+    var changed = resetCount > 0
     try {
         val tryTransport: (SyncTransport) -> ImportReconcileOutcome = transportAttempt@{ selectedTransport ->
             val access = stores.identityMutator.accessSnapshot() ?: return@transportAttempt ImportReconcileOutcome.TRANSIENT
@@ -877,7 +879,6 @@ fun reconcileReviewImportsForPairing(
             if (!transportAccessStillCurrent(selectedTransport, credentials.identity, access, stores.identityMutator)) {
                 return@transportAttempt ImportReconcileOutcome.PAIRING_LEFT
             }
-            attempted = true
             try {
                 toCloseableClient(
                     if (openClient != null) {
@@ -886,17 +887,48 @@ fun reconcileReviewImportsForPairing(
                         openSyncClient(selectedTransport, credentials.credential, attempt)
                     },
                 ).use { client ->
-                    val outcome = reconcileReadyToReviewImports(
+                    val beforeReviews = importStore.reviewCandidates(credentials.identity.instanceId)
+                    val reviewOutcome = reconcileReadyToReviewImports(
                         http = client,
                         store = importStore,
                         instanceId = credentials.identity.instanceId,
                         pairingCurrent = pairingCurrent,
                         log = { message, throwable -> workerLog("w", message, throwable) },
                     )
-                    if (outcome == ImportReconcileOutcome.AUTH_STOP) {
-                        stores.pairingRefusalStore?.markRefused(attemptPairing)
+                    if (importStore.reviewCandidates(credentials.identity.instanceId) != beforeReviews) {
+                        changed = true
                     }
-                    outcome
+                    if (reviewOutcome == ImportReconcileOutcome.AUTH_STOP) {
+                        stores.pairingRefusalStore?.markRefused(attemptPairing)
+                        return@use ImportReconcileOutcome.AUTH_STOP
+                    }
+                    if (reviewOutcome == ImportReconcileOutcome.PAIRING_LEFT) {
+                        return@use ImportReconcileOutcome.PAIRING_LEFT
+                    }
+                    val recentResult = reconcileRecentReceipts(
+                        http = client,
+                        store = importStore,
+                        instanceId = credentials.identity.instanceId,
+                        pairingCurrent = pairingCurrent,
+                        log = { message, throwable -> workerLog("w", message, throwable) },
+                    )
+                    if (recentResult.changed) {
+                        changed = true
+                    }
+                    if (recentResult.outcome == ImportReconcileOutcome.AUTH_STOP) {
+                        stores.pairingRefusalStore?.markRefused(attemptPairing)
+                        return@use ImportReconcileOutcome.AUTH_STOP
+                    }
+                    if (recentResult.outcome == ImportReconcileOutcome.PAIRING_LEFT) {
+                        return@use ImportReconcileOutcome.PAIRING_LEFT
+                    }
+                    if (reviewOutcome == ImportReconcileOutcome.TRANSIENT ||
+                        recentResult.outcome == ImportReconcileOutcome.TRANSIENT
+                    ) {
+                        ImportReconcileOutcome.TRANSIENT
+                    } else {
+                        ImportReconcileOutcome.CLEAN
+                    }
                 }
             } catch (e: RelayDialWaitingException) {
                 attempt.legFailed(e)
@@ -951,7 +983,7 @@ fun reconcileReviewImportsForPairing(
                 }
             }
         }
-        return attempted || resetCount > 0 || outcome == ImportReconcileOutcome.CLEAN
+        return changed
     } finally {
         attempt.finish()
     }

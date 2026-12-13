@@ -81,6 +81,23 @@ sealed interface MobileImportInspectOutcome {
     data class Transient(val cause: String) : MobileImportInspectOutcome
 }
 
+sealed interface MobileImportRecentOutcome {
+    /** Journal confirmed the import finished cleanly (`status == "success"` with null or `"saved"` `body_state`). */
+    data object Completed : MobileImportRecentOutcome
+    /** Journal confirmed the import failed (`body_state == "failed"`, or null `body_state` with `status == "failed"`). */
+    data object Failed : MobileImportRecentOutcome
+    /** Journal reports pending, running, unconfirmed, noted, unavailable, or non-saved/non-failed body state. */
+    data object Arrived : MobileImportRecentOutcome
+    /** Journal returned `404`; import no longer exists on the journal, so reset any cached outcome to arrived. */
+    data object Cleared : MobileImportRecentOutcome
+    /** Pairing refused (`401`/`403`); halt batch and record refusal without mutating remaining receipts. */
+    data object AuthStop : MobileImportRecentOutcome
+    /** Connection/transport I/O failure; caller may try another direct candidate or relay fallback. */
+    data class TransportFailed(val cause: String) : MobileImportRecentOutcome
+    /** Per-item non-decisive HTTP/JSON answer; leave this receipt unchanged without failing over a healthy link. */
+    data class ItemTransient(val cause: String) : MobileImportRecentOutcome
+}
+
 private const val SAVE_PATH = "/app/import/api/save"
 private const val START_PATH = "/app/import/api/start"
 private const val INSPECT_PATH_PREFIX = "/app/import/api/"
@@ -173,6 +190,23 @@ class MobileImportClient(
             classifyMobileImportInspectResponse(response.status, response.body, importId)
         } catch (e: IOException) {
             MobileImportInspectOutcome.Transient(ioCause(e))
+        }
+    }
+
+    fun inspectRecentOutcome(importId: String): MobileImportRecentOutcome {
+        if (!isValidImportId(importId)) {
+            return MobileImportRecentOutcome.ItemTransient("invalid-import-id")
+        }
+        return try {
+            val response = http.request(
+                method = "GET",
+                path = "$INSPECT_PATH_PREFIX$importId",
+                headers = emptyMap(),
+                body = null,
+            )
+            classifyMobileImportRecentOutcome(response.status, response.body, importId)
+        } catch (e: IOException) {
+            MobileImportRecentOutcome.TransportFailed(ioCause(e))
         }
     }
 
@@ -558,6 +592,48 @@ internal fun classifyMobileImportInspectResponse(
         return MobileImportInspectOutcome.StillWaiting
     }
     return MobileImportInspectOutcome.Transient("unexpected-status")
+}
+
+internal fun classifyMobileImportRecentOutcome(
+    httpStatus: Int,
+    body: ByteArray,
+    expected: String,
+): MobileImportRecentOutcome {
+    if (httpStatus == 401 || httpStatus == 403) return MobileImportRecentOutcome.AuthStop
+    if (httpStatus == 404) return MobileImportRecentOutcome.Cleared
+    if (httpStatus != 200) return MobileImportRecentOutcome.ItemTransient("http-$httpStatus")
+
+    val root = try {
+        parseJson(body.toString(Charsets.UTF_8)) as? Map<*, *>
+    } catch (_: IllegalArgumentException) {
+        null
+    } ?: return MobileImportRecentOutcome.ItemTransient("unreadable-answer")
+
+    val status = (root["status"] as? String)?.takeIf { it.isNotEmpty() }
+    val timestamp = root["timestamp"] as? String
+    val rawImportId = root["import_id"]
+    val rawBodyState = root["body_state"]
+    if (status == null || timestamp != expected ||
+        (root.containsKey("import_id") && rawImportId != null && rawImportId != expected) ||
+        (root.containsKey("body_state") && rawBodyState != null && rawBodyState !is String)
+    ) {
+        return MobileImportRecentOutcome.ItemTransient("answer-incomplete")
+    }
+
+    val bodyState = rawBodyState as? String
+    if (bodyState != null) {
+        return when (bodyState) {
+            "saved" -> if (status == "success") MobileImportRecentOutcome.Completed else MobileImportRecentOutcome.Arrived
+            "failed" -> MobileImportRecentOutcome.Failed
+            else -> MobileImportRecentOutcome.Arrived
+        }
+    }
+    return when (status) {
+        "success" -> MobileImportRecentOutcome.Completed
+        "failed" -> MobileImportRecentOutcome.Failed
+        "pending", "running", "unconfirmed", "noted", "unavailable" -> MobileImportRecentOutcome.Arrived
+        else -> MobileImportRecentOutcome.ItemTransient("unexpected-status")
+    }
 }
 
 internal fun ioCause(e: IOException): String = "io-" + e.javaClass.simpleName.ifEmpty { "IOException" }

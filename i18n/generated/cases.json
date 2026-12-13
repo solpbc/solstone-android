@@ -12396,11 +12396,11 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "in deinem Journal.",
+      "expected": "reached your journal.",
       "folder": "de",
       "inputs": {},
       "locale": "de",
-      "logical_expected": "in deinem Journal.",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -13129,6 +13129,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "de",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "de",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "de",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "de",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "de",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "de",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "de",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "de",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "de",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "de",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "de",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "de",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "de",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "de",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "de",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "de",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "de",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "de",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "de",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "de",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "de",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -13148,13 +13444,13 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "in deinem Journal · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "de",
       "inputs": {
         "relative": "sample"
       },
       "locale": "de",
-      "logical_expected": "in deinem Journal · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -13191,14 +13487,14 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩, in deinem Journal, ⁨sample⁩. in deinem Journal öffnen.",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "de",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "de",
-      "logical_expected": "⁨sample⁩, in deinem Journal, ⁨sample⁩. in deinem Journal öffnen.",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -14152,11 +14448,11 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "Bildschirmfotos kommen von selbst.",
+      "expected": "screenshots you take",
       "folder": "de",
       "inputs": {},
       "locale": "de",
-      "logical_expected": "Bildschirmfotos kommen von selbst.",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -42508,11 +42804,11 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "in your journal.",
+      "expected": "reached your journal.",
       "folder": "en-rUS",
       "inputs": {},
       "locale": "en-US",
-      "logical_expected": "in your journal.",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -43241,6 +43537,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "en-US",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "en-rUS",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "en-US",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "en-US",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "en-rUS",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "en-US",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "en-US",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "en-rUS",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "en-US",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "en-US",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "en-rUS",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "en-US",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "en-US",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "en-rUS",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "en-US",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "en-US",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "en-rUS",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "en-US",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "en-US",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "en-rUS",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "en-US",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -43260,13 +43852,13 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "in your journal · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "en-rUS",
       "inputs": {
         "relative": "sample"
       },
       "locale": "en-US",
-      "logical_expected": "in your journal · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -43303,14 +43895,14 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩, in your journal, ⁨sample⁩. open in your journal.",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "en-rUS",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "en-US",
-      "logical_expected": "⁨sample⁩, in your journal, ⁨sample⁩. open in your journal.",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -44264,11 +44856,11 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "screenshots come in on their own.",
+      "expected": "screenshots you take",
       "folder": "en-rUS",
       "inputs": {},
       "locale": "en-US",
-      "logical_expected": "screenshots come in on their own.",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -72620,11 +73212,11 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "en tu diario.",
+      "expected": "reached your journal.",
       "folder": "b+es+419",
       "inputs": {},
       "locale": "es-419",
-      "logical_expected": "en tu diario.",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -73353,6 +73945,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "es-419",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "b+es+419",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "es-419",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "es-419",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "b+es+419",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "es-419",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "es-419",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "b+es+419",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "es-419",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "es-419",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "b+es+419",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "es-419",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "es-419",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "b+es+419",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "es-419",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "es-419",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "b+es+419",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "es-419",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "es-419",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "b+es+419",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "es-419",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -73372,13 +74260,13 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "en tu diario · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "b+es+419",
       "inputs": {
         "relative": "sample"
       },
       "locale": "es-419",
-      "logical_expected": "en tu diario · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -73415,14 +74303,14 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩, en tu diario, ⁨sample⁩. abrir en tu diario.",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "b+es+419",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "es-419",
-      "logical_expected": "⁨sample⁩, en tu diario, ⁨sample⁩. abrir en tu diario.",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -74376,11 +75264,11 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "las capturas de pantalla llegan automáticamente.",
+      "expected": "screenshots you take",
       "folder": "b+es+419",
       "inputs": {},
       "locale": "es-419",
-      "logical_expected": "las capturas de pantalla llegan automáticamente.",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -102732,11 +103620,11 @@
       },
       "cardinal": "one-zero-many",
       "expectation_kind": "resource-golden",
-      "expected": "dans ton journal.",
+      "expected": "reached your journal.",
       "folder": "fr",
       "inputs": {},
       "locale": "fr",
-      "logical_expected": "dans ton journal.",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -103465,6 +104353,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "fr",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "fr",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "fr",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "fr",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero-many",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "fr",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "fr",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "fr",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "fr",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "fr",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "fr",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "fr",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "fr",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "fr",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero-many",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "fr",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "fr",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "fr",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "fr",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "fr",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "fr",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "fr",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "fr",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -103484,13 +104668,13 @@
       },
       "cardinal": "one-zero-many",
       "expectation_kind": "resource-golden",
-      "expected": "dans ton journal · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "fr",
       "inputs": {
         "relative": "sample"
       },
       "locale": "fr",
-      "logical_expected": "dans ton journal · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -103527,14 +104711,14 @@
       },
       "cardinal": "one-zero-many",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩, dans ton journal, ⁨sample⁩. ouvrir dans ton journal.",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "fr",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "fr",
-      "logical_expected": "⁨sample⁩, dans ton journal, ⁨sample⁩. ouvrir dans ton journal.",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -104488,11 +105672,11 @@
       },
       "cardinal": "one-zero-many",
       "expectation_kind": "resource-golden",
-      "expected": "les captures d’écran arrivent automatiquement.",
+      "expected": "screenshots you take",
       "folder": "fr",
       "inputs": {},
       "locale": "fr",
-      "logical_expected": "les captures d’écran arrivent automatiquement.",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -132844,11 +134028,11 @@
       },
       "cardinal": "one-zero",
       "expectation_kind": "resource-golden",
-      "expected": "आपके जर्नल में।",
+      "expected": "reached your journal.",
       "folder": "hi",
       "inputs": {},
       "locale": "hi",
-      "logical_expected": "आपके जर्नल में।",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -133577,6 +134761,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "hi",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "hi",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "hi",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "hi",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "hi",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "hi",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "hi",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "hi",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "hi",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "hi",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "hi",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "hi",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "hi",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "hi",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "hi",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "hi",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "hi",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "hi",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "hi",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-zero",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "hi",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "hi",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -133596,13 +135076,13 @@
       },
       "cardinal": "one-zero",
       "expectation_kind": "resource-golden",
-      "expected": "आपके जर्नल में · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "hi",
       "inputs": {
         "relative": "sample"
       },
       "locale": "hi",
-      "logical_expected": "आपके जर्नल में · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -133639,14 +135119,14 @@
       },
       "cardinal": "one-zero",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩, आपके जर्नल में, ⁨sample⁩। अपने जर्नल में खोलें।",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "hi",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "hi",
-      "logical_expected": "⁨sample⁩, आपके जर्नल में, ⁨sample⁩। अपने जर्नल में खोलें।",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -134600,11 +136080,11 @@
       },
       "cardinal": "one-zero",
       "expectation_kind": "resource-golden",
-      "expected": "स्क्रीनशॉट अपने आप आते हैं।",
+      "expected": "screenshots you take",
       "folder": "hi",
       "inputs": {},
       "locale": "hi",
-      "logical_expected": "स्क्रीनशॉट अपने आप आते हैं।",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -162956,11 +164436,11 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "nel tuo diario.",
+      "expected": "reached your journal.",
       "folder": "it",
       "inputs": {},
       "locale": "it",
-      "logical_expected": "nel tuo diario.",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -163689,6 +165169,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "it",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "it",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "it",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "it",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "it",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "it",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "it",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "it",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "it",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "it",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "it",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "it",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "it",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "it",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "it",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "it",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "it",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "it",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "it",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "one-many",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "it",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "it",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -163708,13 +165484,13 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "nel tuo diario · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "it",
       "inputs": {
         "relative": "sample"
       },
       "locale": "it",
-      "logical_expected": "nel tuo diario · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -163751,14 +165527,14 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩, nel tuo diario, ⁨sample⁩. apri nel tuo diario.",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "it",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "it",
-      "logical_expected": "⁨sample⁩, nel tuo diario, ⁨sample⁩. apri nel tuo diario.",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -164712,11 +166488,11 @@
       },
       "cardinal": "one-many",
       "expectation_kind": "resource-golden",
-      "expected": "gli screenshot arrivano da soli.",
+      "expected": "screenshots you take",
       "folder": "it",
       "inputs": {},
       "locale": "it",
-      "logical_expected": "gli screenshot arrivano da soli.",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -193068,11 +194844,11 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "သင့်ဂျာနယ်ထဲတွင် ရှိသည်။",
+      "expected": "reached your journal.",
       "folder": "my",
       "inputs": {},
       "locale": "my",
-      "logical_expected": "သင့်ဂျာနယ်ထဲတွင် ရှိသည်။",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -193801,6 +195577,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "my",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "my",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "my",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "my",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "my",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "my",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "my",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "my",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "my",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "my",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "my",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "my",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "my",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "my",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "my",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "my",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "my",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "my",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "my",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "my",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "my",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -193820,13 +195892,13 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "သင့်ဂျာနယ်ထဲတွင် ရှိသည် · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "my",
       "inputs": {
         "relative": "sample"
       },
       "locale": "my",
-      "logical_expected": "သင့်ဂျာနယ်ထဲတွင် ရှိသည် · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -193863,14 +195935,14 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩၊ သင့်ဂျာနယ်ထဲတွင် ရှိသည်၊ ⁨sample⁩။ ဂျာနယ်ထဲတွင် ဖွင့်ပါ။",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "my",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "my",
-      "logical_expected": "⁨sample⁩၊ သင့်ဂျာနယ်ထဲတွင် ရှိသည်၊ ⁨sample⁩။ ဂျာနယ်ထဲတွင် ဖွင့်ပါ။",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -194824,11 +196896,11 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "မျက်နှာပြင်ပုံများ အလိုအလျောက် ဝင်လာသည်။",
+      "expected": "screenshots you take",
       "folder": "my",
       "inputs": {},
       "locale": "my",
-      "logical_expected": "မျက်နှာပြင်ပုံများ အလိုအလျောက် ဝင်လာသည်။",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -223180,11 +225252,11 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "మీ జర్నల్‌లో.",
+      "expected": "reached your journal.",
       "folder": "te",
       "inputs": {},
       "locale": "te",
-      "logical_expected": "మీ జర్నల్‌లో.",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -223913,6 +225985,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "te",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "te",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "te",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "te",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "te",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "te",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "te",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "te",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "te",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "te",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "te",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "te",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "te",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "te",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "te",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "te",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "te",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "te",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "te",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "en",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "te",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "te",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -223932,13 +226300,13 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "మీ జర్నల్‌లో · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "te",
       "inputs": {
         "relative": "sample"
       },
       "locale": "te",
-      "logical_expected": "మీ జర్నల్‌లో · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -223975,14 +226343,14 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩, మీ జర్నల్‌లో, ⁨sample⁩. మీ జర్నల్‌లో తెరవండి.",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "te",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "te",
-      "logical_expected": "⁨sample⁩, మీ జర్నల్‌లో, ⁨sample⁩. మీ జర్నల్‌లో తెరవండి.",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -224936,11 +227304,11 @@
       },
       "cardinal": "en",
       "expectation_kind": "resource-golden",
-      "expected": "స్క్రీన్‌షాట్‌లు తమంతట తామే వస్తాయి.",
+      "expected": "screenshots you take",
       "folder": "te",
       "inputs": {},
       "locale": "te",
-      "logical_expected": "స్క్రీన్‌షాట్‌లు తమంతట తామే వస్తాయి.",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -253292,11 +255660,11 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "อยู่ใน journal ของคุณ",
+      "expected": "reached your journal.",
       "folder": "th",
       "inputs": {},
       "locale": "th",
-      "logical_expected": "อยู่ใน journal ของคุณ",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -254025,6 +256393,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "th",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "th",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "th",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "th",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "th",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "th",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "th",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "th",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "th",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "th",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "th",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "th",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "th",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "th",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "th",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "th",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "th",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "th",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "th",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "th",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "th",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -254044,13 +256708,13 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "อยู่ใน journal ของคุณ · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "th",
       "inputs": {
         "relative": "sample"
       },
       "locale": "th",
-      "logical_expected": "อยู่ใน journal ของคุณ · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -254087,14 +256751,14 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩ อยู่ใน journal ของคุณ ⁨sample⁩ เปิดใน journal ของคุณ",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "th",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "th",
-      "logical_expected": "⁨sample⁩ อยู่ใน journal ของคุณ ⁨sample⁩ เปิดใน journal ของคุณ",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -255048,11 +257712,11 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "ระบบรับภาพหน้าจอเข้ามาเอง",
+      "expected": "screenshots you take",
       "folder": "th",
       "inputs": {},
       "locale": "th",
-      "logical_expected": "ระบบรับภาพหน้าจอเข้ามาเอง",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",
@@ -283404,11 +286068,11 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "在你的 journal 里。",
+      "expected": "reached your journal.",
       "folder": "b+zh+Hans",
       "inputs": {},
       "locale": "zh-Hans",
-      "logical_expected": "在你的 journal 里。",
+      "logical_expected": "reached your journal.",
       "message_id": "android.import.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e6a6f75726e616c)",
@@ -284137,6 +286801,302 @@
       "call_contract": {
         "arguments": [
           {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.arrived.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "zh-Hans",
+        "message_id": "android.import.recent.arrived.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "folder": "b+zh+Hans",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "zh-Hans",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩.",
+      "message_id": "android.import.recent.arrived.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "zh-Hans",
+        "message_id": "android.import.recent.complete",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "import complete · ⁨sample⁩",
+      "folder": "b+zh+Hans",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "zh-Hans",
+      "logical_expected": "import complete · ⁨sample⁩",
+      "message_id": "android.import.recent.complete",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "zh-Hans",
+        "message_id": "android.import.recent.complete.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "folder": "b+zh+Hans",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "zh-Hans",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩.",
+      "message_id": "android.import.recent.complete.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.complete.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "zh-Hans",
+        "message_id": "android.import.recent.complete.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "folder": "b+zh+Hans",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "zh-Hans",
+      "logical_expected": "⁨sample⁩, import complete, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.complete.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "zh-Hans",
+        "message_id": "android.import.recent.failed",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "import failed · ⁨sample⁩",
+      "folder": "b+zh+Hans",
+      "inputs": {
+        "relative": "sample"
+      },
+      "locale": "zh-Hans",
+      "logical_expected": "import failed · ⁨sample⁩",
+      "message_id": "android.import.recent.failed",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c6564, \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c6564",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "zh-Hans",
+        "message_id": "android.import.recent.failed.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "folder": "b+zh+Hans",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "zh-Hans",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩.",
+      "message_id": "android.import.recent.failed.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
+            "name": "name",
+            "type": "string",
+            "value": "sample"
+          },
+          {
+            "name": "relative",
+            "type": "string",
+            "value": "sample"
+          }
+        ],
+        "bundle": "android-phone",
+        "entry": "Resources.getString",
+        "enum_argument": null,
+        "format_passes": 1,
+        "gettext_lookup_key": "android.import.recent.failed.open.a11y\u0004m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "gettext_plural_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179_plural",
+        "gettext_unsigned_quantity": null,
+        "locale": "zh-Hans",
+        "message_id": "android.import.recent.failed.open.a11y",
+        "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+        "signed_quantity": null
+      },
+      "cardinal": "other",
+      "expectation_kind": "resource-golden",
+      "expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "folder": "b+zh+Hans",
+      "inputs": {
+        "name": "sample",
+        "relative": "sample"
+      },
+      "locale": "zh-Hans",
+      "logical_expected": "⁨sample⁩, import failed, ⁨sample⁩. open in your journal.",
+      "message_id": "android.import.recent.failed.open.a11y",
+      "own_reader": "android-xml",
+      "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179, \"sample\", \"sample\")",
+      "platform_reader": "pending",
+      "resource_key": "m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179",
+      "target": "android"
+    },
+    {
+      "bundle": "android-phone",
+      "call_contract": {
+        "arguments": [
+          {
             "name": "relative",
             "type": "string",
             "value": "sample"
@@ -284156,13 +287116,13 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "在你的 journal 里 · ⁨sample⁩",
+      "expected": "reached your journal · ⁨sample⁩",
       "folder": "b+zh+Hans",
       "inputs": {
         "relative": "sample"
       },
       "locale": "zh-Hans",
-      "logical_expected": "在你的 journal 里 · ⁨sample⁩",
+      "logical_expected": "reached your journal · ⁨sample⁩",
       "message_id": "android.import.recent.in.journal",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c, \"sample\")",
@@ -284199,14 +287159,14 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "⁨sample⁩，在你的 journal 里，⁨sample⁩。在你的 journal 里打开。",
+      "expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "folder": "b+zh+Hans",
       "inputs": {
         "name": "sample",
         "relative": "sample"
       },
       "locale": "zh-Hans",
-      "logical_expected": "⁨sample⁩，在你的 journal 里，⁨sample⁩。在你的 journal 里打开。",
+      "logical_expected": "⁨sample⁩, reached your journal, ⁨sample⁩. open in your journal.",
       "message_id": "android.import.recent.open.a11y",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179, \"sample\", \"sample\")",
@@ -285160,11 +288120,11 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "截图会自动导入。",
+      "expected": "screenshots you take",
       "folder": "b+zh+Hans",
       "inputs": {},
       "locale": "zh-Hans",
-      "logical_expected": "截图会自动导入。",
+      "logical_expected": "screenshots you take",
       "message_id": "android.import.screenshotscometheirown",
       "own_reader": "android-xml",
       "own_reader_call": "getString(R.string.m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e)",

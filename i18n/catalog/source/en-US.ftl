@@ -249,7 +249,7 @@ android.import.files = files
 android.import.imports.wait.device.until.connect = imports wait on this device until you connect a journal.
 android.import.imports.wait.until.confirm.journal = imports wait until you confirm your journal's mark.
 android.import.imports.wait.until.journal.updated = imports wait until your journal is updated.
-android.import.journal = in your journal.
+android.import.journal = reached your journal.
 android.import.journal.couldn.t.accept = your journal couldn't accept this.
 android.import.journal.stopped.accepting.device.imports = your journal stopped accepting this device. imports wait here until you pair again.
 android.import.keeps.saving.if.close = it keeps saving if you close this.
@@ -270,8 +270,8 @@ android.import.openscreenshots = open screenshots
 android.import.queue.offline = waiting for your journal to reconnect.
 android.import.recent = recent
 android.import.recent.all.history = all import history in your journal
-android.import.recent.in.journal = in your journal · { $relative }
-android.import.recent.open.a11y = { $name }, in your journal, { $relative }. open in your journal.
+android.import.recent.in.journal = reached your journal · { $relative }
+android.import.recent.open.a11y = { $name }, reached your journal, { $relative }. open in your journal.
 android.import.remove = remove
 android.import.remove.row.name = remove { $name }?
 android.import.remove.row.name.n2 = remove { $name }
@@ -298,7 +298,7 @@ android.import.saving.device.line.done.n1 =
         [one] saving on this device: { $done } of { $total }
        *[other] saving on this device: { $done } of { $total }
     }
-android.import.screenshotscometheirown = screenshots come in on their own.
+android.import.screenshotscometheirown = screenshots you take
 android.import.send.again.review = send again to review
 android.import.send.again.review.a11y = send { $name } again to review
 android.import.sending = sending
@@ -2189,3 +2189,17 @@ android.glow.state.mic.selected.missing.mobile = selected microphone isn't conne
 android.glow.state.mic.unavailable.alone = microphone isn't available · typing only
 android.glow.state.mic.unavailable.mobile = microphone isn't available · typing mode
 android.glow.state.mic.lost = microphone disconnected · switched to typing
+
+android.import.recent.arrived.a11y = { $name }, reached your journal, { $relative }.
+
+android.import.recent.complete = import complete · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }, import complete, { $relative }. open in your journal.
+
+android.import.recent.complete.a11y = { $name }, import complete, { $relative }.
+
+android.import.recent.failed = import failed · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }, import failed, { $relative }. open in your journal.
+
+android.import.recent.failed.a11y = { $name }, import failed, { $relative }.

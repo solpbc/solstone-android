@@ -8,6 +8,7 @@ import app.solstone.core.observer.MobileImportFile
 import app.solstone.core.observer.MobileImportInspectOutcome
 import app.solstone.core.observer.MobileImportItem
 import app.solstone.core.observer.MobileImportOutcome
+import app.solstone.core.observer.MobileImportRecentOutcome
 import app.solstone.core.observer.MobileImportSource
 import app.solstone.core.observer.MobileImportText
 import app.solstone.core.observer.RESUMABLE_UPLOAD_PHASE_CHECKING
@@ -31,6 +32,7 @@ import app.solstone.platform.persistence.room.ImportCandidate
 import app.solstone.platform.persistence.room.ImportChange
 import app.solstone.platform.persistence.room.ImportCustodyStore
 import app.solstone.platform.persistence.room.ImportItemDescriptor
+import app.solstone.platform.persistence.room.ImportRecentReceiptOutcome
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
@@ -102,6 +104,72 @@ enum class ImportReconcileOutcome {
 
     /** The pairing changed during reconciliation. */
     PAIRING_LEFT,
+}
+
+data class ImportRecentReconcileResult(
+    val outcome: ImportReconcileOutcome,
+    val changed: Boolean,
+)
+
+/**
+ * Reconcile up to 5 visible recent receipts for [instanceId] via `GET /app/import/api/<id>`.
+ *
+ * Only transport/connection failures report [ImportReconcileOutcome.TRANSIENT] (for direct/relay
+ * failover); per-item HTTP 5xx or malformed answers leave that receipt untouched without failing
+ * over a healthy link.
+ */
+fun reconcileRecentReceipts(
+    http: PlHttpClient,
+    store: ImportCustodyStore,
+    instanceId: String,
+    pairingCurrent: () -> Boolean,
+    log: (String, Throwable?) -> Unit = { _, _ -> },
+    client: (PlHttpClient) -> MobileImportClient = ::MobileImportClient,
+): ImportRecentReconcileResult {
+    if (!pairingCurrent()) return ImportRecentReconcileResult(ImportReconcileOutcome.PAIRING_LEFT, changed = false)
+    val candidates = store.recentReceiptCandidates(instanceId)
+    if (candidates.isEmpty()) return ImportRecentReconcileResult(ImportReconcileOutcome.CLEAN, changed = false)
+    val wire = client(http)
+    var anyTransportFailure = false
+    var changed = false
+    for (candidate in candidates) {
+        if (!pairingCurrent()) return ImportRecentReconcileResult(ImportReconcileOutcome.PAIRING_LEFT, changed = changed)
+        val outcome = try {
+            wire.inspectRecentOutcome(candidate.importId)
+        } catch (e: Exception) {
+            log("recent import ${candidate.id} reconcile threw", e)
+            MobileImportRecentOutcome.TransportFailed("threw-${e.javaClass.simpleName}")
+        }
+        if (!pairingCurrent()) return ImportRecentReconcileResult(ImportReconcileOutcome.PAIRING_LEFT, changed = changed)
+        when (outcome) {
+            MobileImportRecentOutcome.Completed -> {
+                if (store.updateRecentReceiptOutcome(candidate.id, candidate.importId, candidate.instanceId, ImportRecentReceiptOutcome.COMPLETED)) {
+                    changed = true
+                }
+            }
+            MobileImportRecentOutcome.Failed -> {
+                if (store.updateRecentReceiptOutcome(candidate.id, candidate.importId, candidate.instanceId, ImportRecentReceiptOutcome.FAILED)) {
+                    changed = true
+                }
+            }
+            MobileImportRecentOutcome.Arrived,
+            MobileImportRecentOutcome.Cleared,
+            -> {
+                if (store.updateRecentReceiptOutcome(candidate.id, candidate.importId, candidate.instanceId, ImportRecentReceiptOutcome.ARRIVED)) {
+                    changed = true
+                }
+            }
+            MobileImportRecentOutcome.AuthStop -> {
+                return ImportRecentReconcileResult(ImportReconcileOutcome.AUTH_STOP, changed = changed)
+            }
+            is MobileImportRecentOutcome.TransportFailed -> {
+                anyTransportFailure = true
+            }
+            is MobileImportRecentOutcome.ItemTransient -> Unit
+        }
+    }
+    val finalOutcome = if (anyTransportFailure) ImportReconcileOutcome.TRANSIENT else ImportReconcileOutcome.CLEAN
+    return ImportRecentReconcileResult(finalOutcome, changed = changed)
 }
 
 /**

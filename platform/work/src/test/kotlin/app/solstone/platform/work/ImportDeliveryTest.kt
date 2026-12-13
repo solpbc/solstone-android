@@ -553,4 +553,68 @@ class ImportDeliveryTest {
         // Once clock reaches or passes all nextAttemptAt timestamps, no future backoff remains.
         assertNull(nextImportRetryDelayMs(store, "A", "2.0.86", ImportVersionGate.SUPPORTED, now + 15_000L))
     }
+
+    @Test
+    fun reconcileRecentReceiptsUpdatesOutcomesHaltsOnAuthAndDoesNotFailoverOnItem500() {
+        setUp()
+        val id1 = share("first.pdf")
+        val id2 = share("second.pdf")
+        assertEquals(ImportChange.DONE, store.beginExchange(id1, "A", "2.0.99"))
+        assertEquals(ImportChange.DONE, store.recordDelivered(id1, "A", "20261213_100001"))
+        store.finish()
+        assertEquals(ImportChange.DONE, store.beginExchange(id2, "A", "2.0.99"))
+        assertEquals(ImportChange.DONE, store.recordDelivered(id2, "A", "20261213_100002"))
+        store.finish()
+
+        val ordered = store.recentReceiptCandidates("A")
+        assertEquals(2, ordered.size)
+
+        // First candidate returns 200 success, second returns HTTP 500 -> CLEAN (no relay failover).
+        val firstJournal = Journal(
+            json(200, """{"timestamp":"${ordered[0].importId}","status":"success"}"""),
+            json(500, """{"error":"boom"}"""),
+        )
+        val res = reconcileRecentReceipts(firstJournal, store, "A", pairingCurrent = { true })
+        assertEquals(ImportReconcileOutcome.CLEAN, res.outcome)
+        assertTrue(res.changed)
+        val byId = store.recentReceipts("A").associateBy { it.id }
+        assertEquals(app.solstone.platform.persistence.room.ImportRecentReceiptOutcome.COMPLETED, byId[ordered[0].id]?.outcome)
+        assertEquals(app.solstone.platform.persistence.room.ImportRecentReceiptOutcome.ARRIVED, byId[ordered[1].id]?.outcome)
+
+        // 404 clears COMPLETED back to ARRIVED; 403 on second item returns AUTH_STOP.
+        val secondJournal = Journal(
+            json(404, """{"error":"not found"}"""),
+            json(403, """{"error":"forbidden"}"""),
+        )
+        val res2 = reconcileRecentReceipts(secondJournal, store, "A", pairingCurrent = { true })
+        assertEquals(ImportReconcileOutcome.AUTH_STOP, res2.outcome)
+        assertTrue(res2.changed)
+        assertEquals(app.solstone.platform.persistence.room.ImportRecentReceiptOutcome.ARRIVED, store.recentReceipts("A").first { it.id == ordered[0].id }.outcome)
+
+        // 401 on first item halts batch immediately without probing second item.
+        val authFirstJournal = Journal(json(401, """{"error":"unauthorized"}"""))
+        val resAuth = reconcileRecentReceipts(authFirstJournal, store, "A", pairingCurrent = { true })
+        assertEquals(ImportReconcileOutcome.AUTH_STOP, resAuth.outcome)
+        assertFalse(resAuth.changed)
+        assertEquals(1, authFirstJournal.paths.size)
+
+        // Post-HTTP pairing change discards mutation cleanly.
+        var current = true
+        val pairingLeftHttp = object : app.solstone.core.pl.PlHttpClient {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): app.solstone.core.pl.HttpResponse {
+                current = false
+                return app.solstone.core.pl.HttpResponse(200, emptyMap(), """{"timestamp":"${ordered[0].importId}","status":"failed"}""".toByteArray())
+            }
+        }
+        val res3 = reconcileRecentReceipts(pairingLeftHttp, store, "A", pairingCurrent = { current })
+        assertEquals(ImportReconcileOutcome.PAIRING_LEFT, res3.outcome)
+        assertFalse(res3.changed)
+        assertEquals(app.solstone.platform.persistence.room.ImportRecentReceiptOutcome.ARRIVED, store.recentReceipts("A").first { it.id == ordered[0].id }.outcome)
+    }
 }

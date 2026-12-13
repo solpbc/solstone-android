@@ -106,12 +106,23 @@ data class ImportReviewCandidate(
     val importId: String,
     val instanceId: String,
 )
+enum class ImportRecentReceiptOutcome {
+    ARRIVED,
+    COMPLETED,
+    FAILED,
+}
+data class ImportRecentReceiptCandidate(
+    val id: String,
+    val importId: String,
+    val instanceId: String,
+)
 data class ImportRecentReceipt(
     val id: String,
     val filename: String,
     val importId: String?,
     val instanceId: String,
     val deliveredAt: Long,
+    val outcome: ImportRecentReceiptOutcome = ImportRecentReceiptOutcome.ARRIVED,
 )
 data class ImportHeldItem(
     val id: String,
@@ -1399,16 +1410,158 @@ class ImportCustodyStore(
             } catch (_: Exception) {
                 emptyList()
             }
+            val outcomes = readRecentOutcomeSidecar()
+            val keepKeys = rows.map { it.instanceId to it.id }.toSet()
+            if (outcomes.keys.any { (inst, id) -> inst == instanceId && (inst to id) !in keepKeys }) {
+                val pruned = outcomes.filterKeys { (inst, id) -> inst != instanceId || (inst to id) in keepKeys }
+                writeRecentOutcomeSidecar(pruned)
+            }
             rows.map { row ->
+                val validImportId = row.importId?.takeIf(::isValidAsciiImportId)
+                val stored = outcomes[row.instanceId to row.id]
+                val outcome = if (validImportId != null && stored != null && stored.importId == validImportId) {
+                    stored.outcome
+                } else {
+                    ImportRecentReceiptOutcome.ARRIVED
+                }
                 ImportRecentReceipt(
                     id = row.id,
                     filename = row.filename,
-                    importId = row.importId?.takeIf(::isValidAsciiImportId),
+                    importId = validImportId,
                     instanceId = row.instanceId,
                     deliveredAt = row.deliveredAt,
+                    outcome = outcome,
                 )
             }
         }
+
+    /** Visible 24h recent receipts for [instanceId] carrying a valid journal import ID. */
+    fun recentReceiptCandidates(instanceId: String?): List<ImportRecentReceiptCandidate> =
+        recentReceipts(instanceId).mapNotNull { receipt ->
+            val importId = receipt.importId ?: return@mapNotNull null
+            ImportRecentReceiptCandidate(
+                id = receipt.id,
+                importId = importId,
+                instanceId = receipt.instanceId,
+            )
+        }
+
+    /**
+     * Persist [outcome] for one recent receipt scoped to ([instanceId], [id], [importId]).
+     * Returns true only when the effective persisted outcome changed.
+     */
+    fun updateRecentReceiptOutcome(
+        id: String,
+        importId: String,
+        instanceId: String,
+        outcome: ImportRecentReceiptOutcome,
+    ): Boolean =
+        ImportRootLock.withLock(root) {
+            if (instanceId.isEmpty() || !isValidAsciiImportId(importId) || isUnsafeId(id)) return@withLock false
+            val cutoff = clock() - RECENT_RECEIPT_WINDOW_MS
+            val rows = try {
+                dao.recentReceipts(instanceId, cutoff, RECENT_RECEIPT_MAX_COUNT)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val matching = rows.firstOrNull {
+                it.id == id && it.instanceId == instanceId && it.importId?.takeIf(::isValidAsciiImportId) == importId
+            } ?: return@withLock false
+            val key = matching.instanceId to matching.id
+            val current = readRecentOutcomeSidecar().toMutableMap()
+            val previous = current[key]?.takeIf { it.importId == importId }?.outcome ?: ImportRecentReceiptOutcome.ARRIVED
+            if (previous == outcome) {
+                if (outcome == ImportRecentReceiptOutcome.ARRIVED && key in current) {
+                    current.remove(key)
+                    writeRecentOutcomeSidecar(current)
+                }
+                return@withLock false
+            }
+            if (outcome == ImportRecentReceiptOutcome.ARRIVED) {
+                current.remove(key)
+            } else {
+                current[key] = PersistedReceiptOutcome(importId = importId, outcome = outcome)
+            }
+            writeRecentOutcomeSidecar(current)
+            true
+        }
+
+    private data class PersistedReceiptOutcome(
+        val importId: String,
+        val outcome: ImportRecentReceiptOutcome,
+    )
+
+    private fun recentOutcomeSidecarPath(): Path = root.resolve("recent-receipt-outcomes.v1")
+
+    private fun readRecentOutcomeSidecar(): Map<Pair<String, String>, PersistedReceiptOutcome> {
+        val path = recentOutcomeSidecarPath()
+        val raw = try {
+            if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) > 64 * 1024L) {
+                return emptyMap()
+            }
+            String(Files.readAllBytes(path), Charsets.UTF_8)
+        } catch (_: Exception) {
+            return emptyMap()
+        }
+        val parsed = linkedMapOf<Pair<String, String>, PersistedReceiptOutcome>()
+        for (line in raw.lineSequence()) {
+            if (line.isBlank()) continue
+            val parts = line.split('\t')
+            if (parts.size != 4) return emptyMap()
+            val (inst, receiptId, importId, outcomeName) = parts
+            if (inst.isEmpty() || receiptId.isEmpty() || !isValidAsciiImportId(importId)) return emptyMap()
+            val outcome = when (outcomeName) {
+                "COMPLETED" -> ImportRecentReceiptOutcome.COMPLETED
+                "FAILED" -> ImportRecentReceiptOutcome.FAILED
+                else -> return emptyMap()
+            }
+            parsed[inst to receiptId] = PersistedReceiptOutcome(importId = importId, outcome = outcome)
+        }
+        return parsed
+    }
+
+    private fun writeRecentOutcomeSidecar(entries: Map<Pair<String, String>, PersistedReceiptOutcome>) {
+        val path = recentOutcomeSidecarPath()
+        if (entries.isEmpty()) {
+            runCatching { Files.deleteIfExists(path) }
+            return
+        }
+        val payload = buildString {
+            for ((key, entry) in entries) {
+                val (inst, receiptId) = key
+                if (inst.any { it == '\t' || it == '\n' || it == '\r' } ||
+                    receiptId.any { it == '\t' || it == '\n' || it == '\r' } ||
+                    !isValidAsciiImportId(entry.importId) ||
+                    entry.outcome == ImportRecentReceiptOutcome.ARRIVED
+                ) {
+                    continue
+                }
+                append(inst).append('\t')
+                    .append(receiptId).append('\t')
+                    .append(entry.importId).append('\t')
+                    .append(entry.outcome.name).append('\n')
+            }
+        }
+        if (payload.isEmpty()) {
+            runCatching { Files.deleteIfExists(path) }
+            return
+        }
+        runCatching {
+            Files.createDirectories(root)
+            val tmp = root.resolve("recent-receipt-outcomes.v1.tmp.${UUID.randomUUID()}")
+            Files.write(
+                tmp,
+                payload.toByteArray(Charsets.UTF_8),
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE,
+            )
+            try {
+                Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: Exception) {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+    }
 
     private fun commitDelivery(row: ImportItemRow, instanceId: String, importId: String?, now: Long): Boolean {
         val deliverable = row.state == IMPORT_STATE_PENDING || row.state == IMPORT_STATE_DELIVERED ||
@@ -1421,6 +1574,10 @@ class ImportCustodyStore(
             instanceId = instanceId, deliveredAt = now)
         return try {
             dao.completeDelivery(delivered, receipt, now - RECENT_RECEIPT_WINDOW_MS, MAX_HANDOFF_RECEIPTS)
+            val outcomes = readRecentOutcomeSidecar()
+            if ((instanceId to row.id) in outcomes) {
+                writeRecentOutcomeSidecar(outcomes - (instanceId to row.id))
+            }
             true
         } catch (_: Exception) {
             false
