@@ -229,7 +229,7 @@ android.import.imports.wait.until.confirm.journal = le importazioni restano in a
 
 android.import.imports.wait.until.journal.updated = le importazioni restano in attesa finché il tuo diario non è aggiornato.
 
-android.import.journal = nel tuo diario.
+android.import.journal = arrivato nel tuo diario.
 
 android.import.journal.couldn.t.accept = il tuo diario non ha potuto accettarlo.
 
@@ -261,9 +261,9 @@ android.import.recent = recenti
 
 android.import.recent.all.history = tutta la cronologia delle importazioni nel tuo diario
 
-android.import.recent.in.journal = nel tuo diario · { $relative }
+android.import.recent.in.journal = arrivato nel tuo diario · { $relative }
 
-android.import.recent.open.a11y = { $name }, nel tuo diario, { $relative }. apri nel tuo diario.
+android.import.recent.open.a11y = { $name }, arrivato nel tuo diario, { $relative }. apri nel tuo diario.
 
 android.import.remove = rimuovi
 
@@ -305,7 +305,7 @@ android.import.saving.device.line.done.n1 = { $done ->
    *[other] salvataggio su questo dispositivo: { $done } di { $total }
     }
 
-android.import.screenshotscometheirown = gli screenshot arrivano da soli.
+android.import.screenshotscometheirown = screenshot che fai
 
 android.import.send.again.review = invia di nuovo per rivedere
 
@@ -2187,3 +2187,17 @@ android.webtile.notice.failed = questo riquadro non si è aperto. riprova tra un
 android.webtile.notice.offline = il tuo diario non è raggiungibile in questo momento. riconnettiti per aprire questo riquadro.
 
 android.webtile.notice.webview = per aprire i riquadri serve una versione più recente di Android System WebView.
+
+android.import.recent.arrived.a11y = { $name }, arrivato nel tuo diario, { $relative }.
+
+android.import.recent.complete = importazione completata · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }, importazione completata, { $relative }. apri nel tuo diario.
+
+android.import.recent.complete.a11y = { $name }, importazione completata, { $relative }.
+
+android.import.recent.failed = importazione non riuscita · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }, importazione non riuscita, { $relative }. apri nel tuo diario.
+
+android.import.recent.failed.a11y = { $name }, importazione non riuscita, { $relative }.

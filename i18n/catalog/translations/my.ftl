@@ -345,7 +345,7 @@ android.import.imports.wait.until.confirm.journal = ဂျာနယ်အမှ�
 
 android.import.imports.wait.until.journal.updated = ဂျာနယ်ကို အပ်ဒိတ်မလုပ်မချင်း ထည့်သွင်းမည့်အရာများ စောင့်နေသည်။
 
-android.import.journal = သင့်ဂျာနယ်ထဲတွင် ရှိသည်။
+android.import.journal = သင့်ဂျာနယ်သို့ ရောက်ပြီ။
 
 android.import.journal.couldn.t.accept = ယင်းကို ဂျာနယ်က လက်မခံနိုင်ခဲ့ပါ။
 
@@ -387,9 +387,9 @@ android.import.recent = လတ်တလော
 
 android.import.recent.all.history = ဂျာနယ်ထဲရှိ ထည့်သွင်းမှုမှတ်တမ်း အားလုံး
 
-android.import.recent.in.journal = သင့်ဂျာနယ်ထဲတွင် ရှိသည် · { $relative }
+android.import.recent.in.journal = သင့်ဂျာနယ်သို့ ရောက်ပြီ · { $relative }
 
-android.import.recent.open.a11y = { $name }၊ သင့်ဂျာနယ်ထဲတွင် ရှိသည်၊ { $relative }။ ဂျာနယ်ထဲတွင် ဖွင့်ပါ။
+android.import.recent.open.a11y = { $name }၊ သင့်ဂျာနယ်သို့ ရောက်ပြီ၊ { $relative }။ ဂျာနယ်ထဲတွင် ဖွင့်ပါ။
 
 android.import.remove = ဖယ်ရှား
 
@@ -438,7 +438,7 @@ android.import.saving.device.line.done.n1 =
         *[other] ဤစက်တွင် သိမ်းနေသည်: { $total } ခုအနက် { $done } ခု
     }
 
-android.import.screenshotscometheirown = မျက်နှာပြင်ပုံများ အလိုအလျောက် ဝင်လာသည်။
+android.import.screenshotscometheirown = ရိုက်သည့် မျက်နှာပြင်ပုံများ
 
 android.import.send.again.review = ပြန်စစ်ရန် ထပ်ပို့
 
@@ -2102,3 +2102,17 @@ android.webtile.notice.failed = ဤ tile မပွင့်ခဲ့ပါ။ �
 android.webtile.notice.offline = သင့်ဂျာနယ်ကို ယခု ချိတ်ဆက်မရပါ။ ဤ tile ကို ဖွင့်ရန် ပြန်ချိတ်ဆက်ပါ။
 
 android.webtile.notice.webview = tiles ကို ဖွင့်ရန် ပိုသစ်သည့် Android System WebView ဗားရှင်း လိုသည်။
+
+android.import.recent.arrived.a11y = { $name }၊ သင့်ဂျာနယ်သို့ ရောက်ပြီ၊ { $relative }။
+
+android.import.recent.complete = ထည့်သွင်းပြီးပါပြီ · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }၊ ထည့်သွင်းပြီးပါပြီ၊ { $relative }။ ဂျာနယ်ထဲတွင် ဖွင့်ပါ။
+
+android.import.recent.complete.a11y = { $name }၊ ထည့်သွင်းပြီးပါပြီ၊ { $relative }။
+
+android.import.recent.failed = ထည့်သွင်းမှု မအောင်မြင်ပါ · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }၊ ထည့်သွင်းမှု မအောင်မြင်ပါ၊ { $relative }။ ဂျာနယ်ထဲတွင် ဖွင့်ပါ။
+
+android.import.recent.failed.a11y = { $name }၊ ထည့်သွင်းမှု မအောင်မြင်ပါ၊ { $relative }။

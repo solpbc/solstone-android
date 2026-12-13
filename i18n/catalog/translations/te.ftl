@@ -349,7 +349,7 @@ android.import.imports.wait.until.confirm.journal = మీరు మీ జర�
 
 android.import.imports.wait.until.journal.updated = మీ జర్నల్ అప్‌డేట్ అయే వరకు ఇంపోర్ట్‌లు వేచి ఉంటాయి.
 
-android.import.journal = మీ జర్నల్‌లో.
+android.import.journal = జర్నల్‌కు చేరింది.
 
 android.import.journal.couldn.t.accept = మీ జర్నల్ దీన్ని అంగీకరించలేకపోయింది.
 
@@ -391,9 +391,9 @@ android.import.recent = ఇటీవలి
 
 android.import.recent.all.history = మీ జర్నల్‌లో ఇంపోర్ట్ చరిత్ర అంతా
 
-android.import.recent.in.journal = మీ జర్నల్‌లో · { $relative }
+android.import.recent.in.journal = జర్నల్‌కు చేరింది · { $relative }
 
-android.import.recent.open.a11y = { $name }, మీ జర్నల్‌లో, { $relative }. మీ జర్నల్‌లో తెరవండి.
+android.import.recent.open.a11y = { $name }, జర్నల్‌కు చేరింది, { $relative }. మీ జర్నల్‌లో తెరవండి.
 
 android.import.remove = తీసివేయండి
 
@@ -443,7 +443,7 @@ android.import.saving.device.line.done.n1 =
        *[other] ఈ పరికరంలో సేవ్ అవుతున్నాయి: { $total } లో { $done }
     }
 
-android.import.screenshotscometheirown = స్క్రీన్‌షాట్‌లు తమంతట తామే వస్తాయి.
+android.import.screenshotscometheirown = మీరు తీసే స్క్రీన్‌షాట్‌లు
 
 android.import.send.again.review = సమీక్షకు మళ్ళీ పంపండి
 
@@ -2172,3 +2172,17 @@ android.webtile.notice.failed = ఈ టైల్ తెరవలేదు. క�
 android.webtile.notice.offline = మీ జర్నల్ ఇప్పుడు అందుబాటులో లేదు. ఈ టైల్ తెరవడానికి మళ్ళీ కనెక్ట్ చేయండి.
 
 android.webtile.notice.webview = టైల్‌లు తెరవడానికి Android System WebView కొత్త వెర్షన్ కావాలి.
+
+android.import.recent.arrived.a11y = { $name }, జర్నల్‌కు చేరింది, { $relative }.
+
+android.import.recent.complete = ఇంపోర్ట్ పూర్తయింది · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }, ఇంపోర్ట్ పూర్తయింది, { $relative }. మీ జర్నల్‌లో తెరవండి.
+
+android.import.recent.complete.a11y = { $name }, ఇంపోర్ట్ పూర్తయింది, { $relative }.
+
+android.import.recent.failed = ఇంపోర్ట్ విఫలమైంది · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }, ఇంపోర్ట్ విఫలమైంది, { $relative }. మీ జర్నల్‌లో తెరవండి.
+
+android.import.recent.failed.a11y = { $name }, ఇంపోర్ట్ విఫలమైంది, { $relative }.

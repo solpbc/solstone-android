@@ -526,7 +526,7 @@ android.import.imports.wait.until.journal.updated = รายการนำเ�
 
 android.import.journal.couldn.t.accept = journal ของคุณรับรายการนี้ไม่ได้
 
-android.import.journal = อยู่ใน journal ของคุณ
+android.import.journal = ส่งถึง journal ของคุณแล้ว
 
 android.import.journal.stopped.accepting.device.imports = journal ของคุณหยุดรับข้อมูลจากอุปกรณ์นี้ รายการนำเข้าจะรอที่นี่จนกว่าจะจับคู่อีกครั้ง
 
@@ -568,11 +568,11 @@ android.import.queue.offline = กำลังรอให้ journal ของ�
 
 android.import.recent.all.history = ประวัติการนำเข้าทั้งหมดใน journal ของคุณ
 
-android.import.recent.in.journal = อยู่ใน journal ของคุณ · { $relative }
+android.import.recent.in.journal = ส่งถึง journal ของคุณแล้ว · { $relative }
 
 android.import.recent = ล่าสุด
 
-android.import.recent.open.a11y = { $name } อยู่ใน journal ของคุณ { $relative } เปิดใน journal ของคุณ
+android.import.recent.open.a11y = { $name } ส่งถึง journal ของคุณแล้ว { $relative } เปิดใน journal ของคุณ
 
 android.import.remove = นำออก
 
@@ -636,7 +636,7 @@ android.import.saving.device.line.done.n1 = { $done ->
        *[other] กำลังเก็บไว้บนอุปกรณ์นี้: { $done } จาก { $total }
     }
 
-android.import.screenshotscometheirown = ระบบรับภาพหน้าจอเข้ามาเอง
+android.import.screenshotscometheirown = ภาพหน้าจอที่คุณถ่าย
 
 android.import.send.again.review.a11y = ส่ง { $name } อีกครั้งเพื่อตรวจทาน
 
@@ -2044,3 +2044,17 @@ android.webtile.notice.failed = ไทล์นี้เปิดไม่ได
 android.webtile.notice.offline = ตอนนี้เชื่อมต่อกับ journal ของคุณไม่ได้ เชื่อมต่อใหม่เพื่อเปิดไทล์นี้
 
 android.webtile.notice.webview = ไทล์ต้องใช้ Android System WebView เวอร์ชันใหม่กว่าเพื่อเปิด
+
+android.import.recent.arrived.a11y = { $name } ส่งถึง journal ของคุณแล้ว { $relative }
+
+android.import.recent.complete = นำเข้าเสร็จแล้ว · { $relative }
+
+android.import.recent.complete.open.a11y = { $name } นำเข้าเสร็จแล้ว { $relative } เปิดใน journal ของคุณ
+
+android.import.recent.complete.a11y = { $name } นำเข้าเสร็จแล้ว { $relative }
+
+android.import.recent.failed = นำเข้าไม่สำเร็จ · { $relative }
+
+android.import.recent.failed.open.a11y = { $name } นำเข้าไม่สำเร็จ { $relative } เปิดใน journal ของคุณ
+
+android.import.recent.failed.a11y = { $name } นำเข้าไม่สำเร็จ { $relative }

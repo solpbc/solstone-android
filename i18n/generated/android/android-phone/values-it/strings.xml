@@ -496,7 +496,7 @@
   <string name="m616e64726f69642e696d706f72742e696d706f7274732e776169742e6465766963652e756e74696c2e636f6e6e656374">"le importazioni restano in attesa su questo dispositivo finché non connetti un diario."</string>
   <string name="m616e64726f69642e696d706f72742e696d706f7274732e776169742e756e74696c2e636f6e6669726d2e6a6f75726e616c">"le importazioni restano in attesa finché non confermi la marca del tuo diario."</string>
   <string name="m616e64726f69642e696d706f72742e696d706f7274732e776169742e756e74696c2e6a6f75726e616c2e75706461746564">"le importazioni restano in attesa finché il tuo diario non è aggiornato."</string>
-  <string name="m616e64726f69642e696d706f72742e6a6f75726e616c">"reached your journal."</string>
+  <string name="m616e64726f69642e696d706f72742e6a6f75726e616c">"arrivato nel tuo diario."</string>
   <string name="m616e64726f69642e696d706f72742e6a6f75726e616c2e636f756c646e2e742e616363657074">"il tuo diario non ha potuto accettarlo."</string>
   <string name="m616e64726f69642e696d706f72742e6a6f75726e616c2e73746f707065642e616363657074696e672e6465766963652e696d706f727473">"il tuo diario ha smesso di accettare questo dispositivo. le importazioni restano in attesa qui finché non lo abbini di nuovo."</string>
   <string name="m616e64726f69642e696d706f72742e6b656570732e736176696e672e69662e636c6f7365">"continua a salvare se chiudi questo."</string>
@@ -519,15 +519,15 @@
   <string name="m616e64726f69642e696d706f72742e71756575652e6f66666c696e65">"in attesa che il tuo diario si riconnetta."</string>
   <string name="m616e64726f69642e696d706f72742e726563656e74">"recenti"</string>
   <string name="m616e64726f69642e696d706f72742e726563656e742e616c6c2e686973746f7279">"tutta la cronologia delle importazioni nel tuo diario"</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179">"⁨%1$s⁩, reached your journal, ⁨%2$s⁩."</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465">"import complete · ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179">"⁨%1$s⁩, import complete, ⁨%2$s⁩."</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179">"⁨%1$s⁩, import complete, ⁨%2$s⁩. open in your journal."</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e6661696c6564">"import failed · ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179">"⁨%1$s⁩, import failed, ⁨%2$s⁩."</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179">"⁨%1$s⁩, import failed, ⁨%2$s⁩. open in your journal."</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c">"reached your journal · ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179">"⁨%1$s⁩, reached your journal, ⁨%2$s⁩. open in your journal."</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179">"⁨%1$s⁩, arrivato nel tuo diario, ⁨%2$s⁩."</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e636f6d706c657465">"importazione completata · ⁨%1$s⁩"</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e61313179">"⁨%1$s⁩, importazione completata, ⁨%2$s⁩."</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e636f6d706c6574652e6f70656e2e61313179">"⁨%1$s⁩, importazione completata, ⁨%2$s⁩. apri nel tuo diario."</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e6661696c6564">"importazione non riuscita · ⁨%1$s⁩"</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e6661696c65642e61313179">"⁨%1$s⁩, importazione non riuscita, ⁨%2$s⁩."</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e6661696c65642e6f70656e2e61313179">"⁨%1$s⁩, importazione non riuscita, ⁨%2$s⁩. apri nel tuo diario."</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e696e2e6a6f75726e616c">"arrivato nel tuo diario · ⁨%1$s⁩"</string>
+  <string name="m616e64726f69642e696d706f72742e726563656e742e6f70656e2e61313179">"⁨%1$s⁩, arrivato nel tuo diario, ⁨%2$s⁩. apri nel tuo diario."</string>
   <string name="m616e64726f69642e696d706f72742e72656d6f7665">"rimuovi"</string>
   <string name="m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d65">"rimuovi ⁨%1$s⁩?"</string>
   <string name="m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d652e6e32">"rimuovi ⁨%1$s⁩"</string>
@@ -567,7 +567,7 @@
     <item quantity="many">"salvataggio su questo dispositivo: ⁨%1$s⁩ di ⁨%2$s⁩"</item>
     <item quantity="other">"salvataggio su questo dispositivo: ⁨%1$s⁩ di ⁨%2$s⁩"</item>
   </plurals>
-  <string name="m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e">"screenshots you take"</string>
+  <string name="m616e64726f69642e696d706f72742e73637265656e73686f7473636f6d6574686569726f776e">"screenshot che fai"</string>
   <string name="m616e64726f69642e696d706f72742e73656e642e616761696e2e726576696577">"invia di nuovo per rivedere"</string>
   <string name="m616e64726f69642e696d706f72742e73656e642e616761696e2e7265766965772e61313179">"invia di nuovo ⁨%1$s⁩ per rivederlo"</string>
   <string name="m616e64726f69642e696d706f72742e73656e64696e67">"invio in corso"</string>
