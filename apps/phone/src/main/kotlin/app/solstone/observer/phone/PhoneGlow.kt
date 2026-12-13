@@ -22,6 +22,9 @@ import app.solstone.platform.work.syncStores
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
 
+internal fun guidedFor(pair: String?, acknowledged: String?): Boolean =
+    !pair.isNullOrEmpty() && pair == acknowledged
+
 internal class PhoneGlow(private val app: PhoneApplication) {
     val root = app.noBackupFilesDir.resolve("glow")
     val screens = PrivateScreens(root.resolve("visibility"))
@@ -30,7 +33,15 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     val ready = MutableStateFlow(false)
     val supported = MutableStateFlow(false)
     val preferences = app.getSharedPreferences("glow", 0)
-    val opened = MutableStateFlow(preferences.getBoolean("opened", false))
+    val peer = MutableStateFlow<String?>(null)
+
+    fun guided(pair: String?): Boolean = guidedFor(pair, preferences.getString("guidedPeer", null))
+
+    fun acknowledge(pair: String?): Boolean = synchronized(links) {
+        if (pair == null || pair != peer.value || pair != authorized()) return false
+        preferences.edit().putString("guidedPeer", pair).apply()
+        true
+    }
     val openFailed = MutableStateFlow(false)
     val conflicted = MutableStateFlow(false)
     val failed = MutableStateFlow(false)
@@ -87,8 +98,15 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         // An unlink may have been followed by another confirmation before its
         // observer runs. Honor the invalidation, then use the latest authority.
         if (snapshot != null && (snapshot !is PairingGraphSnapshot.Committed ||
-                snapshot.home.state != IdentityState.PAIRED)) delivery.pair(null)
-        authorized().also { delivery.pair(it) }
+                snapshot.home.state != IdentityState.PAIRED)) {
+            preferences.edit().remove("guidedPeer").apply()
+            peer.value = null
+            delivery.pair(null)
+        }
+        authorized().also {
+            peer.value = it
+            delivery.pair(it)
+        }
     }
 
     fun follow() {

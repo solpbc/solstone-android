@@ -75,7 +75,7 @@ internal class GlowCamera(
         val cap = minOf(.86f * area.width, .82f * area.height / 1.48f) / density
         widthDp = widthDp.coerceIn(104f, maxOf(104f, cap))
         val w = ((if (layout == "off") 56f else widthDp) * density).roundToInt()
-        layoutParams = FrameLayout.LayoutParams(w, if (layout == "off") w else (w * 1.48f).roundToInt())
+        layoutParams = FrameLayout.LayoutParams(w, (w * 1.48f).roundToInt())
         invalidate()
     }
 

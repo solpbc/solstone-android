@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- when paired with a journal that supports glow, on android 11 or later with a current Android System WebView, pull down on home to open a glow. speak a thought or tap the middle to type. your front camera starts on by default. swipe up to finish, and what you share goes into your journal.
+
 ### Fixed
 
 - recent imports now show when a file reached your journal and only mark it complete or failed once your journal confirms the outcome, instead of marking every file as already in your journal.

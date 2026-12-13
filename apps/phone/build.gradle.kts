@@ -89,7 +89,7 @@ android {
 
     defaultConfig {
         applicationId = "app.solstone.observer.phone"
-        buildConfigField("boolean", "GLOW", "false")
+        buildConfigField("boolean", "GLOW", "true")
         minSdk = 26
         targetSdk = 36
         versionCode = 110
@@ -135,7 +135,6 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("boolean", "GLOW", providers.gradleProperty("solstone.glow").orNull?.toBooleanStrict()?.toString() ?: "false")
             buildConfigField("boolean", "PUSH_REGISTRATION", "true")
         }
         release {

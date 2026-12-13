@@ -28,7 +28,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebViewCompat
+import app.solstone.platform.tilehost.SolstoneTileHost
 import app.solstone.core.i18n.phoneText
 import app.solstone.observer.formfactor.phone.PhoneGlowBinding
 import app.solstone.platform.work.SyncScheduler
@@ -53,27 +57,47 @@ internal class GlowLenses(context: Context) {
     }.getOrDefault(false)
 }
 
+internal enum class GlowGuide {
+    Preview, FirstUse;
+
+    fun accept(acknowledge: () -> Boolean, start: () -> Unit) {
+        if (this == FirstUse && acknowledge()) start()
+    }
+}
+
 @Composable
 internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
     val glow = (activity.application as PhoneApplication).glow
     val supported by glow.supported.collectAsState()
     if (!supported) return null
     val ready by glow.ready.collectAsState()
-    val opened by glow.opened.collectAsState()
+    val peer = glow.peer.collectAsState().value
     val conflicted by glow.conflicted.collectAsState()
     val failed by glow.failed.collectAsState()
     val unavailable by glow.openFailed.collectAsState()
     var settings by remember { mutableStateOf(false) }
-    var guide by remember { mutableStateOf(false) }
-    val provider = remember { runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull() }
-    val modern = Build.VERSION.SDK_INT >= 30 && (provider?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= 152
-    val canOpen = modern && ready
+    var guide by remember(peer) { mutableStateOf<GlowGuide?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var provider by remember(activity) {
+        mutableStateOf(runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull())
+    }
+    DisposableEffect(lifecycleOwner, activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                provider = runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val modern = SolstoneTileHost.platformAdmits(Build.VERSION.SDK_INT, provider?.versionName)
+    val canOpen = modern && ready && peer != null
     fun start(disclosed: String? = null) {
         if (canOpen) activity.startActivity(Intent(activity, GlowActivity::class.java).apply {
             if (disclosed != null) putExtra("disclosedCamera", disclosed)
         })
     }
-    if (settings || guide) app.solstone.observer.formfactor.phone.PhoneTheme {
+    if (settings || guide != null) app.solstone.observer.formfactor.phone.PhoneTheme {
         if (settings) {
             AlertDialog(
                 onDismissRequest = { settings = false },
@@ -99,14 +123,15 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
                                     Text(glowText("state.not.ready.retry"))
                                 }
                             }
-                            else -> GlowChoices(activity, glow) { settings = false; guide = true }
+                            else -> GlowChoices(activity, glow) { guide = GlowGuide.Preview }
                         }
                     }
                 },
                 confirmButton = { TextButton(onClick = { settings = false }) { Text(glowText("guide.mobile.cta")) } },
             )
         }
-        if (guide && canOpen) {
+        val shown = guide
+        if (shown != null && canOpen) {
             val prefs = glow.preferences
             val lenses = remember { GlowLenses(activity) }
             val dual = lenses.dual
@@ -118,7 +143,7 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
                 containerColor = Color(if (night) 0xff2b231c else 0xfffefcf8),
                 titleContentColor = Color(if (night) 0xfffcf3e4 else 0xff1a1a1a),
                 textContentColor = Color(if (night) 0xffd0c6b8 else 0xff5b5246),
-                onDismissRequest = { guide = false },
+                onDismissRequest = { guide = null },
                 title = { Text(glowText("guide.mobile.title")) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -134,12 +159,8 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
                     Button(colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xffe8913a), contentColor = Color(0xff1a1a1a),
                     ), onClick = {
-                        guide = false
-                        if (!opened) {
-                            prefs.edit().putBoolean("opened", true).apply()
-                            glow.opened.value = true
-                            start(layout)
-                        }
+                        guide = null
+                        shown.accept({ glow.acknowledge(peer) }) { start(layout) }
                     }) { Text(glowText("guide.mobile.cta")) }
                 },
             )
@@ -149,7 +170,7 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
         settings = { settings = true },
         open = if (canOpen) ({
             glow.openFailed.value = false
-            if (opened) start() else guide = true
+            if (glow.guided(peer)) start() else guide = GlowGuide.FirstUse
         }) else null,
         notice = when {
             failed -> glowText("state.save.failed.generic")

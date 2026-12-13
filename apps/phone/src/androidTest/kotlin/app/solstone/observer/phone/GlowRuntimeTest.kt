@@ -14,12 +14,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.WebViewCompat
 import app.solstone.core.observer.GlowResult
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
 import app.solstone.core.sources.CaptureExclusion
+import app.solstone.platform.tilehost.SolstoneTileHost
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -30,13 +32,6 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GlowRuntimeTest {
-    @Test fun darkPhoneDoesNotInitializeGlow() {
-        assumeTrue(!BuildConfig.GLOW)
-        val app = ApplicationProvider.getApplicationContext<PhoneApplication>()
-        assertFalse(app.noBackupFilesDir.resolve("glow").exists())
-        assertEquals(0, app.pendingGlows())
-    }
-
     private fun editor(view: View): EditText? {
         if (view is EditText) return view
         if (view is ViewGroup) for (i in 0 until view.childCount) editor(view.getChildAt(i))?.let { return it }
@@ -48,6 +43,11 @@ class GlowRuntimeTest {
         val app = ApplicationProvider.getApplicationContext<PhoneApplication>()
         val runtime = app.glow
         val test = InstrumentationRegistry.getInstrumentation()
+        val provider = WebViewCompat.getCurrentWebViewPackage(app)
+        assumeTrue(
+            "The sealed scene needs a supported WebView (found ${provider?.versionName})",
+            SolstoneTileHost.platformAdmits(Build.VERSION.SDK_INT, provider?.versionName),
+        )
         assertEquals(PackageManager.PERMISSION_DENIED, app.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
         assertEquals(PackageManager.PERMISSION_DENIED, app.checkSelfPermission(Manifest.permission.CAMERA))
         assertEquals(0, runtime.delivery.pending())
