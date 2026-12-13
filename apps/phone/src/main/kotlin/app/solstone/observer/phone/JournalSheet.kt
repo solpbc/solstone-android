@@ -1460,6 +1460,8 @@ private fun installNoticeDocumentStart(view: WebView, origin: String) {
     }
 }
 
+private val noticeHostReads = java.util.WeakHashMap<WebView, Int>()
+
 internal fun pushNoticeHost(
     view: WebView,
     visible: Boolean,
@@ -1468,9 +1470,31 @@ internal fun pushNoticeHost(
     onReading: (Boolean, NoticeSelection?) -> Unit,
 ) {
     val script = runCatching { noticeHostUpdate(visible, intent, id) }.getOrNull() ?: return
-    view.evaluateJavascript(script) {
-        view.evaluateJavascript("window.__solstoneNoticeSelection") { raw ->
-            onReading(visible, parseNoticeSelection(raw))
+    val generation = (noticeHostReads[view] ?: 0) + 1
+    noticeHostReads[view] = generation
+    fun current() = noticeHostReads[view] == generation
+    fun read(then: (String?) -> Unit) {
+        view.evaluateJavascript("window.__solstoneNoticeSelection", then)
+    }
+    fun report(raw: String?) {
+        if (!current()) return
+        onReading(visible, parseNoticeSelection(raw))
+    }
+    // A selection already stored while the sheet was covered does not count. Read it
+    // before the page writes, then read the value the page writes for this visible host.
+    read { before ->
+        report(before)
+        if (!current()) return@read
+        view.evaluateJavascript(script) {
+            if (!current()) return@evaluateJavascript
+            read { after ->
+                report(after)
+                if (!current()) return@read
+                view.post {
+                    if (!current()) return@post
+                    read { laidOut -> report(laidOut) }
+                }
+            }
         }
     }
 }

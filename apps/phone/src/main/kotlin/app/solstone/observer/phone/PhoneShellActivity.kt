@@ -338,7 +338,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var noticeStateId by mutableStateOf<String?>(null)
     private var noticeRetryEpoch by mutableStateOf(0)
     private var noticeHoldForRetry by mutableStateOf(false)
-    private var noticeGate = NoticeReadGate(covered = false, clearedSinceCover = true)
+    private var noticeGate = NoticeReadGate(covered = true, clearedSinceCover = false)
     private var journalPushOn by mutableStateOf(false)
     private var journalDeliveredBy by mutableStateOf<String?>(null)
     private var pushFactsExecutor: ExecutorService? = null
@@ -894,6 +894,7 @@ class PhoneShellActivity : ComponentActivity() {
             noticeRead(noticeGate, sheetVisible = true, selectionPresent = selection != null)
         }
         if (!noticeSelectionConsumes(noticeGate, visible, pending, selection)) return
+        if (pendingNotice?.nonce == pending?.nonce) pendingNotice = null
     }
 
     internal fun onNoticePageFailed() {
