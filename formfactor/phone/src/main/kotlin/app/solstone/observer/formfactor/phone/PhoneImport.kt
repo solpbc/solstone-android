@@ -172,12 +172,25 @@ data class PhoneImportRow(
     val resuming: Boolean = false,
 )
 
+/** Journal-confirmed outcome for a persisted 24-hour recent receipt. */
+enum class ImportRecentOutcome {
+    /** Reached the journal; final outcome is not yet confirmed. */
+    ARRIVED,
+
+    /** Journal confirmed the import completed. */
+    COMPLETED,
+
+    /** Journal confirmed the import failed. */
+    FAILED,
+}
+
 /** One persisted 24-hour recent receipt scoped to the currently paired journal instance. */
 data class PhoneImportRecentReceipt(
     val id: String,
     val filename: String,
     val importId: String?,
     val deliveredAtEpochMs: Long,
+    val outcome: ImportRecentOutcome = ImportRecentOutcome.ARRIVED,
 )
 
 /** Why an item wasn't taken in, for the owner. */
@@ -238,6 +251,8 @@ class PhoneImportActions(
     val onOpenRecentImport: (String) -> Unit = {},
     /** Cancels an active or paused resumable transfer, aborting partial bytes on the journal. */
     val onCancel: (String) -> Unit = {},
+    /** Triggered when the owner enters the import pane so recent receipts reconcile live outcomes. */
+    val onPaneEntered: () -> Unit = {},
 )
 
 /** The import pane's state and actions, provided once by the activity that hosts the shell. */
@@ -268,10 +283,13 @@ enum class ImportMarkerKind {
     /** Calm secondary-ink hollow circle ring (waiting on device). */
     WAITING,
 
-    /** Error-ink filled diamond (needs attention / refused / missing copy). */
+    /** Error-ink filled diamond (needs attention / refused / missing copy / failed). */
     NEEDS_ATTENTION,
 
-    /** Status-on green filled disc (delivered in journal). */
+    /** Calm secondary-ink rounded square outline (reached journal; outcome not yet confirmed). */
+    ARRIVED,
+
+    /** Status-on green filled disc (journal confirmed import complete). */
     DELIVERED,
 }
 
@@ -357,6 +375,16 @@ fun ImportStateMarker(
                 }
                 drawPath(path, color = error)
             }
+            ImportMarkerKind.ARRIVED -> {
+                val corner = size.minDimension * 0.22f
+                drawRoundRect(
+                    color = secondary,
+                    topLeft = topLeft,
+                    size = box,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
+                    style = stroke,
+                )
+            }
             ImportMarkerKind.DELIVERED -> {
                 drawCircle(
                     color = green,
@@ -435,6 +463,9 @@ fun PhoneImportPane(
     val moreFocusRequester = remember { FocusRequester() }
     val allHistoryFocusRequester = remember { FocusRequester() }
     val triggerFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    LaunchedEffect(Unit) {
+        actions.onPaneEntered()
+    }
     LaunchedEffect(journalSheetOpen) {
         if (previousSheetOpen && !journalSheetOpen) {
             val target = lastJournalTrigger
@@ -916,6 +947,44 @@ private fun ImportReviewRow(
     }
 }
 
+internal fun recentReceiptMarkerKind(outcome: ImportRecentOutcome): ImportMarkerKind =
+    when (outcome) {
+        ImportRecentOutcome.ARRIVED -> ImportMarkerKind.ARRIVED
+        ImportRecentOutcome.COMPLETED -> ImportMarkerKind.DELIVERED
+        ImportRecentOutcome.FAILED -> ImportMarkerKind.NEEDS_ATTENTION
+    }
+
+internal fun recentReceiptSubLine(outcome: ImportRecentOutcome, relative: String): String =
+    when (outcome) {
+        ImportRecentOutcome.ARRIVED -> phoneText("android.import.recent.in.journal", "relative" to relative)
+        ImportRecentOutcome.COMPLETED -> phoneText("android.import.recent.complete", "relative" to relative)
+        ImportRecentOutcome.FAILED -> phoneText("android.import.recent.failed", "relative" to relative)
+    }
+
+internal fun recentReceiptA11y(
+    outcome: ImportRecentOutcome,
+    name: String,
+    relative: String,
+    openable: Boolean,
+): String =
+    when (outcome) {
+        ImportRecentOutcome.ARRIVED -> phoneText(
+            if (openable) "android.import.recent.open.a11y" else "android.import.recent.arrived.a11y",
+            "name" to name,
+            "relative" to relative,
+        )
+        ImportRecentOutcome.COMPLETED -> phoneText(
+            if (openable) "android.import.recent.complete.open.a11y" else "android.import.recent.complete.a11y",
+            "name" to name,
+            "relative" to relative,
+        )
+        ImportRecentOutcome.FAILED -> phoneText(
+            if (openable) "android.import.recent.failed.open.a11y" else "android.import.recent.failed.a11y",
+            "name" to name,
+            "relative" to relative,
+        )
+    }
+
 @Composable
 private fun ImportRecentReceiptRow(
     receipt: PhoneImportRecentReceipt,
@@ -926,9 +995,16 @@ private fun ImportRecentReceiptRow(
     onOpen: (String) -> Unit,
 ) {
     val relative = formatRelative(receipt.deliveredAtEpochMs, nowEpochMs, zone)
-    val subLine = phoneText("android.import.recent.in.journal", "relative" to relative)
+    val subLine = recentReceiptSubLine(receipt.outcome, relative)
+    val markerKind = recentReceiptMarkerKind(receipt.outcome)
+    val subLineColor = if (receipt.outcome == ImportRecentOutcome.FAILED) {
+        MaterialTheme.colorScheme.error
+    } else {
+        shellSecondaryInk
+    }
     val importId = receipt.importId
     val openable = journalOpenable && importId != null
+    val a11yDescription = recentReceiptA11y(receipt.outcome, receipt.filename, relative, openable)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -938,15 +1014,9 @@ private fun ImportRecentReceiptRow(
                     Modifier
                         .focusRequester(focusRequester)
                         .clickable(role = Role.Button) { onOpen(importId!!) }
-                        .semantics {
-                            contentDescription = phoneText(
-                                "android.import.recent.open.a11y",
-                                "name" to receipt.filename,
-                                "relative" to relative,
-                            )
-                        }
+                        .semantics { contentDescription = a11yDescription }
                 } else {
-                    Modifier
+                    Modifier.semantics(mergeDescendants = true) { contentDescription = a11yDescription }
                 },
             )
             .padding(horizontal = ShellMetrics.surfacePadding, vertical = 10.dp)
@@ -954,7 +1024,7 @@ private fun ImportRecentReceiptRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ImportStateMarker(kind = ImportMarkerKind.DELIVERED)
+        ImportStateMarker(kind = markerKind)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = receipt.filename,
@@ -966,7 +1036,7 @@ private fun ImportRecentReceiptRow(
             Text(
                 text = subLine,
                 style = MaterialTheme.typography.bodySmall,
-                color = shellSecondaryInk,
+                color = subLineColor,
             )
         }
         if (openable) {

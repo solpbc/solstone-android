@@ -59,4 +59,26 @@ class PhoneImportRecentStateTest {
         assertFalse(refusedOnly.addable)
         assertTrue(refusedOnly.copy(items = refusedOnly.items + ShareSheetItem("a", "PDF", null)).addable)
     }
+
+    @Test
+    fun recentReceiptOutcomesMapToDistinctMarkersAndA11yKeys() {
+        assertEquals(ImportMarkerKind.ARRIVED, recentReceiptMarkerKind(ImportRecentOutcome.ARRIVED))
+        assertEquals(ImportMarkerKind.DELIVERED, recentReceiptMarkerKind(ImportRecentOutcome.COMPLETED))
+        assertEquals(ImportMarkerKind.NEEDS_ATTENTION, recentReceiptMarkerKind(ImportRecentOutcome.FAILED))
+        assertNotEquals(
+            recentReceiptSubLine(ImportRecentOutcome.ARRIVED, "just now"),
+            recentReceiptSubLine(ImportRecentOutcome.COMPLETED, "just now"),
+        )
+        assertNotEquals(
+            recentReceiptSubLine(ImportRecentOutcome.COMPLETED, "just now"),
+            recentReceiptSubLine(ImportRecentOutcome.FAILED, "just now"),
+        )
+        for (outcome in ImportRecentOutcome.values()) {
+            val openA11y = recentReceiptA11y(outcome, "clip.pdf", "just now", openable = true)
+            val plainA11y = recentReceiptA11y(outcome, "clip.pdf", "just now", openable = false)
+            assertTrue(openA11y.contains("clip.pdf"))
+            assertTrue(plainA11y.contains("clip.pdf"))
+            assertNotEquals(openA11y, plainA11y)
+        }
+    }
 }

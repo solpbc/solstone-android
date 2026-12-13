@@ -1078,4 +1078,66 @@ class MobileImportClientTest {
         enClient.start("/tmp/x", "20261122_143000")
         assertFalse(enHttp.buffered.single().headers.containsKey("X-Solstone-Locale"))
     }
+
+    @Test
+    fun inspectRecentOutcomeHonorsBodyStatePrecedenceAuthAndValidation() {
+        val http = ScriptedPlHttpClient()
+        val client = MobileImportClient(http)
+        val id = "20261213_100000"
+
+        // Body state evaluated BEFORE status: didnt_start with status=failed stays Arrived.
+        for (body in listOf(
+            """{"timestamp":"$id","status":"failed","body_state":"didnt_start"}""",
+            """{"timestamp":"$id","status":"success","body_state":"partly_saved"}""",
+            """{"timestamp":"$id","status":"noted","body_state":"stopped"}""",
+            """{"timestamp":"$id","status":"pending","body_state":null}""",
+            """{"timestamp":"$id","status":"running","body_state":null}""",
+            """{"timestamp":"$id","status":"unconfirmed"}""",
+            """{"timestamp":"$id","status":"noted"}""",
+            """{"timestamp":"$id","status":"unavailable"}""",
+        )) {
+            http.response = HttpResponse(200, emptyMap(), body.toByteArray())
+            assertEquals(MobileImportRecentOutcome.Arrived, client.inspectRecentOutcome(id), body)
+        }
+
+        // Completed: status=success with absent/null or saved body_state.
+        for (body in listOf(
+            """{"timestamp":"$id","status":"success"}""",
+            """{"timestamp":"$id","status":"success","body_state":null,"import_id":null}""",
+            """{"timestamp":"$id","status":"success","body_state":"saved","import_id":"$id"}""",
+        )) {
+            http.response = HttpResponse(200, emptyMap(), body.toByteArray())
+            assertEquals(MobileImportRecentOutcome.Completed, client.inspectRecentOutcome(id), body)
+        }
+
+        // Failed: body_state=failed or (null body_state and status=failed).
+        for (body in listOf(
+            """{"timestamp":"$id","status":"failed","body_state":null}""",
+            """{"timestamp":"$id","status":"noted","body_state":"failed"}""",
+            """{"timestamp":"$id","status":"failed"}""",
+        )) {
+            http.response = HttpResponse(200, emptyMap(), body.toByteArray())
+            assertEquals(MobileImportRecentOutcome.Failed, client.inspectRecentOutcome(id), body)
+        }
+
+        // 404 -> Cleared, 401/403 -> AuthStop, 500/mismatched/malformed -> ItemTransient.
+        http.response = HttpResponse(404, emptyMap(), ByteArray(0))
+        assertEquals(MobileImportRecentOutcome.Cleared, client.inspectRecentOutcome(id))
+        for (code in listOf(401, 403)) {
+            http.response = HttpResponse(code, emptyMap(), ByteArray(0))
+            assertEquals(MobileImportRecentOutcome.AuthStop, client.inspectRecentOutcome(id))
+        }
+        http.response = HttpResponse(500, emptyMap(), ByteArray(0))
+        assertTrue(client.inspectRecentOutcome(id) is MobileImportRecentOutcome.ItemTransient)
+        for (bad in listOf(
+            """{"timestamp":"20261213_999999","status":"success"}""",
+            """{"timestamp":"$id","import_id":"20261213_999999","status":"success"}""",
+            """{"timestamp":"$id","status":"success","body_state":123}""",
+            """{"timestamp":"$id","status":"mystery_state"}""",
+            "not-json",
+        )) {
+            http.response = HttpResponse(200, emptyMap(), bad.toByteArray())
+            assertTrue(client.inspectRecentOutcome(id) is MobileImportRecentOutcome.ItemTransient, bad)
+        }
+    }
 }

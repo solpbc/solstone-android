@@ -1,0 +1,25 @@
+{
+  "description": "the solstone app to the owner, on import",
+  "context": "accessibility label for a clickable recent import row confirmed failed by the journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "name",
+      "type": "string"
+    },
+    {
+      "name": "relative",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 160,
+  "source_revision": "4a247bc58e7bf9b6356c8c14723e5477b4c3be853f86d47f4a257f4d6addfe08",
+  "risk": "routine",
+  "auto_merge": true
+}

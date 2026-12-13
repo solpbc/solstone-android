@@ -1420,6 +1420,48 @@ class ImportCustodyStoreTest {
         assertEquals(listOf(id), workerStore.eligible("inst-a", "2.1.0", 1_000L, 10).map { it.id })
     }
 
+    @Test
+    fun recentReceiptOutcomesPersistClearOnRedeliveryAndFailClosedOnCorruption() = withTempDir { root ->
+        val dao = InMemoryImportDao()
+        var now = 1_000_000L
+        val store = ImportCustodyStore(root = root, dao = dao, clock = { now })
+
+        val id = published(store, root)
+        assertEquals(ImportChange.DONE, store.beginExchange(id, "A", "2.0.99"))
+        assertEquals(ImportChange.DONE, store.recordDelivered(id, "A", "20261213_100000"))
+        store.finish()
+
+        // Default is ARRIVED.
+        assertEquals(ImportRecentReceiptOutcome.ARRIVED, store.recentReceipts("A").single().outcome)
+        assertEquals(listOf("20261213_100000"), store.recentReceiptCandidates("A").map { it.importId })
+
+        // Persist COMPLETED, verify idempotency, verify cross-instance isolation.
+        assertTrue(store.updateRecentReceiptOutcome(id, "20261213_100000", "A", ImportRecentReceiptOutcome.COMPLETED))
+        assertFalse(store.updateRecentReceiptOutcome(id, "20261213_100000", "A", ImportRecentReceiptOutcome.COMPLETED))
+        assertFalse(store.updateRecentReceiptOutcome(id, "20261213_100000", "B", ImportRecentReceiptOutcome.FAILED))
+        assertEquals(ImportRecentReceiptOutcome.COMPLETED, store.recentReceipts("A").single().outcome)
+
+        // Clear back to ARRIVED (e.g. 404).
+        assertTrue(store.updateRecentReceiptOutcome(id, "20261213_100000", "A", ImportRecentReceiptOutcome.ARRIVED))
+        assertEquals(ImportRecentReceiptOutcome.ARRIVED, store.recentReceipts("A").single().outcome)
+
+        // Persist FAILED, then corrupt sidecar -> fails closed to ARRIVED without breaking recentReceipts().
+        assertTrue(store.updateRecentReceiptOutcome(id, "20261213_100000", "A", ImportRecentReceiptOutcome.FAILED))
+        assertEquals(ImportRecentReceiptOutcome.FAILED, store.recentReceipts("A").single().outcome)
+        java.nio.file.Files.write(root.resolve("recent-receipt-outcomes.v1"), "corrupt-line\n".toByteArray())
+        assertEquals(ImportRecentReceiptOutcome.ARRIVED, store.recentReceipts("A").single().outcome)
+
+        // Re-delivering the same receipt ID resets any prior outcome back to ARRIVED.
+        assertTrue(store.updateRecentReceiptOutcome(id, "20261213_100000", "A", ImportRecentReceiptOutcome.COMPLETED))
+        assertEquals(ImportRecentReceiptOutcome.COMPLETED, store.recentReceipts("A").single().outcome)
+        dao.insert(createRow(id, state = IMPORT_STATE_PENDING))
+        now += 1_000L
+        assertEquals(ImportChange.DONE, store.beginExchange(id, "A", "2.0.99"))
+        assertEquals(ImportChange.DONE, store.recordDelivered(id, "A", "20261213_100001"))
+        store.finish()
+        assertEquals(ImportRecentReceiptOutcome.ARRIVED, store.recentReceipts("A").single().outcome)
+    }
+
     private fun createRow(
         id: String,
         state: String = "pending",

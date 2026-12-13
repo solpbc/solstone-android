@@ -1,0 +1,21 @@
+{
+  "description": "the solstone app to the owner, on import",
+  "context": "sub-line under a recent import confirmed failed by the journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "relative",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "f8612ce431d92a54e2ad387625878367c0186468445a9b4870eb3b25c128406c",
+  "risk": "routine",
+  "auto_merge": true
+}

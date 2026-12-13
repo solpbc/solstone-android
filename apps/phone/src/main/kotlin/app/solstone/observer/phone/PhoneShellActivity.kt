@@ -531,6 +531,7 @@ class PhoneShellActivity : ComponentActivity() {
 
     private val importWork = java.util.concurrent.Executors.newSingleThreadExecutor { java.lang.Thread(it, "import-pane").apply { isDaemon = true } }
     private val reconcileInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val reconcilePendingAgain = java.util.concurrent.atomic.AtomicBoolean(false)
     private val lastImportProgressRefreshMs = java.util.concurrent.atomic.AtomicLong(0L)
     private val lastImportProgressPhase = java.util.concurrent.atomic.AtomicReference<String?>(null)
     private var importProgressListener: ((ImportUploadProgressEvent) -> Unit)? = null
@@ -609,27 +610,37 @@ class PhoneShellActivity : ComponentActivity() {
                 refreshImports()
             },
             onOpenScreenshots = { openScreenshots() },
+            onPaneEntered = { triggerImportReconciliation() },
         )
     }
 
     private fun triggerImportReconciliation() {
         if (!::container.isInitialized) return
-        if (!reconcileInFlight.compareAndSet(false, true)) return
+        if (!reconcileInFlight.compareAndSet(false, true)) {
+            reconcilePendingAgain.set(true)
+            return
+        }
         importWork.execute {
             try {
-                val changed = runCatching {
-                    app.solstone.platform.work.reconcileReviewImportsForPairing(
-                        stores = stores,
-                        importStore = ImportIntake.get(this).store,
-                    )
-                }.getOrDefault(false)
-                runCatching { ImportUploadScheduler.resumePendingLargeImports(this) }
-                refreshImports()
-                if (changed && ::statusViewModel.isInitialized) {
-                    runOnUiThread { statusViewModel.refresh() }
-                }
+                do {
+                    reconcilePendingAgain.set(false)
+                    val changed = runCatching {
+                        app.solstone.platform.work.reconcileReviewImportsForPairing(
+                            stores = stores,
+                            importStore = ImportIntake.get(this).store,
+                        )
+                    }.getOrDefault(false)
+                    runCatching { ImportUploadScheduler.resumePendingLargeImports(this) }
+                    refreshImports()
+                    if (changed && ::statusViewModel.isInitialized) {
+                        runOnUiThread { statusViewModel.refresh() }
+                    }
+                } while (reconcilePendingAgain.getAndSet(false))
             } finally {
                 reconcileInFlight.set(false)
+                if (reconcilePendingAgain.getAndSet(false)) {
+                    triggerImportReconciliation()
+                }
             }
         }
     }

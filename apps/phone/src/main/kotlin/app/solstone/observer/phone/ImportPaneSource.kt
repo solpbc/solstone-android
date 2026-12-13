@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import app.solstone.core.diagnostics.PairingFact
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.observer.formfactor.phone.ImportRecentOutcome
 import app.solstone.observer.formfactor.phone.ImportRowKind
 import app.solstone.observer.formfactor.phone.ImportWaiting
 import app.solstone.observer.formfactor.phone.IntakeRefusalLine
@@ -24,6 +25,7 @@ import app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW
 import app.solstone.platform.persistence.room.IMPORT_STATE_REVIEW_EXPIRED
 import app.solstone.platform.persistence.room.ImportAttentionScope
 import app.solstone.platform.persistence.room.ImportChange
+import app.solstone.platform.persistence.room.ImportRecentReceiptOutcome
 import app.solstone.platform.persistence.room.isImportRefusalRetryable
 import app.solstone.platform.work.ImportVersionGate
 import app.solstone.platform.work.ImportWaitingReason
@@ -110,6 +112,7 @@ internal fun readImportPane(
                 filename = receipt.filename,
                 importId = receipt.importId,
                 deliveredAtEpochMs = receipt.deliveredAt,
+                outcome = receipt.outcome.toPane(),
             )
         }
     } else {
@@ -128,6 +131,12 @@ internal fun readImportPane(
 }
 
 private fun ImportWaitingReason.toPane(): ImportWaiting = ImportWaiting.valueOf(name)
+
+private fun ImportRecentReceiptOutcome.toPane(): ImportRecentOutcome = when (this) {
+    ImportRecentReceiptOutcome.ARRIVED -> ImportRecentOutcome.ARRIVED
+    ImportRecentReceiptOutcome.COMPLETED -> ImportRecentOutcome.COMPLETED
+    ImportRecentReceiptOutcome.FAILED -> ImportRecentOutcome.FAILED
+}
 
 /**
  * What the owner is told when a remove or a retry didn't go as asked; null when it did. The
