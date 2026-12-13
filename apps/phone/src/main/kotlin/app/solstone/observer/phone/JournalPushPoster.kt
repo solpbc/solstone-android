@@ -66,13 +66,12 @@ class JournalPushPoster(
         ensureChannel()
 
         val notificationsEnabled = if (Build.VERSION.SDK_INT >= 24) manager.areNotificationsEnabled() else true
-        val channelEnabled = if (Build.VERSION.SDK_INT >= 26) {
-            manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+        val importance = if (Build.VERSION.SDK_INT >= 26) {
+            manager.getNotificationChannel(CHANNEL_ID)?.importance
         } else {
-            true
+            null
         }
-
-        if (!notificationsEnabled || !channelEnabled) {
+        if (!noticeChannelAllowsPost(notificationsEnabled, importance)) {
             PhoneDiagLog.appendRaw("kind=push reason=notifications_off")
             return
         }
@@ -104,3 +103,7 @@ class JournalPushPoster(
         manager.notify(launch.tag, NOTICE_NOTIFICATION_ID, notification)
     }
 }
+
+/** App opt-out and a blocked channel refuse a post. A missing channel does not: the caller creates one. */
+internal fun noticeChannelAllowsPost(notificationsEnabled: Boolean, importance: Int?): Boolean =
+    notificationsEnabled && importance != NotificationManager.IMPORTANCE_NONE

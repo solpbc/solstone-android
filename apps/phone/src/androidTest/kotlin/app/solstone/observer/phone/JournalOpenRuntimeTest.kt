@@ -7,6 +7,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.SystemClock
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -233,37 +234,21 @@ class JournalOpenRuntimeTest {
     }
 
     @Test
-    fun blockedJournalChannelDoesNotPostAndAMissingChannelDoes() {
+    fun deletedJournalChannelStillPosts() {
         val poster = JournalPushPoster(context)
         val manager = context.getSystemService(NotificationManager::class.java)
         val tag = noticeLaunch("", null).tag
         manager.cancel(tag, NOTICE_NOTIFICATION_ID)
-        var previous = NotificationManager.IMPORTANCE_DEFAULT
         try {
-            // Delete first. Android restores a deleted channel's importance, so deleting
-            // one that is already blocked comes back blocked and the post stays down.
+            // Delete first. Android restores a deleted channel's last importance, so this
+            // only proves a missing channel is recreated. Opt-out and importance none are
+            // decided in noticeChannelAllowsPost, without writing that importance here.
             manager.deleteNotificationChannel(JournalPushPoster.CHANNEL_ID)
             poster.post(1, "missing", "missing", null)
             waitUntil("missing channel still posts") {
                 manager.activeNotifications.any { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag }
             }
-            val channel = manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)
-            assertNotNull(channel)
-            previous = channel!!.importance
-            channel.setImportance(NotificationManager.IMPORTANCE_NONE)
-            manager.createNotificationChannel(channel)
-            manager.cancel(tag, NOTICE_NOTIFICATION_ID)
-            poster.post(1, "blocked", "blocked", null)
-            assertTrue(manager.activeNotifications.none { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag })
         } finally {
-            val restored = manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)
-                ?: android.app.NotificationChannel(
-                    JournalPushPoster.CHANNEL_ID,
-                    JournalPushPoster.CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                )
-            restored.setImportance(previous)
-            manager.createNotificationChannel(restored)
             manager.cancel(tag, NOTICE_NOTIFICATION_ID)
         }
     }
@@ -707,7 +692,13 @@ class JournalOpenRuntimeTest {
 
     // ActivityScenario matches lifecycle events by the original data URI. Link intake
     // consumes that URI, so observe the activity itself and own its teardown instead.
-    private inner class JournalLinkActivity(launch: Intent) : AutoCloseable {
+    // The age-signal check recreates the first activity in a process before a notice
+    // intent is read. Notice launches tolerate that one relaunch. Link launches still
+    // require exactly one created activity, so a task replacement stays visible.
+    private inner class JournalLinkActivity(
+        launch: Intent,
+        private val allowRelaunch: Boolean = false,
+    ) : AutoCloseable {
         private val instrumentation = InstrumentationRegistry.getInstrumentation()
         private val application = context.applicationContext as Application
         private val activities = CopyOnWriteArrayList<PhoneShellActivity>()
@@ -743,22 +734,61 @@ class JournalOpenRuntimeTest {
             }
         }
         fun onActivity(block: (PhoneShellActivity) -> Unit) {
+            if (allowRelaunch) {
+                val shell = awaitOneLive()
+                instrumentation.runOnMainSync { block(shell) }
+                return
+            }
             instrumentation.runOnMainSync {
                 assertEquals("unexpected task replacement", expectedActivityCount, activities.size)
                 block(checkNotNull(current))
             }
         }
         fun recreate() {
+            if (allowRelaunch) {
+                var before: PhoneShellActivity? = null
+                onActivity {
+                    before = it
+                    it.recreate()
+                }
+                awaitOneLive(differentFrom = checkNotNull(before))
+                return
+            }
             val before = current
             onActivity { expectedActivityCount++; it.recreate() }
             composeRule.waitUntil(15_000) { current !== before && resumed }
             assertEquals("unexpected activity after recreation", expectedActivityCount, activities.size)
         }
+        private fun awaitOneLive(differentFrom: PhoneShellActivity? = null): PhoneShellActivity {
+            val deadline = SystemClock.uptimeMillis() + 15_000
+            while (true) {
+                var found: PhoneShellActivity? = null
+                instrumentation.runOnMainSync {
+                    val candidate = activities.filterNot { it.isDestroyed }.singleOrNull()
+                    if (
+                        candidate != null &&
+                        (differentFrom == null || candidate !== differentFrom) &&
+                        resumed &&
+                        current === candidate
+                    ) {
+                        found = candidate
+                    }
+                }
+                val match = found
+                if (match != null) return match
+                if (SystemClock.uptimeMillis() > deadline) {
+                    throw AssertionError("expected one resumed shell")
+                }
+                SystemClock.sleep(50)
+            }
+        }
         override fun close() {
             try {
                 instrumentation.runOnMainSync { activities.filterNot { it.isDestroyed }.forEach { it.finish() } }
                 composeRule.waitUntil(15_000) { activities.all { it.isDestroyed } }
-                assertEquals("unexpected task replacement", expectedActivityCount, activities.size)
+                if (!allowRelaunch) {
+                    assertEquals("unexpected task replacement", expectedActivityCount, activities.size)
+                }
             } finally {
                 application.unregisterActivityLifecycleCallbacks(callbacks)
             }
@@ -906,7 +936,7 @@ class JournalOpenRuntimeTest {
             val intent = noticeIntent(snapshot, "/app/health")
             // The shell clears the notice action in onCreate. ActivityScenario then
             // ignores the lifecycle, so this launch watches the activity directly.
-            JournalLinkActivity(intent).use { activity ->
+            JournalLinkActivity(intent, allowRelaunch = true).use { activity ->
                 composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith("/app/health") } }
                 composeRule.waitUntil(15_000) {
                     noticePageTitle() == "notice:/app/health" && noticeNonce(activity) == null
@@ -928,7 +958,7 @@ class JournalOpenRuntimeTest {
             PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
             val first = "/app/notifications/" + "aa".repeat(16)
             val second = "/app/notifications/" + "bb".repeat(16)
-            JournalLinkActivity(noticeIntent(snapshot, first)).use { activity ->
+            JournalLinkActivity(noticeIntent(snapshot, first), allowRelaunch = true).use { activity ->
                 composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith(first) } }
                 composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$first" }
                 activity.onActivity { shell ->
@@ -960,7 +990,7 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
         val item = "/app/notifications/" + "ab".repeat(16)
         PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.ApiWithoutPage }
-        JournalLinkActivity(noticeIntent(snapshot, item)).use {
+        JournalLinkActivity(noticeIntent(snapshot, item), allowRelaunch = true).use {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("notice-unsupported").fetchSemanticsNodes().isNotEmpty()
             }
@@ -975,7 +1005,7 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
         var ready = false
         PhoneJournalTestHooks.noticeProbeOverride = { if (ready) NoticeProbe.PageReady else NoticeProbe.Offline }
-        JournalLinkActivity(noticeIntent(snapshot, "/app/health")).use { activity ->
+        JournalLinkActivity(noticeIntent(snapshot, "/app/health"), allowRelaunch = true).use { activity ->
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty()
             }
@@ -998,7 +1028,7 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
         PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
-        JournalLinkActivity(noticeIntent(snapshot, "/app/health")).use { activity ->
+        JournalLinkActivity(noticeIntent(snapshot, "/app/health"), allowRelaunch = true).use { activity ->
             composeRule.waitUntil(10_000) {
                 !noticeNonce(activity).isNullOrBlank()
             }
