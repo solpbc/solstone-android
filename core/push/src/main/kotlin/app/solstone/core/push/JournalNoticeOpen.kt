@@ -57,7 +57,7 @@ fun noticeTag(scope: String, openPath: String?): String {
 
 private val versionOne: BigDecimal = run {
     val body = parseJson("""{"protocol_version":1}""") as Map<*, *>
-    body.getValue("protocol_version") as BigDecimal
+    body["protocol_version"] as BigDecimal
 }
 
 fun noticeProtocolVersionOne(body: String?): Boolean {
@@ -247,7 +247,7 @@ fun noticeHostUpdate(visible: Boolean, intent: String?, id: String?): String {
     return "window.__solstoneNoticeApply($visibleJs,$intentJs,$idJs);"
 }
 
-const val NOTICE_HOST_BOOTSTRAP: String = """
+val NOTICE_HOST_BOOTSTRAP: String = """
 (function(){
   if (window.__solstoneNoticeApply) return;
   window.__solstoneNoticeHost = {v:1, visible:false, intent:null, id:null};
