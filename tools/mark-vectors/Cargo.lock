@@ -536,11 +536,12 @@ dependencies = [
 [[package]]
 name = "spl-core"
 version = "0.1.0"
-source = "git+https://github.com/solpbc/spl-rust.git?rev=392c30f83a8f163ea90fe68645886dac40ce1af2#392c30f83a8f163ea90fe68645886dac40ce1af2"
+source = "git+https://github.com/solpbc/spl-rust.git?rev=2f6821e165e5efe73910877e2b5712f214fd8394#2f6821e165e5efe73910877e2b5712f214fd8394"
 dependencies = [
  "argon2",
  "base64",
  "hkdf",
+ "hmac",
  "indexmap",
  "p256",
  "serde",
@@ -548,6 +549,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "time",
+ "zeroize",
 ]
 
 [[package]]
