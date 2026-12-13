@@ -238,20 +238,23 @@ class JournalOpenRuntimeTest {
         val manager = context.getSystemService(NotificationManager::class.java)
         val tag = noticeLaunch("", null).tag
         manager.cancel(tag, NOTICE_NOTIFICATION_ID)
-        poster.ensureChannel()
-        val channel = manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)
-        assertNotNull(channel)
-        val previous = channel!!.importance
+        var previous = NotificationManager.IMPORTANCE_DEFAULT
         try {
-            channel.setImportance(NotificationManager.IMPORTANCE_NONE)
-            manager.createNotificationChannel(channel)
-            poster.post(1, "blocked", "blocked", null)
-            assertTrue(manager.activeNotifications.none { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag })
+            // Delete first. Android restores a deleted channel's importance, so deleting
+            // one that is already blocked comes back blocked and the post stays down.
             manager.deleteNotificationChannel(JournalPushPoster.CHANNEL_ID)
             poster.post(1, "missing", "missing", null)
             waitUntil("missing channel still posts") {
                 manager.activeNotifications.any { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag }
             }
+            val channel = manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)
+            assertNotNull(channel)
+            previous = channel!!.importance
+            channel.setImportance(NotificationManager.IMPORTANCE_NONE)
+            manager.createNotificationChannel(channel)
+            manager.cancel(tag, NOTICE_NOTIFICATION_ID)
+            poster.post(1, "blocked", "blocked", null)
+            assertTrue(manager.activeNotifications.none { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag })
         } finally {
             val restored = manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)
                 ?: android.app.NotificationChannel(
@@ -456,8 +459,11 @@ class JournalOpenRuntimeTest {
 
     @Test
     fun pushWhileResumed_reusesShellAndReloadsEachDelivery() {
-        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        val snapshot = committedSnapshot()
+        val scope = noticeScope(snapshot.home.instanceId, snapshot.home.clientCertFingerprint)
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
 
         val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
             putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
@@ -473,14 +479,12 @@ class JournalOpenRuntimeTest {
                 loadedUrls.contains("http://127.0.0.1:8080/app/health")
             }
 
-            JournalPushPoster(context).post(420, "Title 420", "Body 420", "/app/today")
+            JournalPushPoster(context) { scope }.post(420, "Title 420", "Body 420", "/app/today")
 
             val pendingIntent = PendingIntent.getActivity(
                 context,
-                420,
-                Intent(context, PhoneShellActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                },
+                NOTICE_REQUEST_CODE,
+                JournalPushPoster.buildLaunchIntent(context, "/app/today", scope),
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
             )
             assertNotNull(pendingIntent)
@@ -900,14 +904,16 @@ class JournalOpenRuntimeTest {
             PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
             PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
             val intent = noticeIntent(snapshot, "/app/health")
-            ActivityScenario.launch<PhoneShellActivity>(intent).use { scenario ->
+            // The shell clears the notice action in onCreate. ActivityScenario then
+            // ignores the lifecycle, so this launch watches the activity directly.
+            JournalLinkActivity(intent).use { activity ->
                 composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith("/app/health") } }
                 composeRule.waitUntil(15_000) {
-                    noticePageTitle() == "notice:/app/health" && noticeNonce(scenario) == null
+                    noticePageTitle() == "notice:/app/health" && noticeNonce(activity) == null
                 }
-                scenario.recreate()
+                activity.recreate()
                 composeRule.waitUntil(15_000) { loadedUrls.count { it.endsWith("/app/health") } >= 2 }
-                scenario.onActivity { assertNull(it.noticeNonceForTest()) }
+                activity.onActivity { assertNull(it.noticeNonceForTest()) }
                 assertTrue(loadedUrls.all { it.endsWith("/app/health") })
             }
         }
@@ -922,26 +928,26 @@ class JournalOpenRuntimeTest {
             PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
             val first = "/app/notifications/" + "aa".repeat(16)
             val second = "/app/notifications/" + "bb".repeat(16)
-            ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, first)).use { scenario ->
+            JournalLinkActivity(noticeIntent(snapshot, first)).use { activity ->
                 composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith(first) } }
                 composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$first" }
-                scenario.onActivity { activity ->
-                    assertFalse(activity.noticeNonceForTest().isNullOrBlank())
-                    activity.deliverIntentForTest(noticeIntent(snapshot, second))
+                activity.onActivity { shell ->
+                    assertFalse(shell.noticeNonceForTest().isNullOrBlank())
+                    shell.deliverIntentForTest(noticeIntent(snapshot, second))
                 }
                 composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith(second) } }
                 composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$second" }
-                val nonce = noticeNonce(scenario)
+                val nonce = noticeNonce(activity)
                 assertFalse(nonce.isNullOrBlank())
                 val history = noticeIntent(snapshot, "/app/week").apply {
                     addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
                 }
-                scenario.onActivity { it.deliverIntentForTest(history) }
+                activity.onActivity { it.deliverIntentForTest(history) }
                 composeRule.waitForIdle()
-                scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
-                scenario.recreate()
+                activity.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+                activity.recreate()
                 composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$second" }
-                scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+                activity.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
                 assertFalse(loadedUrls.any { it.endsWith("/app/week") })
             }
         }
@@ -954,7 +960,7 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
         val item = "/app/notifications/" + "ab".repeat(16)
         PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.ApiWithoutPage }
-        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, item)).use {
+        JournalLinkActivity(noticeIntent(snapshot, item)).use {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("notice-unsupported").fetchSemanticsNodes().isNotEmpty()
             }
@@ -969,12 +975,12 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
         var ready = false
         PhoneJournalTestHooks.noticeProbeOverride = { if (ready) NoticeProbe.PageReady else NoticeProbe.Offline }
-        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, "/app/health")).use { scenario ->
+        JournalLinkActivity(noticeIntent(snapshot, "/app/health")).use { activity ->
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty()
             }
             assertTrue(loadedUrls.isEmpty())
-            scenario.recreate()
+            activity.recreate()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty()
             }
@@ -992,28 +998,25 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
         PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
-        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, "/app/health")).use { scenario ->
+        JournalLinkActivity(noticeIntent(snapshot, "/app/health")).use { activity ->
             composeRule.waitUntil(10_000) {
-                var nonce: String? = null
-                scenario.onActivity { nonce = it.noticeNonceForTest() }
-                !nonce.isNullOrBlank()
+                !noticeNonce(activity).isNullOrBlank()
             }
             assertTrue(loadedUrls.isEmpty())
-            var nonce = ""
-            scenario.onActivity { nonce = it.noticeNonceForTest().orEmpty() }
-            scenario.recreate()
-            scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+            val nonce = noticeNonce(activity).orEmpty()
+            activity.recreate()
+            activity.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
             assertTrue(loadedUrls.isEmpty())
             syncStores(context).journalConfirmationStore.confirm("notice-fp")
-            scenario.onActivity { it.dismissPairingForTest() }
+            activity.onActivity { it.dismissPairingForTest() }
             composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
             assertEquals(1, loadedUrls.count { it.endsWith("/app/health") })
         }
     }
 
-    private fun noticeNonce(scenario: ActivityScenario<PhoneShellActivity>): String? {
+    private fun noticeNonce(activity: JournalLinkActivity): String? {
         var nonce: String? = null
-        scenario.onActivity { nonce = it.noticeNonceForTest() }
+        activity.onActivity { nonce = it.noticeNonceForTest() }
         return nonce
     }
 
