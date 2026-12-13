@@ -906,6 +906,10 @@ class PhoneShellActivity : ComponentActivity() {
 
     internal fun noticeNonceForTest(): String? = pendingNotice?.nonce
 
+    internal fun deliverIntentForTest(intent: Intent) {
+        onNewIntent(intent)
+    }
+
     internal fun dismissPairingForTest() {
         if (!::pairingViewModel.isInitialized || !::container.isInitialized || !::stores.isInitialized) return
         pairingViewModel.dispatch(PhonePairingEvent.Dismiss, container.controller, stores)

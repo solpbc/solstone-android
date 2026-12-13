@@ -913,7 +913,7 @@ class JournalOpenRuntimeTest {
         ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, "/app/health")).use { scenario ->
             composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
             scenario.onActivity { activity ->
-                activity.onNewIntent(noticeIntent(snapshot, "/app/today"))
+                activity.deliverIntentForTest(noticeIntent(snapshot, "/app/today"))
             }
             composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/today") } }
             var nonce = ""
@@ -921,7 +921,7 @@ class JournalOpenRuntimeTest {
             val history = noticeIntent(snapshot, "/app/week").apply {
                 addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
             }
-            scenario.onActivity { it.onNewIntent(history) }
+            scenario.onActivity { it.deliverIntentForTest(history) }
             composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/today") } }
             scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
             assertFalse(loadedUrls.any { it.endsWith("/app/week") })
