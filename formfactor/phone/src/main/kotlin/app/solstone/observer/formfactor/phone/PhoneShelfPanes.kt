@@ -375,6 +375,22 @@ internal val JOURNAL_INSECURE_NOTE get() = phoneText("android.shelf.app.that.del
 internal fun journalDeliveryAppStoppedNote(app: String): String =
     phoneText("android.shelf.app.installed.but.needs.be" , "app" to (app))
 
+internal data class PhoneNoticeDoor(
+    val stateId: String? = null,
+    val onEarlier: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+)
+
+internal object PhoneNoticeDoorState {
+    var current by mutableStateOf(PhoneNoticeDoor())
+}
+
+private fun noticeStateMessage(stateId: String): String? = when (stateId) {
+    "notice-not-ready" -> "android.phone.notifications.not.ready"
+    "notice-unsupported" -> "android.phone.notifications.unsupported"
+    else -> null
+}
+
 /** `settings › notifications` (§ 4), including live permission/channel state. */
 @Composable
 fun PhoneNotificationsPane(
@@ -395,8 +411,24 @@ fun PhoneNotificationsPane(
         modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.Notifications) },
     ) {
         Spacer(Modifier.height(ShellMetrics.sectionGap))
+        val noticeDoor = PhoneNoticeDoorState.current
+        val noticeMessage = noticeDoor.stateId?.let(::noticeStateMessage)
         PaneCard {
             PaneFactRow(label = phoneText("android.phone.notifications"), value = if (enabled) phoneText("android.push.on") else phoneText("android.push.off"))
+            PaneRowDivider()
+            PaneNavRow(
+                label = phoneText("android.phone.notifications.earlier"),
+                onClick = noticeDoor.onEarlier,
+                modifier = Modifier.testTag("notificationsEarlier"),
+            )
+            if (noticeDoor.stateId == "notice-not-ready") {
+                PaneRowDivider()
+                PaneNavRow(
+                    label = phoneText("android.migration.try.again"),
+                    onClick = noticeDoor.onRetry,
+                    modifier = Modifier.testTag("notificationsNoticeRetry"),
+                )
+            }
             PaneRowDivider()
             PaneNavRow(
                 label = phoneText("android.shelf.open.notification.settings"),
@@ -481,6 +513,9 @@ fun PhoneNotificationsPane(
         }
         // Two locked strings from section 5, verbatim and kept SEPARATE. They are listed
         // there as two lines; joining them with a dash would be authoring a third.
+        if (noticeMessage != null && noticeDoor.stateId != null) {
+            PaneNote(phoneText(noticeMessage), modifier = Modifier.testTag(noticeDoor.stateId))
+        }
         PaneNote(phoneText("android.shelf.when.there.s.something.worth"))
         PaneNote(phoneText("android.push.short.heads.up.never.content"))
         if (testFailed) {

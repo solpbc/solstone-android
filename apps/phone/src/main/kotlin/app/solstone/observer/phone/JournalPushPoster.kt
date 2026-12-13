@@ -12,25 +12,31 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import app.solstone.core.push.NOTICE_NOTIFICATION_ID
+import app.solstone.core.push.NOTICE_REQUEST_CODE
 import app.solstone.core.push.PushNotifier
-import app.solstone.core.push.validJournalOpenPath
+import app.solstone.core.push.noticeLaunch
 
 class JournalPushPoster(
     private val context: Context,
+    private val scopeNow: () -> String = { "" },
 ) : PushNotifier {
 
     companion object {
         const val CHANNEL_ID = "journal_push"
         val CHANNEL_NAME get() = phoneText("android.phone.from.journal")
         internal const val EXTRA_JOURNAL_OPEN = "app.solstone.phone.journal_open"
+        internal const val EXTRA_NOTICE_SCOPE = "app.solstone.phone.journal_notice_scope"
 
-        internal fun buildLaunchIntent(context: Context, open: String?): Intent {
+        internal fun buildLaunchIntent(context: Context, open: String?, scope: String = ""): Intent {
+            val launch = noticeLaunch(scope, open)
             return Intent(context, PhoneShellActivity::class.java).apply {
+                action = launch.action
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                val path = validJournalOpenPath(open)
-                if (path != null) {
-                    putExtra(EXTRA_JOURNAL_OPEN, path)
+                if (launch.openPath != null) {
+                    putExtra(EXTRA_JOURNAL_OPEN, launch.openPath)
                 }
+                putExtra(EXTRA_NOTICE_SCOPE, launch.scope)
             }
         }
     }
@@ -54,7 +60,7 @@ class JournalPushPoster(
         manager.createNotificationChannel(channel)
     }
 
-    override fun post(id: Int, title: String, body: String, open: String?) {
+    override fun post(@Suppress("UNUSED_PARAMETER") id: Int, title: String, body: String, open: String?) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
 
         ensureChannel()
@@ -68,12 +74,14 @@ class JournalPushPoster(
 
         if (!notificationsEnabled || !channelEnabled) {
             PhoneDiagLog.appendRaw("kind=push reason=notifications_off")
+            return
         }
 
-        val launchIntent = buildLaunchIntent(context, open)
+        val launch = noticeLaunch(scopeNow(), open)
+        val launchIntent = buildLaunchIntent(context, open, launch.scope)
         val pendingIntent = PendingIntent.getActivity(
             context,
-            id,
+            NOTICE_REQUEST_CODE,
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -93,6 +101,6 @@ class JournalPushPoster(
             .setAutoCancel(true)
             .build()
 
-        manager.notify(id, notification)
+        manager.notify(launch.tag, NOTICE_NOTIFICATION_ID, notification)
     }
 }

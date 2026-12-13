@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
+    "android.shelf.not.answered" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not answered"))),
+    "android.shelf.not.reaching.phone" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e7265616368696e672e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not reaching this phone"))),
     "android.shelf.nothing.more.from.device.goes" to PhoneMessage("m616e64726f69642e7368656c662e6e6f7468696e672e6d6f72652e66726f6d2e6465766963652e676f6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing more from this device goes into your journal. what already reached it stays there, and anything still waiting goes to the journal you pair next."))),
     "android.shelf.nothing.yet.fills.as.app" to PhoneMessage("m616e64726f69642e7368656c662e6e6f7468696e672e7965742e66696c6c732e61732e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing yet. this fills as the app runs."))),
     "android.shelf.notifications.from.journal.need.separate" to PhoneMessage("m616e64726f69642e7368656c662e6e6f74696669636174696f6e732e66726f6d2e6a6f75726e616c2e6e6565642e7365706172617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications from your journal need a separate app to reach this phone, and none is installed. install ntfy, open it once, then come back here."))),
@@ -59,7 +62,4 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.source.garmin.hop" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e686f70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "audio goes from your watch through Garmin Connect on this phone, then to your journal."))),
     "android.source.garmin.norecent" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6e6f726563656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no recent contact. keep your watch near this phone with Garmin Connect running, and open solstone on your watch. held material stays on your devices."))),
     "android.source.garmin.notpaired" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6e6f74706169726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sign in to Garmin Connect and pair your watch there to continue delivery."))),
-    "android.source.garmin.openconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open Garmin Connect"))),
-    "android.source.garmin.updateconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e757064617465636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect"))),
-    "android.source.garmin.watchfull" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch's storage is full. keep your watch near this phone so saved audio can move."))),
 )

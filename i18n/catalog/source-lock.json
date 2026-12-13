@@ -37368,6 +37368,27 @@
       ]
     },
     {
+      "id": "android.phone.notifications.earlier",
+      "source": "a4f913504d13c1eac7ab6686fe295e3c9b612253134d01bc2416e8e4c7ac1c93",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notifications.not.ready",
+      "source": "b42e8e5ad3f2fdf9b081c15d21b133c0085725155e607bf3821d25c525fdde73",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notifications.unsupported",
+      "source": "b434981d9dc99d4dcdb466a03e13e45fefd57b0ce14e151f3cef90216403308d",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.phone.open.any.source.change.what",
       "source": "b9bd28a31c9198ca14f39657dc7e880e6b27c75f4371ce92da82eb9cd1d47973",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",

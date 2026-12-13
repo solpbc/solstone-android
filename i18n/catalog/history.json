@@ -10944,6 +10944,42 @@
       "selector": null
     },
     {
+      "id": "android.phone.notifications.earlier",
+      "resource": "m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e6561726c696572",
+      "namespace": "android.phone.notifications",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notifications.not.ready",
+      "resource": "m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e6e6f742e7265616479",
+      "namespace": "android.phone.notifications.not",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notifications.unsupported",
+      "resource": "m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e756e737570706f72746564",
+      "namespace": "android.phone.notifications",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.phone.open.any.source.change.what",
       "resource": "m616e64726f69642e70686f6e652e6f70656e2e616e792e736f757263652e6368616e67652e77686174",
       "namespace": "android.phone.open.any.source.change",

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,6 +21,50 @@ class PhoneJournalNotificationPaneTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @Before
+    fun resetNoticeDoor() {
+        PhoneNoticeDoorState.current = PhoneNoticeDoor()
+    }
+
+    @Test
+    fun earlierNoticesStayReachableWhenAlertsAreOffAndWhenTheyAreOn() {
+        fun show(enabled: Boolean, journalOn: Boolean, row: PhoneJournalNotificationRow?) {
+            composeTestRule.setContent {
+                PhoneNotificationsPane(
+                    enabled = enabled,
+                    onOpenSettings = {},
+                    onSendTest = {},
+                    journalPushEnabled = true,
+                    journalPushOn = journalOn,
+                    journalNotificationRow = row,
+                )
+            }
+            composeTestRule.onNodeWithTag("notificationsEarlier").assertIsDisplayed()
+        }
+        show(enabled = false, journalOn = false, row = null)
+        show(enabled = true, journalOn = false, row = null)
+        show(enabled = true, journalOn = true, row = PhoneJournalNotificationRow.On)
+        show(enabled = false, journalOn = false, row = PhoneJournalNotificationRow.NeedsDeliveryApp)
+    }
+
+    @Test
+    fun notReadyStateIsAddressedById() {
+        var retried = 0
+        PhoneNoticeDoorState.current = PhoneNoticeDoor(stateId = "notice-not-ready", onRetry = { retried++ })
+        composeTestRule.setContent {
+            PhoneNotificationsPane(
+                enabled = false,
+                onOpenSettings = {},
+                onSendTest = {},
+                journalPushOn = false,
+            )
+        }
+        composeTestRule.onNodeWithTag("notificationsEarlier").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notice-not-ready").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notificationsNoticeRetry").performClick()
+        assertEquals(1, retried)
+    }
 
     @Test
     fun rowVariantOn() {

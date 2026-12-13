@@ -4,7 +4,10 @@ package app.solstone.core.i18n
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
     "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
+    "android.phone.notifications.earlier" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e6561726c696572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "earlier notices"))),
     "android.phone.notifications" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications"))),
+    "android.phone.notifications.not.ready" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e6e6f742e7265616479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't open earlier notices"))),
+    "android.phone.notifications.unsupported" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e756e737570706f72746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this journal can't show earlier notices"))),
     "android.phone.open.any.source.change.what" to PhoneMessage("m616e64726f69642e70686f6e652e6f70656e2e616e792e736f757263652e6368616e67652e77686174", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open any source to change what it does, and to add or remove its tile."))),
     "android.phone.pdf" to PhoneMessage("m616e64726f69642e70686f6e652e706466", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "PDF"))),
     "android.phone.replace.device" to PhoneMessage("m616e64726f69642e70686f6e652e7265706c6163652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replace device"))),
@@ -59,7 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.screenshotcouldntcome" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74636f756c646e74636f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this screenshot couldn't come in, so it stays in the folder."))),
     "android.screenshots.screenshotcouldntread" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74636f756c646e7472656164", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this screenshot couldn't be read."))),
     "android.screenshots.screenshots" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots"))),
-    "android.screenshots.screenshotsalreadyjournalaren" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots already in your journal aren't brought in again."))),
-    "android.screenshots.screenshotstakewaitdevice" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the screenshots you take wait on this device until you connect a journal."))),
-    "android.screenshots.screenshottoobigcome" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this screenshot is too big to come in, so it stays in the folder."))),
 )

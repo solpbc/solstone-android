@@ -4,6 +4,7 @@
 package app.solstone.observer.phone
 
 import app.solstone.core.push.PushEventSerial
+import app.solstone.core.push.noticeScope
 import app.solstone.core.push.PushMessageHandler
 import app.solstone.core.push.parsePushCatalog
 import app.solstone.platform.work.syncStores
@@ -31,7 +32,10 @@ class PhonePushService : PushService() {
         val handler = PushMessageHandler(
             pushKeys = stores.pushKeys,
             pairingNow = { stores.identityMutator.currentPairingGeneration() },
-            notifier = coordinator.guardNotifier(JournalPushPoster(applicationContext)),
+            notifier = coordinator.guardNotifier(JournalPushPoster(applicationContext) {
+                val generation = stores.identityMutator.currentPairingGeneration()
+                noticeScope(generation?.instanceId, generation?.clientCertFingerprint)
+            }),
             log = { PhoneDiagLog.appendRaw(it) },
             present = presentFn,
         )

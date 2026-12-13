@@ -1,0 +1,16 @@
+{
+  "description": "Note when earlier notices could not be opened.",
+  "context": "Notification settings. Shown for a notice the phone could not open. It does not name a cause.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "b42e8e5ad3f2fdf9b081c15d21b133c0085725155e607bf3821d25c525fdde73",
+  "risk": "routine",
+  "auto_merge": true
+}

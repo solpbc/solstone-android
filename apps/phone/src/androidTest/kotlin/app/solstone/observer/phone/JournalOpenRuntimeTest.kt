@@ -11,6 +11,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
@@ -34,9 +35,14 @@ import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
 import app.solstone.core.pl.browser.JournalBrowserOrigin
+import app.solstone.core.push.NOTICE_NOTIFICATION_ID
+import app.solstone.core.push.NOTICE_REQUEST_CODE
+import app.solstone.core.push.NoticeProbe
 import app.solstone.core.push.PushEventSerial
 import app.solstone.core.push.PushMessageHandler
 import app.solstone.core.push.PushRegistrationCoordinator
+import app.solstone.core.push.noticeLaunch
+import app.solstone.core.push.noticeScope
 import app.solstone.platform.work.syncStores
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,11 +96,13 @@ class JournalOpenRuntimeTest {
     @Test
     fun queuedJournalPushDoesNotPostAfterTurnOff() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val notificationId = 8510
+        val notificationId = NOTICE_NOTIFICATION_ID
+        val postedTag = noticeLaunch("", null).tag
         fun pendingIntent(): PendingIntent? = PendingIntent.getActivity(
-            context, notificationId, JournalPushPoster.buildLaunchIntent(context, null),
+            context, NOTICE_REQUEST_CODE, JournalPushPoster.buildLaunchIntent(context, null),
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
+        fun posted(): Boolean = manager.activeNotifications.any { it.id == notificationId && it.tag == postedTag }
         val directory = context.cacheDir.resolve("push-consent-post-fixture")
         val keys = object : PushKeyAccess {
             override fun readPushKey(generation: PairingGeneration): ByteArray? = null
@@ -112,16 +120,16 @@ class JournalOpenRuntimeTest {
         )
         val serial = PushEventSerial(coordinator, handler, executor)
         try {
-            manager.cancel(notificationId)
+            manager.cancel(postedTag, notificationId)
             pendingIntent()?.cancel()
             coordinator.setOwnerOn(true)
             // Positive control: this permission/channel and real Android adapter can post.
             handler.onMessage(byteArrayOf(), false)
-            waitUntil("fixture notification posted") { manager.activeNotifications.any { it.id == notificationId } }
+            waitUntil("fixture notification posted") { posted() }
             assertNotNull(pendingIntent())
-            manager.cancel(notificationId)
+            manager.cancel(postedTag, notificationId)
             pendingIntent()?.cancel()
-            waitUntil("fixture notification removed") { manager.activeNotifications.none { it.id == notificationId } }
+            waitUntil("fixture notification removed") { !posted() }
 
             val blocker = executor.submit { entered.countDown(); assertTrue(release.await(5, TimeUnit.SECONDS)) }
             assertTrue(entered.await(5, TimeUnit.SECONDS))
@@ -133,18 +141,18 @@ class JournalOpenRuntimeTest {
             assertFalse(coordinator.ownerOn)
             // Intent creation is synchronous; OS notification visibility can lag a post.
             assertNull(pendingIntent())
-            assertTrue(manager.activeNotifications.none { it.id == notificationId })
+            assertTrue(!posted())
 
             coordinator.setOwnerOn(true)
             serial.onMessage(byteArrayOf(), false)
             executor.submit {}.get(5, TimeUnit.SECONDS)
-            waitUntil("fixture notification after enabling") { manager.activeNotifications.any { it.id == notificationId } }
+            waitUntil("fixture notification after enabling") { posted() }
         } finally {
             release.countDown()
             serial.close()
             executor.awaitTermination(5, TimeUnit.SECONDS)
             coordinator.close()
-            manager.cancel(notificationId)
+            manager.cancel(postedTag, notificationId)
             pendingIntent()?.cancel()
             directory.deleteRecursively()
         }
@@ -169,42 +177,97 @@ class JournalOpenRuntimeTest {
     @Test
     fun posterNotifications_distinctRequestCodesAndExclusions() {
         val poster = JournalPushPoster(context)
-        poster.post(410, "Title 410", "Body 410", "/app/health")
-        poster.post(411, "Title 411", "Body 411", "/app/today")
-
-        fun probe(id: Int): PendingIntent? = PendingIntent.getActivity(
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val health = "/app/health"
+        val today = "/app/today"
+        fun probe(open: String?): PendingIntent? = PendingIntent.getActivity(
             context,
-            id,
+            NOTICE_REQUEST_CODE,
+            JournalPushPoster.buildLaunchIntent(context, open),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        fun bare(code: Int): PendingIntent? = PendingIntent.getActivity(
+            context,
+            code,
             Intent(context, PhoneShellActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
+        try {
+            poster.post(410, "Title 410", "Body 410", health)
+            poster.post(411, "Title 411", "Body 411", today)
+            val piHealth = probe(health)
+            val piToday = probe(today)
+            assertNotNull(piHealth)
+            assertNotNull(piToday)
+            assertNotEquals(piHealth, piToday)
+            assertNull(probe("/app/week"))
+            assertNull(bare(201))
+            assertNull(bare(202))
+            // 203 is the app notification route and may already exist in this shared test process.
+            assertNotEquals(piHealth, bare(203))
+            assertNotEquals(piToday, bare(203))
+            val healthIntent = JournalPushPoster.buildLaunchIntent(context, health)
+            val todayIntent = JournalPushPoster.buildLaunchIntent(context, today)
+            assertFalse(healthIntent.filterEquals(todayIntent))
+            assertNull(healthIntent.data)
+            assertNull(todayIntent.data)
+            assertEquals(health, healthIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+            assertEquals(today, todayIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+            assertNull(JournalPushPoster.buildLaunchIntent(context, null).getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+            assertNull(JournalPushPoster.buildLaunchIntent(context, "/app/../x").getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+        } finally {
+            manager.cancel(noticeLaunch("", health).tag, NOTICE_NOTIFICATION_ID)
+            manager.cancel(noticeLaunch("", today).tag, NOTICE_NOTIFICATION_ID)
+            probe(health)?.cancel()
+            probe(today)?.cancel()
+        }
+    }
 
-        val pi410 = probe(410)
-        val pi411 = probe(411)
-        assertNotNull(pi410)
-        assertNotNull(pi411)
-        assertNotEquals(pi410, pi411)
+    @Test
+    fun blockedJournalChannelDoesNotPostAndAMissingChannelDoes() {
+        val poster = JournalPushPoster(context)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val tag = noticeLaunch("", null).tag
+        manager.cancel(tag, NOTICE_NOTIFICATION_ID)
+        poster.ensureChannel()
+        val channel = manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)
+        assertNotNull(channel)
+        val previous = channel!!.importance
+        try {
+            channel.setImportance(NotificationManager.IMPORTANCE_NONE)
+            manager.createNotificationChannel(channel)
+            poster.post(1, "blocked", "blocked", null)
+            assertTrue(manager.activeNotifications.none { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag })
+            manager.deleteNotificationChannel(JournalPushPoster.CHANNEL_ID)
+            poster.post(1, "missing", "missing", null)
+            waitUntil("missing channel still posts") {
+                manager.activeNotifications.any { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag }
+            }
+        } finally {
+            val restored = manager.getNotificationChannel(JournalPushPoster.CHANNEL_ID)
+                ?: android.app.NotificationChannel(
+                    JournalPushPoster.CHANNEL_ID,
+                    JournalPushPoster.CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                )
+            restored.setImportance(previous)
+            manager.createNotificationChannel(restored)
+            manager.cancel(tag, NOTICE_NOTIFICATION_ID)
+        }
+    }
 
-        assertNull(probe(201))
-        assertNull(probe(202))
-        // 203 is the app notification route and may already exist in this shared test process.
-        assertNotEquals(pi410, probe(203))
-        assertNotEquals(pi411, probe(203))
-        assertNull(probe(301))
-
-        val healthIntent = JournalPushPoster.buildLaunchIntent(context, "/app/health")
-        assertEquals("/app/health", healthIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
-
-        val todayIntent = JournalPushPoster.buildLaunchIntent(context, "/app/today")
-        assertEquals("/app/today", todayIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
-
-        val nullIntent = JournalPushPoster.buildLaunchIntent(context, null)
-        assertNull(nullIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
-
-        val invalidIntent = JournalPushPoster.buildLaunchIntent(context, "/app/../x")
-        assertNull(invalidIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+    @Test
+    fun noticePendingIsAbsentFromABundleSavedOutsideConfigurationChange() {
+        val pending = app.solstone.core.push.NoticePending("ab".repeat(16), "scope", "/app/health", false)
+        val kept = Bundle()
+        writeNoticePending(kept, changingConfigurations = true, pending)
+        assertEquals(pending.nonce, readNoticePending(kept)?.nonce)
+        val dropped = Bundle()
+        writeNoticePending(dropped, changingConfigurations = false, pending)
+        assertNull(readNoticePending(dropped))
+        assertFalse(dropped.containsKey(STATE_NOTICE_NONCE))
     }
 
     @Test
@@ -822,18 +885,133 @@ class JournalOpenRuntimeTest {
         }
     }
 
+    @Test
+    fun noticeTapOpensTheProbedPageOnce() {
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+        val intent = noticeIntent(snapshot, "/app/health")
+        ActivityScenario.launch<PhoneShellActivity>(intent).use { scenario ->
+            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
+            scenario.recreate()
+            composeRule.waitUntil(10_000) { loadedUrls.count { it.endsWith("/app/health") } >= 2 }
+            var nonce = ""
+            scenario.onActivity { nonce = it.noticeNonceForTest().orEmpty() }
+            scenario.recreate()
+            composeRule.waitUntil(10_000) { loadedUrls.count { it.endsWith("/app/health") } >= 3 }
+            scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+            assertTrue(loadedUrls.all { it.endsWith("/app/health") })
+        }
+    }
+
+    @Test
+    fun laterNoticeTapWinsAndHistoryDoesNotReplaceIt() {
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, "/app/health")).use { scenario ->
+            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
+            scenario.onActivity { activity ->
+                activity.onNewIntent(noticeIntent(snapshot, "/app/today"))
+            }
+            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/today") } }
+            var nonce = ""
+            scenario.onActivity { nonce = it.noticeNonceForTest().orEmpty() }
+            val history = noticeIntent(snapshot, "/app/week").apply {
+                addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+            }
+            scenario.onActivity { it.onNewIntent(history) }
+            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/today") } }
+            scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+            assertFalse(loadedUrls.any { it.endsWith("/app/week") })
+        }
+    }
+
+    @Test
+    fun apiWithoutPageShowsUnsupportedAndDoesNotOpenTheNewPaths() {
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        val item = "/app/notifications/" + "ab".repeat(16)
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.ApiWithoutPage }
+        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, item)).use {
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("notice-unsupported").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(loadedUrls.none { it.contains("/app/notifications") })
+        }
+    }
+
+    @Test
+    fun offlineKeepsTheTapUntilALaterProbeIsReady() {
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        var ready = false
+        PhoneJournalTestHooks.noticeProbeOverride = { if (ready) NoticeProbe.PageReady else NoticeProbe.Offline }
+        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, "/app/health")).use { scenario ->
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(loadedUrls.isEmpty())
+            scenario.recreate()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(loadedUrls.isEmpty())
+            ready = true
+            composeRule.onNodeWithTag("notificationsNoticeRetry").performScrollTo().performClick()
+            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
+            assertEquals(1, loadedUrls.count { it.endsWith("/app/health") })
+        }
+    }
+
+    @Test
+    fun unconfirmedMarkKeepsTheTapUntilTheMarkIsConfirmed() {
+        val snapshot = committedSnapshot(fingerprint = "notice-fp")
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, "/app/health")).use { scenario ->
+            composeRule.waitUntil(10_000) {
+                var nonce: String? = null
+                scenario.onActivity { nonce = it.noticeNonceForTest() }
+                !nonce.isNullOrBlank()
+            }
+            assertTrue(loadedUrls.isEmpty())
+            var nonce = ""
+            scenario.onActivity { nonce = it.noticeNonceForTest().orEmpty() }
+            scenario.recreate()
+            scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+            assertTrue(loadedUrls.isEmpty())
+            syncStores(context).journalConfirmationStore.confirm("notice-fp")
+            scenario.onActivity { it.dismissPairingForTest() }
+            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
+            assertEquals(1, loadedUrls.count { it.endsWith("/app/health") })
+        }
+    }
+
+    private fun noticeIntent(snapshot: PairingGraphSnapshot.Committed, open: String?): Intent =
+        JournalPushPoster.buildLaunchIntent(
+            context,
+            open,
+            noticeScope(snapshot.home.instanceId, snapshot.home.clientCertFingerprint),
+        )
+
     private fun journalLinkIntent(token: String): Intent = Intent.parseUri(
         "intent://go.solstone.app/j#$token#Intent;scheme=https;package=app.solstone.observer.phone;end",
         Intent.URI_INTENT_SCHEME,
     ).setClass(context, PhoneShellActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    private fun committedSnapshot(): PairingGraphSnapshot.Committed {
+    private fun committedSnapshot(fingerprint: String = "client-fp"): PairingGraphSnapshot.Committed {
         val home = PairedHome(
             instanceId = "test-instance",
             homeLabel = "Test Journal",
             relayOrigin = null,
             caChainFingerprint = "ca-fp",
-            clientCertFingerprint = "client-fp",
+            clientCertFingerprint = fingerprint,
             observerHandle = "obs-1",
             deviceToken = null,
             expiresAt = null,

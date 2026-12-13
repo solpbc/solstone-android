@@ -2,6 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.screenshots.screenshotsalreadyjournalaren" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "screenshots already in your journal aren't brought in again."))),
+    "android.screenshots.screenshotstakewaitdevice" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the screenshots you take wait on this device until you connect a journal."))),
+    "android.screenshots.screenshottoobigcome" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this screenshot is too big to come in, so it stays in the folder."))),
     "android.screenshots.solstoneapplooksnew" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for new screenshots when you open it, so one can take a while to reach your journal."))),
     "android.screenshots.solstoneapplooksnew2" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e657732", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for new screenshots when you open it and from time to time in the background, so one can take a while to reach your journal."))),
     "android.screenshots.solstoneappreadsonly" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e736f6c73746f6e6561707072656164736f6e6c79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app reads only the folder you choose."))),
@@ -59,7 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.manufacturer.model" to PhoneMessage("m616e64726f69642e7368656c662e6d616e7566616374757265722e6d6f64656c", listOf(PhoneArgument("manufacturer", "string", ""), PhoneArgument("model", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s"))),
     "android.shelf.microphone.location.camera.android.settings" to PhoneMessage("m616e64726f69642e7368656c662e6d6963726f70686f6e652e6c6f636174696f6e2e63616d6572612e616e64726f69642e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone, location and camera, in android settings"))),
     "android.shelf.more.than.one.app.phone" to PhoneMessage("m616e64726f69642e7368656c662e6d6f72652e7468616e2e6f6e652e6170702e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more than one app on this phone can deliver notifications"))),
-    "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
-    "android.shelf.not.answered" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not answered"))),
-    "android.shelf.not.reaching.phone" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e7265616368696e672e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not reaching this phone"))),
 )

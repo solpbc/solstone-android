@@ -703,6 +703,9 @@ public final class Select {
             case "android.phone.not.home": return "m616e64726f69642e70686f6e652e6e6f742e686f6d65";
             case "android.phone.not.now": return "m616e64726f69642e70686f6e652e6e6f742e6e6f77";
             case "android.phone.notifications": return "m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73";
+            case "android.phone.notifications.earlier": return "m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e6561726c696572";
+            case "android.phone.notifications.not.ready": return "m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e6e6f742e7265616479";
+            case "android.phone.notifications.unsupported": return "m616e64726f69642e70686f6e652e6e6f74696669636174696f6e732e756e737570706f72746564";
             case "android.phone.open.any.source.change.what": return "m616e64726f69642e70686f6e652e6f70656e2e616e792e736f757263652e6368616e67652e77686174";
             case "android.phone.pdf": return "m616e64726f69642e70686f6e652e706466";
             case "android.phone.replace.device": return "m616e64726f69642e70686f6e652e7265706c6163652e646576696365";

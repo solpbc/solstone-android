@@ -100,6 +100,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -195,8 +196,24 @@ import app.solstone.core.pl.canOpenDeviceChoice
 import app.solstone.core.pl.MigrationClient
 import app.solstone.core.pl.TARGET_UNAVAILABLE_REASON
 import app.solstone.core.push.JournalNotificationRow
+import app.solstone.core.push.NOTICE_STATE_NOT_READY
+import app.solstone.core.push.NoticePending
+import app.solstone.core.push.NoticeReadGate
+import app.solstone.core.push.NoticeSelection
+import app.solstone.core.push.applyNoticeProbe
+import app.solstone.core.push.isNoticeLaunchAction
 import app.solstone.core.push.journalNotificationRow
 import app.solstone.core.push.journalOpenPath
+import app.solstone.core.push.noticeCovered
+import app.solstone.core.push.noticeItemId
+import app.solstone.core.push.noticeMayNavigate
+import app.solstone.core.push.noticeRead
+import app.solstone.core.push.noticeScope
+import app.solstone.core.push.noticeScopeStillCurrent
+import app.solstone.core.push.noticeSelectionConsumes
+import app.solstone.core.push.rememberNoticeTap
+import app.solstone.observer.formfactor.phone.PhoneNoticeDoor
+import app.solstone.observer.formfactor.phone.PhoneNoticeDoorState
 import app.solstone.core.push.validJournalOpenPath
 import app.solstone.core.push.journalPushRepair
 import app.solstone.core.push.journalPushPickerResult
@@ -317,6 +334,11 @@ class PhoneShellActivity : ComponentActivity() {
     private var journalOpenSequence by mutableStateOf(0L)
     private var journalVisitedPath: String? = null
     private var incomingDetail by mutableStateOf<Pair<Long, PhoneRoute>?>(null)
+    private var pendingNotice by mutableStateOf<NoticePending?>(null)
+    private var noticeStateId by mutableStateOf<String?>(null)
+    private var noticeRetryEpoch by mutableStateOf(0)
+    private var noticeHoldForRetry by mutableStateOf(false)
+    private var noticeGate = NoticeReadGate(covered = false, clearedSinceCover = true)
     private var journalPushOn by mutableStateOf(false)
     private var journalDeliveredBy by mutableStateOf<String?>(null)
     private var pushFactsExecutor: ExecutorService? = null
@@ -814,6 +836,88 @@ class PhoneShellActivity : ComponentActivity() {
         return heldSocialJoinStore.clearIfMatches(spaceRef)
     }
 
+    private fun currentNoticeScope(): String {
+        val pairing = (displayedSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
+        return noticeScope(pairing?.instanceId, pairing?.clientCertFingerprint)
+    }
+
+    private fun showNoticeState(stateId: String) {
+        noticeStateId = stateId
+        incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.Notifications
+    }
+
+    private fun openEarlierNotices() {
+        val scope = currentNoticeScope()
+        if (scope.isEmpty()) {
+            showNoticeState(NOTICE_STATE_NOT_READY)
+            return
+        }
+        pendingNotice = rememberNoticeTap(
+            current = pendingNotice,
+            fromHistory = false,
+            nonce = freshNoticeNonce(),
+            scope = scope,
+            openPath = null,
+        )
+        noticeHoldForRetry = false
+        noticeStateId = null
+        noticeRetryEpoch++
+    }
+
+    private fun retryHeldNotice() {
+        noticeHoldForRetry = false
+        val pending = pendingNotice
+        if (pending == null) {
+            openEarlierNotices()
+            return
+        }
+        pendingNotice = pending.copy(navigated = false)
+        noticeRetryEpoch++
+    }
+
+    internal fun onNoticeReading(visible: Boolean, selection: NoticeSelection?) {
+        val pending = pendingNotice
+        noticeGate = if (!visible) {
+            noticeCovered()
+        } else {
+            noticeRead(noticeGate, sheetVisible = true, selectionPresent = selection != null)
+        }
+        if (!noticeSelectionConsumes(noticeGate, visible, pending, selection)) return
+    }
+
+    internal fun onNoticePageFailed() {
+        val pending = pendingNotice ?: return
+        if (pending.openPath == null) return
+        noticeHoldForRetry = true
+        pendingNotice = pending.copy(navigated = false)
+        showNoticeState(NOTICE_STATE_NOT_READY)
+    }
+
+    internal fun noticeNonceForTest(): String? = pendingNotice?.nonce
+
+    internal fun dismissPairingForTest() {
+        if (!::pairingViewModel.isInitialized || !::container.isInitialized || !::stores.isInitialized) return
+        pairingViewModel.dispatch(PhonePairingEvent.Dismiss, container.controller, stores)
+    }
+
+    private fun acceptNoticeIntent(intent: Intent, fromHistory: Boolean) {
+        if (!fromHistory) {
+            pendingNotice = rememberNoticeTap(
+                current = pendingNotice,
+                fromHistory = false,
+                nonce = freshNoticeNonce(),
+                scope = intent.getStringExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE).orEmpty(),
+                openPath = intent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN),
+            )
+            noticeHoldForRetry = false
+            noticeRetryEpoch++
+        }
+        intent.action = null
+        intent.removeExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN)
+        intent.removeExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE)
+        setIntent(intent)
+    }
+
     private fun handleIntent(intent: Intent?, cold: Boolean) {
         if (intent == null) return
         if (intent.action == ACTION_TILE_HANDOFF) {
@@ -894,6 +998,17 @@ class PhoneShellActivity : ComponentActivity() {
             }
             val step = routePhonePairIntent(pairingViewModel.pairingState, rawData, isAwaitingMarkConfirmation())
             pairingViewModel.applyStep(step, container.controller, stores)
+            return
+        }
+        val fromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (isNoticeLaunchAction(intent.action)) {
+            acceptNoticeIntent(intent, fromHistory)
+            if (fromHistory) return
+            val openMarkExtra = intent.getBooleanExtra(EXTRA_OPEN_MARK, false)
+            if ((cold || openMarkExtra) && isAwaitingMarkConfirmation()) {
+                promptedConfirmationThisProcess = true
+                pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
+            }
             return
         }
         val openMarkExtra = intent.getBooleanExtra(EXTRA_OPEN_MARK, false)
@@ -982,6 +1097,7 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
+            writeNoticePending(outState, changingConfigurations = true, pendingNotice)
         }
     }
 
@@ -1043,6 +1159,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (restored == null) {
             handleIntent(intent, cold = true)
         } else {
+            pendingNotice = readNoticePending(restored)
             pendingJournalLinkPath = restored.getString(STATE_PENDING_JOURNAL_LINK)
             pendingSocialJoinOpen = restored.getBoolean(STATE_PENDING_SOCIAL_JOIN)
             pendingJournalRootOpen = restored.getBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN)
@@ -1695,6 +1812,60 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
+            val noticeDoorState = noticeStateId
+            val openEarlier = remember { { openEarlierNotices() } }
+            val retryNotice = remember { { retryHeldNotice() } }
+            SideEffect {
+                PhoneNoticeDoorState.current = PhoneNoticeDoor(
+                    stateId = noticeDoorState,
+                    onEarlier = openEarlier,
+                    onRetry = retryNotice,
+                )
+            }
+            LaunchedEffect(
+                pendingNotice?.nonce,
+                pendingNotice?.navigated,
+                noticeRetryEpoch,
+                noticeHoldForRetry,
+                journalConfirmed,
+                pairingOpen,
+                pairingSnapshot.sequenceNumber,
+            ) {
+                val pending = pendingNotice ?: return@LaunchedEffect
+                if (pending.navigated || noticeHoldForRetry) return@LaunchedEffect
+                val scope = currentNoticeScope()
+                if (!noticeScopeStillCurrent(pending, scope)) {
+                    if (pendingNotice?.nonce == pending.nonce) {
+                        pendingNotice = null
+                        noticeStateId = null
+                    }
+                    return@LaunchedEffect
+                }
+                if (!noticeMayNavigate(pending, scope, journalConfirmed, !pairingOpen)) return@LaunchedEffect
+                val nonce = pending.nonce
+                val probe = withContext(Dispatchers.IO) {
+                    PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
+                }
+                val current = pendingNotice
+                if (current == null || current.nonce != nonce || current.navigated || noticeHoldForRetry) return@LaunchedEffect
+                if (!noticeScopeStillCurrent(current, currentNoticeScope())) {
+                    pendingNotice = null
+                    noticeStateId = null
+                    return@LaunchedEffect
+                }
+                val applied = applyNoticeProbe(current, probe)
+                pendingNotice = applied.pending
+                val path = applied.destination.path
+                if (path != null) {
+                    noticeStateId = null
+                    journalTarget = JournalSheetTarget.Path(path)
+                    journalVisitedPath = null
+                    journalOpenSequence++
+                    journalOpen = true
+                } else if (applied.destination.stateId != null) {
+                    showNoticeState(applied.destination.stateId)
+                }
+            }
             val journalSheetOpenState = journalOpen && !pairingOpen && pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused
             val aboutFacts = remember { readAndroidAboutFacts(this) }
             val distanceSystem = remember {
@@ -2183,6 +2354,11 @@ class PhoneShellActivity : ComponentActivity() {
                                 }
                                 result
                             },
+                            noticeIntent = pendingNotice?.nonce,
+                            noticeId = noticeItemId(pendingNotice?.openPath),
+                            noticePath = pendingNotice?.openPath,
+                            onNoticeReading = ::onNoticeReading,
+                            onNoticePageFailed = ::onNoticePageFailed,
                         )
                     }
                 }

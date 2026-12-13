@@ -1,0 +1,16 @@
+{
+  "description": "Row in notification settings that opens earlier notices.",
+  "context": "Notification settings. The row stays when alerts, permission, or the journal channel are off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "a4f913504d13c1eac7ab6686fe295e3c9b612253134d01bc2416e8e4c7ac1c93",
+  "risk": "routine",
+  "auto_merge": true
+}
