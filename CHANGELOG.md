@@ -6,11 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.71] - 2026-12-13
+
 ### Fixed
 
 - opening a new invite could bring up an older one if your phone couldn't save the new invite. you'll now see how to try again. your phone also tells you if it couldn't remove a saved invite.
-- if you turned off transcripts for a folder, a transcript could still come into your journal as a document after a read error. the solstone app now checks again whether the file is a transcript.
-- an import could look finished too soon. the copy now stays on your device until your journal confirms it received the item.
+- if you turned off transcripts for a folder, a transcript could still come into your journal as a document after the file couldn't be read. the solstone app now checks again whether the file is a transcript.
+- an import could look finished too soon. the app's copy of the import now stays on your device until your journal confirms receipt.
 - the folder settings now explain which files the app skips and when only a file's name and details go into your journal.
 - when you cancel a paused journal export, the solstone app now leaves the file alone if its size differs from what the app saved. it can't detect edits that keep the file the same size.
 
