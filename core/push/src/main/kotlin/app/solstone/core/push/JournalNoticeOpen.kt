@@ -188,6 +188,16 @@ fun noticeMayNavigate(pending: NoticePending, currentScope: String, markConfirme
 fun noticeScopeStillCurrent(pending: NoticePending, currentScope: String): Boolean =
     currentScope.isNotEmpty() && pending.scope == currentScope
 
+enum class NoticeTurn { Drop, Wait, Probe }
+
+/** A pairing that no longer matches drops the tap, including one already opened. A matching opened tap is not loaded again. */
+fun noticeTurn(pending: NoticePending, currentScope: String, holdForRetry: Boolean): NoticeTurn =
+    when {
+        !noticeScopeStillCurrent(pending, currentScope) -> NoticeTurn.Drop
+        pending.navigated || holdForRetry -> NoticeTurn.Wait
+        else -> NoticeTurn.Probe
+    }
+
 fun noticePendingForSave(changingConfigurations: Boolean, pending: NoticePending?): NoticePending? =
     if (changingConfigurations) pending else null
 
@@ -283,6 +293,7 @@ val NOTICE_HOST_BOOTSTRAP: String = """
 (function(){
   if (window.__solstoneNoticeApply) return;
   window.__solstoneNoticeHost = {v:1, visible:false, intent:null, id:null};
+  window.dispatchEvent(new Event("solstone:notice-host"));
   window.__solstoneNoticeApply = function(visible, intent, id) {
     window.__solstoneNoticeHost = {v:1, visible:!!visible, intent:intent, id:id};
     window.__solstoneNoticeSelection = null;

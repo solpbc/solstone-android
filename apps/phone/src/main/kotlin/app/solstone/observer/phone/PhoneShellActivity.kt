@@ -200,6 +200,7 @@ import app.solstone.core.push.NOTICE_STATE_NOT_READY
 import app.solstone.core.push.NoticePending
 import app.solstone.core.push.NoticeReadGate
 import app.solstone.core.push.NoticeSelection
+import app.solstone.core.push.NoticeTurn
 import app.solstone.core.push.applyNoticeProbe
 import app.solstone.core.push.isNoticeLaunchAction
 import app.solstone.core.push.journalNotificationRow
@@ -210,8 +211,8 @@ import app.solstone.core.push.noticeMayNavigate
 import app.solstone.core.push.noticePendingAfterNavigation
 import app.solstone.core.push.noticeRead
 import app.solstone.core.push.noticeScope
-import app.solstone.core.push.noticeScopeStillCurrent
 import app.solstone.core.push.noticeSelectionConsumes
+import app.solstone.core.push.noticeTurn
 import app.solstone.core.push.rememberNoticeTap
 import app.solstone.observer.formfactor.phone.PhoneNoticeDoor
 import app.solstone.observer.formfactor.phone.PhoneNoticeDoorState
@@ -852,6 +853,13 @@ class PhoneShellActivity : ComponentActivity() {
     private fun currentNoticeScope(): String {
         val pairing = (displayedSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
         return noticeScope(pairing?.instanceId, pairing?.clientCertFingerprint)
+    }
+
+    private fun dropStaleNotice(nonce: String) {
+        if (pendingNotice?.nonce != nonce) return
+        pendingNotice = null
+        noticeStateId = null
+        noticeHoldForRetry = false
     }
 
     private fun showNoticeState(stateId: String) {
@@ -1877,14 +1885,14 @@ class PhoneShellActivity : ComponentActivity() {
                 pairingSnapshot.sequenceNumber,
             ) {
                 val pending = pendingNotice ?: return@LaunchedEffect
-                if (pending.navigated || noticeHoldForRetry) return@LaunchedEffect
                 val scope = currentNoticeScope()
-                if (!noticeScopeStillCurrent(pending, scope)) {
-                    if (pendingNotice?.nonce == pending.nonce) {
-                        pendingNotice = null
-                        noticeStateId = null
+                when (noticeTurn(pending, scope, noticeHoldForRetry)) {
+                    NoticeTurn.Drop -> {
+                        dropStaleNotice(pending.nonce)
+                        return@LaunchedEffect
                     }
-                    return@LaunchedEffect
+                    NoticeTurn.Wait -> return@LaunchedEffect
+                    NoticeTurn.Probe -> Unit
                 }
                 if (!noticeMayNavigate(pending, scope, journalConfirmed, !pairingOpen)) return@LaunchedEffect
                 val nonce = pending.nonce
@@ -1892,11 +1900,14 @@ class PhoneShellActivity : ComponentActivity() {
                     PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
                 }
                 val current = pendingNotice
-                if (current == null || current.nonce != nonce || current.navigated || noticeHoldForRetry) return@LaunchedEffect
-                if (!noticeScopeStillCurrent(current, currentNoticeScope())) {
-                    pendingNotice = null
-                    noticeStateId = null
-                    return@LaunchedEffect
+                if (current == null || current.nonce != nonce) return@LaunchedEffect
+                when (noticeTurn(current, currentNoticeScope(), noticeHoldForRetry)) {
+                    NoticeTurn.Drop -> {
+                        dropStaleNotice(current.nonce)
+                        return@LaunchedEffect
+                    }
+                    NoticeTurn.Wait -> return@LaunchedEffect
+                    NoticeTurn.Probe -> Unit
                 }
                 val applied = applyNoticeProbe(current, probe)
                 pendingNotice = applied.pending
