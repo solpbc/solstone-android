@@ -180,6 +180,7 @@ class JournalOpenRuntimeTest {
         val traversalIntent = JournalPushPoster.buildLaunchIntent(context, "/app/../secret")
         assertEquals(expectedFlags, traversalIntent.flags)
         assertNull(traversalIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+        assertTrue(traversalIntent.getBooleanExtra(JournalPushPoster.EXTRA_NOTICE_OPEN_REJECTED, false))
     }
 
     @Test
@@ -225,6 +226,10 @@ class JournalOpenRuntimeTest {
             assertEquals(today, todayIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
             assertNull(JournalPushPoster.buildLaunchIntent(context, null).getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
             assertNull(JournalPushPoster.buildLaunchIntent(context, "/app/../x").getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+            assertTrue(
+                JournalPushPoster.buildLaunchIntent(context, "/app/../x")
+                    .getBooleanExtra(JournalPushPoster.EXTRA_NOTICE_OPEN_REJECTED, false),
+            )
         } finally {
             manager.cancel(noticeLaunch("", health).tag, NOTICE_NOTIFICATION_ID)
             manager.cancel(noticeLaunch("", today).tag, NOTICE_NOTIFICATION_ID)

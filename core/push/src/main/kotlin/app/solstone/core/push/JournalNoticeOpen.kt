@@ -166,15 +166,20 @@ data class NoticePending(
 
 fun isNoticeNonce(nonce: String): Boolean = HEX32.matches(nonce)
 
+/** Stand-in for an open the path check rejects. It is not a loadable path and it is not a missing open. */
+internal const val NOTICE_REJECTED_OPEN = "rejected"
+
 fun rememberNoticeTap(
     current: NoticePending?,
     fromHistory: Boolean,
     nonce: String,
     scope: String,
     openPath: String?,
+    openRejected: Boolean = false,
 ): NoticePending? {
     if (fromHistory || !isNoticeNonce(nonce)) return current
-    return NoticePending(nonce = nonce, scope = scope, openPath = validJournalOpenPath(openPath), navigated = false)
+    val stored = if (openRejected) NOTICE_REJECTED_OPEN else validJournalOpenPath(openPath)
+    return NoticePending(nonce = nonce, scope = scope, openPath = stored, navigated = false)
 }
 
 fun noticeMayNavigate(pending: NoticePending, currentScope: String, markConfirmed: Boolean, pairingClosed: Boolean): Boolean =
@@ -280,6 +285,7 @@ val NOTICE_HOST_BOOTSTRAP: String = """
   window.__solstoneNoticeHost = {v:1, visible:false, intent:null, id:null};
   window.__solstoneNoticeApply = function(visible, intent, id) {
     window.__solstoneNoticeHost = {v:1, visible:!!visible, intent:intent, id:id};
+    window.__solstoneNoticeSelection = null;
     window.dispatchEvent(new Event("solstone:notice-host"));
     if (!visible) window.__solstoneNoticeSelection = null;
   };

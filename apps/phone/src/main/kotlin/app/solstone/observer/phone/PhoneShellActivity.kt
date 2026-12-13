@@ -888,6 +888,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (pending.navigated && noticeItemPath(pending.openPath)) {
             noticeHoldForRetry = false
             noticeStateId = null
+            noticeGate = noticeCovered()
             noticeWatchEpoch++
             return
         }
@@ -950,6 +951,7 @@ class PhoneShellActivity : ComponentActivity() {
                 nonce = freshNoticeNonce(),
                 scope = intent.getStringExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE).orEmpty(),
                 openPath = intent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN),
+                openRejected = intent.getBooleanExtra(JournalPushPoster.EXTRA_NOTICE_OPEN_REJECTED, false),
             )
             noticeHoldForRetry = false
             noticeRetryEpoch++
@@ -957,6 +959,7 @@ class PhoneShellActivity : ComponentActivity() {
         intent.action = null
         intent.removeExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN)
         intent.removeExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE)
+        intent.removeExtra(JournalPushPoster.EXTRA_NOTICE_OPEN_REJECTED)
         setIntent(intent)
     }
 

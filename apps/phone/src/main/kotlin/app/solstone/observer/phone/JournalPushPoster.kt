@@ -27,6 +27,7 @@ class JournalPushPoster(
         val CHANNEL_NAME get() = phoneText("android.phone.from.journal")
         internal const val EXTRA_JOURNAL_OPEN = "app.solstone.phone.journal_open"
         internal const val EXTRA_NOTICE_SCOPE = "app.solstone.phone.journal_notice_scope"
+        internal const val EXTRA_NOTICE_OPEN_REJECTED = "app.solstone.phone.journal_open_rejected"
 
         internal fun buildLaunchIntent(context: Context, open: String?, scope: String = ""): Intent {
             val launch = noticeLaunch(scope, open)
@@ -35,6 +36,8 @@ class JournalPushPoster(
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 if (launch.openPath != null) {
                     putExtra(EXTRA_JOURNAL_OPEN, launch.openPath)
+                } else if (open != null) {
+                    putExtra(EXTRA_NOTICE_OPEN_REJECTED, true)
                 }
                 putExtra(EXTRA_NOTICE_SCOPE, launch.scope)
             }

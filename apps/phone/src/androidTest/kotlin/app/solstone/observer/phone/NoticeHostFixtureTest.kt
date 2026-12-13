@@ -10,6 +10,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.solstone.core.push.NOTICE_HOST_BOOTSTRAP
+import app.solstone.core.push.NoticePending
+import app.solstone.core.push.noticeCovered
+import app.solstone.core.push.noticeRead
+import app.solstone.core.push.noticeSelectionConsumes
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -169,6 +173,58 @@ class NoticeHostFixtureTest {
             assertTrue(consumed.await(3, TimeUnit.SECONDS))
             assertTrue(calls.none { it.startsWith("A:") })
             assertEquals(0, timeouts.get())
+        } finally {
+            closeFixture(view)
+        }
+    }
+
+    @Test
+    fun coveredSelectionConsumesOnlyAWriteAfterTheHostEvent() {
+        val view = openFixture()
+        val nonce = "a".repeat(32)
+        val id = "b".repeat(32)
+        val readings = CopyOnWriteArrayList<String>()
+        val consumed = CountDownLatch(1)
+        val pending = NoticePending(nonce, "scope", "/app/notifications/$id", navigated = true)
+        var gate = noticeCovered()
+        try {
+            val armed = CountDownLatch(1)
+            onMain {
+                view.evaluateJavascript(
+                    """
+                    window.__solstoneNoticeSelection = {v:1, intent:'$nonce', id:'$id'};
+                    window.addEventListener('solstone:notice-host', function() {
+                      var host = window.__solstoneNoticeHost;
+                      if (host && host.visible === true && host.intent === '$nonce') {
+                        window.__solstoneNoticeSelection = {v:1, intent:'$nonce', id:'$id'};
+                      }
+                    });
+                    """.trimIndent(),
+                ) { armed.countDown() }
+            }
+            assertTrue(armed.await(5, TimeUnit.SECONDS))
+            onMain {
+                pushNoticeHost(
+                    view,
+                    visible = true,
+                    intent = nonce,
+                    id = id,
+                    onReading = { visible, selection ->
+                        readings.add(selection?.intent ?: "none")
+                        gate = if (!visible) noticeCovered() else noticeRead(gate, true, selection != null)
+                        val did = noticeSelectionConsumes(gate, visible, pending, selection)
+                        if (did) consumed.countDown()
+                        did
+                    },
+                    delayMs = 40,
+                    attempts = 8,
+                )
+            }
+            assertTrue(consumed.await(3, TimeUnit.SECONDS))
+            val noneAt = readings.indexOf("none")
+            assertTrue(noneAt >= 0)
+            assertTrue(readings.indexOfLast { it == nonce } > noneAt)
+            assertTrue(requests.none { it.contains("/view") || it.contains("/read") })
         } finally {
             closeFixture(view)
         }

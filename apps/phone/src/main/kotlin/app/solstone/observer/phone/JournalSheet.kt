@@ -1602,8 +1602,13 @@ internal fun pushNoticeHost(
         noticeHandler.postDelayed(task, delayMs)
     }
     // Read a selection stored while covered before the page writes the next one.
+    // That stored value must not keep the gate covered. The apply drops it, and only a
+    // write after the host event can consume.
     read { before ->
-        if (report(before) || !current()) return@read
+        if (!current()) return@read
+        val consumed = report(before)
+        if (visible && !consumed) onReading(true, null)
+        if (consumed || !current()) return@read
         view.evaluateJavascript(script) {
             if (!current()) return@evaluateJavascript
             read { after ->
