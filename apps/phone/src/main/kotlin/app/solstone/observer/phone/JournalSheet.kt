@@ -1554,7 +1554,9 @@ internal const val NOTICE_SELECTION_ATTEMPTS = 16
 private class NoticeWatch(val generation: Int, val tasks: MutableList<Runnable> = mutableListOf())
 
 private val noticeWatches = java.util.WeakHashMap<WebView, NoticeWatch>()
-private val noticeHandler = Handler(Looper.getMainLooper())
+
+/** Built on first use. A file-level Handler would initialize the main looper when any function in this file loads. */
+private val noticeHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
 private fun cancelNoticeWatch(view: WebView) {
     noticeWatches.remove(view)?.tasks?.forEach { noticeHandler.removeCallbacks(it) }
