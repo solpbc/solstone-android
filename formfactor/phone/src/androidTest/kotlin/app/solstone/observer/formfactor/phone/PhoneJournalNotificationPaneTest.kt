@@ -28,24 +28,30 @@ class PhoneJournalNotificationPaneTest {
     }
 
     @Test
-    fun earlierNoticesStayReachableWhenAlertsAreOffAndWhenTheyAreOn() {
-        fun show(enabled: Boolean, journalOn: Boolean, row: PhoneJournalNotificationRow?) {
-            composeTestRule.setContent {
-                PhoneNotificationsPane(
-                    enabled = enabled,
-                    onOpenSettings = {},
-                    onSendTest = {},
-                    journalPushEnabled = true,
-                    journalPushOn = journalOn,
-                    journalNotificationRow = row,
-                )
-            }
-            composeTestRule.onNodeWithTag("notificationsEarlier").assertIsDisplayed()
+    fun earlierNoticesStayWhenAlertsAreOff() = showEarlier(enabled = false, journalOn = false, row = null)
+
+    @Test
+    fun earlierNoticesStayWhenTheJournalSwitchIsOff() = showEarlier(enabled = true, journalOn = false, row = null)
+
+    @Test
+    fun earlierNoticesStayWhenAlertsAreOn() = showEarlier(enabled = true, journalOn = true, row = PhoneJournalNotificationRow.On)
+
+    @Test
+    fun earlierNoticesStayWhenADeliveryAppIsNeeded() =
+        showEarlier(enabled = false, journalOn = false, row = PhoneJournalNotificationRow.NeedsDeliveryApp)
+
+    private fun showEarlier(enabled: Boolean, journalOn: Boolean, row: PhoneJournalNotificationRow?) {
+        composeTestRule.setContent {
+            PhoneNotificationsPane(
+                enabled = enabled,
+                onOpenSettings = {},
+                onSendTest = {},
+                journalPushEnabled = true,
+                journalPushOn = journalOn,
+                journalNotificationRow = row,
+            )
         }
-        show(enabled = false, journalOn = false, row = null)
-        show(enabled = true, journalOn = false, row = null)
-        show(enabled = true, journalOn = true, row = PhoneJournalNotificationRow.On)
-        show(enabled = false, journalOn = false, row = PhoneJournalNotificationRow.NeedsDeliveryApp)
+        composeTestRule.onNodeWithTag("notificationsEarlier").assertIsDisplayed()
     }
 
     @Test
