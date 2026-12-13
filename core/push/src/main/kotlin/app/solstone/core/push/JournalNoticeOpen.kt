@@ -104,7 +104,7 @@ fun classifyNoticeProbe(list: NoticeResponse, ready: NoticeResponse?): NoticePro
     NoticeResponse.Present -> when (ready) {
         NoticeResponse.Locked -> NoticeProbe.Locked
         NoticeResponse.Denied -> NoticeProbe.Denied
-        NoticeResponse.Offline -> NoticeProbe.Offline
+        NoticeResponse.Offline, null -> NoticeProbe.Offline
         NoticeResponse.Present -> NoticeProbe.PageReady
         else -> NoticeProbe.ApiWithoutPage
     }
@@ -125,6 +125,7 @@ data class NoticeDestination(
 
 fun chooseNoticeDestination(probe: NoticeProbe, rawOpen: String?): NoticeDestination {
     val path = validJournalOpenPath(rawOpen)
+    val rejected = rawOpen != null && path == null
     return when (probe) {
         NoticeProbe.Locked, NoticeProbe.Denied, NoticeProbe.Offline -> NoticeDestination(
             path = null,
@@ -132,7 +133,11 @@ fun chooseNoticeDestination(probe: NoticeProbe, rawOpen: String?): NoticeDestina
             keep = true,
         )
         NoticeProbe.Unsupported, NoticeProbe.ApiWithoutPage -> legacyDestination(path)
-        NoticeProbe.PageReady -> pageReadyDestination(path)
+        NoticeProbe.PageReady -> if (rejected) {
+            NoticeDestination(path = null, stateId = NOTICE_STATE_UNSUPPORTED, keep = false)
+        } else {
+            pageReadyDestination(path)
+        }
     }
 }
 
