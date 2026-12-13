@@ -375,13 +375,13 @@ internal val JOURNAL_INSECURE_NOTE get() = phoneText("android.shelf.app.that.del
 internal fun journalDeliveryAppStoppedNote(app: String): String =
     phoneText("android.shelf.app.installed.but.needs.be" , "app" to (app))
 
-internal data class PhoneNoticeDoor(
+data class PhoneNoticeDoor(
     val stateId: String? = null,
     val onEarlier: () -> Unit = {},
     val onRetry: () -> Unit = {},
 )
 
-internal object PhoneNoticeDoorState {
+object PhoneNoticeDoorState {
     var current by mutableStateOf(PhoneNoticeDoor())
 }
 

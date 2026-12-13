@@ -1867,14 +1867,15 @@ class PhoneShellActivity : ComponentActivity() {
                 val applied = applyNoticeProbe(current, probe)
                 pendingNotice = applied.pending
                 val path = applied.destination.path
+                val stateId = applied.destination.stateId
                 if (path != null) {
                     noticeStateId = null
                     journalTarget = JournalSheetTarget.Path(path)
                     journalVisitedPath = null
                     journalOpenSequence++
                     journalOpen = true
-                } else if (applied.destination.stateId != null) {
-                    showNoticeState(applied.destination.stateId)
+                } else if (stateId != null) {
+                    showNoticeState(stateId)
                 }
             }
             val journalSheetOpenState = journalOpen && !pairingOpen && pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused
