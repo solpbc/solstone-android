@@ -329,11 +329,11 @@ android.import.device = ఈ పరికరంలో
 
 android.import.device.can.t.convert.photo = ఈ పరికరం ఈ ఫోటోను కన్వర్ట్ చేయలేకపోయింది
 
-android.import.device.not.paired.with.journal = ఈ పరికరం మీ జర్నల్‌తో పెయిర్ అయి లేదు. మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు ఇంపోర్ట్‌లు ఇక్కడ వేచి ఉంటాయి.
+android.import.device.not.paired.with.journal = ఈ పరికరం మీ జర్నల్‌తో పెయిర్ అయి లేదు. మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు దిగుమతులు ఇక్కడ వేచి ఉంటాయి.
 
 android.import.done = పూర్తి
 
-android.import.error.expired = ఈ ఇంపోర్ట్ పూర్తికాకుండా చాలా సేపు వేచి ఉండటంతో గడువు అయింది. మొదటి నుండి ప్రారంభించడానికి మళ్ళీ ప్రయత్నించండి.
+android.import.error.expired = ఈ దిగుమతి పూర్తికాకుండా చాలా సేపు వేచి ఉండటంతో గడువు అయింది. మొదటి నుండి ప్రారంభించడానికి మళ్ళీ ప్రయత్నించండి.
 
 android.import.error.integrity = ఫైల్ చెక్కుచెదరకుండా చేరలేదు. మళ్ళీ పంపడానికి ప్రయత్నించండి.
 
@@ -343,35 +343,35 @@ android.import.error.unreadable = ఈ పరికరంలో ఈ ఫైల్�
 
 android.import.files = ఫైల్‌లు
 
-android.import.imports.wait.device.until.connect = మీరు ఒక జర్నల్‌ను కనెక్ట్ చేసే వరకు ఇంపోర్ట్‌లు ఈ పరికరంలో వేచి ఉంటాయి.
+android.import.imports.wait.device.until.connect = మీరు ఒక జర్నల్‌ను కనెక్ట్ చేసే వరకు దిగుమతులు ఈ పరికరంలో వేచి ఉంటాయి.
 
-android.import.imports.wait.until.confirm.journal = మీరు మీ జర్నల్ మార్క్‌ను నిర్ధారించే వరకు ఇంపోర్ట్‌లు వేచి ఉంటాయి.
+android.import.imports.wait.until.confirm.journal = మీరు మీ జర్నల్ మార్క్‌ను నిర్ధారించే వరకు దిగుమతులు వేచి ఉంటాయి.
 
-android.import.imports.wait.until.journal.updated = మీ జర్నల్ అప్‌డేట్ అయే వరకు ఇంపోర్ట్‌లు వేచి ఉంటాయి.
+android.import.imports.wait.until.journal.updated = మీ జర్నల్ అప్‌డేట్ అయే వరకు దిగుమతులు వేచి ఉంటాయి.
 
 android.import.journal = జర్నల్‌కు చేరింది.
 
 android.import.journal.couldn.t.accept = మీ జర్నల్ దీన్ని అంగీకరించలేకపోయింది.
 
-android.import.journal.stopped.accepting.device.imports = మీ జర్నల్ ఈ పరికరాన్ని అంగీకరించడం ఆపింది. మీరు మళ్ళీ పెయిరింగ్ చేసే వరకు ఇంపోర్ట్‌లు ఇక్కడ వేచి ఉంటాయి.
+android.import.journal.stopped.accepting.device.imports = మీ జర్నల్ ఈ పరికరాన్ని అంగీకరించడం ఆపింది. మీరు మళ్ళీ పెయిరింగ్ చేసే వరకు దిగుమతులు ఇక్కడ వేచి ఉంటాయి.
 
 android.import.keeps.saving.if.close = మీరు దీన్ని మూసివేసినా అది సేవ్ అవుతూనే ఉంటుంది.
 
 android.import.line.label.refusaltext.line.reason = { $label }: { $reason }
 
-android.import.moreimports = మరిన్ని ఇంపోర్ట్‌లు
+android.import.moreimports = మరిన్ని దిగుమతులు
 
-android.import.moreimports.subline = మీ జర్నల్‌లో గైడ్‌లు, ఆప్షన్‌లు, ఇంపోర్ట్ చరిత్ర
+android.import.moreimports.subline = మీ జర్నల్‌లో గైడ్‌లు, ఆప్షన్‌లు, దిగుమతి చరిత్ర
 
 android.import.notgoingjournalright = ప్రస్తుతం ఇవి మీ జర్నల్‌కు వెళ్లడం లేదు. ఒక్కో దాని పక్కన కారణం కనిపిస్తుంది.
 
-android.import.nothing.changed.may.have.moved = ఈ చర్య వల్ల ఏమీ మారలేదు. ఇంపోర్ట్ అప్పటికే మరో స్థితిలో ఉండవచ్చు. జాబితాను సరిచూడండి.
+android.import.nothing.changed.may.have.moved = ఈ చర్య వల్ల ఏమీ మారలేదు. దిగుమతి అప్పటికే మరో స్థితిలో ఉండవచ్చు. జాబితాను సరిచూడండి.
 
 android.import.nothing.yet = ఇంకా ఏమీ లేదు.
 
 android.import.nothingwassaved = ఈ పరికరంలో ఏమీ సేవ్ కాలేదు.
 
-android.import.notify.channel = ఇంపోర్ట్‌లు పంపుతోంది
+android.import.notify.channel = జర్నల్‌కు దిగుమతులు పంపుతోంది
 
 android.import.notify.checking = { $filename } · ఫైల్‌ను సరిచూస్తోంది
 
@@ -389,7 +389,7 @@ android.import.queue.offline = మీ జర్నల్ మళ్ళీ కన�
 
 android.import.recent = ఇటీవలి
 
-android.import.recent.all.history = మీ జర్నల్‌లో ఇంపోర్ట్ చరిత్ర అంతా
+android.import.recent.all.history = మీ జర్నల్‌లో దిగుమతి చరిత్ర అంతా
 
 android.import.recent.in.journal = జర్నల్‌కు చేరింది · { $relative }
 
@@ -627,7 +627,7 @@ android.journal.couldn.t.save.that.try = సేవ్ కాలేదు. మళ
 
 android.journal.dismiss = వదిలివేయండి
 
-android.journal.file.selection.isn.t.available = ఇక్కడ ఫైల్ చేర్చాలంటే ఇంపోర్ట్ టైల్ ఉపయోగించండి, లేదా మీ జర్నల్‌కు పంచుకోండి.
+android.journal.file.selection.isn.t.available = ఇక్కడ ఫైల్ చేర్చాలంటే దిగుమతి టైల్ ఉపయోగించండి, లేదా మీ జర్నల్‌కు పంచుకోండి.
 
 android.journal.lost.connection.journal.keep.solstone = మీ జర్నల్‌తో కనెక్షన్ పోయింది. solstone యాప్‌ను తెరిచి ఉంచి మళ్ళీ ప్రయత్నించండి.
 
@@ -1099,7 +1099,7 @@ android.setup.good.morning = శుభోదయం
 
 android.setup.i.already.have.one = నాకు ఇప్పటికే ఒకటి ఉంది
 
-android.setup.import = ఇంపోర్ట్
+android.setup.import = దిగుమతి
 
 android.setup.journal.always.private.only.yours = మీ జర్నల్ ఎప్పుడూ ప్రైవేట్, మీదే.
 
@@ -1413,7 +1413,7 @@ android.status.everything.journal = అంతా మీ జర్నల్‌ల
 
 android.status.how.phone.connects = మీ ఫోన్ ఎలా కనెక్ట్ అవుతుంది
 
-android.status.imports.need = ఇంపోర్ట్‌లకు మీ శ్రద్ధ కావాలి
+android.status.imports.need = దిగుమతులకు మీ శ్రద్ధ కావాలి
 
 android.status.journal.needs.update = జర్నల్‌కు అప్‌డేట్ కావాలి
 
@@ -1443,9 +1443,9 @@ android.status.offline.model.pendingcount.waiting =
        *[other] ఆఫ్‌లైన్ · { $count } వేచి ఉన్నాయి
     }
 
-android.status.open.import.review.start = సమీక్షించి ప్రారంభించడానికి ఇంపోర్ట్ తెరవండి.
+android.status.open.import.review.start = సమీక్షించి ప్రారంభించడానికి దిగుమతి తెరవండి.
 
-android.status.open.import.see.why = ఎందుకో చూడటానికి ఇంపోర్ట్ తెరవండి
+android.status.open.import.see.why = ఎందుకో చూడటానికి దిగుమతి తెరవండి
 
 android.status.pairagainwaiting =
     { $count ->
@@ -1455,8 +1455,8 @@ android.status.pairagainwaiting =
 
 android.status.ready.to.review.lead =
     { $count ->
-        [one] { $count } ఇంపోర్ట్ సమీక్షించడానికి సిద్ధంగా ఉంది
-       *[other] { $count } ఇంపోర్ట్‌లు సమీక్షించడానికి సిద్ధంగా ఉన్నాయి
+        [one] { $count } దిగుమతి సమీక్షించడానికి సిద్ధంగా ఉంది
+       *[other] { $count } దిగుమతులు సమీక్షించడానికి సిద్ధంగా ఉన్నాయి
     }
 
 android.status.ready.to.review.pill =
@@ -1829,15 +1829,15 @@ android.folders.turn.on = ఆన్ చేయండి
 
 android.addmore.best.on.computer = కంప్యూటర్‌లోనే బాగుంటుంది
 
-android.addmore.browse.all.importers = మీ జర్నల్‌లో అన్ని ఇంపోర్టర్‌లను చూడండి
+android.addmore.browse.all.importers = మీ జర్నల్‌లో అన్ని దిగుమతి సాధనాలను చూడండి
 
 android.addmore.devices.unavailable = ప్రస్తుతం మీ ఇతర పెయిర్ అయిన పరికరాలను చదవలేకపోయింది.
 
-android.addmore.fallback.import = మీ జర్నల్‌లో ఇంపోర్ట్ చేయండి
+android.addmore.fallback.import = మీ జర్నల్‌లో దిగుమతి చేయండి
 
 android.addmore.fallback.sources = మీ జర్నల్‌లో మూలాలు
 
-android.addmore.import.from.phone = ఫైళ్లు, ఫోటోలు లేదా ఎక్స్‌పోర్ట్ ఫోల్డర్
+android.addmore.import.from.phone = ఫైళ్లు, ఫోటోలు లేదా ఎగుమతి ఫోల్డర్
 
 android.addmore.import.from.phone.sub = ఈ ఫోన్ నుండి ఎంచుకోండి
 
@@ -1851,7 +1851,7 @@ android.addmore.search.empty = "{ $query }" తో ఏదీ సరిపోల�
 
 android.addmore.search.placeholder = మూలాలు, యాప్‌లు లేదా ఆకృతులను వెతకండి
 
-android.addmore.section.import = మరో యాప్ నుండి ఇంపోర్ట్ చేయండి
+android.addmore.section.import = మరో యాప్ నుండి దిగుమతి చేయండి
 
 android.addmore.section.journal.syncs = మీ జర్నల్‌కు కనెక్ట్ చేయండి
 
@@ -1861,9 +1861,9 @@ android.addmore.section.this.phone = ఈ ఫోన్‌లో
 
 android.addmore.stale.note = మీ జర్నల్ ఆఫ్‌లైన్‌లో ఉన్నందున చివరిగా సేవ్ చేసిన జాబితాను చూపిస్తోంది.
 
-android.addmore.unpaired.note = ఈమెయిల్, యాప్ సింక్‌లు, ఇతర యాప్‌ల నుండి ఇంపోర్ట్‌లను చూడటానికి జర్నల్‌ను కనెక్ట్ చేయండి.
+android.addmore.unpaired.note = ఈమెయిల్, యాప్ సింక్‌లు, ఇతర యాప్‌ల నుండి దిగుమతులను చూడటానికి జర్నల్‌ను కనెక్ట్ చేయండి.
 
-android.addmore.unsupported.note = సింక్‌లు, ఇంపోర్టర్‌లను ఇక్కడే చూడటానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి. వాటిని మీ జర్నల్‌లో ఇంకా తెరవవచ్చు.
+android.addmore.unsupported.note = సింక్‌లు, దిగుమతి సాధనాలను ఇక్కడే చూడటానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి. వాటిని మీ జర్నల్‌లో ఇంకా తెరవవచ్చు.
 
 android.addmore.used.on = { $devices } లో వాడుకలో ఉంది
 
@@ -1899,15 +1899,15 @@ android.deck.running.quietly.collapsed = కుదించి ఉంది
 
 android.deck.running.quietly.expanded = విస్తరించి ఉంది
 
-android.import.export.folder = ఎక్స్‌పోర్ట్ ఫోల్డర్‌ను ఇంపోర్ట్ చేయండి
+android.import.export.folder = ఎగుమతి ఫోల్డర్‌ను దిగుమతి చేయండి
 
-android.import.folder.individual = ఈ ఫోల్డర్ నుండి ఇంపోర్ట్ చేయడానికి విడి ఫైళ్లను ఎంచుకోండి. నిరంతర అప్‌డేట్‌ల కోసం, solstone యాప్‌లో ఫోల్డర్‌లను తెరవండి.
+android.import.folder.individual = ఈ ఫోల్డర్ నుండి దిగుమతి చేయడానికి విడి ఫైళ్లను ఎంచుకోండి. నిరంతర అప్‌డేట్‌ల కోసం, solstone యాప్‌లో ఫోల్డర్‌లను తెరవండి.
 
 android.import.note.incomplete = ఈ నోట్‌లో లేని లేదా చదవలేని అటాచ్‌మెంట్‌లు ఉన్నాయి. అన్ని అటాచ్‌మెంట్‌లను చేర్చి మళ్ళీ ప్రయత్నించండి.
 
-android.import.note.update = ఈ నోట్ మీ ఫోన్‌లో సేవ్ అయి ఉంది. దీని అటాచ్‌మెంట్‌లతో సహా ఇంపోర్ట్ చేయడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
+android.import.note.update = ఈ నోట్ మీ ఫోన్‌లో సేవ్ అయి ఉంది. దీని అటాచ్‌మెంట్‌లతో సహా దిగుమతి చేయడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
 
-android.import.rendition.unavailable = మీ జర్నల్ ఈ ఆకృతిని చదవలేకపోతోంది. డాక్యుమెంట్‌ను దాని అసలు యాప్‌లో తెరిచి PDF లేదా మద్దతు ఉన్న మరో ఫైల్‌గా కాపీని ఎక్స్‌పోర్ట్ చేయండి.
+android.import.rendition.unavailable = మీ జర్నల్ ఈ ఆకృతిని చదవలేకపోతోంది. డాక్యుమెంట్‌ను దాని అసలు యాప్‌లో తెరిచి PDF లేదా మద్దతు ఉన్న మరో ఫైల్‌గా కాపీని ఎగుమతి చేయండి.
 
 android.import.review.days = {
     $count ->
@@ -1983,9 +1983,9 @@ android.folders.photos.attention.check = { $folder } ఫోల్డర్‌ల
 
 android.folders.photos.choose.in.journal = ఏవి రావాలో ఎంచుకోండి
 
-android.folders.photos.export.generic = ఇది ఫోటో ఎక్స్‌పోర్ట్ లాగా ఉంది. వివరాల కోసం మీ జర్నల్ తెరవండి.
+android.folders.photos.export.generic = ఇది ఫోటో ఎగుమతి లాగా ఉంది. వివరాల కోసం మీ జర్నల్ తెరవండి.
 
-android.folders.photos.export.takeout = ఇది Google Takeout ఎక్స్‌పోర్ట్ లాగా ఉంది. వివరాల కోసం మీ జర్నల్ తెరవండి.
+android.folders.photos.export.takeout = ఇది Google Takeout ఎగుమతి లాగా ఉంది. వివరాల కోసం మీ జర్నల్ తెరవండి.
 
 android.folders.photos.future.only.held.out.note = ఇకపై చేరే కొత్త ఫోటోలకు వర్తిస్తుంది. ఏవి రావాలో ఎంచుకోవడానికి మీరు పాత ఫోటోలను స్కాన్ చేసే వరకు అవి అలాగే ఉంటాయి.
 
@@ -2175,14 +2175,14 @@ android.webtile.notice.webview = టైల్‌లు తెరవడాని�
 
 android.import.recent.arrived.a11y = { $name }, జర్నల్‌కు చేరింది, { $relative }.
 
-android.import.recent.complete = ఇంపోర్ట్ పూర్తయింది · { $relative }
+android.import.recent.complete = దిగుమతి పూర్తయింది · { $relative }
 
-android.import.recent.complete.open.a11y = { $name }, ఇంపోర్ట్ పూర్తయింది, { $relative }. మీ జర్నల్‌లో తెరవండి.
+android.import.recent.complete.open.a11y = { $name }, దిగుమతి పూర్తయింది, { $relative }. మీ జర్నల్‌లో తెరవండి.
 
-android.import.recent.complete.a11y = { $name }, ఇంపోర్ట్ పూర్తయింది, { $relative }.
+android.import.recent.complete.a11y = { $name }, దిగుమతి పూర్తయింది, { $relative }.
 
-android.import.recent.failed = ఇంపోర్ట్ విఫలమైంది · { $relative }
+android.import.recent.failed = దిగుమతి విఫలమైంది · { $relative }
 
-android.import.recent.failed.open.a11y = { $name }, ఇంపోర్ట్ విఫలమైంది, { $relative }. మీ జర్నల్‌లో తెరవండి.
+android.import.recent.failed.open.a11y = { $name }, దిగుమతి విఫలమైంది, { $relative }. మీ జర్నల్‌లో తెరవండి.
 
-android.import.recent.failed.a11y = { $name }, ఇంపోర్ట్ విఫలమైంది, { $relative }.
+android.import.recent.failed.a11y = { $name }, దిగుమతి విఫలమైంది, { $relative }.
