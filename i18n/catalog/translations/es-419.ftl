@@ -357,7 +357,7 @@ android.import.imports.wait.until.confirm.journal = las importaciones esperan ha
 
 android.import.imports.wait.until.journal.updated = las importaciones esperan hasta que tu diario se actualice.
 
-android.import.journal = en tu diario.
+android.import.journal = llegó a tu diario.
 
 android.import.journal.couldn.t.accept = tu diario no pudo aceptar esto.
 
@@ -399,9 +399,9 @@ android.import.recent = recientes
 
 android.import.recent.all.history = todo el historial de importación en tu diario
 
-android.import.recent.in.journal = en tu diario · { $relative }
+android.import.recent.in.journal = llegó a tu diario · { $relative }
 
-android.import.recent.open.a11y = { $name }, en tu diario, { $relative }. abrir en tu diario.
+android.import.recent.open.a11y = { $name }, llegó a tu diario, { $relative }. abrir en tu diario.
 
 android.import.remove = quitar
 
@@ -452,7 +452,7 @@ android.import.saving.device.line.done.n1 =
        *[other] guardando en este dispositivo: { $done } de { $total }
     }
 
-android.import.screenshotscometheirown = las capturas de pantalla llegan automáticamente.
+android.import.screenshotscometheirown = capturas de pantalla que tomas
 
 android.import.send.again.review = enviar de nuevo para revisar
 
@@ -2210,3 +2210,17 @@ android.webtile.notice.failed = este mosaico no se abrió. vuelve a intentarlo e
 android.webtile.notice.offline = ahora mismo no se puede conectar con tu diario. vuelve a conectar para abrir este mosaico.
 
 android.webtile.notice.webview = los mosaicos necesitan una versión más reciente de Android System WebView para abrirse.
+
+android.import.recent.arrived.a11y = { $name }, llegó a tu diario, { $relative }.
+
+android.import.recent.complete = importación completa · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }, importación completa, { $relative }. abrir en tu diario.
+
+android.import.recent.complete.a11y = { $name }, importación completa, { $relative }.
+
+android.import.recent.failed = no se pudo importar · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }, no se pudo importar, { $relative }. abrir en tu diario.
+
+android.import.recent.failed.a11y = { $name }, no se pudo importar, { $relative }.

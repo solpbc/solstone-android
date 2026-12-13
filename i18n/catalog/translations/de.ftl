@@ -549,7 +549,7 @@ android.import.imports.wait.until.confirm.journal = Importe warten, bis du die m
 
 android.import.imports.wait.until.journal.updated = Importe warten, bis dein Journal aktualisiert ist.
 
-android.import.journal = in deinem Journal.
+android.import.journal = hat dein Journal erreicht.
 
 android.import.journal.couldn.t.accept = dein Journal konnte das nicht annehmen.
 
@@ -595,9 +595,9 @@ android.import.recent = neueste Importe
 
 android.import.recent.all.history = der gesamte Importverlauf in deinem Journal
 
-android.import.recent.in.journal = in deinem Journal · { $relative }
+android.import.recent.in.journal = hat dein Journal erreicht · { $relative }
 
-android.import.recent.open.a11y = { $name }, in deinem Journal, { $relative }. in deinem Journal öffnen.
+android.import.recent.open.a11y = { $name }, hat dein Journal erreicht, { $relative }. in deinem Journal öffnen.
 
 android.import.remove = entfernen
 
@@ -662,7 +662,7 @@ android.import.saving.device.line.done.n1 = { $done ->
    *[other] speichern auf diesem Gerät: { $done } von { $total }
 }
 
-android.import.screenshotscometheirown = Bildschirmfotos kommen von selbst.
+android.import.screenshotscometheirown = Bildschirmfotos, die du machst
 
 android.import.send.again.review = erneut zum Prüfen senden
 
@@ -2129,3 +2129,17 @@ android.webtile.notice.failed = diese Kachel konnte nicht geöffnet werden. vers
 android.webtile.notice.offline = dein Journal ist gerade nicht erreichbar. verbinde dich erneut, um diese Kachel zu öffnen.
 
 android.webtile.notice.webview = Kacheln brauchen zum Öffnen eine neuere Version von Android System WebView.
+
+android.import.recent.arrived.a11y = { $name }, hat dein Journal erreicht, { $relative }.
+
+android.import.recent.complete = Import abgeschlossen · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }, Import abgeschlossen, { $relative }. in deinem Journal öffnen.
+
+android.import.recent.complete.a11y = { $name }, Import abgeschlossen, { $relative }.
+
+android.import.recent.failed = Import fehlgeschlagen · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }, Import fehlgeschlagen, { $relative }. in deinem Journal öffnen.
+
+android.import.recent.failed.a11y = { $name }, Import fehlgeschlagen, { $relative }.

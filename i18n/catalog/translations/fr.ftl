@@ -351,7 +351,7 @@ android.import.imports.wait.until.confirm.journal = les importations restent en 
 
 android.import.imports.wait.until.journal.updated = les importations restent en attente jusqu’à la mise à jour de ton journal.
 
-android.import.journal = dans ton journal.
+android.import.journal = arrivé dans ton journal.
 
 android.import.journal.couldn.t.accept = ton journal n’a pas pu accepter cet élément.
 
@@ -393,9 +393,9 @@ android.import.recent = récent
 
 android.import.recent.all.history = historique complet des importations dans ton journal
 
-android.import.recent.in.journal = dans ton journal · { $relative }
+android.import.recent.in.journal = arrivé dans ton journal · { $relative }
 
-android.import.recent.open.a11y = { $name }, dans ton journal, { $relative }. ouvrir dans ton journal.
+android.import.recent.open.a11y = { $name }, arrivé dans ton journal, { $relative }. ouvrir dans ton journal.
 
 android.import.remove = retirer
 
@@ -445,7 +445,7 @@ android.import.saving.device.line.done.n1 = { $done ->
     *[other] enregistrement sur cet appareil : { $done } sur { $total }
 }
 
-android.import.screenshotscometheirown = les captures d’écran arrivent automatiquement.
+android.import.screenshotscometheirown = captures d’écran que tu prends
 
 android.import.send.again.review = renvoyer pour vérification
 
@@ -2187,3 +2187,17 @@ android.webtile.notice.failed = cette tuile ne s’est pas ouverte. réessaie da
 android.webtile.notice.offline = ton journal n’est pas joignable pour l’instant. reconnecte-toi pour ouvrir cette tuile.
 
 android.webtile.notice.webview = les tuiles ont besoin d’une version plus récente d’Android System WebView pour s’ouvrir.
+
+android.import.recent.arrived.a11y = { $name }, arrivé dans ton journal, { $relative }.
+
+android.import.recent.complete = importation terminée · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }, importation terminée, { $relative }. ouvrir dans ton journal.
+
+android.import.recent.complete.a11y = { $name }, importation terminée, { $relative }.
+
+android.import.recent.failed = échec de l’importation · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }, échec de l’importation, { $relative }. ouvrir dans ton journal.
+
+android.import.recent.failed.a11y = { $name }, échec de l’importation, { $relative }.

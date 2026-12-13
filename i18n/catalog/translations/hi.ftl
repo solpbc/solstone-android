@@ -344,7 +344,7 @@ android.import.imports.wait.until.confirm.journal = आपके जर्नल
 
 android.import.imports.wait.until.journal.updated = आपका जर्नल अपडेट होने तक इंपोर्ट इंतज़ार में रहेंगे।
 
-android.import.journal = आपके जर्नल में।
+android.import.journal = आपके जर्नल तक पहुँचा।
 
 android.import.journal.couldn.t.accept = आपका जर्नल इसे स्वीकार नहीं कर सका।
 
@@ -386,9 +386,9 @@ android.import.recent = हाल के
 
 android.import.recent.all.history = आपके जर्नल में इंपोर्ट का पूरा इतिहास
 
-android.import.recent.in.journal = आपके जर्नल में · { $relative }
+android.import.recent.in.journal = आपके जर्नल तक पहुँचा · { $relative }
 
-android.import.recent.open.a11y = { $name }, आपके जर्नल में, { $relative }। अपने जर्नल में खोलें।
+android.import.recent.open.a11y = { $name }, आपके जर्नल तक पहुँचा, { $relative }। अपने जर्नल में खोलें।
 
 android.import.remove = हटाएँ
 
@@ -437,7 +437,7 @@ android.import.saving.device.line.done.n1 = { $done ->
    *[other] इस डिवाइस पर सहेजा जा रहा है: { $total } में से { $done }
     }
 
-android.import.screenshotscometheirown = स्क्रीनशॉट अपने आप आते हैं।
+android.import.screenshotscometheirown = आप जो स्क्रीनशॉट लेते हैं
 
 android.import.send.again.review = समीक्षा के लिए फिर भेजें
 
@@ -2114,3 +2114,17 @@ android.webtile.notice.failed = यह टाइल नहीं खुली।
 android.webtile.notice.offline = आपके जर्नल से अभी कनेक्शन नहीं बन सकता। यह टाइल खोलने के लिए फिर कनेक्ट करें।
 
 android.webtile.notice.webview = टाइलें खोलने के लिए Android System WebView का नया वर्शन चाहिए।
+
+android.import.recent.arrived.a11y = { $name }, आपके जर्नल तक पहुँचा, { $relative }।
+
+android.import.recent.complete = इंपोर्ट पूरा हुआ · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }, इंपोर्ट पूरा हुआ, { $relative }। अपने जर्नल में खोलें।
+
+android.import.recent.complete.a11y = { $name }, इंपोर्ट पूरा हुआ, { $relative }।
+
+android.import.recent.failed = इंपोर्ट विफल · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }, इंपोर्ट विफल, { $relative }। अपने जर्नल में खोलें।
+
+android.import.recent.failed.a11y = { $name }, इंपोर्ट विफल, { $relative }।

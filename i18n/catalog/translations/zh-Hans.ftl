@@ -341,7 +341,7 @@ android.import.imports.wait.until.confirm.journal = 确认你的 journal 标记�
 
 android.import.imports.wait.until.journal.updated = 更新你的 journal 后，待导入内容才会发送。
 
-android.import.journal = 在你的 journal 里。
+android.import.journal = 已送到你的 journal。
 
 android.import.journal.couldn.t.accept = 你的 journal 无法接收这项内容。
 
@@ -383,9 +383,9 @@ android.import.recent = 最近
 
 android.import.recent.all.history = 你的 journal 里的全部导入历史
 
-android.import.recent.in.journal = 在你的 journal 里 · { $relative }
+android.import.recent.in.journal = 已送到你的 journal · { $relative }
 
-android.import.recent.open.a11y = { $name }，在你的 journal 里，{ $relative }。在你的 journal 里打开。
+android.import.recent.open.a11y = { $name }，已送到你的 journal，{ $relative }。在你的 journal 里打开。
 
 android.import.remove = 移除
 
@@ -434,7 +434,7 @@ android.import.saving.device.line.done.n1 =
    *[other] 正在这台设备上保存：{ $done } / { $total }
     }
 
-android.import.screenshotscometheirown = 截图会自动导入。
+android.import.screenshotscometheirown = 你截取的截图
 
 android.import.send.again.review = 再次发送以供检查
 
@@ -2098,3 +2098,17 @@ android.webtile.notice.failed = 这张卡片未能打开。过一会儿重试。
 android.webtile.notice.offline = 现在连不上你的 journal。重新连接后即可打开这张卡片。
 
 android.webtile.notice.webview = 卡片需要较新版本的 Android System WebView 才能打开。
+
+android.import.recent.arrived.a11y = { $name }，已送到你的 journal，{ $relative }。
+
+android.import.recent.complete = 导入已完成 · { $relative }
+
+android.import.recent.complete.open.a11y = { $name }，导入已完成，{ $relative }。在你的 journal 里打开。
+
+android.import.recent.complete.a11y = { $name }，导入已完成，{ $relative }。
+
+android.import.recent.failed = 导入失败 · { $relative }
+
+android.import.recent.failed.open.a11y = { $name }，导入失败，{ $relative }。在你的 journal 里打开。
+
+android.import.recent.failed.a11y = { $name }，导入失败，{ $relative }。
