@@ -11,6 +11,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
@@ -54,10 +57,15 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class JournalOpenRuntimeTest {
@@ -886,45 +894,56 @@ class JournalOpenRuntimeTest {
 
     @Test
     fun noticeTapOpensTheProbedPageOnce() {
-        val snapshot = committedSnapshot()
-        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
-        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
-        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
-        val intent = noticeIntent(snapshot, "/app/health")
-        ActivityScenario.launch<PhoneShellActivity>(intent).use { scenario ->
-            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
-            scenario.recreate()
-            composeRule.waitUntil(10_000) { loadedUrls.count { it.endsWith("/app/health") } >= 2 }
-            var nonce = ""
-            scenario.onActivity { nonce = it.noticeNonceForTest().orEmpty() }
-            scenario.recreate()
-            composeRule.waitUntil(10_000) { loadedUrls.count { it.endsWith("/app/health") } >= 3 }
-            scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
-            assertTrue(loadedUrls.all { it.endsWith("/app/health") })
+        NoticePageServer().use { server ->
+            val snapshot = committedSnapshot()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
+            PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+            val intent = noticeIntent(snapshot, "/app/health")
+            ActivityScenario.launch<PhoneShellActivity>(intent).use { scenario ->
+                composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith("/app/health") } }
+                composeRule.waitUntil(15_000) {
+                    noticePageTitle() == "notice:/app/health" && noticeNonce(scenario) == null
+                }
+                scenario.recreate()
+                composeRule.waitUntil(15_000) { loadedUrls.count { it.endsWith("/app/health") } >= 2 }
+                scenario.onActivity { assertNull(it.noticeNonceForTest()) }
+                assertTrue(loadedUrls.all { it.endsWith("/app/health") })
+            }
         }
     }
 
     @Test
     fun laterNoticeTapWinsAndHistoryDoesNotReplaceIt() {
-        val snapshot = committedSnapshot()
-        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
-        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
-        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
-        ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, "/app/health")).use { scenario ->
-            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/health") } }
-            scenario.onActivity { activity ->
-                activity.deliverIntentForTest(noticeIntent(snapshot, "/app/today"))
+        NoticePageServer().use { server ->
+            val snapshot = committedSnapshot()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
+            PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+            val first = "/app/notifications/" + "aa".repeat(16)
+            val second = "/app/notifications/" + "bb".repeat(16)
+            ActivityScenario.launch<PhoneShellActivity>(noticeIntent(snapshot, first)).use { scenario ->
+                composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith(first) } }
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$first" }
+                scenario.onActivity { activity ->
+                    assertFalse(activity.noticeNonceForTest().isNullOrBlank())
+                    activity.deliverIntentForTest(noticeIntent(snapshot, second))
+                }
+                composeRule.waitUntil(15_000) { loadedUrls.any { it.endsWith(second) } }
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$second" }
+                val nonce = noticeNonce(scenario)
+                assertFalse(nonce.isNullOrBlank())
+                val history = noticeIntent(snapshot, "/app/week").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+                }
+                scenario.onActivity { it.deliverIntentForTest(history) }
+                composeRule.waitForIdle()
+                scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+                scenario.recreate()
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$second" }
+                scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
+                assertFalse(loadedUrls.any { it.endsWith("/app/week") })
             }
-            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/today") } }
-            var nonce = ""
-            scenario.onActivity { nonce = it.noticeNonceForTest().orEmpty() }
-            val history = noticeIntent(snapshot, "/app/week").apply {
-                addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
-            }
-            scenario.onActivity { it.deliverIntentForTest(history) }
-            composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith("/app/today") } }
-            scenario.onActivity { assertEquals(nonce, it.noticeNonceForTest()) }
-            assertFalse(loadedUrls.any { it.endsWith("/app/week") })
         }
     }
 
@@ -992,6 +1011,42 @@ class JournalOpenRuntimeTest {
         }
     }
 
+    private fun noticeNonce(scenario: ActivityScenario<PhoneShellActivity>): String? {
+        var nonce: String? = null
+        scenario.onActivity { nonce = it.noticeNonceForTest() }
+        return nonce
+    }
+
+    private fun noticePageTitle(): String {
+        var title = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            title = attachedWebViewTitle().orEmpty()
+        }
+        return title
+    }
+
+    private fun attachedWebViewTitle(): String? {
+        val global = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
+        val viewsField = global.javaClass.getDeclaredField("mViews").apply { isAccessible = true }
+        val roots = when (val raw = viewsField.get(global)) {
+            is List<*> -> raw.filterIsInstance<View>()
+            is Array<*> -> raw.filterIsInstance<View>()
+            else -> emptyList()
+        }
+        fun find(view: View): String? {
+            if (view is WebView && view.isAttachedToWindow) {
+                val current = view.title
+                if (!current.isNullOrBlank()) return current
+            }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) find(view.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+        for (root in roots) find(root)?.let { return it }
+        return null
+    }
+
     private fun noticeIntent(snapshot: PairingGraphSnapshot.Committed, open: String?): Intent =
         JournalPushPoster.buildLaunchIntent(
             context,
@@ -1033,5 +1088,57 @@ class JournalOpenRuntimeTest {
         override fun removeLifecycleListener(listener: JournalBrowserLifecycleListener) {}
         override fun start(): JournalBrowserOrigin = JournalBrowserOrigin(originUrl)
         override fun stop() {}
+    }
+
+    /** Serves the journal page on `*.localhost`, which is the cleartext host the phone allows. */
+    private class NoticePageServer : AutoCloseable {
+        private val server = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
+        val origin = "http://notice.localhost:${server.localPort}/"
+        private val running = AtomicBoolean(true)
+        private val thread = Thread({
+            while (running.get()) {
+                try {
+                    server.soTimeout = 200
+                    val socket = server.accept()
+                    socket.use { client ->
+                        client.soTimeout = 2_000
+                        val header = ByteArray(4096)
+                        var count = 0
+                        val input = client.getInputStream()
+                        while (count < header.size) {
+                            val next = input.read()
+                            if (next < 0) break
+                            header[count++] = next.toByte()
+                            if (count >= 4 &&
+                                header[count - 4] == '\r'.code.toByte() &&
+                                header[count - 3] == '\n'.code.toByte() &&
+                                header[count - 2] == '\r'.code.toByte() &&
+                                header[count - 1] == '\n'.code.toByte()
+                            ) {
+                                break
+                            }
+                        }
+                        val request = String(header, 0, count, Charsets.US_ASCII)
+                        val path = request.lineSequence().firstOrNull()?.split(' ')?.getOrNull(1) ?: "/"
+                        val body = "<!doctype html><html><head><title>notice:$path</title></head><body>ok</body></html>"
+                        val bytes = body.toByteArray(Charsets.UTF_8)
+                        val response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        val output = client.getOutputStream()
+                        output.write(response.toByteArray(Charsets.US_ASCII))
+                        output.write(bytes)
+                        output.flush()
+                    }
+                } catch (_: SocketTimeoutException) {
+                } catch (_: IOException) {
+                    if (!running.get()) return@Thread
+                }
+            }
+        }, "notice-page").apply { isDaemon = true; start() }
+
+        override fun close() {
+            running.set(false)
+            runCatching { server.close() }
+            thread.join(1_000)
+        }
     }
 }

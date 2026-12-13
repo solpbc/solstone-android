@@ -205,8 +205,9 @@ import app.solstone.core.push.isNoticeLaunchAction
 import app.solstone.core.push.journalNotificationRow
 import app.solstone.core.push.journalOpenPath
 import app.solstone.core.push.noticeCovered
-import app.solstone.core.push.noticeItemId
+import app.solstone.core.push.noticeItemPath
 import app.solstone.core.push.noticeMayNavigate
+import app.solstone.core.push.noticePendingAfterNavigation
 import app.solstone.core.push.noticeRead
 import app.solstone.core.push.noticeScope
 import app.solstone.core.push.noticeScopeStillCurrent
@@ -337,6 +338,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var pendingNotice by mutableStateOf<NoticePending?>(null)
     private var noticeStateId by mutableStateOf<String?>(null)
     private var noticeRetryEpoch by mutableStateOf(0)
+    private var noticeWatchEpoch by mutableStateOf(0)
     private var noticeHoldForRetry by mutableStateOf(false)
     private var noticeGate = NoticeReadGate(covered = true, clearedSinceCover = false)
     private var journalPushOn by mutableStateOf(false)
@@ -876,25 +878,49 @@ class PhoneShellActivity : ComponentActivity() {
     }
 
     private fun retryHeldNotice() {
-        noticeHoldForRetry = false
         val pending = pendingNotice
         if (pending == null) {
+            noticeHoldForRetry = false
             openEarlierNotices()
             return
         }
+        // The page is already showing. Restart the selection watch without loading it again.
+        if (pending.navigated && noticeItemPath(pending.openPath)) {
+            noticeHoldForRetry = false
+            noticeStateId = null
+            noticeWatchEpoch++
+            return
+        }
+        noticeHoldForRetry = false
         pendingNotice = pending.copy(navigated = false)
         noticeRetryEpoch++
     }
 
-    internal fun onNoticeReading(visible: Boolean, selection: NoticeSelection?) {
+    internal fun onNoticeReading(visible: Boolean, selection: NoticeSelection?): Boolean {
         val pending = pendingNotice
         noticeGate = if (!visible) {
             noticeCovered()
         } else {
             noticeRead(noticeGate, sheetVisible = true, selectionPresent = selection != null)
         }
-        if (!noticeSelectionConsumes(noticeGate, visible, pending, selection)) return
-        if (pendingNotice?.nonce == pending?.nonce) pendingNotice = null
+        if (!noticeSelectionConsumes(noticeGate, visible, pending, selection)) return false
+        if (pendingNotice?.nonce != pending?.nonce) return false
+        pendingNotice = null
+        return true
+    }
+
+    internal fun onNoticeRetired(shownPath: String) {
+        val pending = pendingNotice ?: return
+        if (pendingNotice?.nonce != pending.nonce) return
+        pendingNotice = noticePendingAfterNavigation(pending, shownPath)
+    }
+
+    internal fun onNoticeWatchTimedOut() {
+        val pending = pendingNotice ?: return
+        if (pendingNotice?.nonce != pending.nonce) return
+        if (!pending.navigated || !noticeItemPath(pending.openPath)) return
+        noticeHoldForRetry = true
+        noticeStateId = NOTICE_STATE_NOT_READY
     }
 
     internal fun onNoticePageFailed() {
@@ -2372,10 +2398,16 @@ class PhoneShellActivity : ComponentActivity() {
                                 result
                             },
                             noticeIntent = pendingNotice?.nonce,
-                            noticeId = noticeItemId(pendingNotice?.openPath),
                             noticePath = pendingNotice?.openPath,
+                            noticeWatchEpoch = noticeWatchEpoch,
                             onNoticeReading = ::onNoticeReading,
                             onNoticePageFailed = ::onNoticePageFailed,
+                            onNoticeRetired = ::onNoticeRetired,
+                            onNoticeWatchTimedOut = ::onNoticeWatchTimedOut,
+                            noticeWatchRetry = noticeHoldForRetry &&
+                                pendingNotice?.navigated == true &&
+                                noticeItemPath(pendingNotice?.openPath),
+                            onNoticeRetry = ::retryHeldNotice,
                         )
                     }
                 }

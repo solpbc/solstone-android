@@ -201,6 +201,28 @@ fun applyNoticeProbe(pending: NoticePending, probe: NoticeProbe): AppliedNotice 
 fun noticeItemId(path: String?): String? =
     if (noticeItemPath(path)) path!!.substringAfterLast('/') else null
 
+data class NoticeHostSnapshot(val visible: Boolean, val intent: String?, val id: String?)
+
+/** Sheet foreground and cover decide `visible`. Only a pending item on that same path is the handshake. */
+fun noticeHostSnapshot(
+    sheetForeground: Boolean,
+    covered: Boolean,
+    pendingNonce: String?,
+    pendingPath: String?,
+    shownPath: String?,
+): NoticeHostSnapshot {
+    val item = pendingNonce != null && noticeItemPath(pendingPath) && pendingPath == shownPath
+    return NoticeHostSnapshot(
+        visible = sheetForeground && !covered,
+        intent = if (item) pendingNonce else null,
+        id = if (item) noticeItemId(pendingPath) else null,
+    )
+}
+
+/** A list or any other non-item open is finished when its page is the one showing. An item waits. */
+fun noticePendingAfterNavigation(pending: NoticePending, shownPath: String): NoticePending? =
+    if (!noticeItemPath(pending.openPath) && pending.openPath == shownPath) null else pending
+
 fun parseNoticeSelection(raw: String?): NoticeSelection? {
     if (raw.isNullOrBlank() || raw == "null") return null
     val text = if (raw.length >= 2 && raw.first() == '"' && raw.last() == '"') {
