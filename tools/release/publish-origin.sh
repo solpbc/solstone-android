@@ -107,6 +107,7 @@ config="$SCRIPT_DIR/surface.py"
 PRODUCT=$("$PYTHON_BIN" "$config" config "$surface" product)
 module=$("$PYTHON_BIN" "$config" config "$surface" module)
 tag_prefix=$("$PYTHON_BIN" "$config" config "$surface" tag_prefix)
+changelog_path=$("$PYTHON_BIN" "$config" config "$surface" changelog)
 
 # Lane vocabulary is the journal's: exactly release, staging, dev. Only
 # `release` is published today (Android's pre-release channel is Firebase App
@@ -293,6 +294,17 @@ trap cleanup EXIT
 printf '%s  %s\n' "$local_digest" "$asset_name" >"$stage_root/$checksums_name"
 checksums_digest="$(sha256sum "$stage_root/$checksums_name" | awk '{print $1}')"
 
+changelog_key="$PRODUCT/CHANGELOG.md"
+changelog_file="$stage_root/CHANGELOG.md"
+changelog_digest=""
+if [[ "$lane" == "release" ]]; then
+    "$GIT_BIN" -C "$repo_root" show "$candidate:$changelog_path" >"$changelog_file" 2>/dev/null ||
+        die "changelog-missing: candidate $candidate has no $changelog_path"
+    [[ -s "$changelog_file" ]] ||
+        die "changelog-missing: candidate $candidate has empty $changelog_path"
+    changelog_digest="$(sha256sum "$changelog_file" | awk '{print $1}')"
+fi
+
 # Returns 0 when the object is present (bytes land in $2), 1 when it is
 # genuinely absent, and fails closed on every other outcome. An unreachable
 # origin must never read as an empty one.
@@ -400,6 +412,9 @@ version_is_not_older() {
 
 latest_key="$PRODUCT/$lane/latest"
 if $dry_run; then
+    if [[ "$lane" == "release" ]]; then
+        printf '  would publish %s/%s\n' "$ORIGIN_URL" "$changelog_key"
+    fi
     printf '  would advance %s/%s to version=%s\n' "$ORIGIN_URL" "$latest_key" "$version"
     exit 0
 fi
@@ -418,6 +433,17 @@ if remote_get "$latest_key" "$latest_file"; then
 fi
 
 if $advance; then
+    if [[ "$lane" == "release" ]]; then
+        remote_put "$changelog_key" "$changelog_file" "text/markdown; charset=utf-8" "public, max-age=300"
+        changelog_readback="$stage_root/changelog-readback"
+        remote_get "$changelog_key" "$changelog_readback" ||
+            die "digest-mismatch: $changelog_key is absent immediately after publication"
+        published_changelog_digest="$(sha256sum "$changelog_readback" | awk '{print $1}')"
+        rm -f "$changelog_readback"
+        [[ "$published_changelog_digest" == "$changelog_digest" ]] ||
+            die "digest-mismatch: $changelog_key published as $published_changelog_digest, expected $changelog_digest"
+        printf '  put      %s (sha256 %s verified)\n' "$changelog_key" "$published_changelog_digest"
+    fi
     printf 'version=%s\n' "$version" >"$stage_root/latest"
     remote_put "$latest_key" "$stage_root/latest" "text/plain; charset=utf-8" "no-cache"
     printf '  put      %s (version=%s)\n' "$latest_key" "$version"

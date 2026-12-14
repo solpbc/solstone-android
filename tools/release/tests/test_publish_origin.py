@@ -76,6 +76,10 @@ class PublishOriginTest(unittest.TestCase):
             GRADLE.format(code=apk_fixture.VERSION_CODE, name=apk_fixture.VERSION_NAME),
             encoding="utf-8",
         )
+        (self.src / "CHANGELOG.md").write_text(
+            f"# Changelog\n\n## [{apk_fixture.VERSION_NAME}] - 2026-12-13\n\n### Fixed\n\n- phone release note.\n",
+            encoding="utf-8",
+        )
         run(["git", "-C", str(self.src), "add", "-A"])
         run(["git", "-C", str(self.src), "commit", "-m", "release scaffolding"])
         run(["git", "-C", str(self.src), "branch", "-M", "main"])
@@ -172,6 +176,10 @@ class PublishOriginTest(unittest.TestCase):
         gradle = self.src / "apps" / "wear"
         gradle.mkdir(parents=True)
         (gradle / "build.gradle.kts").write_text(GRADLE.format(code=51, name="1.0.0"))
+        (gradle / "CHANGELOG.md").write_text(
+            "# Changelog\n\n## [1.0.0] - 2026-12-13\n\n### Added\n\n- watch release note.\n",
+            encoding="utf-8",
+        )
         (self.src / "apps" / "phone" / "build.gradle.kts").write_text(GRADLE.format(code=51, name="1.0.0"))
         run(["git", "-C", str(self.src), "add", "apps"])
         run(["git", "-C", str(self.src), "commit", "-m", "matching version form-factor fixture"])
@@ -296,16 +304,79 @@ class PublishOriginTest(unittest.TestCase):
         puts = self.puts()
         artifact = "solstone-android/release/2.1.0/solstone-android-2.1.0.apk"
         checksums = "solstone-android/release/2.1.0/SHA256SUMS"
+        changelog = "solstone-android/CHANGELOG.md"
         latest = "solstone-android/release/latest"
-        order = [next(i for i, line in enumerate(puts) if key in line) for key in (artifact, checksums, latest)]
-        self.assertEqual(order, sorted(order), "latest must advance last")
+        order = [
+            next(i for i, line in enumerate(puts) if key in line)
+            for key in (artifact, checksums, changelog, latest)
+        ]
+        self.assertEqual(order, sorted(order), "changelog must land and verify before latest advances")
 
         self.assertEqual(self.stored(artifact), self.apk.read_bytes())
         self.assertEqual(
             self.stored(checksums).decode(),
             f"{self.apk_digest}  solstone-android-2.1.0.apk\n",
         )
+        self.assertEqual(self.stored(changelog), (self.src / "CHANGELOG.md").read_bytes())
         self.assertEqual(self.stored(latest).decode(), "version=2.1.0\n")
+        cl_put = [line for line in puts if changelog in line]
+        self.assertIn("text/markdown; charset=utf-8", cl_put[0])
+        self.assertIn("public, max-age=300", cl_put[0])
+
+    def test_corrupt_changelog_readback_refuses_before_advancing_latest(self):
+        changelog = "solstone-android/CHANGELOG.md"
+        result = self.publish(extra_env={"WRANGLER_CORRUPT_PUT": changelog})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("digest-mismatch", result.stdout + result.stderr)
+        self.assertIsNone(self.stored("solstone-android/release/latest"))
+
+    def test_older_release_holds_both_latest_and_changelog(self):
+        # Pre-seed origin with a newer version (2.2.0) and sentinel CHANGELOG.md,
+        # then publish the valid 2.1.0 fixture so advance=false is exercised end-to-end.
+        (self.state / "solstone-android__release__latest").write_text("version=2.2.0\n", encoding="utf-8")
+        sentinel = b"# Sentinel newer changelog\n"
+        (self.state / "solstone-android__CHANGELOG.md").write_bytes(sentinel)
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("held", result.stdout)
+        self.assertEqual(self.stored("solstone-android/release/latest").decode(), "version=2.2.0\n")
+        self.assertEqual(self.stored("solstone-android/CHANGELOG.md"), sentinel)
+
+    def test_staging_and_dev_lanes_never_publish_or_dry_run_changelog(self):
+        for lane in ("staging", "dev"):
+            self.log.write_text("", encoding="utf-8")
+            dry = self.publish(lane=lane, extra_args=("--dry-run",))
+            self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+            self.assertNotIn("CHANGELOG.md", dry.stdout)
+            live = self.publish(lane=lane)
+            self.assertEqual(live.returncode, 0, live.stdout + live.stderr)
+            self.assertIsNone(self.stored("solstone-android/CHANGELOG.md"))
+
+    def test_wear_release_publishes_wear_changelog_before_latest(self):
+        self._wear_fixture()
+        run(["git", "-C", str(self.src), "tag", "-a", "wear-v1.0.0", self.candidate, "-m", "wear-v1.0.0"])
+        run(["git", "-C", str(self.src), "push", "origin", "refs/tags/wear-v1.0.0"])
+        result = self.publish(version="1.0.0", lane="release", extra_args=("--surface", "wear"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            self.stored("solstone-wear/CHANGELOG.md"),
+            (self.src / "apps" / "wear" / "CHANGELOG.md").read_bytes(),
+        )
+        self.assertIsNone(self.stored("solstone-android/CHANGELOG.md"))
+        puts = self.puts()
+        cl_idx = next(i for i, line in enumerate(puts) if "solstone-wear/CHANGELOG.md" in line)
+        latest_idx = next(i for i, line in enumerate(puts) if "solstone-wear/release/latest" in line)
+        self.assertLess(cl_idx, latest_idx, "Wear changelog must land before Wear latest advances")
+
+    def test_missing_changelog_refuses_release_before_any_r2_write(self):
+        (self.src / "CHANGELOG.md").unlink()
+        run(["git", "-C", str(self.src), "commit", "-am", "drop changelog"])
+        run(["git", "-C", str(self.src), "push", "origin", "main"])
+        moved = self._rev("HEAD")
+        run(["git", "-C", str(self.src), "push", "origin", ":refs/tags/v2.1.0"])
+        run(["git", "-C", str(self.src), "tag", "-d", "v2.1.0"])
+        self._tag(apk_fixture.VERSION_NAME, moved)
+        self.assertRefused(self.publish(candidate=moved), "changelog-missing")
 
     def test_published_object_is_read_back_and_rehashed(self):
         artifact = "solstone-android/release/2.1.0/solstone-android-2.1.0.apk"
@@ -385,6 +456,7 @@ class PublishOriginTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.puts(), [])
         self.assertIn("would publish", result.stdout)
+        self.assertIn("would publish https://updates.solstone.app/solstone-android/CHANGELOG.md", result.stdout)
 
 
 if __name__ == "__main__":
