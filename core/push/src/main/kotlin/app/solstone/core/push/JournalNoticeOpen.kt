@@ -345,7 +345,7 @@ fun noticeHostUpdate(visible: Boolean, intent: String?, id: String?): String {
     val intentJs = intent?.let { "\"$it\"" } ?: "null"
     val idJs = id?.let { "\"$it\"" } ?: "null"
     val visibleJs = if (visible) "true" else "false"
-    return "window.__solstoneNoticeApply($visibleJs,$intentJs,$idJs);"
+    return "if(typeof window.__solstoneNoticeApply===\"function\")window.__solstoneNoticeApply($visibleJs,$intentJs,$idJs);"
 }
 
 val NOTICE_HOST_BOOTSTRAP: String = """
@@ -354,6 +354,7 @@ val NOTICE_HOST_BOOTSTRAP: String = """
   window.__solstoneNoticeHost = {v:1, visible:false, intent:null, id:null};
   window.dispatchEvent(new Event("solstone:notice-host"));
   window.__solstoneNoticeApply = function(visible, intent, id) {
+    if ((intent != null || id != null) && (typeof intent !== "string" || typeof id !== "string" || !/^[0-9a-f]{32}$/.test(id) || window.location.pathname !== "/app/notifications/" + id)) return;
     window.__solstoneNoticeHost = {v:1, visible:!!visible, intent:intent, id:id};
     window.__solstoneNoticeSelection = null;
     window.dispatchEvent(new Event("solstone:notice-host"));
