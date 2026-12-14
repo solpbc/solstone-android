@@ -482,7 +482,7 @@ private fun JournalBrowserPane(
         val view = liveWebView
         onDispose {
             if (view != null) {
-                pushNoticeHost(view, visible = false, intent = null, id = null, onReading = { _, _ -> false }, watch = false)
+                cancelNoticeWatch(view)
             }
         }
     }
@@ -1084,6 +1084,7 @@ private fun JournalBrowserPane(
                             if (hidden && webView.hasFocus()) webView.clearFocus()
                         },
                         onRelease = { webView ->
+                            cancelNoticeWatch(webView)
                             clearActiveNoticePage(webView)
                             deviceLock?.releaseView(webView)
                             if (liveWebView === webView) {

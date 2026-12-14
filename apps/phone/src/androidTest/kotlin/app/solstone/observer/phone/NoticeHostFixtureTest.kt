@@ -4,14 +4,17 @@
 package app.solstone.observer.phone
 
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.solstone.core.push.NOTICE_HOST_BOOTSTRAP
 import app.solstone.core.push.NoticePending
 import app.solstone.core.push.noticeCovered
+import app.solstone.core.push.noticeHostUpdate
 import app.solstone.core.push.noticeRead
 import app.solstone.core.push.noticeSelectionConsumes
 import java.util.concurrent.CopyOnWriteArrayList
@@ -34,7 +37,7 @@ class NoticeHostFixtureTest {
 
     @Test
     fun visibleWithNoTapPublishesNullIntent() {
-        val view = openFixture()
+        val view = openFixture("/app/notifications/")
         try {
             onMain {
                 pushNoticeHost(
@@ -64,9 +67,9 @@ class NoticeHostFixtureTest {
 
     @Test
     fun delayedSelectionIsDeliveredAndStopsTheWatch() {
-        val view = openFixture()
         val nonce = "a".repeat(32)
         val id = "b".repeat(32)
+        val view = openFixture("/app/notifications/$id")
         val deliveries = AtomicInteger(0)
         val consumed = CountDownLatch(1)
         try {
@@ -108,10 +111,10 @@ class NoticeHostFixtureTest {
 
     @Test
     fun laterTapCancelsTheEarlierWatch() {
-        val view = openFixture()
         val first = "a".repeat(32)
         val second = "b".repeat(32)
         val id = "c".repeat(32)
+        val view = openFixture("/app/notifications/$id")
         val calls = CopyOnWriteArrayList<String>()
         val consumed = CountDownLatch(1)
         val timeouts = AtomicInteger(0)
@@ -180,9 +183,9 @@ class NoticeHostFixtureTest {
 
     @Test
     fun coveredSelectionConsumesOnlyAWriteAfterTheHostEvent() {
-        val view = openFixture()
         val nonce = "a".repeat(32)
         val id = "b".repeat(32)
+        val view = openFixture("/app/notifications/$id")
         val readings = CopyOnWriteArrayList<String>()
         val consumed = CountDownLatch(1)
         val pending = NoticePending(nonce, "scope", "/app/notifications/$id", navigated = true)
@@ -232,7 +235,8 @@ class NoticeHostFixtureTest {
 
     @Test
     fun watchTimesOutWhenNoSelectionArrives() {
-        val view = openFixture()
+        val id = "e".repeat(32)
+        val view = openFixture("/app/notifications/$id")
         val timeouts = AtomicInteger(0)
         val timedOut = CountDownLatch(1)
         try {
@@ -241,7 +245,7 @@ class NoticeHostFixtureTest {
                     view,
                     visible = true,
                     intent = "d".repeat(32),
-                    id = "e".repeat(32),
+                    id = id,
                     onReading = { _, _ -> false },
                     onTimeout = {
                         timeouts.incrementAndGet()
@@ -259,9 +263,57 @@ class NoticeHostFixtureTest {
         }
     }
 
+    @Test
+    fun itemHostUpdateRequiresExactItemPathAndSkipsMissingBootstrap() {
+        val nonceA = "a".repeat(32)
+        val idA = "1".repeat(32)
+        val nonceB = "b".repeat(32)
+        val idB = "2".repeat(32)
+        val view = openFixture("/app/notifications/$idB")
+        try {
+            // Valid item B applies; stale item A skips without clobbering B or firing an event.
+            evalJs(view, noticeHostUpdate(true, nonceB, idB))
+            evalJs(
+                view,
+                "window.__hostEvents = 0; window.addEventListener('solstone:notice-host', function(){ window.__hostEvents++; });",
+            )
+            evalJs(view, noticeHostUpdate(true, nonceA, idA))
+            assertEquals(
+                "true",
+                evalJs(
+                    view,
+                    "(function(){ var h = window.__solstoneNoticeHost; return !!(h && h.visible === true && h.intent === '$nonceB' && h.id === '$idB' && window.__hostEvents === 0); })()",
+                ),
+            )
+
+            // On the list route, neutral null-intent update clears host and late item B is rejected.
+            evalJs(view, "history.pushState({}, '', '/app/notifications/');")
+            evalJs(view, noticeHostUpdate(true, null, null))
+            evalJs(view, noticeHostUpdate(true, nonceB, idB))
+            assertEquals(
+                "true",
+                evalJs(
+                    view,
+                    "(function(){ var h = window.__solstoneNoticeHost; return !!(h && h.visible === true && h.intent === null && h.id === null && window.__hostEvents === 1); })()",
+                ),
+            )
+
+            // Guarded item and neutral updates are silent no-ops if bootstrap has not defined __solstoneNoticeApply.
+            val noop = evalJs(
+                view,
+                "(function(){ delete window.__solstoneNoticeApply; try { ${noticeHostUpdate(true, nonceB, idB)} ${noticeHostUpdate(false, null, null)} return 'ok'; } catch (e) { return 'err:' + e; } })()",
+            )
+            assertEquals("\"ok\"", noop)
+            assertTrue(requests.none { it.contains("/view") || it.contains("/read") })
+        } finally {
+            closeFixture(view)
+        }
+    }
+
     @android.annotation.SuppressLint("SetJavaScriptEnabled")
-    private fun openFixture(): WebView {
+    private fun openFixture(path: String = "/app/notifications/"): WebView {
         requests.clear()
+        val targetUrl = "https://journal.invalid$path"
         val ready = CountDownLatch(1)
         val ref = AtomicReference<WebView>()
         onMain {
@@ -269,26 +321,42 @@ class NoticeHostFixtureTest {
             view.settings.javaScriptEnabled = true
             view.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    view.evaluateJavascript(NOTICE_HOST_BOOTSTRAP) { ready.countDown() }
+                    if (url == targetUrl) {
+                        view.evaluateJavascript(NOTICE_HOST_BOOTSTRAP) { ready.countDown() }
+                    }
                 }
 
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     requests.add(request.url.toString())
+                    if (request.url.host == "journal.invalid") {
+                        return WebResourceResponse(
+                            "text/html",
+                            "utf-8",
+                            ByteArrayInputStream("<!doctype html><html><body></body></html>".toByteArray(Charsets.UTF_8)),
+                        )
+                    }
                     return null
                 }
             }
             view.onResume()
             ref.set(view)
-            view.loadDataWithBaseURL(
-                "https://journal.invalid/",
-                "<!doctype html><html><body></body></html>",
-                "text/html",
-                "utf-8",
-                null,
-            )
+            view.loadUrl(targetUrl)
         }
         assertTrue(ready.await(10, TimeUnit.SECONDS))
         return ref.get()
+    }
+
+    private fun evalJs(view: WebView, expression: String): String {
+        val latch = CountDownLatch(1)
+        val value = AtomicReference("")
+        onMain {
+            view.evaluateJavascript(expression) {
+                value.set(it ?: "")
+                latch.countDown()
+            }
+        }
+        assertTrue(latch.await(5, TimeUnit.SECONDS))
+        return value.get()
     }
 
     private fun closeFixture(view: WebView) {
