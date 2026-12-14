@@ -113,6 +113,7 @@ class HarnessController(
 
     var sourcesReader: SourcesReader? = null
     var blockStartWhenEffectiveEmpty: (() -> Boolean)? = null
+    var restartStoppedEngines: (() -> Unit)? = null
     var onEffectiveCaptureEmpty: (() -> Unit)? = null
 
     private var scanSessionHeld = false
@@ -254,13 +255,26 @@ class HarnessController(
         val hasTypeNotHeld = sources?.any {
             it.wish == SourceWish.On && it.reason == ReasonCode.FOREGROUND_TYPE_NOT_HELD
         } == true
-        if (diagnostics().state == SourceState.ON && !hasTypeNotHeld) return
+        val hasStoppedEngine = sources?.any {
+            it.wish == SourceWish.On && it.reason == ReasonCode.ENGINE_STOPPED
+        } == true
+        if (diagnostics().state == SourceState.ON && !hasTypeNotHeld) {
+            if (hasStoppedEngine) {
+                restartStoppedEngines?.invoke()
+            }
+            return
+        }
 
         if (hasTypeNotHeld) {
             // A periodic refresh reports this condition; a visible owner action recovers it.
             if (mode == ObserverStartMode.VisibleStart && visibleCaptureAuthority.isVisibleOwnerPresent()) {
                 observerLifecycle.restartCaptureForHeldTypes()
             }
+            return
+        }
+
+        if (hasStoppedEngine && foregroundServiceLive()) {
+            restartStoppedEngines?.invoke()
             return
         }
 

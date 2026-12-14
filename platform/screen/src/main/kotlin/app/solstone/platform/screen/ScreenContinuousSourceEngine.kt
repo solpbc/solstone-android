@@ -58,6 +58,7 @@ class ScreenContinuousSourceEngine(
     @Volatile private var activeRun: Run? = null
     private var pendingStart: EmissionSink? = null
     @Volatile private var failedReason: ReasonCode? = null
+    @Volatile private var floorTrippedReason: ReasonCode? = null
     private data class Key(val start: Long, val end: Long)
     private data class Attempt(val id: String, val dir: File)
     private val attempts = ConcurrentHashMap<String, Attempt>()
@@ -78,10 +79,34 @@ class ScreenContinuousSourceEngine(
     }
 
     fun inFlightRecordingIds(): Set<String> = attempts.keys.toSet()
-    fun reasonWhenOff(): ReasonCode? = when {
-        !storageStatus.isStorageOk() -> ReasonCode.STORAGE_FULL
-        failedReason != null -> failedReason
-        else -> null
+
+    /** Records that an owner-initiated start was blocked by the 256 MiB screen storage floor. */
+    fun recordStorageBlocked() {
+        synchronized(lifecycleLock) {
+            floorTrippedReason = ReasonCode.STORAGE_FULL
+        }
+    }
+
+    /** Clears an active-session failure or storage-floor notice after the session ended. */
+    fun dismissFailure() {
+        synchronized(lifecycleLock) {
+            failedReason = null
+            floorTrippedReason = null
+        }
+    }
+
+    fun reasonWhenOff(): ReasonCode? {
+        if (floorTrippedReason != null && storageStatus.isStorageOk()) {
+            synchronized(lifecycleLock) {
+                if (storageStatus.isStorageOk()) floorTrippedReason = null
+            }
+        }
+        return when {
+            running.get() && !storageStatus.isStorageOk() -> ReasonCode.STORAGE_FULL
+            failedReason != null -> failedReason
+            floorTrippedReason != null -> floorTrippedReason
+            else -> null
+        }
     }
 
     override fun start(sink: EmissionSink) {
@@ -97,6 +122,7 @@ class ScreenContinuousSourceEngine(
             }
             running.set(true)
             failedReason = null
+            floorTrippedReason = null
             outputDirectory.mkdirs()
             lateinit var run: Run
             val thread = Thread({ runWorker(sink, run) }, "ScreenSourceEngineWorker")
@@ -126,7 +152,7 @@ class ScreenContinuousSourceEngine(
         running = running.get() && sessionHolder.isSessionLive() && activeRun?.generation == sessionHolder.generation(),
         available = storageStatus.isStorageOk(),
         needsAttention = reasonWhenOff() != null,
-        paused = !captureGate.isAllowed(),
+        paused = false,
         silenced = SilencedFact.UNKNOWN,
     )
 
@@ -164,7 +190,11 @@ class ScreenContinuousSourceEngine(
         if (!run.ended.compareAndSet(false, true)) return
         val failed = run.failed || run.failure.get() != null
         // The stopper may already have stopped the session. The failure still belongs to this run.
-        if (failed) {
+        if (run.floor) {
+            synchronized(lifecycleLock) {
+                if (activeRun === run) floorTrippedReason = ReasonCode.STORAGE_FULL
+            }
+        } else if (failed) {
             synchronized(lifecycleLock) {
                 if (activeRun === run) failedReason = ReasonCode.SCREEN_CAPTURE_FAILED
             }

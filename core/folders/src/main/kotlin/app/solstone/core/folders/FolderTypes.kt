@@ -404,6 +404,7 @@ data class FolderRecord(
     val facet: FacetOption? = null,
     val overlap: OverlapTarget? = null,
     val attention: FolderAttention? = null,
+    val unreadableStreak: Int = 0,
     val spanFromMs: Long? = null,
     val selectedSpan: FolderSpan = FolderSpan.LAST_30_DAYS,
     val lastCheckedMs: Long? = null,
@@ -510,7 +511,20 @@ data class FolderSummary(
     val photoRecognizedExport: RecognizedExportHint? = null,
     val collectionDeviceCid: String? = null,
     val hasHeldOutPhotoHistory: Boolean = false,
-)
+) {
+    /**
+     * True when the shared photo collection is actively visible on this folder's detail page and
+     * carrying a journal/device attention notice. Mirrors `resolveFolderPhotosUi`'s visibility gates
+     * so Home never alarms for a hidden photo card.
+     */
+    fun hasActivePhotoAttention(folderPhotosCapability: Boolean?): Boolean =
+        folderPhotosCapability == true &&
+            mode != FolderMode.OFF &&
+            mode != FolderMode.SETTING_UP &&
+            kinds.photos &&
+            photoPathOptedIn &&
+            photoStatus?.attention != null
+}
 
 data class WalkedFile(
     val relPath: String,

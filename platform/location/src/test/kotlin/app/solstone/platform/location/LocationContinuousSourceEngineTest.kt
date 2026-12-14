@@ -448,6 +448,34 @@ class LocationContinuousSourceEngineTest {
         assertTrue(body.contains("\"timestamp\":$cachedTimestamp"))
     }
 
+    @Test
+    fun reasonWhenOffReportsLocationServicesOffOnlyWhileRunning() {
+        var noFix = NoFixReason.PROVIDER_DISABLED
+        val source = object : LocationSource {
+            override fun lastFix(nowEpochMs: Long): LocationFix? = null
+            override fun noFixReason(): NoFixReason = noFix
+            override fun requestFreshFix(onResult: (LocationFix?) -> Unit): FreshFixCancel = FreshFixCancel { }
+        }
+        val engine = LocationContinuousSourceEngine(
+            source = source,
+            nowProvider = { BASE_EPOCH_MS },
+            sleeper = { Thread.sleep(60_000L) },
+        )
+        // Stopped (wish Off) with Location Services off -> null (never alarms while OFF).
+        assertEquals(null, engine.reasonWhenOff())
+
+        engine.start(CapturingSink())
+        try {
+            assertEquals(app.solstone.core.model.ReasonCode.LOCATION_SERVICES_OFF, engine.reasonWhenOff())
+            noFix = NoFixReason.NO_FIX
+            assertEquals(null, engine.reasonWhenOff())
+        } finally {
+            engine.stop()
+        }
+        noFix = NoFixReason.PROVIDER_DISABLED
+        assertEquals(null, engine.reasonWhenOff())
+    }
+
     /**
      * Runs one full window against a fake clock and returns the row count of its payload.
      * The body is read inside emit, before the engine's bounded payload cache can evict it.

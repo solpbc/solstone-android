@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.file" to PhoneMessage("m616e64726f69642e70686f6e652e66696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "file"))),
     "android.phone.from.journal" to PhoneMessage("m616e64726f69642e70686f6e652e66726f6d2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from your journal"))),
     "android.phone.google.play.services" to PhoneMessage("m616e64726f69642e70686f6e652e676f6f676c652e706c61792e7365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Google Play services"))),
     "android.phone.help" to PhoneMessage("m616e64726f69642e70686f6e652e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "help"))),
@@ -49,6 +50,7 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.bringin" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6272696e67696e", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "bring in %1\$s screenshot", "other" to "bring in %1\$s screenshots"))),
     "android.screenshots.cantreadanymore" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e63616e7472656164616e796d6f7265", listOf(PhoneArgument("foldername", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app can't read the %1\$s folder anymore. it may have moved. choose it again to keep screenshots coming in."))),
     "android.screenshots.cantreadfolder" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e63616e7472656164666f6c646572", listOf(PhoneArgument("foldername", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "can't read the %1\$s folder."))),
+    "android.screenshots.check.failed" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e636865636b2e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't check your screenshots folder right now."))),
     "android.screenshots.choosefolder" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e63686f6f7365666f6c646572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose the Screenshots folder"))),
     "android.screenshots.choosefolder2" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e63686f6f7365666f6c64657232", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose the folder"))),
     "android.screenshots.choosehowfarback" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e63686f6f7365686f776661726261636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose how far back to start, then bring them in."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.last6months" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c617374366d6f6e746873", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the last 6 months"))),
     "android.screenshots.lastyear" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c61737479656172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the last year"))),
     "android.screenshots.llseehowmany" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c6c736565686f776d616e79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you'll see how many screenshots there are before any come in."))),
-    "android.screenshots.nothingbeforetoday" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6e6f7468696e676265666f7265746f646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing from before today"))),
-    "android.screenshots.onlywhatsolstoneapp" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6f6e6c7977686174736f6c73746f6e65617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "only what the solstone app can tell is a screenshot comes in."))),
 )

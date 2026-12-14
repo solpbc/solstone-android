@@ -30,6 +30,9 @@ class Camera2StillCamera(context: Context) : StillCamera {
         var reader: ImageReader? = null
         var device: CameraDevice? = null
         var session: CameraCaptureSession? = null
+        val failure = AtomicReference<StillCaptureResult.Failure?>()
+        val imageLatch = CountDownLatch(1)
+        val sessionLatch = CountDownLatch(1)
         return try {
             val cameraId = chooseCameraId(manager) ?: return StillCaptureResult.Failure(IllegalStateException("no outward camera available"))
             val size = chooseJpegSize(manager, cameraId) ?: return StillCaptureResult.Failure(IllegalStateException("no jpeg size available"))
@@ -37,8 +40,6 @@ class Camera2StillCamera(context: Context) : StillCamera {
             thread = HandlerThread("solstone-camera2-still").also { it.start() }
             val handler = Handler(thread.looper)
             val bytes = AtomicReference<ByteArray?>()
-            val failure = AtomicReference<Throwable?>()
-            val imageLatch = CountDownLatch(1)
             reader.setOnImageAvailableListener({ availableReader ->
                 try {
                     val image = availableReader.acquireNextImage()
@@ -51,13 +52,12 @@ class Camera2StillCamera(context: Context) : StillCamera {
                         }
                     }
                 } catch (e: Exception) {
-                    failure.set(e)
+                    failure.compareAndSet(null, classifyException(e))
                 } finally {
                     imageLatch.countDown()
                 }
             }, handler)
 
-            val sessionLatch = CountDownLatch(1)
             val coordinator = CameraOpenCoordinator<CameraDevice> { it.close() }
 
             @Suppress("MissingPermission")
@@ -69,19 +69,23 @@ class Camera2StillCamera(context: Context) : StillCamera {
                     }
 
                     override fun onDisconnected(disconnected: CameraDevice) {
-                        failure.set(IllegalStateException("camera disconnected"))
+                        failure.compareAndSet(null, classifyDisconnected())
                         coordinator.onFailed(disconnected)
+                        sessionLatch.countDown()
+                        imageLatch.countDown()
                     }
 
                     override fun onError(errorDevice: CameraDevice, error: Int) {
-                        failure.set(IllegalStateException("camera error $error"))
+                        failure.compareAndSet(null, classifyDeviceError(error))
                         coordinator.onFailed(errorDevice)
+                        sessionLatch.countDown()
+                        imageLatch.countDown()
                     }
                 },
                 handler,
             )
             val openedDevice = coordinator.awaitOpen(CAPTURE_TIMEOUT_SECONDS * 1_000L)
-                ?: return StillCaptureResult.Failure(failure.get() ?: IllegalStateException("camera open timed out"))
+                ?: return failure.get() ?: StillCaptureResult.Failure(IllegalStateException("camera open timed out"))
             device = openedDevice
 
             @Suppress("DEPRECATION")
@@ -94,25 +98,25 @@ class Camera2StillCamera(context: Context) : StillCamera {
                     }
 
                     override fun onConfigureFailed(failedSession: CameraCaptureSession) {
-                        failure.set(IllegalStateException("camera session configure failed"))
+                        failure.compareAndSet(null, StillCaptureResult.Failure(IllegalStateException("camera session configure failed")))
                         sessionLatch.countDown()
                     }
                 },
                 handler,
             )
             if (!sessionLatch.await(CAPTURE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                return StillCaptureResult.Failure(IllegalStateException("camera session timed out"))
+                return failure.get() ?: StillCaptureResult.Failure(IllegalStateException("camera session timed out"))
             }
-            failure.get()?.let { return StillCaptureResult.Failure(it) }
+            failure.get()?.let { return it }
             val configuredSession = session ?: return StillCaptureResult.Failure(IllegalStateException("camera session unavailable"))
             val request = openedDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
                 .apply { addTarget(reader.surface) }
                 .build()
             configuredSession.capture(request, null, handler)
             if (!imageLatch.await(CAPTURE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                StillCaptureResult.Failure(IllegalStateException("camera image timed out"))
+                failure.get() ?: StillCaptureResult.Failure(IllegalStateException("camera image timed out"))
             } else {
-                failure.get()?.let { return StillCaptureResult.Failure(it) }
+                failure.get()?.let { return it }
                 val data = bytes.get()
                 if (data == null) {
                     StillCaptureResult.Failure(IllegalStateException("camera image unavailable"))
@@ -121,7 +125,7 @@ class Camera2StillCamera(context: Context) : StillCamera {
                 }
             }
         } catch (e: Exception) {
-            StillCaptureResult.Failure(e)
+            failure.get() ?: classifyException(e)
         } finally {
             session?.close()
             device?.close()
@@ -150,8 +154,27 @@ class Camera2StillCamera(context: Context) : StillCamera {
             ?.minByOrNull { size -> size.width.toLong() * size.height.toLong() }
     }
 
-    private companion object {
+    internal companion object {
         const val MAX_IMAGES = 1
         const val CAPTURE_TIMEOUT_SECONDS = 8L
+
+        internal fun isCameraAccessBusyReason(reason: Int): Boolean =
+            reason == CameraAccessException.CAMERA_IN_USE ||
+                reason == CameraAccessException.MAX_CAMERAS_IN_USE ||
+                reason == CameraAccessException.CAMERA_DISCONNECTED
+
+        internal fun classifyException(e: Exception): StillCaptureResult.Failure {
+            val busy = e is CameraAccessException && isCameraAccessBusyReason(e.reason)
+            return StillCaptureResult.Failure(e, transientBusy = busy)
+        }
+
+        internal fun classifyDeviceError(error: Int): StillCaptureResult.Failure {
+            val busy = error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE ||
+                error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE
+            return StillCaptureResult.Failure(IllegalStateException("camera error $error"), transientBusy = busy)
+        }
+
+        internal fun classifyDisconnected(): StillCaptureResult.Failure =
+            StillCaptureResult.Failure(IllegalStateException("camera disconnected"), transientBusy = true)
     }
 }

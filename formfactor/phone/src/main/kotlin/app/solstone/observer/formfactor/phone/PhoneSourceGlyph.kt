@@ -63,7 +63,7 @@ fun sourceSubLine(status: SourceStatus, paired: Boolean): String? = when (status
         if (status.reason == ReasonCode.MICROPHONE_SILENCED) sourceDetailRule(status.reason).diagnosis
         else phoneText("android.source.paused.resume.start.intake.again")
     SourceState.SETTING_UP ->
-        if (paired) phoneText("android.source.getting.ready.connecting.journal") else phoneText("android.source.getting.ready")
+        phoneText("android.source.getting.ready")
     SourceState.NEEDS_ATTENTION ->
         sourceDetailRule(status.reason).diagnosis
             // § 5.1's locked honest-unknown line. A source that reaches

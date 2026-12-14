@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Calendar detail button that turns calendar off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "7f9bf87c45258e9b0b0baa1c638af6e7513c7022e9fa3a956adc0a8026a0a963",
+  "risk": "routine",
+  "auto_merge": true
+}

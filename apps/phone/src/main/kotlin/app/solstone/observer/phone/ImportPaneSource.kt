@@ -94,9 +94,21 @@ internal fun readImportPane(
         )
     }
     val pending = items.count { it.state == IMPORT_STATE_PENDING }
+    val attachedNoteUpdateWaiting = items.count {
+        it.state == IMPORT_STATE_ATTENTION &&
+            it.scope != ImportAttentionScope.ELSEWHERE &&
+            it.reasonCode == "attached_note_update"
+    }
     val attention = items.count {
-        (it.state == IMPORT_STATE_ATTENTION && it.scope != ImportAttentionScope.ELSEWHERE) ||
+        (it.state == IMPORT_STATE_ATTENTION &&
+            it.scope != ImportAttentionScope.ELSEWHERE &&
+            it.reasonCode != "attached_note_update") ||
             it.state == IMPORT_STATE_REVIEW_EXPIRED
+    }
+    val effectiveWaitingReason = if (attachedNoteUpdateWaiting > 0 && waitingItems.isEmpty() && reason == ImportWaitingReason.WAITING) {
+        ImportWaiting.JOURNAL_TOO_OLD
+    } else {
+        reason.toPane()
     }
     val delivered = intake.store.lastDelivery()?.instanceId?.let { it == identity?.instanceId } ?: false
     val line = when (val state = intake.state.value) {
@@ -120,7 +132,12 @@ internal fun readImportPane(
     }
     return PhoneImportPaneState(
         // An item another journal refused is going again here, so it counts as waiting.
-        recent = importRecentState(reason.toPane(), pending + items.count { it.scope == ImportAttentionScope.ELSEWHERE }, attention, delivered),
+        recent = importRecentState(
+            effectiveWaitingReason,
+            pending + items.count { it.scope == ImportAttentionScope.ELSEWHERE } + attachedNoteUpdateWaiting,
+            attention,
+            delivered,
+        ),
         rows = rows,
         intake = line,
         interrupted = intake.interrupted,

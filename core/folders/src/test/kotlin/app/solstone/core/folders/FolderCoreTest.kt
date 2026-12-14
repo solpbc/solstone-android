@@ -902,6 +902,59 @@ class FolderCoreTest {
     }
 
     @Test
+    fun backgroundUnreadableRequiresTwoPersistedStrikesWhileManualAndLossStayImmediate() {
+        val t0 = 1_795_689_600_000L
+        val clock = TestClock(t0, 0)
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Docs"
+        val ledgerFile = tempLedger()
+
+        val engine1 = FolderEngine(ledgerFile, fs, clock)
+        val id = (engine1.beginSetup(tree, "Docs", "Docs", "primary:Docs") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine1.confirmFolder(id, FolderSpan.TODAY))
+
+        // Strike 1 background Unreadable persists unreadableStreak=1 without alarming.
+        fs.walkOverrides[tree] = WalkOutcome.Unreadable
+        assertTrue(engine1.scanAll())
+        assertNull(engine1.folderById(id)!!.attention)
+        assertEquals(1, engine1.folderById(id)!!.unreadableStreak)
+
+        // Fresh FolderEngine reloads persisted streak=1; strike 2 background escalates to UNREADABLE.
+        val engine2 = FolderEngine(ledgerFile, fs, clock)
+        assertEquals(1, engine2.folderById(id)!!.unreadableStreak)
+        assertTrue(engine2.scanAll())
+        assertEquals(FolderAttention.UNREADABLE, engine2.folderById(id)!!.attention)
+
+        // Ok walk clears attention and streak.
+        fs.walkOverrides.remove(tree)
+        assertTrue(engine2.scanAll())
+        assertNull(engine2.folderById(id)!!.attention)
+        assertEquals(0, engine2.folderById(id)!!.unreadableStreak)
+
+        // Pre-existing PERMISSION_LOST is NOT erased by a single background Unreadable.
+        fs.walkOverrides[tree] = WalkOutcome.PermissionLost
+        assertTrue(engine2.scanAll())
+        assertEquals(FolderAttention.PERMISSION_LOST, engine2.folderById(id)!!.attention)
+        fs.walkOverrides[tree] = WalkOutcome.Unreadable
+        assertTrue(engine2.scanAll())
+        assertEquals(FolderAttention.PERMISSION_LOST, engine2.folderById(id)!!.attention)
+
+        // Reset via Ok, then manual=true fails fast on strike 1.
+        fs.walkOverrides.remove(tree)
+        assertTrue(engine2.scanAll())
+        fs.walkOverrides[tree] = WalkOutcome.Unreadable
+        assertTrue(engine2.scanAll(onlyFolderId = id, manual = true))
+        assertEquals(FolderAttention.UNREADABLE, engine2.folderById(id)!!.attention)
+
+        // Missing stays immediate on strike 1.
+        fs.walkOverrides.remove(tree)
+        assertTrue(engine2.scanAll())
+        fs.walkOverrides[tree] = WalkOutcome.Missing
+        assertTrue(engine2.scanAll())
+        assertEquals(FolderAttention.MISSING, engine2.folderById(id)!!.attention)
+    }
+
+    @Test
     fun renameEmitsSingleRenamedLineAfterDelivery() {
         val t0 = 1_795_689_600_000L
         val clock = TestClock(t0 + 10_000L, 0)

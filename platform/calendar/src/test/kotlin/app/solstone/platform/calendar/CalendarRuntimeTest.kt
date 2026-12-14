@@ -311,9 +311,108 @@ class CalendarRuntimeTest {
         }
     }
 
+    @Test
+    fun backgroundReadFailuresUsePersistedTwoStrikeThresholdWhileInteractiveFailsFast() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-streak")
+        val streakFile = dir.resolve("calendar-read-streak")
+        try {
+            var failInstances = false
+            var failCalendars = false
+            val sharedLedger = MemoryLedger()
+
+            fun newHarness() = Harness(
+                sharedLedger = sharedLedger,
+                readFailureStreakFile = streakFile,
+                failInstances = { failInstances },
+                failCalendars = { failCalendars },
+            )
+
+            val h1 = newHarness()
+            h1.runtime.count()
+            assertTrue(h1.runtime.confirm())
+            assertFalse(h1.runtime.ui.readFailed)
+
+            // 1st background read failure -> persists streak=1, keeps readFailed=false.
+            failInstances = true
+            assertFalse(h1.runtime.runCheck(interactive = false))
+            assertFalse(h1.runtime.ui.readFailed)
+            assertEquals("1", String(java.nio.file.Files.readAllBytes(streakFile), Charsets.UTF_8).trim())
+
+            // Fresh CalendarRuntime instance (simulating process restart): 2nd background failure -> readFailed=true.
+            val h2 = newHarness()
+            h2.wish = true
+            assertFalse(h2.runtime.runCheck(interactive = false))
+            assertTrue(h2.runtime.ui.readFailed)
+
+            // Successful check resets persisted streak and readFailed.
+            failInstances = false
+            assertTrue(h2.runtime.runCheck(interactive = false))
+            assertFalse(h2.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(streakFile))
+
+            // Interactive manual check fails fast on strike 1.
+            failInstances = true
+            assertFalse(h2.runtime.runCheck(interactive = true))
+            assertTrue(h2.runtime.ui.readFailed)
+
+            // turnOff resets streak and readFailed.
+            h2.runtime.turnOff()
+            assertFalse(h2.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(streakFile))
+
+            // Interactive refreshCalendars fails fast on strike 1.
+            failCalendars = true
+            h2.runtime.refreshPreview()
+            assertTrue(h2.runtime.ui.readFailed)
+
+            // restartFirstSetup resets streak and readFailed.
+            h2.runtime.restartFirstSetup()
+            assertFalse(h2.runtime.ui.readFailed)
+            assertFalse(java.nio.file.Files.exists(streakFile))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun onProcessStartReturnsFalseOnSealFailureSoResumeDoesNotDoubleStrike() {
+        val dir = java.nio.file.Files.createTempDirectory("cal-resume-streak")
+        try {
+            val streakFile = dir.resolve("read-failure-streak.txt")
+            var failSeal = false
+            val h = Harness(readFailureStreakFile = streakFile, failSealer = { failSeal })
+            h.runtime.count()
+            assertTrue(h.runtime.confirm())
+            // Leave an unsealed pending import intent so finishImports() invokes sealOutstanding().
+            h.ledger.saveIntents(
+                listOf(
+                    CalendarIntentRecord(
+                        id = "intent-1",
+                        day = "20261022",
+                        segment = "160000_000",
+                        bytes = "{}".toByteArray(Charsets.UTF_8),
+                        sealed = false,
+                        identityKeys = listOf("e" to ""),
+                    ),
+                ),
+            )
+            failSeal = true
+            assertFalse(h.runtime.onProcessStart())
+            assertFalse(h.runtime.ui.readFailed)
+            assertEquals("1", String(java.nio.file.Files.readAllBytes(streakFile), Charsets.UTF_8).trim())
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
     private class Harness(
         listed: List<Pair<Long, String>> = listOf(1L to "Synthetic"),
         instances: List<Map<String, Any?>> = emptyList(),
+        sharedLedger: MemoryLedger = MemoryLedger(),
+        readFailureStreakFile: java.nio.file.Path? = null,
+        private val failInstances: () -> Boolean = { false },
+        private val failCalendars: () -> Boolean = { false },
+        private val failSealer: () -> Boolean = { false },
     ) {
         var wish = false
         val enabledCalls = mutableListOf<Boolean>()
@@ -321,17 +420,18 @@ class CalendarRuntimeTest {
         var sealed = 0
         val sealedNames = mutableSetOf<String>()
         var now = Instant.parse("2026-10-22T16:00:00Z").toEpochMilli()
-        val ledger = MemoryLedger()
+        val ledger = sharedLedger
         val runtime = CalendarRuntime(
             ledger = ledger,
             reader = CalendarReader(object : CalendarQuerySurface {
                 override fun query(query: CalendarQuery): CalendarCursor? = when (query.target) {
-                    CalendarQueryTarget.CALENDARS -> MapCursor(listed.map { (id, name) -> mapOf(CALENDAR_COL_ID to id, CALENDAR_COL_DISPLAY_NAME to name) })
-                    CalendarQueryTarget.INSTANCES -> MapCursor(instances)
+                    CalendarQueryTarget.CALENDARS -> if (failCalendars()) null else MapCursor(listed.map { (id, name) -> mapOf(CALENDAR_COL_ID to id, CALENDAR_COL_DISPLAY_NAME to name) })
+                    CalendarQueryTarget.INSTANCES -> if (failInstances()) null else MapCursor(instances)
                     else -> MapCursor(emptyList())
                 }
             }),
             sealer = {
+                if (failSealer()) return@CalendarRuntime false
                 sealed += 1
                 sealedNames += it.name
                 true
@@ -347,6 +447,7 @@ class CalendarRuntimeTest {
             schedule = { scheduled += it },
             clock = { now },
             zone = { ZoneOffset.UTC },
+            readFailureStreakFile = readFailureStreakFile,
         )
     }
 

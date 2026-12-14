@@ -228,7 +228,9 @@ internal fun realImportBacklog(
         val movingItems = items.filter { it.state == app.solstone.platform.persistence.room.IMPORT_STATE_PENDING || it.scope == elsewhere }
         val reviewCount = items.count { it.state == app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW }
         val needOwner = items.count {
-            (it.state == app.solstone.platform.persistence.room.IMPORT_STATE_ATTENTION && it.scope != elsewhere) ||
+            (it.state == app.solstone.platform.persistence.room.IMPORT_STATE_ATTENTION &&
+                it.scope != elsewhere &&
+                it.reasonCode != "attached_note_update") ||
                 it.state == app.solstone.platform.persistence.room.IMPORT_STATE_REVIEW_EXPIRED
         }
         val journalVersion = record?.version.orEmpty()
@@ -239,11 +241,16 @@ internal fun realImportBacklog(
         } else {
             0
         }
+        val attachedNoteUpdateCount = items.count {
+            it.state == app.solstone.platform.persistence.room.IMPORT_STATE_ATTENTION &&
+                it.scope != elsewhere &&
+                it.reasonCode == "attached_note_update"
+        }
         val effectiveGate = app.solstone.platform.work.effectiveImportGate(gate, journalVersion, movingItems.size, captionHeldCount)
         val heldCount = if (gate == app.solstone.platform.work.ImportVersionGate.TOO_OLD) movingItems.size else captionHeldCount
         app.solstone.observer.harness.HarnessImportBacklog(
             pendingCount = movingItems.size - heldCount,
-            attentionCount = needOwner + heldCount,
+            attentionCount = needOwner,
             pairingIncomplete = pairingFact() == app.solstone.core.diagnostics.PairingFact.INCOMPLETE,
             refused = refused,
             gate = effectiveGate,
@@ -251,6 +258,7 @@ internal fun realImportBacklog(
             lastDelivery = store.lastDelivery(),
             currentInstanceId = identity?.instanceId,
             reviewCount = reviewCount,
+            heldForJournal = heldCount > 0 || attachedNoteUpdateCount > 0,
         )
     }
 }

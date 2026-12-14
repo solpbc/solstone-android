@@ -26,6 +26,68 @@ import java.time.ZoneId
 import java.util.concurrent.CancellationException
 
 const val OBSIDIAN_WORK_NAME = "solstone-obsidian-check"
+internal const val OBSIDIAN_READ_FAILURE_STREAK_KEY = "read_failure_streak"
+internal const val OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD = 2
+internal val OBSIDIAN_SETUP_ONLY_FAULTS = setOf(
+    "not_vault",
+    "device_storage",
+    "invalid_name",
+)
+
+fun isObsidianAttentionFault(fault: String?, enabled: Boolean = true): Boolean = when {
+    fault == null -> false
+    fault == "turn_off_first" -> false
+    fault in OBSIDIAN_SETUP_ONLY_FAULTS -> enabled
+    else -> true
+}
+
+internal fun recordObsidianFailure(
+    ledger: ObsidianLedger,
+    globalRoot: String,
+    error: Exception,
+    interactive: Boolean,
+    currentFault: String?,
+): String? = when (error) {
+    is VaultAccessException -> error.message
+    is SecurityException -> "access_lost"
+    else -> {
+        val currentStreak = runCatching {
+            ledger.get(globalRoot, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)?.toIntOrNull() ?: 0
+        }.getOrDefault(0)
+        val nextStreak = if (interactive) {
+            maxOf(currentStreak + 1, OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD)
+        } else {
+            currentStreak + 1
+        }
+        runCatching {
+            ledger.put(globalRoot, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY, nextStreak.toString())
+        }
+        if (interactive || nextStreak >= OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD) {
+            if (error is IncompleteFolderListing) error.message ?: "read_failed" else "read_failed"
+        } else {
+            currentFault
+        }
+    }
+}
+
+internal fun clearObsidianReadFailureStreak(ledger: ObsidianLedger, globalRoot: String) {
+    runCatching { ledger.remove(globalRoot, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY) }
+}
+
+internal fun resolveObsidianEffectiveFault(
+    ledger: ObsidianLedger,
+    globalRoot: String,
+    inMemoryFault: String?,
+    enabled: Boolean,
+): String? {
+    if (inMemoryFault != null) return inMemoryFault
+    if (!enabled) return null
+    val persistedStreak = runCatching {
+        ledger.get(globalRoot, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)?.toIntOrNull() ?: 0
+    }.getOrDefault(0)
+    return if (persistedStreak >= OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD) "read_failed" else null
+}
+
 object ObsidianRuntimes : FolderRuntime<ObsidianSession>()
 interface ObsidianWorkerHost { fun obsidianSessionForWork(): ObsidianSession? }
 
@@ -42,6 +104,7 @@ data class ObsidianUi(
     val settingUp: Boolean = false, val vault: String? = null, val lastChecked: Long? = null,
     val pending: Int = 0, val initialDone: Int = 0, val initialTotal: Int = 0,
     val tooLarge: Int = 0, val unavailable: Int = 0, val fault: String? = null,
+    val persistedReadFailure: Boolean = false, val turnOffFirst: Boolean = false,
     val capability: Boolean? = null, val warning: ObsidianWarning? = null,
     val treeUri: String? = null,
 )
@@ -68,12 +131,13 @@ class ObsidianSession(
     private var capability: Boolean? = null
     private var warning: ObsidianWarning? = null
     private var fault: String? = null
+    private var turnOffFirst = false
     private var lastDuration = 0L
     private var globalPause = false
     private val global = SqliteObsidianLedger.GLOBAL_ROOT
     private val checks = FolderChecks(
         appContext, OBSIDIAN_WORK_NAME, ObsidianCheckWorker::class.java, "obsidian-read",
-        check = ::checkNow, onFailure = ::recordFailure, backgroundWanted = ::backgroundWanted,
+        check = ::checkNow, onFailure = { recordFailure(it, interactive = false) }, backgroundWanted = ::backgroundWanted,
         foregroundDelayMs = { if (wishOn()) (lastDuration * 100).coerceIn(60_000L, 900_000L) else null },
     )
     init { ObsidianRuntimes.register(this); checks.submit { refresh() } }
@@ -96,12 +160,20 @@ class ObsidianSession(
         if (token == null) ledger.remove(global, "settings", "owner_stop_ack")
         else ledger.put(global, "settings", "owner_stop_ack", token)
     }
-    fun check() = checks.submit { checks.checkNow() }
+    fun check(interactive: Boolean = true) = checks.submit {
+        try {
+            checks.checkNow()
+        } catch (e: Exception) {
+            recordFailure(e, interactive = interactive)
+        }
+    }
+    fun checkPassive() = checks.submit { checks.checkNow() }
     fun choose(uri: Uri) {
         val acceptedStop = ownerStopWitness()
         checks.cancelCheck()
         checks.submit {
-            ui = ui.copy(settingUp = true, fault = null); changed()
+            turnOffFirst = false
+            ui = ui.copy(settingUp = true, turnOffFirst = false); changed()
             val alreadyGranted = reader.hasReadGrant(uri)
             var published = false
             try {
@@ -113,6 +185,7 @@ class ObsidianSession(
                     ledger.put(chosen.root, "meta", "vault", chosen.name)
                     ledger.put(global, "settings", "root", chosen.root)
                     ledger.remove(global, "settings", "paused")
+                    ledger.remove(global, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)
                     acknowledgeOwnerStop(acceptedStop)
                 }
                 published = true
@@ -123,23 +196,31 @@ class ObsidianSession(
                     }
                 }
                 offRequested = false; pauseRequested = false; stopRequested = false
-                fault = null; warning = null; refresh(); schedule(); checks.checkNow()
+                fault = null; turnOffFirst = false; warning = null; refresh(); schedule(); checks.checkNow()
             } catch (e: Exception) {
                 if (!alreadyGranted && !published) runCatching { reader.release(uri) }
-                recordFailure(e)
+                recordFailure(e, interactive = true)
             }
         }
     }
     fun turnOn() {
         val acceptedStop = ownerStopWitness()
         checks.submit {
-            val root = ledger.get(global, "settings", "root") ?: return@submit
-            val uri = ledger.get(root, "meta", "uri") ?: return@submit
-            reader.validate(Uri.parse(uri))
-            if (!setEnabled(true)) throw VaultAccessException("wish_not_saved")
-            ledger.transaction { ledger.remove(global, "settings", "paused"); acknowledgeOwnerStop(acceptedStop) }
-            offRequested = false; pauseRequested = false; stopRequested = false
-            fault = null; warning = null; refresh(); schedule(); checks.checkNow()
+            try {
+                val root = ledger.get(global, "settings", "root") ?: return@submit
+                val uri = ledger.get(root, "meta", "uri") ?: return@submit
+                reader.validate(Uri.parse(uri))
+                if (!setEnabled(true)) throw VaultAccessException("wish_not_saved")
+                ledger.transaction {
+                    ledger.remove(global, "settings", "paused")
+                    ledger.remove(global, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)
+                    acknowledgeOwnerStop(acceptedStop)
+                }
+                offRequested = false; pauseRequested = false; stopRequested = false
+                fault = null; turnOffFirst = false; warning = null; refresh(); schedule(); checks.checkNow()
+            } catch (e: Exception) {
+                recordFailure(e, interactive = true)
+            }
         }
     }
     fun turnOff() {
@@ -147,7 +228,8 @@ class ObsidianSession(
         checks.cancelCheck()
         checks.submit {
             if (!setEnabled(false)) { fault = "wish_not_saved"; refresh(); return@submit }
-            warning = null; fault = null
+            clearObsidianReadFailureStreak(ledger, global)
+            warning = null; fault = null; turnOffFirst = false
             checks.stopScheduling()
             refresh()
         }
@@ -159,9 +241,13 @@ class ObsidianSession(
     fun resume() {
         val acceptedStop = ownerStopWitness()
         checks.submit {
-            ledger.transaction { ledger.remove(global, "settings", "paused"); acknowledgeOwnerStop(acceptedStop) }
-            pauseRequested = false; stopRequested = false; refresh()
-            checks.checkNow(); onSealed()
+            try {
+                ledger.transaction { ledger.remove(global, "settings", "paused"); acknowledgeOwnerStop(acceptedStop) }
+                pauseRequested = false; stopRequested = false; refresh()
+                checks.checkNow(); onSealed()
+            } catch (e: Exception) {
+                recordFailure(e, interactive = true)
+            }
         }
     }
     fun continueWarning() = checks.submit {
@@ -183,7 +269,8 @@ class ObsidianSession(
             // journal's first send.
             runCatching { stageBatches() }
             engine.firstSetupAgain(global)
-            warning = null; capability = null
+            clearObsidianReadFailureStreak(ledger, global)
+            fault = null; turnOffFirst = false; warning = null; capability = null
             refresh()
         }
     }
@@ -239,7 +326,7 @@ class ObsidianSession(
                 progress = { done, total -> if (done % 100 == 0) { ui = ui.copy(settingUp = ui.lastChecked == null, initialTotal = total); changed() } })
             signal.throwIfCanceled()
             val now = System.currentTimeMillis()
-            val scan = engine.scan(root, vault.name, entries, now, stage::read,
+            engine.scan(root, vault.name, entries, now, stage::read,
                 cancelled = ::cancelled,
                 readStageToken = stage.token)
             applyCounters(::cancelled)
@@ -247,7 +334,9 @@ class ObsidianSession(
             signal.throwIfCanceled()
             engine.closeDueWindows(System.currentTimeMillis(), ::cancelled)
             stageBatches()
-            fault = if (scan.unavailable > 0) "some_notes_unavailable" else null
+            clearObsidianReadFailureStreak(ledger, global)
+            fault = null
+            turnOffFirst = false
             refresh()
         } finally {
             lastDuration = SystemClock.elapsedRealtime() - began
@@ -300,25 +389,32 @@ class ObsidianSession(
         acknowledgedStop = ledger.get(global, "settings", "owner_stop_ack")
         globalPause = ownerStopHolds() || stopRequested
         unspooledPending = roots.sumOf { ledger.keys(it, "pending").size } + batches.filter { !it.spooled }.sumOf { it.lines }
-        val invalid = database.segmentDao().segmentsForDrain("obsidian").any { it.lastError == "obsidian_note_invalid" }
-        ui = ObsidianUi(configured = root != null, enabled = wishOn(), paused = globalPause || ledger.get(global, "settings", "paused") == "1",
+        val enabled = wishOn()
+        val persistedStreak = runCatching {
+            ledger.get(global, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)?.toIntOrNull() ?: 0
+        }.getOrDefault(0)
+        val persistedReadFailure = enabled && persistedStreak >= OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD
+        val effectiveFault = resolveObsidianEffectiveFault(ledger, global, fault, enabled)
+        ui = ObsidianUi(configured = root != null, enabled = enabled, paused = globalPause || ledger.get(global, "settings", "paused") == "1",
             vault = meta("vault"), lastChecked = meta("last_scan")?.toLong(),
             pending = roots.sumOf { ledger.keys(it, "pending").size } + batches.sumOf { it.lines },
             initialDone = meta("initial_sent")?.toInt() ?: 0, initialTotal = meta("initial_total")?.toInt() ?: 0,
             tooLarge = meta("too_large")?.toInt() ?: 0, unavailable = meta("unavailable")?.toInt() ?: 0,
-            fault = fault ?: if (invalid) "invalid_note" else null, capability = capability, warning = warning,
+            fault = effectiveFault, persistedReadFailure = persistedReadFailure, turnOffFirst = turnOffFirst,
+            capability = capability, warning = warning,
             treeUri = meta("uri"),
 )
         changed()
     }
-    private fun recordFailure(error: Exception) {
+    private fun recordFailure(error: Exception, interactive: Boolean = false) {
         if (error is android.os.OperationCanceledException || error is InterruptedException || error is CancellationException) return
         android.util.Log.w("ObsidianSource", "check failed: ${error.javaClass.simpleName}")
-        fault = when (error) {
-            is VaultAccessException, is IncompleteFolderListing -> error.message
-            is SecurityException -> "access_lost"
-            else -> "read_failed"
+        if (error is VaultAccessException && error.message == "turn_off_first") {
+            turnOffFirst = true
+            refresh()
+            return
         }
+        fault = recordObsidianFailure(ledger, global, error, interactive, fault)
         refresh()
     }
     private fun changed() { onChanged(); listener() }

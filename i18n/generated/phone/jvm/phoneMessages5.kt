@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.camera.reopen.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera on"))),
     "android.glow.camera.single.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e73696e676c652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show one camera"))),
     "android.glow.camera.split.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show both cameras"))),
     "android.glow.camera.switch.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "switch camera"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.state.not.ready.retry" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try again"))),
     "android.glow.state.open.failed" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow couldn't open right now. try again in a moment."))),
     "android.glow.state.save.failed.generic" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved on this device. try again in a moment."))),
-    "android.glow.state.save.failed.storage.full" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved because storage is full. free up space on this device and try again."))),
 )

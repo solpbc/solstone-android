@@ -68,6 +68,7 @@ internal fun sourceFactsFor(inputs: HarnessFactInputs): SourceFacts {
         silenced = inputs.silenced,
         engineStartIssued = inputs.engineStartIssued,
         fgsStartEvidence = inputs.fgsStartEvidence,
+        deviceRebooted = !inputs.fgsHeartbeatFresh,
     )
 }
 

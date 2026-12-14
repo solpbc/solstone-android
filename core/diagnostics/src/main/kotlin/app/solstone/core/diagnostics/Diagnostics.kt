@@ -63,6 +63,9 @@ data class SourceFacts(
   // its meaning.
   val permissionRequestInFlight: Boolean = false,
   val forcedReason: ReasonCode? = null,
+  // ⚠ Whether a stopped engine with `engineStartIssued && !engineRunning` reflects a real device
+  // reboot (default true, preserving existing reboot callers) rather than an in-process worker exit.
+  val deviceRebooted: Boolean = true,
 )
 
 // NONE is correct for off, on, paused, and setting up. Only a needs-attention row with NONE is a
@@ -93,6 +96,7 @@ fun reduce(f: SourceFacts): Pair<SourceState, ReasonCode> =
         // ⚠ INCOMPLETE only. A never-paired device is not at fault, so [PairingFact.UNPAIRED] falls
         // through and reads `on` while what it takes in waits for a journal.
         f.desiredOn && f.pairing == PairingFact.INCOMPLETE -> SourceState.NEEDS_ATTENTION to ReasonCode.UNPAIRED
+        f.desiredOn && f.forcedReason != null -> SourceState.NEEDS_ATTENTION to f.forcedReason
         f.desiredOn && f.engineStartIssued && !f.providerEmitting ->
             SourceState.NEEDS_ATTENTION to ReasonCode.PROVIDER_SILENT
         f.desiredOn && f.conditionNeedsAttention -> SourceState.NEEDS_ATTENTION to ReasonCode.PROVIDER_SILENT
@@ -108,7 +112,8 @@ fun reduce(f: SourceFacts): Pair<SourceState, ReasonCode> =
         // to start sending again.` with a resume control — a choice the owner never made, and a
         // control that cannot help. It resumes on its own.
         f.desiredOn && f.silenced == SilencedFact.SILENCED -> SourceState.PAUSED to ReasonCode.MICROPHONE_SILENCED
-        f.desiredOn && f.engineStartIssued && !f.engineRunning -> SourceState.NEEDS_ATTENTION to ReasonCode.REBOOTED
+        f.desiredOn && f.engineStartIssued && !f.engineRunning ->
+            SourceState.NEEDS_ATTENTION to if (f.deviceRebooted) ReasonCode.REBOOTED else ReasonCode.ENGINE_STOPPED
         f.desiredOn && !f.engineStartIssued && !f.engineRunning -> SourceState.SETTING_UP to ReasonCode.NONE
         f.forcedReason != null -> SourceState.NEEDS_ATTENTION to f.forcedReason
         !f.desiredOn -> SourceState.OFF to ReasonCode.NONE

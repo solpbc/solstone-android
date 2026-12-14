@@ -93,12 +93,15 @@ enum class ImportRecentState {
 }
 
 /**
- * Whether what's left waits on the owner rather than on sending: each item needs them, or the
- * journal needs an update first. These aren't in the status count, which only counts what can
- * still go on its own.
+ * Whether what's left needs owner action (refused, missing copy, or expired) rather than sending
+ * or waiting on a journal update.
  */
 val ImportRecentState.needsOwner: Boolean
-    get() = this == ImportRecentState.NEEDS_YOU || this == ImportRecentState.JOURNAL_TOO_OLD
+    get() = this == ImportRecentState.NEEDS_YOU
+
+/** Whether what's left waits on a journal update before it can be delivered (calm, non-fault). */
+val ImportRecentState.heldForJournal: Boolean
+    get() = this == ImportRecentState.JOURNAL_TOO_OLD
 
 /** Why imports wait, as the delivery side reports it (most important first). */
 enum class ImportWaiting { UNPAIRED, AWAITING_CONFIRMATION, PAIRING_REFUSED, PAIRING_INCOMPLETE, CHECKING_JOURNAL, JOURNAL_TOO_OLD, SENDING, WAITING }
@@ -170,7 +173,13 @@ data class PhoneImportRow(
     val uploadPhase: String? = null,
     /** True briefly while resuming from a non-zero confirmed offset. */
     val resuming: Boolean = false,
-)
+) {
+    /** True when this row requires an owner decision or recovery action (not a calm journal-update wait). */
+    val needsOwnerAttention: Boolean
+        get() = (kind == ImportRowKind.REFUSED && reasonCode != "attached_note_update") ||
+            kind == ImportRowKind.MISSING_COPY ||
+            kind == ImportRowKind.REVIEW_EXPIRED
+}
 
 /** Journal-confirmed outcome for a persisted 24-hour recent receipt. */
 enum class ImportRecentOutcome {
@@ -220,24 +229,17 @@ data class PhoneImportPaneState(
         get() = rows.count { it.kind == ImportRowKind.READY_TO_REVIEW }
 
     val hasNeedsAttention: Boolean
-        get() = rows.any {
-            it.kind == ImportRowKind.REFUSED ||
-                it.kind == ImportRowKind.MISSING_COPY ||
-                it.kind == ImportRowKind.REVIEW_EXPIRED
-        } || (rows.isNotEmpty() && recent in setOf(
-            ImportRecentState.PAIRING_REFUSED,
-            ImportRecentState.PAIRING_INCOMPLETE,
-            ImportRecentState.JOURNAL_TOO_OLD,
-        ))
+        get() = rows.any { it.needsOwnerAttention } || interrupted
 }
 
-class PhoneImportActions(
+data class PhoneImportActions(
     val onPickPhotos: () -> Unit = {},
     val onPickFolder: () -> Unit = {},
     val onPickFiles: () -> Unit = {},
     val onRemove: (String) -> Unit = {},
     val onRetry: (String) -> Unit = {},
     val onDismissInterrupted: () -> Unit = {},
+    val onConnectJournal: () -> Unit = {},
     /** The finished intake's result has been shown; it is cleared once the owner leaves it. */
     val onIntakeSeen: (Long) -> Unit = {},
     val onOpenScreenshots: () -> Unit = {},
@@ -605,15 +607,32 @@ fun PhoneImportPane(
             PaneCard(Modifier.testTag("importDeviceCard")) {
                 val holdLine = queueHoldLine(state)
                 if (holdLine != null) {
-                    Text(
-                        text = holdLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = shellSecondaryInk,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = ShellMetrics.surfacePadding, vertical = 10.dp)
-                            .testTag("importQueueHold"),
-                    )
+                            .padding(horizontal = ShellMetrics.surfacePadding, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = holdLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = shellSecondaryInk,
+                            modifier = Modifier.testTag("importQueueHold"),
+                        )
+                        val holdActionLabel = when (state.recent) {
+                            ImportRecentState.PAIRING_REFUSED, ImportRecentState.PAIRING_INCOMPLETE ->
+                                phoneText("android.migration.pair.again")
+                            ImportRecentState.UNPAIRED ->
+                                phoneText("android.shelf.connect.journal")
+                            else -> null
+                        }
+                        if (holdActionLabel != null) {
+                            TextButton(
+                                onClick = actions.onConnectJournal,
+                                modifier = Modifier.testTag("importQueueHoldAction"),
+                            ) { Text(holdActionLabel) }
+                        }
+                    }
                     PaneRowDivider()
                 }
                 deviceRows.forEachIndexed { index, row ->
@@ -1146,14 +1165,16 @@ internal fun importRowDetailText(
 @Composable
 private fun ImportItemRow(row: PhoneImportRow, actions: PhoneImportActions, onAskRemove: (PhoneImportRow) -> Unit) {
     val context = LocalContext.current
-    val markerKind = when (row.kind) {
-        ImportRowKind.WAITING, ImportRowKind.GOING_AGAIN -> ImportMarkerKind.WAITING
-        ImportRowKind.SENDING -> ImportMarkerKind.SENDING
-        ImportRowKind.REFUSED, ImportRowKind.MISSING_COPY -> ImportMarkerKind.NEEDS_ATTENTION
-        ImportRowKind.READY_TO_REVIEW -> ImportMarkerKind.READY_TO_REVIEW
-        ImportRowKind.REVIEW_EXPIRED -> ImportMarkerKind.REVIEW_EXPIRED
+    val markerKind = when {
+        row.kind == ImportRowKind.WAITING || row.kind == ImportRowKind.GOING_AGAIN -> ImportMarkerKind.WAITING
+        row.kind == ImportRowKind.SENDING -> ImportMarkerKind.SENDING
+        row.kind == ImportRowKind.REFUSED && !row.needsOwnerAttention -> ImportMarkerKind.WAITING
+        row.kind == ImportRowKind.REFUSED || row.kind == ImportRowKind.MISSING_COPY -> ImportMarkerKind.NEEDS_ATTENTION
+        row.kind == ImportRowKind.READY_TO_REVIEW -> ImportMarkerKind.READY_TO_REVIEW
+        row.kind == ImportRowKind.REVIEW_EXPIRED -> ImportMarkerKind.REVIEW_EXPIRED
+        else -> ImportMarkerKind.WAITING
     }
-    val isAttention = row.kind == ImportRowKind.REFUSED || row.kind == ImportRowKind.MISSING_COPY
+    val isAttention = row.needsOwnerAttention && row.kind != ImportRowKind.REVIEW_EXPIRED
     val subLine = importRowDetailText(row) { formatPhoneByteSize(it, context) }
     val isPausedResumable = (row.kind == ImportRowKind.WAITING || row.kind == ImportRowKind.GOING_AGAIN) &&
         row.resumable && row.uploadPhase == "paused" && row.bytesTotal > 0L

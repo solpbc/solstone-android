@@ -41,6 +41,9 @@ fun reasonDiagnosis(reason: ReasonCode): String? = when (reason) {
     ReasonCode.MICROPHONE_SILENCED -> phoneText("android.source.another.app.has.microphone.or")
     ReasonCode.SCREEN_CAPTURE_FAILED -> phoneText("android.source.recording.couldn.t.be.saved")
     ReasonCode.AUDIO_START_FAILED -> phoneText("android.source.intake.couldn.t.start")
+    ReasonCode.LOCATION_SERVICES_OFF -> phoneText("android.source.location.services.off")
+    ReasonCode.ENGINE_STOPPED -> phoneText("android.source.engine.stopped")
+    ReasonCode.CAMERA_CAPTURE_FAILED -> phoneText("android.source.camera.capture.failed")
     ReasonCode.DESIRED_OFF,
     ReasonCode.NONE -> null
 }

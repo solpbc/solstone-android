@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.spool.GAP_HEADLINE
 import app.solstone.core.spool.GAP_TODAY
 import app.solstone.core.spool.GAP_UNDATED
@@ -434,6 +435,27 @@ class PhoneStatusModelTest {
 
         // Support copy clears import states back to connected.
         assertEquals("connected", supportOf(both.clearedForSupport()))
+    }
+
+    @Test
+    fun importsHeldForJournalKeepsPillConnectedAndAvoidsCaughtUpLie() {
+        val now = at(2026, 11, 22, 12, 0)
+        val held = ready().copy(importsHeldForJournal = true)
+        assertEquals(StatusPillKind.CONNECTED, statusPillKind(held, now, ny))
+        val pane = statusPaneCopy(held, now, ny)!!
+        assertEquals(phoneText("android.status.journal.needs.update"), pane.lead)
+        assertTrue(phoneText("android.import.imports.wait.until.journal.updated") in pane.lines)
+        assertFalse(phoneText("android.status.all.caught.up") == pane.lead)
+        assertFalse(phoneText("android.status.everything.journal") in pane.lines)
+
+        // Pane parameter path (from PhoneStatusPane reading ImportRecentState.JOURNAL_TOO_OLD) behaves identically.
+        val fromParam = statusPaneCopy(ready(), now, ny, importsHeldForJournal = true)!!
+        assertEquals(phoneText("android.status.journal.needs.update"), fromParam.lead)
+        assertTrue(phoneText("android.import.imports.wait.until.journal.updated") in fromParam.lines)
+
+        // Support copy clears the hold back to all caught up.
+        val cleared = statusPaneCopy(held.clearedForSupport(), now, ny)!!
+        assertEquals(phoneText("android.status.all.caught.up"), cleared.lead)
     }
 
     private val ny: ZoneId = ZoneId.of("America/New_York")

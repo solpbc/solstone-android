@@ -127,6 +127,7 @@ data class HarnessImportBacklog(
     val lastDelivery: app.solstone.platform.persistence.room.ImportLastDelivery?,
     val currentInstanceId: String?,
     val reviewCount: Int = 0,
+    val heldForJournal: Boolean = false,
 )
 
 data class HarnessExportResult(

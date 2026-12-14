@@ -70,6 +70,9 @@ data class PhoneCalendarBinding(
 
 val LocalPhoneCalendar = staticCompositionLocalOf { PhoneCalendarBinding() }
 
+fun calendarSourceSubLine(state: PhoneCalendarPaneState): String? =
+    if (state.enabled && state.readFailed) phoneText("android.calendar.last.check.couldn.t.finish") else null
+
 private val historyChoices get() = listOf(
     "NONE_BEFORE_TODAY" to phoneText("android.calendar.none.before.today"),
     "DAYS_30" to phoneText("android.calendar.last.n30.days"),
@@ -152,7 +155,7 @@ internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceSta
                 Text(if (state.enabled) phoneText("android.calendar.check.now") else if (state.resume) phoneText("android.calendar.resume.calendar") else phoneText("android.calendar.add.these.journal"))
             }
         }
-        if (state.enabled) TextButton(onClick = binding.onTurnOff) { Text(phoneText("android.calendar.pause.calendar")) }
+        if (state.enabled) TextButton(onClick = binding.onTurnOff) { Text(phoneText("android.calendar.turn.off")) }
         PaneNote(phoneText("android.calendar.what.s.already.journal.stays"))
         if (state.importing && state.importTotal != null) {
             PaneNote(phoneText("android.calendar.bringing.state.importcompleted.state.importtotal", "done" to (state.importCompleted), "total" to (state.importTotal)))
@@ -164,9 +167,6 @@ internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceSta
         if (state.readFailed) {
             PaneNote(phoneText("android.calendar.last.check.couldn.t.finish"))
             TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
-        }
-        if (state.needsAttention) {
-            PaneNote(phoneText("android.calendar.note.needs.attention.before.can"))
         }
         if (binding.heldForJournal) {
             PaneNote(phoneText("android.calendar.journal.needs.update.before.these"))

@@ -244,6 +244,7 @@ internal fun fixture(
     screenOn: () -> Boolean = { false },
     foregroundServiceLive: () -> Boolean = { false },
     publisher: app.solstone.core.identity.PairingPublisher? = null,
+    identityMutator: app.solstone.core.identity.IdentityMutator? = null,
     consultsConfirmation: () -> Boolean = { true },
     hasNetwork: () -> Boolean = { true },
 ): Fixture {
@@ -281,6 +282,7 @@ internal fun fixture(
             screenOn = screenOn,
             foregroundServiceLive = foregroundServiceLive,
             publisher = publisher,
+            identityMutator = identityMutator,
             consultsConfirmation = consultsConfirmation,
             hasNetwork = hasNetwork,
         ),

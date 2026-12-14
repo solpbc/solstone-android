@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Camera tile subline and detail diagnosis after repeated non-transient camera failures.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "2231211e3ea6d44e16c347cac2d689f752f22ce3b8f19da2256d50ecb01db952",
+  "risk": "routine",
+  "auto_merge": true
+}

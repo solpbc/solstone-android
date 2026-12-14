@@ -133,20 +133,55 @@ class PhoneSourceDetailRuleTest {
                 true,
                 SourceDetailActionKind.RETRY,
             ),
-            ExpectedRule(ReasonCode.AUDIO_CHOICE_NOT_SAVED, "audio off setting may not have saved", null, false),
+            ExpectedRule(
+                ReasonCode.AUDIO_CHOICE_NOT_SAVED,
+                "audio off setting may not have saved",
+                "try again",
+                false,
+                SourceDetailActionKind.RETRY_AUDIO_OFF,
+            ),
             ExpectedRule(
                 ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE,
                 "audio intake may resume after restart",
-                null,
+                "try again",
                 false,
+                SourceDetailActionKind.RETRY_AUDIO_OFF,
             ),
             ExpectedRule(
                 ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE,
                 "couldn't confirm the stop was saved",
-                null,
+                "try again",
                 false,
+                SourceDetailActionKind.RETRY_AUDIO_OFF,
             ),
-            ExpectedRule(ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY, "other sources stopped unexpectedly", null, false),
+            ExpectedRule(
+                ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY,
+                "other sources stopped unexpectedly",
+                "start intake again",
+                true,
+                SourceDetailActionKind.RETRY,
+            ),
+            ExpectedRule(
+                ReasonCode.LOCATION_SERVICES_OFF,
+                "location is off on this device.",
+                "open location settings",
+                false,
+                SourceDetailActionKind.OPEN_LOCATION_SETTINGS,
+            ),
+            ExpectedRule(
+                ReasonCode.ENGINE_STOPPED,
+                "intake stopped unexpectedly.",
+                "start intake again",
+                true,
+                SourceDetailActionKind.ENABLE_SOURCE,
+            ),
+            ExpectedRule(
+                ReasonCode.CAMERA_CAPTURE_FAILED,
+                "camera couldn't take a photo.",
+                "try again",
+                true,
+                SourceDetailActionKind.ENABLE_SOURCE,
+            ),
             ExpectedRule(ReasonCode.SCREEN_CAPTURE_FAILED, "the recording couldn't be saved", "turn this on again", false, SourceDetailActionKind.ENABLE_SOURCE),
         )
 
@@ -183,7 +218,7 @@ class PhoneSourceDetailRuleTest {
     }
 
     @Test
-    fun observerFallbackRequiresWishOnAndDeviceLevelReason() {
+    fun sourceDetailReasonNeverLeaksObserverReasonOntoSourceWithoutOwnFault() {
         val ownReason = source("audio", ReasonCode.PERMISSION_REVOKED)
         assertEquals(
             ReasonCode.PERMISSION_REVOKED,
@@ -200,28 +235,21 @@ class PhoneSourceDetailRuleTest {
             ReasonCode.AUTH_REVOKED,
             ReasonCode.SERVICE_KILLED,
             ReasonCode.PERSISTENCE_FAILED,
-        ).forEach { deviceReason ->
+            ReasonCode.UNPAIRED,
+            ReasonCode.PERMISSION_REVOKED,
+        ).forEach { observerReason ->
             assertEquals(
-                deviceReason,
-                resolveSourceDetailReason(source("audio", ReasonCode.NONE), observer(deviceReason)),
+                ReasonCode.NONE,
+                resolveSourceDetailReason(
+                    SourceStatus("audio", SourceWish.On, SourceState.ON, ReasonCode.NONE),
+                    observer(observerReason),
+                ),
+            )
+            assertEquals(
+                ReasonCode.NONE,
+                resolveSourceDetailReason(source("audio", ReasonCode.NONE), observer(observerReason)),
             )
         }
-
-        val onSource = SourceStatus("audio", SourceWish.On, SourceState.ON, ReasonCode.NONE)
-        val unpairedObserver = ObserverStatus(SourceState.ON, ReasonCode.NONE)
-        assertEquals(
-            ReasonCode.NONE,
-            resolveSourceDetailReason(onSource, unpairedObserver),
-        )
-        assertEquals(
-            ReasonCode.NONE,
-            resolveSourceDetailReason(source("audio", ReasonCode.NONE), observer(ReasonCode.UNPAIRED)),
-        )
-
-        assertEquals(
-            ReasonCode.NONE,
-            resolveSourceDetailReason(source("audio", ReasonCode.NONE), observer(ReasonCode.PERMISSION_REVOKED)),
-        )
     }
 
     /**

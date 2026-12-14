@@ -61,6 +61,8 @@ data class PhoneStatusModel(
     val wrist: WristShare = WristShare.Unknown,
     val journalVersion: JournalVersionReading? = null,
     val calendarHeldForJournal: Boolean = false,
+    /** One or more imports wait on a journal update (calm, non-fault; keeps Status honest). */
+    val importsHeldForJournal: Boolean = false,
     /** False when this redraw does not know connectivity or how many segments are waiting. */
     val connectivityKnown: Boolean = true,
     /** Additive to the connection's own state: nothing here changes the pill. */
@@ -71,7 +73,7 @@ data class PhoneStatusModel(
     val connecting: Boolean = false,
     /** Imports staged in the journal waiting for owner preview & confirmation (non-fault). */
     val importReviewCount: Int = 0,
-    /** One or more imports need owner action (refused, missing copy, expired, or held by journal version). */
+    /** One or more imports need owner action (refused, missing copy, or expired). */
     val importsNeedAttention: Boolean = false,
 )
 
@@ -119,6 +121,7 @@ private val REFUSED_BODY get() = phoneText("android.status.anythingwaitingstaysh
 val PAIR_AGAIN get() = phoneText("android.migration.pair.again")
 private val MARK_LINE get() = phoneText("android.status.waiting.confirm.journal.s.mark")
 private val CALENDAR_HELD_SUB get() = phoneText("android.status.calendar.notes.stay.phone.until")
+private val IMPORTS_HELD_SUB get() = phoneText("android.import.imports.wait.until.journal.updated")
 
 private enum class GapPill { NONE, UNKNOWN, GAP }
 
@@ -238,6 +241,7 @@ fun PhoneStatusModel.clearedForSupport(): PhoneStatusModel = copy(
     gateOpen = false,
     importReviewCount = 0,
     importsNeedAttention = false,
+    importsHeldForJournal = false,
 )
 
 data class StatusPaneCopy(
@@ -254,6 +258,7 @@ fun statusPaneCopy(
     zone: ZoneId = ZoneId.systemDefault(),
     importsNeedYou: Boolean = false,
     importsReadyToReview: Int = 0,
+    importsHeldForJournal: Boolean = false,
 ): StatusPaneCopy? {
     val summary = pairedStatusSummary(model, nowEpochMs, zone) ?: return null
     val day = gapDaySentence(model, nowEpochMs, zone)
@@ -263,11 +268,13 @@ fun statusPaneCopy(
     val kind = statusPillKind(model, nowEpochMs, zone)
     val effectiveImportsNeedYou = importsNeedYou || model.importsNeedAttention
     val effectiveImportsReview = maxOf(importsReadyToReview, model.importReviewCount)
+    val effectiveImportsHeldForJournal = importsHeldForJournal || model.importsHeldForJournal
+    val anyHeldForJournal = model.calendarHeldForJournal || effectiveImportsHeldForJournal
     val lines = mutableListOf<String>()
     val caughtUpLead = when {
         effectiveImportsNeedYou -> phoneText("android.status.imports.need")
         effectiveImportsReview > 0 -> phoneText("android.status.ready.to.review.lead", "count" to (effectiveImportsReview))
-        model.calendarHeldForJournal -> phoneText("android.status.journal.needs.update")
+        anyHeldForJournal -> phoneText("android.status.journal.needs.update")
         notice -> null
         model.unknownPresent -> phoneText("android.status.nothing.waiting.sync")
         else -> phoneText("android.status.all.caught.up")
@@ -281,28 +288,30 @@ fun statusPaneCopy(
     val replaced = summary.lead == PairedStatusLead.CAUGHT_UP && lead == null && notice
     if (summary.markLineFollowsCount) lines += MARK_LINE
     if (summary.subLine) {
-        val sub = when (kind) {
+        when (kind) {
             StatusPillKind.CONNECTED,
             StatusPillKind.NOTICE,
             StatusPillKind.IMPORT_ATTENTION,
             StatusPillKind.IMPORT_REVIEW,
             -> when {
-                effectiveImportsNeedYou -> phoneText("android.status.open.import.see.why")
-                effectiveImportsReview > 0 -> phoneText("android.status.open.import.review.start")
-                model.calendarHeldForJournal -> CALENDAR_HELD_SUB
-                notice -> null
-                model.unknownPresent -> null
-                else -> phoneText("android.status.everything.journal")
+                effectiveImportsNeedYou -> lines += phoneText("android.status.open.import.see.why")
+                effectiveImportsReview > 0 -> lines += phoneText("android.status.open.import.review.start")
+                anyHeldForJournal -> {
+                    if (model.calendarHeldForJournal) lines += CALENDAR_HELD_SUB
+                    if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
+                }
+                notice -> Unit
+                model.unknownPresent -> Unit
+                else -> lines += phoneText("android.status.everything.journal")
             }
-            StatusPillKind.SYNCING -> phoneText("android.status.syncing.journal")
-            StatusPillKind.CONNECTING, StatusPillKind.OFFLINE -> STATUS_ON_THIS_DEVICE
-            StatusPillKind.REFUSED -> REFUSED_BODY
-            StatusPillKind.AWAITING_MARK_CONFIRMATION -> phoneText("android.status.nothing.waiting.goes.into.journal")
-            StatusPillKind.NOT_PAIRED -> null
+            StatusPillKind.SYNCING -> lines += phoneText("android.status.syncing.journal")
+            StatusPillKind.CONNECTING, StatusPillKind.OFFLINE -> lines += STATUS_ON_THIS_DEVICE
+            StatusPillKind.REFUSED -> lines += REFUSED_BODY
+            StatusPillKind.AWAITING_MARK_CONFIRMATION -> lines += phoneText("android.status.nothing.waiting.goes.into.journal")
+            StatusPillKind.NOT_PAIRED -> Unit
         }
-        if (sub != null) lines += sub
     }
-    if (model.calendarHeldForJournal && kind !in setOf(
+    if (anyHeldForJournal && kind !in setOf(
             StatusPillKind.CONNECTED,
             StatusPillKind.NOTICE,
             StatusPillKind.IMPORT_ATTENTION,
@@ -310,7 +319,8 @@ fun statusPaneCopy(
         )
     ) {
         lines += phoneText("android.status.journal.needs.update")
-        lines += CALENDAR_HELD_SUB
+        if (model.calendarHeldForJournal) lines += CALENDAR_HELD_SUB
+        if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
     }
     val noticeLines = mutableListOf<String>()
     if (showUnknown) {

@@ -10,6 +10,7 @@ import java.util.TreeSet
 private const val SETTLE_MS = 2_000L
 private const val PHOTO_RETRY_BACKOFF_MS = 15_000L
 private val RETRY_MS = longArrayOf(30_000L, 120_000L, 300_000L, 900_000L, 1_800_000L)
+internal const val BACKGROUND_UNREADABLE_THRESHOLD = 2
 
 sealed class BeginSetupResult {
     data class Started(val folderId: String, val overlap: OverlapTarget?) : BeginSetupResult()
@@ -743,6 +744,7 @@ class FolderEngine(
             name = newName?.trim()?.takeIf(String::isNotBlank)?.take(128) ?: current.name,
             label = newLabel?.trim()?.takeIf(String::isNotBlank) ?: current.label,
             attention = null,
+            unreadableStreak = 0,
         )
         if (newTreeUri != current.treeUri) {
             bumpPhotoAuthEpoch(folderId)
@@ -1157,6 +1159,7 @@ class FolderEngine(
             backfillTotal = 0L,
             backfillDone = 0L,
             attention = null,
+            unreadableStreak = 0,
             lastWalkComplete = false,
         )
         pendingPhotoWalks.remove(folderId)
@@ -1265,6 +1268,7 @@ class FolderEngine(
                 itemsTakenIn = 0L,
                 lastTakenInMs = null,
                 fallbackToDetails = 0L,
+                unreadableStreak = 0,
                 lastWalkComplete = false,
                 files = resetFiles,
             )
@@ -1283,7 +1287,7 @@ class FolderEngine(
      * Does NOT perform blocking photo header probes inside the engine lock; stores each
      * opted-in folder's walk snapshot in [pendingPhotoWalks] for out-of-lock chunked probing.
      */
-    fun scanAll(onlyFolderId: String? = null): Boolean {
+    fun scanAll(onlyFolderId: String? = null, manual: Boolean = false): Boolean {
         val nowMs = clock.nowMs()
         var dirty = false
         for (idx in folders.indices) {
@@ -1294,7 +1298,7 @@ class FolderEngine(
                 continue
             }
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
-            if (scanOne(idx, nowMs)) dirty = true
+            if (scanOne(idx, nowMs, manual)) dirty = true
         }
         // Also covers a renamed pending item or a revision released during this walk.
         if (awaitingClassification.isNotEmpty()) updateSupported(supported)
@@ -1302,12 +1306,13 @@ class FolderEngine(
         return dirty
     }
 
-    private fun scanOne(idx: Int, nowMs: Long): Boolean {
+    private fun scanOne(idx: Int, nowMs: Long, manual: Boolean = false): Boolean {
         val folder = folders[idx]
         val walk = when (val result = fs.walk(folder.treeUri)) {
             is WalkOutcome.Ok -> {
                 folders[idx] = folder.copy(
                     attention = null,
+                    unreadableStreak = 0,
                     lastCheckedMs = nowMs,
                     cantRead = result.unreadable,
                     lastWalkComplete = result.complete,
@@ -1317,6 +1322,7 @@ class FolderEngine(
             WalkOutcome.PermissionLost -> {
                 folders[idx] = folder.copy(
                     attention = FolderAttention.PERMISSION_LOST,
+                    unreadableStreak = 0,
                     lastCheckedMs = nowMs,
                     lastWalkComplete = false,
                 )
@@ -1325,14 +1331,26 @@ class FolderEngine(
             WalkOutcome.Missing -> {
                 folders[idx] = folder.copy(
                     attention = FolderAttention.MISSING,
+                    unreadableStreak = 0,
                     lastCheckedMs = nowMs,
                     lastWalkComplete = false,
                 )
                 return true
             }
             WalkOutcome.Unreadable -> {
+                val nextStreak = if (manual) {
+                    maxOf(folder.unreadableStreak + 1, BACKGROUND_UNREADABLE_THRESHOLD)
+                } else {
+                    folder.unreadableStreak + 1
+                }
+                val nextAttention = if (manual || nextStreak >= BACKGROUND_UNREADABLE_THRESHOLD) {
+                    FolderAttention.UNREADABLE
+                } else {
+                    folder.attention
+                }
                 folders[idx] = folder.copy(
-                    attention = FolderAttention.UNREADABLE,
+                    attention = nextAttention,
+                    unreadableStreak = nextStreak,
                     lastCheckedMs = nowMs,
                     lastWalkComplete = false,
                 )

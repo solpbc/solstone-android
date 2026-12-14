@@ -1451,6 +1451,18 @@
       "selector": null
     },
     {
+      "id": "android.calendar.turn.off",
+      "resource": "m616e64726f69642e63616c656e6461722e7475726e2e6f6666",
+      "namespace": "android.calendar.turn",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.calendar.what.s.already.journal.stays",
       "resource": "m616e64726f69642e63616c656e6461722e776861742e732e616c72656164792e6a6f75726e616c2e7374617973",
       "namespace": "android.calendar.what.s.already.journal",
@@ -6652,11 +6664,17 @@
       "arguments": [
         {
           "name": "name",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         },
         {
           "name": "relative",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         }
       ],
       "protected_slots": [],
@@ -6673,7 +6691,10 @@
       "arguments": [
         {
           "name": "relative",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         }
       ],
       "protected_slots": [],
@@ -6690,11 +6711,17 @@
       "arguments": [
         {
           "name": "name",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         },
         {
           "name": "relative",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         }
       ],
       "protected_slots": [],
@@ -6711,11 +6738,17 @@
       "arguments": [
         {
           "name": "name",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         },
         {
           "name": "relative",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         }
       ],
       "protected_slots": [],
@@ -6732,7 +6765,10 @@
       "arguments": [
         {
           "name": "relative",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         }
       ],
       "protected_slots": [],
@@ -6749,11 +6785,17 @@
       "arguments": [
         {
           "name": "name",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         },
         {
           "name": "relative",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         }
       ],
       "protected_slots": [],
@@ -6770,11 +6812,17 @@
       "arguments": [
         {
           "name": "name",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         },
         {
           "name": "relative",
-          "type": "string"
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
         }
       ],
       "protected_slots": [],
@@ -11676,6 +11724,18 @@
       "selector": null
     },
     {
+      "id": "android.screenshots.check.failed",
+      "resource": "m616e64726f69642e73637265656e73686f74732e636865636b2e6661696c6564",
+      "namespace": "android.screenshots.check",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.screenshots.choosefolder",
       "resource": "m616e64726f69642e73637265656e73686f74732e63686f6f7365666f6c646572",
       "namespace": "android.screenshots",
@@ -13339,6 +13399,18 @@
       "selector": null
     },
     {
+      "id": "android.source.camera.capture.failed",
+      "resource": "m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564",
+      "namespace": "android.source.camera.capture",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.source.checked",
       "resource": "m616e64726f69642e736f757263652e636865636b6564",
       "namespace": "android.source",
@@ -13446,6 +13518,18 @@
       "id": "android.source.device.restarted.intake.didn.t",
       "resource": "m616e64726f69642e736f757263652e6465766963652e7265737461727465642e696e74616b652e6469646e2e74",
       "namespace": "android.source.device.restarted.intake.didn",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.source.engine.stopped",
+      "resource": "m616e64726f69642e736f757263652e656e67696e652e73746f70706564",
+      "namespace": "android.source.engine",
       "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,
@@ -13578,6 +13662,18 @@
     {
       "id": "android.source.garmin.openconnect",
       "resource": "m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e656374",
+      "namespace": "android.source.garmin",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.source.garmin.openconnectiq",
+      "resource": "m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e6563746971",
       "namespace": "android.source.garmin",
       "owner": "solstone-android",
       "tombstone": false,
@@ -13824,6 +13920,18 @@
       "selector": null
     },
     {
+      "id": "android.source.location.services.off",
+      "resource": "m616e64726f69642e736f757263652e6c6f636174696f6e2e73657276696365732e6f6666",
+      "namespace": "android.source.location.services",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.source.manage.local.storage",
       "resource": "m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765",
       "namespace": "android.source.manage.local",
@@ -13911,6 +14019,18 @@
       "id": "android.source.offline",
       "resource": "m616e64726f69642e736f757263652e6f66666c696e65",
       "namespace": "android.source",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.source.open.location.settings",
+      "resource": "m616e64726f69642e736f757263652e6f70656e2e6c6f636174696f6e2e73657474696e6773",
+      "namespace": "android.source.open.location",
       "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,
@@ -14354,6 +14474,30 @@
       "id": "android.source.waitingwatch",
       "resource": "m616e64726f69642e736f757263652e77616974696e677761746368",
       "namespace": "android.source",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.source.watch.updateplayservices",
+      "resource": "m616e64726f69642e736f757263652e77617463682e757064617465706c61797365727669636573",
+      "namespace": "android.source.watch",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.source.watch.updatesolstone",
+      "resource": "m616e64726f69642e736f757263652e77617463682e757064617465736f6c73746f6e65",
+      "namespace": "android.source.watch",
       "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,

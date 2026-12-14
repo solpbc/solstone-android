@@ -11,6 +11,7 @@ import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
 import app.solstone.platform.persistence.room.IMPORT_STATE_ATTENTION
+import app.solstone.platform.persistence.room.IMPORT_STATE_PENDING
 import app.solstone.platform.persistence.room.ImportAttentionScope
 import app.solstone.platform.persistence.room.ImportCustodyStore
 import app.solstone.platform.persistence.room.ImportDao
@@ -422,11 +423,20 @@ class ResumableImportDeliveryTest {
     fun missingCommitWithFreshProbeAbortsOnlyTheEmptyReplacementAndKeepsBytes() = withStore { root, dao, store ->
         val payload = ByteArray(1024) { it.toByte() }
         val id = enqueueFile(root, store, "deferred.zip", payload)
-        assertTrue(store.recordUploadProgress(id, "old", "inst-1", 1024L))
         val journal = FakeResumableJournal()
-        deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> })
+        repeat(2) { attempt ->
+            assertTrue(store.recordUploadProgress(id, "old", "inst-1", 1024L))
+            assertEquals(
+                ImportStageResult.RETRY,
+                deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L + attempt * 1_000L }, { _, _ -> }),
+            )
+            assertEquals(IMPORT_STATE_PENDING, dao.byId(id)!!.state)
+            assertNull(dao.byId(id)!!.uploadId)
+        }
+        assertTrue(store.recordUploadProgress(id, "old", "inst-1", 1024L))
+        deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 23_000L }, { _, _ -> })
         assertEquals(IMPORT_STATE_ATTENTION, dao.byId(id)!!.state)
-        assertEquals(1, journal.deletedUploadIds.size)
+        assertEquals(3, journal.deletedUploadIds.size)
         assertTrue("old" !in journal.deletedUploadIds)
         assertTrue(journal.putOffsets.isEmpty())
         assertContentEquals(payload, Files.readAllBytes(store.item(id)!!.payloadPath))
@@ -757,11 +767,26 @@ class ResumableImportDeliveryTest {
         val id = enqueueFile(root, store, "expired.bin", payload)
         val journal = FakeResumableJournal(thresholdBytes = 500L, chunkBytes = 300L)
 
-        // Simulate existing persisted upload session from 8 days ago that expired on journal.
-        assertTrue(store.recordUploadProgress(id, "upl_expired", "inst-1", 300L))
+        // First two expired-session 404s self-heal across fresh ImportCustodyStore instances
+        // (simulating WorkManager process restarts) by clearing uploadId and returning RETRY.
+        repeat(2) { attempt ->
+            val freshStore = ImportCustodyStore(root = root, dao = dao, clock = { 20_000L + attempt * 1_000L })
+            assertTrue(freshStore.recordUploadProgress(id, "upl_expired_$attempt", "inst-1", 300L))
+            assertEquals(
+                ImportStageResult.RETRY,
+                deliverImports(journal, freshStore, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L + attempt * 1_000L }, { _, _ -> }),
+            )
+            val row = dao.byId(id)!!
+            assertEquals(IMPORT_STATE_PENDING, row.state)
+            assertNull(row.uploadId)
+        }
+
+        // Third consecutive expired-session 404 across a fresh store escalates to attention without /save fallback.
+        val thirdStore = ImportCustodyStore(root = root, dao = dao, clock = { 23_000L })
+        assertTrue(thirdStore.recordUploadProgress(id, "upl_expired_2", "inst-1", 300L))
         assertEquals(
             ImportStageResult.CLEAN,
-            deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 20_000L }, { _, _ -> }),
+            deliverImports(journal, thirdStore, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 23_000L }, { _, _ -> }),
         )
         assertTrue(journal.calls.none { it == ("POST" to "/app/import/api/save") })
         val attentionRow = dao.byId(id)!!
@@ -770,10 +795,10 @@ class ResumableImportDeliveryTest {
         assertNull(attentionRow.uploadId)
 
         // Owner retries -> creates a brand-new resumable session (NOT /save) and finishes cleanly.
-        assertEquals(app.solstone.platform.persistence.room.ImportChange.DONE, store.retry(id))
+        assertEquals(app.solstone.platform.persistence.room.ImportChange.DONE, thirdStore.retry(id))
         assertEquals(
             ImportStageResult.CLEAN,
-            deliverImports(journal, store, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 25_000L }, { _, _ -> }),
+            deliverImports(journal, thirdStore, ImportRun(), "inst-1", "2.1.0", ImportVersionGate.SUPPORTED, { true }, { 25_000L }, { _, _ -> }),
         )
         assertNull(dao.byId(id))
         assertTrue(journal.calls.none { it == ("POST" to "/app/import/api/save") })

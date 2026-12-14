@@ -5148,6 +5148,13 @@
       ]
     },
     {
+      "id": "android.calendar.turn.off",
+      "source": "7f9bf87c45258e9b0b0baa1c638af6e7513c7022e9fa3a956adc0a8026a0a963",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.calendar.what.s.already.journal.stays",
       "source": "4a190881c83f7613bee5d90328bcdcf4a87d83e2d68f7d36019d2cd0648665f9",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -39931,6 +39938,13 @@
       ]
     },
     {
+      "id": "android.screenshots.check.failed",
+      "source": "490c916cb51542abf9045e5041fc1ccd1f39be7b07f8573153f3ca5d1cb1c973",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.screenshots.choosefolder",
       "source": "c398670c00220c5d7817982427bd15e665357d63221a8498d80f80b4d7c28f0a",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -46628,7 +46642,7 @@
     },
     {
       "id": "android.shellactivity.heldmaterialcouldnot",
-      "source": "6a3712f9805ac6bdf0a6a3977e3b050c19654cfbfc1643e62601ae760fd8a017",
+      "source": "5b3edf249b4feaad24682cd0a7c75cf9c0f2edee8cb6ec592130d307e1d454ff",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [
@@ -47495,6 +47509,13 @@
       ]
     },
     {
+      "id": "android.source.camera.capture.failed",
+      "source": "2231211e3ea6d44e16c347cac2d689f752f22ce3b8f19da2256d50ecb01db952",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.source.checked",
       "source": "f09ea3fceaba99199c332a29305520fcfb9d3d63f5ffc0d628c034dcc7c3b0ec",
       "contract": "37fa12ff017180d6fce01c8ff44662994b5567bf7f6bf1d5347fcc56d62ea506",
@@ -48051,6 +48072,13 @@
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
+    },
+    {
+      "id": "android.source.engine.stopped",
+      "source": "3c06db832e16b1f0ddd75fb29291535e025557470c6ff14be09d1739e3b9d745",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
     },
     {
       "id": "android.source.firstreceived",
@@ -48671,6 +48699,13 @@
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
+    },
+    {
+      "id": "android.source.garmin.openconnectiq",
+      "source": "ae73e51e19045a13da937a29840add564153d93d7c5a98c34c0b86a5555bd6c6",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
     },
     {
       "id": "android.source.garmin.updateconnect",
@@ -49851,6 +49886,13 @@
       ]
     },
     {
+      "id": "android.source.location.services.off",
+      "source": "4090acb9bf500a9fa40eb0fef1c103d454af55af6eef49c42d7dfa0cbfea4a96",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.source.manage.local.storage",
       "source": "0840ec4af230765dfcbc6af3686210a0a9b9b24842067ef9a2ef170f42799a20",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -50347,6 +50389,13 @@
       ]
     },
     {
+      "id": "android.source.open.location.settings",
+      "source": "168d5e316be23371ed6bf35b8acf7105000d60845b4f8279313be6612fbef1a6",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.source.other.sources.stopped.unexpectedly",
       "source": "ad4971422cda5cc000420dd4942fa99ebd02b2807b62391d08cf6d9bda6ec454",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -50720,7 +50769,7 @@
     },
     {
       "id": "android.source.reason.couldn.t.reach.journal",
-      "source": "58371b52d8bc2195992883890accd15665efa618413c29dcd0e9eae06b0be4e8",
+      "source": "7e722ff4a2b05cfe983145ad63018cc693b169049a7c11e8ab39c882700963e3",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [
@@ -52143,6 +52192,20 @@
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
+    },
+    {
+      "id": "android.source.watch.updateplayservices",
+      "source": "1cfde12e4441e42210bf0d81233a4ce17aa5d8b4453313b2f174183b08f76f0c",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.source.watch.updatesolstone",
+      "source": "521781368950c8a937b8d0ef08e368a215648e2630ae9c46c03999ff7852e302",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
     },
     {
       "id": "android.source.while.solstone.app.takes.photo",

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Source tile subline and detail diagnosis when an active capture worker exits unexpectedly without a device restart.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "3c06db832e16b1f0ddd75fb29291535e025557470c6ff14be09d1739e3b9d745",
+  "risk": "routine",
+  "auto_merge": true
+}

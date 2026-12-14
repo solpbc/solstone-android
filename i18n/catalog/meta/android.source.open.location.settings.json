@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Location detail button opening system Location settings.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "168d5e316be23371ed6bf35b8acf7105000d60845b4f8279313be6612fbef1a6",
+  "risk": "routine",
+  "auto_merge": true
+}

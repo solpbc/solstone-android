@@ -272,6 +272,67 @@ class StillCaptureEngineTest {
         assertContentEquals("fresh".encodeToByteArray(), engine.open(payload).use { it.readBytes() })
     }
 
+    @Test
+    fun transientBusyFailuresStayCalmWhileThreeNonTransientFailuresEscalateAndResetOnImage() {
+        val busySink = CapturingSink()
+        val busySteps = AtomicInteger(0)
+        val busyEngine = StillCaptureEngine(
+            stillCamera = FakeStillCamera(
+                List(4) { StillCaptureResult.Failure(IllegalStateException("in use"), transientBusy = true) },
+            ),
+            nowProvider = { BASE_EPOCH_MS },
+            sleeper = { if (busySteps.incrementAndGet() >= 4) Thread.sleep(60_000L) },
+        )
+        try {
+            busyEngine.start(busySink)
+            waitForEmissions(busySink, 4)
+            assertFalse(busyEngine.condition().needsAttention)
+            assertEquals(null, busyEngine.reasonWhenOff())
+        } finally {
+            busyEngine.stop()
+        }
+
+        // 2 non-transient failures + empty image (must NOT reset streak) + 3rd non-transient failure -> escalates.
+        val failSink = CapturingSink()
+        val releaseRecovery = CountDownLatch(1)
+        val failSteps = AtomicInteger(0)
+        val failEngine = StillCaptureEngine(
+            stillCamera = FakeStillCamera(
+                listOf(
+                    StillCaptureResult.Failure(IllegalStateException("fail 1"), transientBusy = false),
+                    StillCaptureResult.Failure(IllegalStateException("fail 2"), transientBusy = false),
+                    StillCaptureResult.Image(ByteArray(0)),
+                    StillCaptureResult.Failure(IllegalStateException("fail 3"), transientBusy = false),
+                    StillCaptureResult.Image("recovered".encodeToByteArray()),
+                ),
+            ),
+            nowProvider = { BASE_EPOCH_MS },
+            sleeper = {
+                val n = failSteps.incrementAndGet()
+                if (n == 4) releaseRecovery.await(5, TimeUnit.SECONDS)
+                if (n >= 5) Thread.sleep(60_000L)
+            },
+        )
+        try {
+            failEngine.start(failSink)
+            waitForEmissions(failSink, 4)
+            assertTrue(failEngine.condition().needsAttention)
+            assertEquals(app.solstone.core.model.ReasonCode.CAMERA_CAPTURE_FAILED, failEngine.reasonWhenOff())
+
+            // Non-empty image clears failure streak and attention.
+            releaseRecovery.countDown()
+            waitForEmissions(failSink, 5)
+            assertFalse(failEngine.condition().needsAttention)
+            assertEquals(null, failEngine.reasonWhenOff())
+        } finally {
+            releaseRecovery.countDown()
+            failEngine.stop()
+        }
+
+        // Stopped engine never reports CAMERA_CAPTURE_FAILED.
+        assertEquals(null, failEngine.reasonWhenOff())
+    }
+
     private class FakeStillCamera(private val results: List<StillCaptureResult>) : StillCamera {
         private var index = 0
 

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.state.save.failed.storage.full" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved because storage is full. free up space on this device and try again."))),
     "android.glow.state.send.conflict" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be added to your journal and stayed on this device."))),
     "android.import.add.journal" to PhoneMessage("m616e64726f69642e696d706f72742e6164642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add to your journal?"))),
     "android.import.add.journal.n2" to PhoneMessage("m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add to your journal"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.import.remove" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove"))),
     "android.import.remove.row.name" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d65", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove %1\$s?"))),
     "android.import.remove.row.name.n2" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f76652e726f772e6e616d652e6e32", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove %1\$s"))),
-    "android.import.removes.copy.device.journal.may" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e6a6f75726e616c2e6d6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes the copy on this device. the waiting copy in your journal stays there until you discard it or it expires."))),
 )

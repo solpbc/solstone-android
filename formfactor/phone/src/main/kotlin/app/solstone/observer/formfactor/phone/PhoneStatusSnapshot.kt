@@ -66,6 +66,7 @@ fun phoneStatusSnapshotOf(
             gapTechnicalDetails = gaps.technicalDetails,
             journalVersion = backlog.journalVersion,
             calendarHeldForJournal = backlog.calendarHeldForJournal,
+            importsHeldForJournal = backlog.imports?.heldForJournal == true,
             unknownJournals = unknownJournals,
             importReviewCount = backlog.imports?.reviewCount ?: 0,
             importsNeedAttention = (backlog.imports?.attentionCount ?: 0) > 0,

@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.core.pl.CatalogStagedReview
 import app.solstone.core.pl.isValidCatalogImportId
@@ -46,7 +47,7 @@ internal fun isActiveLocalState(state: SourceState): Boolean =
  * are not watch source faults.
  */
 internal fun isWatchSourceAttention(watchPage: WatchSourcePageModel?): Boolean =
-    watchPage != null && (watchPage.storageLow || watchPage.oldPlayServicesNotice != null)
+    watchPage != null && (watchPage.needsAttention || watchPage.storageLow || watchPage.oldPlayServicesNotice != null)
 
 /**
  * Partitions local device sources into visible Home deck tiles ([DeckPartition.gridSources]) and
@@ -67,7 +68,7 @@ internal fun partitionDeckSources(
     watchPage: WatchSourcePageModel? = null,
 ): DeckPartition {
     fun effectiveStateOf(status: SourceStatus): SourceState =
-        if (status.sourceId == "folders" && foldersEffectiveState != null) {
+        if (status.sourceId == "folders" && status.reason != ReasonCode.STORAGE_FULL && foldersEffectiveState != null) {
             foldersEffectiveState
         } else {
             status.state

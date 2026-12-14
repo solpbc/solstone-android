@@ -866,7 +866,7 @@ class PhoneObserverScreenTest {
             .assertTextEquals("audio")
         composeRule.onNodeWithText("needs attention", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText(
-            "the reason it couldn't reach your journal isn't clear.",
+            "the reason isn't clear.",
             useUnmergedTree = true,
         ).assertIsDisplayed()
         assertEquals(sourceStateDescription(audioStatus, paired = true), tileStateDescription("audio"))

@@ -109,10 +109,13 @@ class PhoneSourceDetailTest {
         val expectedRetryable = setOf(
             ReasonCode.SERVICE_KILLED,
             ReasonCode.REBOOTED,
+            ReasonCode.ENGINE_STOPPED,
             ReasonCode.FOREGROUND_TYPE_NOT_HELD,
             ReasonCode.FOREGROUND_START_NOT_ALLOWED,
             ReasonCode.PERSISTENCE_FAILED,
             ReasonCode.AUDIO_START_FAILED,
+            ReasonCode.CAMERA_CAPTURE_FAILED,
+            ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY,
         )
         ReasonCode.entries.forEach { reason ->
             render(loadState = loaded(source("audio", reason)))
@@ -291,7 +294,7 @@ class PhoneSourceDetailTest {
     }
 
     @Test
-    fun settingUpSubLineNamesTheJournalOnceTheDeviceIsPaired() {
+    fun settingUpSubLineStaysHonestWhenPairedWithoutClaimingJournalConnection() {
         render(
             loadState = loadedWith(
                 ObserverStatus(SourceState.SETTING_UP, ReasonCode.NONE, paired = true),
@@ -299,7 +302,8 @@ class PhoneSourceDetailTest {
             ),
         )
 
-        composeRule.onNodeWithText("getting ready. connecting to your journal.").assertIsDisplayed()
+        composeRule.onNodeWithText("getting ready…").assertIsDisplayed()
+        composeRule.onNodeWithText("getting ready. connecting to your journal.").assertDoesNotExist()
     }
 
     private fun render(

@@ -69,6 +69,7 @@ import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.core.pl.CatalogStagedReview
 import app.solstone.core.watch.courier.WatchCourierStrings
+import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.SourceStatus
 import app.solstone.observer.harness.SourceWish
@@ -334,18 +335,29 @@ internal fun PhoneSourceGrid(
                         )
                         status?.sourceId == WatchCourierStrings.WATCH -> {
                             val watch = LocalPhoneWatchSource.current
-                            PhoneNonSourceTile(
-                                label = sourceLabel(WatchCourierStrings.WATCH),
-                                subLine = watchTileSubLine(watch),
-                                glyph = R.drawable.phone_source_watch,
-                                index = index,
-                                count = cardCount,
-                                testTag = "sourceTile-${WatchCourierStrings.WATCH}",
-                                onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
-                                dashed = false,
-                                actions = moves?.accessibilityActions().orEmpty(),
-                                modifier = cardModifier,
-                            )
+                            if (isWatchSourceAttention(watch)) {
+                                PhoneWatchAttentionTile(
+                                    watch = watch,
+                                    index = index,
+                                    count = cardCount,
+                                    onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
+                                    actions = moves?.accessibilityActions().orEmpty(),
+                                    modifier = cardModifier,
+                                )
+                            } else {
+                                PhoneNonSourceTile(
+                                    label = sourceLabel(WatchCourierStrings.WATCH),
+                                    subLine = watchTileSubLine(watch),
+                                    glyph = R.drawable.phone_source_watch,
+                                    index = index,
+                                    count = cardCount,
+                                    testTag = "sourceTile-${WatchCourierStrings.WATCH}",
+                                    onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
+                                    dashed = false,
+                                    actions = moves?.accessibilityActions().orEmpty(),
+                                    modifier = cardModifier,
+                                )
+                            }
                         }
                         status != null -> PhoneSourceTile(
                             status = status,
@@ -582,22 +594,12 @@ internal fun importTileActiveSummary(
     formatBytes: (Long) -> String = { formatPhoneByteSize(it) },
 ): ImportTileActiveSummary? {
     val mergedReviews = mergedStagedReviews(state, catalogReviews)
-    if (state.rows.isEmpty() && mergedReviews.isEmpty()) return null
-    val attentionRows = state.rows.filter {
-        it.kind == ImportRowKind.REFUSED ||
-            it.kind == ImportRowKind.MISSING_COPY ||
-            it.kind == ImportRowKind.REVIEW_EXPIRED
-    }
-    val queueFaultHold = state.rows.isNotEmpty() && state.recent in setOf(
-        ImportRecentState.PAIRING_REFUSED,
-        ImportRecentState.PAIRING_INCOMPLETE,
-        ImportRecentState.JOURNAL_TOO_OLD,
-    )
-    if (attentionRows.isNotEmpty() || queueFaultHold) {
-        val sub = when {
-            attentionRows.size == 1 -> attentionRows.single().name
-            attentionRows.size > 1 -> phoneText("android.import.tile.attention.count", "count" to attentionRows.size)
-            else -> recentText(state.recent)
+    val attentionRows = state.rows.filter { it.needsOwnerAttention }
+    if (attentionRows.isNotEmpty()) {
+        val sub = if (attentionRows.size == 1) {
+            attentionRows.single().name
+        } else {
+            phoneText("android.import.tile.attention.count", "count" to attentionRows.size)
         }
         return ImportTileActiveSummary(
             marker = ImportMarkerKind.NEEDS_ATTENTION,
@@ -605,6 +607,14 @@ internal fun importTileActiveSummary(
             subLine = sub,
         )
     }
+    if (state.interrupted) {
+        return ImportTileActiveSummary(
+            marker = ImportMarkerKind.NEEDS_ATTENTION,
+            stateWord = phoneText("android.push.needs.attention"),
+            subLine = phoneText("android.import.something.were.adding.didn.t"),
+        )
+    }
+    if (state.rows.isEmpty() && mergedReviews.isEmpty()) return null
     if (mergedReviews.isNotEmpty()) {
         val sub = if (mergedReviews.size == 1) {
             mergedReviews.single().displayName
@@ -661,7 +671,11 @@ internal fun importTileActiveSummary(
             subLine = sub,
         )
     }
-    val waitingRows = state.rows.filter { it.kind == ImportRowKind.WAITING || it.kind == ImportRowKind.GOING_AGAIN }
+    val waitingRows = state.rows.filter {
+        it.kind == ImportRowKind.WAITING ||
+            it.kind == ImportRowKind.GOING_AGAIN ||
+            (it.kind == ImportRowKind.REFUSED && !it.needsOwnerAttention)
+    }
     if (waitingRows.isNotEmpty()) {
         val pausedResumable = waitingRows.firstOrNull {
             it.resumable && it.uploadPhase == "paused" && it.bytesTotal > 0L
@@ -689,7 +703,10 @@ internal fun importTileActiveSummary(
         val waitingForJournal = state.offline || state.recent in setOf(
             ImportRecentState.UNPAIRED,
             ImportRecentState.AWAITING_CONFIRMATION,
-        )
+            ImportRecentState.PAIRING_REFUSED,
+            ImportRecentState.PAIRING_INCOMPLETE,
+            ImportRecentState.JOURNAL_TOO_OLD,
+        ) || waitingRows.all { it.kind == ImportRowKind.REFUSED && !it.needsOwnerAttention }
         val sub = when {
             waitingForJournal -> phoneText("android.import.tile.waiting.journal")
             waitingRows.size == 1 -> waitingRows.single().name
@@ -834,6 +851,77 @@ private fun PhoneNonSourceTile(
             text = subLine,
             style = MaterialTheme.typography.bodySmall,
             color = shellSecondaryInk,
+        )
+    }
+}
+
+@Composable
+private fun PhoneWatchAttentionTile(
+    watch: WatchSourcePageModel?,
+    index: Int,
+    count: Int,
+    onOpen: () -> Unit,
+    actions: List<CustomAccessibilityAction> = emptyList(),
+    modifier: Modifier = Modifier,
+) {
+    val label = sourceLabel(WatchCourierStrings.WATCH)
+    val stateCopy = sourceStateCopy(SourceState.NEEDS_ATTENTION)
+    val subLine = watch?.tileAttentionSummary
+        ?: watch?.notice
+        ?: watch?.oldPlayServicesNotice
+        ?: phoneText("android.source.storage.full")
+    PhoneTileSurface(
+        modifier = modifier
+            .testTag("sourceTile-${WatchCourierStrings.WATCH}")
+            .clearAndSetSemantics {
+                contentDescription = label
+                stateDescription = phoneText(
+                    "android.source.statecopysubline",
+                    "statecopy" to stateCopy,
+                    "subline" to subLine,
+                )
+                role = Role.Button
+                collectionItemInfo = CollectionItemInfo(index, count, 0, 1)
+                customActions = buildList {
+                    add(CustomAccessibilityAction(label) { onOpen(); true })
+                    addAll(actions)
+                }
+            },
+        onClick = onOpen,
+        bodyTestTag = "sourceBody-${WatchCourierStrings.WATCH}",
+        dashed = false,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.phone_source_watch),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(22.dp),
+        )
+        WholeWordText(
+            text = label,
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .testTag("sourceLabel-${WatchCourierStrings.WATCH}"),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            softWrap = false,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PhoneTileDot(SourceState.NEEDS_ATTENTION)
+            Spacer(Modifier.width(8.dp))
+            WholeWordText(
+                text = stateCopy,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        WholeWordText(
+            text = subLine,
+            style = MaterialTheme.typography.bodySmall,
+            color = shellSecondaryInk,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }

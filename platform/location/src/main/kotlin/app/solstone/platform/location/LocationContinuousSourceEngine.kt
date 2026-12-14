@@ -60,6 +60,13 @@ class LocationContinuousSourceEngine(
         worker = null
     }
 
+    fun reasonWhenOff(): app.solstone.core.model.ReasonCode? =
+        if (running.get() && source.noFixReason() == NoFixReason.PROVIDER_DISABLED) {
+            app.solstone.core.model.ReasonCode.LOCATION_SERVICES_OFF
+        } else {
+            null
+        }
+
     override fun condition(): SourceCondition {
         val reason = source.noFixReason()
         return SourceCondition(

@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Location tile subline and detail diagnosis when device Location Services are turned off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "4090acb9bf500a9fa40eb0fef1c103d454af55af6eef49c42d7dfa0cbfea4a96",
+  "risk": "routine",
+  "auto_merge": true
+}

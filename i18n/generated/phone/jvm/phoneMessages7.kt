@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
+    "android.import.removes.copy.device.journal.may" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e6a6f75726e616c2e6d6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes the copy on this device. the waiting copy in your journal stays there until you discard it or it expires."))),
     "android.import.removes.copy.device.so.won" to PhoneMessage("m616e64726f69642e696d706f72742e72656d6f7665732e636f70792e6465766963652e736f2e776f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes the copy on this device, so it won't reach your journal."))),
     "android.import.rendition.unavailable" to PhoneMessage("m616e64726f69642e696d706f72742e72656e646974696f6e2e756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal can't read this format. open the document in its original app and export a copy as a PDF or another supported file."))),
     "android.import.review.days" to PhoneMessage("m616e64726f69642e696d706f72742e7265766965772e64617973", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "1 day", "other" to "%1\$s days"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
     "android.intake.minago" to PhoneMessage("m616e64726f69642e696e74616b652e6d696e61676f", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s min ago", "other" to "%1\$s min ago"))),
     "android.intake.minutes" to PhoneMessage("m616e64726f69642e696e74616b652e6d696e75746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s minute", "other" to "%1\$s minutes"))),
     "android.intake.notes" to PhoneMessage("m616e64726f69642e696e74616b652e6e6f746573", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s note", "other" to "%1\$s notes"))),
-    "android.intake.nothingyet" to PhoneMessage("m616e64726f69642e696e74616b652e6e6f7468696e67796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing yet"))),
 )

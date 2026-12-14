@@ -657,6 +657,14 @@ class MobileImportClientTest {
         assertEquals(MobileImportOutcome.Retry("http-500"), classifyMobileImportResponse(MobileImportOperation.SAVE, 500, errBody))
         assertEquals(MobileImportOutcome.Retry("http-503"), classifyMobileImportResponse(MobileImportOperation.START, 503, errBody))
 
+        // 408, 429, and 409 journal_busy are Retry on both SAVE and START
+        val busyBody = "{\"error\":\"busy\",\"reason_code\":\"journal_busy\"}".toByteArray(Charsets.UTF_8)
+        for (op in listOf(MobileImportOperation.SAVE, MobileImportOperation.START)) {
+            assertEquals(MobileImportOutcome.Retry("http-408"), classifyMobileImportResponse(op, 408, errBody))
+            assertEquals(MobileImportOutcome.Retry("http-429"), classifyMobileImportResponse(op, 429, errBody))
+            assertEquals(MobileImportOutcome.Retry("journal-busy"), classifyMobileImportResponse(op, 409, busyBody))
+        }
+
         // 400 with kind already_imported and reason_code other is NeedsAttention
         val otherReasonBody = "{\"error\":\"custom\",\"reason_code\":\"other\",\"kind\":\"already_imported\"}".toByteArray(Charsets.UTF_8)
         assertEquals(

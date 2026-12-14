@@ -43,5 +43,15 @@ class ScreenshotsTileLineTest {
             screenshotsTileLine(PhoneScreenshotsState(accessGranted = true, firstSetUp = false), paired = true),
             "turned off, re-chosen or re-paired: the shared off line, not the first set-up's",
         )
+        assertNull(
+            screenshotsTileLine(PhoneScreenshotsState(accessLost = true, confirmed = false, enabled = false), paired = true),
+            "pre-confirm accessLost never raises A7 on the tile",
+        )
+        assertEquals(
+            ScreenshotsTileLine.A7,
+            screenshotsTileLine(PhoneScreenshotsState(accessLost = true, confirmed = true, enabled = false), paired = true),
+        )
+        assertEquals("android.screenshots.couldntcountscreenshots", screenshotsCountFailedKey(confirmed = false))
+        assertEquals("android.screenshots.check.failed", screenshotsCountFailedKey(confirmed = true))
     }
 }

@@ -430,20 +430,71 @@ class PhoneFoldersStateTest {
             buildFolderRowSubLine(receivingFolder, SourceState.ON, paired = true, capability = true, folderPhotosCapability = true),
         )
 
-        // Disjoint waiting counts combine only when shared photo path is active.
+        // Home folders tile shows folder name(s), never sync-queue counts; list rows still show combined waiting.
         val waitingState = PhoneFoldersState(
             folders = listOf(disjointWaitingFolder),
             folderPhotosCapability = true,
             paired = true,
         )
+        assertEquals("Camera", foldersSourceSubLine(waitingState, paired = true))
+        assertEquals("Camera", foldersSourceSubLine(waitingState.copy(folderPhotosCapability = false), paired = true))
         assertEquals(
-            phoneText("android.folders.tile.waiting", "count" to 5),
-            foldersSourceSubLine(waitingState, paired = true),
+            phoneText(
+                "android.source.shared.pair",
+                "first" to sourceStateCopy(SourceState.ON),
+                "second" to phoneText("android.folders.tile.waiting", "count" to 5),
+            ),
+            buildFolderRowSubLine(disjointWaitingFolder, SourceState.ON, paired = true, capability = true, folderPhotosCapability = true),
         )
         assertEquals(
-            phoneText("android.folders.tile.waiting", "count" to 2),
-            foldersSourceSubLine(waitingState.copy(folderPhotosCapability = false), paired = true),
+            phoneText(
+                "android.source.shared.pair",
+                "first" to sourceStateCopy(SourceState.ON),
+                "second" to phoneText("android.folders.tile.waiting", "count" to 2),
+            ),
+            buildFolderRowSubLine(disjointWaitingFolder, SourceState.ON, paired = true, capability = true, folderPhotosCapability = false),
         )
+    }
+
+    @Test
+    fun folderPhotoAttentionRollsUpOnlyWhenPhotoCardIsActiveAndCapable() {
+        val accessAttention = CollectionAttention(code = "folder_access_lost")
+        val checkAttention = CollectionAttention(code = "scan_failed")
+        val activePhotoAttention = summary(
+            id = "Camera",
+            mode = FolderMode.ON,
+            photoPathOptedIn = true,
+            photoStatus = photoStatus(attention = accessAttention),
+        )
+        val capable = PhoneFoldersState(
+            folders = listOf(activePhotoAttention),
+            folderPhotosCapability = true,
+            paired = true,
+        )
+        assertEquals(SourceState.NEEDS_ATTENTION, folderSummaryState(activePhotoAttention, folderPhotosCapability = true))
+        assertEquals(SourceState.NEEDS_ATTENTION, foldersTileState(capable))
+        assertEquals(
+            phoneText("android.folders.photos.attention.access", "folder" to "Camera"),
+            foldersSourceSubLine(capable, paired = true),
+        )
+        assertTrue(
+            buildFolderRowSubLine(activePhotoAttention, SourceState.NEEDS_ATTENTION, paired = true, capability = true, folderPhotosCapability = true)
+                .contains(phoneText("android.folders.photos.attention.access", "folder" to "Camera")),
+        )
+
+        val activeCheckAttention = activePhotoAttention.copy(photoStatus = photoStatus(attention = checkAttention))
+        assertEquals(
+            phoneText("android.folders.photos.attention.check", "folder" to "Camera"),
+            foldersSourceSubLine(capable.copy(folders = listOf(activeCheckAttention)), paired = true),
+        )
+
+        // Negative twins: OFF, SETTING_UP, !photoPathOptedIn, !kinds.photos, or capability != true stay calm.
+        assertEquals(SourceState.ON, foldersTileState(capable.copy(folderPhotosCapability = false)))
+        assertEquals(SourceState.ON, foldersTileState(capable.copy(folderPhotosCapability = null)))
+        assertEquals(SourceState.OFF, foldersTileState(capable.copy(folders = listOf(activePhotoAttention.copy(mode = FolderMode.OFF)))))
+        assertEquals(SourceState.SETTING_UP, foldersTileState(capable.copy(folders = listOf(activePhotoAttention.copy(mode = FolderMode.SETTING_UP)))))
+        assertEquals(SourceState.ON, foldersTileState(capable.copy(folders = listOf(activePhotoAttention.copy(photoPathOptedIn = false)))))
+        assertEquals(SourceState.ON, foldersTileState(capable.copy(folders = listOf(activePhotoAttention.copy(kinds = FolderKinds(photos = false))))))
     }
 
     @Test

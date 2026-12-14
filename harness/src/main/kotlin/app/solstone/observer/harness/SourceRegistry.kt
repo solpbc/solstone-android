@@ -249,6 +249,21 @@ class SourceRegistry(
      * Calling it from a permission-refresh hook would re-enter `refreshPermissions`, which is what
      * calls the hook. [backfill] is the reentrant-safe form.
      */
+    fun restartStoppedEngines() {
+        val inputs = controller.globalFactInputs()
+        val globalFacts = sourceFactsFor(inputs)
+        var changed = false
+        for (b in bound) {
+            if (b.registration.runsWithoutObserver) continue
+            if (!b.isStarted()) continue
+            if (!b.registration.requiredPermissionsGranted(inputs.permissionStatus)) continue
+            if (b.status(globalFacts, inputs.permissionStatus).reason != ReasonCode.ENGINE_STOPPED) continue
+            b.actuate(retryFailedStart = true)
+            changed = true
+        }
+        if (changed) refreshSubscribers()
+    }
+
     private fun backfillAlreadyRunningSources() {
         val status = runCatching { controller.refreshPermissions() }.getOrNull() ?: return
         backfill(status)
@@ -477,6 +492,8 @@ class SourceRegistry(
             return conditionFor(wish)
         }
 
+        fun isStarted(): Boolean = synchronized(lock) { started }
+
         fun status(globalFacts: SourceFacts, permissionStatus: PermissionStatus): SourceStatus {
             val (wish, isExpressed) = synchronized(lock) {
                 wishes.getValue(sourceId) to (sourceId in expressed)
@@ -548,6 +565,7 @@ class SourceRegistry(
                 fgsHeartbeatFresh = true,
                 providerEmitting = true,
                 storageOk = globalFacts.storageOk,
+                identityPersistenceOk = true,
                 pairing = PairingFact.PAIRED,
                 silenced = condition?.silenced ?: SilencedFact.UNKNOWN,
                 engineStartIssued = started,
@@ -565,8 +583,9 @@ class SourceRegistry(
                 // conflation as `Absent` vs `Unreadable`, one level down.
                 paused = condition?.paused == true || (registration.pauseWithObserver && ownerStopped()),
                 foregroundTypeHeld = foregroundTypeHeld,
-                startRefused = controller.lastStartRefused,
+                startRefused = controller.lastStartRefused && condition?.running != true,
                 forcedReason = registration.reasonWhenOff?.invoke(),
+                deviceRebooted = !globalFacts.fgsHeartbeatFresh,
             )
         }
 
@@ -581,9 +600,13 @@ class SourceRegistry(
                                 SourceToggleResult.AwaitingObserver
                             } else {
                                 var alreadyStarted = synchronized(lock) { started }
-                                if (alreadyStarted && retryFailedStart &&
-                                    registration.reasonWhenOff?.invoke() == ReasonCode.AUDIO_START_FAILED
-                                ) {
+                                val restartableReason = registration.reasonWhenOff?.invoke()
+                                val shouldRestartEngine = alreadyStarted && retryFailedStart && (
+                                    restartableReason == ReasonCode.AUDIO_START_FAILED ||
+                                        restartableReason == ReasonCode.CAMERA_CAPTURE_FAILED ||
+                                        !inner.condition().running
+                                )
+                                if (shouldRestartEngine) {
                                     inner.stop()
                                     synchronized(lock) { started = false }
                                     alreadyStarted = false

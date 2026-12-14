@@ -334,7 +334,7 @@ class FoldersSession(
             publishLocked()
             try {
                 activeSignal.set(CancellationSignal())
-                engine.scanAll(onlyFolderId = folderId)
+                engine.scanAll(onlyFolderId = folderId, manual = true)
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
                 }
@@ -465,7 +465,7 @@ class FoldersSession(
                 ) {
                     fs.forgetTree(previousUri)
                 }
-                engine.scanAll(onlyFolderId = folderId)
+                engine.scanAll(onlyFolderId = folderId, manual = true)
                 if (hasPendingWorkToQueueLocked()) onQueued()
                 publishLocked()
                 schedulePendingPhotoProbesAsync()
@@ -654,7 +654,7 @@ class FoldersSession(
         checks.submit {
             if (engine.resumeFolder(folderId)) {
                 syncRegistryWishLocked()
-                engine.scanAll(onlyFolderId = folderId)
+                engine.scanAll(onlyFolderId = folderId, manual = true)
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
                 }
@@ -737,9 +737,12 @@ class FoldersSession(
         val list = ui.folders
         if (list.isEmpty()) return FoldersRegistryStatus()
         val activeOrPaused = list.filter { it.mode == FolderMode.ON || it.mode == FolderMode.PAUSED }
-        val anyAttention = list.any { it.attention != null }
+        val photoCap = ui.folderPhotosCapability
+        val anyAttention = list.any { it.attention != null || it.hasActivePhotoAttention(photoCap) }
         val anyLostGrant = list.any { it.attention == FolderAttention.PERMISSION_LOST }
-        val anyOn = list.any { it.mode == FolderMode.ON && it.attention == null && !it.pausedByApp }
+        val anyOn = list.any {
+            it.mode == FolderMode.ON && it.attention == null && !it.hasActivePhotoAttention(photoCap) && !it.pausedByApp
+        }
         val allPaused = activeOrPaused.isNotEmpty() && activeOrPaused.all { it.mode == FolderMode.PAUSED || it.pausedByApp }
         return FoldersRegistryStatus(
             anyConfigured = true,

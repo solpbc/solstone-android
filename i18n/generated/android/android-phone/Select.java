@@ -91,6 +91,7 @@ public final class Select {
             case "android.calendar.preview.couldn.t.finish.check": return "m616e64726f69642e63616c656e6461722e707265766965772e636f756c646e2e742e66696e6973682e636865636b";
             case "android.calendar.resume.calendar": return "m616e64726f69642e63616c656e6461722e726573756d652e63616c656e646172";
             case "android.calendar.six.months": return "m616e64726f69642e63616c656e6461722e7369782e6d6f6e746873";
+            case "android.calendar.turn.off": return "m616e64726f69642e63616c656e6461722e7475726e2e6f6666";
             case "android.calendar.what.s.already.journal.stays": return "m616e64726f69642e63616c656e6461722e776861742e732e616c72656164792e6a6f75726e616c2e7374617973";
             case "android.calendar.while.calendar.solstone.app.checks": return "m616e64726f69642e63616c656e6461722e7768696c652e63616c656e6461722e736f6c73746f6e652e6170702e636865636b73";
             case "android.dashboard.cancelled": return "m616e64726f69642e64617368626f6172642e63616e63656c6c6564";
@@ -756,6 +757,7 @@ public final class Select {
             case "android.screenshots.bringin": return "m616e64726f69642e73637265656e73686f74732e6272696e67696e";
             case "android.screenshots.cantreadanymore": return "m616e64726f69642e73637265656e73686f74732e63616e7472656164616e796d6f7265";
             case "android.screenshots.cantreadfolder": return "m616e64726f69642e73637265656e73686f74732e63616e7472656164666f6c646572";
+            case "android.screenshots.check.failed": return "m616e64726f69642e73637265656e73686f74732e636865636b2e6661696c6564";
             case "android.screenshots.choosefolder": return "m616e64726f69642e73637265656e73686f74732e63686f6f7365666f6c646572";
             case "android.screenshots.choosefolder2": return "m616e64726f69642e73637265656e73686f74732e63686f6f7365666f6c64657232";
             case "android.screenshots.choosehowfarback": return "m616e64726f69642e73637265656e73686f74732e63686f6f7365686f776661726261636b";
@@ -878,6 +880,7 @@ public final class Select {
             case "android.source.another.app.has.microphone.or": return "m616e64726f69642e736f757263652e616e6f746865722e6170702e6861732e6d6963726f70686f6e652e6f72";
             case "android.source.audio.intake.may.resume.after": return "m616e64726f69642e736f757263652e617564696f2e696e74616b652e6d61792e726573756d652e6166746572";
             case "android.source.audio.off.setting.may.not": return "m616e64726f69642e736f757263652e617564696f2e6f66662e73657474696e672e6d61792e6e6f74";
+            case "android.source.camera.capture.failed": return "m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564";
             case "android.source.checked": return "m616e64726f69642e736f757263652e636865636b6564";
             case "android.source.connected": return "m616e64726f69642e736f757263652e636f6e6e6563746564";
             case "android.source.couldn.t.confirm.stop.was": return "m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173";
@@ -887,6 +890,7 @@ public final class Select {
             case "android.source.device.low.storage.free.up": return "m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570";
             case "android.source.device.not.processed.until.connect": return "m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374";
             case "android.source.device.restarted.intake.didn.t": return "m616e64726f69642e736f757263652e6465766963652e7265737461727465642e696e74616b652e6469646e2e74";
+            case "android.source.engine.stopped": return "m616e64726f69642e736f757263652e656e67696e652e73746f70706564";
             case "android.source.firstreceived": return "m616e64726f69642e736f757263652e66697273747265636569766564";
             case "android.source.garmin.appmissing": return "m616e64726f69642e736f757263652e6761726d696e2e6170706d697373696e67";
             case "android.source.garmin.connectmissing": return "m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746d697373696e67";
@@ -897,6 +901,7 @@ public final class Select {
             case "android.source.garmin.norecent": return "m616e64726f69642e736f757263652e6761726d696e2e6e6f726563656e74";
             case "android.source.garmin.notpaired": return "m616e64726f69642e736f757263652e6761726d696e2e6e6f74706169726564";
             case "android.source.garmin.openconnect": return "m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e656374";
+            case "android.source.garmin.openconnectiq": return "m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e6563746971";
             case "android.source.garmin.updateconnect": return "m616e64726f69642e736f757263652e6761726d696e2e757064617465636f6e6e656374";
             case "android.source.garmin.watchfull": return "m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c";
             case "android.source.getting.ready": return "m616e64726f69642e736f757263652e67657474696e672e7265616479";
@@ -916,6 +921,7 @@ public final class Select {
             case "android.source.lastcheck": return "m616e64726f69642e736f757263652e6c617374636865636b";
             case "android.source.lastcheck2": return "m616e64726f69642e736f757263652e6c617374636865636b32";
             case "android.source.licenses": return "m616e64726f69642e736f757263652e6c6963656e736573";
+            case "android.source.location.services.off": return "m616e64726f69642e736f757263652e6c6f636174696f6e2e73657276696365732e6f6666";
             case "android.source.manage.local.storage": return "m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765";
             case "android.source.managephonestorage": return "m616e64726f69642e736f757263652e6d616e61676570686f6e6573746f72616765";
             case "android.source.materialstaysdevicesuntil": return "m616e64726f69642e736f757263652e6d6174657269616c737461797364657669636573756e74696c";
@@ -924,6 +930,7 @@ public final class Select {
             case "android.source.notcheckedyet": return "m616e64726f69642e736f757263652e6e6f74636865636b6564796574";
             case "android.source.nothing.has.come.recently": return "m616e64726f69642e736f757263652e6e6f7468696e672e6861732e636f6d652e726563656e746c79";
             case "android.source.offline": return "m616e64726f69642e736f757263652e6f66666c696e65";
+            case "android.source.open.location.settings": return "m616e64726f69642e736f757263652e6f70656e2e6c6f636174696f6e2e73657474696e6773";
             case "android.source.other.sources.stopped.unexpectedly": return "m616e64726f69642e736f757263652e6f746865722e736f75726365732e73746f707065642e756e65787065637465646c79";
             case "android.source.paused": return "m616e64726f69642e736f757263652e706175736564";
             case "android.source.paused.resume.start.intake.again": return "m616e64726f69642e736f757263652e7061757365642e726573756d652e73746172742e696e74616b652e616761696e";
@@ -953,6 +960,8 @@ public final class Select {
             case "android.source.turn.any.time": return "m616e64726f69642e736f757263652e7475726e2e616e792e74696d65";
             case "android.source.unknownjournal": return "m616e64726f69642e736f757263652e756e6b6e6f776e6a6f75726e616c";
             case "android.source.waitingwatch": return "m616e64726f69642e736f757263652e77616974696e677761746368";
+            case "android.source.watch.updateplayservices": return "m616e64726f69642e736f757263652e77617463682e757064617465706c61797365727669636573";
+            case "android.source.watch.updatesolstone": return "m616e64726f69642e736f757263652e77617463682e757064617465736f6c73746f6e65";
             case "android.source.while.solstone.app.takes.photo": return "m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e70686f746f";
             case "android.source.while.solstone.app.takes.video": return "m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f";
             case "android.status.all.caught.up": return "m616e64726f69642e7374617475732e616c6c2e6361756768742e7570";

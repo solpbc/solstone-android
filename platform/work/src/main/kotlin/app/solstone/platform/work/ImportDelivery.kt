@@ -656,15 +656,7 @@ private fun deliverResumable(
                     val dedup = probeAlreadyCompleted(wire, store, id, createReq, instanceId, journalVersion, pairingCurrent, retried)
                     if (dedup != null) return dedup
                 }
-                store.recordAttention(
-                    id = id,
-                    error = "upload expired",
-                    reasonCode = "upload_not_found",
-                    kind = null,
-                    instance = instanceId,
-                    journalVersion = journalVersion,
-                )
-                return ItemStep.DONE
+                return handleExpiredUploadSession(store, id, "upload expired", instanceId, journalVersion, retried)
             }
             ResumableStatusOutcome.AuthStop -> return ItemStep.AUTH_STOP
             is ResumableStatusOutcome.Retry -> {
@@ -837,8 +829,7 @@ private fun deliverResumable(
                             }
                         }
                         ResumableStatusOutcome.UploadNotFound -> {
-                            store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
-                            return ItemStep.DONE
+                            return handleExpiredUploadSession(store, id, "upload expired", instanceId, journalVersion, retried)
                         }
                         ResumableStatusOutcome.AuthStop -> return ItemStep.AUTH_STOP
                         is ResumableStatusOutcome.Retry -> {
@@ -863,8 +854,7 @@ private fun deliverResumable(
                     }
                 }
                 is ResumableChunkOutcome.UploadNotFound -> {
-                    store.recordAttention(id, chunkOutcome.error, "upload_not_found", null, instanceId, journalVersion)
-                    return ItemStep.DONE
+                    return handleExpiredUploadSession(store, id, chunkOutcome.error, instanceId, journalVersion, retried)
                 }
                 is ResumableChunkOutcome.InsufficientSpace -> {
                     store.recordAttention(id, chunkOutcome.error, chunkOutcome.reasonCode, null, instanceId, journalVersion)
@@ -918,8 +908,7 @@ private fun deliverResumable(
                         }
                     }
                     ResumableStatusOutcome.UploadNotFound -> {
-                        store.recordAttention(id, "upload expired", "upload_not_found", null, instanceId, journalVersion)
-                        return ItemStep.DONE
+                        return handleExpiredUploadSession(store, id, "upload expired", instanceId, journalVersion, retried)
                     }
                     ResumableStatusOutcome.AuthStop -> return ItemStep.AUTH_STOP
                     is ResumableStatusOutcome.Retry -> {
@@ -943,8 +932,7 @@ private fun deliverResumable(
             is ResumableCommitOutcome.UploadNotFound -> {
                 val dedup = probeAlreadyCompleted(wire, store, id, createReq, instanceId, journalVersion, pairingCurrent, retried)
                 if (dedup != null) return dedup
-                store.recordAttention(id, commitOutcome.error, "upload_not_found", null, instanceId, journalVersion)
-                return ItemStep.DONE
+                return handleExpiredUploadSession(store, id, commitOutcome.error, instanceId, journalVersion, retried)
             }
             is ResumableCommitOutcome.InsufficientSpace -> {
                 store.recordAttention(id, commitOutcome.error, commitOutcome.reasonCode, null, instanceId, journalVersion)
@@ -1077,6 +1065,25 @@ private fun save(wire: MobileImportClient, descriptor: ImportItemDescriptor): Mo
         )
     }
     return wire.save(item)
+}
+
+private const val MAX_EXPIRED_SESSION_RESETS = 2
+
+private fun handleExpiredUploadSession(
+    store: ImportCustodyStore,
+    id: String,
+    error: String,
+    instanceId: String,
+    journalVersion: String,
+    retried: (stage: String, cause: String) -> Unit,
+): ItemStep {
+    val resets = store.incrementExpiredUploadReset(id)
+    if (resets <= MAX_EXPIRED_SESSION_RESETS && store.clearUploadSession(id)) {
+        retried("upload-expired", "upload_not_found")
+        return ItemStep.RETRY
+    }
+    store.recordAttention(id, error, "upload_not_found", null, instanceId, journalVersion)
+    return ItemStep.DONE
 }
 
 private class FileImportSource(private val input: InputStream) : MobileImportSource {

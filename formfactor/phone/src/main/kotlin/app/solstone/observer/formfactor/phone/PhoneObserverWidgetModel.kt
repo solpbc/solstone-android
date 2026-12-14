@@ -44,6 +44,14 @@ data class PhoneObserverWidgetModel(
     val colors: Set<PhoneObserverWidgetColorRole>,
 )
 
+private val FGS_CAPTURE_SOURCE_IDS = setOf("audio", "camera", "location", "screen")
+
+private val AUDIO_CHOICE_NOTICE_REASONS = setOf(
+    ReasonCode.AUDIO_CHOICE_NOT_SAVED,
+    ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE,
+    ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE,
+)
+
 fun presentAudioOffNotice(
     model: SourcesReadModel?,
     notice: ReasonCode,
@@ -54,10 +62,13 @@ fun presentAudioOffNotice(
         reason = notice,
     )
     val updatedSources = model.sources.map { source ->
-        val shouldRewrite = source.sourceId == "audio" ||
-            source.state == SourceState.ON ||
-            source.state == SourceState.SETTING_UP ||
-            source.state == SourceState.PAUSED
+        val shouldRewrite = when (notice) {
+            in AUDIO_CHOICE_NOTICE_REASONS -> source.sourceId == "audio"
+            ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY ->
+                source.sourceId in FGS_CAPTURE_SOURCE_IDS &&
+                    source.state in setOf(SourceState.ON, SourceState.SETTING_UP, SourceState.PAUSED)
+            else -> source.sourceId == "audio"
+        }
         if (shouldRewrite) {
             source.copy(
                 state = SourceState.NEEDS_ATTENTION,

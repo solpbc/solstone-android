@@ -21,8 +21,10 @@ data class WatchSourcePageModel(
     /** The second relay line. A Garmin watch has one hop line instead, so this is null there. */
     val relayNoticeFull: String? = phoneText("android.wear.relay.notice.full"),
     val actionLabel: String? = null,
-    /** The action behind actionLabel when it is not reconnecting the journal (a Garmin dead end). */
+    /** The action behind actionLabel (store, companion app, or watch status retry). */
     val onAction: (() -> Unit)? = null,
+    val secondaryActionLabel: String? = null,
+    val onSecondaryAction: (() -> Unit)? = null,
     val oldPlayServicesNotice: String? = null,
     val waitingCount: Int? = null,
     val isSilenceStale: Boolean = true,
@@ -31,6 +33,8 @@ data class WatchSourcePageModel(
     val watchWaitingText: String? = null,
     val notice: String? = null,
     val storageLow: Boolean = false,
+    val needsAttention: Boolean = false,
+    val tileAttentionSummary: String? = null,
 ) {
     companion object {
         /**

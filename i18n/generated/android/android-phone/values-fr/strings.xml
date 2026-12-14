@@ -99,6 +99,7 @@
   <string name="m616e64726f69642e63616c656e6461722e707265766965772e636f756c646e2e742e66696e6973682e636865636b">"l’aperçu n’a pas abouti. vérifie l’accès au calendrier et l’espace disponible, puis réessaie."</string>
   <string name="m616e64726f69642e63616c656e6461722e726573756d652e63616c656e646172">"reprendre le calendrier"</string>
   <string name="m616e64726f69642e63616c656e6461722e7369782e6d6f6e746873">"six mois"</string>
+  <string name="m616e64726f69642e63616c656e6461722e7475726e2e6f6666">"turn off calendar"</string>
   <string name="m616e64726f69642e63616c656e6461722e776861742e732e616c72656164792e6a6f75726e616c2e7374617973">"ce qui est déjà dans ton journal y reste si tu mets un calendrier en pause ou si tu le désactives."</string>
   <string name="m616e64726f69642e63616c656e6461722e7768696c652e63616c656e6461722e736f6c73746f6e652e6170702e636865636b73">"tant que le calendrier est activé, l’app solstone le vérifie en arrière-plan. android peut retarder ces vérifications."</string>
   <string name="m616e64726f69642e64617368626f6172642e63616e63656c6c6564">"le déverrouillage ne s’est pas terminé. réessaie."</string>
@@ -952,6 +953,7 @@
   </plurals>
   <string name="m616e64726f69642e73637265656e73686f74732e63616e7472656164616e796d6f7265">"l’app solstone ne peut plus lire le dossier ⁨%1$s⁩. il a peut-être été déplacé. choisis-le à nouveau pour continuer à recevoir les captures d’écran."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e63616e7472656164666f6c646572">"impossible de lire le dossier ⁨%1$s⁩."</string>
+  <string name="m616e64726f69642e73637265656e73686f74732e636865636b2e6661696c6564">"couldn't check your screenshots folder right now."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e63686f6f7365666f6c646572">"choisir le dossier Screenshots"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e63686f6f7365666f6c64657232">"choisir le dossier"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e63686f6f7365686f776661726261636b">"choisis jusqu’où remonter, puis importe les captures d’écran."</string>
@@ -1060,7 +1062,7 @@
   <string name="m616e64726f69642e7368656c6c61637469766974792e636f6e6e656374616761696e">"reconnecter"</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e636f707966756c6c6c696e6b63686174">"copie le lien complet de ta conversation et rouvre-le."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e676f6f676c65706c617973657276696365736e65656473">"les Services Google Play sont à vérifier. active-les ou mets-les à jour dans les paramètres du téléphone pour reprendre l’acheminement depuis la montre."</string>
-  <string name="m616e64726f69642e7368656c6c61637469766974792e68656c646d6174657269616c636f756c646e6f74">"impossible de lire les éléments en attente. vérifie le stockage dans les paramètres du téléphone et rouvre solstone."</string>
+  <string name="m616e64726f69642e7368656c6c61637469766974792e68656c646d6174657269616c636f756c646e6f74">"couldn't read watch status right now."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e6a6f75726e616c64656c697665727977616974696e67636865636b">"l’acheminement vers ton journal est en attente. vérifie la connexion depuis la fiche de ton journal. les éléments restent sur ce téléphone."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e6a6f75726e616c6c696e6b69736e74">"ce lien vers le journal est invalide."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e6a6f75726e616c6e6f6c6f6e67657261636365707473">"ton journal n’accepte plus ce téléphone. reconnecte-le et confirme la marque du journal. les éléments en attente restent sur tes appareils."</string>
@@ -1074,6 +1076,7 @@
   <string name="m616e64726f69642e736f757263652e616e6f746865722e6170702e6861732e6d6963726f70686f6e652e6f72">"une autre app utilise le microphone, ou l’accès est désactivé. l’audio reprend de lui-même dès que le microphone se libère ou que l’accès est rétabli."</string>
   <string name="m616e64726f69642e736f757263652e617564696f2e696e74616b652e6d61792e726573756d652e6166746572">"la réception audio peut reprendre après le redémarrage"</string>
   <string name="m616e64726f69642e736f757263652e617564696f2e6f66662e73657474696e672e6d61792e6e6f74">"la désactivation de l’audio n’a peut-être pas été enregistrée"</string>
+  <string name="m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564">"camera couldn't take a photo."</string>
   <string name="m616e64726f69642e736f757263652e636865636b6564">"dernier contact ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e636f6e6e6563746564">"connecté"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173">"impossible de confirmer l’enregistrement de l’arrêt"</string>
@@ -1083,6 +1086,7 @@
   <string name="m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570">"cet appareil manque d’espace. libère de la place avant de réactiver cette source."</string>
   <string name="m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374">"sur cet appareil, sans traitement avant que tu connectes un journal."</string>
   <string name="m616e64726f69642e736f757263652e6465766963652e7265737461727465642e696e74616b652e6469646e2e74">"cet appareil a redémarré et la réception n’a pas repris automatiquement"</string>
+  <string name="m616e64726f69642e736f757263652e656e67696e652e73746f70706564">"intake stopped unexpectedly."</string>
   <string name="m616e64726f69642e736f757263652e66697273747265636569766564">"première réception"</string>
   <string name="m616e64726f69642e736f757263652e6761726d696e2e6170706d697373696e67">"solstone n’est plus sur ta montre. installe-le depuis le Connect IQ Store pour l’utiliser à nouveau."</string>
   <string name="m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746d697373696e67">"solstone atteint ta montre Garmin via l’app Garmin Connect. installe-la et connecte-toi pour poursuivre l’acheminement."</string>
@@ -1097,6 +1101,7 @@
   <string name="m616e64726f69642e736f757263652e6761726d696e2e6e6f726563656e74">"aucun contact récent. garde ta montre près de ce téléphone avec Garmin Connect en cours d’exécution et ouvre solstone sur ta montre. les éléments en attente restent sur tes appareils."</string>
   <string name="m616e64726f69642e736f757263652e6761726d696e2e6e6f74706169726564">"connecte-toi à Garmin Connect et associe-y ta montre pour poursuivre l’acheminement."</string>
   <string name="m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e656374">"ouvrir Garmin Connect"</string>
+  <string name="m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e6563746971">"open Connect IQ Store"</string>
   <string name="m616e64726f69642e736f757263652e6761726d696e2e757064617465636f6e6e656374">"mettre à jour Garmin Connect"</string>
   <string name="m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c">"le stockage de ta montre est plein. garde ta montre près de ce téléphone pour que l’audio enregistré puisse être transféré."</string>
   <string name="m616e64726f69642e736f757263652e67657474696e672e7265616479">"préparation en cours…"</string>
@@ -1116,6 +1121,7 @@
   <string name="m616e64726f69642e736f757263652e6c617374636865636b">"dernier point de situation"</string>
   <string name="m616e64726f69642e736f757263652e6c617374636865636b32">"⁨%1$s⁩ au dernier point de situation"</string>
   <string name="m616e64726f69642e736f757263652e6c6963656e736573">"licences"</string>
+  <string name="m616e64726f69642e736f757263652e6c6f636174696f6e2e73657276696365732e6f6666">"location is off on this device."</string>
   <string name="m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765">"gérer le stockage local"</string>
   <string name="m616e64726f69642e736f757263652e6d616e61676570686f6e6573746f72616765">"gérer le stockage du téléphone"</string>
   <string name="m616e64726f69642e736f757263652e6d6174657269616c737461797364657669636573756e74696c">"les éléments restent sur tes appareils jusqu’à ce que tu connectes un journal et confirmes sa marque."</string>
@@ -1124,13 +1130,14 @@
   <string name="m616e64726f69642e736f757263652e6e6f74636865636b6564796574">"pas encore de point de situation"</string>
   <string name="m616e64726f69642e736f757263652e6e6f7468696e672e6861732e636f6d652e726563656e746c79">"rien reçu récemment"</string>
   <string name="m616e64726f69642e736f757263652e6f66666c696e65">"hors ligne"</string>
+  <string name="m616e64726f69642e736f757263652e6f70656e2e6c6f636174696f6e2e73657474696e6773">"open location settings"</string>
   <string name="m616e64726f69642e736f757263652e6f746865722e736f75726365732e73746f707065642e756e65787065637465646c79">"d’autres sources se sont arrêtées de façon inattendue"</string>
   <string name="m616e64726f69642e736f757263652e706175736564">"en pause"</string>
   <string name="m616e64726f69642e736f757263652e7061757365642e726573756d652e73746172742e696e74616b652e616761696e">"tu as mis cette source en pause. reprends-la pour relancer la réception."</string>
   <string name="m616e64726f69642e736f757263652e7065726d697373696f6e732e6e6565646564">"autorisations requises"</string>
   <string name="m616e64726f69642e736f757263652e70686f6e6573746f72616765616c6d6f737466756c6c">"le stockage du téléphone est presque plein. libère de l’espace dans les paramètres du téléphone."</string>
   <string name="m616e64726f69642e736f757263652e72656164792e7365742e7570">"à configurer"</string>
-  <string name="m616e64726f69642e736f757263652e726561736f6e2e636f756c646e2e742e72656163682e6a6f75726e616c">"on ne sait pas pourquoi ton journal n’a pas pu être joint."</string>
+  <string name="m616e64726f69642e736f757263652e726561736f6e2e636f756c646e2e742e72656163682e6a6f75726e616c">"the reason isn't clear."</string>
   <string name="m616e64726f69642e736f757263652e7265636f7264696e672e636f756c646e2e742e62652e7361766564">"l’enregistrement n’a pas pu être enregistré"</string>
   <string name="m616e64726f69642e736f757263652e726573756d652e696e74616b65">"reprendre la réception"</string>
   <string name="m616e64726f69642e736f757263652e72696768742e6e6f77">"en ce moment"</string>
@@ -1157,6 +1164,8 @@
   <string name="m616e64726f69642e736f757263652e7475726e2e616e792e74696d65">"tu peux l’activer à tout moment."</string>
   <string name="m616e64726f69642e736f757263652e756e6b6e6f776e6a6f75726e616c">"journal inconnu"</string>
   <string name="m616e64726f69642e736f757263652e77616974696e677761746368">"en attente de ta montre"</string>
+  <string name="m616e64726f69642e736f757263652e77617463682e757064617465706c61797365727669636573">"update Google Play services"</string>
+  <string name="m616e64726f69642e736f757263652e77617463682e757064617465736f6c73746f6e65">"update the solstone app"</string>
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e70686f746f">"tant que cette source est activée, l’app solstone prend une photo par minute avec ton appareil photo arrière et l’ajoute à ton journal."</string>
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f">"tant que cette source est activée, l’app solstone reçoit la vidéo de l’app ou de l’écran que tu choisis, y compris pendant que tu utilises d’autres apps. la vidéo reste sur cet appareil jusqu’à ce qu’elle puisse joindre ton journal."</string>
   <string name="m616e64726f69642e7374617475732e616c6c2e6361756768742e7570">"tout est à jour"</string>

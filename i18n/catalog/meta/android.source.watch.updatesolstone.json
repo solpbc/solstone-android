@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Watch detail button when the solstone app needs an update for watch delivery.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "521781368950c8a937b8d0ef08e368a215648e2630ae9c46c03999ff7852e302",
+  "risk": "routine",
+  "auto_merge": true
+}

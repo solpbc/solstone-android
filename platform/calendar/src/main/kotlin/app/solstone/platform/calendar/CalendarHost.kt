@@ -117,12 +117,13 @@ class CalendarSession(
         },
         needsAttention = needsAttention,
         onSealed = onSealed,
+        readFailureStreakFile = spoolDir.parent.resolve("calendar-read-streak"),
     )
 
     val ui: CalendarUiState get() = runtime.ui
 
     init {
-        watch = CalendarWatch(appContext) { submit { runtime.runCheck() } }
+        watch = CalendarWatch(appContext) { submit(interactive = false) { runtime.runCheck(interactive = false) } }
         runtime.onChanged = { onChanged(); paneListener() }
         CalendarRuntimes.current = this
     }
@@ -133,7 +134,7 @@ class CalendarSession(
 
     fun refreshPreview() {
         val t = runtime.currentTicket()
-        submit { if (runtime.currentTicket() == t) {
+        submit(interactive = true) { if (runtime.currentTicket() == t) {
             runtime.refreshPreview()
             if (!runtime.ui.resume && runtime.currentTicket() == t) runtime.count(t)
         } }
@@ -142,19 +143,19 @@ class CalendarSession(
     fun setHistory(kind: String) = setHistory(app.solstone.core.calendar.HistoryKind.valueOf(kind))
     fun setHistory(kind: app.solstone.core.calendar.HistoryKind) {
         val t = runtime.invalidate()
-        submit { runtime.setHistory(kind); if (!runtime.ui.resume && runtime.currentTicket() == t) runtime.count(t) }
+        submit(interactive = true) { runtime.setHistory(kind); if (!runtime.ui.resume && runtime.currentTicket() == t) runtime.count(t) }
     }
     fun setSelected(id: Long, selected: Boolean) {
         val t = runtime.invalidate()
-        submit { runtime.setSelected(id, selected); if (!runtime.ui.resume && runtime.currentTicket() == t) runtime.count(t) }
+        submit(interactive = true) { runtime.setSelected(id, selected); if (!runtime.ui.resume && runtime.currentTicket() == t) runtime.count(t) }
     }
-    fun count() { val t = runtime.invalidate(); submit { if (runtime.currentTicket() == t) runtime.count(t) } }
-    fun primary() { val t = runtime.invalidate(); submit { if (runtime.currentTicket() == t) runtime.primary(t) } }
-    fun abandon() { runtime.invalidate(); submit { runtime.abandon() } }
-    fun turnOff() { runtime.invalidate(); submit { runtime.turnOff() } }
+    fun count() { val t = runtime.invalidate(); submit(interactive = true) { if (runtime.currentTicket() == t) runtime.count(t) } }
+    fun primary() { val t = runtime.invalidate(); submit(interactive = true) { if (runtime.currentTicket() == t) runtime.primary(t) } }
+    fun abandon() { runtime.invalidate(); submit(interactive = false) { runtime.abandon() } }
+    fun turnOff() { runtime.invalidate(); submit(interactive = false) { runtime.turnOff() } }
     fun onPermissionResult(granted: Boolean) {
         val t = runtime.invalidate()
-        submit { runtime.onPermissionResult(granted); if (granted && !runtime.ui.resume && runtime.currentTicket() == t) runtime.count(t) }
+        submit(interactive = true) { runtime.onPermissionResult(granted); if (granted && !runtime.ui.resume && runtime.currentTicket() == t) runtime.count(t) }
     }
     /**
      * A new pairing, before it is confirmed: returns once the restart is saved, or false if that did
@@ -165,18 +166,22 @@ class CalendarSession(
         val saved = executor.submit<Unit> { runtime.restartFirstSetup() }
         return try { saved.get(30, TimeUnit.SECONDS); true } catch (_: Exception) { false }
     }
-    fun onProcessStart() = submit { runtime.onProcessStart() }
-    fun onOwnerStopped() { runtime.invalidate(); submit { runtime.suspendChecks() } }
+    fun onProcessStart() = submit(interactive = false) { runtime.onProcessStart() }
+    fun onOwnerStopped() { runtime.invalidate(); submit(interactive = false) { runtime.suspendChecks() } }
     fun onResume() {
         val t = runtime.currentTicket()
-        submit { if (runtime.currentTicket() == t) { runtime.onProcessStart(); runtime.runCheck(t) } }
+        submit(interactive = false) {
+            if (runtime.currentTicket() == t && runtime.onProcessStart()) {
+                runtime.runCheck(t, interactive = false)
+            }
+        }
     }
-    fun runCheck() { val t = runtime.currentTicket(); submit { runtime.runCheck(t) } }
+    fun runCheck(interactive: Boolean = false) { val t = runtime.currentTicket(); submit(interactive = interactive) { runtime.runCheck(t, interactive = interactive) } }
 
     fun runCheckBlocking(stopped: () -> Boolean = { false }): Boolean {
         val t = runtime.currentTicket()
         val future = executor.submit<Boolean> {
-            try { runtime.runCheck(t) } catch (error: Exception) { failure(error); false }
+            try { runtime.runCheck(t, interactive = false) } catch (error: Exception) { failure(error, interactive = false); false }
         }
         while (true) {
             if (stopped() || Thread.currentThread().isInterrupted) {
@@ -195,17 +200,17 @@ class CalendarSession(
         if (CalendarRuntimes.current === this) CalendarRuntimes.current = null
     }
 
-    private fun submit(block: () -> Unit) {
+    private fun submit(interactive: Boolean = false, block: () -> Unit) {
         executor.execute {
             try {
                 block()
-            } catch (error: Exception) { failure(error) }
+            } catch (error: Exception) { failure(error, interactive) }
         }
     }
 
-    private fun failure(error: Exception) {
+    private fun failure(error: Exception, interactive: Boolean = false) {
         android.util.Log.w("CalendarSource", "check failed: ${error.javaClass.simpleName}")
-        runCatching { runtime.recordFailure() }
+        runCatching { runtime.recordFailure(interactive = interactive) }
     }
 }
 

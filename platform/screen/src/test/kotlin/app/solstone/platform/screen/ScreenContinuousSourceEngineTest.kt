@@ -533,6 +533,47 @@ class ScreenContinuousSourceEngineTest {
     }
 
     @Test
+    fun passiveLowStorageWhileOffStaysQuietWhileBlockedStartAutoClearsAndDismissClearsFailure() {
+        val root = Files.createTempDirectory("screen-passive-storage").toFile()
+        var freeBytes = 500L
+        val storage = StorageStatus({ freeBytes }, minimumFreeBytes = 1_000L)
+        val holder = ScreenSessionHolder(SimpleProjectionManager(), {
+            DisplayMetrics().apply { widthPixels = 720; heightPixels = 1280; densityDpi = 320 }
+        }, {})
+        val engine = ScreenContinuousSourceEngine(
+            outputDirectory = root,
+            storageStatus = storage,
+            remuxer = FakeRemuxer(),
+            gaps = gapsOf(root),
+            sessionHolder = holder,
+            captureGate = ScreenCaptureGate(eligible = { false }),
+        )
+        try {
+            // Passive low storage while OFF must NOT emit STORAGE_FULL.
+            assertEquals(null, engine.reasonWhenOff())
+            // Screen lock via captureGate is normal OS idle gating, not owner pause.
+            assertFalse(engine.condition().paused)
+
+            // Explicit consent-blocked start latches STORAGE_FULL, then auto-clears once space recovers.
+            engine.recordStorageBlocked()
+            assertEquals(ReasonCode.STORAGE_FULL, engine.reasonWhenOff())
+            freeBytes = 2_000L
+            assertEquals(null, engine.reasonWhenOff())
+
+            // Re-latch and verify explicit dismissFailure clears immediately even while still low.
+            freeBytes = 500L
+            engine.recordStorageBlocked()
+            assertEquals(ReasonCode.STORAGE_FULL, engine.reasonWhenOff())
+            engine.dismissFailure()
+            assertEquals(null, engine.reasonWhenOff())
+        } finally {
+            engine.stop()
+            holder.stopSession()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun aStopperThatAlreadyEndedTheSessionKeepsCaptureFailed() {
         val root = Files.createTempDirectory("screen-stopper-failed").toFile()
         val time = java.util.concurrent.atomic.AtomicLong(1_700_000_000_000L)

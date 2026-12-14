@@ -254,6 +254,8 @@ class HarnessControllerRehydrateTest {
             identityStore = FakeIdentityStore(pairedHome()),
         )
         f.desiredStore.setDesiredOn(true)
+        f.heartbeat.fresh = false
+        f.heartbeat.startEvidence = false
 
         val diagnostics = f.controller.diagnostics()
 

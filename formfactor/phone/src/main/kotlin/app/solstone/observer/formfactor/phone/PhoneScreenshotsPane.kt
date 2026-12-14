@@ -40,7 +40,8 @@ private val A11 get() = phoneText("android.screenshots.screenshotcouldntcome")
 private val S7 get() = phoneText("android.screenshots.beforetoday")
 private val S9 get() = phoneText("android.screenshots.llseehowmany")
 private val S11 get() = phoneText("android.screenshots.choosehowfarback")
-private val S12 get() = phoneText("android.screenshots.couldntcountscreenshots")
+internal fun screenshotsCountFailedKey(confirmed: Boolean): String =
+    if (confirmed) "android.screenshots.check.failed" else "android.screenshots.couldntcountscreenshots"
 private val S14 get() = phoneText("android.screenshots.screenshotalreadyjournalstays")
 private val S15 get() = phoneText("android.screenshots.whatsalreadyjournal")
 private val S16 get() = phoneText("android.screenshots.pausedscreenshotstakewhile")
@@ -103,7 +104,7 @@ enum class ScreenshotsTileLine { A7, S16, S3, S21, S5, S2, S11 }
  * journal-version line can.
  */
 fun screenshotsTileLine(state: PhoneScreenshotsState, paired: Boolean): ScreenshotsTileLine? = when {
-    state.accessLost -> ScreenshotsTileLine.A7
+    state.accessLost && (state.confirmed || state.enabled) -> ScreenshotsTileLine.A7
     state.paused && state.enabled -> ScreenshotsTileLine.S16
     state.enabled && !paired -> ScreenshotsTileLine.S3
     state.enabled && state.capability == false -> ScreenshotsTileLine.S21
@@ -194,7 +195,7 @@ internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: Source
             if (s.enabled && s.capability == false) PaneNote(S21)
         }
         if (s.accessGranted && s.countFailed) {
-            PaneNote(S12)
+            PaneNote(phoneText(screenshotsCountFailedKey(s.confirmed)))
             TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
         }
         if (s.refusedSize > 0) PaneNote(A9)

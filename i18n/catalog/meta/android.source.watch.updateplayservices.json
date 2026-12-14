@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Watch detail button when Google Play services needs an update.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "1cfde12e4441e42210bf0d81233a4ce17aa5d8b4453313b2f174183b08f76f0c",
+  "risk": "routine",
+  "auto_merge": true
+}

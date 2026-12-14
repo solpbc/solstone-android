@@ -488,7 +488,7 @@ internal fun classifyMobileImportResponse(
     if (httpStatus == 401 || httpStatus == 403) {
         return MobileImportOutcome.AuthStop
     }
-    if (httpStatus in 500..599) {
+    if (httpStatus == 408 || httpStatus == 429 || httpStatus in 500..599) {
         return MobileImportOutcome.Retry("http-$httpStatus")
     }
     if (httpStatus == 200) {
@@ -535,6 +535,9 @@ internal fun classifyMobileImportResponse(
     val error = root["error"] as? String
     val reasonCode = root["reason_code"] as? String
     val kind = root["kind"] as? String
+    if (httpStatus == 409 && reasonCode == "journal_busy") {
+        return MobileImportOutcome.Retry("journal-busy")
+    }
     if (operation == MobileImportOperation.START &&
         httpStatus == 409 &&
         reasonCode == "import_preview_required" &&

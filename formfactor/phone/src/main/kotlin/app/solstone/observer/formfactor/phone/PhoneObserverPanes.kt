@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.SourcesReadModel
@@ -48,6 +49,9 @@ internal fun PhoneDetailPane(
     onGrantPermissions: (String) -> Unit,
     onConnectJournal: () -> Unit,
     onManageLocalStorage: () -> Unit,
+    onOpenLocationSettings: () -> Unit = {},
+    onRetryAudioOff: () -> Unit = {},
+    onDismissScreenFailure: () -> Unit = {},
     journalPaired: Boolean,
     journalFacts: PhoneJournalFacts,
     journalMarkPresentation: JournalMarkPresentation,
@@ -112,6 +116,9 @@ internal fun PhoneDetailPane(
             onGrantPermissions = onGrantPermissions,
             onConnectJournal = onConnectJournal,
             onManageLocalStorage = onManageLocalStorage,
+            onOpenLocationSettings = onOpenLocationSettings,
+            onRetryAudioOff = onRetryAudioOff,
+            onDismissScreenFailure = onDismissScreenFailure,
             journalPaired = journalPaired,
             journalFacts = journalFacts,
             journalMarkPresentation = journalMarkPresentation,
@@ -176,6 +183,9 @@ private fun PhoneDetailContent(
     onGrantPermissions: (String) -> Unit,
     onConnectJournal: () -> Unit,
     onManageLocalStorage: () -> Unit,
+    onOpenLocationSettings: () -> Unit = {},
+    onRetryAudioOff: () -> Unit = {},
+    onDismissScreenFailure: () -> Unit = {},
     journalPaired: Boolean,
     journalFacts: PhoneJournalFacts,
     journalMarkPresentation: JournalMarkPresentation,
@@ -258,7 +268,13 @@ private fun PhoneDetailContent(
             modifier = modifier,
         )
         PhoneRoute.Licences -> PhoneLicencesPane(modifier = modifier)
-        PhoneRoute.Import -> LocalPhoneImport.current.let { PhoneImportPane(modifier = modifier, state = it.state, actions = it.actions) }
+        PhoneRoute.Import -> LocalPhoneImport.current.let {
+            PhoneImportPane(
+                modifier = modifier,
+                state = it.state,
+                actions = it.actions.copy(onConnectJournal = onConnectJournal),
+            )
+        }
         PhoneRoute.AddMore -> PhoneAddMorePane(
             onOpenSource = onOpenSource,
             extraSourceIds = extraSourceIds,
@@ -362,7 +378,12 @@ private fun PhoneDetailContent(
             onBack = onPopDetail,
             modifier = modifier,
         )
-        is PhoneRoute.SourceDetail -> if (top.sourceId == "calendar") PhoneCalendarPane(modifier, sourceStateIn(loadState, "calendar")) else if (top.sourceId == "obsidian") PhoneObsidianPane(modifier, sourceStateIn(loadState, "obsidian")) else if (top.sourceId == "screenshots") PhoneScreenshotsPane(modifier, sourceStateIn(loadState, "screenshots")) else if (top.sourceId == "folders") PhoneFoldersListPane(onOpenFolder = onOpenFolder, modifier = modifier) else Box(
+        is PhoneRoute.SourceDetail -> if (top.sourceId == "calendar") PhoneCalendarPane(modifier, sourceStateIn(loadState, "calendar")) else if (top.sourceId == "obsidian") PhoneObsidianPane(modifier, sourceStateIn(loadState, "obsidian")) else if (top.sourceId == "screenshots") PhoneScreenshotsPane(modifier, sourceStateIn(loadState, "screenshots")) else if (top.sourceId == "folders") PhoneFoldersListPane(
+            onOpenFolder = onOpenFolder,
+            modifier = modifier,
+            storageFull = sourceReasonIn(loadState, "folders") == ReasonCode.STORAGE_FULL,
+            onManageLocalStorage = onManageLocalStorage,
+        ) else Box(
             modifier
                 .fillMaxSize()
                 .semantics { paneTitle = spokenPaneTitle(top) },
@@ -375,6 +396,9 @@ private fun PhoneDetailContent(
                 onConnectJournal = onConnectJournal,
                 onManageLocalStorage = onManageLocalStorage,
                 onToggle = { wish -> onToggle(top.sourceId, wish) },
+                onOpenLocationSettings = onOpenLocationSettings,
+                onRetryAudioOff = onRetryAudioOff,
+                onDismissScreenFailure = onDismissScreenFailure,
             )
         }
     }
@@ -383,4 +407,7 @@ private fun PhoneDetailContent(
 /** The state word a source page leads with, from the same read model the deck tile draws from. */
 internal fun sourceStateIn(loadState: LoadState<SourcesReadModel>, sourceId: String): SourceState? =
     (loadState as? LoadState.Loaded)?.value?.sources?.firstOrNull { it.sourceId == sourceId }?.state
+
+internal fun sourceReasonIn(loadState: LoadState<SourcesReadModel>, sourceId: String): ReasonCode? =
+    (loadState as? LoadState.Loaded)?.value?.sources?.firstOrNull { it.sourceId == sourceId }?.reason
 

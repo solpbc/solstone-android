@@ -5,6 +5,7 @@ package app.solstone.platform.camera.still
 
 import app.solstone.core.sources.CaptureExclusion
 import app.solstone.core.model.GapEvent
+import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SilencedFact
 import app.solstone.core.model.SourceKind
 import app.solstone.core.segment.SegmentPayload
@@ -19,12 +20,13 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 sealed interface StillCaptureResult {
     data class Image(val bytes: ByteArray) : StillCaptureResult
-    data class Failure(val cause: Throwable) : StillCaptureResult
+    data class Failure(val cause: Throwable, val transientBusy: Boolean = false) : StillCaptureResult
 }
 
 interface StillCamera {
@@ -56,6 +58,7 @@ class StillCaptureEngine(
     private val diag: (String) -> Unit = {},
 ) : ContinuousSourceEngine, PayloadBytesProvider {
     private val running = AtomicBoolean(false)
+    private val consecutiveFailures = AtomicInteger(0)
     private val currentToken = AtomicReference<Any?>(null)
     private val seq = AtomicLong(0)
     private val cache = ConcurrentHashMap<String, ByteArray>()
@@ -63,6 +66,7 @@ class StillCaptureEngine(
 
     override fun start(sink: EmissionSink) {
         if (!running.compareAndSet(false, true)) return
+        consecutiveFailures.set(0)
         val token = Any()
         currentToken.set(token)
         worker = Thread({ runWorker(sink, token) }, WORKER_THREAD_NAME).also { it.start() }
@@ -71,21 +75,31 @@ class StillCaptureEngine(
     override fun stop() {
         val localWorker = worker
         running.set(false)
+        consecutiveFailures.set(0)
         currentToken.set(null)
         localWorker?.interrupt()
         localWorker?.join(JOIN_TIMEOUT_MS)
         worker = null
     }
 
-    override fun condition(): SourceCondition =
-        SourceCondition(
+    fun reasonWhenOff(): ReasonCode? =
+        if (running.get() && consecutiveFailures.get() >= FAILURE_THRESHOLD) {
+            ReasonCode.CAMERA_CAPTURE_FAILED
+        } else {
+            null
+        }
+
+    override fun condition(): SourceCondition {
+        val failing = running.get() && consecutiveFailures.get() >= FAILURE_THRESHOLD
+        return SourceCondition(
             desiredOn = true,
             running = running.get(),
-            available = true,
-            needsAttention = false,
+            available = !failing,
+            needsAttention = failing,
             paused = false,
             silenced = SilencedFact.UNKNOWN,
         )
+    }
 
     override fun open(payload: SegmentPayload): InputStream {
         val bytes = cache.remove(payload.ref.name)
@@ -138,6 +152,9 @@ class StillCaptureEngine(
             val end = nowProvider()
             when (result) {
                 is StillCaptureResult.Failure -> {
+                    if (!result.transientBusy) {
+                        consecutiveFailures.incrementAndGet()
+                    }
                     if (!emitSafely(
                             sink,
                             gapEmission(start, end, "capture_failed type=${result.cause.javaClass.simpleName} message=${result.cause.message ?: ""}"),
@@ -151,6 +168,7 @@ class StillCaptureEngine(
                     if (result.bytes.isEmpty()) {
                         if (!emitSafely(sink, gapEmission(start, end, "empty_image"), token)) break
                     } else {
+                        consecutiveFailures.set(0)
                         val name = "camera-$start-${seq.getAndIncrement()}.jpg"
                         cache[name] = result.bytes
                         if (!emitSafely(sink, successEmission(start, end, name, result.bytes), token)) break
@@ -231,5 +249,6 @@ class StillCaptureEngine(
         const val STILL_EVERY_MS = 60_000L
         const val JOIN_TIMEOUT_MS = 5_000L
         const val WORKER_THREAD_NAME = "solstone-camera-source"
+        const val FAILURE_THRESHOLD = 3
     }
 }

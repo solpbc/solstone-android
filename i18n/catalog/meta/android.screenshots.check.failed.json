@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Screenshots detail notice when a background check fails on an already-confirmed screenshots folder.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "490c916cb51542abf9045e5041fc1ccd1f39be7b07f8573153f3ca5d1cb1c973",
+  "risk": "routine",
+  "auto_merge": true
+}

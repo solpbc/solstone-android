@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
+    "android.folders.android.bg.default" to PhoneMessage("m616e64726f69642e666f6c646572732e616e64726f69642e62672e64656661756c74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for changes when you open it, so changes can take a while to reach your journal."))),
     "android.folders.android.bg.proven" to PhoneMessage("m616e64726f69642e666f6c646572732e616e64726f69642e62672e70726f76656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for changes when you open it and from time to time in the background, so changes can take a while to reach your journal. after force-stopping the app, open it to start checking again."))),
     "android.folders.android.cant.read.page" to PhoneMessage("m616e64726f69642e666f6c646572732e616e64726f69642e63616e742e726561642e70616765", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app can't read %1\$s anymore. it may have moved. choose it again to keep changes coming in."))),
     "android.folders.android.cant.read.tile" to PhoneMessage("m616e64726f69642e666f6c646572732e616e64726f69642e63616e742e726561642e74696c65", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "can't read %1\$s."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
     "android.folders.page.backfill" to PhoneMessage("m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s of %2\$s items in your journal"))),
     "android.folders.paused.reason" to PhoneMessage("m616e64726f69642e666f6c646572732e7061757365642e726561736f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you paused syncing for this folder. changes wait on this device until you resume."))),
     "android.folders.photos.attention.access" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app can't read photos in %1\$s right now. choose the folder again to resume."))),
-    "android.folders.photos.attention.check" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't finish checking photos in %1\$s. check now to try again."))),
 )

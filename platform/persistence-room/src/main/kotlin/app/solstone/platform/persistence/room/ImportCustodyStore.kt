@@ -935,6 +935,92 @@ class ImportCustodyStore(
     }
 
     /**
+     * Increment and return the persisted count of silent `upload_not_found` session resets for [id].
+     * Stored in a sidecar file under [root] so WorkManager process restarts preserve the cap
+     * without bumping the Room schema.
+     */
+    fun incrementExpiredUploadReset(id: String): Int =
+        ImportRootLock.withLock(root) {
+            if (isUnsafeId(id)) return@withLock Int.MAX_VALUE
+            val counts = readExpiredUploadResetSidecar().toMutableMap()
+            val next = (counts[id] ?: 0) + 1
+            counts[id] = next
+            if (!writeExpiredUploadResetSidecar(counts)) return@withLock Int.MAX_VALUE
+            next
+        }
+
+    /** Clear any persisted `upload_not_found` reset counter for [id]. */
+    fun clearExpiredUploadReset(id: String) {
+        ImportRootLock.withLock(root) {
+            clearExpiredUploadResetLocked(id)
+        }
+    }
+
+    private fun clearExpiredUploadResetLocked(id: String) {
+        val counts = readExpiredUploadResetSidecar()
+        if (id in counts) {
+            writeExpiredUploadResetSidecar(counts - id)
+        }
+    }
+
+    private fun readExpiredUploadResetSidecar(): Map<String, Int> {
+        val path = root.resolve("expired-upload-resets.v1")
+        val raw = try {
+            if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) > 64 * 1024L) {
+                return emptyMap()
+            }
+            String(Files.readAllBytes(path), Charsets.UTF_8)
+        } catch (_: Exception) {
+            return emptyMap()
+        }
+        val result = LinkedHashMap<String, Int>()
+        for (line in raw.lineSequence()) {
+            if (line.isBlank()) continue
+            val parts = line.split('\t')
+            if (parts.size != 2) continue
+            val itemId = parts[0]
+            val count = parts[1].toIntOrNull() ?: continue
+            if (itemId.isNotEmpty() && count > 0) result[itemId] = count
+        }
+        return result
+    }
+
+    private fun writeExpiredUploadResetSidecar(counts: Map<String, Int>): Boolean {
+        val path = root.resolve("expired-upload-resets.v1")
+        if (counts.isEmpty()) {
+            return runCatching { Files.deleteIfExists(path); true }.getOrDefault(false)
+        }
+        val payload = buildString {
+            for ((itemId, count) in counts) {
+                if (count <= 0 || itemId.any { it == '\t' || it == '\n' || it == '\r' }) continue
+                append(itemId).append('\t').append(count).append('\n')
+            }
+        }
+        if (payload.isEmpty()) {
+            return runCatching { Files.deleteIfExists(path); true }.getOrDefault(false)
+        }
+        val tmp = root.resolve("expired-upload-resets.v1.tmp.${UUID.randomUUID()}")
+        return try {
+            Files.createDirectories(root)
+            Files.write(
+                tmp,
+                payload.toByteArray(Charsets.UTF_8),
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE,
+            )
+            try {
+                Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: Exception) {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING)
+            }
+            true
+        } catch (_: Exception) {
+            runCatching { Files.deleteIfExists(tmp) }
+            false
+        }
+    }
+
+    /**
      * When the device pairs with a different journal instance, discard persisted resumable upload
      * sessions (`upload_id`, confirmed offset, journal instance id) belonging to another journal
      * so every queued large file starts clean at offset 0 on the new journal while retaining its
@@ -963,6 +1049,7 @@ class ImportCustodyStore(
                 if ((try { dao.update(cleared) } catch (_: Exception) { 0 }) > 0) {
                     livePhases.remove(key)
                     resumingItems.remove(key)
+                    clearExpiredUploadResetLocked(row.id)
                     reset++
                 }
             }
@@ -1045,6 +1132,7 @@ class ImportCustodyStore(
             livePhases.remove(key)
             resumingItems.remove(key)
             cancelRequested.remove(key)
+            clearExpiredUploadResetLocked(id)
             event = ImportUploadProgressEvent(id, row.uploadId, row.uploadOffset, row.byteSize, "cancelled", row.uploadResumable)
             ImportCancelResult.RemovedLocally(row.uploadId, row.uploadInstanceId, row.byteSize)
         }
@@ -1067,6 +1155,7 @@ class ImportCustodyStore(
                 val deleted = try { dao.delete(id) } catch (_: Exception) { 0 }
                 if (deleted == 0) return@withLock ImportChange.REFUSED
                 remover.remove(root.resolve(id))
+                clearExpiredUploadResetLocked(id)
                 event = ImportUploadProgressEvent(id, row.uploadId, row.uploadOffset, row.byteSize, "cancelled", row.uploadResumable)
                 ImportChange.DONE
             } finally {
@@ -1356,7 +1445,12 @@ class ImportCustodyStore(
                 state = IMPORT_STATE_REVIEW_EXPIRED,
                 reviewExpired = true,
             )
-            if ((try { dao.update(updated) } catch (_: Exception) { 0 }) > 0) ImportChange.DONE else ImportChange.REFUSED
+            if ((try { dao.update(updated) } catch (_: Exception) { 0 }) > 0) {
+                clearExpiredUploadResetLocked(id)
+                ImportChange.DONE
+            } else {
+                ImportChange.REFUSED
+            }
         }
 
     /**
@@ -1395,7 +1489,12 @@ class ImportCustodyStore(
                 uploadOffset = 0L,
                 uploadResumable = false,
             )
-            if ((try { dao.update(updated) } catch (_: Exception) { 0 }) > 0) ImportChange.DONE else ImportChange.REFUSED
+            if ((try { dao.update(updated) } catch (_: Exception) { 0 }) > 0) {
+                clearExpiredUploadResetLocked(id)
+                ImportChange.DONE
+            } else {
+                ImportChange.REFUSED
+            }
         }
 
     /** Persisted 24h recent receipts (max 5 newest) for [instanceId], pruned on read. */
@@ -1574,6 +1673,7 @@ class ImportCustodyStore(
             instanceId = instanceId, deliveredAt = now)
         return try {
             dao.completeDelivery(delivered, receipt, now - RECENT_RECEIPT_WINDOW_MS, MAX_HANDOFF_RECEIPTS)
+            clearExpiredUploadResetLocked(row.id)
             val outcomes = readRecentOutcomeSidecar()
             if ((instanceId to row.id) in outcomes) {
                 writeRecentOutcomeSidecar(outcomes - (instanceId to row.id))
@@ -1605,6 +1705,7 @@ class ImportCustodyStore(
             livePhases.remove(key)
             resumingItems.remove(key)
             cancelRequested.remove(key)
+            clearExpiredUploadResetLocked(id)
             ImportChange.DONE
         }
 
@@ -1614,7 +1715,12 @@ class ImportCustodyStore(
             val row = try { dao.byId(id) } catch (_: Exception) { null } ?: return@withLock ImportChange.GONE
             if (kindKey(root, id) in inFlight) return@withLock ImportChange.IN_FLIGHT
             if (row.state == "delivered") return@withLock ImportChange.DELIVERED
-            if (resetAttention(id)) ImportChange.DONE else ImportChange.REFUSED
+            if (resetAttention(id)) {
+                clearExpiredUploadResetLocked(id)
+                ImportChange.DONE
+            } else {
+                ImportChange.REFUSED
+            }
         }
 
     /** Every item still on this device, oldest first, with where its attention came from. */

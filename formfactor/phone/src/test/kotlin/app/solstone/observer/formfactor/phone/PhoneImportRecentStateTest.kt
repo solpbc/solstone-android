@@ -37,7 +37,7 @@ class PhoneImportRecentStateTest {
     @Test
     fun onlyWhatWaitsOnTheOwnerKeepsStatusFromReadingCaughtUp() {
         val needsOwner = ImportRecentState.values().filter { it.needsOwner }.toSet()
-        assertEquals(setOf(ImportRecentState.NEEDS_YOU, ImportRecentState.JOURNAL_TOO_OLD), needsOwner)
+        assertEquals(setOf(ImportRecentState.NEEDS_YOU), needsOwner)
     }
 
     @Test

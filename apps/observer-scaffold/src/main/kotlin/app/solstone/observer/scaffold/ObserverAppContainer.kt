@@ -121,6 +121,11 @@ class ObserverAppContainer(
     )
     private val database: SolstonePersistenceDatabase = openSolstonePersistenceDatabase(context)
     private val spoolDir = context.filesDir.toPath().resolve("spool")
+    fun dismissScreenFailure() {
+        captureSetup.dismissScreenFailure()
+        sources.refreshSubscribers()
+    }
+
     fun persistenceDatabase(): SolstonePersistenceDatabase = database
     fun spoolDirectory(): java.nio.file.Path = spoolDir
     private val finisher = ConfirmedCopyFinisher(
@@ -316,6 +321,7 @@ class ObserverAppContainer(
 
     init {
         flavor.opportunisticSync?.diagnosticReporter = syncFailureReporter
+        controller.restartStoppedEngines = { sources.restartStoppedEngines() }
         if (spec.matchForegroundTypesToWishes) {
             controller.mediaProjectionPromotable = { ObserverForegroundService.isSessionPromotable() }
             controller.blockStartWhenEffectiveEmpty = {
@@ -353,7 +359,9 @@ class ObserverAppContainer(
                 ObserverForegroundService.refreshRunningCaptureTypes(context)
             }
             ObserverForegroundService.onScreenStorageBlocked = {
+                captureSetup.recordScreenStorageBlocked()
                 sources.setWish("screen", SourceWish.Off)
+                sources.refreshSubscribers()
             }
         }
         ObserverForegroundService.onDestroyCallback = {

@@ -543,7 +543,13 @@ class PhoneApplication : ObserverApplication(
     private var obsidianStopObservation: AutoCloseable? = null
     private fun startObsidianSession(container: ObserverAppContainer) {
         if (app.solstone.platform.obsidian.ObsidianRuntimes.current != null) return
-        container.obsidianNeedsAttention = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.fault != null }
+        container.obsidianNeedsAttention = {
+            val ui = app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui
+            ui != null && (
+                app.solstone.platform.obsidian.isObsidianAttentionFault(ui.fault, enabled = ui.enabled) ||
+                    (ui.enabled && ui.persistedReadFailure)
+                )
+        }
         container.obsidianHasAccess = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.hasAccess() == true }
         container.obsidianPaused = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.isPaused() == true }
         container.obsidianPending = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.unspooledPending ?: 0 }
@@ -688,7 +694,7 @@ class PhoneApplication : ObserverApplication(
     private fun startCalendarSession(container: ObserverAppContainer) {
         if (CalendarRuntimes.current != null) return
         container.calendarNeedsAttention = {
-            CalendarRuntimes.current?.ui?.let { it.readFailed || it.needsAttention } == true
+            CalendarRuntimes.current?.ui?.readFailed == true
         }
         CalendarSession(
             context = this,

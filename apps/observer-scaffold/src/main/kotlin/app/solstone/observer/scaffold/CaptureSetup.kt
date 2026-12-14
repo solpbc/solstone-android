@@ -23,6 +23,8 @@ data class CaptureSetup(
     val recoverAudio: (Path, SegmentDao, Set<String>) -> Unit = { _, _, _ -> },
     val inFlightScreenIds: () -> Set<String> = { emptySet() },
     val recoverScreen: (Path, SegmentDao, Set<String>) -> Unit = { _, _, _ -> },
+    val recordScreenStorageBlocked: () -> Unit = {},
+    val dismissScreenFailure: () -> Unit = {},
 )
 
 /** A screen session that did not start is one diagnostic. It does not set the engine's failure reason. */

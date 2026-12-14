@@ -156,7 +156,12 @@ fun createCaptureSetup(
                 engine = engine,
                 requiredPermissionsGranted = permCheck,
                 captureForegroundType = identity.captureForegroundType,
-                reasonWhenOff = if (identity.sourceId == AudioContinuousSourceEngine.SOURCE_ID) audio::reasonWhenOff else null,
+                reasonWhenOff = when (identity.sourceId) {
+                    AudioContinuousSourceEngine.SOURCE_ID -> audio::reasonWhenOff
+                    LocationContinuousSourceEngine.SOURCE_ID -> location::reasonWhenOff
+                    StillCaptureEngine.SOURCE_ID -> camera::reasonWhenOff
+                    else -> null
+                },
             )
         } + listOfNotNull(
             if (registerCalendarSource) {
@@ -419,6 +424,8 @@ fun createCaptureSetup(
                 manager.recover(inFlightIds)
             }
         },
+        recordScreenStorageBlocked = { screen?.recordStorageBlocked() },
+        dismissScreenFailure = { screen?.dismissFailure() },
     )
 }
 

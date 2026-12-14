@@ -47,6 +47,8 @@ enum class SourceDetailActionKind {
     GRANT_PERMISSIONS,
     CONNECT_JOURNAL,
     MANAGE_LOCAL_STORAGE,
+    OPEN_LOCATION_SETTINGS,
+    RETRY_AUDIO_OFF,
     /** The way back from `paused`, which § 5.1's sub-line promises and nothing offered. */
     RESUME_INTAKE,
 }
@@ -107,21 +109,26 @@ private fun reasonAction(reason: ReasonCode): SourceDetailAction? = when (reason
         SourceDetailAction(phoneText("android.shelf.connect.journal"), SourceDetailActionKind.CONNECT_JOURNAL)
     ReasonCode.STORAGE_FULL ->
         SourceDetailAction(phoneText("android.source.manage.local.storage"), SourceDetailActionKind.MANAGE_LOCAL_STORAGE)
+    ReasonCode.LOCATION_SERVICES_OFF ->
+        SourceDetailAction(phoneText("android.source.open.location.settings"), SourceDetailActionKind.OPEN_LOCATION_SETTINGS)
     ReasonCode.SERVICE_KILLED,
     ReasonCode.REBOOTED,
-    ReasonCode.FOREGROUND_TYPE_NOT_HELD -> SourceDetailAction(phoneText("android.source.start.intake.again"))
+    ReasonCode.FOREGROUND_TYPE_NOT_HELD,
+    ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY -> SourceDetailAction(phoneText("android.source.start.intake.again"))
+    ReasonCode.ENGINE_STOPPED -> SourceDetailAction(phoneText("android.source.start.intake.again"), SourceDetailActionKind.ENABLE_SOURCE)
     ReasonCode.FOREGROUND_START_NOT_ALLOWED -> SourceDetailAction(phoneText("android.push.start.intake"))
     ReasonCode.PERSISTENCE_FAILED -> SourceDetailAction(phoneText("android.migration.try.again"))
-    ReasonCode.AUDIO_START_FAILED -> SourceDetailAction(phoneText("android.migration.try.again"), SourceDetailActionKind.ENABLE_SOURCE)
+    ReasonCode.AUDIO_START_FAILED,
+    ReasonCode.CAMERA_CAPTURE_FAILED -> SourceDetailAction(phoneText("android.migration.try.again"), SourceDetailActionKind.ENABLE_SOURCE)
     ReasonCode.SCREEN_CAPTURE_FAILED -> SourceDetailAction(phoneText("android.source.turn.again"), SourceDetailActionKind.ENABLE_SOURCE)
+    ReasonCode.AUDIO_CHOICE_NOT_SAVED,
+    ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE,
+    ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE ->
+        SourceDetailAction(phoneText("android.migration.try.again"), SourceDetailActionKind.RETRY_AUDIO_OFF)
     // ⛔ No generic retry: a lack of recent input does not establish a restartable stall, and an
     // unreachable journal does not by itself make intake fail.
     ReasonCode.PROVIDER_SILENT,
     ReasonCode.TRANSPORT_UNAVAILABLE,
-    ReasonCode.AUDIO_CHOICE_NOT_SAVED,
-    ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE,
-    ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE,
-    ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY,
     ReasonCode.MICROPHONE_SILENCED,
     ReasonCode.DESIRED_OFF,
     ReasonCode.NONE -> null
@@ -130,41 +137,33 @@ private fun reasonAction(reason: ReasonCode): SourceDetailAction? = when (reason
 private fun reasonRetryIsHonest(reason: ReasonCode): Boolean = when (reason) {
     ReasonCode.SERVICE_KILLED,
     ReasonCode.REBOOTED,
+    ReasonCode.ENGINE_STOPPED,
     ReasonCode.FOREGROUND_START_NOT_ALLOWED,
     ReasonCode.FOREGROUND_TYPE_NOT_HELD,
     ReasonCode.AUDIO_START_FAILED,
+    ReasonCode.CAMERA_CAPTURE_FAILED,
+    ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY,
     ReasonCode.PERSISTENCE_FAILED -> true
     ReasonCode.PERMISSION_REVOKED,
     ReasonCode.AUTH_REVOKED,
     ReasonCode.UNPAIRED,
     ReasonCode.STORAGE_FULL,
+    ReasonCode.LOCATION_SERVICES_OFF,
     ReasonCode.PROVIDER_SILENT,
     ReasonCode.TRANSPORT_UNAVAILABLE,
     ReasonCode.AUDIO_CHOICE_NOT_SAVED,
     ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE,
     ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE,
-    ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY,
     ReasonCode.MICROPHONE_SILENCED,
     ReasonCode.SCREEN_CAPTURE_FAILED,
     ReasonCode.DESIRED_OFF,
     ReasonCode.NONE -> false
 }
 
-private val DEVICE_LEVEL_REASONS = setOf(
-    ReasonCode.AUTH_REVOKED,
-    ReasonCode.SERVICE_KILLED,
-    ReasonCode.PERSISTENCE_FAILED,
-)
-
 fun resolveSourceDetailReason(
     status: SourceStatus,
     observer: ObserverStatus,
-): ReasonCode = when {
-    status.reason != ReasonCode.NONE -> status.reason
-    status.wish != SourceWish.On -> ReasonCode.NONE
-    observer.reason in DEVICE_LEVEL_REASONS -> observer.reason
-    else -> ReasonCode.NONE
-}
+): ReasonCode = status.reason
 
 /**
  * `source detail` (§ 3): **verdict → plain-language reason → one action → the facts**,
@@ -192,6 +191,9 @@ internal fun PhoneSourceDetail(
     onManageLocalStorage: () -> Unit,
     modifier: Modifier = Modifier,
     onToggle: (SourceWish) -> Unit = {},
+    onOpenLocationSettings: () -> Unit = {},
+    onRetryAudioOff: () -> Unit = {},
+    onDismissScreenFailure: () -> Unit = {},
 ) {
     val readModel = (loadState as? LoadState.Loaded)?.value
     val paired = readModel?.observer?.paired == true
@@ -216,6 +218,9 @@ internal fun PhoneSourceDetail(
                         onConnectJournal = onConnectJournal,
                         onManageLocalStorage = onManageLocalStorage,
                         onToggle = onToggle,
+                        onOpenLocationSettings = onOpenLocationSettings,
+                        onRetryAudioOff = onRetryAudioOff,
+                        onDismissScreenFailure = onDismissScreenFailure,
                     )
                 }
             }
@@ -235,21 +240,26 @@ private fun WatchSourceDetailTemplate(
     onManageLocalStorage: () -> Unit,
 ) {
     Spacer(Modifier.height(ShellMetrics.sectionGap))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(VERDICT_TEST_TAG),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = when {
-                pageModel.firstReceiptEpochMs == null -> pageModel.startOnWatchInstruction
-                pageModel.isSilenceStale -> phoneText("android.source.waitingwatch")
-                else -> phoneText("android.source.heardwatch")
-            },
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+    if (isWatchSourceAttention(pageModel)) {
+        SourceVerdict(SourceState.NEEDS_ATTENTION)
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(VERDICT_TEST_TAG),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = when {
+                    pageModel.firstReceiptEpochMs == null -> pageModel.startOnWatchInstruction
+                    pageModel.isSilenceStale && (pageModel.watchWaitingCount ?: 0) > 0 ->
+                        phoneText("android.source.waitingwatch")
+                    else -> phoneText("android.source.heardwatch")
+                },
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
     }
 
     PaneNote(phoneText("android.source.sessioncontrolswatchphone"))
@@ -265,10 +275,22 @@ private fun WatchSourceDetailTemplate(
             Text(phoneText("android.shelf.connect.journal"))
         }
     }
-    if (pageModel.actionLabel != null && (paired || pageModel.onAction != null)) {
+    if (pageModel.actionLabel != null && pageModel.onAction != null) {
         Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-        Button(onClick = pageModel.onAction ?: onConnectJournal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Button(
+            onClick = requireNotNull(pageModel.onAction),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ACTION_TEST_TAG),
+        ) {
             Text(requireNotNull(pageModel.actionLabel))
+        }
+    }
+    if (pageModel.secondaryActionLabel != null && pageModel.onSecondaryAction != null) {
+        Spacer(Modifier.height(ShellMetrics.sectionGap))
+        OutlinedButton(
+            onClick = requireNotNull(pageModel.onSecondaryAction),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sourceDetailSecondaryAction"),
+        ) {
+            Text(requireNotNull(pageModel.secondaryActionLabel))
         }
     }
     if (pageModel.storageLow) {
@@ -309,6 +331,9 @@ private fun SourceDetailTemplate(
     onConnectJournal: () -> Unit,
     onManageLocalStorage: () -> Unit,
     onToggle: (SourceWish) -> Unit,
+    onOpenLocationSettings: () -> Unit = {},
+    onRetryAudioOff: () -> Unit = {},
+    onDismissScreenFailure: () -> Unit = {},
 ) {
     val rule = sourceDetailRule(status.state, reason)
     val subLine = sourceSubLine(status, paired)
@@ -347,7 +372,20 @@ private fun SourceDetailTemplate(
             onConnectJournal = onConnectJournal,
             onManageLocalStorage = onManageLocalStorage,
             onEnableSource = { onToggle(SourceWish.On) },
+            onOpenLocationSettings = onOpenLocationSettings,
+            onRetryAudioOff = onRetryAudioOff,
         )
+    }
+    if (status.sourceId == "screen" && status.wish == SourceWish.Off && status.state == SourceState.NEEDS_ATTENTION) {
+        Spacer(Modifier.height(ShellMetrics.sectionGap))
+        OutlinedButton(
+            onClick = onDismissScreenFailure,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(DISMISS_TEST_TAG),
+        ) {
+            Text(phoneText("android.journal.dismiss"))
+        }
     }
     if (status.state == SourceState.ON && !paired) {
         Spacer(Modifier.height(ShellMetrics.sectionSpacing))
@@ -410,9 +448,6 @@ private fun SourceDetailTemplate(
             if (status.wish == SourceWish.Off && status.wishExpressed && status.reason == ReasonCode.NONE) {
                 PaneNote(phoneText("android.source.session.ended.turn.again.choose"))
             }
-            if (status.reason == ReasonCode.STORAGE_FULL) {
-                PaneNote(phoneText("android.source.device.low.storage.free.up"))
-            }
         }
     }
     // The facts. ⛔ Not the label and not the state word — both are already on screen. The only
@@ -456,6 +491,8 @@ private fun SourceDetailActionControl(
     onConnectJournal: () -> Unit,
     onManageLocalStorage: () -> Unit,
     onEnableSource: () -> Unit,
+    onOpenLocationSettings: () -> Unit = {},
+    onRetryAudioOff: () -> Unit = {},
 ) {
     val enabled = action.kind != SourceDetailActionKind.RETRY || retryHonest
     val onClick = when (action.kind) {
@@ -466,6 +503,8 @@ private fun SourceDetailActionControl(
         SourceDetailActionKind.GRANT_PERMISSIONS -> { { onGrantPermissions(sourceId) } }
         SourceDetailActionKind.CONNECT_JOURNAL -> onConnectJournal
         SourceDetailActionKind.MANAGE_LOCAL_STORAGE -> onManageLocalStorage
+        SourceDetailActionKind.OPEN_LOCATION_SETTINGS -> onOpenLocationSettings
+        SourceDetailActionKind.RETRY_AUDIO_OFF -> onRetryAudioOff
         // Same handler as `start intake again`: it is the owner asking for intake, which is what
         // clears the stop and brings the service back.
         SourceDetailActionKind.RESUME_INTAKE -> onStartObserving
@@ -484,6 +523,7 @@ private fun SourceDetailActionControl(
 internal const val VERDICT_TEST_TAG = "sourceDetailVerdict"
 internal const val REASON_TEST_TAG = "sourceDetailReason"
 internal const val ACTION_TEST_TAG = "sourceDetailAction"
+internal const val DISMISS_TEST_TAG = "sourceDetailDismiss"
 internal const val FACTS_TEST_TAG = "sourceDetailFacts"
 internal const val SOURCE_SWITCH_TEST_TAG = "sourceDetailSwitch"
 internal const val ACTIVE_LINE_TEST_TAG = "sourceDetailActiveLine"

@@ -130,6 +130,7 @@ object FolderLedgerStore {
         f.keepOriginals?.let { put("keep_originals", it) }
         f.photoHistoryOptedIn?.let { put("photo_history_opted_in", it) }
         f.readRemoteContents?.let { put("read_remote_contents", it) }
+        if (f.unreadableStreak > 0) put("unreadable_streak", f.unreadableStreak)
     }
 
     private fun serializeOverlap(overlap: OverlapTarget): Map<String, Any?> = when (overlap) {
@@ -243,6 +244,7 @@ object FolderLedgerStore {
             facet = facet,
             overlap = overlap,
             attention = FolderAttention.fromWire(map["attention"] as? String),
+            unreadableStreak = (map["unreadable_streak"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
             spanFromMs = (map["span_from_ms"] as? Number)?.toLong(),
             selectedSpan = FolderSpan.fromWire(map["selected_span"] as? String),
             lastCheckedMs = (map["last_checked_ms"] as? Number)?.toLong(),

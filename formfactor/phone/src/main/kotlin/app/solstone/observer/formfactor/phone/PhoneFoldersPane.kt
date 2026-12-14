@@ -20,7 +20,9 @@ import app.solstone.core.folders.OverlapTarget
 import app.solstone.core.folders.PreviewSummary
 import app.solstone.core.folders.isExternalStorageTreeUri
 import app.solstone.core.i18n.phoneText
+import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
+import app.solstone.observer.harness.reasonDiagnosis
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,8 +64,11 @@ import java.time.ZoneId
 import java.util.Locale
 
 /** Maps one folder summary onto the canonical source state vocabulary. */
-fun folderSummaryState(folder: FolderSummary): SourceState = when {
-    folder.attention != null -> SourceState.NEEDS_ATTENTION
+fun folderSummaryState(
+    folder: FolderSummary,
+    folderPhotosCapability: Boolean?,
+): SourceState = when {
+    folder.attention != null || folder.hasActivePhotoAttention(folderPhotosCapability) -> SourceState.NEEDS_ATTENTION
     folder.mode == FolderMode.SETTING_UP -> SourceState.SETTING_UP
     folder.mode == FolderMode.PAUSED || folder.pausedByApp -> SourceState.PAUSED
     folder.mode == FolderMode.ON -> SourceState.ON
@@ -73,7 +78,7 @@ fun folderSummaryState(folder: FolderSummary): SourceState = when {
 /** Worst-signal-wins rollup for the single `folders` tile on Home. */
 fun foldersTileState(state: PhoneFoldersState): SourceState {
     if (state.folders.isEmpty()) return SourceState.READY_TO_SET_UP
-    val states = state.folders.map(::folderSummaryState)
+    val states = state.folders.map { folderSummaryState(it, state.folderPhotosCapability) }
     return when {
         SourceState.NEEDS_ATTENTION in states -> SourceState.NEEDS_ATTENTION
         SourceState.SETTING_UP in states -> SourceState.SETTING_UP
@@ -85,12 +90,21 @@ fun foldersTileState(state: PhoneFoldersState): SourceState {
 
 fun foldersSourceSubLine(state: PhoneFoldersState, paired: Boolean): String? {
     if (state.folders.isEmpty()) return null
-    val attention = state.folders.filter { it.attention != null }
+    val attention = state.folders.filter {
+        it.attention != null || it.hasActivePhotoAttention(state.folderPhotosCapability)
+    }
     if (attention.isNotEmpty()) {
         return if (attention.size >= 2) {
             phoneText("android.folders.tile.attention.many", "count" to attention.size)
         } else {
-            phoneText("android.folders.android.cant.read.tile", "folder" to attention.single().name)
+            val only = attention.single()
+            if (only.attention != null) {
+                phoneText("android.folders.android.cant.read.tile", "folder" to only.name)
+            } else if (isPhotoAccessAttentionCode(only.photoStatus?.attention?.code)) {
+                phoneText("android.folders.photos.attention.access", "folder" to only.name)
+            } else {
+                phoneText("android.folders.photos.attention.check", "folder" to only.name)
+            }
         }
     }
     val settingUp = state.folders.firstOrNull { it.mode == FolderMode.SETTING_UP }
@@ -134,17 +148,6 @@ fun foldersSourceSubLine(state: PhoneFoldersState, paired: Boolean): String? {
         if (pausedFolders.isNotEmpty()) {
             return phoneText("android.folders.tile.split", "on" to onFolders.size, "paused" to pausedFolders.size)
         }
-        val waiting = onFolders.sumOf { folder ->
-            val photoWaiting = if (state.folderPhotosCapability == true && folder.kinds.photos && folder.photoPathOptedIn) {
-                folder.photoPendingWantedCount
-            } else {
-                0
-            }
-            folder.waiting + photoWaiting
-        }
-        if (waiting > 0) {
-            return phoneText("android.folders.tile.waiting", "count" to waiting)
-        }
         return when (onFolders.size) {
             1 -> onFolders.single().name
             2 -> phoneText("android.folders.tile.two", "first" to onFolders[0].name, "second" to onFolders[1].name)
@@ -175,6 +178,8 @@ private fun spanChoices(): List<Pair<FolderSpan, String>> = listOf(
 internal fun PhoneFoldersListPane(
     onOpenFolder: (String) -> Unit,
     modifier: Modifier = Modifier,
+    storageFull: Boolean = false,
+    onManageLocalStorage: () -> Unit = {},
 ) {
     val binding = LocalPhoneFolders.current
     val state = binding.state
@@ -192,7 +197,29 @@ internal fun PhoneFoldersListPane(
             .semantics { paneTitle = spokenPaneTitle(PhoneRoute.SourceDetail("folders")) }
             .testTag("foldersListPane"),
     ) {
-        SourceVerdict(foldersTileState(state), Modifier.padding(top = ShellMetrics.sectionGap))
+        val effectiveVerdict = if (storageFull) SourceState.NEEDS_ATTENTION else foldersTileState(state)
+        SourceVerdict(effectiveVerdict, Modifier.padding(top = ShellMetrics.sectionGap))
+
+        if (storageFull) {
+            Spacer(Modifier.height(ShellMetrics.sectionSpacing))
+            PaneCard(Modifier.testTag("foldersStorageFullNotice")) {
+                Column(Modifier.padding(ShellMetrics.surfacePadding)) {
+                    reasonDiagnosis(ReasonCode.STORAGE_FULL)?.let { diagnosis ->
+                        Text(
+                            text = diagnosis,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    TextButton(
+                        onClick = onManageLocalStorage,
+                        modifier = Modifier.testTag("foldersManageLocalStorage"),
+                    ) {
+                        Text(phoneText("android.source.manage.local.storage"))
+                    }
+                }
+            }
+        }
 
         if (state.folders.isEmpty()) {
             PaneNote(phoneText("android.folders.intro"))
@@ -252,7 +279,7 @@ internal fun PhoneFoldersListPane(
             PaneCard(Modifier.testTag("foldersListCard")) {
                 state.folders.forEachIndexed { index, folder ->
                     if (index > 0) PaneRowDivider()
-                    val rowState = folderSummaryState(folder)
+                    val rowState = folderSummaryState(folder, state.folderPhotosCapability)
                     val rowSub = buildFolderRowSubLine(
                         folder = folder,
                         rowState = rowState,
@@ -280,7 +307,12 @@ internal fun PhoneFoldersListPane(
         }
         PaneNote(phoneText("android.folders.android.download.helper"))
 
-        val anyOn = state.folders.any { it.mode == FolderMode.ON && it.attention == null && !it.pausedByApp }
+        val anyOn = state.folders.any {
+            it.mode == FolderMode.ON &&
+                it.attention == null &&
+                !it.hasActivePhotoAttention(state.folderPhotosCapability) &&
+                !it.pausedByApp
+        }
         if (anyOn) {
             Spacer(Modifier.height(ShellMetrics.sectionSpacing))
             TextButton(
@@ -312,6 +344,12 @@ internal fun buildFolderRowSubLine(
     val totalWaiting = folder.waiting + if (photoActive) folder.photoPendingWantedCount else 0
     val detail = when {
         folder.attention != null -> phoneText("android.folders.android.cant.read.tile", "folder" to folder.name)
+        folder.hasActivePhotoAttention(folderPhotosCapability) ->
+            if (isPhotoAccessAttentionCode(folder.photoStatus?.attention?.code)) {
+                phoneText("android.folders.photos.attention.access", "folder" to folder.name)
+            } else {
+                phoneText("android.folders.photos.attention.check", "folder" to folder.name)
+            }
         folder.mode == FolderMode.SETTING_UP -> null
         folder.mode == FolderMode.ON && !paired -> phoneText("android.folders.unpaired")
         folder.mode == FolderMode.ON && capability == false -> phoneText("android.folders.journal.update")
@@ -531,7 +569,8 @@ private fun photoRangeLabel(key: String): String = when (key) {
     else -> key
 }
 
-private fun isPhotoAccessAttentionCode(code: String): Boolean {
+private fun isPhotoAccessAttentionCode(code: String?): Boolean {
+    if (code.isNullOrBlank()) return false
     val lower = code.lowercase(Locale.ROOT)
     return lower.contains("permission") ||
         lower.contains("access") ||
@@ -565,7 +604,7 @@ internal fun PhoneFolderDetailPane(
 
     val now = LocalPhoneStatusNow.current.nowEpochMs()
     val zone = ZoneId.systemDefault()
-    val verdict = folderSummaryState(folder)
+    val verdict = folderSummaryState(folder, state.folderPhotosCapability)
     val photosUi = resolveFolderPhotosUi(state, folder, catalogBinding.journalOpenable)
     var showKindsError by remember(folder.id) { mutableStateOf(false) }
     var overlapOverridden by remember(folder.id) { mutableStateOf(false) }

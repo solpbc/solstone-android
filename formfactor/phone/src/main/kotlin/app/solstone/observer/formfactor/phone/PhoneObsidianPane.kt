@@ -23,6 +23,7 @@ data class PhoneObsidianState(
     val settingUp: Boolean = false, val vault: String? = null, val lastChecked: Long? = null,
     val pending: Int = 0, val initialDone: Int = 0, val initialTotal: Int = 0,
     val tooLarge: Int = 0, val unavailable: Int = 0, val fault: String? = null,
+    val persistedReadFailure: Boolean = false, val turnOffFirst: Boolean = false,
     val capability: Boolean? = null, val warningVault: String? = null,
     val warningDevice: String? = null, val warningDate: String? = null,
 )
@@ -30,6 +31,7 @@ data class PhoneObsidianBinding(
     val state: PhoneObsidianState = PhoneObsidianState(),
     val onChoose: () -> Unit = {}, val onEnable: () -> Unit = {}, val onOff: () -> Unit = {},
     val onPause: () -> Unit = {}, val onResume: () -> Unit = {}, val onRetry: () -> Unit = {},
+    val onPassiveRefresh: () -> Unit = onRetry,
     val onContinue: () -> Unit = {}, val onCancel: () -> Unit = {},
 )
 val LocalPhoneObsidian = staticCompositionLocalOf { PhoneObsidianBinding() }
@@ -48,7 +50,8 @@ fun obsidianFaultCopy(fault: String?): String? = when (fault) {
 }
 
 fun obsidianSourceSubLine(state: PhoneObsidianState): String? = when {
-    state.fault != null -> obsidianFaultCopy(state.fault)
+    state.enabled && state.fault != null && state.fault != "turn_off_first" -> obsidianFaultCopy(state.fault)
+    state.enabled && state.persistedReadFailure -> obsidianFaultCopy("read_failed")
     state.paused && state.enabled -> phoneText("android.obsidian.checkscontinuechangeswait")
     state.enabled && state.capability == false -> phoneText("android.obsidian.waitingjournalupdate")
     state.enabled && state.warningVault != null -> phoneText("android.obsidian.anotherdevicehassynced")
@@ -61,7 +64,7 @@ internal fun PhoneObsidianPane(modifier: Modifier = Modifier, verdict: SourceSta
     val binding = LocalPhoneObsidian.current
     val s = binding.state
     val now = LocalPhoneStatusNow.current.nowEpochMs()
-    LaunchedEffect(Unit) { binding.onRetry() }
+    LaunchedEffect(Unit) { binding.onPassiveRefresh() }
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.SourceDetail("obsidian")) }) {
         SharedSourceCard("obsidian", verdict)
         // The verdict leads, as on every source page (mobile-shell § 3).
@@ -87,17 +90,24 @@ internal fun PhoneObsidianPane(modifier: Modifier = Modifier, verdict: SourceSta
             TextButton(onClick = binding.onContinue) { Text(phoneText("android.obsidian.continue")) }
             TextButton(onClick = binding.onCancel) { Text(phoneText("android.phone.cancel")) }
         }
-        obsidianFaultCopy(s.fault)?.let {
+        val vaultFault = when {
+            s.fault != null && s.fault != "turn_off_first" -> s.fault
+            s.enabled && s.persistedReadFailure -> "read_failed"
+            else -> null
+        }
+        obsidianFaultCopy(vaultFault)?.let {
             PaneNote(it)
-            if (s.fault in setOf("access_lost", "not_vault", "device_storage", "invalid_name")) {
+            if (vaultFault in setOf("access_lost", "not_vault", "device_storage", "invalid_name")) {
                 TextButton(onClick = binding.onChoose) { Text(phoneText("android.obsidian.choosevaultagain")) }
-            } else if (s.fault == "turn_off_first") {
-                TextButton(onClick = binding.onOff) { Text(phoneText("android.obsidian.turnoffobsidian")) }
-            } else if (s.fault == "wish_not_saved") {
+            } else if (vaultFault == "wish_not_saved") {
                 TextButton(onClick = binding.onEnable) { Text(phoneText("android.migration.try.again")) }
-            } else if (s.fault != "invalid_note") {
+            } else if (vaultFault != "invalid_note") {
                 TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
             }
+        }
+        if (s.turnOffFirst || s.fault == "turn_off_first") {
+            obsidianFaultCopy("turn_off_first")?.let { PaneNote(it) }
+            TextButton(onClick = binding.onOff) { Text(phoneText("android.obsidian.turnoffobsidian")) }
         }
         if (s.enabled) {
             if (s.paused) {

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.obsidian.choicecouldntsaved" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f696365636f756c646e747361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your choice couldn't be saved. try again."))),
     "android.obsidian.chooseanotherfolder" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f7365616e6f74686572666f6c646572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose another folder"))),
     "android.obsidian.choosefolder" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f7365666f6c646572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose a folder"))),
     "android.obsidian.choosevaultagain" to PhoneMessage("m616e64726f69642e6f6273696469616e2e63686f6f73657661756c74616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose the vault again"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.phone.calendar" to PhoneMessage("m616e64726f69642e70686f6e652e63616c656e646172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar"))),
     "android.phone.cancel" to PhoneMessage("m616e64726f69642e70686f6e652e63616e63656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "cancel"))),
     "android.phone.event.log.couldn.t.be" to PhoneMessage("m616e64726f69642e70686f6e652e6576656e742e6c6f672e636f756c646e2e742e6265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the event log couldn't be read."))),
-    "android.phone.file" to PhoneMessage("m616e64726f69642e70686f6e652e66696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "file"))),
 )

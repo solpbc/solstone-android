@@ -782,7 +782,7 @@ android.shellactivity.confirmjournalsmark = confirm your journal's mark to send 
 android.shellactivity.connectagain = connect again
 android.shellactivity.copyfulllinkchat = copy the full link from your chat and open it again.
 android.shellactivity.googleplayservicesneeds = Google Play services needs attention. enable or update it in phone settings to resume watch delivery.
-android.shellactivity.heldmaterialcouldnot = held material could not be read. check storage in phone settings and reopen solstone.
+android.shellactivity.heldmaterialcouldnot = couldn't read watch status right now.
 android.shellactivity.journaldeliverywaitingcheck = journal delivery is waiting. check the connection from your journal card. material stays on this phone.
 android.shellactivity.journallinkisnt = this journal link isn't valid.
 android.shellactivity.journalnolongeraccepts = your journal no longer accepts this phone. connect it again and confirm the journal's mark. held material stays on your devices.
@@ -837,7 +837,7 @@ android.source.paused.resume.start.intake.again = you paused this. resume to sta
 android.source.permissions.needed = permissions needed
 android.source.phonestoragealmostfull = phone storage is almost full. free space in phone settings.
 android.source.ready.set.up = ready to set up
-android.source.reason.couldn.t.reach.journal = the reason it couldn't reach your journal isn't clear.
+android.source.reason.couldn.t.reach.journal = the reason isn't clear.
 android.source.recording.couldn.t.be.saved = the recording couldn't be saved
 android.source.resume.intake = resume intake
 android.source.right.now = right now
@@ -2206,3 +2206,21 @@ android.import.recent.failed = import failed · { $relative }
 android.import.recent.failed.open.a11y = { $name }, import failed, { $relative }. open in your journal.
 
 android.import.recent.failed.a11y = { $name }, import failed, { $relative }.
+
+android.source.watch.updateplayservices = update Google Play services
+
+android.source.watch.updatesolstone = update the solstone app
+
+android.source.garmin.openconnectiq = open Connect IQ Store
+
+android.source.location.services.off = location is off on this device.
+
+android.source.open.location.settings = open location settings
+
+android.source.engine.stopped = intake stopped unexpectedly.
+
+android.source.camera.capture.failed = camera couldn't take a photo.
+
+android.calendar.turn.off = turn off calendar
+
+android.screenshots.check.failed = couldn't check your screenshots folder right now.

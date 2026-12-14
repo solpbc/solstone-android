@@ -524,6 +524,7 @@ class PhoneShellActivity : ComponentActivity() {
                 settingUp = value.settingUp, vault = value.vault, lastChecked = value.lastChecked,
                 pending = value.pending, initialDone = value.initialDone, initialTotal = value.initialTotal,
                 tooLarge = value.tooLarge, unavailable = value.unavailable, fault = value.fault,
+                persistedReadFailure = value.persistedReadFailure, turnOffFirst = value.turnOffFirst,
                 capability = value.capability, warningVault = value.warning?.vault,
                 warningDevice = value.warning?.device, warningDate = value.warning?.lastSynced,
             )
@@ -1298,43 +1299,49 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             }
             var watchPage by remember { mutableStateOf<WatchSourcePageModel?>(null) }
-            LaunchedEffect(Unit) {
+            var watchReloadTrigger by remember { mutableStateOf(0) }
+            LaunchedEffect(watchReloadTrigger) {
                 everyWhileStarted(2_000) {
+                    val prior = watchPage
                     watchPage = withContext(Dispatchers.IO) {
+                        val contact = runCatching { PhoneWatchContactStore(this@PhoneShellActivity).read() }.getOrNull()
                         runCatching {
-                            val contact = PhoneWatchContactStore(this@PhoneShellActivity).read()
                             val dao = container.persistenceDatabase().watchSourceDao()
                             val first = dao.firstReceiptEpochMs()
+                            val storageLow = filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES
+                            val now = System.currentTimeMillis()
                             // One watch per phone: a Garmin contact takes the watch page.
-                            if (contact?.isGarmin == true) GarminWatchPage.build(
-                                context = this@PhoneShellActivity,
-                                contact = contact,
-                                firstReceiptEpochMs = first,
-                                heldOnPhone = dao.heldOnPhone(),
-                                storageLow = filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES,
-                                nowMs = System.currentTimeMillis(),
-                            ) else if (contact == null && first == null) null else {
-                                val now = System.currentTimeMillis()
-                                val stale = contact == null || now - contact.at !in 0L..WatchSourcePageModel.STALE_CONTACT_THRESHOLD_MS
-                                WatchSourcePageModel(
+                            if (contact?.isGarmin == true) {
+                                GarminWatchPage.build(
+                                    context = this@PhoneShellActivity,
+                                    contact = contact,
                                     firstReceiptEpochMs = first,
-                                    lastContactDisplayText = WatchSourcePageModel.formatLastContact(contact?.at, now),
-                                    lastContactShortText = contact?.at?.let { WatchSourcePageModel.formatLastContactShort(it, now) },
-                                    waitingCount = dao.heldOnPhone(),
-                                    watchWaitingCount = contact?.sealedWaiting,
-                                    isSilenceStale = stale,
-                                    storageLow = filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES,
-                                    oldPlayServicesNotice = if (com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS) null
-                                        else phoneText("android.shellactivity.googleplayservicesneeds"),
-                                    notice = when {
-                                        contact?.version != null && contact.version < WatchCourierProtocol.PROTOCOL_VERSION -> phoneText("android.shellactivity.updatesolstonewatchcontinue")
-                                        contact?.version != null && contact.version > WatchCourierProtocol.PROTOCOL_VERSION -> phoneText("android.shellactivity.updatesolstonephonecontinue")
-                                        stale -> phoneText("android.shellactivity.norecentcontactkeep")
-                                        else -> null
-                                    },
+                                    heldOnPhone = dao.heldOnPhone(),
+                                    storageLow = storageLow,
+                                    nowMs = now,
+                                )
+                            } else {
+                                val appContext = applicationContext
+                                val playServicesOk = com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance()
+                                    .isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS
+                                buildWearWatchSourcePageModel(
+                                    contact = contact,
+                                    firstReceiptEpochMs = first,
+                                    heldOnPhone = dao.heldOnPhone(),
+                                    storageLow = storageLow,
+                                    playServicesAvailable = playServicesOk,
+                                    nowMs = now,
+                                    onUpdateSolstoneApp = { GarminWatchPage.openStore(appContext, appContext.packageName) },
+                                    onUpdatePlayServices = { GarminWatchPage.openStore(appContext, "com.google.android.gms") },
                                 )
                             }
-                        }.getOrElse { watchPage?.copy(waitingCount = null, isSilenceStale = true, notice = phoneText("android.shellactivity.heldmaterialcouldnot")) }
+                        }.getOrElse {
+                            buildWatchReadErrorFallback(
+                                contact = contact,
+                                priorPage = prior,
+                                onRetry = { watchReloadTrigger++ },
+                            )
+                        }
                     }
                 }
             }
@@ -2003,7 +2010,7 @@ class PhoneShellActivity : ComponentActivity() {
                 onAbandon = { calendarSession?.abandon() },
                 onRequestPermission = { requestCalendarPermission() },
                 onOpened = { calendarSession?.refreshPreview() },
-                onRetry = { calendarSession?.runCheck(); calendarSession?.refreshPreview() },
+                onRetry = { calendarSession?.runCheck(interactive = true); calendarSession?.refreshPreview() },
                 onTurnOff = { calendarSession?.turnOff() },
                 onOpenSettings = { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.parse("package:$packageName"))) },
@@ -2035,20 +2042,14 @@ class PhoneShellActivity : ComponentActivity() {
                     onRefresh = { catalogClient.refresh(force = true) },
                     onOpenJournalPath = { path -> openJournalAt(path) },
                 ),
-                LocalPhoneWatchSource provides watchPage?.let { page ->
-                    when {
-                        snapshot?.status?.refused == true -> page.copy(notice = phoneText("android.shellactivity.journalnolongeraccepts"), actionLabel = phoneText("android.shellactivity.connectagain"), onAction = null)
-                        currentPairing != null && !journalConfirmed -> page.copy(notice = phoneText("android.shellactivity.confirmjournalsmark"), actionLabel = phoneText("android.shellactivity.openjournal"), onAction = null)
-                        currentPairing != null && snapshot?.status?.online == false && (page.waitingCount ?: 0) > 0 -> page.copy(notice = phoneText("android.shellactivity.journaldeliverywaitingcheck"), actionLabel = phoneText("android.shellactivity.openjournal"), onAction = null)
-                        else -> page
-                    }
-                },
+                LocalPhoneWatchSource provides watchPage,
                 LocalPhoneObsidian provides PhoneObsidianBinding(
                     state = obsidianPaneState,
                     onChoose = { chooseObsidianFolder() }, onEnable = { enableObsidian() },
                     onOff = { ObsidianRuntimes.current?.turnOff() }, onPause = { ObsidianRuntimes.current?.pause() },
                     onResume = { ObsidianRuntimes.current?.resume() },
-                    onRetry = { ObsidianRuntimes.current?.check() },
+                    onRetry = { ObsidianRuntimes.current?.check(interactive = true) },
+                    onPassiveRefresh = { ObsidianRuntimes.current?.checkPassive() },
                     onContinue = { ObsidianRuntimes.current?.continueWarning() },
                     onCancel = { ObsidianRuntimes.current?.cancelWarning() },
                 ),
@@ -2152,9 +2153,25 @@ class PhoneShellActivity : ComponentActivity() {
                 },
                 onStartObserving = {
                     // ⚠ Asking again is asking: this is `resume intake` and `start intake again`,
-                    // and both have to clear the owner's stop or the service will not come back.
+                    // and both have to clear the owner's stop and any latched audio-off notice or the
+                    // service will not come back cleanly.
+                    PhoneAudioOffNoticeStore(this@PhoneShellActivity).clear()
                     ownerStopped.clear()
                     container.controller.ensureObserving()
+                    sourcesViewModel.refresh()
+                },
+                onOpenLocationSettings = {
+                    runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    }
+                },
+                onRetryAudioOff = {
+                    (application as? PhoneApplication)?.turnAudioOffFromApp()
+                    sourcesViewModel.refresh()
+                },
+                onDismissScreenFailure = {
+                    container.dismissScreenFailure()
+                    sourcesViewModel.refresh()
                 },
                 onGrantPermissions = { sourceId -> routePermissionRequest(sourceId, priorWishFor(sourceId)) },
                 onSetOneUp = {

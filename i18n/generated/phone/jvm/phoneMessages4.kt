@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
+    "android.folders.photos.use.selection.setup.off" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small previews by default."))),
     "android.folders.photos.use.selection.setup.on" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal chooses which photos to bring in from their photo details before the solstone app reads full files. choosing a range below leaves older photos untouched."))),
     "android.folders.preview.already.note" to PhoneMessage("m616e64726f69642e666f6c646572732e707265766965772e616c72656164792e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "items already in your journal aren't brought in again."))),
     "android.folders.preview.before.confirm" to PhoneMessage("m616e64726f69642e666f6c646572732e707265766965772e6265666f72652e636f6e6669726d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing from this folder comes in until you confirm."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
     "android.glow.camera.close.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e636c6f73652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera off"))),
     "android.glow.camera.front.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e66726f6e742e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "front camera"))),
     "android.glow.camera.rear.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e726561722e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "rear camera"))),
-    "android.glow.camera.reopen.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera on"))),
 )

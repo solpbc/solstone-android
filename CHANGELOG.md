@@ -14,6 +14,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - recent imports now show when a file reached your journal and only mark it complete or failed once your journal confirms the outcome, instead of marking every file as already in your journal.
 - the screenshots row in import no longer says screenshots come in on their own before you set them up.
+- watch issues now show on home, and the watch page offers a way to fix them instead of replacing them with journal connection messages. this covers an outdated app, Google Play services needing an update, or on Garmin a missing watch app or full watch storage.
+- location now tells you when location is off on your device and offers "open location settings". camera now shows "needs attention" after repeated failures, while staying quiet on android 10 and later when another app is using the camera.
+- screen no longer shows "needs attention" for low storage while it's off, no longer says "you paused this" when your screen locks, and lets you dismiss a past screen error.
+- a source that stopped while the app is running now says "intake stopped unexpectedly" instead of saying your device restarted. errors saving your audio setting or stopping intake no longer mark unrelated sources as needing attention, and affected sources now offer "try again" or "start intake again".
+- imports now retry on their own when your journal is busy or an upload expires, and interrupted imports show on home and in status even when no other imports are waiting. imports waiting on pairing or a journal update no longer show "needs attention", and waiting imports offer "pair again" or "connect a journal" when pairing is needed.
+- calendar, Obsidian, and folders no longer show "needs attention" on one-off background read errors. folders now shows photo issues and full storage on home instead of keeping them under "running quietly", and offers "manage local storage" when storage is full.
+- when paired, sources starting up no longer say "connecting to your journal" and say "getting ready…" instead.
 
 ## [2.1.71] - 2026-12-13
 

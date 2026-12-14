@@ -133,7 +133,13 @@ class HarnessFactsTest {
 
         assertNotEquals(SourceState.ON, diagnostics.state)
         assertEquals(SourceState.NEEDS_ATTENTION, diagnostics.state)
-        assertEquals(ReasonCode.REBOOTED, diagnostics.reason)
+        assertEquals(ReasonCode.ENGINE_STOPPED, diagnostics.reason)
+
+        f.heartbeat.fresh = false
+        f.heartbeat.startEvidence = false
+        val rebooted = f.controller.diagnostics()
+        assertEquals(SourceState.NEEDS_ATTENTION, rebooted.state)
+        assertEquals(ReasonCode.REBOOTED, rebooted.reason)
     }
 
     private fun diagnosticsFor(silenced: SilencedFact) =

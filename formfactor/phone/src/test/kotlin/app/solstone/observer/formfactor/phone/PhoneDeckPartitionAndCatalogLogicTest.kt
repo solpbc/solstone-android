@@ -204,5 +204,52 @@ class PhoneDeckPartitionAndCatalogLogicTest {
         assertEquals(ImportTileTapAction.OpenImportPane, importTileTapAction(withSending, listOf(remoteOne)))
         assertEquals(ImportTileTapAction.OpenImportPane, importTileTapAction(withInterrupted, listOf(remoteOne)))
         assertEquals(ImportTileTapAction.OpenImportPane, importTileTapAction(withIntake, listOf(remoteOne)))
+
+        // Interrupted with empty rows/reviews still surfaces NEEDS_ATTENTION on tile and hasNeedsAttention.
+        assertTrue(withInterrupted.hasNeedsAttention)
+        assertEquals(ImportMarkerKind.NEEDS_ATTENTION, importTileActiveSummary(withInterrupted, emptyList())?.marker)
+
+        // attached_note_update-only and pairing/journal holds stay calm WAITING, never NEEDS_ATTENTION.
+        val attachedNoteUpdateOnly = cleanOnline.copy(
+            rows = listOf(PhoneImportRow("n1", "note.solnote", ImportRowKind.REFUSED, reasonCode = "attached_note_update")),
+        )
+        assertFalse(attachedNoteUpdateOnly.hasNeedsAttention)
+        assertEquals(ImportMarkerKind.WAITING, importTileActiveSummary(attachedNoteUpdateOnly, emptyList())?.marker)
+
+        for (hold in listOf(
+            ImportRecentState.PAIRING_REFUSED,
+            ImportRecentState.PAIRING_INCOMPLETE,
+            ImportRecentState.JOURNAL_TOO_OLD,
+        )) {
+            val held = cleanOnline.copy(
+                recent = hold,
+                rows = listOf(PhoneImportRow("h1", "doc.pdf", ImportRowKind.WAITING)),
+            )
+            assertFalse(held.hasNeedsAttention)
+            assertEquals(ImportMarkerKind.WAITING, importTileActiveSummary(held, emptyList())?.marker)
+        }
+    }
+
+    @Test
+    fun watchNeedsAttentionAndFoldersStorageFullPromoteOutOfQuietFold() {
+        val base = listOf(
+            src("audio", SourceState.OFF),
+            src("camera", SourceState.OFF),
+            src("screen", SourceState.OFF),
+            src("location", SourceState.ON),
+            src("calendar", SourceState.ON),
+            src(WatchCourierStrings.WATCH, SourceState.ON),
+            SourceStatus("folders", SourceWish.On, SourceState.NEEDS_ATTENTION, ReasonCode.STORAGE_FULL),
+        )
+        val garminFaultWatch = WatchSourcePageModel(needsAttention = true, notice = "watch fault")
+        assertTrue(isWatchSourceAttention(garminFaultWatch))
+        val promoted = partitionDeckSources(
+            sources = base,
+            foldersEffectiveState = SourceState.ON,
+            watchPage = garminFaultWatch,
+        )
+        assertTrue(WatchCourierStrings.WATCH in promoted.gridSources.map { it.sourceId })
+        assertTrue("folders" in promoted.gridSources.map { it.sourceId })
+        assertFalse("folders" in promoted.quietSources.map { it.sourceId })
     }
 }

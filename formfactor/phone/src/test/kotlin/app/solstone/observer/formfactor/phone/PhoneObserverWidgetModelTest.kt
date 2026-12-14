@@ -244,6 +244,45 @@ class PhoneObserverWidgetModelTest {
     }
 
     @Test
+    fun presentAudioOffNoticeScopesBlastRadiusByNoticeKind() {
+        val model = app.solstone.observer.harness.SourcesReadModel(
+            observer = app.solstone.observer.harness.ObserverStatus(SourceState.ON, ReasonCode.NONE),
+            sources = listOf(
+                app.solstone.observer.harness.SourceStatus("audio", SourceWish.On, SourceState.ON, ReasonCode.NONE),
+                app.solstone.observer.harness.SourceStatus("location", SourceWish.On, SourceState.ON, ReasonCode.NONE),
+                app.solstone.observer.harness.SourceStatus("obsidian", SourceWish.On, SourceState.ON, ReasonCode.NONE),
+                app.solstone.observer.harness.SourceStatus("calendar", SourceWish.On, SourceState.ON, ReasonCode.NONE),
+                app.solstone.observer.harness.SourceStatus("camera", SourceWish.Off, SourceState.OFF, ReasonCode.NONE),
+            ),
+        )
+
+        // AUDIO_CHOICE_* rewrites audio only — never location, obsidian, calendar, or off camera.
+        for (choiceNotice in listOf(
+            ReasonCode.AUDIO_CHOICE_NOT_SAVED,
+            ReasonCode.AUDIO_CHOICE_NOT_SAVED_STOP_NOT_DURABLE,
+            ReasonCode.AUDIO_CHOICE_SAVED_STOP_NOT_DURABLE,
+        )) {
+            val out = presentAudioOffNotice(model, choiceNotice)!!
+            val byId = out.sources.associateBy { it.sourceId }
+            assertEquals(SourceState.NEEDS_ATTENTION, byId.getValue("audio").state)
+            assertEquals(choiceNotice, byId.getValue("audio").reason)
+            assertEquals(SourceState.ON, byId.getValue("location").state)
+            assertEquals(SourceState.ON, byId.getValue("obsidian").state)
+            assertEquals(SourceState.ON, byId.getValue("calendar").state)
+            assertEquals(SourceState.OFF, byId.getValue("camera").state)
+        }
+
+        // INTAKE_STOPPED_UNEXPECTEDLY rewrites active FGS sources only, sparing passive sources and OFF FGS.
+        val stopped = presentAudioOffNotice(model, ReasonCode.INTAKE_STOPPED_UNEXPECTEDLY)!!
+        val stoppedById = stopped.sources.associateBy { it.sourceId }
+        assertEquals(SourceState.NEEDS_ATTENTION, stoppedById.getValue("audio").state)
+        assertEquals(SourceState.NEEDS_ATTENTION, stoppedById.getValue("location").state)
+        assertEquals(SourceState.ON, stoppedById.getValue("obsidian").state)
+        assertEquals(SourceState.ON, stoppedById.getValue("calendar").state)
+        assertEquals(SourceState.OFF, stoppedById.getValue("camera").state)
+    }
+
+    @Test
     fun aPairingMissingItsCredentialNeedsAttentionOnTheWidgetWhileANeverPairedPhoneDoesNot() {
         val halfPaired = renderPhoneObserverWidget(
             readModel = PhoneObserverWidgetHarnessFixture(credentialPresent = false)

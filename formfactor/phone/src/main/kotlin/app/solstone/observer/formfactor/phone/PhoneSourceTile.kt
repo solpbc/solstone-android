@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.observer.harness.SourceStatus
 import app.solstone.observer.harness.SourceWish
@@ -76,7 +77,11 @@ fun PhoneSourceTile(
     extraActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val label = sourceLabel(status.sourceId)
-    val effectiveState = if (status.sourceId == "folders") foldersTileState(LocalPhoneFolders.current.state) else status.state
+    val effectiveState = if (status.sourceId == "folders" && status.reason != ReasonCode.STORAGE_FULL) {
+        foldersTileState(LocalPhoneFolders.current.state)
+    } else {
+        status.state
+    }
     val others = otherDevices(status.sourceId, effectiveState)
     val remote = others.firstOrNull()
     val now = LocalPhoneStatusNow.current.nowEpochMs()
@@ -86,7 +91,8 @@ fun PhoneSourceTile(
     val overrideLine = when (status.sourceId) {
         "obsidian" -> obsidianSourceSubLine(LocalPhoneObsidian.current.state)
         "screenshots" -> screenshotsSourceSubLine(LocalPhoneScreenshots.current.state, paired)
-        "folders" -> foldersSourceSubLine(LocalPhoneFolders.current.state, paired)
+        "folders" -> if (status.reason == ReasonCode.STORAGE_FULL) null else foldersSourceSubLine(LocalPhoneFolders.current.state, paired)
+        "calendar" -> if (status.reason == ReasonCode.PROVIDER_SILENT) calendarSourceSubLine(LocalPhoneCalendar.current.state) else null
         else -> null
     }
     val subLine = overrideLine ?: sourceSubLine(status, paired)
@@ -113,7 +119,7 @@ fun PhoneSourceTile(
                 contentDescription = label
                 stateDescription = if (remote != null) phoneText("android.source.statecopysubline", "statecopy" to stateCopy, "subline" to remote.rows.first().line(remote.label, now, spoken = true))
                     else if (overrideLine != null && effectiveState in setOf(SourceState.NEEDS_ATTENTION, SourceState.PAUSED)) phoneText("android.source.statecopysubline" , "statecopy" to (stateCopy), "subline" to (subLine))
-                    else if (status.sourceId == "folders") stateCopy else sourceStateDescription(status, paired)
+                    else if (status.sourceId == "folders" && status.reason != ReasonCode.STORAGE_FULL) stateCopy else sourceStateDescription(status, paired)
                 role = Role.Button
                 collectionItemInfo = CollectionItemInfo(index, count, 0, 1)
                 customActions = buildList {

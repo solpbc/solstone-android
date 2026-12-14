@@ -208,6 +208,7 @@ private fun PhonePairedStatusSummary(
         zone = java.time.ZoneId.systemDefault(),
         importsNeedYou = imports.hasNeedsAttention || imports.recent.needsOwner,
         importsReadyToReview = mergedReviewCount,
+        importsHeldForJournal = imports.recent.heldForJournal,
     ) ?: return
     if (copy.count) PaneCount(model.pendingCount)
     copy.lead?.let { PaneLead(it) }
@@ -239,7 +240,7 @@ private fun PhoneStatusWaitingRows(
     val imports = LocalPhoneImport.current.state
     val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
     val mergedReviewCount = mergedStagedReviews(imports, catalogReviews).size
-    val hasImportWaiting = imports.rows.isNotEmpty() || mergedReviewCount > 0
+    val hasImportWaiting = imports.rows.isNotEmpty() || mergedReviewCount > 0 || imports.interrupted
     if (waiting.isEmpty() && !hasImportWaiting) return
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
     // Imports waiting on this device or staged in the journal get one row opening the import pane.

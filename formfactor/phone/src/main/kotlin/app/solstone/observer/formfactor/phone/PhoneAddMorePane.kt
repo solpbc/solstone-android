@@ -4,6 +4,7 @@
 package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.phoneText
+import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.core.pl.CatalogImporter
 import app.solstone.core.pl.CatalogSync
@@ -76,6 +77,7 @@ fun PhoneAddMorePane(
     val catalog = catalogState.catalog
     val foldersState = LocalPhoneFolders.current.state
     val foldersEffective = if (foldersState.folders.isNotEmpty()) foldersTileState(foldersState) else null
+    val watchPage = LocalPhoneWatchSource.current
     var query by rememberSaveable { mutableStateOf("") }
     val searching = query.isNotBlank()
 
@@ -87,8 +89,10 @@ fun PhoneAddMorePane(
     val orderedLocalIds = (phoneSourceLabels.keys + sources.map { it.sourceId } + extraSourceIds).distinct()
 
     fun effectiveLocalState(id: String): SourceState? = when {
+        id == "folders" && byId[id]?.reason == ReasonCode.STORAGE_FULL -> byId[id]?.state
         id == "folders" && foldersEffective != null -> foldersEffective
-        id == WatchCourierStrings.WATCH && id !in byId -> SourceState.ON
+        id == WatchCourierStrings.WATCH && id !in byId ->
+            if (isWatchSourceAttention(watchPage)) SourceState.NEEDS_ATTENTION else SourceState.ON
         else -> byId[id]?.state
     }
 

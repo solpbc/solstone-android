@@ -245,18 +245,178 @@ class SourceRegistryFactsTest {
     }
 
     @Test
-    fun startedSourceThatStopsReportsRebooted() {
+    fun startedSourceThatStopsReportsEngineStoppedWhenLiveAndRebootedAfterRestart() {
+        val f = fixture(snapshot = snapshot())
         val engine = FakeSourceEngine(conditionValue = runningCondition())
         val registry = sourceRegistry(
+            f = f,
             registrations = listOf(SourceRegistration("audio", engine)),
         )
         registry.engines.single().start(EmissionSink { })
         engine.conditionValue = engine.conditionValue.copy(running = false)
 
-        val row = registry.snapshot().sources.single()
+        val liveRow = registry.snapshot().sources.single()
+        assertEquals(SourceState.NEEDS_ATTENTION, liveRow.state)
+        assertEquals(ReasonCode.ENGINE_STOPPED, liveRow.reason)
 
-        assertEquals(SourceState.NEEDS_ATTENTION, row.state)
-        assertEquals(ReasonCode.REBOOTED, row.reason)
+        f.heartbeat.fresh = false
+        val rebootedRow = registry.snapshot().sources.single()
+        assertEquals(SourceState.NEEDS_ATTENTION, rebootedRow.state)
+        assertEquals(ReasonCode.REBOOTED, rebootedRow.reason)
+    }
+
+    @Test
+    fun identityPersistenceFailureAndSiblingStartRefusalDoNotBlastHealthySources() {
+        val failingMutator = object : app.solstone.core.identity.IdentityMutator {
+            private val home = pairedHome()
+            override fun current() = home
+            override fun currentPairingGeneration() = app.solstone.core.identity.PairingGeneration(home.instanceId, home.clientCertFingerprint)
+            override fun currentAccessMutationGen() = 1L
+            override fun isRelayLiveEligible() = false
+            override fun disableRelayLive() = Unit
+            override fun installNewPairing(home: app.solstone.core.model.PairedHome) = false
+            override fun lastPersistenceIssue() = app.solstone.core.identity.PersistenceIssue.PERSISTENCE_FAILED
+            override fun mutate(
+                expectedPairing: app.solstone.core.identity.PairingGeneration,
+                expectedAccessMutationGen: Long,
+                transform: (app.solstone.core.model.PairedHome) -> app.solstone.core.model.PairedHome,
+            ) = app.solstone.core.identity.AccessMutationResult.PersistenceFailed(IllegalStateException("disk"))
+        }
+        val f = fixture(
+            identityMutator = failingMutator,
+            visibleCaptureAuthority = FakeVisibleCaptureAuthority(present = false),
+            snapshot = snapshot(),
+        )
+        assertFalse(f.controller.start())
+        assertTrue(f.controller.lastStartRefused)
+        val audio = FakeSourceEngine(conditionValue = runningCondition())
+        val location = FakeSourceEngine(conditionValue = runningCondition().copy(running = false))
+        val registry = sourceRegistry(
+            f = f,
+            registrations = listOf(
+                SourceRegistration("audio", audio),
+                SourceRegistration("location", location),
+            ),
+        )
+        val rows = registry.snapshot().sources.associateBy { it.sourceId }
+        assertEquals(SourceState.ON, rows.getValue("audio").state)
+        assertEquals(ReasonCode.NONE, rows.getValue("audio").reason)
+        assertEquals(SourceState.NEEDS_ATTENTION, rows.getValue("location").state)
+        assertEquals(ReasonCode.FOREGROUND_START_NOT_ALLOWED, rows.getValue("location").reason)
+    }
+
+    @Test
+    fun ensureObservingRestartsStoppedEngineEvenWhileSiblingRuns() {
+        val f = fixture(snapshot = snapshot())
+        val audio = FakeSourceEngine(conditionValue = runningCondition())
+        val location = FakeSourceEngine(conditionValue = runningCondition())
+        val registry = sourceRegistry(
+            f = f,
+            registrations = listOf(
+                SourceRegistration("audio", audio),
+                SourceRegistration("location", location),
+            ),
+        )
+        f.controller.restartStoppedEngines = registry::restartStoppedEngines
+        registry.engines.forEach { it.start(EmissionSink { }) }
+        location.conditionValue = location.conditionValue.copy(running = false)
+        assertEquals(ReasonCode.ENGINE_STOPPED, registry.snapshot().sources.single { it.sourceId == "location" }.reason)
+
+        // Ensure observing triggers restartStoppedEngines without tearing down running audio.
+        val locationStartsBefore = location.startCalls
+        val audioStopsBefore = audio.stopCalls
+        f.controller.ensureObserving()
+        assertEquals(locationStartsBefore + 1, location.startCalls)
+        assertEquals(audioStopsBefore, audio.stopCalls)
+
+        // Even while unpaired (observer state != ON), a live foreground service still restarts the stopped engine.
+        val unpaired = fixture(
+            identityStore = FakeIdentityStore(null),
+            snapshot = snapshot(),
+            foregroundServiceLive = { true },
+        )
+        val unpairedAudio = FakeSourceEngine(conditionValue = runningCondition())
+        val unpairedLocation = FakeSourceEngine(conditionValue = runningCondition())
+        val unpairedRegistry = sourceRegistry(
+            f = unpaired,
+            registrations = listOf(
+                SourceRegistration("audio", unpairedAudio),
+                SourceRegistration("location", unpairedLocation),
+            ),
+        )
+        unpaired.controller.restartStoppedEngines = unpairedRegistry::restartStoppedEngines
+        unpairedRegistry.engines.forEach { it.start(EmissionSink { }) }
+        unpairedLocation.conditionValue = unpairedLocation.conditionValue.copy(running = false)
+        val startsBeforeUnpaired = unpairedLocation.startCalls
+        unpaired.controller.ensureObserving()
+        assertEquals(startsBeforeUnpaired + 1, unpairedLocation.startCalls)
+    }
+
+    @Test
+    fun restartStoppedEnginesSkipsPermissionRevokedAndNeverStartedSiblings() {
+        val f = fixture(
+            permissionStatus = grantedPermissions().copy(cameraGranted = false),
+            snapshot = snapshot(),
+        )
+        val location = FakeSourceEngine(conditionValue = runningCondition())
+        val camera = FakeSourceEngine(conditionValue = runningCondition().copy(running = false))
+        val screen = FakeSourceEngine(conditionValue = runningCondition().copy(running = false))
+        val registry = sourceRegistry(
+            f = f,
+            registrations = listOf(
+                SourceRegistration("location", location, requiredPermissionsGranted = { it.locationGranted }),
+                SourceRegistration("camera", camera, requiredPermissionsGranted = { it.cameraGranted }),
+                SourceRegistration("screen", screen),
+            ),
+        )
+        f.controller.restartStoppedEngines = registry::restartStoppedEngines
+        registry.engines[0].start(EmissionSink { })
+        registry.engines[1].start(EmissionSink { })
+        location.conditionValue = location.conditionValue.copy(running = false)
+
+        val locationStartsBefore = location.startCalls
+        val cameraStartsBefore = camera.startCalls
+        val screenStartsBefore = screen.startCalls
+
+        registry.restartStoppedEngines()
+
+        assertEquals(locationStartsBefore + 1, location.startCalls)
+        assertEquals(cameraStartsBefore, camera.startCalls)
+        assertEquals(screenStartsBefore, screen.startCalls)
+    }
+
+    @Test
+    fun forcedReasonOutranksConditionNeedsAttentionWhileDesiredOnAndRespectsPermissions() {
+        val f = fixture(snapshot = snapshot())
+        var forced: ReasonCode? = ReasonCode.STORAGE_FULL
+        val screen = FakeSourceEngine(conditionValue = unavailableCondition())
+        val registry = sourceRegistry(
+            f = f,
+            registrations = listOf(
+                SourceRegistration("screen", screen, reasonWhenOff = { forced }, runsWithoutObserver = true),
+            ),
+        )
+        registry.setWish("screen", SourceWish.On)
+        assertEquals(ReasonCode.STORAGE_FULL, registry.snapshot().sources.single().reason)
+
+        // Negative twin: revoked permission still outranks forcedReason.
+        val fNoPerm = fixture(
+            permissionStatus = grantedPermissions().copy(locationGranted = false),
+            snapshot = snapshot(),
+        )
+        val location = FakeSourceEngine(conditionValue = unavailableCondition())
+        val locRegistry = sourceRegistry(
+            f = fNoPerm,
+            registrations = listOf(
+                SourceRegistration(
+                    sourceId = "location",
+                    engine = location,
+                    requiredPermissionsGranted = { it.locationGranted },
+                    reasonWhenOff = { ReasonCode.LOCATION_SERVICES_OFF },
+                ),
+            ),
+        )
+        assertEquals(ReasonCode.PERMISSION_REVOKED, locRegistry.snapshot().sources.single().reason)
     }
 
     @Test
