@@ -77,6 +77,8 @@ class ShareToJournalRuntimeTest {
 
             compose.onNodeWithTag("shareSheet-add").performClick()
             compose.waitUntil(10_000) { store.items(null, null).isNotEmpty() }
+            // The item is saved before the sheet publishes its done line, so wait for the line.
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("shareSheet-done").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shareSheet-done").assertExists()
         }
         val item = store.items(null, null).single()
