@@ -4,6 +4,7 @@
 package app.solstone.observer.phone
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,7 @@ import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.awaitingMarkConfirmation
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.GraphMutationResult
+import app.solstone.core.identity.JournalMark
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.DirectEndpoint
 import app.solstone.core.model.IdentityState
@@ -212,7 +214,7 @@ class PhoneHeldRevokeAndMarkTest {
             holdPairingWhoseIdIsNotItsCas(stores.publisher, stores.journalConfirmationStore)
 
             assertTrue(phoneAwaitingMarkConfirmation(context))
-            val expected = journalMarkFromCaPem(server.caPem)
+            val expected = referenceMark(server.caPem)
             val factory = phoneSpec.pairingAccessoryFactory!!
             ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
@@ -242,7 +244,7 @@ class PhoneHeldRevokeAndMarkTest {
         val stores = syncStores(context)
         stores.journalMarkStore.clear()
         val factory = phoneSpec.pairingAccessoryFactory!!
-        val expected = journalMarkFromCaPem(server.caPem)
+        val expected = referenceMark(server.caPem)
 
         ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -258,8 +260,24 @@ class PhoneHeldRevokeAndMarkTest {
         }
     }
 
+    // The app derives the mark itself as soon as a pairing is installed, and a derivation refuses
+    // to start while another holds the heap it needs. On a small emulator heap the test's own
+    // reference derivation can meet the app's, so it waits for the app's to finish.
+    private fun referenceMark(caPem: String): JournalMark {
+        val deadline = SystemClock.uptimeMillis() + MARK_DERIVED_MILLIS
+        while (true) {
+            try {
+                return journalMarkFromCaPem(caPem)
+            } catch (refused: IllegalStateException) {
+                if (refused.message != NOT_ENOUGH_HEAP || SystemClock.uptimeMillis() >= deadline) throw refused
+                Thread.sleep(250)
+            }
+        }
+    }
+
     private companion object {
         // Argon2 on an emulator, once per pairing.
         const val MARK_DERIVED_MILLIS = 60_000L
+        const val NOT_ENOUGH_HEAP = "not enough heap to derive the journal mark"
     }
 }
