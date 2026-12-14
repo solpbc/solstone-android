@@ -37,7 +37,8 @@ fun buildObserverFlavor(
     database: SolstonePersistenceDatabase,
     spoolDir: Path,
     visibleCaptureAuthority: VisibleCaptureAuthority,
-    pendingObsidian: () -> Int = { 0 },
+    obsidianCapability: () -> Boolean? = { null },
+    screenshotsCapability: () -> Boolean? = { null },
     pendingFolders: () -> Int = { 0 },
 ): SharedObserverFlavor {
     val stores = syncStores(context)
@@ -183,10 +184,11 @@ fun buildObserverFlavor(
         calendarCapability = { instanceId, caFingerprint ->
             database.calendarDao().capability(instanceId, caFingerprint)?.calendarNotes
         },
-        pendingCalendarImports = { database.calendarDao().pendingImportCount() },
-        pendingObsidian = pendingObsidian,
+        obsidianCapability = obsidianCapability,
+        screenshotsCapability = screenshotsCapability,
         pendingFolders = pendingFolders,
         pendingGlows = { glowHost?.pendingGlows() ?: 0 },
+        activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
         present = controller::presentConnection,
     )
     return SharedObserverFlavor(

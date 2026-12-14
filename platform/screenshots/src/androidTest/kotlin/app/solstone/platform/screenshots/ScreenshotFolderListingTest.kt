@@ -13,6 +13,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -308,10 +309,92 @@ class ScreenshotFolderListingTest {
         assertEquals(encodeBook(unconfirmed), bookFile.readText())
     }
 
+    @Test fun unfixableFailedAndRetiredScreenshotsDoNotCountAsWaitingOrResealAcrossScans() {
+        val spool = files.resolve("spool").toPath()
+        val delivery = FolderDelivery(spool, database)
+
+        fun pngWithSoftware(software: String): ByteArray {
+            val sig = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            fun chunk(type: String, data: ByteArray): ByteArray {
+                val crc = java.util.zip.CRC32()
+                val typeBytes = type.toByteArray(Charsets.US_ASCII)
+                crc.update(typeBytes)
+                crc.update(data)
+                return java.nio.ByteBuffer.allocate(8).putInt(data.size).put(typeBytes).array() +
+                    data +
+                    java.nio.ByteBuffer.allocate(4).putInt(crc.value.toInt()).array()
+            }
+            val ihdr = java.nio.ByteBuffer.allocate(13).putInt(2).putInt(2).put(8).put(2).put(0).put(0).put(0).array()
+            val text = "Software".toByteArray(Charsets.US_ASCII) + 0 + software.toByteArray(Charsets.UTF_8)
+            return sig + chunk("IHDR", ihdr) + chunk("tEXt", text) + chunk("IEND", byteArrayOf())
+        }
+
+        val failedBytes = pngWithSoftware("Android 15")
+        val unprovenBytes = pngWithSoftware("Android 16")
+        val failedSha = java.security.MessageDigest.getInstance("SHA-256").digest(failedBytes)
+            .joinToString("") { "%02x".format(it) }
+        val unprovenSha = java.security.MessageDigest.getInstance("SHA-256").digest(unprovenBytes)
+            .joinToString("") { "%02x".format(it) }
+
+        val failedFile = files.resolve("failed-shot.png").apply { writeBytes(failedBytes) }
+        val unprovenFile = files.resolve("unproven-shot.png").apply { writeBytes(unprovenBytes) }
+        provider.files["failed-doc"] = failedFile
+        provider.files["unproven-doc"] = unprovenFile
+
+        val failedId = sealFixture(delivery, "2026-11-03T15:00:00Z", failedBytes)
+        val unprovenId = sealFixture(delivery, "2026-11-03T15:05:00Z", unprovenBytes)
+        database.segmentDao().updateState(failedId, QueueState.FAILED)
+        database.segmentDao().recordFailure(failedId, 422, "hard failure")
+        database.segmentDao().updateState(unprovenId, QueueState.FAILED)
+        database.segmentDao().recordFailure(unprovenId, null, "local copy unproven: symlink")
+
+        val book = ScreenshotBook(
+            treeUri = tree.toString(),
+            confirmed = true,
+            frozen = setOf("failed-doc", "unproven-doc"),
+            staged = listOf(
+                StagedShot("failed-doc", failedSha, "2026-11-03T15:00:00Z", "file", failedId, 1_793_718_000_000L, tree.toString()),
+                StagedShot("unproven-doc", unprovenSha, "2026-11-03T15:05:00Z", "file", unprovenId, 1_793_718_300_000L, tree.toString()),
+            ),
+        )
+        startWith(book)
+        provider.listing = Listing.EMPTY
+
+        // Pass 1: unproven settles to DELIVERED; failed stays staged (so not re-sealed!) and excluded from ui.waiting.
+        assertTrue(session.runCheckBlocking())
+        assertEquals(0, session.ui.waiting)
+        assertEquals(0, session.ui.refusedSize)
+        assertEquals(0, session.ui.refusedUnread)
+        val afterFirst = decodeBook(bookFile.readText())
+        assertEquals(listOf("failed-doc"), afterFirst.staged.map { it.documentId })
+        assertTrue(afterFirst.received.any { it.sha256 == unprovenSha && it.end == ReceivedEnd.DELIVERED })
+        assertEquals(2, database.segmentDao().segmentsByState(QueueState.FAILED).size)
+        assertEquals(0, database.segmentDao().pendingCount(SCREENSHOTS_STREAM))
+
+        // Retire the failed screenshot via FailedSegmentRetirer -> EVICTED + DISCARDED_LOCALLY.
+        val retireResult = app.solstone.platform.persistence.room.FailedSegmentRetirer(spool, database.segmentDao())
+            .retire(failedId)
+        assertEquals(app.solstone.platform.persistence.room.FailedSegmentRetirementResult.Retired, retireResult)
+
+        // Pass 2 & Pass 3: records DISCARDED, drops staged, settles backfill, and NEVER re-seals on follow-up scans.
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.runCheckBlocking())
+        val afterRetire = decodeBook(bookFile.readText())
+        assertTrue(afterRetire.staged.isEmpty())
+        assertTrue(afterRetire.received.any { it.sha256 == failedSha && it.end == ReceivedEnd.DISCARDED })
+        assertEquals(2, session.ui.backfillDone)
+        assertEquals(0, session.ui.waiting)
+        assertEquals(0, session.ui.refusedSize)
+        assertEquals(0, session.ui.refusedUnread)
+        assertEquals(0, database.segmentDao().pendingCount(SCREENSHOTS_STREAM))
+        assertEquals(0, database.segmentDao().segmentsByState(QueueState.SEALED).size)
+    }
+
     private enum class Listing { NULL, LOADING, ERROR, REPEATED_DIRECTORY, NESTED_FAILURE, EMPTY }
 
     private class FolderProvider : ContentProvider() {
         @Volatile var listing = Listing.EMPTY
+        val files = linkedMapOf<String, File>()
 
         override fun onCreate() = true
 
@@ -344,8 +427,18 @@ class ScreenshotFolderListingTest {
                     addRow(arrayOf<Any?>("partial", "file.png", "image/png", 123, 10, 0))
                     addRow(arrayOf<Any?>("nested", "Nested", directoryMime, null, null, 0))
                 }
-                Listing.EMPTY -> MatrixCursor(projection)
+                Listing.EMPTY -> MatrixCursor(projection).apply {
+                    for ((docId, file) in files) {
+                        addRow(arrayOf<Any?>(docId, file.name, "image/png", 1_793_718_000_000L, file.length(), 0))
+                    }
+                }
             }
+        }
+
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
+            val docId = uri.lastPathSegment ?: return null
+            val file = files[docId] ?: return null
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
 
         override fun getType(uri: Uri): String = DocumentsContract.Document.MIME_TYPE_DIR

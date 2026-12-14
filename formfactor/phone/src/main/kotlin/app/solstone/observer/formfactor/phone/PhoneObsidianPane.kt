@@ -43,7 +43,6 @@ fun obsidianFaultCopy(fault: String?): String? = when (fault) {
     "access_lost" -> phoneText("android.obsidian.accessvaultlostchoose")
     "turn_off_first" -> phoneText("android.obsidian.turnoffbeforechoosing")
     "wish_not_saved" -> phoneText("android.obsidian.choicecouldntsaved")
-    "invalid_note" -> phoneText("android.obsidian.somechangescouldnt")
     "some_notes_unavailable" -> phoneText("android.obsidian.somenotescouldnt")
     null -> null
     else -> phoneText("android.obsidian.vaultcouldntchecked")
@@ -101,7 +100,7 @@ internal fun PhoneObsidianPane(modifier: Modifier = Modifier, verdict: SourceSta
                 TextButton(onClick = binding.onChoose) { Text(phoneText("android.obsidian.choosevaultagain")) }
             } else if (vaultFault == "wish_not_saved") {
                 TextButton(onClick = binding.onEnable) { Text(phoneText("android.migration.try.again")) }
-            } else if (vaultFault != "invalid_note") {
+            } else {
                 TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
             }
         }

@@ -1005,6 +1005,7 @@ public final class Select {
             case "android.status.journal.version": return "m616e64726f69642e7374617475732e6a6f75726e616c2e76657273696f6e";
             case "android.status.journalstoppedacceptingdevice": return "m616e64726f69642e7374617475732e6a6f75726e616c73746f70706564616363657074696e67646576696365";
             case "android.status.model.pendingcount.syncing": return "m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e73796e63696e67";
+            case "android.status.model.pendingcount.waiting": return "m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e77616974696e67";
             case "android.status.n0.syncing": return "m616e64726f69642e7374617475732e6e302e73796e63696e67";
             case "android.status.nothing.waiting.goes.into.journal": return "m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e676f65732e696e746f2e6a6f75726e616c";
             case "android.status.nothing.waiting.sync": return "m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e73796e63";
@@ -1012,6 +1013,7 @@ public final class Select {
             case "android.status.open.import.review.start": return "m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274";
             case "android.status.open.import.see.why": return "m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879";
             case "android.status.pairagainwaiting": return "m616e64726f69642e7374617475732e70616972616761696e77616974696e67";
+            case "android.status.pill.syncing": return "m616e64726f69642e7374617475732e70696c6c2e73796e63696e67";
             case "android.status.reading.version.last.known":
                 if (enumArg == null) throw new IllegalArgumentException("Missing enum argument");
                 switch (enumArg) {
@@ -1025,6 +1027,10 @@ public final class Select {
             case "android.status.unfinished.item.couldn.t.be": return "m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265";
             case "android.status.waiting.confirm.journal.s.mark": return "m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b";
             case "android.status.waiting.sync": return "m616e64726f69642e7374617475732e77616974696e672e73796e63";
+            case "android.technical.held.remove.failed": return "m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564";
+            case "android.technical.held.remove.title": return "m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65";
+            case "android.technical.held.section.note": return "m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465";
+            case "android.technical.held.unproven.note": return "m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465";
             case "android.unknownjournal.bodyaddress": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373";
             case "android.unknownjournal.bodyrelay": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179";
             case "android.unknownjournal.claimednotverified": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564";

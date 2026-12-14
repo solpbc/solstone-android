@@ -1436,7 +1436,8 @@ class SegmentDrainerTest {
         )
 
         assertEquals(1, ingestCount)
-        assertFalse(second.cleanDrain)
+        // Unfixable local-copy-unproven rows are excluded from queued pendingCount and no longer block cleanDrain.
+        assertTrue(second.cleanDrain)
         assertEquals(QueueState.FAILED, fixture.store.row(seg.id).state)
         assertTrue(Files.exists(dir))
     }

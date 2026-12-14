@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.work.WorkerParameters
+import app.solstone.core.model.QueueState
 import app.solstone.core.model.SegmentKey
 import app.solstone.core.obsidian.*
 import app.solstone.core.pl.PlHttpClient
@@ -14,6 +15,7 @@ import app.solstone.core.pl.fetchJournalCapability
 import app.solstone.core.segment.SealedSegment
 import app.solstone.core.segment.SegmentPayload
 import app.solstone.core.sources.PayloadRef
+import app.solstone.platform.foldersync.DISCARDED_LOCALLY
 import app.solstone.platform.foldersync.FolderCheckWorker
 import app.solstone.platform.foldersync.FolderChecks
 import app.solstone.platform.foldersync.FolderDelivery
@@ -21,6 +23,7 @@ import app.solstone.platform.foldersync.FolderRuntime
 import app.solstone.platform.foldersync.IncompleteFolderListing
 import app.solstone.platform.foldersync.journalHasSegment
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
+import app.solstone.platform.persistence.room.isUnfixableFailedSegment
 import java.nio.file.Path
 import java.time.ZoneId
 import java.util.concurrent.CancellationException
@@ -126,7 +129,6 @@ class ObsidianSession(
     @Volatile private var offRequested = false
     @Volatile private var stopRequested = false
     @Volatile private var acknowledgedStop: String? = null
-    @Volatile var unspooledPending = 0; private set
     @Volatile var ui = ObsidianUi(); private set
     private var capability: Boolean? = null
     private var warning: ObsidianWarning? = null
@@ -168,6 +170,19 @@ class ObsidianSession(
         }
     }
     fun checkPassive() = checks.submit { checks.checkNow() }
+
+    /** Reconciles delivered or locally retired batches against the ledger without walking the vault. */
+    fun observeDelivery() = checks.submit {
+        runCatching { stageBatches() }
+        refresh()
+    }
+
+    internal fun observeDeliveryBlocking() {
+        checks.blocking(10) {
+            runCatching { stageBatches() }
+            refresh()
+        }
+    }
     fun choose(uri: Uri) {
         val acceptedStop = ownerStopWitness()
         checks.cancelCheck()
@@ -355,6 +370,12 @@ class ObsidianSession(
         var staged = false
         for (batch in ledger.batches()) {
             val row = delivery.receipt(batch.keys.day, "obsidian", batch.name)
+            if (row != null && row.state == QueueState.EVICTED && row.lastError == DISCARDED_LOCALLY) {
+                ledger.transaction {
+                    ledger.retireBatch(batch.root, batch.name)
+                }
+                continue
+            }
             if (row.journalHasSegment() || row?.lastError == "removed_in_journal") {
                 ledger.transaction {
                     val sent = ledger.get(batch.root, "meta", "initial_sent")?.toInt() ?: 0
@@ -363,7 +384,7 @@ class ObsidianSession(
                 }
                 continue
             }
-            if (row?.lastError == "obsidian_note_invalid") continue
+            if (row != null && isUnfixableFailedSegment(row)) continue
             if (row == null || !delivery.hasPayload(row, batch.name)) {
                 val bytes = ledger.batchBytes(batch.root, batch.name) ?: error("Obsidian bytes unavailable")
                 val segment = SealedSegment("obsidian", SegmentKey(batch.keys.day, batch.keys.segment), batch.keys,
@@ -388,16 +409,20 @@ class ObsidianSession(
         fun meta(key: String): String? = root?.let { ledger.get(it, "meta", key) }
         acknowledgedStop = ledger.get(global, "settings", "owner_stop_ack")
         globalPause = ownerStopHolds() || stopRequested
-        unspooledPending = roots.sumOf { ledger.keys(it, "pending").size } + batches.filter { !it.spooled }.sumOf { it.lines }
         val enabled = wishOn()
         val persistedStreak = runCatching {
             ledger.get(global, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)?.toIntOrNull() ?: 0
         }.getOrDefault(0)
         val persistedReadFailure = enabled && persistedStreak >= OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD
         val effectiveFault = resolveObsidianEffectiveFault(ledger, global, fault, enabled)
+        val activeBatches = batches.filter { batch ->
+            if (!batch.spooled) return@filter true
+            val row = delivery.receipt(batch.keys.day, "obsidian", batch.name)
+            row == null || !isUnfixableFailedSegment(row)
+        }
         ui = ObsidianUi(configured = root != null, enabled = enabled, paused = globalPause || ledger.get(global, "settings", "paused") == "1",
             vault = meta("vault"), lastChecked = meta("last_scan")?.toLong(),
-            pending = roots.sumOf { ledger.keys(it, "pending").size } + batches.sumOf { it.lines },
+            pending = roots.sumOf { ledger.keys(it, "pending").size } + activeBatches.sumOf { it.lines },
             initialDone = meta("initial_sent")?.toInt() ?: 0, initialTotal = meta("initial_total")?.toInt() ?: 0,
             tooLarge = meta("too_large")?.toInt() ?: 0, unavailable = meta("unavailable")?.toInt() ?: 0,
             fault = effectiveFault, persistedReadFailure = persistedReadFailure, turnOffFirst = turnOffFirst,

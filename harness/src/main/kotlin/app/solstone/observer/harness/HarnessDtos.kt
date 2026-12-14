@@ -111,6 +111,8 @@ data class HarnessBacklogStatus(
     /** What the status surfaces say about the connection; the app reads it from [ConnectionPresenter]. */
     val connection: PresentedConnection =
         if (plStatus.journalHeard()) PresentedConnection.CONNECTED else PresentedConnection.OFFLINE,
+    val activelyTransferring: Boolean = false,
+    val syncingLingers: Boolean = false,
 )
 
 /**

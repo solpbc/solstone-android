@@ -46,7 +46,6 @@ data class PhoneCalendarPaneState(
     val importTotal: Int? = null,
     val lastSuccessAt: Long? = null,
     val readFailed: Boolean = false,
-    val needsAttention: Boolean = false,
     val emptyCalendars: Boolean = false,
     val countStatus: String? = null,
     val spanLabel: String? = null,

@@ -1,0 +1,16 @@
+{
+  "description": "note explaining held copies listed under on this device in technical details",
+  "context": "technical details section note explaining copies that could not be written to the journal",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "38b294e7c7afb8ff7527c521bb44c5d87fd3a2ad91d3a46688adec8220fa23be",
+  "risk": "routine",
+  "auto_merge": true
+}

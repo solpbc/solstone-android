@@ -109,17 +109,41 @@ class ConnectionPresenterTest {
     }
 
     @Test
-    fun theQueueDrainingKeepsSyncingForASecondAndAHalf() {
+    fun activeQueueDrainingKeepsSyncingLingerForASecondAndAHalfWithoutFakingCount() {
         val p = ConnectionPresenter(0L)
         p.heard(0L)
-        assertEquals(2, p.present(0L, 2).pendingCount)
-        assertEquals(1, p.present(1_000L, 1).pendingCount)
-        assertEquals(1, p.present(2_000L, 0).pendingCount, "drained: syncing stays")
-        assertEquals(1, p.present(3_499L, 0).pendingCount)
-        assertEquals(0, p.present(3_500L, 0).pendingCount)
+        assertEquals(PresentedStatus(CONNECTED, 2, syncingLingers = false), p.present(0L, 2, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false), p.present(1_000L, 1, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), p.present(2_000L, 0, activelyTransferring = true), "drained: syncing linger stays")
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), p.present(3_499L, 0, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false), p.present(3_500L, 0, activelyTransferring = false))
         assertEquals(3_500L, ConnectionPresenter(0L).run {
-            heard(0L); present(0L, 1); present(2_000L, 0); nextChangeAt(2_000L)
+            heard(0L); present(0L, 1, activelyTransferring = true); present(2_000L, 0, activelyTransferring = true); nextChangeAt(2_000L)
         })
+    }
+
+    @Test
+    fun fastActiveDrainBetweenPollsArmsLingerWhileCalmWaitingDropDoesNot() {
+        // Fast upload completes between polls: previous poll saw waiting (not yet active),
+        // current poll sees pending == 0 while 15s byte window is active -> arms linger.
+        val fast = ConnectionPresenter(0L)
+        fast.heard(0L)
+        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false), fast.present(0L, 1, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), fast.present(500L, 0, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false), fast.present(2_000L, 0, activelyTransferring = true))
+
+        // Calm waiting dropping to 0 without active transfer never arms linger.
+        val calm = ConnectionPresenter(0L)
+        calm.heard(0L)
+        assertEquals(PresentedStatus(CONNECTED, 2, syncingLingers = false), calm.present(0L, 2, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false), calm.present(500L, 0, activelyTransferring = false))
+
+        // New pending > 0 or disconnect clears linger immediately.
+        val interrupted = ConnectionPresenter(0L)
+        interrupted.heard(0L)
+        interrupted.present(0L, 1, activelyTransferring = true)
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), interrupted.present(500L, 0, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false), interrupted.present(800L, 1, activelyTransferring = false))
     }
 
     @Test

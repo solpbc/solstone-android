@@ -88,6 +88,27 @@ class PhoneShellStatusRuntimeTest {
     }
 
     @Test
+    fun multiSourceSingleSegmentRendersPrimaryOriginRowOnly() {
+        val container = preparedSeededContainer {
+            seedEvidence(
+                context = context,
+                id = "multi-source-single",
+                sourceIds = listOf("audio", "location"),
+                stream = MAIN_STREAM,
+                state = QueueState.SEALED,
+            )
+        }
+        pair(container)
+
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            openStatusPane()
+            assertEquals(1, composeRule.onAllNodes(waitingRowMatcher()).fetchSemanticsNodes().size)
+            composeRule.onNodeWithTag("waitingRow-audio").assertIsDisplayed()
+            composeRule.onNodeWithTag("waitingRow-location").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun waitingAudioRowOpensMountedSourceDetailPane() {
         val container = preparedSeededContainer(::seedTwoSourceBacklog)
         pair(container)
@@ -123,7 +144,7 @@ class PhoneShellStatusRuntimeTest {
         pair(container)
         requireNotNull(container.flavor.heartbeatControl).setFresh(true)
 
-        assertPillText("2 syncing")
+        assertPillText("2 waiting")
     }
 
     @Test
@@ -221,10 +242,19 @@ class PhoneShellStatusRuntimeTest {
     private fun seedTwoSourceBacklog() {
         seedEvidence(
             context = context,
-            id = "two-source-backlog",
-            sourceIds = listOf("audio", "legacy-import"),
+            id = "two-source-audio",
+            sourceIds = listOf("audio"),
             stream = MAIN_STREAM,
             state = QueueState.SEALED,
+            segment = "120000_300",
+        )
+        seedEvidence(
+            context = context,
+            id = "two-source-legacy",
+            sourceIds = listOf("legacy-import"),
+            stream = MAIN_STREAM,
+            state = QueueState.SEALED,
+            segment = "120500_300",
         )
     }
 

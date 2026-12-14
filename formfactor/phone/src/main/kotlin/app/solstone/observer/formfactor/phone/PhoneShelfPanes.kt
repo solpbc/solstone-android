@@ -20,7 +20,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,12 +33,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -224,6 +231,26 @@ fun PhoneThisDevicePane(
     }
 }
 
+data class HeldFailedSegmentUi(
+    val segmentId: String,
+    val primarySourceId: String,
+    val capturedEpochMs: Long,
+    val reasonCode: String?,
+    val attemptCount: Int,
+    val removable: Boolean,
+)
+
+data class PhoneHeldSegmentsBinding(
+    val items: List<HeldFailedSegmentUi> = emptyList(),
+    val onRefresh: () -> Unit = {},
+    val onRemove: (segmentId: String, onDone: (Boolean) -> Unit) -> Unit = { _, done -> done(false) },
+)
+
+val LocalPhoneHeldSegments = compositionLocalOf { PhoneHeldSegmentsBinding() }
+
+private val heldSegmentDateFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+
 @Composable
 fun PhoneTechnicalDetailsPane(
     facts: PhoneJournalFacts,
@@ -231,7 +258,43 @@ fun PhoneTechnicalDetailsPane(
     onOpenEventLog: () -> Unit,
     modifier: Modifier = Modifier,
     gapDetails: String = phoneText("android.gap.not.run"),
+    heldSegments: List<HeldFailedSegmentUi>? = null,
+    onRemoveHeldSegment: ((segmentId: String, onDone: (Boolean) -> Unit) -> Unit)? = null,
 ) {
+    val localHeld = LocalPhoneHeldSegments.current
+    val effectiveHeld = heldSegments ?: localHeld.items
+    val effectiveRemove = onRemoveHeldSegment ?: localHeld.onRemove
+    var pendingConfirm by remember { mutableStateOf<HeldFailedSegmentUi?>(null) }
+    var removeFailedId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        if (heldSegments == null) localHeld.onRefresh()
+    }
+    pendingConfirm?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingConfirm = null },
+            title = { Text(phoneText("android.technical.held.remove.title")) },
+            text = { Text(phoneText("android.import.removes.copy.device.so.won")) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingConfirm = null
+                        removeFailedId = null
+                        effectiveRemove(item.segmentId) { ok ->
+                            if (!ok) removeFailedId = item.segmentId
+                        }
+                    },
+                    modifier = Modifier.testTag("technicalHeldConfirmRemove"),
+                ) {
+                    Text(phoneText("android.import.remove"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingConfirm = null }) {
+                    Text(phoneText("android.phone.cancel"))
+                }
+            },
+        )
+    }
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.TechnicalDetails) }) {
         Spacer(Modifier.height(ShellMetrics.sectionGap))
         PaneCard {
@@ -250,6 +313,77 @@ fun PhoneTechnicalDetailsPane(
             PaneNavRow(label = phoneText("android.shelf.check.connection"), subLine = facts.check, onClick = onCheckConnection)
             PaneRowDivider()
             PaneNavRow(label = phoneText("android.shelf.event.log"), onClick = onOpenEventLog)
+        }
+        if (effectiveHeld.isNotEmpty()) {
+            PaneSectionTitle(phoneText("android.import.device"))
+            PaneCard(modifier = Modifier.testTag("technicalHeldSegmentsCard")) {
+                Text(
+                    text = phoneText("android.technical.held.section.note"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = shellSecondaryInk,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+                if (removeFailedId != null) {
+                    Text(
+                        text = phoneText("android.technical.held.remove.failed"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .testTag("technicalHeldRemoveError"),
+                    )
+                }
+                effectiveHeld.forEachIndexed { index, item ->
+                    if (index > 0) PaneRowDivider()
+                    val formattedTime = remember(item.capturedEpochMs) {
+                        Instant.ofEpochMilli(item.capturedEpochMs)
+                            .atZone(ZoneId.systemDefault())
+                            .format(heldSegmentDateFormatter)
+                    }
+                    val detailLine = buildList {
+                        add(formattedTime)
+                        item.reasonCode?.takeIf { it.isNotBlank() }?.let(::add)
+                        if (item.attemptCount > 0) add("${item.attemptCount}x")
+                    }.joinToString(" · ")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .testTag("technicalHeldRow-${item.segmentId}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = sourceLabel(item.primarySourceId),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = detailLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = shellSecondaryInk,
+                            )
+                            if (!item.removable) {
+                                Text(
+                                    text = phoneText("android.technical.held.unproven.note"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = shellSecondaryInk,
+                                    modifier = Modifier.testTag("technicalHeldUnproven-${item.segmentId}"),
+                                )
+                            }
+                        }
+                        if (item.removable) {
+                            TextButton(
+                                onClick = { pendingConfirm = item },
+                                modifier = Modifier.testTag("technicalHeldRemove-${item.segmentId}"),
+                            ) {
+                                Text(phoneText("android.import.remove"))
+                            }
+                        }
+                    }
+                }
+            }
         }
         PaneSectionTitle(phoneText("android.shelf.gap.record"))
         PaneCard {

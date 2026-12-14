@@ -3,7 +3,14 @@
 
 package app.solstone.observer.formfactor.phone
 
-enum class PairedStatusLead { CAUGHT_UP, COUNT, MARK_LINE, REFUSED }
+enum class PairedStatusLead {
+    CAUGHT_UP,
+    COUNT,
+    MARK_LINE,
+    REFUSED,
+    SYNCING_LINGER,
+    WAITING_UNCOUNTED,
+}
 
 data class PairedStatusSummary(
     val lead: PairedStatusLead,
@@ -54,12 +61,36 @@ fun pairedStatusSummary(
         subLine = true,
         action = false,
     )
-    StatusPillKind.SYNCING -> PairedStatusSummary(
-        lead = PairedStatusLead.COUNT,
-        markLineFollowsCount = false,
-        subLine = true,
-        action = false,
-    )
+    StatusPillKind.SYNCING -> if (model.pendingCount > 0) {
+        PairedStatusSummary(
+            lead = PairedStatusLead.COUNT,
+            markLineFollowsCount = false,
+            subLine = true,
+            action = false,
+        )
+    } else {
+        PairedStatusSummary(
+            lead = PairedStatusLead.SYNCING_LINGER,
+            markLineFollowsCount = false,
+            subLine = false,
+            action = false,
+        )
+    }
+    StatusPillKind.WAITING -> if (model.pendingCount > 0) {
+        PairedStatusSummary(
+            lead = PairedStatusLead.COUNT,
+            markLineFollowsCount = false,
+            subLine = true,
+            action = false,
+        )
+    } else {
+        PairedStatusSummary(
+            lead = PairedStatusLead.WAITING_UNCOUNTED,
+            markLineFollowsCount = false,
+            subLine = true,
+            action = false,
+        )
+    }
     StatusPillKind.CONNECTING, StatusPillKind.OFFLINE -> PairedStatusSummary(
         lead = PairedStatusLead.COUNT,
         markLineFollowsCount = false,

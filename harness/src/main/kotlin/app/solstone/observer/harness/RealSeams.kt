@@ -568,11 +568,12 @@ class RealBacklogStatusReader(
     private val coordinator: JournalVersionRefreshCoordinator? = null,
     private val imports: (() -> HarnessImportBacklog)? = null,
     private val calendarCapability: (String, String) -> Int? = { _, _ -> null },
-    private val pendingCalendarImports: () -> Int = { 0 },
-    private val pendingObsidian: () -> Int = { 0 },
+    private val obsidianCapability: () -> Boolean? = { null },
+    private val screenshotsCapability: () -> Boolean? = { null },
     private val pendingFolders: () -> Int = { 0 },
     private val pendingGlows: () -> Int = { 0 },
-    private val present: ((Int) -> PresentedStatus)? = null,
+    private val activelyTransferring: () -> Boolean = { false },
+    private val present: ((Int, Boolean) -> PresentedStatus)? = null,
 ) : BacklogStatusReader {
     override fun read(): HarnessBacklogStatus {
         val status = plStatus()
@@ -583,26 +584,41 @@ class RealBacklogStatusReader(
             null
         }
         val importBacklog = imports?.let { runCatching(it).getOrNull() }
-        val calendarPending = dao.pendingCount(CALENDAR_STREAM) + pendingCalendarImports()
+        val rawCalendarPending = dao.pendingCount(CALENDAR_STREAM)
         val calendarHeldForJournal = identity != null &&
             calendarCapability(identity.instanceId, identity.caChainFingerprint) == 0 &&
-            calendarPending > 0
-        val obsidianPending = dao.pendingCount(OBSIDIAN_STREAM) + pendingObsidian()
-        val screenshotsPending = dao.pendingCount(SCREENSHOTS_STREAM)
+            rawCalendarPending > 0
+        val calendarPending = if (calendarHeldForJournal) 0 else rawCalendarPending
+        val obsidianSupported = obsidianCapability() != false
+        val screenshotsSupported = screenshotsCapability() != false
+        val obsidianPending = if (obsidianSupported) dao.pendingCount(OBSIDIAN_STREAM) else 0
+        val screenshotsPending = if (screenshotsSupported) dao.pendingCount(SCREENSHOTS_STREAM) else 0
         val foldersPending = pendingFolders()
-        val pendingCount = dao.pendingCount(MAIN_STREAM) + calendarPending + obsidianPending + screenshotsPending + foldersPending + pendingGlows() + dao.pendingCount(WATCH_STREAM) + (importBacklog?.pendingCount ?: 0)
-        val presented = present?.invoke(pendingCount)
+        val glowPending = pendingGlows()
+        val mainPending = dao.pendingCount(MAIN_STREAM)
+        val watchPending = dao.pendingCount(WATCH_STREAM)
+        val importPending = importBacklog?.pendingCount ?: 0
+        val pendingCount = mainPending + calendarPending + obsidianPending + screenshotsPending + foldersPending + glowPending + watchPending + importPending
+        val transferring = activelyTransferring() || (importBacklog?.sending == true)
+        val presented = present?.invoke(pendingCount, transferring)
+        val pendingSourceIds = buildList {
+            if (mainPending > 0) addAll(dao.pendingSourceIds(MAIN_STREAM))
+            if (watchPending > 0) addAll(dao.pendingSourceIds(WATCH_STREAM))
+            if (calendarPending > 0) add(CALENDAR_STREAM)
+            if (obsidianPending > 0) add(OBSIDIAN_STREAM)
+            if (screenshotsPending > 0) add(SCREENSHOTS_STREAM)
+            if (foldersPending > 0) add(app.solstone.core.sources.FOLDERS_SOURCE_ID)
+            if (glowPending > 0) add("glow")
+        }.distinct()
         val backlog = HarnessBacklogStatus(
             plStatus = status,
             pendingCount = presented?.pendingCount ?: pendingCount,
-            pendingSourceIds = (DELIVERY_STREAMS.flatMap(dao::pendingSourceIds) +
-                (if (calendarPending > 0) listOf(CALENDAR_STREAM) else emptyList()) +
-                (if (obsidianPending > 0) listOf(OBSIDIAN_STREAM) else emptyList()) +
-                (if (screenshotsPending > 0) listOf(SCREENSHOTS_STREAM) else emptyList()) +
-                (if (foldersPending > 0) listOf(app.solstone.core.sources.FOLDERS_SOURCE_ID) else emptyList())).distinct(),
+            pendingSourceIds = pendingSourceIds,
             journalVersion = journalVersion,
             imports = importBacklog,
             calendarHeldForJournal = calendarHeldForJournal,
+            activelyTransferring = transferring,
+            syncingLingers = presented?.syncingLingers ?: false,
         )
         return if (presented != null) backlog.copy(connection = presented.connection) else backlog
     }

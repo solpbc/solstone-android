@@ -1,0 +1,16 @@
+{
+  "description": "confirmation dialog title for removing a local copy in technical details",
+  "context": "confirmation dialog title when removing a held local copy from technical details",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "35951e87021b788e80620acc303488959ae6e91e19f0315c4367ef1e0adcb81a",
+  "risk": "routine",
+  "auto_merge": true
+}

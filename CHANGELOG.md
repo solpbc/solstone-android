@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- status on home and when opened now shows pulsing "syncing" only while data is moving to your journal, and steady "waiting" when items are queued between transfers. the waiting count in status includes only items ready to go to your journal, and items from more than one source appear under their main source only.
+- delivery errors from your sources that you can't fix on your own no longer stay counted as waiting in status or show "needs attention" on home or error notes on source pages. ones that can recover retry on their own, and technical details lists held copies with a remove option where safe.
+
 ## [2.1.72] - 2026-12-14
 
 ### Added

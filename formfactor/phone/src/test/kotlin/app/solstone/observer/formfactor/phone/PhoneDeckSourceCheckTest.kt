@@ -72,6 +72,7 @@ class PhoneDeckSourceCheckTest {
                 "obsidian" to "Obsidian",
                 "screenshots" to "screenshots",
                 "folders" to "folders",
+                "glow" to "glow",
             ),
             phoneSourceLabels,
         )

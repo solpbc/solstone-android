@@ -60,6 +60,7 @@ import app.solstone.platform.foldersync.FolderRuntime
 import app.solstone.platform.foldersync.SafFolder
 import app.solstone.platform.foldersync.journalHasSegment
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
+import app.solstone.platform.persistence.room.isUnfixableFailedSegment
 import java.io.IOException
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -103,7 +104,6 @@ data class ScreenshotUi(
     val capability: Boolean? = null,
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
-    val refusedJournal: Int = 0,
 )
 
 /**
@@ -151,7 +151,6 @@ class ScreenshotSession internal constructor(
     private var previewCount: Int? = null
     private var refusedSize = 0
     private var refusedUnread = 0
-    private var refusedJournal = 0
     private var retryUnread = false
     @Volatile var ui = ScreenshotUi()
         private set
@@ -319,7 +318,6 @@ class ScreenshotSession internal constructor(
             previewCount = null
             refusedSize = 0
             refusedUnread = 0
-            refusedJournal = 0
             refresh()
         }
     }
@@ -381,7 +379,6 @@ class ScreenshotSession internal constructor(
         var preview = 0
         var tooBig = 0
         var unread = 0
-        var refusedByJournal = 0
         var stagedNow = false
         observeStaged()
         try {
@@ -423,16 +420,15 @@ class ScreenshotSession internal constructor(
                     ShotFate.SKIP -> Unit
                     ShotFate.COUNT -> preview++
                     ShotFate.ALREADY -> {
-                        mark(file.documentId, ReceivedEnd.DELIVERED)
-                        if (book.received.any { it.sha256 == sha && it.end == ReceivedEnd.DELIVERED }) {
+                        val receivedEnd = sha?.let { hash ->
+                            book.received.firstOrNull { it.sha256 == hash }?.end
+                        } ?: ReceivedEnd.DELIVERED
+                        mark(file.documentId, receivedEnd)
+                        if (receivedEnd == ReceivedEnd.DELIVERED) {
                             remember(file, KnownVerdict.InJournal)
                         }
-                        if (sha != null) {
-                            when (book.received.firstOrNull { it.sha256 == sha }?.end) {
-                                ReceivedEnd.REFUSED_SIZE -> tooBig++
-                                ReceivedEnd.REFUSED_TYPE -> refusedByJournal++
-                                else -> Unit
-                            }
+                        if (receivedEnd == ReceivedEnd.REFUSED_SIZE) {
+                            tooBig++
                         }
                     }
                     ShotFate.REFUSED_SIZE -> {
@@ -490,7 +486,6 @@ class ScreenshotSession internal constructor(
         previewCount = preview
         refusedSize = tooBig
         refusedUnread = unread
-        refusedJournal = refusedByJournal
         counting = false
         val checkedAt = System.currentTimeMillis()
         book = book.copy(lastCheckedMs = checkedAt)
@@ -655,11 +650,14 @@ class ScreenshotSession internal constructor(
             val row = delivery.receipt(staged.segmentId)
             when {
                 row == null -> still += staged
-                row.journalHasSegment() -> {
+                row.journalHasSegment() || row.lastError?.startsWith("local copy unproven:") == true -> {
                     receive(staged.sha256, ReceivedEnd.DELIVERED)
                     mark(staged.documentId, ReceivedEnd.DELIVERED)
                 }
-                row.lastError == DISCARDED_LOCALLY -> Unit
+                row.lastError == DISCARDED_LOCALLY || row.lastError == "removed_in_journal" -> {
+                    receive(staged.sha256, ReceivedEnd.DISCARDED)
+                    mark(staged.documentId, ReceivedEnd.DISCARDED)
+                }
                 row.lastError == "screenshot_invalid" -> {
                     receive(staged.sha256, ReceivedEnd.REFUSED_TYPE)
                     mark(staged.documentId, ReceivedEnd.REFUSED_TYPE)
@@ -701,7 +699,16 @@ class ScreenshotSession internal constructor(
 
     private fun refresh() {
         val progress = backfillProgress(book)
-        val waiting = book.staged.size
+        val waiting = book.staged.count { staged ->
+            val row = delivery.receipt(staged.segmentId)
+            row == null || (
+                row.state != app.solstone.core.model.QueueState.UPLOADED &&
+                    row.state != app.solstone.core.model.QueueState.EVICTED &&
+                    row.lastError != DISCARDED_LOCALLY &&
+                    row.lastError != "removed_in_journal" &&
+                    !isUnfixableFailedSegment(row)
+                )
+        }
         ui = ScreenshotUi(
             accessGranted = book.treeUri != null && !accessLost,
             accessLost = accessLost && book.treeUri != null,
@@ -729,7 +736,6 @@ class ScreenshotSession internal constructor(
             capability = capability,
             refusedSize = refusedSize,
             refusedUnread = refusedUnread,
-            refusedJournal = refusedJournal,
         )
         onChanged()
         listener()

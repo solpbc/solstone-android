@@ -1,0 +1,16 @@
+{
+  "description": "diagnostic note for a local copy already in the journal that could not be verified for removal",
+  "context": "technical details read-only note for an unproven local copy already saved in the journal",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 160,
+  "source_revision": "a6e7755d0a1e534cdf0a850b65a2f9f6427e1f73c823b298da3f3035b89ef622",
+  "risk": "routine",
+  "auto_merge": true
+}

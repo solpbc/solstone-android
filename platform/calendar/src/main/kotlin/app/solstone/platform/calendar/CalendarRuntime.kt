@@ -61,7 +61,6 @@ data class CalendarUiState(
     val importing: Boolean = false,
     val lastSuccessAt: Long? = null,
     val readFailed: Boolean = false,
-    val needsAttention: Boolean = false,
     val emptyCalendars: Boolean = false,
     val spanLabel: String? = null,
     val enabled: Boolean = false,
@@ -93,7 +92,6 @@ class CalendarRuntime(
     private val wishOn: () -> Boolean,
     private val setEnabled: (Boolean) -> Boolean,
     private val schedule: (Boolean) -> Unit,
-    private val needsAttention: () -> Boolean = { false },
     private val onSealed: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
@@ -495,7 +493,7 @@ class CalendarRuntime(
         ui = CalendarUiState(permission(), rows.map { CalendarUiRow(it.providerId, it.displayName, it.selected, per[it.providerId] ?: if (ready) 0 else null) },
             s.historyKind, count?.status, if (ready) count?.count else null, permission() && (ready || resume), resume,
             s.importCompleted, s.importTotal, s.enabled && !s.importDone, s.lastSuccessAt, s.lastReadFailed,
-            needsAttention(), permission() && rows.isEmpty(), if (ready || resume) span?.label else null, s.enabled && wishOn())
+            permission() && rows.isEmpty(), if (ready || resume) span?.label else null, s.enabled && wishOn())
         onChanged()
     }
 

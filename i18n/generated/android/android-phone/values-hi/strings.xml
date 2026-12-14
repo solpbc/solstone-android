@@ -1158,6 +1158,10 @@
     <item quantity="one">"⁨%1$s⁩ सिंक हो रहा है"</item>
     <item quantity="other">"⁨%1$s⁩ सिंक हो रहे हैं"</item>
   </plurals>
+  <plurals name="m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
+    <item quantity="one">"⁨%1$s⁩ waiting"</item>
+    <item quantity="other">"⁨%1$s⁩ waiting"</item>
+  </plurals>
   <plurals name="m616e64726f69642e7374617475732e6e302e73796e63696e67">
     <item quantity="one">"⁨%1$s⁩ सिंक हो रहे हैं"</item>
     <item quantity="other">"⁨%1$s⁩ सिंक हो रहे हैं"</item>
@@ -1174,6 +1178,7 @@
     <item quantity="one">"फिर से जोड़ी बनाएँ · ⁨%1$s⁩ इंतज़ार में"</item>
     <item quantity="other">"फिर से जोड़ी बनाएँ · ⁨%1$s⁩ इंतज़ार में"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e70696c6c2e73796e63696e67">"syncing"</string>
   <string name="m616e64726f69642e7374617475732e72656164696e672e76657273696f6e2e6c6173742e6b6e6f776e_v6c6173742d6b6e6f776e">"⁨%2$s⁩ (आखिरी ज्ञात वर्शन)"</string>
   <string name="m616e64726f69642e7374617475732e72656164696e672e76657273696f6e2e6c6173742e6b6e6f776e_v63757272656e74">"⁨%2$s⁩"</string>
   <plurals name="m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e6c656164">
@@ -1188,6 +1193,10 @@
   <string name="m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265">"एक अधूरे आइटम की जाँच नहीं हो सकी"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"आपके जर्नल के निशान की पुष्टि का इंतज़ार है"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"सिंक होने की प्रतीक्षा"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"couldn't remove this copy right now."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"remove from this device?"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held here. ones that can recover retry on their own, and items with a remove button can be cleared."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"no longer needs to go to your journal; this copy couldn't be verified for removal."</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373">"⁨%1$s⁩ पर इस डिवाइस को जवाब मिला, लेकिन उस जर्नल से नहीं जिससे इसकी जोड़ी बनी है। हो सकता है अब कोई और डिवाइस इस पते का इस्तेमाल कर रहा हो, या आपके जर्नल की पहचान रीसेट हो गई हो। अगर \"what answered\" के नीचे का निशान आपके जर्नल पर अभी दिख रहे निशान से मेल खाता है, तो इस डिवाइस की जोड़ी फिर बनाएँ।"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179">"रिले से इस डिवाइस को जवाब मिला, लेकिन उस जर्नल से नहीं जिससे इसकी जोड़ी बनी है। सीधे कनेक्शन की तुलना में इस जवाब पर कम यक़ीन है।"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564">"दावा किया गया, पुष्टि नहीं हुई"</string>

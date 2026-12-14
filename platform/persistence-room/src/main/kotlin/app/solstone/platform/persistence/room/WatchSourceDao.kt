@@ -10,6 +10,10 @@ interface WatchSourceDao {
     @Query("SELECT MIN(committed_at) FROM watch_bundle_receipt")
     fun firstReceiptEpochMs(): Long?
 
-    @Query("SELECT COUNT(*) FROM segment s WHERE s.state IN ('SEALED','UPLOADING','FAILED') AND EXISTS (SELECT 1 FROM watch_bundle_receipt r WHERE r.segment_id = s.id)")
+    @Query(
+        "SELECT COUNT(*) FROM segment s " +
+            "WHERE $SQL_IS_WAITING_SEGMENT " +
+            "AND EXISTS (SELECT 1 FROM watch_bundle_receipt r WHERE r.segment_id = s.id)",
+    )
     fun heldOnPhone(): Int
 }

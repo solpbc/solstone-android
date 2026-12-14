@@ -556,6 +556,21 @@ sealed class FileExistence {
     data object Unknown : FileExistence()
 }
 
+data class FolderWaitingSnapshot(
+    val pendingWindowEndMs: List<Long> = emptyList(),
+    val eligiblePhotoWantedCount: Int = 0,
+) {
+    fun sealedPendingCount(
+        nowMs: Long,
+        includeFolderSegments: Boolean = true,
+        includeFolderPhotos: Boolean = true,
+    ): Int {
+        val segmentCount = if (includeFolderSegments) pendingWindowEndMs.count { it <= nowMs } else 0
+        val photoCount = if (includeFolderPhotos) eligiblePhotoWantedCount else 0
+        return segmentCount + photoCount
+    }
+}
+
 /** Platform filesystem abstraction: SAF on Android, local files in JVM tests. */
 interface FolderFileSystem {
     fun walk(treeUri: String): WalkOutcome

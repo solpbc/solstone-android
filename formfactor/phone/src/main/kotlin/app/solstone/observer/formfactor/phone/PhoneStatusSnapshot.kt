@@ -70,6 +70,8 @@ fun phoneStatusSnapshotOf(
             unknownJournals = unknownJournals,
             importReviewCount = backlog.imports?.reviewCount ?: 0,
             importsNeedAttention = (backlog.imports?.attentionCount ?: 0) > 0,
+            activelyTransferring = backlog.activelyTransferring,
+            syncingLingers = backlog.syncingLingers,
         ),
         waiting = waiting,
     )

@@ -20,6 +20,7 @@ internal val phoneSourceLabels: Map<String, String> get() = mapOf(
     "obsidian" to phoneText("android.phone.source.obsidian"),
     "screenshots" to phoneText("android.screenshots.screenshots"),
     "folders" to phoneText("android.folders.source.label"),
+    "glow" to phoneText("android.glow.settings.title"),
 )
 
 fun sourceLabel(sourceId: String): String = when (sourceId) {

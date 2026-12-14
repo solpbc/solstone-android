@@ -123,7 +123,12 @@ class GlowDelivery(
         if (cache.exists()) cache.forceDirectory()
     }
 
-    fun pending(): Int = root.resolve("sealed").listFiles().orEmpty().count { it.isDirectory }
+    fun pending(): Int = synchronized(monitor) {
+        val conflicts = cache.resolve("conflicts")
+        root.resolve("sealed").listFiles().orEmpty().count { dir ->
+            dir.isDirectory && !conflicts.resolve(dir.name).isFile
+        }
+    }
 
     @Synchronized fun sync(client: PlHttpClient, key: String, current: () -> Boolean): GlowResult {
         val generation = synchronized(monitor) { epoch }

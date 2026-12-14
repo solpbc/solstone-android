@@ -536,12 +536,12 @@ class HarnessController(
     }
 
     /** What every status surface shows about the connection now, and the waiting count beside it. */
-    fun presentConnection(pendingCount: Int): PresentedStatus {
+    fun presentConnection(pendingCount: Int, activelyTransferring: Boolean = false): PresentedStatus {
         val key = routineProbeKey()
         return synchronized(connection) {
             val now = connectionNow()
             followPairing(key, now)
-            connection.present(now, pendingCount)
+            connection.present(now, pendingCount, activelyTransferring)
         }
     }
 

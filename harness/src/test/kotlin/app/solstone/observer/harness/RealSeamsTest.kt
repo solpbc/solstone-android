@@ -131,6 +131,68 @@ class RealSeamsTest {
     }
 
     @Test
+    fun backlogStatusReaderCapabilityOrderingGlowSourceIdAndImportSendingTransferActivity() {
+        val identityStore = TestIdentityStore()
+        identityStore.save(
+            PairedHome(
+                instanceId = "inst-cap",
+                homeLabel = "home",
+                relayOrigin = null,
+                caChainFingerprint = "fp-cap",
+                clientCertFingerprint = "fp-client",
+                observerHandle = "phone",
+                deviceToken = null,
+                expiresAt = null,
+                state = IdentityState.PAIRED,
+            ),
+        )
+        val countsByStream = mapOf(
+            app.solstone.core.sources.MAIN_STREAM to 1,
+            app.solstone.core.sources.CALENDAR_STREAM to 2,
+            app.solstone.core.sources.OBSIDIAN_STREAM to 3,
+            app.solstone.core.sources.SCREENSHOTS_STREAM to 4,
+        )
+        val dao = object : TestSegmentDao() {
+            override fun pendingCount(stream: String): Int = countsByStream[stream] ?: 0
+            override fun pendingSourceIds(stream: String): List<String> = when (stream) {
+                app.solstone.core.sources.MAIN_STREAM -> listOf("audio")
+                else -> listOf(stream)
+            }
+        }
+        val importBacklog = HarnessImportBacklog(
+            pendingCount = 1,
+            attentionCount = 0,
+            pairingIncomplete = false,
+            refused = false,
+            gate = app.solstone.platform.work.ImportVersionGate.SUPPORTED,
+            sending = true,
+            lastDelivery = null,
+            currentInstanceId = "inst-cap",
+        )
+        val reader = RealBacklogStatusReader(
+            dao = dao,
+            plStatus = { HarnessPlStatus.Reachable(200) },
+            identityStore = identityStore,
+            imports = { importBacklog },
+            calendarCapability = { _, _ -> 0 },
+            obsidianCapability = { false },
+            screenshotsCapability = { false },
+            pendingFolders = { 0 },
+            pendingGlows = { 2 },
+            activelyTransferring = { false },
+        )
+
+        val status = reader.read()
+        // Calendar capability == 0 keeps calendarHeldForJournal == true while contributing 0 and omitting CALENDAR_STREAM;
+        // Obsidian and Screenshots with capability == false also contribute 0 and omit their source IDs;
+        // Main (1) + Glow (2) + Imports (1) = 4; importBacklog.sending ORs activelyTransferring to true.
+        assertEquals(true, status.calendarHeldForJournal)
+        assertEquals(4, status.pendingCount)
+        assertEquals(setOf("audio", "glow"), status.pendingSourceIds.toSet())
+        assertEquals(true, status.activelyTransferring)
+    }
+
+    @Test
     fun plStatusProbeReturnsNotPairedWhenEmpty() {
         val endpointStore = TestEndpointStore()
         val credentialStore = TestCredentialStore()
@@ -622,7 +684,7 @@ class RealSeamsTest {
         }
     }
 
-    private class TestSegmentDao : SegmentDaoWithoutIntake() {
+    private open class TestSegmentDao : SegmentDaoWithoutIntake() {
         override fun insertReceipt(receipt: app.solstone.platform.persistence.room.WatchBundleReceiptRow) = Unit
         override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
         override fun insertSegment(segment: SegmentRow) = Unit

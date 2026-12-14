@@ -112,6 +112,7 @@ fun PhoneStatusPill(
     val calm = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
     val mark = when (kind) {
         StatusPillKind.CONNECTED, StatusPillKind.SYNCING -> TileDotMark.DISC
+        StatusPillKind.WAITING,
         StatusPillKind.CONNECTING,
         StatusPillKind.OFFLINE,
         StatusPillKind.NOT_PAIRED,
@@ -126,6 +127,7 @@ fun PhoneStatusPill(
         StatusPillKind.CONNECTED -> LocalStatusOnGreen.current
         StatusPillKind.SYNCING -> MaterialTheme.colorScheme.primaryContainer
         StatusPillKind.IMPORT_REVIEW -> MaterialTheme.colorScheme.outline
+        StatusPillKind.WAITING,
         StatusPillKind.CONNECTING,
         StatusPillKind.OFFLINE,
         StatusPillKind.NOT_PAIRED,
@@ -181,7 +183,7 @@ fun PhoneStatusPill(
 internal fun statusPillPulses(kind: StatusPillKind): Boolean = kind == StatusPillKind.SYNCING
 
 @Composable
-private fun statusPulseAlpha(): Float {
+internal fun statusPulseAlpha(): Float {
     val infinite: InfiniteTransition = rememberInfiniteTransition(label = "statusPulse")
     val alpha by infinite.animateFloat(
         initialValue = 1f,

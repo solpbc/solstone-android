@@ -502,6 +502,7 @@ class FolderEngine(
                 photoSettlingDeadlinesMs.remove(folderId)
                 photoStates[folderId]?.let { ps ->
                     ps.pendingWanted.clear()
+                    ps.attentionWantedRevisions.clear()
                     ps.runtimeCollection = null
                     ps.journalPaused = false
                     ps.settleHoldUntilMs = null
@@ -1169,6 +1170,7 @@ class FolderEngine(
             pendingPhotoTurnOffs.add(folderId)
             photoStates[folderId]?.let { ps ->
                 ps.pendingWanted.clear()
+                ps.attentionWantedRevisions.clear()
                 ps.runtimeCollection = null
                 ps.journalPaused = false
                 ps.settleHoldUntilMs = null
@@ -2903,8 +2905,49 @@ class FolderEngine(
         return true
     }
 
+    fun recordPhotoWantedAttention(
+        folderId: String,
+        candidateId: String,
+        wantedRevision: String,
+        expectedEpoch: Long? = null,
+    ): Boolean {
+        if (expectedEpoch != null && !isPhotoPassAuthorized(folderId, expectedEpoch, appPaused = false, requirePixelDelivery = false)) {
+            return false
+        }
+        val ps = photoStates[folderId] ?: return false
+        if (ps.pendingWanted[candidateId]?.item?.wantedRevision != wantedRevision) return false
+        if (ps.markWantedAttention(candidateId, wantedRevision)) {
+            savePhotoState(folderId)
+        }
+        return true
+    }
+
     private fun FolderRecord.canDeliverPending(): Boolean =
         mode == FolderMode.ON || (mode == FolderMode.SETTING_UP && !pauseDuringSetup)
+
+    fun waitingSnapshot(): FolderWaitingSnapshot {
+        val windowEnds = ArrayList<Long>()
+        var eligiblePhotos = 0
+        for (f in folders) {
+            if (f.canDeliverPending() && f.attention == null) {
+                for (ev in f.pending) {
+                    if (ev.id !in awaitingClassification) {
+                        windowEnds.add(ev.windowEndMs)
+                    }
+                }
+            }
+            if (f.sharedPhotoPathLocal() && f.mode == FolderMode.ON && f.attention == null) {
+                val ps = photoStates[f.id]
+                if (ps != null && !ps.journalPaused && ps.lastStatus?.state != PhotoCollectionState.OFF) {
+                    eligiblePhotos += ps.eligiblePendingWantedCount()
+                }
+            }
+        }
+        return FolderWaitingSnapshot(
+            pendingWindowEndMs = windowEnds,
+            eligiblePhotoWantedCount = eligiblePhotos,
+        )
+    }
 
     fun pendingCount(): Int = folders.sumOf { f ->
         f.pending.size

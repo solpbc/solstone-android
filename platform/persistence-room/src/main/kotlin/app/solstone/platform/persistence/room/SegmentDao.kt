@@ -3,14 +3,105 @@
 
 package app.solstone.platform.persistence.room
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import app.solstone.core.model.PrimarySegmentSource
 import app.solstone.core.model.QueueState
 import app.solstone.core.queue.QueueEvent
 import app.solstone.core.queue.transition
+
+/** Local-discard sentinel matching `FolderDelivery.DISCARDED_LOCALLY` (`deleted_locally`). */
+const val SEGMENT_DISCARDED_LOCALLY = "deleted_locally"
+
+/**
+ * Kotlin mirror of the NULL-safe SQL `<is_unfixable_failed>` predicate used in [SegmentDao] and
+ * [WatchSourceDao]. Every nullable column is guarded so rows with `lastStatusCode == null` and
+ * transient errors (e.g. `"retry"` or `null`) stay counted as waiting.
+ */
+fun isUnfixableFailedSegment(lastStatusCode: Int?, lastError: String?): Boolean {
+    if (lastError != null) {
+        if (lastError in UNFIXABLE_SEGMENT_ERRORS) return true
+        if (lastError.startsWith("local copy unproven:")) return true
+    }
+    if (lastStatusCode != null &&
+        lastStatusCode in 400..499 &&
+        lastStatusCode !in RETRYABLE_4XX_STATUS_CODES &&
+        (lastError == null || lastError !in RETRYABLE_409_HOLDS)
+    ) {
+        return true
+    }
+    return false
+}
+
+fun isUnfixableFailedSegment(row: SegmentRow): Boolean =
+    row.state == QueueState.FAILED &&
+        row.lastError != "removed_in_journal" &&
+        isUnfixableFailedSegment(row.lastStatusCode, row.lastError)
+
+fun isSealedQueuedWaitingSegment(row: SegmentRow, hasFiles: Boolean): Boolean {
+    if (!hasFiles) return false
+    if (row.lastError == "removed_in_journal") return false
+    return when (row.state) {
+        QueueState.SEALED, QueueState.UPLOADING -> true
+        QueueState.FAILED -> !isUnfixableFailedSegment(row.lastStatusCode, row.lastError)
+        else -> false
+    }
+}
+
+private val UNFIXABLE_SEGMENT_ERRORS = setOf(
+    "calendar_note_invalid",
+    "obsidian_note_invalid",
+    "screenshot_invalid",
+    "multipart_part_too_large",
+    "hard failure",
+    "custody_not_written",
+    "payload missing",
+    "payload unreadable",
+)
+
+private val RETRYABLE_4XX_STATUS_CODES = setOf(401, 403, 408, 425, 429)
+private val RETRYABLE_409_HOLDS = setOf("obsidian_note_ahead", "screenshot_ahead")
+
+data class PendingSegmentSourcePair(
+    @ColumnInfo(name = "segment_id") val segmentId: String,
+    @ColumnInfo(name = "source_id") val sourceId: String,
+)
+
+data class UnfixableFailedSegmentRow(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "day") val day: String,
+    @ColumnInfo(name = "stream") val stream: String,
+    @ColumnInfo(name = "segment") val segment: String,
+    @ColumnInfo(name = "dir_segment") val dirSegment: String,
+    @ColumnInfo(name = "sealed_at") val sealedAt: Long,
+    @ColumnInfo(name = "capture_start_epoch_ms") val captureStartEpochMs: Long?,
+    @ColumnInfo(name = "last_status_code") val lastStatusCode: Int?,
+    @ColumnInfo(name = "last_error") val lastError: String?,
+    @ColumnInfo(name = "attempt_count") val attemptCount: Int,
+) {
+    /** Earliest captured instant if present and positive, else `sealedAt`. */
+    val displayEpochMs: Long
+        get() = captureStartEpochMs?.takeIf { it > 0L } ?: sealedAt
+
+    /** Unproven local copies are already held by the journal; keep read-only in technical details. */
+    val removable: Boolean
+        get() = lastError?.startsWith("local copy unproven:") != true
+}
+
+internal const val SQL_IS_UNFIXABLE_FAILED = "(" +
+    "(s.last_error IS NOT NULL AND s.last_error IN ('calendar_note_invalid', 'obsidian_note_invalid', 'screenshot_invalid', 'multipart_part_too_large', 'hard failure', 'custody_not_written', 'payload missing', 'payload unreadable')) " +
+    "OR (s.last_error IS NOT NULL AND s.last_error LIKE 'local copy unproven:%') " +
+    "OR (s.last_status_code IS NOT NULL AND s.last_status_code BETWEEN 400 AND 499 AND s.last_status_code NOT IN (401, 403, 408, 425, 429) AND (s.last_error IS NULL OR s.last_error NOT IN ('obsidian_note_ahead', 'screenshot_ahead')))" +
+    ")"
+
+internal const val SQL_IS_WAITING_SEGMENT =
+    "EXISTS (SELECT 1 FROM segment_file wf WHERE wf.segment_id = s.id) " +
+        "AND (s.last_error IS NULL OR s.last_error != 'removed_in_journal') " +
+        "AND (s.state IN ('SEALED','UPLOADING') OR (s.state = 'FAILED' AND NOT $SQL_IS_UNFIXABLE_FAILED))"
 
 @Dao
 abstract class SegmentDao {
@@ -184,15 +275,73 @@ abstract class SegmentDao {
     @Query("SELECT * FROM sync_state WHERE id = 0")
     abstract fun syncState(): SyncStateRow?
 
-    @Query("SELECT COUNT(*) FROM segment WHERE stream = :stream AND state IN ('SEALED','UPLOADING','FAILED') AND (last_error IS NULL OR last_error != 'removed_in_journal')")
+    @Query(
+        "SELECT COUNT(*) FROM segment s " +
+            "WHERE s.stream = :stream AND $SQL_IS_WAITING_SEGMENT",
+    )
     abstract fun pendingCount(stream: String): Int
 
     @Query(
-        "SELECT DISTINCT f.source_id FROM segment_file f " +
+        "SELECT f.segment_id, f.source_id FROM segment_file f " +
             "JOIN segment s ON s.id = f.segment_id " +
-            "WHERE s.stream = :stream AND s.state IN ('SEALED','UPLOADING','FAILED') AND (s.last_error IS NULL OR s.last_error != 'removed_in_journal')",
+            "WHERE s.stream = :stream AND $SQL_IS_WAITING_SEGMENT " +
+            "ORDER BY s.sealed_at ASC, s.id ASC, f.rowId ASC",
     )
-    abstract fun pendingSourceIds(stream: String): List<String>
+    abstract fun pendingSegmentSourcePairs(stream: String): List<PendingSegmentSourcePair>
+
+    open fun pendingSourceIds(stream: String): List<String> =
+        pendingSegmentSourcePairs(stream)
+            .groupBy { it.segmentId }
+            .values
+            .mapNotNull { rows -> PrimarySegmentSource.resolve(rows.map { it.sourceId }) }
+            .distinct()
+
+    @Query(
+        "SELECT s.id, s.day, s.stream, s.segment, s.dir_segment, s.sealed_at, " +
+            "(SELECT MIN(f.capture_start_epoch_ms) FROM segment_file f WHERE f.segment_id = s.id) AS capture_start_epoch_ms, " +
+            "s.last_status_code, s.last_error, s.attempt_count " +
+            "FROM segment s " +
+            "WHERE s.state = 'FAILED' " +
+            "AND EXISTS (SELECT 1 FROM segment_file wf WHERE wf.segment_id = s.id) " +
+            "AND (s.last_error IS NULL OR s.last_error != 'removed_in_journal') " +
+            "AND $SQL_IS_UNFIXABLE_FAILED " +
+            "ORDER BY s.sealed_at DESC, s.id DESC",
+    )
+    abstract fun unfixableFailedSegments(): List<UnfixableFailedSegmentRow>
+
+    @Query(
+        "UPDATE segment SET state = 'EVICTED', last_error = :discardedReason, local_copy_absent = 1 " +
+            "WHERE id = :id AND state = 'FAILED'",
+    )
+    abstract fun retireFailedSegmentAsEvicted(
+        id: String,
+        discardedReason: String = SEGMENT_DISCARDED_LOCALLY,
+    ): Int
+
+    @Query(
+        "UPDATE segment SET state = 'EVICTED', last_error = :discardedReason, local_copy_absent = 0 " +
+            "WHERE id = :id AND state = 'FAILED'",
+    )
+    abstract fun claimFailedSegmentForRetirement(
+        id: String,
+        discardedReason: String = SEGMENT_DISCARDED_LOCALLY,
+    ): Int
+
+    @Query(
+        "UPDATE segment SET local_copy_absent = 1 " +
+            "WHERE id = :id AND state = 'EVICTED'",
+    )
+    abstract fun markRetiredSegmentLocalCopyAbsent(id: String): Int
+
+    @Query(
+        "UPDATE segment SET state = 'FAILED', last_error = :priorError, local_copy_absent = 0 " +
+            "WHERE id = :id AND state = 'EVICTED' AND last_error = :discardedReason",
+    )
+    abstract fun restoreFailedSegmentAfterRetirementIoError(
+        id: String,
+        priorError: String?,
+        discardedReason: String = SEGMENT_DISCARDED_LOCALLY,
+    ): Int
 
     @Transaction
     open fun advanceState(id: String, event: QueueEvent): QueueState {

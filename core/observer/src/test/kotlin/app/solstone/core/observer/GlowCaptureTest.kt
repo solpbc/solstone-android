@@ -231,7 +231,7 @@ class GlowCaptureTest {
         journal.reply = { _, fields -> if (fields["id"] == bad.id) { fields["reason_code"] = "glow_conflict"; 409 } else 201 }
         assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
         assertTrue(queue.conflicted())
-        assertEquals(1, queue.pending())
+        assertEquals(0, queue.pending())
         val resumed = GlowDelivery(root).apply { pair("a") }
         journal.sent.clear()
         assertEquals(GlowResult.CLEAN, resumed.sync(journal, "a") { true })
@@ -239,6 +239,7 @@ class GlowCaptureTest {
         resumed.pair(null)
         resumed.pair("a")
         assertFalse(resumed.conflicted())
+        assertEquals(1, resumed.pending())
         journal.reply = { _, _ -> 201 }
         assertEquals(GlowResult.CLEAN, resumed.sync(journal, "a") { true })
         assertEquals(0, resumed.pending())

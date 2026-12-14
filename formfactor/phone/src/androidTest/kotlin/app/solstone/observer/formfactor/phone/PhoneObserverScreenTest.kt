@@ -165,7 +165,19 @@ class PhoneObserverScreenTest {
     @Test
     fun pillSyncingCopy() {
         composeRule.setContent {
-            PhoneStatusPill(model = PhoneStatusModel(true, true, 4, true, false, recoveryCompleted = true, audioAwaitingCustody = false), onClick = {})
+            PhoneStatusPill(
+                model = PhoneStatusModel(
+                    true,
+                    true,
+                    4,
+                    true,
+                    false,
+                    recoveryCompleted = true,
+                    audioAwaitingCustody = false,
+                    activelyTransferring = true,
+                ),
+                onClick = {},
+            )
         }
         composeRule.onNodeWithText("4 syncing").assertIsDisplayed()
     }

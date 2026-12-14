@@ -35,16 +35,18 @@ class PendingSourceIdsInstrumentedTest {
     }
 
     @Test
-    fun pendingSourceIds_returnsDistinctMainPendingSourcesAndLeavesZeroFileSegmentUngrouped() {
+    fun pendingSourceIds_resolvesSinglePrimarySourcePerSegmentAndExcludesZeroFileSegments() {
         insert("pending-multi", MAIN_STREAM, QueueState.SEALED, listOf("audio", "location"))
         insert("pending-audio", MAIN_STREAM, QueueState.UPLOADING, listOf("audio"))
-        insert("pending-camera", MAIN_STREAM, QueueState.FAILED, listOf("camera"))
+        insert("pending-camera", MAIN_STREAM, QueueState.FAILED, listOf("camera", "location"))
         insert("pending-empty", MAIN_STREAM, QueueState.SEALED, emptyList())
         insert("other-stream", "other.stream", QueueState.SEALED, listOf("other-only"))
         insert("uploaded", MAIN_STREAM, QueueState.UPLOADED, listOf("uploaded-only"))
 
-        assertEquals(4, dao.pendingCount(MAIN_STREAM))
-        assertEquals(setOf("audio", "location", "camera"), dao.pendingSourceIds(MAIN_STREAM).toSet())
+        // Zero-file sealed segment is excluded; audio+location attributes only to audio,
+        // and camera+location attributes only to camera.
+        assertEquals(3, dao.pendingCount(MAIN_STREAM))
+        assertEquals(setOf("audio", "camera"), dao.pendingSourceIds(MAIN_STREAM).toSet())
     }
 
     @Test
@@ -55,6 +57,72 @@ class PendingSourceIdsInstrumentedTest {
 
         assertEquals(1, dao.pendingCount(MAIN_STREAM))
         assertEquals(listOf("audio"), dao.pendingSourceIds(MAIN_STREAM))
+    }
+
+    @Test
+    fun nullSafePartitionSeparatesRetryableAndUnfixableFailedSegmentsExactly() {
+        // Retryable / nullable FAILED rows MUST remain counted as waiting.
+        insertFailed("f-null-retry", MAIN_STREAM, listOf("audio"), code = null, error = "retry")
+        insertFailed("f-null-null", MAIN_STREAM, listOf("audio"), code = null, error = null)
+        insertFailed("f-503-null", MAIN_STREAM, listOf("audio"), code = 503, error = null)
+        insertFailed("f-409-obsidian-ahead", MAIN_STREAM, listOf("obsidian"), code = 409, error = "obsidian_note_ahead")
+        insertFailed("f-409-screenshot-ahead", MAIN_STREAM, listOf("screenshots"), code = 409, error = "screenshot_ahead")
+        insertFailed("f-401", MAIN_STREAM, listOf("audio"), code = 401, error = "unauthorized")
+        insertFailed("f-403", MAIN_STREAM, listOf("audio"), code = 403, error = "forbidden")
+        insertFailed("f-408", MAIN_STREAM, listOf("audio"), code = 408, error = "timeout")
+        insertFailed("f-425", MAIN_STREAM, listOf("audio"), code = 425, error = "too_early")
+        insertFailed("f-429", MAIN_STREAM, listOf("audio"), code = 429, error = "rate_limited")
+
+        // Unfixable FAILED rows MUST be excluded from waiting and included in unfixableFailedSegments().
+        insertFailed("u-hard", MAIN_STREAM, listOf("screen", "audio"), code = 422, error = "hard failure")
+        insertFailed("u-calendar-invalid", MAIN_STREAM, listOf("calendar"), code = 400, error = "calendar_note_invalid")
+        insertFailed("u-obsidian-invalid", MAIN_STREAM, listOf("obsidian"), code = 422, error = "obsidian_note_invalid")
+        insertFailed("u-screenshot-invalid", MAIN_STREAM, listOf("screenshots"), code = 422, error = "screenshot_invalid")
+        insertFailed("u-payload-missing", MAIN_STREAM, listOf("audio"), code = null, error = "payload missing")
+        insertFailed("u-payload-unreadable", MAIN_STREAM, listOf("audio"), code = null, error = "payload unreadable")
+        insertFailed("u-unproven", MAIN_STREAM, listOf("audio"), code = null, error = "local copy unproven: symlink")
+        insertFailed("u-409-other", MAIN_STREAM, listOf("camera"), code = 409, error = "conflict")
+
+        // Excluded from BOTH partitions: zero-file and removed_in_journal.
+        insert("z-empty", MAIN_STREAM, QueueState.FAILED, emptyList())
+        dao.recordFailure("z-empty", 422, "hard failure")
+        insertFailed("z-removed", MAIN_STREAM, listOf("audio"), code = 422, error = "removed_in_journal")
+
+        val waitingCount = dao.pendingCount(MAIN_STREAM)
+        val unfixable = dao.unfixableFailedSegments()
+        assertEquals(10, waitingCount)
+        assertEquals(8, unfixable.size)
+        assertEquals(18, waitingCount + unfixable.size)
+        assertEquals(false, unfixable.single { it.id == "u-unproven" }.removable)
+        assertEquals(true, unfixable.single { it.id == "u-hard" }.removable)
+
+        // Watch heldOnPhone applies the same NULL-safe waiting predicate.
+        insertFailed("w-retry", app.solstone.core.sources.WATCH_STREAM, listOf("watch-audio"), code = null, error = "retry")
+        dao.insertReceipt(
+            WatchBundleReceiptRow(
+                bundleId = "bundle-w-retry",
+                sha256 = "sha-w-retry",
+                sealGeneration = 1L,
+                segmentId = "w-retry",
+                committedAt = 100L,
+            ),
+        )
+        insertFailed("w-hard", app.solstone.core.sources.WATCH_STREAM, listOf("watch-audio"), code = 422, error = "hard failure")
+        dao.insertReceipt(
+            WatchBundleReceiptRow(
+                bundleId = "bundle-w-hard",
+                sha256 = "sha-w-hard",
+                sealGeneration = 1L,
+                segmentId = "w-hard",
+                committedAt = 200L,
+            ),
+        )
+        assertEquals(1, database.watchSourceDao().heldOnPhone())
+    }
+
+    private fun insertFailed(id: String, stream: String, sourceIds: List<String>, code: Int?, error: String?) {
+        insert(id, stream, QueueState.FAILED, sourceIds)
+        dao.recordFailure(id, code, error)
     }
 
     private fun insert(id: String, stream: String, state: QueueState, sourceIds: List<String>) {

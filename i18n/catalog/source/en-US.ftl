@@ -907,6 +907,16 @@ android.status.model.pendingcount.syncing =
         [one] { $count } syncing
        *[other] { $count } syncing
     }
+android.status.model.pendingcount.waiting =
+    { $count ->
+        [one] { $count } waiting
+       *[other] { $count } waiting
+    }
+android.status.pill.syncing = syncing
+android.technical.held.remove.title = remove from this device?
+android.technical.held.section.note = copies still held here. ones that can recover retry on their own, and items with a remove button can be cleared.
+android.technical.held.unproven.note = no longer needs to go to your journal; this copy couldn't be verified for removal.
+android.technical.held.remove.failed = couldn't remove this copy right now.
 android.status.n0.syncing =
     { $count ->
         [one] { $count } syncing

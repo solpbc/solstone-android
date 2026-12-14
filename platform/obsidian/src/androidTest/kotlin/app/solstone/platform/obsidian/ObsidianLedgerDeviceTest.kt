@@ -68,4 +68,95 @@ class ObsidianLedgerDeviceTest {
         }
     }
 
+    @Test fun obsidianSessionRetiresLocallyDiscardedBatchWithoutResealingOrAdvancingInitialSent() {
+        val baseContext = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val tempRoot = java.nio.file.Files.createTempDirectory(baseContext.cacheDir.toPath(), "obsidian-retire-").toFile()
+        val isolatedContext = object : android.content.ContextWrapper(baseContext) {
+            override fun getApplicationContext(): android.content.Context = this
+            override fun getDatabasePath(name: String): java.io.File = tempRoot.resolve("db").apply { mkdirs() }.resolve(name)
+            override fun getFilesDir(): java.io.File = tempRoot.resolve("files").apply { mkdirs() }
+        }
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            baseContext,
+            app.solstone.platform.persistence.room.SolstonePersistenceDatabase::class.java,
+        ).build()
+        val spoolDir = tempRoot.resolve("spool").toPath()
+        val root = "retire-vault"
+        val keys = obsidianWindow("2026-12-13T09:01:00Z")
+        val batch = PreparedObsidianBatch(root, "Notes", "obsidian_001.jsonl", keys, 2, 2)
+        val payload = "{\"note\":\"bad\"}\n".toByteArray(Charsets.UTF_8)
+        val delivery = app.solstone.platform.foldersync.FolderDelivery(spoolDir, db)
+        val segment = app.solstone.core.segment.SealedSegment(
+            stream = "obsidian",
+            key = app.solstone.core.model.SegmentKey(keys.day, keys.segment),
+            wireKeys = keys,
+            payloads = listOf(
+                app.solstone.core.segment.SegmentPayload(
+                    sourceId = "obsidian",
+                    ref = app.solstone.core.sources.PayloadRef(
+                        batch.name,
+                        OBSIDIAN_MEDIA_TYPE,
+                        payload.size.toLong(),
+                        "001",
+                    ),
+                    captureStartEpochMs = keys.startEpochMs,
+                    captureEndEpochMs = keys.endEpochMs,
+                ),
+            ),
+            gaps = emptyList(),
+        )
+        val segmentId = requireNotNull(delivery.seal(segment, payload))
+        db.segmentDao().updateState(segmentId, app.solstone.core.model.QueueState.FAILED)
+        db.segmentDao().recordFailure(segmentId, 422, "obsidian_note_invalid")
+
+        SqliteObsidianLedger(isolatedContext).use { ledger ->
+            ledger.transaction {
+                ledger.put(SqliteObsidianLedger.GLOBAL_ROOT, "settings", "root", root)
+                ledger.put(root, "meta", "vault", "Notes")
+                ledger.put(root, "meta", "initial_total", "2")
+                ledger.put(root, "meta", "initial_sent", "0")
+                ledger.prepare(batch, payload)
+                ledger.markSpooled(root, batch.name)
+            }
+        }
+
+        var sealedCalls = 0
+        val session = ObsidianSession(
+            context = isolatedContext,
+            database = db,
+            spoolDir = spoolDir,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopWitness = { null },
+            onSealed = { sealedCalls += 1 },
+            onChanged = {},
+        )
+        try {
+            // While FAILED (obsidian_note_invalid), pending excludes the unfixable batch and observeDelivery does not re-seal it.
+            session.observeDeliveryBlocking()
+            assertEquals(0, session.ui.pending)
+            assertEquals(0, session.ui.initialDone)
+            assertEquals(0, sealedCalls)
+
+            // Retire via FailedSegmentRetirer -> EVICTED + DISCARDED_LOCALLY.
+            val retired = app.solstone.platform.persistence.room.FailedSegmentRetirer(spoolDir, db.segmentDao())
+                .retire(segmentId)
+            assertEquals(app.solstone.platform.persistence.room.FailedSegmentRetirementResult.Retired, retired)
+
+            // observeDelivery retires the batch from the ledger without re-sealing or incrementing initial_sent.
+            session.observeDeliveryBlocking()
+            assertEquals(0, session.ui.pending)
+            assertEquals(0, session.ui.initialDone)
+            assertEquals(0, sealedCalls)
+            SqliteObsidianLedger(isolatedContext).use { ledger ->
+                assertTrue(ledger.batches().none { it.name == batch.name })
+                assertEquals("0", ledger.get(root, "meta", "initial_sent"))
+            }
+        } finally {
+            session.close()
+            db.close()
+            tempRoot.deleteRecursively()
+        }
+    }
+
 }

@@ -210,6 +210,7 @@ internal fun seedEvidence(
     sourceIds: List<String>,
     stream: String,
     state: QueueState,
+    segment: String = "120000_300",
 ) {
     check(ObserverHarnessRuntime.container == null) {
         "Seed evidence before obtaining an observer container; concurrent Room instances can read a stale view of the test database"
@@ -221,8 +222,8 @@ internal fun seedEvidence(
                 id = id,
                 day = "20260617",
                 stream = stream,
-                segment = "120000_300",
-                dirSegment = "120000_300",
+                segment = segment,
+                dirSegment = segment,
                 state = state,
                 byteSize = 5,
                 sealedAt = 10,

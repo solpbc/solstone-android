@@ -492,6 +492,7 @@ class PhotoFolderState(
     var pendingWidenRange: RangeSpec? = null,
     val pendingRemovedIds: TreeSet<String> = TreeSet(),
     val pendingWanted: TreeMap<String, PendingWantedLease> = TreeMap(),
+    val attentionWantedRevisions: TreeMap<String, String> = TreeMap(),
     var recognizedExport: RecognizedExportHint? = null,
     // Strictly transient runtime-only state (never written to disk):
     var runtimeCollection: PhotoCollectionRef? = null,
@@ -544,6 +545,7 @@ class PhotoFolderState(
         pendingWanted = TreeMap<String, PendingWantedLease>().apply {
             pendingWanted.forEach { (k, v) -> put(k, v.deepCopy()) }
         },
+        attentionWantedRevisions = TreeMap(attentionWantedRevisions),
         recognizedExport = recognizedExport,
         runtimeCollection = runtimeCollection,
         lastStatus = lastStatus,
@@ -595,6 +597,9 @@ class PhotoFolderState(
         }
         if (pendingWanted.isNotEmpty()) {
             root["pending_wanted"] = pendingWanted.mapValues { it.value.toJsonMap() }
+        }
+        if (attentionWantedRevisions.isNotEmpty()) {
+            root["attention_wanted_revisions"] = LinkedHashMap(attentionWantedRevisions)
         }
         recognizedExport?.let { root["recognized_export"] = it.toJsonMap() }
         return toJson(root)
@@ -667,6 +672,7 @@ class PhotoFolderState(
         items.clear()
         pendingRemovedIds.clear()
         pendingWanted.clear()
+        attentionWantedRevisions.clear()
         scanCompleted = false
         needsFullScan = true
         walkPending = false
@@ -757,6 +763,7 @@ class PhotoFolderState(
         pendingWidenRange = null
         pendingRemovedIds.clear()
         pendingWanted.clear()
+        attentionWantedRevisions.clear()
         runtimeCollection = null
         lastStatus = null
         journalPaused = false
@@ -794,6 +801,7 @@ class PhotoFolderState(
         pendingWidenRange = null
         pendingRemovedIds.clear()
         pendingWanted.clear()
+        attentionWantedRevisions.clear()
         runtimeCollection = null
         lastStatus = null
         journalPaused = false
@@ -836,6 +844,7 @@ class PhotoFolderState(
         }
         if (status.state == PhotoCollectionState.OFF) {
             pendingWanted.clear()
+            attentionWantedRevisions.clear()
         }
     }
 
@@ -1087,6 +1096,7 @@ class PhotoFolderState(
                         PhotoEdgeMetadataResult.Excluded -> {
                             items.remove(existingId)
                             pendingWanted.remove(existingId)
+                            attentionWantedRevisions.remove(existingId)
                             changed = true
                         }
                         PhotoEdgeMetadataResult.NotSupportedStill -> {
@@ -1094,6 +1104,7 @@ class PhotoFolderState(
                             val removed = items.remove(existingId)
                             if (removed != null) {
                                 pendingWanted.remove(existingId)
+                                attentionWantedRevisions.remove(existingId)
                                 if (removed.syncedRevision != null || removed.syncedRelPath != null) {
                                     pendingRemovedIds.add(existingId)
                                 }
@@ -1240,6 +1251,7 @@ class PhotoFolderState(
                 val removed = items.remove(cid)
                 if (removed != null) {
                     pendingWanted.remove(cid)
+                    attentionWantedRevisions.remove(cid)
                     if (removed.syncedRevision != null || removed.syncedRelPath != null) {
                         pendingRemovedIds.add(cid)
                     }
@@ -1576,6 +1588,9 @@ class PhotoFolderState(
                 item = item,
                 boundRevision = boundRevision,
             )
+            if (attentionWantedRevisions[item.candidateId]?.let { it != item.wantedRevision } == true) {
+                attentionWantedRevisions.remove(item.candidateId)
+            }
         }
         val cachedWaiting = lastStatus?.counts?.let { it.waitingOnPhone ?: it.waitingOnDevice } ?: 0L
         if (paused) {
@@ -1627,6 +1642,7 @@ class PhotoFolderState(
         val lease = pendingWanted[ack.candidateId] ?: return false
         if (lease.item.wantedRevision != ack.wantedRevision) return false
         pendingWanted.remove(ack.candidateId)
+        attentionWantedRevisions.remove(ack.candidateId)
         statusRefreshPending = true
         return true
     }
@@ -1635,6 +1651,7 @@ class PhotoFolderState(
         val lease = pendingWanted[candidateId] ?: return false
         if (lease.item.wantedRevision != wantedRevision) return false
         pendingWanted.remove(candidateId)
+        attentionWantedRevisions.remove(candidateId)
         statusRefreshPending = true
         return true
     }
@@ -1647,9 +1664,21 @@ class PhotoFolderState(
         val lease = pendingWanted[candidateId] ?: return
         if (lease.item.wantedRevision == wantedRevision) {
             pendingWanted.remove(candidateId)
+            attentionWantedRevisions.remove(candidateId)
             statusRefreshPending = true
         }
     }
+
+    fun markWantedAttention(candidateId: String, wantedRevision: String): Boolean {
+        if (attentionWantedRevisions[candidateId] == wantedRevision) return false
+        attentionWantedRevisions[candidateId] = wantedRevision
+        return true
+    }
+
+    fun eligiblePendingWantedCount(): Int =
+        pendingWanted.entries.count { (cid, lease) ->
+            attentionWantedRevisions[cid] != lease.item.wantedRevision
+        }
 
     /**
      * Records a local revision mismatch or mid-read TOCTOU change without clobbering an already-
@@ -1671,6 +1700,7 @@ class PhotoFolderState(
         val wasLocal = tracked.candidate.availability == CloudAvailability.LOCAL_AVAILABLE
         tracked.syncedRevision = null
         pendingWanted[candidateId]?.boundRevision = null
+        attentionWantedRevisions.remove(candidateId)
         val diskDiffers = currentRevision == null || tracked.revision != currentRevision
         if (diskDiffers) {
             tracked.reprobeRequired = true
@@ -2101,6 +2131,15 @@ class PhotoFolderState(
                 wanted[ks] = lease
             }
 
+            val attentionRevisions = TreeMap<String, String>()
+            asJsonMap(root["attention_wanted_revisions"])?.forEach { (k, v) ->
+                val ks = asJsonString(k) ?: return@forEach
+                val vs = asJsonString(v) ?: return@forEach
+                if (wanted[ks]?.item?.wantedRevision == vs) {
+                    attentionRevisions[ks] = vs
+                }
+            }
+
             val rawInitial = root["pending_initial_range"]
                 ?.let { RangeSpec.fromJson(it) }
                 ?.takeIf { it == RangeSpec.none() }
@@ -2155,6 +2194,7 @@ class PhotoFolderState(
                 pendingWidenRange = pendingWiden,
                 pendingRemovedIds = removedIds,
                 pendingWanted = wanted,
+                attentionWantedRevisions = attentionRevisions,
                 recognizedExport = root["recognized_export"]?.let { RecognizedExportHint.fromJson(it) },
             )
             for ((cid, lease) in state.pendingWanted) {

@@ -36,6 +36,7 @@ import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
 import app.solstone.core.folders.FolderUploadReply
+import app.solstone.core.folders.FolderWaitingSnapshot
 import app.solstone.core.folders.PhotoActorStep
 import app.solstone.core.folders.PhotoAuthStatus
 import app.solstone.core.folders.PhotoConfigurePlan
@@ -222,6 +223,7 @@ class FoldersSession(
 
     @Volatile var ui: FoldersUi = FoldersUi()
         private set
+    @Volatile private var waitingSnapshot: FolderWaitingSnapshot = FolderWaitingSnapshot()
 
     @Volatile private var listener: (() -> Unit)? = null
     @Volatile private var capability: Boolean? = null
@@ -732,6 +734,13 @@ class FoldersSession(
     }
 
     fun pendingCount(): Int = ui.pendingCount
+
+    fun sealedPendingCount(nowMs: Long = clock.nowMs()): Int =
+        waitingSnapshot.sealedPendingCount(
+            nowMs = nowMs,
+            includeFolderSegments = capability != false,
+            includeFolderPhotos = capability != false && folderPhotosCapability != false,
+        )
 
     fun registryStatus(): FoldersRegistryStatus {
         val list = ui.folders
@@ -1954,11 +1963,26 @@ class FoldersSession(
                                             break
                                         }
                                         is PhotoUploadOutcome.Attention -> {
-                                            when (commitBackoffOrRestart(folderId, prepCtx.authEpoch, restart = false)) {
-                                                PhotoAuthStatus.PAIRING_LEFT ->
+                                            val backoffAuth = checks.blocking(10) {
+                                                val marked = engine.recordPhotoWantedAttention(
+                                                    folderId = folderId,
+                                                    candidateId = item.candidateId,
+                                                    wantedRevision = item.wantedRevision,
+                                                    expectedEpoch = prepCtx.authEpoch,
+                                                )
+                                                val backedOff = engine.markPhotoRetryBackoff(
+                                                    folderId = folderId,
+                                                    expectedEpoch = prepCtx.authEpoch,
+                                                )
+                                                if (marked || backedOff) publishLocked()
+                                                backedOff
+                                            }
+                                            when {
+                                                !pairingCurrent() ->
                                                     return PhotoSyncStageOutcome(FolderStageResult.PAIRING_LEFT)
-                                                PhotoAuthStatus.REVOKED -> folderRevoked = true
-                                                PhotoAuthStatus.AUTHORIZED, PhotoAuthStatus.TIMED_OUT -> hadRetryable = true
+                                                backoffAuth == null -> hadRetryable = true
+                                                backoffAuth -> hadRetryable = true
+                                                else -> folderRevoked = true
                                             }
                                             folderDeliveryStopped = true
                                             loopAborted = true
@@ -2565,6 +2589,7 @@ class FoldersSession(
         val appPaused = ownerStopped()
         val summaries = engine.summaries(appPaused)
         val pending = engine.pendingCount() + engine.pendingPhotoWantedCount()
+        waitingSnapshot = engine.waitingSnapshot()
         ui = FoldersUi(
             folders = summaries,
             facets = facets,

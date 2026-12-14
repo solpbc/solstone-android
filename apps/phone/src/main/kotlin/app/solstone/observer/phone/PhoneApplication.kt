@@ -90,7 +90,8 @@ class PhoneApplication : ObserverApplication(
 ), app.solstone.platform.work.GlowWorkerHost, app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
     internal val glow by lazy { PhoneGlow(this) }
 
-    override fun pendingGlows() = if (BuildConfig.GLOW && !AgeSignalGate.closed()) glow.delivery.pending() else 0
+    override fun pendingGlows() =
+        if (BuildConfig.GLOW && !AgeSignalGate.closed() && glow.supported.value) glow.delivery.pending() else 0
 
     override fun deliverGlow(
         client: app.solstone.core.pl.PlHttpClient,
@@ -553,7 +554,7 @@ class PhoneApplication : ObserverApplication(
         }
         container.obsidianHasAccess = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.hasAccess() == true }
         container.obsidianPaused = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.isPaused() == true }
-        container.obsidianPending = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.unspooledPending ?: 0 }
+        container.obsidianCapability = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.capability }
         app.solstone.platform.obsidian.ObsidianSession(
             context = this, database = container.persistenceDatabase(), spoolDir = container.spoolDirectory(),
             wishOn = { container.sources.snapshot().sources.any { it.sourceId == app.solstone.core.sources.OBSIDIAN_STREAM && it.wish == SourceWish.On } },
@@ -577,6 +578,7 @@ class PhoneApplication : ObserverApplication(
         if (app.solstone.platform.screenshots.ScreenshotsRuntimes.current != null) return
         container.screenshotsHasAccess = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.hasAccess() == true }
         container.screenshotsPaused = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.isPaused() == true }
+        container.screenshotsCapability = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.ui?.capability }
         app.solstone.platform.screenshots.ScreenshotSession(
             context = this,
             database = container.persistenceDatabase(),
@@ -616,7 +618,7 @@ class PhoneApplication : ObserverApplication(
             app.solstone.platform.folders.FoldersRuntimes.current?.registryStatus()?.allPaused == true
         }
         container.foldersPending = {
-            app.solstone.platform.folders.FoldersRuntimes.current?.pendingCount() ?: 0
+            app.solstone.platform.folders.FoldersRuntimes.current?.sealedPendingCount() ?: 0
         }
         val stores = syncStores(this)
         app.solstone.platform.folders.FoldersSession(
@@ -712,10 +714,6 @@ class PhoneApplication : ObserverApplication(
                 val accepted = result is SourceToggleResult.Applied || result is SourceToggleResult.AwaitingObserver
                 if (accepted && on) OwnerStoppedStore(this).clear()
                 accepted
-            },
-            needsAttention = {
-                container.persistenceDatabase().segmentDao().segmentsForDrain(CALENDAR_STREAM)
-                    .any { it.lastError == "calendar_note_invalid" }
             },
             onSealed = { SyncScheduler.enqueueFollowUp(this, phoneSpec.stream) },
             onChanged = { container.sources.refreshSubscribers() },

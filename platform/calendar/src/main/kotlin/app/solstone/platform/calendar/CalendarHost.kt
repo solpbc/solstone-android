@@ -86,7 +86,6 @@ class CalendarSession(
     private val permission: () -> Boolean,
     private val wishOn: () -> Boolean,
     private val setEnabled: (Boolean) -> Boolean,
-    private val needsAttention: () -> Boolean,
     private val onSealed: () -> Unit,
     private val onChanged: () -> Unit,
     readerOverride: CalendarReader? = null,
@@ -115,7 +114,6 @@ class CalendarSession(
                 watch.stop()
             }
         },
-        needsAttention = needsAttention,
         onSealed = onSealed,
         readFailureStreakFile = spoolDir.parent.resolve("calendar-read-streak"),
     )

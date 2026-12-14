@@ -1217,6 +1217,10 @@
     <item quantity="many">"⁨%1$s⁩ in sincronizzazione"</item>
     <item quantity="other">"⁨%1$s⁩ in sincronizzazione"</item>
   </plurals>
+  <plurals name="m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
+    <item quantity="one">"⁨%1$s⁩ waiting"</item>
+    <item quantity="other">"⁨%1$s⁩ waiting"</item>
+  </plurals>
   <plurals name="m616e64726f69642e7374617475732e6e302e73796e63696e67">
     <item quantity="one">"⁨%1$s⁩ in sincronizzazione"</item>
     <item quantity="many">"⁨%1$s⁩ in sincronizzazione"</item>
@@ -1236,6 +1240,7 @@
     <item quantity="many">"abbina di nuovo · ⁨%1$s⁩ in attesa"</item>
     <item quantity="other">"abbina di nuovo · ⁨%1$s⁩ in attesa"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e70696c6c2e73796e63696e67">"syncing"</string>
   <string name="m616e64726f69642e7374617475732e72656164696e672e76657273696f6e2e6c6173742e6b6e6f776e_v6c6173742d6b6e6f776e">"⁨%2$s⁩ (ultima conosciuta)"</string>
   <string name="m616e64726f69642e7374617475732e72656164696e672e76657273696f6e2e6c6173742e6b6e6f776e_v63757272656e74">"⁨%2$s⁩"</string>
   <plurals name="m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e6c656164">
@@ -1252,6 +1257,10 @@
   <string name="m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265">"non è stato possibile controllare un elemento non finito"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"in attesa che tu confermi la marca del tuo diario"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"in attesa di sincronizzazione"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"couldn't remove this copy right now."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"remove from this device?"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held here. ones that can recover retry on their own, and items with a remove button can be cleared."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"no longer needs to go to your journal; this copy couldn't be verified for removal."</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373">"qualcosa ha risposto a questo dispositivo all'indirizzo ⁨%1$s⁩, e non è il diario con cui questo dispositivo è abbinato. potrebbe essere un altro dispositivo che ora usa quell'indirizzo, oppure il tuo diario, se la sua identità è stata reimpostata. se la marca sotto \"what answered\" corrisponde a quella che il tuo diario mostra ora, abbina di nuovo questo dispositivo."</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179">"qualcosa ha risposto tramite il relay. non è il diario abbinato con questo dispositivo. con una connessione diretta sarebbe più chiaro."</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564">"dichiarato, non verificato"</string>

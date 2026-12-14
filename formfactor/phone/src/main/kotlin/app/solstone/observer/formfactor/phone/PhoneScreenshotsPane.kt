@@ -36,7 +36,6 @@ private val A6B get() = phoneText("android.screenshots.solstoneapplooksnew2")
 private val A8_ACTION get() = phoneText("android.screenshots.choosefolder2")
 private val A9 get() = phoneText("android.screenshots.screenshottoobigcome")
 private val A10 get() = phoneText("android.screenshots.screenshotcouldntread")
-private val A11 get() = phoneText("android.screenshots.screenshotcouldntcome")
 private val S7 get() = phoneText("android.screenshots.beforetoday")
 private val S9 get() = phoneText("android.screenshots.llseehowmany")
 private val S11 get() = phoneText("android.screenshots.choosehowfarback")
@@ -80,7 +79,6 @@ data class PhoneScreenshotsState(
     val capability: Boolean? = null,
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
-    val refusedJournal: Int = 0,
 )
 
 data class PhoneScreenshotsBinding(
@@ -205,7 +203,6 @@ internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: Source
                 TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
             }
         }
-        if (s.refusedJournal > 0) PaneNote(A11)
         if (s.waiting > 0) PaneFactRow(phoneText("android.screenshots.waitinggojournal"), s.waiting.toString())
         s.lastChecked?.let { PaneFactRow(phoneText("android.obsidian.lastchecked"), formatRelative(it, now, ZoneId.systemDefault())) }
         if (s.accessGranted) PaneFactRow(phoneText("android.screenshots.folder"), s.folderPath)

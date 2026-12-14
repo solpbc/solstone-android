@@ -35,12 +35,16 @@ class PhoneStatusModelTest {
             statusPillText(gap.copy(awaitingMarkConfirmation = true, pendingCount = 2, hasContentPending = true), now, ny),
         )
         assertEquals(StatusPillKind.AWAITING_MARK_CONFIRMATION, statusPillKind(gap.copy(awaitingMarkConfirmation = true), now, ny))
-        assertEquals("4 syncing", statusPillText(gap.copy(pendingCount = 4, hasContentPending = true), now, ny))
-        assertEquals(StatusPillKind.SYNCING, statusPillKind(gap.copy(pendingCount = 4, hasContentPending = true), now, ny))
+        assertEquals("4 waiting", statusPillText(gap.copy(pendingCount = 4, hasContentPending = true), now, ny))
+        assertEquals(StatusPillKind.WAITING, statusPillKind(gap.copy(pendingCount = 4, hasContentPending = true), now, ny))
+        assertEquals("4 syncing", statusPillText(gap.copy(pendingCount = 4, hasContentPending = true, activelyTransferring = true), now, ny))
+        assertEquals(StatusPillKind.SYNCING, statusPillKind(gap.copy(pendingCount = 4, hasContentPending = true, activelyTransferring = true), now, ny))
+        assertEquals("syncing", statusPillText(gap.copy(pendingCount = 0, syncingLingers = true), now, ny))
+        assertEquals(StatusPillKind.SYNCING, statusPillKind(gap.copy(pendingCount = 0, syncingLingers = true), now, ny))
         assertEquals(STATUS_WAITING_TO_SYNC_LEAD, statusPillText(gap.copy(audioAwaitingCustody = true), now, ny))
-        assertEquals(StatusPillKind.SYNCING, statusPillKind(gap.copy(audioAwaitingCustody = true), now, ny))
-        assertEquals("0 syncing", statusPillText(gap.copy(recoveryCompleted = false), now, ny))
-        assertEquals(StatusPillKind.SYNCING, statusPillKind(gap.copy(recoveryCompleted = false), now, ny))
+        assertEquals(StatusPillKind.WAITING, statusPillKind(gap.copy(audioAwaitingCustody = true), now, ny))
+        assertEquals(STATUS_WAITING_TO_SYNC_LEAD, statusPillText(gap.copy(recoveryCompleted = false), now, ny))
+        assertEquals(StatusPillKind.WAITING, statusPillKind(gap.copy(recoveryCompleted = false), now, ny))
         assertEquals(STATUS_UNKNOWN_RECOVERY_LEAD, statusPillText(gap, now, ny))
         assertEquals(StatusPillKind.NOTICE, statusPillKind(gap, now, ny))
         val gapOnly = gap.copy(unknownUnseen = false, unseenUnknownKeys = emptyList())
@@ -81,7 +85,11 @@ class PhoneStatusModelTest {
         )
         assertEquals(
             "3 syncing",
-            statusPillText(PhoneStatusModel(paired = true, online = true, pendingCount = 3, hasContentPending = true, awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false)),
+            statusPillText(PhoneStatusModel(paired = true, online = true, pendingCount = 3, hasContentPending = true, awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false, activelyTransferring = true)),
+        )
+        assertEquals(
+            "3 waiting",
+            statusPillText(PhoneStatusModel(paired = true, online = true, pendingCount = 3, hasContentPending = true, awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false, activelyTransferring = false)),
         )
         assertEquals(
             "offline · 2 waiting",
@@ -152,6 +160,7 @@ class PhoneStatusModelTest {
             awaitingMarkConfirmation = false,
             recoveryCompleted = true,
             audioAwaitingCustody = false,
+            activelyTransferring = true,
         )
         assertEquals("3 syncing", statusPillText(model))
         assertFalse(statusPillText(model).contains("4"))
@@ -170,7 +179,7 @@ class PhoneStatusModelTest {
     fun custodyStillWaitsAndTheGapStaysInTheLines() {
         val now = at(2026, 10, 25, 15, 0)
         val custody = ready(audioAwaitingCustody = true)
-        assertEquals(StatusPillKind.SYNCING, statusPillKind(custody, now, ny))
+        assertEquals(StatusPillKind.WAITING, statusPillKind(custody, now, ny))
         assertEquals(STATUS_WAITING_TO_SYNC_LEAD, statusPillText(custody, now, ny))
         assertEquals(
             listOf(STATUS_WAITING_TO_SYNC_LEAD, STATUS_ON_THIS_DEVICE),
@@ -178,7 +187,7 @@ class PhoneStatusModelTest {
         )
 
         val both = ready(losses = listOf(loss("a", now, now)), gateOpen = true, audioAwaitingCustody = true)
-        assertEquals(StatusPillKind.SYNCING, statusPillKind(both, now, ny))
+        assertEquals(StatusPillKind.WAITING, statusPillKind(both, now, ny))
         assertEquals(STATUS_WAITING_TO_SYNC_LEAD, statusPillText(both, now, ny))
         assertEquals(
             listOf(GAP_HEADLINE, GAP_TODAY, STATUS_WAITING_TO_SYNC_LEAD, STATUS_ON_THIS_DEVICE),
@@ -186,8 +195,8 @@ class PhoneStatusModelTest {
         )
 
         val recovering = ready(recoveryCompleted = false, losses = listOf(loss("a", now, now)), gateOpen = true)
-        assertEquals(StatusPillKind.SYNCING, statusPillKind(recovering, now, ny))
-        assertEquals("0 syncing", statusPillText(recovering, now, ny))
+        assertEquals(StatusPillKind.WAITING, statusPillKind(recovering, now, ny))
+        assertEquals(STATUS_WAITING_TO_SYNC_LEAD, statusPillText(recovering, now, ny))
         assertEquals(listOf(GAP_HEADLINE, GAP_TODAY), audioCustodyLines(recovering, now, ny))
     }
 
@@ -288,10 +297,11 @@ class PhoneStatusModelTest {
         )
         assertEquals("offline · 2 waiting", supportOf(ready(online = false, pendingCount = 2).clearedForSupport()))
         assertEquals("not paired", supportState(PhoneDefaultDetailStatus.Unpaired))
-        assertEquals("4 syncing", supportOf(ready(pendingCount = 4).clearedForSupport()))
+        assertEquals("4 waiting", supportOf(ready(pendingCount = 4).clearedForSupport()))
+        assertEquals("4 syncing", supportOf(ready(pendingCount = 4).copy(activelyTransferring = true).clearedForSupport()))
         assertEquals("confirm the mark", supportOf(ready(awaitingMarkConfirmation = true).clearedForSupport()))
         assertEquals(STATUS_WAITING_TO_SYNC_LEAD, supportOf(ready(audioAwaitingCustody = true).clearedForSupport()))
-        assertEquals("0 syncing", supportOf(ready(recoveryCompleted = false).clearedForSupport()))
+        assertEquals(STATUS_WAITING_TO_SYNC_LEAD, supportOf(ready(recoveryCompleted = false).clearedForSupport()))
         val reported = supportOf(cleared)
         assertFalse(reported.contains(GAP_HEADLINE))
         assertFalse(reported.contains(STATUS_UNKNOWN_RECOVERY_LEAD))
@@ -354,11 +364,12 @@ class PhoneStatusModelTest {
     fun aGapRendersBesideACountAndAMarkLine() {
         val now = at(2026, 10, 25, 15, 0)
         val count = statusPaneCopy(
-            ready(losses = listOf(loss("a", now, now)), gateOpen = true, pendingCount = 3),
+            ready(losses = listOf(loss("a", now, now)), gateOpen = true, pendingCount = 3).copy(activelyTransferring = true),
             now,
             ny,
         )!!
         assertTrue(count.count)
+        assertTrue(count.pulsingSyncLine)
         assertNull(count.lead)
         assertTrue("syncing to your journal…" in count.lines)
         assertTrue(GAP_HEADLINE in count.lines)
@@ -429,7 +440,10 @@ class PhoneStatusModelTest {
         assertEquals(listOf("open import to see why"), attentionPane.lines)
 
         // pendingCount > 0 still wins over both import review and import attention.
-        val syncing = both.copy(pendingCount = 2, hasContentPending = true)
+        val waiting = both.copy(pendingCount = 2, hasContentPending = true)
+        assertEquals(StatusPillKind.WAITING, statusPillKind(waiting, now, ny))
+        assertEquals("2 waiting", statusPillText(waiting, now, ny))
+        val syncing = waiting.copy(activelyTransferring = true)
         assertEquals(StatusPillKind.SYNCING, statusPillKind(syncing, now, ny))
         assertEquals("2 syncing", statusPillText(syncing, now, ny))
 
@@ -456,6 +470,74 @@ class PhoneStatusModelTest {
         // Support copy clears the hold back to all caught up.
         val cleared = statusPaneCopy(held.clearedForSupport(), now, ny)!!
         assertEquals(phoneText("android.status.all.caught.up"), cleared.lead)
+    }
+
+    @Test
+    fun activeSyncingCalmWaitingLingerAndRecoveryUncountedInvariants() {
+        val now = at(2026, 12, 14, 12, 0)
+
+        // 1. Calm WAITING (pending > 0, not actively transferring): non-pulsing, shows count + waiting + connected.
+        val calmWaiting = ready(pendingCount = 3)
+        assertEquals(StatusPillKind.WAITING, statusPillKind(calmWaiting, now, ny))
+        assertFalse(statusPillPulses(StatusPillKind.WAITING))
+        val calmCopy = statusPaneCopy(calmWaiting, now, ny)!!
+        assertTrue(calmCopy.count)
+        assertFalse(calmCopy.pulsingSyncLine)
+        assertNull(calmCopy.lead)
+        assertEquals(listOf(STATUS_WAITING_TO_SYNC_LEAD, phoneText("android.source.connected")), calmCopy.lines)
+
+        // 2. Active SYNCING (pending > 0, activelyTransferring, even with audioAwaitingCustody):
+        // pulsing, shows count + syncing, never emits contradictory waiting/on-this-device lines.
+        val activeSync = ready(pendingCount = 3, audioAwaitingCustody = true).copy(activelyTransferring = true)
+        assertEquals(StatusPillKind.SYNCING, statusPillKind(activeSync, now, ny))
+        assertTrue(statusPillPulses(StatusPillKind.SYNCING))
+        val syncCopy = statusPaneCopy(activeSync, now, ny)!!
+        assertTrue(syncCopy.count)
+        assertTrue(syncCopy.pulsingSyncLine)
+        assertFalse(STATUS_WAITING_TO_SYNC_LEAD in syncCopy.lines)
+        assertFalse(STATUS_ON_THIS_DEVICE in syncCopy.lines)
+
+        // 3. Post-drain linger (pending == 0, syncingLingers): pulsing, count = false, no "0".
+        val linger = ready(pendingCount = 0).copy(syncingLingers = true)
+        assertEquals(StatusPillKind.SYNCING, statusPillKind(linger, now, ny))
+        assertFalse(statusPillText(linger, now, ny).contains("0"))
+        val lingerCopy = statusPaneCopy(linger, now, ny)!!
+        assertFalse(lingerCopy.count)
+        assertTrue(lingerCopy.pulsingSyncLine)
+        assertEquals(phoneText("android.status.syncing.journal"), lingerCopy.lead)
+
+        // 4. !recoveryCompleted and audioAwaitingCustody with pending == 0: WAITING, count = false, waiting once.
+        for (model in listOf(ready(recoveryCompleted = false), ready(audioAwaitingCustody = true))) {
+            assertEquals(StatusPillKind.WAITING, statusPillKind(model, now, ny))
+            assertFalse(statusPillText(model, now, ny).contains("0"))
+            val copy = statusPaneCopy(model, now, ny)!!
+            assertFalse(copy.count)
+            assertFalse(copy.pulsingSyncLine)
+            assertEquals(STATUS_WAITING_TO_SYNC_LEAD, copy.lead)
+            assertEquals(listOf(STATUS_ON_THIS_DEVICE), copy.lines)
+        }
+
+        // 5. Widget inherits WAITING vs SYNCING when keptCurrent and keeps link-free fallback when off.
+        val widgetWaiting = renderPhoneObserverWidget(null, calmWaiting, PhoneWidgetStartOutcome.None, keptCurrent = true)
+        val widgetSyncing = renderPhoneObserverWidget(null, activeSync.copy(audioAwaitingCustody = false), PhoneWidgetStartOutcome.None, keptCurrent = true)
+        val widgetCold = renderPhoneObserverWidget(null, calmWaiting, PhoneWidgetStartOutcome.None, keptCurrent = false)
+        assertEquals(statusPillText(calmWaiting), widgetWaiting.syncText)
+        assertEquals(statusPillText(activeSync.copy(audioAwaitingCustody = false)), widgetSyncing.syncText)
+        assertNull(widgetCold.syncText)
+
+        // 6. Glow waiting row glyph & label.
+        assertEquals(R.drawable.phone_catalog_sparkles, sourceGlyph("glow"))
+        assertEquals(phoneText("android.glow.settings.title"), sourceLabel("glow"))
+
+        // 7. Waiting + gap/unknown notice never duplicates the "connected" line.
+        val gapNow = at(2026, 10, 25, 15, 0)
+        val waitingWithGap = ready(
+            pendingCount = 2,
+            losses = listOf(loss("g1", gapNow, gapNow)),
+            gateOpen = true,
+        )
+        val waitingGapPane = statusPaneCopy(waitingWithGap, gapNow, ny)!!
+        assertEquals(1, waitingGapPane.lines.count { it == phoneText("android.source.connected") })
     }
 
     private val ny: ZoneId = ZoneId.of("America/New_York")

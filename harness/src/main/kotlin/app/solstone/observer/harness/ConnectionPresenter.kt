@@ -6,8 +6,12 @@ package app.solstone.observer.harness
 /** What every status surface on this phone says about the journal connection. */
 enum class PresentedConnection { CONNECTED, CONNECTING, OFFLINE }
 
-/** The presented connection, and the waiting count the surfaces draw beside it. */
-data class PresentedStatus(val connection: PresentedConnection, val pendingCount: Int)
+/** The presented connection, waiting count, and whether the 1.5s active-transfer drain linger is live. */
+data class PresentedStatus(
+    val connection: PresentedConnection,
+    val pendingCount: Int,
+    val syncingLingers: Boolean = false,
+)
 
 /**
  * How long each presented state is allowed to stand.
@@ -64,7 +68,8 @@ class ConnectionPresenter(
     private var downShownMs: Long? = null
     private var graceUntilMs: Long? = null
     private var lastShown: PresentedConnection? = null
-    private var lingerCount = 0
+    private var lastPendingCount = 0
+    private var wasActivelyTransferring = false
     private var drainSeenMs: Long? = null
 
     fun heard(nowMs: Long) {
@@ -98,12 +103,17 @@ class ConnectionPresenter(
         downShownMs = null
         graceUntilMs = null
         lastShown = null
-        lingerCount = 0
+        lastPendingCount = 0
+        wasActivelyTransferring = false
         drainSeenMs = null
         newEpisode(nowMs)
     }
 
-    fun present(nowMs: Long, pendingCount: Int): PresentedStatus {
+    fun present(
+        nowMs: Long,
+        pendingCount: Int,
+        activelyTransferring: Boolean = false,
+    ): PresentedStatus {
         val truth = truth(nowMs)
         val graceUntil = graceUntilMs
         val held = lastShown
@@ -116,7 +126,11 @@ class ConnectionPresenter(
         if (graceUntil != null && nowMs >= graceUntil) graceUntilMs = null
         if (shown != PresentedConnection.CONNECTED && lastShown == PresentedConnection.CONNECTED) downShownMs = nowMs
         lastShown = shown
-        return PresentedStatus(shown, lingered(shown, pendingCount, nowMs))
+        return PresentedStatus(
+            connection = shown,
+            pendingCount = pendingCount,
+            syncingLingers = updateSyncingLinger(shown, pendingCount, activelyTransferring, nowMs),
+        )
     }
 
     /** When the presented state next changes on its own, or null when only new evidence changes it. */
@@ -157,23 +171,39 @@ class ConnectionPresenter(
         }
     }
 
-    private fun lingered(shown: PresentedConnection, pendingCount: Int, nowMs: Long): Int {
+    private fun updateSyncingLinger(
+        shown: PresentedConnection,
+        pendingCount: Int,
+        activelyTransferring: Boolean,
+        nowMs: Long,
+    ): Boolean {
         if (shown != PresentedConnection.CONNECTED) {
-            lingerCount = 0
+            lastPendingCount = 0
+            wasActivelyTransferring = false
             drainSeenMs = null
-            return pendingCount
+            return false
         }
         if (pendingCount > 0) {
-            lingerCount = pendingCount
+            lastPendingCount = pendingCount
+            wasActivelyTransferring = activelyTransferring
             drainSeenMs = null
-            return pendingCount
+            return false
         }
-        if (lingerCount == 0) return 0
-        val drained = drainSeenMs ?: nowMs.also { drainSeenMs = it }
-        if (nowMs - drained < timing.syncingLingerMs) return lingerCount
-        lingerCount = 0
+        if (drainSeenMs == null) {
+            if (lastPendingCount > 0 && (wasActivelyTransferring || activelyTransferring)) {
+                drainSeenMs = nowMs
+            }
+            lastPendingCount = 0
+            wasActivelyTransferring = false
+        }
+        val drained = drainSeenMs ?: return false
+        if (nowMs - drained < timing.syncingLingerMs) {
+            return true
+        }
         drainSeenMs = null
-        return 0
+        lastPendingCount = 0
+        wasActivelyTransferring = false
+        return false
     }
 
     private fun failedSince(sinceMs: Long): Boolean = lastUnheardMs?.let { it >= sinceMs } ?: false

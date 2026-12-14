@@ -5,6 +5,7 @@ package app.solstone.platform.work
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -16,6 +17,8 @@ import app.solstone.core.observer.abortUpload
 import app.solstone.core.observer.uploadStatus
 import app.solstone.core.observer.ResumableStatusOutcome
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.TransferActivityTracker
+import app.solstone.core.pl.TransferTrackingPlHttpClient
 import app.solstone.core.pl.ClientReportedDescription
 import app.solstone.core.identity.IdentityMutator
 import app.solstone.core.identity.PairingGeneration
@@ -1112,12 +1115,25 @@ fun abortRemoteUploadForPairing(
     }
 }
 
+/** Process-wide monotonic transfer-activity tracker shared by all sync/upload transports. */
+object SyncTransferActivity {
+    val tracker: TransferActivityTracker = TransferActivityTracker(
+        clockMs = ::monotonicElapsedMs,
+    )
+
+    private fun monotonicElapsedMs(): Long = try {
+        SystemClock.elapsedRealtime()
+    } catch (_: Throwable) {
+        System.nanoTime() / 1_000_000L
+    }
+}
+
 internal fun openSyncClient(
     transport: SyncTransport,
     credential: ClientCredential,
     verdictListener: JournalVerdictListener? = null,
-) =
-    when (transport) {
+): TransferTrackingPlHttpClient {
+    val client = when (transport) {
         is SyncTransport.Direct -> openAuthenticatedClient(transport.endpoint, credential, verdictListener = verdictListener)
         is SyncTransport.Relay -> openRelaySyncClient(
             transport.relayOrigin,
@@ -1128,6 +1144,8 @@ internal fun openSyncClient(
             readIdleTimeoutMillis = RELAY_READ_IDLE_MS,
         )
     }
+    return TransferTrackingPlHttpClient(client, SyncTransferActivity.tracker)
+}
 
 
 // Resamples device descriptions from platform facts at trigger time.

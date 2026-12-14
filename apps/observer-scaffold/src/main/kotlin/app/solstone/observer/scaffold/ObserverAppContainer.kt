@@ -93,9 +93,10 @@ class ObserverAppContainer(
     @Volatile var obsidianNeedsAttention: () -> Boolean = { false }
     @Volatile var obsidianHasAccess: () -> Boolean = { false }
     @Volatile var obsidianPaused: () -> Boolean = { false }
-    @Volatile var obsidianPending: () -> Int = { 0 }
+    @Volatile var obsidianCapability: () -> Boolean? = { null }
     @Volatile var screenshotsHasAccess: () -> Boolean = { false }
     @Volatile var screenshotsPaused: () -> Boolean = { false }
+    @Volatile var screenshotsCapability: () -> Boolean? = { null }
     @Volatile var foldersNeedsAttention: () -> Boolean = { false }
     @Volatile var foldersHasAccess: () -> Boolean = { true }
     @Volatile var foldersPaused: () -> Boolean = { false }
@@ -200,6 +201,7 @@ class ObserverAppContainer(
     )
 
     private var removeConfirmationListener: (() -> Unit)? = null
+    private var removeTransferActivityListener: AutoCloseable? = null
 
     override val flavor: SharedObserverFlavor = buildObserverFlavor(
         context = context,
@@ -210,21 +212,23 @@ class ObserverAppContainer(
         database = database,
         spoolDir = spoolDir,
         visibleCaptureAuthority = captureAuthority,
-        pendingObsidian = { obsidianPending() },
+        obsidianCapability = { obsidianCapability() },
+        screenshotsCapability = { screenshotsCapability() },
         pendingFolders = { foldersPending() },
     )
 
     override val controller: HarnessController = flavor.controller
     override val backlogStatus: BacklogStatusReader =
         flavor.backlogStatus ?: RealBacklogStatusReader(
-            database.segmentDao(),
-            controller::currentPlStatus,
+            dao = database.segmentDao(),
+            plStatus = controller::currentPlStatus,
             calendarCapability = { instanceId, caFingerprint ->
                 database.calendarDao().capability(instanceId, caFingerprint)?.calendarNotes
             },
-            pendingCalendarImports = { database.calendarDao().pendingImportCount() },
-            pendingObsidian = { obsidianPending() },
+            obsidianCapability = { obsidianCapability() },
+            screenshotsCapability = { screenshotsCapability() },
             pendingFolders = { foldersPending() },
+            activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
             present = controller::presentConnection,
         )
     override val sources = SourceRegistry(
@@ -281,12 +285,15 @@ class ObserverAppContainer(
 
     private val connectionChangeRunnable = Runnable { refreshStatusInBackground() }
 
-    /** The presented connection can change between ticks (a grace, a dwell, a linger); redraw then. */
+    /** The presented connection or active-transfer window can change between ticks (grace, dwell, linger, 15s decay); redraw then. */
     private fun scheduleConnectionChange() {
-        val inMs = runCatching { controller.connectionChangeInMs() }.getOrNull() ?: return
-        if (inMs >= STATUS_POLL_INTERVAL_MS) return
+        val connectionInMs = runCatching { controller.connectionChangeInMs() }.getOrNull()
+        val tracker = app.solstone.platform.work.SyncTransferActivity.tracker
+        val nowMs = tracker.nowMs()
+        val transferDecayInMs = tracker.nextDecayAtMs(nowMs)?.let { (it - nowMs).coerceAtLeast(0L) }
+        val delayMs = computeNextStatusWakeDelayMs(connectionInMs, transferDecayInMs) ?: return
         mainHandler.removeCallbacks(connectionChangeRunnable)
-        mainHandler.postDelayed(connectionChangeRunnable, inMs.coerceAtLeast(0L) + 1L)
+        mainHandler.postDelayed(connectionChangeRunnable, delayMs)
     }
 
     /**
@@ -371,6 +378,9 @@ class ObserverAppContainer(
         }
         controller.onPairingCommitted = { applyPairedJournal() }
         removeConfirmationListener = flavor.journalConfirmation?.addListener { applyPairedJournal() }
+        removeTransferActivityListener = app.solstone.platform.work.SyncTransferActivity.tracker.addOnChangeListener {
+            refreshStatusInBackground()
+        }
         controller.schedulePeriodicSync()
         mainHandler.post(pollRunnable)
         background.execute {
@@ -452,6 +462,8 @@ class ObserverAppContainer(
     override fun close() {
         recoveryClosed = true
         removeConfirmationListener?.invoke()
+        removeTransferActivityListener?.close()
+        removeTransferActivityListener = null
         ObserverForegroundService.onDestroyCallback = null
         journalCacheCoordinator.close()
         mainHandler.removeCallbacks(pollRunnable)
@@ -602,10 +614,25 @@ class ObserverAppContainer(
         )
     }
 
-    private companion object {
+    internal companion object {
         const val TICK_INTERVAL_MS = 5_000L
         const val STATUS_POLL_INTERVAL_MS = 5_000L
         const val FINISHER_LOG_TAG = "ConfirmedCopyFinisher"
+
+        /**
+         * Returns the next timer delay in ms for redrawing status between periodic polls.
+         * Short connection transitions (grace, dwell, 1.5s linger) below [STATUS_POLL_INTERVAL_MS]
+         * and active-transfer decay deadlines (up to 15s, even when >= [STATUS_POLL_INTERVAL_MS])
+         * both schedule an exact wakeup.
+         */
+        fun computeNextStatusWakeDelayMs(
+            connectionChangeInMs: Long?,
+            transferDecayInMs: Long?,
+        ): Long? {
+            val connDelay = connectionChangeInMs?.takeIf { it < STATUS_POLL_INTERVAL_MS }
+            val transferDelay = transferDecayInMs?.coerceAtLeast(0L)
+            return listOfNotNull(connDelay, transferDelay).minOrNull()?.let { it.coerceAtLeast(0L) + 1L }
+        }
     }
 }
 

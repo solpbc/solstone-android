@@ -72,7 +72,6 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
     if (!supported) return null
     val ready by glow.ready.collectAsState()
     val peer = glow.peer.collectAsState().value
-    val conflicted by glow.conflicted.collectAsState()
     val failed by glow.failed.collectAsState()
     val unavailable by glow.openFailed.collectAsState()
     var settings by remember { mutableStateOf(false) }
@@ -174,7 +173,6 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
         }) else null,
         notice = when {
             failed -> glowText("state.save.failed.generic")
-            conflicted -> glowText("state.send.conflict")
             unavailable -> glowText("state.open.failed")
             else -> null
         },

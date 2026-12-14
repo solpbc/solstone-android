@@ -39,10 +39,13 @@ import app.solstone.platform.folders.hasAndroidMediaLocationAccess
 import app.solstone.platform.obsidian.ObsidianRuntimes
 import app.solstone.platform.screenshots.ScreenshotUi
 import app.solstone.platform.screenshots.ScreenshotsRuntimes
+import app.solstone.observer.formfactor.phone.HeldFailedSegmentUi
 import app.solstone.observer.formfactor.phone.LocalPhoneDistanceSystem
+import app.solstone.observer.formfactor.phone.LocalPhoneHeldSegments
 import app.solstone.observer.formfactor.phone.LocalPhoneIntake
 import app.solstone.observer.formfactor.phone.LocalPhoneSourceOrder
 import app.solstone.observer.formfactor.phone.LocalPhoneStatusNow
+import app.solstone.observer.formfactor.phone.PhoneHeldSegmentsBinding
 import app.solstone.observer.formfactor.phone.PhoneIntakeReading
 import app.solstone.observer.formfactor.phone.PhoneIntakeSnapshot
 import app.solstone.observer.formfactor.phone.PhoneStatusNow
@@ -369,6 +372,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var repairMemory = JournalPushRepairMemory()
     private var importBinding by mutableStateOf(PhoneImportBinding())
     private var intakeSnapshot by mutableStateOf(PhoneIntakeSnapshot())
+    private var heldFailedSegments by mutableStateOf<List<HeldFailedSegmentUi>>(emptyList())
     private var calendarPaneState by mutableStateOf(PhoneCalendarPaneState())
     private var obsidianPaneState by mutableStateOf(PhoneObsidianState())
     private var screenshotsPaneState by mutableStateOf(PhoneScreenshotsState())
@@ -478,7 +482,6 @@ class PhoneShellActivity : ComponentActivity() {
         capability = capability,
         refusedSize = refusedSize,
         refusedUnread = refusedUnread,
-        refusedJournal = refusedJournal,
     )
     /** Open the journal at [path]; refuses unpaired, mark-unconfirmed, or refused pairings without sticking [journalOpen]. */
     internal fun openJournalAt(path: String): Boolean {
@@ -722,6 +725,67 @@ class PhoneShellActivity : ComponentActivity() {
             }
             val next = PhoneIntakeSnapshot(map)
             runOnUiThread { intakeSnapshot = next }
+        }
+    }
+
+    private fun refreshHeldFailedSegments() {
+        if (!::container.isInitialized) return
+        importWork.execute {
+            val items = runCatching {
+                val dao = container.persistenceDatabase().segmentDao()
+                dao.unfixableFailedSegments().map { row ->
+                    val fileSources = dao.filesBySegmentId(row.id).map { it.sourceId }
+                    val primary = app.solstone.core.model.PrimarySegmentSource.resolve(fileSources)
+                        ?: row.stream
+                    val normalizedSource =
+                        if (primary == app.solstone.core.watch.courier.WatchCourierProtocol.SOURCE_ID_WATCH_AUDIO) {
+                            app.solstone.core.watch.courier.WatchCourierStrings.WATCH
+                        } else {
+                            primary
+                        }
+                    HeldFailedSegmentUi(
+                        segmentId = row.id,
+                        primarySourceId = normalizedSource,
+                        capturedEpochMs = row.displayEpochMs,
+                        reasonCode = row.lastError ?: row.lastStatusCode?.let { "HTTP $it" },
+                        attemptCount = row.attemptCount,
+                        removable = row.removable,
+                    )
+                }
+            }.onFailure { error ->
+                android.util.Log.w("PhoneShellActivity", "failed to load held segments: ${error.javaClass.simpleName}")
+            }.getOrDefault(emptyList())
+            runOnUiThread { heldFailedSegments = items }
+        }
+    }
+
+    private fun retireHeldFailedSegment(segmentId: String, onDone: (Boolean) -> Unit) {
+        if (!::container.isInitialized) {
+            onDone(false)
+            return
+        }
+        importWork.execute {
+            val retirer = app.solstone.platform.persistence.room.FailedSegmentRetirer(
+                spoolRoot = container.spoolDirectory(),
+                dao = container.persistenceDatabase().segmentDao(),
+            )
+            val result = runCatching { retirer.retire(segmentId) }
+                .onFailure { error ->
+                    android.util.Log.w("PhoneShellActivity", "failed to retire held segment: ${error.javaClass.simpleName}")
+                }
+                .getOrDefault(app.solstone.platform.persistence.room.FailedSegmentRetirementResult.IoError)
+            val retired = result == app.solstone.platform.persistence.room.FailedSegmentRetirementResult.Retired
+            if (retired) {
+                ObsidianRuntimes.current?.observeDelivery()
+                ScreenshotsRuntimes.current?.observeDelivery()
+            }
+            refreshHeldFailedSegments()
+            runOnUiThread {
+                if (::statusViewModel.isInitialized) {
+                    statusViewModel.refresh()
+                }
+                onDone(retired)
+            }
         }
     }
 
@@ -2233,6 +2297,11 @@ class PhoneShellActivity : ComponentActivity() {
                 ),
                 LocalPhoneStatusNow provides PhoneStatusNow { statusNow },
                 LocalPhoneIntake provides intakeSnapshot,
+                LocalPhoneHeldSegments provides PhoneHeldSegmentsBinding(
+                    items = heldFailedSegments,
+                    onRefresh = { refreshHeldFailedSegments() },
+                    onRemove = { segmentId, onDone -> retireHeldFailedSegment(segmentId, onDone) },
+                ),
                 LocalPhoneDistanceSystem provides distanceSystem,
                 LocalPhoneSourceOrder provides sourceOrder,
             ) {
@@ -3322,7 +3391,6 @@ class PhoneShellActivity : ComponentActivity() {
             importTotal = importTotal,
             lastSuccessAt = lastSuccessAt,
             readFailed = readFailed,
-            needsAttention = needsAttention,
             emptyCalendars = emptyCalendars,
             countStatus = countStatus,
             spanLabel = spanLabel,

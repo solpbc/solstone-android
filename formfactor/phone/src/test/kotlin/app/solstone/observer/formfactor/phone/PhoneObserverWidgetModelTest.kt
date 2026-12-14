@@ -104,14 +104,21 @@ class PhoneObserverWidgetModelTest {
 
     @Test
     fun notificationPresentationUsesApprovedStateWordAndStatusPillText() {
-        val model = renderPhoneObserverWidget(
+        val calm = renderPhoneObserverWidget(
             readModel = PhoneObserverWidgetHarnessFixture().snapshot(true, SilencedFact.NOT_SILENCED),
             statusModel = status(pendingCount = 3),
             startOutcome = PhoneWidgetStartOutcome.None,
         )
+        assertEquals("on", calm.stateWord)
+        assertEquals("3 waiting", calm.syncText)
 
-        assertEquals("on", model.stateWord)
-        assertEquals("3 syncing", model.syncText)
+        val active = renderPhoneObserverWidget(
+            readModel = PhoneObserverWidgetHarnessFixture().snapshot(true, SilencedFact.NOT_SILENCED),
+            statusModel = status(pendingCount = 3).copy(activelyTransferring = true),
+            startOutcome = PhoneWidgetStartOutcome.None,
+        )
+        assertEquals("on", active.stateWord)
+        assertEquals("3 syncing", active.syncText)
     }
 
     @Test
@@ -123,14 +130,15 @@ class PhoneObserverWidgetModelTest {
         )
 
         assertEquals(7, model.pendingCount)
-        assertEquals("7 syncing", model.syncText)
+        assertEquals("7 waiting", model.syncText)
     }
 
     @Test
     fun aWidgetNothingKeepsCurrentSaysNothingAboutTheLink() {
         val linkWords = mapOf(
             "connected" to status(),
-            "2 syncing" to status(pendingCount = 2),
+            "2 waiting" to status(pendingCount = 2),
+            "2 syncing" to status(pendingCount = 2).copy(activelyTransferring = true),
             STATUS_CONNECTING to status().copy(online = false, connecting = true),
             "offline · 2 waiting" to status(pendingCount = 2).copy(online = false),
         )

@@ -126,7 +126,7 @@ class CalendarDurabilityAndroidTest {
         rig.wish = true
         rig.onInstances = { entered.countDown(); check(release.await(10, TimeUnit.SECONDS)) }
         val session = CalendarSession(rig.context, rig.db, rig.base.resolve("spool"), { true }, { rig.wish },
-            { rig.wish = it; true }, { false }, {}, {}, rig.reader())
+            { rig.wish = it; true }, {}, {}, rig.reader())
         val worker = Executors.newSingleThreadExecutor()
         try {
             val result = worker.submit<Boolean> { session.runCheckBlocking() }

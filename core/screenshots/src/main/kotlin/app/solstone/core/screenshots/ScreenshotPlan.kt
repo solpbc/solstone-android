@@ -34,7 +34,7 @@ fun pausedAt(atMs: Long, spans: List<PauseSpan>): Boolean =
 fun eligibleCapture(atMs: Long, lowerBoundMs: Long, spans: List<PauseSpan>): Boolean =
     atMs >= lowerBoundMs && !pausedAt(atMs, spans)
 
-enum class ReceivedEnd { DELIVERED, REFUSED_TYPE, REFUSED_SIZE, UNREADABLE, GONE }
+enum class ReceivedEnd { DELIVERED, REFUSED_TYPE, REFUSED_SIZE, UNREADABLE, GONE, DISCARDED }
 
 data class ReceivedHash(val sha256: String, val end: ReceivedEnd)
 

@@ -1099,6 +1099,10 @@
   <plurals name="m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e73796e63696e67">
     <item quantity="other">"⁨%1$s⁩ 项正在同步"</item>
   </plurals>
+  <plurals name="m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
+    <item quantity="one">"⁨%1$s⁩ waiting"</item>
+    <item quantity="other">"⁨%1$s⁩ waiting"</item>
+  </plurals>
   <plurals name="m616e64726f69642e7374617475732e6e302e73796e63696e67">
     <item quantity="other">"⁨%1$s⁩ 项正在同步"</item>
   </plurals>
@@ -1112,6 +1116,7 @@
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">
     <item quantity="other">"再次配对 · ⁨%1$s⁩ 项等待"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e70696c6c2e73796e63696e67">"syncing"</string>
   <string name="m616e64726f69642e7374617475732e72656164696e672e76657273696f6e2e6c6173742e6b6e6f776e_v6c6173742d6b6e6f776e">"⁨%2$s⁩（上次查到的版本）"</string>
   <string name="m616e64726f69642e7374617475732e72656164696e672e76657273696f6e2e6c6173742e6b6e6f776e_v63757272656e74">"⁨%2$s⁩"</string>
   <plurals name="m616e64726f69642e7374617475732e72656164792e746f2e7265766965772e6c656164">
@@ -1124,6 +1129,10 @@
   <string name="m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265">"一项未完成的内容无法检查"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"正在等你确认你的 journal 标记"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"等待同步"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"couldn't remove this copy right now."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"remove from this device?"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held here. ones that can recover retry on their own, and items with a remove button can be cleared."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"no longer needs to go to your journal; this copy couldn't be verified for removal."</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373">"此设备在 ⁨%1$s⁩ 收到了响应，但应答方不是当前配对的 journal。可能是另一台设备在用这个地址，也可能是你的 journal 重置了身份。如果“what answered”下的标记与你的 journal 现在显示的一致，就重新为此设备配对。"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179">"这台设备通过中继收到了响应，但应答方不是当前配对的 journal。与直接连接相比，通过中继更难确认应答方的身份。"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564">"对方自报，尚未验证"</string>

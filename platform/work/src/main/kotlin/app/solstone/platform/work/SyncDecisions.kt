@@ -5,6 +5,7 @@ package app.solstone.platform.work
 
 import app.solstone.core.model.BundleFile
 import app.solstone.core.model.BundleManifest
+import app.solstone.core.model.PrimarySegmentSource
 import app.solstone.core.model.QueueState
 import app.solstone.core.model.SegmentKey
 import app.solstone.core.observer.IngestDescriptors
@@ -23,6 +24,7 @@ import app.solstone.core.sources.WATCH_STREAM
 import app.solstone.platform.persistence.room.SegmentFileRow
 import app.solstone.platform.persistence.room.SegmentRow
 import app.solstone.platform.persistence.room.SyncStateRow
+import app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment
 
 fun isRetryDue(
     state: QueueState,
@@ -284,15 +286,17 @@ fun haltsDrain(result: SegmentSyncResult): Boolean = result is SegmentSyncResult
 fun segmentsForStream(rows: List<SegmentRow>, stream: String): List<SegmentRow> =
     rows.filter { it.stream == stream }
 
-/** Pending source ids for one stream, including calendar files that are not `removed_in_journal`. */
+/** Primary waiting source ids for one stream, matching [SegmentDao.pendingSourceIds]. */
 fun drainablePendingSourceIds(
     rows: List<SegmentRow>,
     stream: String,
     files: (String) -> List<SegmentFileRow>,
 ): List<String> =
-    rows.filter { it.stream == stream && it.lastError != "removed_in_journal" }
-        .flatMap { row -> files(row.id).map { it.sourceId } }
-        .distinct()
+    rows.filter { row ->
+        row.stream == stream && isSealedQueuedWaitingSegment(row, hasFiles = files(row.id).isNotEmpty())
+    }.mapNotNull { row ->
+        PrimarySegmentSource.resolve(files(row.id).map { it.sourceId })
+    }.distinct()
 
 fun nextSyncState(
     pendingCount: Int,

@@ -7,6 +7,7 @@ import app.solstone.core.i18n.phoneText
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -147,6 +149,7 @@ fun PhoneStatusPane(
                         onOpenImport = onOpenImport,
                         onOpenUnknownJournal = onOpenUnknownJournal,
                         onPairAgain = onPairAgain,
+                        onDismiss = onDismiss,
                     )
                 } else {
                     PaneLead(phoneText("android.source.not.paired"))
@@ -157,7 +160,7 @@ fun PhoneStatusPane(
                     ) {
                         Text(phoneText("android.shelf.connect.journal"))
                     }
-                    PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport)
+                    PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport, onDismiss)
                     PhoneIntakeStatusRows(onOpenSource, onOpenImport)
                 }
             }
@@ -176,10 +179,11 @@ internal fun PhonePairedStatusContent(
     onOpenImport: (() -> Unit)? = null,
     onOpenUnknownJournal: (String?) -> Unit = {},
     onPairAgain: () -> Unit = {},
+    onDismiss: () -> Unit = {},
 ) {
     // Count, then what is waiting, then one row per source, then the journal facts.
     PhonePairedStatusSummary(model, onConfirmMark, onPairAgain)
-    PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport)
+    PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport, onDismiss)
     PhoneIntakeStatusRows(onOpenSource, onOpenImport)
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
     PaneFactRow(label = phoneText("android.status.journal.version"), value = journalFacts.version)
@@ -211,8 +215,47 @@ private fun PhonePairedStatusSummary(
         importsHeldForJournal = imports.recent.heldForJournal,
     ) ?: return
     if (copy.count) PaneCount(model.pendingCount)
-    copy.lead?.let { PaneLead(it) }
-    copy.lines.forEach { PaneSubLine(it) }
+    if (copy.pulsingSyncLine) {
+        val pulseAlpha = statusPulseAlpha()
+        val orange = MaterialTheme.colorScheme.primaryContainer
+        if (copy.lead != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .testTag("statusPaneSyncPulse")
+                        .size(12.dp)
+                        .alpha(pulseAlpha),
+                ) {
+                    PhoneTileDot(mark = TileDotMark.DISC, color = orange)
+                }
+                Spacer(Modifier.width(7.dp))
+                PaneLead(copy.lead)
+            }
+            copy.lines.forEach { PaneSubLine(it) }
+        } else {
+            copy.lines.forEachIndexed { index, line ->
+                if (index == 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .testTag("statusPaneSyncPulse")
+                                .size(12.dp)
+                                .alpha(pulseAlpha),
+                        ) {
+                            PhoneTileDot(mark = TileDotMark.DISC, color = orange)
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        PaneSubLine(line)
+                    }
+                } else {
+                    PaneSubLine(line)
+                }
+            }
+        }
+    } else {
+        copy.lead?.let { PaneLead(it) }
+        copy.lines.forEach { PaneSubLine(it) }
+    }
     if (copy.confirm) {
         TextButton(
             onClick = onConfirmMark,
@@ -236,7 +279,9 @@ private fun PhoneStatusWaitingRows(
     waiting: List<SourceStatus>,
     onOpenSource: (String) -> Unit,
     onOpenImport: (() -> Unit)? = null,
+    onDismiss: () -> Unit = {},
 ) {
+    val glow = LocalPhoneGlow.current
     val imports = LocalPhoneImport.current.state
     val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
     val mergedReviewCount = mergedStagedReviews(imports, catalogReviews).size
@@ -284,7 +329,14 @@ private fun PhoneStatusWaitingRows(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable { onOpenSource(status.sourceId) }
+                .clickable {
+                    if (status.sourceId == "glow") {
+                        onDismiss()
+                        glow?.settings?.invoke()
+                    } else {
+                        onOpenSource(status.sourceId)
+                    }
+                }
                 .testTag("waitingRow-${status.sourceId}"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,

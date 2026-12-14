@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app status pill while syncing finishes draining",
+  "context": "the solstone app status pill briefly after the last queued item finishes transferring",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "d768e8c72ed45a3c76fbe689db4178483bc674da29966cea3b8af8a98cc7678e",
+  "risk": "routine",
+  "auto_merge": true
+}

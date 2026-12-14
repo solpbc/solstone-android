@@ -48,12 +48,16 @@ class PhoneStatusSnapshotTest {
     }
 
     // Falsified by reading an unwell journal as offline: it answered, so it is there, and anything
-    // waiting shows as syncing while it retries.
+    // waiting shows calm waiting between transfers and syncing only while actively transferring.
     @Test
     fun aJournalThatAnswersUnwellIsConnectedAndOnlySilenceIsNot() {
         assertEquals(true to true, flagsFor(HarnessPlStatus.Reachable(503)))
         assertEquals(true to true, flagsFor(HarnessPlStatus.PairedButUnreachable("alert 46", journalAnswered = true)))
-        assertEquals(StatusPillKind.SYNCING, statusPillKind(modelFor(HarnessPlStatus.Reachable(503)).copy(pendingCount = 2), 0L))
+        assertEquals(StatusPillKind.WAITING, statusPillKind(modelFor(HarnessPlStatus.Reachable(503)).copy(pendingCount = 2), 0L))
+        assertEquals(
+            StatusPillKind.SYNCING,
+            statusPillKind(modelFor(HarnessPlStatus.Reachable(503)).copy(pendingCount = 2, activelyTransferring = true), 0L),
+        )
     }
 
     @Test

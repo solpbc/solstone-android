@@ -97,8 +97,10 @@ internal class FakeDrainStore(
     override fun pendingCount(stream: String): Int =
         rows.values.count {
             it.stream == stream &&
-                (it.state == QueueState.SEALED || it.state == QueueState.UPLOADING || it.state == QueueState.FAILED) &&
-                it.lastError != "removed_in_journal"
+                app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment(
+                    row = it,
+                    hasFiles = mutableFiles[it.id].orEmpty().isNotEmpty(),
+                )
         }
 
     override fun upsertSyncState(row: SyncStateRow) {

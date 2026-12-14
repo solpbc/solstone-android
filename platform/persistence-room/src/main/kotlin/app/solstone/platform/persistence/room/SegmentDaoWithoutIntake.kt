@@ -43,4 +43,87 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
         insertSegment(row.copy(localCopyAbsent = true))
         return 1
     }
+
+    override fun pendingSegmentSourcePairs(stream: String): List<PendingSegmentSourcePair> =
+        segmentsForDrain(stream)
+            .filter { row ->
+                val files = filesBySegmentId(row.id)
+                isSealedQueuedWaitingSegment(row, hasFiles = files.isNotEmpty())
+            }
+            .flatMap { row ->
+                filesBySegmentId(row.id).map { file ->
+                    PendingSegmentSourcePair(segmentId = row.id, sourceId = file.sourceId)
+                }
+            }
+
+    override fun unfixableFailedSegments(): List<UnfixableFailedSegmentRow> =
+        segmentsByState(QueueState.FAILED)
+            .filter { row ->
+                val files = filesBySegmentId(row.id)
+                files.isNotEmpty() && isUnfixableFailedSegment(row)
+            }
+            .sortedWith(compareByDescending<SegmentRow> { it.sealedAt }.thenByDescending { it.id })
+            .map { row ->
+                val earliest = filesBySegmentId(row.id).mapNotNull { it.captureStartEpochMs }.minOrNull()
+                UnfixableFailedSegmentRow(
+                    id = row.id,
+                    day = row.day,
+                    stream = row.stream,
+                    segment = row.segment,
+                    dirSegment = row.dirSegment,
+                    sealedAt = row.sealedAt,
+                    captureStartEpochMs = earliest,
+                    lastStatusCode = row.lastStatusCode,
+                    lastError = row.lastError,
+                    attemptCount = row.attemptCount,
+                )
+            }
+
+    override fun retireFailedSegmentAsEvicted(id: String, discardedReason: String): Int {
+        val row = segmentById(id)?.takeIf { it.state == QueueState.FAILED } ?: return 0
+        insertSegment(
+            row.copy(
+                state = QueueState.EVICTED,
+                lastError = discardedReason,
+                localCopyAbsent = true,
+            ),
+        )
+        return 1
+    }
+
+    override fun claimFailedSegmentForRetirement(id: String, discardedReason: String): Int {
+        val row = segmentById(id)?.takeIf { it.state == QueueState.FAILED } ?: return 0
+        insertSegment(
+            row.copy(
+                state = QueueState.EVICTED,
+                lastError = discardedReason,
+                localCopyAbsent = false,
+            ),
+        )
+        return 1
+    }
+
+    override fun markRetiredSegmentLocalCopyAbsent(id: String): Int {
+        val row = segmentById(id)?.takeIf { it.state == QueueState.EVICTED } ?: return 0
+        insertSegment(row.copy(localCopyAbsent = true))
+        return 1
+    }
+
+    override fun restoreFailedSegmentAfterRetirementIoError(
+        id: String,
+        priorError: String?,
+        discardedReason: String,
+    ): Int {
+        val row = segmentById(id)?.takeIf {
+            it.state == QueueState.EVICTED && it.lastError == discardedReason
+        } ?: return 0
+        insertSegment(
+            row.copy(
+                state = QueueState.FAILED,
+                lastError = priorError,
+                localCopyAbsent = false,
+            ),
+        )
+        return 1
+    }
 }
