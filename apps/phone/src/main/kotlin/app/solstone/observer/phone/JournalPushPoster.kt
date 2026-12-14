@@ -15,6 +15,7 @@ import android.os.Build
 import app.solstone.core.push.NOTICE_NOTIFICATION_ID
 import app.solstone.core.push.NOTICE_REQUEST_CODE
 import app.solstone.core.push.PushNotifier
+import app.solstone.core.push.cancelJournalNotice
 import app.solstone.core.push.noticeLaunch
 
 class JournalPushPoster(
@@ -64,7 +65,13 @@ class JournalPushPoster(
     }
 
     override fun post(@Suppress("UNUSED_PARAMETER") id: Int, title: String, body: String, open: String?) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val launch = noticeLaunch(scopeNow(), open)
+        postTagged(launch.tag, title, body, open)
+    }
+
+    /** Posts under [tag] while the launch intent still carries [openPath]. */
+    fun postTagged(tag: String, title: String, body: String, openPath: String?): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
 
         ensureChannel()
 
@@ -76,11 +83,11 @@ class JournalPushPoster(
         }
         if (!noticeChannelAllowsPost(notificationsEnabled, importance)) {
             PhoneDiagLog.appendRaw("kind=push reason=notifications_off")
-            return
+            return false
         }
 
-        val launch = noticeLaunch(scopeNow(), open)
-        val launchIntent = buildLaunchIntent(context, open, launch.scope)
+        val launch = noticeLaunch(scopeNow(), openPath)
+        val launchIntent = buildLaunchIntent(context, openPath, launch.scope)
         val pendingIntent = PendingIntent.getActivity(
             context,
             NOTICE_REQUEST_CODE,
@@ -103,7 +110,13 @@ class JournalPushPoster(
             .setAutoCancel(true)
             .build()
 
-        manager.notify(launch.tag, NOTICE_NOTIFICATION_ID, notification)
+        manager.notify(tag, NOTICE_NOTIFICATION_ID, notification)
+        return true
+    }
+
+    fun cancelTagged(tag: String) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        cancelJournalNotice(tag) { postedTag, id -> manager.cancel(postedTag, id) }
     }
 }
 

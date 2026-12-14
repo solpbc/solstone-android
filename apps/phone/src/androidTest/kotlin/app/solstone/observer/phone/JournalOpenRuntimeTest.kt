@@ -15,6 +15,7 @@ import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
@@ -38,14 +39,19 @@ import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
 import app.solstone.core.pl.browser.JournalBrowserOrigin
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.NOTICE_NOTIFICATION_ID
 import app.solstone.core.push.NOTICE_REQUEST_CODE
+import app.solstone.core.push.NoticePageSample
 import app.solstone.core.push.NoticeProbe
+import app.solstone.core.push.PushDeliveryState
 import app.solstone.core.push.PushEventSerial
 import app.solstone.core.push.PushMessageHandler
 import app.solstone.core.push.PushRegistrationCoordinator
+import app.solstone.core.push.noticeDeviceIsTablet
 import app.solstone.core.push.noticeLaunch
 import app.solstone.core.push.noticeScope
+import app.solstone.core.push.noticeVisibleId
 import app.solstone.platform.work.syncStores
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,6 +73,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class JournalOpenRuntimeTest {
@@ -96,6 +104,7 @@ class JournalOpenRuntimeTest {
 
     @After
     fun tearDown() {
+        syncStores(context).setJournalPushOn(false)
         syncStores(context).pairingRefusalStore?.markAuthorized(PairingGeneration("test-instance", "client-fp"))
         resetObserverRuntime()
         loadedUrls.clear()
@@ -1012,12 +1021,12 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.noticeProbeOverride = { if (ready) NoticeProbe.PageReady else NoticeProbe.Offline }
         JournalLinkActivity(noticeIntent(snapshot, "/app/health"), allowRelaunch = true).use { activity ->
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("notice-offline").fetchSemanticsNodes().isNotEmpty()
             }
             assertTrue(loadedUrls.isEmpty())
             activity.recreate()
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("notice-offline").fetchSemanticsNodes().isNotEmpty()
             }
             assertTrue(loadedUrls.isEmpty())
             ready = true
@@ -1049,6 +1058,275 @@ class JournalOpenRuntimeTest {
         }
     }
 
+    @Test
+    fun slowTapConsumesAfterFiveSecondsAndBackDoesNotRetryOrReplay() {
+        val idA = "aa".repeat(16)
+        val itemPath = "/app/notifications/$idA"
+        NoticePageServer { path ->
+            if (path == itemPath) {
+                """
+                <!doctype html><html><head><title>notice:$path</title></head><body>
+                <script>
+                var armed = false;
+                function arm() {
+                  var h = window.__solstoneNoticeHost;
+                  if (armed || !h || !h.visible || !h.intent) return;
+                  armed = true;
+                  var intent = h.intent;
+                  setTimeout(function() {
+                    window.__solstoneNoticeSelection = {v: 1, intent: intent, id: '$idA'};
+                  }, 5500);
+                }
+                window.addEventListener('solstone:notice-host', arm);
+                arm();
+                </script>
+                </body></html>
+                """.trimIndent()
+            } else {
+                "<!doctype html><html><head><title>notice:$path</title></head><body>list</body></html>"
+            }
+        }.use { server ->
+            val snapshot = committedSnapshot()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
+            PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+            JournalLinkActivity(noticeIntent(snapshot, itemPath), allowRelaunch = true).use { activity ->
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$itemPath" }
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                val started = SystemClock.uptimeMillis()
+                composeRule.waitUntil(15_000) { noticeNonce(activity) == null }
+                val elapsed = SystemClock.uptimeMillis() - started
+                assertTrue("Expected delayed consumption past old 4.8s budget, elapsed=$elapsed", elapsed >= 4_900L)
+                assertTrue(composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isEmpty())
+
+                evalInAttachedWebView("window.location.href = '/app/notifications/';")
+                composeRule.waitUntil(10_000) { noticePageTitle() == "notice:/app/notifications/" }
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                SystemClock.sleep(1_200)
+                assertNull(noticeNonce(activity))
+                assertTrue(composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isEmpty())
+                assertEquals(1, loadedUrls.count { it.endsWith(itemPath) })
+            }
+        }
+    }
+
+    @Test
+    fun inPageDepartureDuringSlowTapRetiresPendingNoticeWithoutTimeoutOrReplay() {
+        val idA = "aa".repeat(16)
+        val idB = "bb".repeat(16)
+        val itemPathA = "/app/notifications/$idA"
+        val itemPathB = "/app/notifications/$idB"
+        NoticePageServer().use { server ->
+            val snapshot = committedSnapshot()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
+            PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+            JournalLinkActivity(noticeIntent(snapshot, itemPathA), allowRelaunch = true).use { activity ->
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$itemPathA" }
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                assertFalse(noticeNonce(activity).isNullOrBlank())
+
+                // SPA departure retires pendingNotice cleanly with no timeout or replay.
+                evalInAttachedWebView("history.pushState({}, '', '/app/notifications/');")
+                composeRule.waitUntil(10_000) { noticeNonce(activity) == null }
+                assertTrue(composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isEmpty())
+                evalInAttachedWebView("history.pushState({}, '', '$itemPathA');")
+                composeRule.waitForIdle()
+                assertNull(noticeNonce(activity))
+                activity.recreate()
+                composeRule.waitForIdle()
+                assertNull(noticeNonce(activity))
+
+                // Full-document departure retires pendingNotice and does not pass abandoned intent to the new page.
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, itemPathB)) }
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$itemPathB" && !noticeNonce(activity).isNullOrBlank() }
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                evalInAttachedWebView("window.location.href = '/app/notifications/';")
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:/app/notifications/" && noticeNonce(activity) == null }
+                val hostIntent = evalInAttachedWebView(
+                    "(function(){ var h = window.__solstoneNoticeHost; return h ? String(h.intent) : 'missing'; })()",
+                )
+                assertEquals("\"null\"", hostIntent)
+                assertTrue(composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun visibleNoticeIdSamplerReadsAttachedPageAndNeverBlocksMainThread() {
+        val idA = "aa".repeat(16)
+        val idB = "bb".repeat(16)
+        val failedPath = "/app/notifications/$idA"
+        val renderedPath = "/app/notifications/$idB"
+        val listPath = "/app/notifications/"
+        NoticePageServer { path ->
+            when (path) {
+                failedPath -> "<!doctype html><html><head><title>notice:$path</title></head><body>loading</body></html>"
+                renderedPath -> """
+                    <!doctype html><html><head><title>notice:$path</title></head><body>
+                    <script>window.__solstoneVisibleNoticeId = function() { return '$idB'; };</script>
+                    </body></html>
+                """.trimIndent()
+                else -> """
+                    <!doctype html><html><head><title>notice:$path</title></head><body>
+                    <script>window.__solstoneVisibleNoticeId = function() { return null; };</script>
+                    </body></html>
+                """.trimIndent()
+            }
+        }.use { server ->
+            PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
+            val launch = Intent(context, PhoneShellActivity::class.java).apply {
+                putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, failedPath)
+            }
+            fun sampleOffMain(): String? {
+                val out = AtomicReference<String?>(null)
+                val done = CountDownLatch(1)
+                Thread {
+                    out.set(NoticePageSample.read())
+                    done.countDown()
+                }.start()
+                assertTrue(done.await(5, TimeUnit.SECONDS))
+                return out.get()
+            }
+            ActivityScenario.launch<PhoneShellActivity>(launch).use { scenario ->
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$failedPath" }
+                // Covered page registers no sampler.
+                assertNull(NoticePageSample.reader)
+                scenario.onActivity { it.dashboardLock.pageCover(false) }
+                composeRule.waitUntil(10_000) { NoticePageSample.reader != null }
+                // Failed/missing getter at A's URL returns unknown so A posts.
+                assertNull(noticeVisibleId(sampleOffMain()))
+
+                // Rendered B without a tap returns B's id so B is suppressed and another id still posts.
+                scenario.onActivity { assertTrue(it.openJournalAt(renderedPath)) }
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$renderedPath" }
+                scenario.onActivity { it.dashboardLock.pageCover(false) }
+                composeRule.waitUntil(10_000) { NoticePageSample.reader != null }
+                assertEquals(idB, noticeVisibleId(sampleOffMain()))
+
+                // Main-thread guard returns null immediately without blocking the UI thread.
+                var mainRaw: String? = "unexpected"
+                var mainElapsedMs = -1L
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    val start = SystemClock.uptimeMillis()
+                    mainRaw = NoticePageSample.read()
+                    mainElapsedMs = SystemClock.uptimeMillis() - start
+                }
+                assertNull(mainRaw)
+                assertTrue("Main-thread guard blocked for ${mainElapsedMs}ms", mainElapsedMs < 50L)
+
+                // Back to list returns null so the next eligible arrival posts.
+                evalInAttachedWebView("window.location.href = '$listPath';")
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$listPath" }
+                scenario.onActivity { it.dashboardLock.pageCover(false) }
+                composeRule.waitUntil(10_000) { NoticePageSample.reader != null }
+                assertNull(noticeVisibleId(sampleOffMain()))
+
+                // Re-covering the page unregisters the sampler; closing the sheet keeps it unregistered.
+                scenario.onActivity { it.dashboardLock.pageCover(true) }
+                composeRule.waitUntil(10_000) { NoticePageSample.reader == null }
+                scenario.onActivity { it.dashboardLock.pageCover(false) }
+                composeRule.waitUntil(10_000) { NoticePageSample.reader != null }
+                composeRule.onNodeWithTag("journalSheetClose").performClick()
+                composeRule.waitUntil(10_000) { NoticePageSample.reader == null }
+            }
+        }
+    }
+
+    @Test
+    fun pairedTestButtonGuardsOverlapAppliesResultAndDiscardsOnSwitchBounce() {
+        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        PhoneJournalTestHooks.journalPushStateOverride = { PushDeliveryState.Ready }
+        syncStores(context).setJournalPushOn(true)
+        try {
+        val firstEntered = CountDownLatch(1)
+        val firstRelease = CountDownLatch(1)
+        val calls = AtomicInteger(0)
+        var mode = 0
+        val bounceEntered = CountDownLatch(1)
+        val bounceRelease = CountDownLatch(1)
+        PhoneJournalTestHooks.pairedNoticeTestOverride = {
+            calls.incrementAndGet()
+            when (mode) {
+                0 -> {
+                    firstEntered.countDown()
+                    assertTrue(firstRelease.await(5, TimeUnit.SECONDS))
+                    true
+                }
+                1 -> false
+                2 -> {
+                    bounceEntered.countDown()
+                    assertTrue(bounceRelease.await(5, TimeUnit.SECONDS))
+                    true
+                }
+                else -> true
+            }
+        }
+
+        val launch = Intent(context, PhoneShellActivity::class.java).apply {
+            putExtra(PhoneShellActivity.EXTRA_CAPTURE_ROUTE, "notifications")
+        }
+        ActivityScenario.launch<PhoneShellActivity>(launch).use { scenario ->
+            var tablet = false
+            scenario.onActivity { tablet = noticeDeviceIsTablet(it.resources.configuration.smallestScreenWidthDp) }
+            val device = phoneText(if (tablet) "android.phone.notice.device.tablet" else "android.phone.notice.device.phone")
+            val sentText = phoneText("android.phone.notice.test.sent", "device" to device)
+            val failedText = phoneText("android.phone.notice.test.failed")
+            val localFailedText = phoneText("android.shelf.couldn.t.send.test.notification")
+
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("notificationsSendTest").fetchSemanticsNodes().isNotEmpty()
+            }
+            // Overlapping clicks while in flight execute only one request.
+            composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
+            assertTrue(firstEntered.await(5, TimeUnit.SECONDS))
+            composeRule.onNodeWithTag("notificationsSendTest").performClick()
+            assertEquals(1, calls.get())
+            firstRelease.countDown()
+            composeRule.waitUntil(10_000) {
+                runCatching { composeRule.onNodeWithText(sentText).assertIsDisplayed(); true }.getOrDefault(false)
+            }
+            assertEquals(1, calls.get())
+
+            // Failure shows journal-mode sentence, never local settings sentence.
+            mode = 1
+            composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
+            composeRule.waitUntil(10_000) {
+                runCatching { composeRule.onNodeWithText(failedText).assertIsDisplayed(); true }.getOrDefault(false)
+            }
+            composeRule.onNodeWithText(localFailedText).assertDoesNotExist()
+            composeRule.onNodeWithText(sentText).assertDoesNotExist()
+
+            // OFF -> ON switch bounce while in flight discards the stale response and still frees in-flight guard.
+            mode = 2
+            composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
+            assertTrue(bounceEntered.await(5, TimeUnit.SECONDS))
+            composeRule.onNodeWithTag("notificationsJournalSwitch").performScrollTo().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("notificationsJournalSwitch").performScrollTo().performClick()
+            composeRule.waitForIdle()
+            bounceRelease.countDown()
+            SystemClock.sleep(400)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(sentText).assertDoesNotExist()
+            composeRule.onNodeWithText(failedText).assertDoesNotExist()
+
+            // Next click after bounce succeeds cleanly (in-flight lock was released in finally).
+            mode = 3
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("notificationsSendTest").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
+            composeRule.waitUntil(10_000) {
+                runCatching { composeRule.onNodeWithText(sentText).assertIsDisplayed(); true }.getOrDefault(false)
+            }
+        }
+        } finally {
+            syncStores(context).setJournalPushOn(false)
+        }
+    }
+
     private fun noticeNonce(activity: JournalLinkActivity): String? {
         var nonce: String? = null
         activity.onActivity { nonce = it.noticeNonceForTest() }
@@ -1063,7 +1341,7 @@ class JournalOpenRuntimeTest {
         return title
     }
 
-    private fun attachedWebViewTitle(): String? {
+    private fun attachedWebView(): WebView? {
         val global = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
         val viewsField = global.javaClass.getDeclaredField("mViews").apply { isAccessible = true }
         val roots = when (val raw = viewsField.get(global)) {
@@ -1071,11 +1349,8 @@ class JournalOpenRuntimeTest {
             is Array<*> -> raw.filterIsInstance<View>()
             else -> emptyList()
         }
-        fun find(view: View): String? {
-            if (view is WebView && view.isAttachedToWindow) {
-                val current = view.title
-                if (!current.isNullOrBlank()) return current
-            }
+        fun find(view: View): WebView? {
+            if (view is WebView && view.isAttachedToWindow) return view
             if (view is ViewGroup) {
                 for (i in 0 until view.childCount) find(view.getChildAt(i))?.let { return it }
             }
@@ -1084,6 +1359,22 @@ class JournalOpenRuntimeTest {
         for (root in roots) find(root)?.let { return it }
         return null
     }
+
+    private fun evalInAttachedWebView(script: String): String? {
+        val latch = CountDownLatch(1)
+        val out = AtomicReference<String?>(null)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view = checkNotNull(attachedWebView()) { "expected attached WebView" }
+            view.evaluateJavascript(script) {
+                out.set(it)
+                latch.countDown()
+            }
+        }
+        assertTrue("eval timed out", latch.await(5, TimeUnit.SECONDS))
+        return out.get()
+    }
+
+    private fun attachedWebViewTitle(): String? = attachedWebView()?.title?.takeIf { it.isNotBlank() }
 
     private fun noticeIntent(snapshot: PairingGraphSnapshot.Committed, open: String?): Intent =
         JournalPushPoster.buildLaunchIntent(
@@ -1129,7 +1420,11 @@ class JournalOpenRuntimeTest {
     }
 
     /** Serves the journal page on `*.localhost`, which is the cleartext host the phone allows. */
-    private class NoticePageServer : AutoCloseable {
+    private class NoticePageServer(
+        private val bodyForPath: (String) -> String = { path ->
+            "<!doctype html><html><head><title>notice:$path</title></head><body>ok</body></html>"
+        },
+    ) : AutoCloseable {
         private val server = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
         val origin = "http://notice.localhost:${server.localPort}/"
         private val running = AtomicBoolean(true)
@@ -1158,7 +1453,7 @@ class JournalOpenRuntimeTest {
                         }
                         val request = String(header, 0, count, Charsets.US_ASCII)
                         val path = request.lineSequence().firstOrNull()?.split(' ')?.getOrNull(1) ?: "/"
-                        val body = "<!doctype html><html><head><title>notice:$path</title></head><body>ok</body></html>"
+                        val body = bodyForPath(path)
                         val bytes = body.toByteArray(Charsets.UTF_8)
                         val response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
                         val output = client.getOutputStream()

@@ -230,6 +230,7 @@ class PhoneApplication : ObserverApplication(
         app.solstone.observer.phone.garmin.GarminCourierRuntime.ensureStartedIfActivated(this)
         ObserverNotification.ensureChannel(this)
         JournalPushPoster(this).renameChannelIfPresent()
+        startNoticeLive(this)
         ImportUploadNotification.renameChannelIfPresent(this)
         ExportDownloadNotification.renameChannelIfPresent(this)
         ObserverForegroundService.captureWishTypes = {

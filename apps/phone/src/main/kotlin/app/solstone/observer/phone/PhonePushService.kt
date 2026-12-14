@@ -19,6 +19,7 @@ class PhonePushService : PushService() {
     private val serial: PushEventSerial? by lazy {
         val stores = syncStores(applicationContext)
         val coordinator = stores.pushRegistration ?: return@lazy null
+        startNoticeLive(applicationContext)
         val presentFn: (String, String, Any?) -> Pair<String, String> = try {
             val irJson = applicationContext.assets.open("ir.json").bufferedReader().use { it.readText() }
             val catalog = parsePushCatalog(irJson)
@@ -38,6 +39,9 @@ class PhonePushService : PushService() {
             }),
             log = { PhoneDiagLog.appendRaw(it) },
             present = presentFn,
+            onSealedItem = { title, body, open ->
+                NoticeLiveBridge.onSealed?.invoke(title, body, open) == true
+            },
         )
         PushEventSerial(coordinator, handler)
     }

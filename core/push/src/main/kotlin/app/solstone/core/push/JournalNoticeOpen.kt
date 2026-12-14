@@ -11,6 +11,8 @@ const val NOTICE_NOTIFICATION_ID = 220
 const val NOTICE_REQUEST_CODE = 220
 const val NOTICE_STATE_NOT_READY = "notice-not-ready"
 const val NOTICE_STATE_UNSUPPORTED = "notice-unsupported"
+const val NOTICE_STATE_LOCKED = "notice-locked"
+const val NOTICE_STATE_OFFLINE = "notice-offline"
 
 private const val NOTICE_ACTION_PREFIX = "app.solstone.phone.notice."
 private val HEX32 = Regex("[0-9a-f]{32}")
@@ -127,7 +129,17 @@ fun chooseNoticeDestination(probe: NoticeProbe, rawOpen: String?): NoticeDestina
     val path = validJournalOpenPath(rawOpen)
     val rejected = rawOpen != null && path == null
     return when (probe) {
-        NoticeProbe.Locked, NoticeProbe.Denied, NoticeProbe.Offline -> NoticeDestination(
+        NoticeProbe.Locked -> NoticeDestination(
+            path = null,
+            stateId = NOTICE_STATE_LOCKED,
+            keep = true,
+        )
+        NoticeProbe.Offline -> NoticeDestination(
+            path = null,
+            stateId = NOTICE_STATE_OFFLINE,
+            keep = true,
+        )
+        NoticeProbe.Denied -> NoticeDestination(
             path = null,
             stateId = NOTICE_STATE_NOT_READY,
             keep = true,
@@ -278,6 +290,50 @@ fun noticeSelectionConsumes(
     if (selection == null || selection.v != 1 || selection.intent != pending.nonce) return false
     val expected = if (noticeItemPath(pending.openPath)) pending.openPath!!.substringAfterLast('/') else null
     return selection.id == expected
+}
+
+/** One prompt read, then this many reads [NOTICE_SELECTION_DELAY_MS] apart. Thirty seconds. */
+const val NOTICE_SELECTION_DELAY_MS = 1_000L
+const val NOTICE_SELECTION_ATTEMPTS = 30
+
+/** Delay before the next read, or null when this budget is spent. */
+fun noticeWatchDelayMs(attemptsLeft: Int, delayMs: Long = NOTICE_SELECTION_DELAY_MS): Long? =
+    if (attemptsLeft <= 0) null else delayMs
+
+data class NoticeWatchPass(
+    val consumedAtMs: Long?,
+    val timedOut: Boolean,
+    val readAtMs: List<Long>,
+)
+
+/**
+ * The sheet watch. A prompt read, then one read per delay while a visible item tap is waiting.
+ * A match or a departure stops it. A departure at the same instant as a read wins, so Back is not a match.
+ */
+fun noticeWatchPass(
+    visibleAtMs: Long,
+    cancelAtMs: Long,
+    delayMs: Long = NOTICE_SELECTION_DELAY_MS,
+    attempts: Int = NOTICE_SELECTION_ATTEMPTS,
+): NoticeWatchPass {
+    val reads = mutableListOf<Long>()
+    fun read(now: Long): Boolean {
+        if (now >= cancelAtMs) return false
+        reads += now
+        return now >= visibleAtMs
+    }
+    if (read(0L)) return NoticeWatchPass(0L, timedOut = false, reads)
+    var left = attempts
+    var now = 0L
+    while (true) {
+        val wait = noticeWatchDelayMs(left, delayMs)
+        if (wait == null) return NoticeWatchPass(null, timedOut = now < cancelAtMs, reads)
+        val at = now + wait
+        if (at >= cancelAtMs) return NoticeWatchPass(null, timedOut = false, reads)
+        now = at
+        left -= 1
+        if (read(now)) return NoticeWatchPass(now, timedOut = false, reads)
+    }
 }
 
 fun noticeHostUpdate(visible: Boolean, intent: String?, id: String?): String {

@@ -4,6 +4,12 @@
 package app.solstone.observer.phone
 
 import app.solstone.core.pl.TilesAvailability
+import app.solstone.core.push.NOTICE_SELECTION_ATTEMPTS
+import app.solstone.core.push.NOTICE_SELECTION_DELAY_MS
+import app.solstone.core.push.NOTICE_VISIBLE_SAMPLE_TIMEOUT_MS
+import app.solstone.core.push.NoticePageSample
+import app.solstone.core.push.noticeItemPath
+import app.solstone.core.push.noticeWatchDelayMs
 import app.solstone.core.i18n.JOURNAL_LOCALE_HEADER
 import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.platform.persistence.room.ImportHandoffStatus
@@ -123,7 +129,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.util.IdentityHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 
 import app.solstone.core.pl.validInAppJournalOpenPath
@@ -194,6 +203,7 @@ internal fun JournalSheet(
     onNoticeReading: (Boolean, NoticeSelection?) -> Boolean = { _, _ -> false },
     onNoticePageFailed: () -> Unit = {},
     onNoticeRetired: (String) -> Unit = {},
+    onNoticeDeparted: (String) -> Unit = {},
     onNoticeWatchTimedOut: () -> Unit = {},
     noticeWatchRetry: Boolean = false,
     onNoticeRetry: () -> Unit = {},
@@ -301,6 +311,7 @@ internal fun JournalSheet(
                         onNoticeReading = onNoticeReading,
                         onNoticePageFailed = onNoticePageFailed,
                         onNoticeRetired = onNoticeRetired,
+                        onNoticeDeparted = onNoticeDeparted,
                         onNoticeWatchTimedOut = onNoticeWatchTimedOut,
                         noticeWatchRetry = noticeWatchRetry,
                         onNoticeRetry = onNoticeRetry,
@@ -378,6 +389,7 @@ private fun JournalBrowserPane(
     onNoticeReading: (Boolean, NoticeSelection?) -> Boolean = { _, _ -> false },
     onNoticePageFailed: () -> Unit = {},
     onNoticeRetired: (String) -> Unit = {},
+    onNoticeDeparted: (String) -> Unit = {},
     onNoticeWatchTimedOut: () -> Unit = {},
     noticeWatchRetry: Boolean = false,
     onNoticeRetry: () -> Unit = {},
@@ -389,8 +401,11 @@ private fun JournalBrowserPane(
     val paneScope = rememberCoroutineScope()
     var state by remember { mutableStateOf<BrowserPaneState>(BrowserPaneState.Loading) }
     var committed by remember { mutableStateOf(false) }
+    var visitedUrl by remember { mutableStateOf<String?>(null) }
+    var reachedNoticeIntent by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var liveWebView by remember { mutableStateOf<WebView?>(null) }
+    val activeNoticePage = remember { AtomicReference<Pair<ActiveNoticePage, () -> String?>?>(null) }
     val importHosts = remember { IdentityHashMap<WebView, JournalImportHost<Uri>>() }
     var observedCanGoBack by remember { mutableStateOf(false) }
     var probeGeneration by remember { mutableIntStateOf(0) }
@@ -404,11 +419,23 @@ private fun JournalBrowserPane(
     val onNoticeReadingNow = rememberUpdatedState(onNoticeReading)
     val onNoticePageFailedNow = rememberUpdatedState(onNoticePageFailed)
     val onNoticeRetiredNow = rememberUpdatedState(onNoticeRetired)
+    val onNoticeDepartedNow = rememberUpdatedState(onNoticeDeparted)
     val onNoticeWatchTimedOutNow = rememberUpdatedState(onNoticeWatchTimedOut)
+    fun clearActiveNoticePage(onlyView: WebView? = null) {
+        val current = activeNoticePage.get() ?: return
+        if (onlyView != null && current.first.view !== onlyView) return
+        if (activeNoticePage.compareAndSet(current, null)) {
+            current.first.active = false
+            if (NoticePageSample.reader === current.second) {
+                NoticePageSample.reader = null
+            }
+        }
+    }
     val coveredForNotice = deviceLock?.covered == true || deviceLock?.pageCovered != false
     val showingForNotice = state as? BrowserPaneState.Showing
-    val shownPath = showingForNotice?.loadTarget?.let { target ->
-        noticePath?.takeIf { journalTargetUrl(showingForNotice.origin, it) == target }
+    val activeNoticeUrl = visitedUrl ?: showingForNotice?.loadTarget
+    val shownPath = showingForNotice?.let { showing ->
+        noticePath?.takeIf { journalTargetUrl(showing.origin, it) == activeNoticeUrl }
     }
     val host = noticeHostSnapshot(
         sheetForeground = isForegroundStarted,
@@ -418,6 +445,28 @@ private fun JournalBrowserPane(
         shownPath = shownPath,
     )
     val hostNow = rememberUpdatedState(host)
+    // Register one active-page sampler only while an uncovered journal WebView is live.
+    DisposableEffect(liveWebView, host.visible) {
+        val view = liveWebView
+        if (host.visible && view != null) {
+            val page = ActiveNoticePage(view)
+            val reader: () -> String? = { sampleVisibleNoticeId(page) }
+            val entry = page to reader
+            clearActiveNoticePage()
+            activeNoticePage.set(entry)
+            NoticePageSample.reader = reader
+            onDispose {
+                page.active = false
+                if (NoticePageSample.reader === reader) {
+                    NoticePageSample.reader = null
+                }
+                activeNoticePage.compareAndSet(entry, null)
+            }
+        } else {
+            clearActiveNoticePage()
+            onDispose { }
+        }
+    }
     LaunchedEffect(liveWebView, host.visible, host.intent, host.id, noticeWatchEpoch) {
         val view = liveWebView ?: return@LaunchedEffect
         pushNoticeHost(
@@ -553,9 +602,12 @@ private fun JournalBrowserPane(
     }
 
     fun stopActiveSession() {
+        clearActiveNoticePage()
         liveWebView = null
         observedCanGoBack = false
         committed = false
+        visitedUrl = null
+        reachedNoticeIntent = null
         pendingRenderRecoveryUrl = null
         renderRecovery.resetForSessionStop()
         val remaining = importHosts.values.toList()
@@ -572,6 +624,8 @@ private fun JournalBrowserPane(
         if (current is BrowserPaneState.Showing && sessionHolder.session != null) {
             val nextTarget = journalTargetUrl(current.origin, validatedPath)
             notice = null
+            visitedUrl = null
+            reachedNoticeIntent = null
             renderRecovery.onExplicitNavigation()
             val hadDeferredRecovery = pendingRenderRecoveryUrl != null
             pendingRenderRecoveryUrl = null
@@ -869,6 +923,20 @@ private fun JournalBrowserPane(
                                     if (view === liveWebView) {
                                         observedCanGoBack = currentCanGoBack
                                         renderRecovery.onVisitedUrl(current.origin, url)
+                                        val showing = state as? BrowserPaneState.Showing
+                                        if (showing != null && JournalWebPolicy(showing.origin).allows(url)) {
+                                            visitedUrl = url
+                                            val intent = noticeIntentNow.value
+                                            val path = noticePathNow.value
+                                            if (intent != null && path != null && noticeItemPath(path)) {
+                                                val expected = journalTargetUrl(showing.origin, path)
+                                                if (url == expected) {
+                                                    reachedNoticeIntent = intent
+                                                } else if (showing.loadTarget == expected && reachedNoticeIntent == intent) {
+                                                    onNoticeDepartedNow.value(intent)
+                                                }
+                                            }
+                                        }
                                         onVisitedUrl(url)
                                         PhoneJournalTestHooks.onVisitedHistory?.invoke(url, currentCanGoBack)
                                     }
@@ -878,19 +946,45 @@ private fun JournalBrowserPane(
                                     if (alive.get() && view === liveWebView) {
                                         committed = true
                                         renderRecovery.onPageCommitted()
-                                        val path = noticePathNow.value
                                         val showing = state as? BrowserPaneState.Showing
-                                        if (path != null && noticeItemId(path) == null && showing != null &&
-                                            showing.loadTarget == journalTargetUrl(showing.origin, path)
+                                        val activeUrl = view.url
+                                            ?.takeIf { showing != null && JournalWebPolicy(showing.origin).allows(it) }
+                                            ?: visitedUrl
+                                            ?: showing?.loadTarget
+                                        if (showing != null && activeUrl != null && JournalWebPolicy(showing.origin).allows(activeUrl)) {
+                                            visitedUrl = activeUrl
+                                        }
+                                        val intent = noticeIntentNow.value
+                                        val path = noticePathNow.value
+                                        val expectedUrl = if (showing != null && path != null) {
+                                            journalTargetUrl(showing.origin, path)
+                                        } else {
+                                            null
+                                        }
+                                        if (intent != null && expectedUrl != null && activeUrl == expectedUrl && noticeItemPath(path)) {
+                                            reachedNoticeIntent = intent
+                                        }
+                                        val departed = intent != null && path != null && noticeItemPath(path) &&
+                                            showing != null && expectedUrl != null &&
+                                            showing.loadTarget == expectedUrl &&
+                                            reachedNoticeIntent == intent &&
+                                            activeUrl != null && activeUrl != expectedUrl
+                                        if (departed) {
+                                            onNoticeDepartedNow.value(intent!!)
+                                        }
+                                        if (path != null && noticeItemId(path) == null && expectedUrl != null &&
+                                            activeUrl == expectedUrl
                                         ) {
                                             onNoticeRetiredNow.value(path)
                                         }
-                                        val current = hostNow.value
+                                        val matchesPending = !departed && expectedUrl != null && activeUrl == expectedUrl
+                                        val activeIntent = if (matchesPending && noticeItemPath(path)) intent else null
+                                        val activeId = if (activeIntent != null) noticeItemId(path) else null
                                         pushNoticeHost(
                                             view,
-                                            current.visible,
-                                            current.intent,
-                                            current.id,
+                                            hostNow.value.visible,
+                                            activeIntent,
+                                            activeId,
                                             onNoticeReadingNow.value,
                                             onTimeout = onNoticeWatchTimedOutNow.value,
                                         )
@@ -901,8 +995,9 @@ private fun JournalBrowserPane(
                                     if (alive.get() && view === liveWebView) {
                                         val path = noticePathNow.value
                                         val showing = state as? BrowserPaneState.Showing
+                                        val activeUrl = visitedUrl ?: showing?.loadTarget
                                         if (path != null && showing != null &&
-                                            showing.loadTarget == journalTargetUrl(showing.origin, path)
+                                            activeUrl == journalTargetUrl(showing.origin, path)
                                         ) {
                                             onNoticePageFailedNow.value()
                                         }
@@ -915,6 +1010,7 @@ private fun JournalBrowserPane(
                                 },
                                 onRenderProcessGone = { view, detail ->
                                     if (alive.get() && view === liveWebView) {
+                                        clearActiveNoticePage(view)
                                         detachImportHost(view)
                                         val showing = state as? BrowserPaneState.Showing
                                         val foregroundStarted = lifecycleOwner.lifecycle.currentState
@@ -933,6 +1029,8 @@ private fun JournalBrowserPane(
                                                 liveWebView = null
                                                 observedCanGoBack = false
                                                 committed = false
+                                                visitedUrl = null
+                                                reachedNoticeIntent = null
                                                 pendingRenderRecoveryUrl = null
                                                 state = showing!!.copy(loadTarget = decision.targetUrl)
                                                 webViewRecoveryKey += 1
@@ -941,6 +1039,8 @@ private fun JournalBrowserPane(
                                                 liveWebView = null
                                                 observedCanGoBack = false
                                                 committed = false
+                                                visitedUrl = null
+                                                reachedNoticeIntent = null
                                                 pendingRenderRecoveryUrl = decision.targetUrl
                                             }
                                             RenderEvictionDecision.Fail -> {
@@ -984,6 +1084,7 @@ private fun JournalBrowserPane(
                             if (hidden && webView.hasFocus()) webView.clearFocus()
                         },
                         onRelease = { webView ->
+                            clearActiveNoticePage(webView)
                             deviceLock?.releaseView(webView)
                             if (liveWebView === webView) {
                                 liveWebView = null
@@ -1192,7 +1293,7 @@ private fun NoticeWatchRetryBanner(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text(
-                text = phoneText("android.phone.notifications.not.ready"),
+                text = phoneText("android.phone.notice.history.item"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag(NOTICE_STATE_NOT_READY),
@@ -1541,15 +1642,64 @@ internal fun journalOriginOf(url: String): String? {
 }
 
 /** Origin-bound document-start script. It sets the notice host and adds no JavaScript interface. */
-private fun installNoticeDocumentStart(view: WebView, origin: String) {
+private fun installNoticeDocumentStart(view: WebView, originUrl: String) {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+    val origin = journalOriginOf(originUrl) ?: return
     runCatching {
         WebViewCompat.addDocumentStartJavaScript(view, NOTICE_HOST_BOOTSTRAP, setOf(origin))
     }
 }
 
-internal const val NOTICE_SELECTION_DELAY_MS = 300L
-internal const val NOTICE_SELECTION_ATTEMPTS = 16
+/**
+ * One main-frame read of the page-owned getter. A missing function or a throw returns null.
+ * The expression does not write the page.
+ */
+private const val NOTICE_VISIBLE_ID_READ =
+    "(function(){try{var read=window.__solstoneVisibleNoticeId;if(typeof read!==\"function\")return null;return read();}catch(e){return null;}})()"
+
+internal class ActiveNoticePage(val view: WebView) {
+    @Volatile
+    var active: Boolean = true
+}
+
+/**
+ * One bounded off-UI-thread read of the page-owned getter.
+ * Returns null immediately on the main thread, on timeout, or once the page is inactive or detached.
+ */
+internal fun sampleVisibleNoticeId(
+    page: ActiveNoticePage,
+    timeoutMs: Long = NOTICE_VISIBLE_SAMPLE_TIMEOUT_MS,
+): String? {
+    if (Looper.myLooper() == Looper.getMainLooper()) return null
+    if (!page.active) return null
+    val latch = CountDownLatch(1)
+    val result = AtomicReference<String?>(null)
+    val posted = noticeHandler.post {
+        if (!page.active || !page.view.isAttachedToWindow) {
+            latch.countDown()
+            return@post
+        }
+        try {
+            page.view.evaluateJavascript(NOTICE_VISIBLE_ID_READ) { raw ->
+                if (page.active && page.view.isAttachedToWindow) {
+                    result.set(raw)
+                }
+                latch.countDown()
+            }
+        } catch (_: RuntimeException) {
+            latch.countDown()
+        }
+    }
+    if (!posted) return null
+    val completed = try {
+        latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        return null
+    }
+    if (!completed || !page.active) return null
+    return result.get()
+}
 
 private class NoticeWatch(val generation: Int, val tasks: MutableList<Runnable> = mutableListOf())
 
@@ -1587,7 +1737,8 @@ internal fun pushNoticeHost(
     }
     fun schedule(left: Int) {
         if (!current() || !watch) return
-        if (left <= 0) {
+        val wait = noticeWatchDelayMs(left, delayMs)
+        if (wait == null) {
             if (current()) onTimeout()
             return
         }
@@ -1599,7 +1750,7 @@ internal fun pushNoticeHost(
             }
         }
         session.tasks += task
-        noticeHandler.postDelayed(task, delayMs)
+        noticeHandler.postDelayed(task, wait)
     }
     // Read a selection stored while covered before the page writes the next one.
     // That stored value must not keep the gate covered. The apply drops it, and only a

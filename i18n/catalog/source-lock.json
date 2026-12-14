@@ -37747,6 +37747,209 @@
       ]
     },
     {
+      "id": "android.phone.notice.channel.blocked",
+      "source": "ab55c9ec3544e16b63782867dda977e225722a8c8020feae0ad0216cdaea3822",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.device.phone",
+      "source": "c32821c891b597cf0d366fa7aceaf7837cc11980f574f3ac349fe9e522997839",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.device.tablet",
+      "source": "14b3f903716225dbe614115d5f510198c6037a0f6d95d534ab3fd7ad7db628e9",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.caughtup",
+      "source": "a2656e6d59459bf6d97ade0d0f784d49f0c4431fbec5f8c02d391d15f0191e91",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.connection",
+      "source": "31bde018d14778da45c78c83e58dc5fb61e5ff75625ec1a1808aff563b2b7f39",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.failed",
+      "source": "c9a5209d6855ce3737444a2772d7ba50065318d21f353e34218d8b0cb0ffa652",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.item",
+      "source": "9c9a18872b0472f88974d9c41b9a9a292a14b77236fc8322059d60289f775c26",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.locked",
+      "source": "e25377ea8521d89aa65ee1642af8ac27743d98fc89bda738eafa0c13a7ab3aa2",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.offline",
+      "source": "8f79bac8df89aa28784c5ebe324dc7d17c0b164ca8e708bd63791e14c3ab284b",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.older",
+      "source": "ecbd6926a627c88c79c55c8a5bdd2c0f8aaec318fa9a899ee290f761d4ec01a8",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.open",
+      "source": "c387a1efbc424346064c341e6721159c812a52b1b5b432519b404812c54f8209",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.pair",
+      "source": "27c36ad1802087e6f6d3ff43b98de4baf4bd3cda794337adcc23d6165eb7f04c",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.section",
+      "source": "38d34967e9fc1e05b888c9f5949f441032b71632e02f0e33ee35e25b40299a42",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.unpaired",
+      "source": "5e08b2b3149e0c5581fff9a45eae99987fa480e528e0718853791a76b059ba62",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.history.unread",
+      "source": "feb957270c4b00f914585daf1a0bf1749e0e54c08df29a34e8aecb737bf90b13",
+      "contract": "19e7d110b0675a598f9a9e24dfeb3bbb9e32c316ba52b9871ff2708989a5ef3e",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.local.off",
+      "source": "b9f7c435248a1f3bae7ee3bb2c91ad0700ea793fa5922c0d7ef3e79efa240fad",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.local.on",
+      "source": "20ebd4a195bb17b9825efd2adda257bb26aca2e2681adbd8c87410af29e50938",
+      "contract": "57aa7d99313b6ebf8101151a5e5e4f6a4eb3a4d597c33f93c2ae4a9703324281",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.local.phone",
+      "source": "4f52fca9962392f821bfce74c2f53ce6bb0e2b5805eb9574bd27d634233d6692",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.local.tablet",
+      "source": "6af0b6eb7c78edf7f8d11cf6d5936500a6e6230f2c6a299dabec409dc8a6cca5",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.local.toggle",
+      "source": "f946f504989ac984fa90bccedef0c06570bb70ee41ad381fcbf543ac84646973",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.perm.cta",
+      "source": "220d961037b4e27f429b9feb24a09e49d4add35ccd9a4138775d73cb7c0fc344",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.perm.denied",
+      "source": "cb6d1fe97ab2cdbf38da05ffc17a4ec0b8b81a08b1c3fcb5ff5d55fb3c16cfa9",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.test.failed",
+      "source": "fbb7c2de9aae85ae31b168d4efe6e9ee37d879faea44aec007d2418d64d4df0c",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.test.sent",
+      "source": "0a0803a96b265c68ce3ea31e32510ce58e1906d194e481c8e438b3bd1f399543",
+      "contract": "57aa7d99313b6ebf8101151a5e5e4f6a4eb3a4d597c33f93c2ae4a9703324281",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.up.choose",
+      "source": "14efcb07b7e4b07e28c42f7a854064fbc6cdf752c0fcdc4d7c61c90d19c308d4",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.up.insecure",
+      "source": "ba1db827f5cfed9eaad62cc6939bba2a23fa1474e5d6e2a2b6805b5c8e878a24",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.up.missing",
+      "source": "10f56cde435586c855b163bf0035c976cd9577cc8a6c4bd729cb5668de0e56d4",
+      "contract": "57aa7d99313b6ebf8101151a5e5e4f6a4eb3a4d597c33f93c2ae4a9703324281",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.up.ready",
+      "source": "74622fdfa382d0d67830c00d3f72baa37a058d9571047e9004d884206c9b673d",
+      "contract": "1e0843b5667914d5e1c1beef063c6a69867438ec55562d010084267a9c5b9c8d",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.phone.notice.up.stopped",
+      "source": "9ed99437852e1de9c79e9004d63ffacef1b1915de4d79d5f702611d013a1b625",
+      "contract": "1e0843b5667914d5e1c1beef063c6a69867438ec55562d010084267a9c5b9c8d",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.phone.notifications",
       "source": "1f494307abce4c1b5422e9d978b4479c368c55040275271a87fdca51f609fe4c",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",

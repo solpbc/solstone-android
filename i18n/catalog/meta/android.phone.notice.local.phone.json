@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "the solstone app, to the owner",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 48,
+  "source_revision": "4f52fca9962392f821bfce74c2f53ce6bb0e2b5805eb9574bd27d634233d6692",
+  "risk": "routine",
+  "auto_merge": true
+}

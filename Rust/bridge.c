@@ -27,6 +27,17 @@ static jint decide_folder(JNIEnv *env, jobject self, jboolean selected, jboolean
     return result.content ? 2 : 1;
 }
 
+static jint notice_decide(JNIEnv *env, jobject self, jint scope_changed, jint same_scope,
+                          jint revision, jint arrival, jint disposition, jint alert, jint read,
+                          jint explicit_unread, jint settled, jint outstanding, jint permission,
+                          jint preference, jint foreground) {
+    (void)env;
+    (void)self;
+    return solstone_notice_decide(scope_changed, same_scope, revision, arrival, disposition, alert,
+                                  read, explicit_unread, settled, outstanding, permission, preference,
+                                  foreground);
+}
+
 static jint download(JNIEnv *env, jobject self, jlong total, jlong saved, jboolean seekable,
                      jint status, jbyteArray fields) {
     if (!fields) return -1;
@@ -84,6 +95,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"resume", "(JJJJZ)J", (void *)resume},
         {"grow", "(JJJJ)J", (void *)grow},
         {"decideFolder", "(ZZZZ)I", (void *)decide_folder},
+        {"noticeDecide", "(IIIIIIIIIIIII)I", (void *)notice_decide},
         {"recognize", "(I[B)I", (void *)recognize},
     };
     if (!type || (*env)->RegisterNatives(env, type, methods, sizeof(methods) / sizeof(methods[0])) != JNI_OK) return JNI_ERR;

@@ -566,6 +566,7 @@ class PushRegistrationCoordinator(
         }
         stateToNotify?.let(::notifyListeners)
         enqueue()
+        NoticeSignals.changed()
     }
 
     private fun clearStaleEndpointIfNecessaryLocked(available: List<String>, G: PairingGeneration) {

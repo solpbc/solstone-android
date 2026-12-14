@@ -68,6 +68,7 @@ dependencies {
     implementation(project(":core:folders"))
     implementation(project(":core:pl"))
     implementation(project(":core:identity"))
+    implementation(project(":core:push"))
     implementation(project(":core:spool"))
     implementation(project(":core:watch-courier"))
 

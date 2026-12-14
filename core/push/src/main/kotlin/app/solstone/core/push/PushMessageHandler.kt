@@ -33,6 +33,7 @@ class PushMessageHandler(
     private val log: (String) -> Unit,
     private val drawId: () -> Int = ::defaultNotificationIdDraw,
     private val present: (title: String, body: String, presentation: Any?) -> Pair<String, String> = { title, body, _ -> title to body },
+    private val onSealedItem: ((title: String, body: String, open: String) -> Boolean)? = null,
 ) {
     companion object {
         val FALLBACK_TITLE get() = phoneText("android.push.title")
@@ -83,7 +84,16 @@ class PushMessageHandler(
                 } catch (_: Throwable) {
                     envelopeResult.title to envelopeResult.body
                 }
-                notifier.post(id, shown.first, shown.second, envelopeResult.open)
+                val open = envelopeResult.open
+                val current = pairingNow()
+                if (current == null || current != generation) {
+                    log("kind=push reason=scope")
+                    return
+                }
+                if (open != null && noticeItemPath(open) && onSealedItem?.invoke(shown.first, shown.second, open) == true) {
+                    return
+                }
+                notifier.post(id, shown.first, shown.second, open)
             }
             OpenEnvelopeResult.BadKey,
             OpenEnvelopeResult.BadLength,

@@ -7,6 +7,7 @@ import android.content.Intent
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
 import app.solstone.core.push.NoticeProbe
+import app.solstone.core.push.PushDeliveryState
 import app.solstone.core.pl.browser.JournalBrowserOrigin
 import app.solstone.core.pl.browser.JournalBrowserSession
 
@@ -37,6 +38,8 @@ internal object PhoneJournalTestHooks {
     @Volatile var externalViewStarter: ((Intent) -> Unit)? = null
     @Volatile var onWebViewCreated: ((android.webkit.WebView) -> Unit)? = null
     @Volatile var noticeProbeOverride: (() -> NoticeProbe)? = null
+    @Volatile var pairedNoticeTestOverride: (() -> Boolean)? = null
+    @Volatile var journalPushStateOverride: (() -> PushDeliveryState)? = null
 
     fun reset() {
         pairingSnapshotOverride = null
@@ -49,5 +52,7 @@ internal object PhoneJournalTestHooks {
         externalViewStarter = null
         onWebViewCreated = null
         noticeProbeOverride = null
+        pairedNoticeTestOverride = null
+        journalPushStateOverride = null
     }
 }

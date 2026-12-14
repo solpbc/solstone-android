@@ -5,11 +5,16 @@ package app.solstone.observer.phone
 
 import android.os.Bundle
 import app.solstone.core.identity.JournalConfirmationPolicy
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
+import app.solstone.core.identity.PairingLease
+import app.solstone.core.identity.PairingPublisher
 import app.solstone.core.identity.confirmedFor
 import app.solstone.core.model.IdentityState
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.openPairingClient
+import app.solstone.core.push.NOTICE_TEST_PAIRED_BODY
+import app.solstone.core.push.NOTICE_TEST_PATH
 import app.solstone.core.push.NoticePending
 import app.solstone.core.push.NoticeProbe
 import app.solstone.core.push.NoticeResponse
@@ -17,8 +22,10 @@ import app.solstone.core.push.classifyNoticeProbe
 import app.solstone.core.push.classifyNoticeResponse
 import app.solstone.core.push.isNoticeNonce
 import app.solstone.core.push.noticePendingForSave
+import app.solstone.core.push.parsePairedNoticeTestResponse
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
 import app.solstone.platform.work.SyncStores
+import java.io.Closeable
 import java.io.IOException
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
@@ -70,22 +77,39 @@ internal fun probeNoticeDocuments(fetch: (String) -> Pair<Int?, String?>): Notic
     return classifyNoticeProbe(list, ready)
 }
 
-internal fun probePairedNotice(stores: SyncStores): NoticeProbe {
-    val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed
-        ?: return NoticeProbe.Offline
-    val pairing = snapshot.pairing
-    val confirmed = confirmedFor(
-        JournalConfirmationPolicy.consults,
-        stores.journalConfirmationStore,
-        pairing.clientCertFingerprint,
-    )
-    if (snapshot.home.state != IdentityState.PAIRED ||
-        !confirmed ||
-        stores.pairingRefusalStore?.refusedFor(pairing) == true ||
-        stores.handshakeGuard?.stopped(pairing) == true
+internal fun eligibleNoticePairing(
+    snapshot: PairingGraphSnapshot,
+    confirmed: (String) -> Boolean,
+    refused: (PairingGeneration) -> Boolean,
+    handshakeStopped: (PairingGeneration) -> Boolean,
+): PairingGeneration? {
+    val committed = snapshot as? PairingGraphSnapshot.Committed ?: return null
+    val pairing = committed.pairing
+    if (committed.home.state != IdentityState.PAIRED ||
+        !confirmed(pairing.clientCertFingerprint) ||
+        refused(pairing) ||
+        handshakeStopped(pairing)
     ) {
-        return NoticeProbe.Offline
+        return null
     }
+    return pairing
+}
+
+private fun eligibleNoticePairing(stores: SyncStores): PairingGeneration? = eligibleNoticePairing(
+    snapshot = stores.publisher.currentSnapshot(),
+    confirmed = { fingerprint ->
+        confirmedFor(
+            JournalConfirmationPolicy.consults,
+            stores.journalConfirmationStore,
+            fingerprint,
+        )
+    },
+    refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
+    handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
+)
+
+internal fun probePairedNotice(stores: SyncStores): NoticeProbe {
+    val pairing = eligibleNoticePairing(stores) ?: return NoticeProbe.Offline
     return try {
         val client = openPairingClient(
             publisher = stores.publisher,
@@ -101,6 +125,70 @@ internal fun probePairedNotice(stores: SyncStores): NoticeProbe {
         NoticeProbe.Offline
     }
 }
+
+internal fun sendPairedNoticeTest(client: PlHttpClient): Boolean {
+    return try {
+        val response = client.request(
+            method = "POST",
+            path = NOTICE_TEST_PATH,
+            headers = mapOf(
+                "Content-Type" to "application/json",
+                "Accept" to "application/json",
+                "Cache-Control" to "no-store",
+            ),
+            body = NOTICE_TEST_PAIRED_BODY.toByteArray(Charsets.UTF_8),
+            maxResponseBytes = NOTICE_FETCH_MAX_BYTES,
+        )
+        parsePairedNoticeTestResponse(response.status, response.bodyText())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+}
+
+internal fun <T> postPairedNoticeTestWithGate(
+    publisher: PairingPublisher,
+    confirmed: (String) -> Boolean,
+    refused: (PairingGeneration) -> Boolean,
+    handshakeStopped: (PairingGeneration) -> Boolean,
+    openLeaseClient: (PairingLease) -> T,
+): Boolean where T : PlHttpClient, T : Closeable {
+    val pairing = eligibleNoticePairing(
+        snapshot = publisher.currentSnapshot(),
+        confirmed = confirmed,
+        refused = refused,
+        handshakeStopped = handshakeStopped,
+    ) ?: return false
+    return try {
+        openPairingClient(
+            publisher = publisher,
+        ) { lease ->
+            if (lease.snapshot.pairing != pairing) throw IOException("pairing changed")
+            openLeaseClient(lease)
+        }.use { client ->
+            sendPairedNoticeTest(client)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+}
+
+internal fun postPairedNoticeTest(stores: SyncStores): Boolean = postPairedNoticeTestWithGate(
+    publisher = stores.publisher,
+    confirmed = { fingerprint ->
+        confirmedFor(
+            JournalConfirmationPolicy.consults,
+            stores.journalConfirmationStore,
+            fingerprint,
+        )
+    },
+    refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
+    handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
+    openLeaseClient = ::openAuthenticatedLeaseClient,
+)
 
 internal fun writeNoticePending(outState: Bundle, changingConfigurations: Boolean, pending: NoticePending?) {
     val kept = noticePendingForSave(changingConfigurations, pending) ?: return
