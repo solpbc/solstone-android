@@ -65,6 +65,31 @@ fun noticeTestNoteShown(sent: Boolean, failed: Boolean): NoticeTestNote =
     if (failed) NoticeTestNote(sent = false, failed = true) else NoticeTestNote(sent = sent, failed = false)
 
 /**
+ * Show the history/clearing sublines on the journal alerts switch only when paired with
+ * a journal confirmed to support notification history (`NoticeProbe.PageReady`).
+ */
+fun noticeToggleShowsSupportCopy(paired: Boolean, historySupported: Boolean): Boolean =
+    paired && historySupported
+
+enum class PairedNoticeTestPlan {
+    PairedPost,
+    LegacyLocalTest,
+    Fail,
+}
+
+/**
+ * Explicit test-alert routing against a journal probe:
+ * - `PageReady`: send authenticated `POST /api/notifications/test` (`{"delivery":"paired"}`).
+ * - `Unsupported` / `ApiWithoutPage`: paired test availability is unproven; preserve local `ObserverNotification.postTest`.
+ * - `Offline` / `Locked` / `Denied`: fail honestly with no local fallback.
+ */
+fun pairedNoticeTestPlan(probe: NoticeProbe): PairedNoticeTestPlan = when (probe) {
+    NoticeProbe.PageReady -> PairedNoticeTestPlan.PairedPost
+    NoticeProbe.Unsupported, NoticeProbe.ApiWithoutPage -> PairedNoticeTestPlan.LegacyLocalTest
+    NoticeProbe.Offline, NoticeProbe.Locked, NoticeProbe.Denied -> PairedNoticeTestPlan.Fail
+}
+
+/**
  * Paired test alert response: HTTP 200 and a JSON object with integer `v` 1
  * (not `1.0` or `"1"`), boolean `requested` true, and 32-lowercase-hex `id`.
  */

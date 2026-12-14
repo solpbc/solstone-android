@@ -144,7 +144,7 @@ fun chooseNoticeDestination(probe: NoticeProbe, rawOpen: String?): NoticeDestina
             stateId = NOTICE_STATE_NOT_READY,
             keep = true,
         )
-        NoticeProbe.Unsupported, NoticeProbe.ApiWithoutPage -> legacyDestination(path)
+        NoticeProbe.Unsupported, NoticeProbe.ApiWithoutPage -> legacyDestination(path, rejected)
         NoticeProbe.PageReady -> if (rejected) {
             NoticeDestination(path = null, stateId = NOTICE_STATE_UNSUPPORTED, keep = false)
         } else {
@@ -153,7 +153,10 @@ fun chooseNoticeDestination(probe: NoticeProbe, rawOpen: String?): NoticeDestina
     }
 }
 
-private fun legacyDestination(path: String?): NoticeDestination {
+private fun legacyDestination(path: String?, rejected: Boolean): NoticeDestination {
+    if (path == null && !rejected) {
+        return NoticeDestination(path = null, stateId = null, keep = false)
+    }
     if (path != null && !noticeListPath(path) && !noticeItemPath(path)) {
         return NoticeDestination(path = path, stateId = null, keep = false)
     }

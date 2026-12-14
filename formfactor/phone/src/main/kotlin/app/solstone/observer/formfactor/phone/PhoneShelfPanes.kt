@@ -12,6 +12,7 @@ import app.solstone.core.push.NoticeSettingsLine
 import app.solstone.core.push.noticeSettingsLine
 import app.solstone.core.push.noticeTestControlVisible
 import app.solstone.core.push.noticeTestNoteShown
+import app.solstone.core.push.noticeToggleShowsSupportCopy
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -371,6 +372,7 @@ internal const val JOURNAL_NTFY_URL = "https://f-droid.org/packages/io.heckel.nt
 data class PhoneNoticeDoor(
     val stateId: String? = null,
     val openIsItem: Boolean = false,
+    val historySupported: Boolean = false,
     val onEarlier: () -> Unit = {},
     val onRetry: () -> Unit = {},
 )
@@ -520,10 +522,14 @@ fun PhoneNotificationsPane(
             if (journalPushEnabled) {
                 PaneSwitchRow(
                     label = phoneText("android.phone.notice.local.toggle"),
-                    subLine = if (journalPushOn) {
-                        phoneText("android.phone.notice.local.on", "device" to device)
+                    subLine = if (noticeToggleShowsSupportCopy(paired, door.historySupported)) {
+                        if (journalPushOn) {
+                            phoneText("android.phone.notice.local.on", "device" to device)
+                        } else {
+                            phoneText("android.phone.notice.local.off")
+                        }
                     } else {
-                        phoneText("android.phone.notice.local.off")
+                        null
                     },
                     checked = journalPushOn,
                     onCheckedChange = onJournalPushChange,

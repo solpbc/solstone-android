@@ -198,13 +198,16 @@ import app.solstone.core.pl.TARGET_UNAVAILABLE_REASON
 import androidx.compose.ui.platform.LocalConfiguration
 import app.solstone.core.push.JournalNotificationRow
 import app.solstone.core.push.NOTICE_STATE_NOT_READY
+import app.solstone.core.push.NoticeProbe
 import app.solstone.core.push.NoticeTestNote
+import app.solstone.core.push.PairedNoticeTestPlan
 import app.solstone.core.push.appNotificationsAllowed as noticeAppNotificationsAllowed
 import app.solstone.core.push.journalChannelMuted
 import app.solstone.core.push.noticeDeviceIsTablet
 import app.solstone.core.push.noticeTestNoteAfterPairedSwitch
 import app.solstone.core.push.noticeTestNoteAfterPost
 import app.solstone.core.push.noticeTestNoteAfterSwitch
+import app.solstone.core.push.pairedNoticeTestPlan
 import app.solstone.core.push.NoticePending
 import app.solstone.core.push.NoticeReadGate
 import app.solstone.core.push.NoticeSelection
@@ -337,6 +340,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var notificationTestFailed by mutableStateOf(false)
     private var noticeTestInFlight = false
     private var noticeTestEpoch = 0L
+    private var noticeSupportedScope by mutableStateOf<String?>(null)
     private var journalNotificationRow by mutableStateOf<PhoneJournalNotificationRow?>(null)
     private var journalTarget by mutableStateOf<JournalSheetTarget>(JournalSheetTarget.Normal())
     private var pendingJournalLinkPath by mutableStateOf<String?>(null)
@@ -882,6 +886,17 @@ class PhoneShellActivity : ComponentActivity() {
         incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.Notifications
     }
 
+    private fun recordNoticeProbeSupport(probedScope: String, probe: NoticeProbe) {
+        if (probedScope.isEmpty() || currentNoticeScope() != probedScope) return
+        when (probe) {
+            NoticeProbe.PageReady -> noticeSupportedScope = probedScope
+            NoticeProbe.Unsupported, NoticeProbe.ApiWithoutPage -> {
+                if (noticeSupportedScope == probedScope) noticeSupportedScope = null
+            }
+            NoticeProbe.Locked, NoticeProbe.Denied, NoticeProbe.Offline -> Unit
+        }
+    }
+
     private fun openEarlierNotices() {
         val scope = currentNoticeScope()
         if (scope.isEmpty()) return
@@ -890,7 +905,7 @@ class PhoneShellActivity : ComponentActivity() {
             fromHistory = false,
             nonce = freshNoticeNonce(),
             scope = scope,
-            openPath = null,
+            openPath = "/app/notifications/",
         )
         noticeHoldForRetry = false
         noticeStateId = null
@@ -1667,6 +1682,7 @@ class PhoneShellActivity : ComponentActivity() {
                     ) is GraphMutationResult.Cleared
                     if (cleared) {
                         noticeTestEpoch++
+                        noticeSupportedScope = null
                         notificationTestSent = false
                         notificationTestFailed = false
                         forgetPushAfterCleared(stores)
@@ -1903,18 +1919,21 @@ class PhoneShellActivity : ComponentActivity() {
                 if (lastNoticeTestScope.value != activeNoticeScope) {
                     lastNoticeTestScope.value = activeNoticeScope
                     noticeTestEpoch++
+                    noticeSupportedScope = null
                     notificationTestSent = false
                     notificationTestFailed = false
                 }
             }
             val noticeDoorState = noticeStateId
             val noticeOpenIsItem = noticeItemPath(pendingNotice?.openPath)
+            val noticeHistorySupported = activeNoticeScope.isNotEmpty() && noticeSupportedScope == activeNoticeScope
             val openEarlier = remember { { openEarlierNotices() } }
             val retryNotice = remember { { retryHeldNotice() } }
             SideEffect {
                 PhoneNoticeDoorState.current = PhoneNoticeDoor(
                     stateId = noticeDoorState,
                     openIsItem = noticeOpenIsItem,
+                    historySupported = noticeHistorySupported,
                     onEarlier = openEarlier,
                     onRetry = retryNotice,
                 )
@@ -1943,6 +1962,7 @@ class PhoneShellActivity : ComponentActivity() {
                 val probe = withContext(Dispatchers.IO) {
                     PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
                 }
+                recordNoticeProbeSupport(scope, probe)
                 val current = pendingNotice
                 if (current == null || current.nonce != nonce) return@LaunchedEffect
                 when (noticeTurn(current, currentNoticeScope(), noticeHoldForRetry)) {
@@ -1965,6 +1985,8 @@ class PhoneShellActivity : ComponentActivity() {
                     journalOpen = true
                 } else if (stateId != null) {
                     showNoticeState(stateId)
+                } else if (applied.pending == null) {
+                    noticeStateId = null
                 }
             }
             val journalSheetOpenState = journalOpen && !pairingOpen && pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused
@@ -2321,17 +2343,46 @@ class PhoneShellActivity : ComponentActivity() {
                             notificationTestFailed = false
                             shellScope.launch {
                                 try {
-                                    val ok = withContext(Dispatchers.IO) {
-                                        PhoneJournalTestHooks.pairedNoticeTestOverride?.invoke()
-                                            ?: postPairedNoticeTest(stores)
+                                    val probe = withContext(Dispatchers.IO) {
+                                        PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
                                     }
-                                    if (noticeTestEpoch == requestEpoch &&
+                                    recordNoticeProbeSupport(requestScope, probe)
+                                    if (requestScope.isNotEmpty() &&
+                                        noticeTestEpoch == requestEpoch &&
                                         currentNoticeScope() == requestScope &&
                                         journalPushOn
                                     ) {
-                                        val note = noticeTestNoteAfterPost(ok)
-                                        notificationTestSent = note.sent
-                                        notificationTestFailed = note.failed
+                                        when (pairedNoticeTestPlan(probe)) {
+                                            PairedNoticeTestPlan.PairedPost -> {
+                                                val ok = withContext(Dispatchers.IO) {
+                                                    PhoneJournalTestHooks.pairedNoticeTestOverride?.invoke()
+                                                        ?: postPairedNoticeTest(stores)
+                                                }
+                                                if (noticeTestEpoch == requestEpoch &&
+                                                    currentNoticeScope() == requestScope &&
+                                                    journalPushOn
+                                                ) {
+                                                    val note = noticeTestNoteAfterPost(ok)
+                                                    notificationTestSent = note.sent
+                                                    notificationTestFailed = note.failed
+                                                }
+                                            }
+                                            PairedNoticeTestPlan.LegacyLocalTest -> {
+                                                readNoticePosture()
+                                                val posted = if (appNotificationsAllowed && !journalChannelBlocked) {
+                                                    PhoneJournalTestHooks.localNoticeTestOverride?.invoke()
+                                                        ?: ObserverNotification.postTest(this@PhoneShellActivity)
+                                                } else {
+                                                    false
+                                                }
+                                                notificationTestSent = false
+                                                notificationTestFailed = !posted
+                                            }
+                                            PairedNoticeTestPlan.Fail -> {
+                                                notificationTestSent = false
+                                                notificationTestFailed = true
+                                            }
+                                        }
                                     }
                                 } finally {
                                     noticeTestInFlight = false
