@@ -154,7 +154,7 @@ appId: app.solstone.observer.phone
 - tapOn:
     point: "6%,7%"
 - tapOn: "notifications"
-- assertVisible: "open notification settings"
+- assertVisible: "notification history"
 - takeScreenshot: artifacts/hitl/notifications
 - pressKey: Back
 
