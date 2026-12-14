@@ -1238,14 +1238,20 @@ class JournalOpenRuntimeTest {
     fun pairedTestButtonGuardsOverlapAppliesResultAndDiscardsOnSwitchBounce() {
         PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
         PhoneJournalTestHooks.journalPushStateOverride = { PushDeliveryState.Ready }
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
         syncStores(context).setJournalPushOn(true)
         try {
         val firstEntered = CountDownLatch(1)
         val firstRelease = CountDownLatch(1)
         val calls = AtomicInteger(0)
+        val localCalls = AtomicInteger(0)
         var mode = 0
         val bounceEntered = CountDownLatch(1)
         val bounceRelease = CountDownLatch(1)
+        PhoneJournalTestHooks.localNoticeTestOverride = {
+            localCalls.incrementAndGet()
+            true
+        }
         PhoneJournalTestHooks.pairedNoticeTestOverride = {
             calls.incrementAndGet()
             when (mode) {
@@ -1289,7 +1295,7 @@ class JournalOpenRuntimeTest {
             }
             assertEquals(1, calls.get())
 
-            // Failure shows journal-mode sentence, never local settings sentence.
+            // Failure shows journal-mode sentence, never local settings sentence, and never falls back to local test.
             mode = 1
             composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
             composeRule.waitUntil(10_000) {
@@ -1297,6 +1303,7 @@ class JournalOpenRuntimeTest {
             }
             composeRule.onNodeWithText(localFailedText).assertDoesNotExist()
             composeRule.onNodeWithText(sentText).assertDoesNotExist()
+            assertEquals(0, localCalls.get())
 
             // OFF -> ON switch bounce while in flight discards the stale response and still frees in-flight guard.
             mode = 2
@@ -1322,6 +1329,95 @@ class JournalOpenRuntimeTest {
                 runCatching { composeRule.onNodeWithText(sentText).assertIsDisplayed(); true }.getOrDefault(false)
             }
         }
+        } finally {
+            syncStores(context).setJournalPushOn(false)
+        }
+    }
+
+    @Test
+    fun olderJournalUsesLegacyLocalTestAndPathlessSealedTapLandsNeutrally() {
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+        PhoneJournalTestHooks.journalPushStateOverride = { PushDeliveryState.Ready }
+        val probeCalls = AtomicInteger(0)
+        var probeResult = NoticeProbe.Unsupported
+        PhoneJournalTestHooks.noticeProbeOverride = {
+            probeCalls.incrementAndGet()
+            probeResult
+        }
+        syncStores(context).setJournalPushOn(true)
+        try {
+            val pairedCalls = AtomicInteger(0)
+            val localCalls = AtomicInteger(0)
+            var localResult = true
+            PhoneJournalTestHooks.pairedNoticeTestOverride = {
+                pairedCalls.incrementAndGet()
+                true
+            }
+            PhoneJournalTestHooks.localNoticeTestOverride = {
+                localCalls.incrementAndGet()
+                localResult
+            }
+            // Pathless sealed push against an older journal lands neutrally and retires the pending tap once.
+            JournalLinkActivity(noticeIntent(snapshot, null), allowRelaunch = true).use { activity ->
+                composeRule.waitUntil(10_000) { probeCalls.get() >= 1 && noticeNonce(activity) == null }
+                assertEquals(1, probeCalls.get())
+                assertTrue(loadedUrls.isEmpty())
+                assertTrue(composeRule.onAllNodesWithTag("notice-unsupported").fetchSemanticsNodes().isEmpty())
+                activity.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                // Recreating does not re-probe or replay the retired neutral tap.
+                activity.recreate()
+                activity.onActivity {
+                    assertNull(it.noticeNonceForTest())
+                    assertFalse(it.isJournalOpenForTest())
+                }
+                composeRule.waitForIdle()
+                assertEquals(1, probeCalls.get())
+                assertTrue(loadedUrls.isEmpty())
+                assertTrue(composeRule.onAllNodesWithTag("notice-unsupported").fetchSemanticsNodes().isEmpty())
+            }
+
+            // Explicit Settings > Notifications on an older or API-only journal omits speculative toggle sublines,
+            // routes explicit Send Test to legacy local test (never paired POST), and shows upgrade guidance on history.
+            val settingsLaunch = Intent(context, PhoneShellActivity::class.java).apply {
+                putExtra(PhoneShellActivity.EXTRA_CAPTURE_ROUTE, "notifications")
+            }
+            ActivityScenario.launch<PhoneShellActivity>(settingsLaunch).use { scenario ->
+                var tablet = false
+                scenario.onActivity { tablet = noticeDeviceIsTablet(it.resources.configuration.smallestScreenWidthDp) }
+                val device = phoneText(if (tablet) "android.phone.notice.device.tablet" else "android.phone.notice.device.phone")
+                val failedText = phoneText("android.phone.notice.test.failed")
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithTag("notificationsSendTest").fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to device)).assertDoesNotExist()
+                composeRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
+
+                composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
+                composeRule.waitUntil(10_000) { localCalls.get() == 1 }
+                composeRule.waitForIdle()
+                assertEquals(0, pairedCalls.get())
+                composeRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to device)).assertDoesNotExist()
+                composeRule.onNodeWithText(failedText).assertDoesNotExist()
+
+                // ApiWithoutPage also keeps local test and leaves the generic journal-mode failure sentence on failure.
+                probeResult = NoticeProbe.ApiWithoutPage
+                localResult = false
+                composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
+                composeRule.waitUntil(10_000) {
+                    localCalls.get() == 2 &&
+                        runCatching { composeRule.onNodeWithText(failedText).assertIsDisplayed(); true }.getOrDefault(false)
+                }
+                assertEquals(0, pairedCalls.get())
+                composeRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to device)).assertDoesNotExist()
+
+                probeResult = NoticeProbe.Unsupported
+                composeRule.onNodeWithTag("notificationsHistory").performScrollTo().performClick()
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithTag("notice-unsupported").fetchSemanticsNodes().isNotEmpty()
+                }
+            }
         } finally {
             syncStores(context).setJournalPushOn(false)
         }

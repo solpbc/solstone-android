@@ -216,6 +216,7 @@ class PhoneJournalNotificationPaneTest {
 
     @Test
     fun thePhoneNounFollowsThePhoneFlag() {
+        PhoneNoticeDoorState.current = PhoneNoticeDoor(historySupported = true)
         show(
             tablet = false,
             journalPushEnabled = true,
@@ -228,6 +229,44 @@ class PhoneJournalNotificationPaneTest {
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to phone)).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertIsDisplayed()
+    }
+
+    @Test
+    fun unknownOrUnsupportedJournalOmitsSpeculativeToggleOnSubline() {
+        show(
+            tablet = false,
+            journalPushEnabled = true,
+            journalPushOn = true,
+            journalNotificationRow = PhoneJournalNotificationRow.On,
+        )
+        val phone = phoneText("android.phone.notice.device.phone")
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to phone)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
+    }
+
+    @Test
+    fun unknownOrUnsupportedJournalOmitsSpeculativeToggleOffSubline() {
+        show(
+            journalPushEnabled = true,
+            journalPushOn = false,
+            appNotificationsAllowed = true,
+        )
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
+        composeTestRule.onNodeWithText(phoneText("android.shelf.off.until.turn.journal.encrypts")).assertDoesNotExist()
+    }
+
+    @Test
+    fun unpairedOmitsToggleSublineEvenIfDoorFlagWasSet() {
+        PhoneNoticeDoorState.current = PhoneNoticeDoor(historySupported = true)
+        show(
+            paired = false,
+            journalPushEnabled = true,
+            journalPushOn = false,
+        )
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
     }
 
     @Test
@@ -245,6 +284,7 @@ class PhoneJournalNotificationPaneTest {
 
     @Test
     fun theOffSentenceReplacesTheOldSwitchCopy() {
+        PhoneNoticeDoorState.current = PhoneNoticeDoor(historySupported = true)
         show(journalPushEnabled = true, journalPushOn = false, appNotificationsAllowed = true)
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.shelf.off.until.turn.journal.encrypts")).assertDoesNotExist()

@@ -39,6 +39,7 @@ internal object PhoneJournalTestHooks {
     @Volatile var onWebViewCreated: ((android.webkit.WebView) -> Unit)? = null
     @Volatile var noticeProbeOverride: (() -> NoticeProbe)? = null
     @Volatile var pairedNoticeTestOverride: (() -> Boolean)? = null
+    @Volatile var localNoticeTestOverride: (() -> Boolean)? = null
     @Volatile var journalPushStateOverride: (() -> PushDeliveryState)? = null
 
     fun reset() {
@@ -53,6 +54,7 @@ internal object PhoneJournalTestHooks {
         onWebViewCreated = null
         noticeProbeOverride = null
         pairedNoticeTestOverride = null
+        localNoticeTestOverride = null
         journalPushStateOverride = null
     }
 }

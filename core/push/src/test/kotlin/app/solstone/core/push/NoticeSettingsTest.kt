@@ -162,4 +162,22 @@ class NoticeSettingsTest {
             assertFalse(parsePairedNoticeTestResponse(status, """{"v":1,"id":"$id","requested":true}"""), "status=$status")
         }
     }
+
+    @Test
+    fun toggleSupportCopyRequiresPairedAndKnownPageReady() {
+        assertFalse(noticeToggleShowsSupportCopy(paired = false, historySupported = false))
+        assertFalse(noticeToggleShowsSupportCopy(paired = false, historySupported = true))
+        assertFalse(noticeToggleShowsSupportCopy(paired = true, historySupported = false))
+        assertTrue(noticeToggleShowsSupportCopy(paired = true, historySupported = true))
+    }
+
+    @Test
+    fun explicitTestRoutesUnprovenJournalsToLocalAndNeverFallsBackOnTransientOrDeniedProbes() {
+        assertEquals(PairedNoticeTestPlan.PairedPost, pairedNoticeTestPlan(NoticeProbe.PageReady))
+        assertEquals(PairedNoticeTestPlan.LegacyLocalTest, pairedNoticeTestPlan(NoticeProbe.ApiWithoutPage))
+        assertEquals(PairedNoticeTestPlan.LegacyLocalTest, pairedNoticeTestPlan(NoticeProbe.Unsupported))
+        assertEquals(PairedNoticeTestPlan.Fail, pairedNoticeTestPlan(NoticeProbe.Offline))
+        assertEquals(PairedNoticeTestPlan.Fail, pairedNoticeTestPlan(NoticeProbe.Locked))
+        assertEquals(PairedNoticeTestPlan.Fail, pairedNoticeTestPlan(NoticeProbe.Denied))
+    }
 }
