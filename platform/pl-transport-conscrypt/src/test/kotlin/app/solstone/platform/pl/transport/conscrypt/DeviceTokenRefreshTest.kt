@@ -208,7 +208,7 @@ class DeviceTokenRefreshTest {
 
         override fun post(url: String, body: ByteArray, headers: Map<String, String>): HttpResponse {
             error?.let { throw it }
-            requests += RequestRecord(url, body, headers)
+            requests += RequestRecord(url, body.copyOf(), headers)
             return response
         }
     }

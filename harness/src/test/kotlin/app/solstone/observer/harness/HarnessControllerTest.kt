@@ -17,6 +17,7 @@ import java.net.ConnectException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -565,11 +566,104 @@ class HarnessControllerTest {
 
     @Test
     fun malformedRelayOriginFailureStillReturnsClassifiedOutcome() {
-        val f = fixture(relayPairProbe = RelayPairProbe { _, _ -> throw IllegalArgumentException("bad origin") })
+        var relayCalls = 0
+        val f = fixture(
+            relayPairProbe = RelayPairProbe { _, _ ->
+                relayCalls += 1
+                throw IllegalArgumentException("bad origin")
+            },
+        )
 
         val outcome = f.controller.onScannedPairLinkClassified(relayPairLink("not a URL"))
 
-        assertEquals(PairAttemptOutcome.OtherFailure("IllegalArgumentException", null), outcome)
+        assertEquals(0, relayCalls)
+        assertEquals(PairAttemptOutcome.OtherFailure("PairLinkRefusedException", null), outcome)
+    }
+
+    @Test
+    fun realClosedPortDirectAndUnresolvableRelayErrorsClassifyAsNetworkUnavailable() {
+        val closedPort = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val directBytes = ByteArray(40).also { b ->
+            b[0] = 0x04
+            b[1] = 0x01
+            byteArrayOf(127, 0, 0, 1).copyInto(b, 2)
+            b[6] = ((closedPort shr 8) and 0xff).toByte()
+            b[7] = (closedPort and 0xff).toByte()
+            ByteArray(16) { 0x11 }.copyInto(b, 8)
+            ByteArray(16) { 0x22 }.copyInto(b, 24)
+        }
+        val directLink = "https://go.solstone.app/p#${encodeCrockford(directBytes)}"
+        val directErr = assertFailsWith<Throwable> {
+            app.solstone.platform.pl.transport.conscrypt.pairAndProbe(
+                pairLink = directLink,
+                deviceLabel = "test",
+                credentialStore = object : app.solstone.core.identity.ClientCredentialStore {
+                    override fun save(credential: app.solstone.core.identity.ClientCredential) = Unit
+                    override fun load(): app.solstone.core.identity.ClientCredential? = null
+                    override fun clear() = Unit
+                },
+                identityStore = object : app.solstone.core.identity.IdentityStore {
+                    override fun save(home: app.solstone.core.model.PairedHome) = Unit
+                    override fun load(): app.solstone.core.model.PairedHome? = null
+                    override fun clear() = Unit
+                },
+                endpointStore = object : app.solstone.core.pl.EndpointStore {
+                    override fun save(endpoint: app.solstone.core.pl.DirectEndpoint) = Unit
+                    override fun load(): app.solstone.core.pl.DirectEndpoint? = null
+                    override fun clear() = Unit
+                },
+            )
+        }
+        assertEquals(
+            PairAttemptOutcome.NetworkUnavailable(
+                ConnectivityFailure.HOST_DID_NOT_ANSWER,
+                "127.0.0.1",
+                closedPort,
+                PairRoute.DIRECT,
+            ),
+            classifyPairException(directErr, "127.0.0.1", closedPort, PairRoute.DIRECT) { true },
+        )
+        assertEquals(
+            PairAttemptOutcome.NetworkUnavailable(
+                ConnectivityFailure.DEVICE_OFFLINE,
+                "127.0.0.1",
+                closedPort,
+                PairRoute.DIRECT,
+            ),
+            classifyPairException(directErr, "127.0.0.1", closedPort, PairRoute.DIRECT) { false },
+        )
+
+        val relayErr = assertFailsWith<Throwable> {
+            app.solstone.platform.pl.transport.conscrypt.pairOverRelay(
+                link = app.solstone.core.pl.RelayPairLink(
+                    ByteArray(8) { 1 },
+                    ByteArray(16) { 2 },
+                    "https://nonexistent.invalid",
+                ),
+                deviceLabel = "test",
+                httpsPoster = app.solstone.platform.pl.transport.conscrypt.defaultHttpsPoster(),
+                relayPairDialer = app.solstone.platform.pl.transport.conscrypt.defaultRelayPairDialer(),
+                credentialStore = object : app.solstone.core.identity.ClientCredentialStore {
+                    override fun save(credential: app.solstone.core.identity.ClientCredential) = Unit
+                    override fun load(): app.solstone.core.identity.ClientCredential? = null
+                    override fun clear() = Unit
+                },
+                identityStore = object : app.solstone.core.identity.IdentityStore {
+                    override fun save(home: app.solstone.core.model.PairedHome) = Unit
+                    override fun load(): app.solstone.core.model.PairedHome? = null
+                    override fun clear() = Unit
+                },
+            )
+        }
+        assertEquals(
+            PairAttemptOutcome.NetworkUnavailable(
+                ConnectivityFailure.NAME_RESOLUTION,
+                "nonexistent.invalid",
+                443,
+                PairRoute.RELAY,
+            ),
+            classifyPairException(relayErr, "nonexistent.invalid", 443, PairRoute.RELAY) { true },
+        )
     }
 
     @Test

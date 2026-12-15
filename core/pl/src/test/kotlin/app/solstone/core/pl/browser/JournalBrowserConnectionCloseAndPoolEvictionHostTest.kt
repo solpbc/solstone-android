@@ -4,23 +4,14 @@
 package app.solstone.core.pl.browser
 
 import app.solstone.core.identity.PairingGeneration
-import app.solstone.core.pl.ByteDuplex
-import app.solstone.core.pl.JournalRefusalException
-import app.solstone.core.pl.MuxSession
-import app.solstone.core.pl.VerdictWindowDuplex
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.net.Socket
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import javax.net.ssl.SSLException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -192,158 +183,6 @@ class JournalBrowserConnectionCloseAndPoolEvictionHostTest {
         } finally {
             session.stop()
         }
-    }
-
-    @Test
-    fun muxSessionFailsFastWithoutWritingWhenReusedDuplexIsClosedOrFailed() {
-        val closedFlag = AtomicBoolean(false)
-        val writtenAfterClose = AtomicInteger(0)
-        val firstResp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".toByteArray(Charsets.US_ASCII)
-        val frame = ByteArray(8 + firstResp.size).apply {
-            this[0] = 0; this[1] = 0; this[2] = 0; this[3] = 1
-            this[4] = (0x02 or 0x04).toByte() // FLAG_DATA | FLAG_CLOSE
-            this[5] = ((firstResp.size ushr 16) and 0xff).toByte()
-            this[6] = ((firstResp.size ushr 8) and 0xff).toByte()
-            this[7] = (firstResp.size and 0xff).toByte()
-            firstResp.copyInto(this, 8)
-        }
-        val duplex = object : ByteDuplex {
-            override val input: InputStream = ByteArrayInputStream(frame)
-            override val output: OutputStream = object : OutputStream() {
-                override fun write(b: Int) {
-                    if (closedFlag.get()) writtenAfterClose.incrementAndGet()
-                }
-
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    if (closedFlag.get()) writtenAfterClose.addAndGet(len)
-                }
-            }
-            override val isClosedOrFailed: Boolean
-                get() = closedFlag.get()
-
-            override fun close() {
-                closedFlag.set(true)
-            }
-        }
-        val session = MuxSession(duplex)
-        assertFalse(session.isPoisoned)
-        // Complete one healthy request to exit the initial TLS 1.3 verdict window.
-        val first = session.request("GET", "/health", emptyMap(), null)
-        assertEquals(200, first.status)
-        assertFalse(session.isPoisoned)
-
-        // Now the underlying duplex fails asynchronously while idle.
-        closedFlag.set(true)
-        assertTrue(session.isPoisoned)
-
-        val ex1 = assertFailsWith<IOException> {
-            session.request("GET", "/", emptyMap(), null)
-        }
-        assertTrue(ex1.message.orEmpty().contains("unusable", ignoreCase = true))
-
-        val ex2 = assertFailsWith<IOException> {
-            session.requestBrowser("GET", "/", emptyMap(), null)
-        }
-        assertTrue(ex2.message.orEmpty().contains("unusable", ignoreCase = true))
-
-        val ex3 = assertFailsWith<IOException> {
-            session.requestStreaming("POST", "/write", emptyList(), 0L, { _, _, _ -> -1 })
-        }
-        assertTrue(ex3.message.orEmpty().contains("unusable", ignoreCase = true))
-
-        var sinkError: Throwable? = null
-        val ex4 = assertFailsWith<IOException> {
-            session.requestStreaming(
-                "POST",
-                "/write",
-                emptyList(),
-                null,
-                object : BrowserResponseSink {
-                    override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) {}
-                    override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) {}
-                    override fun onTrailers(trailers: List<Pair<String, String>>) {}
-                    override fun onComplete() {}
-                    override fun onError(cause: Throwable) {
-                        sinkError = cause
-                    }
-                },
-            )
-        }
-        assertTrue(ex4.message.orEmpty().contains("unusable", ignoreCase = true))
-        assertEquals(ex4, sinkError)
-        assertEquals(0, writtenAfterClose.get(), "reused closed/failed duplex must receive zero written bytes")
-    }
-
-    @Test
-    fun muxSessionFailsFastAfterStreamingDataCloseWhenDuplexDies() {
-        val closedFlag = AtomicBoolean(false)
-        val writtenAfterClose = AtomicInteger(0)
-        val firstResp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".toByteArray(Charsets.US_ASCII)
-        val frame = ByteArray(8 + firstResp.size).apply {
-            this[0] = 0; this[1] = 0; this[2] = 0; this[3] = 1
-            this[4] = (0x02 or 0x04).toByte() // FLAG_DATA | FLAG_CLOSE
-            this[5] = ((firstResp.size ushr 16) and 0xff).toByte()
-            this[6] = ((firstResp.size ushr 8) and 0xff).toByte()
-            this[7] = (firstResp.size and 0xff).toByte()
-            firstResp.copyInto(this, 8)
-        }
-        val duplex = object : ByteDuplex {
-            override val input: InputStream = ByteArrayInputStream(frame)
-            override val output: OutputStream = object : OutputStream() {
-                override fun write(b: Int) {
-                    if (closedFlag.get()) writtenAfterClose.incrementAndGet()
-                }
-
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    if (closedFlag.get()) writtenAfterClose.addAndGet(len)
-                }
-            }
-            override val isClosedOrFailed: Boolean
-                get() = closedFlag.get()
-
-            override fun close() {
-                closedFlag.set(true)
-            }
-        }
-        val session = MuxSession(duplex)
-        val first = session.requestStreaming("POST", "/write", emptyList(), 0L, { _, _, _ -> -1 })
-        assertEquals(200, first.status)
-        assertFalse(session.isPoisoned)
-
-        closedFlag.set(true)
-        assertTrue(session.isPoisoned)
-        val ex = assertFailsWith<IOException> {
-            session.request("GET", "/", emptyMap(), null)
-        }
-        assertTrue(ex.message.orEmpty().contains("unusable", ignoreCase = true))
-        assertEquals(0, writtenAfterClose.get(), "reused closed/failed duplex after streaming close must receive zero written bytes")
-    }
-
-    @Test
-    fun verdictWindowRefusalMarksDuplexAndMuxSessionPoisoned() {
-        val innerClosed = AtomicBoolean(false)
-        val inner = object : ByteDuplex {
-            override val input: InputStream = object : InputStream() {
-                override fun read(): Int = throw SSLException("Received fatal alert: certificate_unknown")
-                override fun read(b: ByteArray, off: Int, len: Int): Int =
-                    throw SSLException("Received fatal alert: certificate_unknown")
-            }
-            override val output: OutputStream = ByteArrayOutputStream()
-            override val isClosedOrFailed: Boolean get() = innerClosed.get()
-            override fun close() {
-                innerClosed.set(true)
-            }
-        }
-        val window = VerdictWindowDuplex(inner, listener = null)
-        val mux = MuxSession(window)
-        assertFalse(window.isClosedOrFailed)
-        assertFalse(mux.isPoisoned)
-
-        assertFailsWith<JournalRefusalException> {
-            window.input.read(ByteArray(1))
-        }
-        assertTrue(window.isClosedOrFailed)
-        assertTrue(mux.isPoisoned)
     }
 
     @Test

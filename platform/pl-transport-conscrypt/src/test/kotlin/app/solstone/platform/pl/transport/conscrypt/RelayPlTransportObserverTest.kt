@@ -3,69 +3,76 @@
 
 package app.solstone.platform.pl.transport.conscrypt
 
+import app.solstone.core.pl.HandshakeFailure
 import app.solstone.core.pl.RelayDialObserver
+import app.solstone.core.pl.handshakeFailureOf
+import app.solstone.core.pl.journalRefusalIn
 import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RelayPlTransportObserverTest {
     @Test
-    fun dialObserverFiresImmediatelyBeforeOpener() {
+    fun dialObserverFiresBeforeRelaySessionDial() {
+        val fixture = EphemeralTlsFixture.generate()
+        val closedPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val events = mutableListOf<String>()
-        val expected = IOException("stop at opener")
 
-        val actual = assertFailsWith<IOException> {
-            openRelayClient(
-                host = "relay.example",
-                port = 443,
-                tunnelOpener = TunnelOpener {
-                    events += "open"
-                    throw expected
-                },
-                tlsMode = RelayTlsMode.Certless,
+        val failure = assertFailsWith<IOException> {
+            openRelaySyncClient(
+                relayOrigin = "https://127.0.0.1:$closedPort",
+                instanceId = "inst-1",
+                deviceToken = "tok-1",
+                credential = fixture.credential,
                 dialObserver = RelayDialObserver { attempt, host, port ->
                     events += "dial:$attempt:$host:$port"
                 },
             )
         }
 
-        assertEquals(expected, actual)
-        assertEquals(listOf("dial:1:relay.example:443", "open"), events)
+        assertEquals(HandshakeFailure.UNREACHABLE, handshakeFailureOf(failure))
+        assertNull(journalRefusalIn(failure))
+        assertEquals(listOf("dial:1:127.0.0.1:$closedPort"), events)
     }
 
     @Test
-    fun eachProductionOpenHasOneMonotonicAttempt() {
-        val attempts = mutableListOf<Int>()
-        repeat(2) {
-            assertFailsWith<IOException> {
-                openRelayClient(
-                    host = "relay.example",
-                    port = 443,
-                    tunnelOpener = TunnelOpener { throw IOException("expected") },
-                    tlsMode = RelayTlsMode.Certless,
-                    dialObserver = RelayDialObserver { attempt, _, _ -> attempts += attempt },
-                )
-            }
-        }
+    fun nonHttpsRelayOriginRefusesPreDialWithoutFiringObserver() {
+        val fixture = EphemeralTlsFixture.generate()
+        val events = mutableListOf<String>()
 
-        assertEquals(listOf(1, 1), attempts)
-        assertEquals(attempts.sorted(), attempts)
-    }
-
-    @Test
-    fun nullObserverLeavesOpenerFailureUnchanged() {
-        val expected = IOException("same failure")
-
-        val actual = assertFailsWith<IOException> {
-            openRelayClient(
-                host = "relay.example",
-                port = 443,
-                tunnelOpener = TunnelOpener { throw expected },
-                tlsMode = RelayTlsMode.Certless,
+        assertFailsWith<IllegalStateException> {
+            openRelaySyncClient(
+                relayOrigin = "http://127.0.0.1:8080",
+                instanceId = "inst-1",
+                deviceToken = "tok-1",
+                credential = fixture.credential,
+                dialObserver = RelayDialObserver { attempt, host, port ->
+                    events += "dial:$attempt:$host:$port"
+                },
             )
         }
 
-        assertEquals(expected, actual)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun observerExceptionNeverAltersProductionRelayFailure() {
+        val fixture = EphemeralTlsFixture.generate()
+        val closedPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+
+        assertFailsWith<IOException> {
+            openRelaySyncClient(
+                relayOrigin = "https://127.0.0.1:$closedPort",
+                instanceId = "inst-1",
+                deviceToken = "tok-1",
+                credential = fixture.credential,
+                dialObserver = RelayDialObserver { _, _, _ -> error("telemetry boom") },
+            )
+        }
     }
 }

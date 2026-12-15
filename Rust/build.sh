@@ -30,7 +30,8 @@ cache.mkdir(parents=True, exist_ok=True)
 with (cache / "mobile.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     key = hashlib.sha256()
-    sources = [Path(name) for name in ("Cargo.lock", "Cargo.toml", "rust-toolchain.toml")]
+    sources = [Path(name) for name in ("Cargo.lock", "Cargo.toml", "rust-toolchain.toml", "bridge.c")]
+    sources += sorted(Path("include").rglob("*.h"))
     sources += sorted(Path("src").rglob("*.rs"))
     sources += sorted(Path("../vendor").glob("solstone-*.sha256"))
     for path in sources:
@@ -54,6 +55,8 @@ case "$1" in
         cargo fmt --check
         cargo clippy --locked --all-targets -- -D warnings
         cargo test --locked
+        python3 notices.py --check
+        cargo deny --manifest-path Cargo.toml --locked --offline check licenses bans sources
         exit ;;
     host)
         cargo build --locked --release
@@ -77,15 +80,32 @@ case "$1" in
 esac
 tools="$3/toolchains/llvm/prebuilt/$host/bin"
 out="$2"
+ndk="$3"
 build() {
     local abi="$1" rust="$2" clang="$tools/${3:-$2}26-clang"
     if [[ ! -x "$clang" ]]; then
         echo "Missing $clang. Install the NDK version in platform/phone-rust/build.gradle.kts." >&2
         exit 1
     fi
-    cargo build --release --locked --target "$rust"
+    local u_target="${rust//-/_}"
+    local U_TARGET
+    U_TARGET="$(printf '%s' "$u_target" | tr '[:lower:]' '[:upper:]')"
+    local page_flags=()
+    if [[ "$abi" == "arm64-v8a" || "$abi" == "x86_64" ]]; then
+        page_flags=(-Wl,-z,max-page-size=16384)
+    fi
+    env \
+        PATH="$tools:$PATH" \
+        ANDROID_NDK_HOME="$ndk" \
+        "CC_${u_target}=$clang" \
+        "CXX_${u_target}=${clang}++" \
+        "AR_${u_target}=$tools/llvm-ar" \
+        "RANLIB_${u_target}=$tools/llvm-ranlib" \
+        "CARGO_TARGET_${U_TARGET}_LINKER=$clang" \
+        cargo build --release --locked --target "$rust"
     mkdir -p "$out/$abi" "build/symbols/$abi"
     "$clang" -O2 -shared -fPIC bridge.c "$CARGO_TARGET_DIR/$rust/release/libsolstone_mobile.a" \
+        "${page_flags[@]}" \
         -Wl,--no-undefined,--gc-sections,--version-script=export.map,-soname,libsolstone_mobile.so \
         -ldl -lm -llog -o "build/symbols/$abi/libsolstone_mobile.so"
     # The consuming application can have a different (or absent) NDK.

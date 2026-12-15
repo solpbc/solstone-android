@@ -25,7 +25,23 @@ plugins {
 }
 
 subprojects {
-    if (path in setOf(":core:folders", ":core:observer", ":core:push", ":platform:work", ":platform:folders", ":apps:phone", ":core:phone-rust")) {
+    if (path in setOf(
+            ":core:folders",
+            ":core:observer",
+            ":core:pl",
+            ":core:push",
+            ":formfactor:phone",
+            ":harness",
+            ":platform:work",
+            ":platform:folders",
+            ":platform:pl-transport-conscrypt",
+            ":apps:observer-scaffold",
+            ":apps:phone",
+            ":apps:glasses",
+            ":apps:watch",
+            ":core:phone-rust",
+        )
+    ) {
         val hostLibraries = rootProject.layout.projectDirectory.dir("core/phone-rust/build/rust/host")
         tasks.withType<Test>().configureEach {
             dependsOn(":core:phone-rust:hostRust")

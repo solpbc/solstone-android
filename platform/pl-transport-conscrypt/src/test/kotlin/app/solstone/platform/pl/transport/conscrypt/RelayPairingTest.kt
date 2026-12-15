@@ -302,29 +302,20 @@ class RelayPairingTest {
     }
 
     @Test
-    fun relayWebSocketRequestAndPairDialRequestIncludePortAndBracketedIpv6() {
+    fun relayOriginParsingPreservesCustomPortAndBracketedIpv6() {
         val originHostPort = parseProductionRelayOrigin("https://link.solstone.app:8443")!!
-        val wsReq = relayWebSocketRequest(originHostPort, "/session/dial", "inst-1", "tok-1")
-        assertEquals("https://link.solstone.app:8443/session/dial?instance=inst-1&token=tok-1", wsReq.url.toString())
-        assertEquals(8443, wsReq.url.port)
-        assertEquals("spl", wsReq.header("User-Agent"))
+        assertEquals("https://link.solstone.app:8443", originHostPort.httpsBase)
+        assertEquals("wss://link.solstone.app:8443", originHostPort.wssBase)
+        assertEquals(8443, originHostPort.effectivePort)
+        assertEquals("link.solstone.app", originHostPort.host)
+        assertEquals(DirectEndpoint("link.solstone.app", 8443), relayPairEndpoint(link(relayOrigin = "https://link.solstone.app:8443")))
 
         val originIpv6 = parseProductionRelayOrigin("https://[2001:db8::1]:8443")!!
-        val wsIpv6Req = relayWebSocketRequest(originIpv6, "/session/dial", "inst-1", "tok-1")
-        assertEquals("https://[2001:db8::1]:8443/session/dial?instance=inst-1&token=tok-1", wsIpv6Req.url.toString())
-        assertEquals(8443, wsIpv6Req.url.port)
-        assertEquals("spl", wsIpv6Req.header("User-Agent"))
-
-        val pairDialReq = relayPairDialRequest(originHostPort, byteArrayOf(0x01, 0x02, 0x03))
-        assertEquals("https://link.solstone.app:8443/session/pair-dial", pairDialReq.url.toString())
-        assertEquals(8443, pairDialReq.url.port)
-        assertEquals("spl", pairDialReq.header("User-Agent"))
-        assertEquals("010203", pairDialReq.header("Sec-Pair-Key"))
-
-        val pairDialIpv6Req = relayPairDialRequest(originIpv6, byteArrayOf(0x01, 0x02, 0x03))
-        assertEquals("https://[2001:db8::1]:8443/session/pair-dial", pairDialIpv6Req.url.toString())
-        assertEquals(8443, pairDialIpv6Req.url.port)
-        assertEquals("spl", pairDialIpv6Req.header("User-Agent"))
+        assertEquals("https://[2001:db8::1]:8443", originIpv6.httpsBase)
+        assertEquals("wss://[2001:db8::1]:8443", originIpv6.wssBase)
+        assertEquals(8443, originIpv6.effectivePort)
+        assertEquals("2001:db8::1", originIpv6.host)
+        assertEquals(DirectEndpoint("2001:db8::1", 8443), relayPairEndpoint(link(relayOrigin = "https://[2001:db8::1]:8443")))
     }
 
     @Test
@@ -597,7 +588,7 @@ class RelayPairingTest {
             assertEquals("application/json", headers["content-type"])
             return when {
                 url.endsWith("/enroll/device") -> {
-                    enrollBodies += body
+                    enrollBodies += body.copyOf()
                     sessionClosedBeforeEnroll = session?.closed == true
                     val validToken = v2Jwt(INSTANCE_ID, 100, 2000000000)
                     val responseText = enrollResponseBody ?: """{"device_token":"$validToken","protocol_version":2,"expires_at":"2033-05-18T03:33:20Z"}"""

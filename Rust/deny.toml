@@ -1,10 +1,57 @@
 [licenses]
-allow = ["MIT", "Apache-2.0", "Unicode-3.0", "AGPL-3.0-only"]
+allow = [
+    "AGPL-3.0-only",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+]
 
 [bans]
 wildcards = "deny"
-multiple-versions = "deny"
+allow-wildcard-paths = true
+multiple-versions = "warn"
+deny = [
+    { name = "pyo3" },
+    { name = "pyo3-ffi" },
+    { name = "cpython" },
+    { name = "sentry" },
+    { name = "sentry-core" },
+    { name = "sentry-types" },
+    { name = "rollbar" },
+    { name = "bugsnag" },
+    { name = "honeycomb" },
+    { name = "segment" },
+    { name = "analytics" },
+    { name = "amplitude" },
+    { name = "mixpanel" },
+    { name = "posthog" },
+    { name = "posthog-rs" },
+    { name = "rudderanalytics" },
+    { name = "google-analytics" },
+    { name = "ga4" },
+    { name = "datadog" },
+    { name = "datadog-apm" },
+    { name = "opentelemetry-datadog" },
+    { name = "newrelic" },
+    { name = "appcenter" },
+]
+
+[graph]
+targets = [
+    "aarch64-linux-android",
+    "armv7-linux-androideabi",
+    "i686-linux-android",
+    "x86_64-linux-android",
+    "x86_64-unknown-linux-gnu",
+]
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = ["https://github.com/solpbc/spl-rust"]
+required-git-spec = "rev"

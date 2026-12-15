@@ -90,5 +90,6 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
     androidTestImplementation(project(":harness"))
     androidTestImplementation(project(":core:model"))
+    androidTestImplementation(project(":platform:phone-rust"))
     androidTestImplementation(project(":platform:work"))
 }

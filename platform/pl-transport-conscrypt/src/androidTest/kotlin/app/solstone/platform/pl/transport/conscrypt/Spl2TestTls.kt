@@ -3,21 +3,73 @@
 
 package app.solstone.platform.pl.transport.conscrypt
 
-import app.solstone.core.pl.ByteDuplex
+import app.solstone.core.crypto.requireTls13
+import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
+import java.security.SecureRandom
+import java.security.Security
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLEngineResult
 import javax.net.ssl.SSLException
-import javax.net.ssl.SSLPeerUnverifiedException
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
+import org.conscrypt.Conscrypt
 
-class TlsEngineDuplex(
+/** Test-only duplex abstraction retained for the frozen SPL/2 Conscrypt proof harness. */
+internal interface Spl2ByteDuplex : Closeable {
+    val input: InputStream
+    val output: OutputStream
+}
+
+private var spl2ConscryptInstalled = false
+
+@Synchronized
+internal fun installSpl2TestConscrypt() {
+    if (spl2ConscryptInstalled) return
+    if (Security.getProvider("Conscrypt") == null) {
+        Security.insertProviderAt(Conscrypt.newProvider(), 1)
+    }
+    spl2ConscryptInstalled = true
+}
+
+private fun spl2CertlessContext(): SSLContext {
+    installSpl2TestConscrypt()
+    val context = SSLContext.getInstance("TLS", "Conscrypt")
+    context.init(null, arrayOf<TrustManager>(Spl2TrustAllManager), SecureRandom())
+    return context
+}
+
+internal fun spl2CertlessFactory(): SSLSocketFactory = spl2CertlessContext().socketFactory
+
+internal fun spl2CertlessEngine(host: String, port: Int): SSLEngine {
+    val engine = spl2CertlessContext().createSSLEngine(host, port)
+    engine.useClientMode = true
+    engine.enabledProtocols = requireTls13(engine.supportedProtocols)
+    return engine
+}
+
+private object Spl2TrustAllManager : X509TrustManager {
+    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+
+    @Throws(CertificateException::class)
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+
+    @Throws(CertificateException::class)
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+}
+
+internal class Spl2TlsEngineDuplex(
     private val engine: SSLEngine,
-    private val raw: ByteDuplex,
-) : ByteDuplex {
+    private val raw: Spl2ByteDuplex,
+) : Spl2ByteDuplex {
     private val outboundLock = Any()
     private var netIn = ByteBuffer.allocate(engine.session.packetBufferSize).apply { limit(0) }
     private var appIn = ByteBuffer.allocate(engine.session.applicationBufferSize).apply { limit(0) }
@@ -26,20 +78,9 @@ class TlsEngineDuplex(
 
     override val input: InputStream = TlsInputStream()
     override val output: OutputStream = TlsOutputStream()
-    override val isClosedOrFailed: Boolean
-        get() = closed || raw.isClosedOrFailed || engine.isInboundDone || engine.isOutboundDone
-    val peerLeafCertificateDer: ByteArray?
-    val peerCertificateChainDer: List<ByteArray>?
 
     init {
         handshake()
-        val chain = try {
-            engine.session.peerCertificates
-        } catch (_: SSLPeerUnverifiedException) {
-            null
-        }
-        peerLeafCertificateDer = chain?.firstOrNull()?.encoded
-        peerCertificateChainDer = chain?.map { it.encoded }
     }
 
     private fun handshake() {
@@ -47,10 +88,7 @@ class TlsEngineDuplex(
         var status = engine.handshakeStatus
         while (true) {
             status = when (status) {
-                SSLEngineResult.HandshakeStatus.NEED_WRAP -> {
-                    val result = wrapBytes(ByteBuffer.allocate(0))
-                    result.handshakeStatus
-                }
+                SSLEngineResult.HandshakeStatus.NEED_WRAP -> wrapBytes(ByteBuffer.allocate(0)).handshakeStatus
                 SSLEngineResult.HandshakeStatus.NEED_UNWRAP -> {
                     val handshakeApp = ByteBuffer.allocate(engine.session.applicationBufferSize)
                     val result = unwrapInto(handshakeApp)
@@ -76,13 +114,9 @@ class TlsEngineDuplex(
             val result = engine.unwrap(netIn, destination)
             when (result.status) {
                 SSLEngineResult.Status.OK -> return result
-                SSLEngineResult.Status.BUFFER_OVERFLOW -> {
-                    throw SSLException("TLS application buffer overflow during unwrap")
-                }
+                SSLEngineResult.Status.BUFFER_OVERFLOW -> throw SSLException("TLS application buffer overflow during unwrap")
                 SSLEngineResult.Status.BUFFER_UNDERFLOW -> {
-                    if (!readMoreNetworkBytes()) {
-                        throw EOFException("TLS stream closed during unwrap")
-                    }
+                    if (!readMoreNetworkBytes()) throw EOFException("TLS stream closed during unwrap")
                     netIn = ensurePacketCapacity(netIn)
                 }
                 SSLEngineResult.Status.CLOSED -> return result
@@ -124,12 +158,8 @@ class TlsEngineDuplex(
                         writeFlipped(netOut)
                         return result
                     }
-                    SSLEngineResult.Status.BUFFER_OVERFLOW -> {
-                        netOut = ByteBuffer.allocate(netOut.capacity() * 2)
-                    }
-                    SSLEngineResult.Status.BUFFER_UNDERFLOW -> {
-                        throw SSLException("TLS underflow during wrap")
-                    }
+                    SSLEngineResult.Status.BUFFER_OVERFLOW -> netOut = ByteBuffer.allocate(netOut.capacity() * 2)
+                    SSLEngineResult.Status.BUFFER_UNDERFLOW -> throw SSLException("TLS underflow during wrap")
                 }
             }
         }
@@ -152,34 +182,25 @@ class TlsEngineDuplex(
 
     private fun ensurePacketCapacity(buffer: ByteBuffer): ByteBuffer {
         val needed = engine.session.packetBufferSize
-        return if (buffer.capacity() >= needed) buffer else copyReadable(buffer, needed)
+        return if (buffer.capacity() >= needed) buffer else ByteBuffer.allocate(needed).apply {
+            put(buffer)
+            flip()
+        }
     }
 
     private fun growForWrite(buffer: ByteBuffer): ByteBuffer {
         buffer.flip()
-        val out = ByteBuffer.allocate(buffer.capacity() * 2)
-        out.put(buffer)
-        return out
+        return ByteBuffer.allocate(buffer.capacity() * 2).apply { put(buffer) }
     }
 
-    private fun copyReadable(source: ByteBuffer, capacity: Int): ByteBuffer {
-        val out = ByteBuffer.allocate(capacity)
-        out.put(source)
-        out.flip()
-        return out
-    }
-
-    private fun copyRemaining(source: ByteBuffer): ByteBuffer {
-        val out = ByteBuffer.allocate(maxOf(engine.session.applicationBufferSize, source.remaining()))
-        out.put(source)
-        out.flip()
-        return out
-    }
+    private fun copyRemaining(source: ByteBuffer): ByteBuffer =
+        ByteBuffer.allocate(maxOf(engine.session.applicationBufferSize, source.remaining())).apply {
+            put(source)
+            flip()
+        }
 
     override fun close() {
-        if (closed) {
-            return
-        }
+        if (closed) return
         closed = true
         try {
             engine.closeOutbound()
@@ -197,9 +218,7 @@ class TlsEngineDuplex(
                         continue
                     }
                     writeFlipped(netOut)
-                    if (result.bytesProduced() == 0) {
-                        break
-                    }
+                    if (result.bytesProduced() == 0) break
                 }
             }
         } catch (_: Exception) {
@@ -209,33 +228,23 @@ class TlsEngineDuplex(
     }
 
     private inner class TlsOutputStream : OutputStream() {
-        override fun write(b: Int) {
-            write(byteArrayOf(b.toByte()))
-        }
+        override fun write(b: Int) = write(byteArrayOf(b.toByte()))
 
         override fun write(b: ByteArray, off: Int, len: Int) {
-            if (closed) {
-                throw IOException("TLS duplex is closed")
-            }
+            if (closed) throw IOException("TLS duplex is closed")
             val source = ByteBuffer.wrap(b, off, len)
             while (source.hasRemaining()) {
                 val before = source.position()
                 val result = wrapBytes(source)
-                if (result.status == SSLEngineResult.Status.CLOSED) {
-                    throw IOException("TLS engine closed during write")
-                }
-                if (result.handshakeStatus == SSLEngineResult.HandshakeStatus.NEED_TASK) {
-                    runDelegatedTasks()
-                }
+                if (result.status == SSLEngineResult.Status.CLOSED) throw IOException("TLS engine closed during write")
+                if (result.handshakeStatus == SSLEngineResult.HandshakeStatus.NEED_TASK) runDelegatedTasks()
                 if (source.position() == before && result.bytesProduced() == 0) {
                     throw IOException("TLS engine made no write progress")
                 }
             }
         }
 
-        override fun flush() {
-            raw.output.flush()
-        }
+        override fun flush() = raw.output.flush()
     }
 
     private inner class TlsInputStream : InputStream() {
@@ -246,13 +255,9 @@ class TlsEngineDuplex(
         }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int {
-            if (len == 0) {
-                return 0
-            }
+            if (len == 0) return 0
             while (!appIn.hasRemaining()) {
-                if (engine.isInboundDone) {
-                    return -1
-                }
+                if (engine.isInboundDone) return -1
                 appIn.clear()
                 val result = try {
                     unwrapInto(appIn)
@@ -260,16 +265,10 @@ class TlsEngineDuplex(
                     return -1
                 }
                 appIn.flip()
-                if (result.handshakeStatus == SSLEngineResult.HandshakeStatus.NEED_TASK) {
-                    runDelegatedTasks()
-                }
-                if (result.status == SSLEngineResult.Status.CLOSED) {
-                    return -1
-                }
+                if (result.handshakeStatus == SSLEngineResult.HandshakeStatus.NEED_TASK) runDelegatedTasks()
+                if (result.status == SSLEngineResult.Status.CLOSED) return -1
                 if (!appIn.hasRemaining() && result.bytesConsumed() == 0 && result.bytesProduced() == 0) {
-                    if (!readMoreNetworkBytes()) {
-                        return -1
-                    }
+                    if (!readMoreNetworkBytes()) return -1
                 }
             }
             val count = minOf(len, appIn.remaining())

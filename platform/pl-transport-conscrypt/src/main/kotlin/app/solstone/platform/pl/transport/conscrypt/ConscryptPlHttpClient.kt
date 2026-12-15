@@ -6,12 +6,20 @@ package app.solstone.platform.pl.transport.conscrypt
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.LedgerCategory
 import app.solstone.core.pl.LiveRoot
+import app.solstone.core.pl.MAX_BROWSER_RESPONSE_BYTES
 import app.solstone.core.pl.MemoryLedger
-import app.solstone.core.pl.MuxSession
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.SESSION_UNUSABLE
+import app.solstone.core.pl.StreamingBody
+import app.solstone.core.pl.browser.BrowserHttpResponse
+import app.solstone.core.pl.browser.BrowserRequestBodySource
+import app.solstone.core.pl.browser.BrowserResponseSink
 import java.io.Closeable
+import java.io.IOException
 
-class ConscryptPlHttpClient internal constructor(private val session: MuxSession) : PlHttpClient, Closeable, LiveRoot {
+class ConscryptPlHttpClient internal constructor(
+    private val session: RustSplSession,
+) : PlHttpClient, Closeable, LiveRoot {
     override val category: LedgerCategory = LedgerCategory.TLS
     override val capacity: Long = 64 * 1024L
 
@@ -34,8 +42,8 @@ class ConscryptPlHttpClient internal constructor(private val session: MuxSession
         path: String,
         headers: Map<String, String>,
         body: ByteArray?,
-        maxResponseBytes: Int = app.solstone.core.pl.MAX_BROWSER_RESPONSE_BYTES,
-    ): app.solstone.core.pl.browser.BrowserHttpResponse {
+        maxResponseBytes: Int = MAX_BROWSER_RESPONSE_BYTES,
+    ): BrowserHttpResponse {
         return session.requestBrowser(method, path, headers, body, maxResponseBytes)
     }
 
@@ -43,7 +51,7 @@ class ConscryptPlHttpClient internal constructor(private val session: MuxSession
         method: String,
         path: String,
         headers: Map<String, String>,
-        body: app.solstone.core.pl.StreamingBody,
+        body: StreamingBody,
         maxResponseBytes: Int,
     ): HttpResponse {
         val outbound = LinkedHashMap(headers)
@@ -51,7 +59,7 @@ class ConscryptPlHttpClient internal constructor(private val session: MuxSession
             outbound["accept"] = "application/json"
         }
         try {
-            if (session.isPoisoned) throw java.io.IOException(app.solstone.core.pl.SESSION_UNUSABLE)
+            if (session.isPoisoned) throw IOException(SESSION_UNUSABLE)
             return session.requestStreaming(
                 method = method,
                 path = path,
@@ -69,8 +77,8 @@ class ConscryptPlHttpClient internal constructor(private val session: MuxSession
         method: String,
         path: String,
         headers: List<Pair<String, String>>,
-        bodySource: app.solstone.core.pl.browser.BrowserRequestBodySource?,
-        responseSink: app.solstone.core.pl.browser.BrowserResponseSink,
+        bodySource: BrowserRequestBodySource?,
+        responseSink: BrowserResponseSink,
     ) {
         session.requestStreaming(method, path, headers, bodySource, responseSink)
     }

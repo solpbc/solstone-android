@@ -435,7 +435,11 @@ class HarnessController(
 
     fun onScannedPairLinkClassified(rawText: String): PairAttemptOutcome {
         if (!looksLikePairLink(rawText)) return PairAttemptOutcome.Retry
-        val link = parsePairLink(rawText)
+        val link = try {
+            parsePairLink(rawText)
+        } catch (e: IllegalArgumentException) {
+            return PairAttemptOutcome.OtherFailure(e.javaClass.simpleName, null)
+        }
         val attempt = withPairLock {
             when (val preflight = replacementPreflight(link)) {
                 is ReplacementPreflight.Block -> AttemptResult(preflight.outcome, accepted = false, restored = true)

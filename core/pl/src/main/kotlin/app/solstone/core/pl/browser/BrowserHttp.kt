@@ -91,6 +91,7 @@ val RESPONSE_ALLOWED_HEADERS: Set<String> = setOf(
     "set-cookie",
     "www-authenticate",
     "date",
+    "age",
     "retry-after",
     "server-timing",
     "content-security-policy",
@@ -389,6 +390,7 @@ fun filterAndFormatResponseHeaders(
             "vary" -> out.add("Vary" to value)
             "www-authenticate" -> out.add("WWW-Authenticate" to value)
             "date" -> out.add("Date" to value)
+            "age" -> out.add("Age" to value)
             "digest" -> out.add("Digest" to value)
             "retry-after" -> out.add("Retry-After" to value)
             "server-timing" -> out.add("Server-Timing" to value)
@@ -422,8 +424,8 @@ fun filterAndFormatResponseHeaders(
         out.add("Content-Security-Policy" to CSP_FLOOR_POLICY)
         floorAppended = true
     }
-    if (statusCode == 204 || statusCode == 304) {
-        // No Content-Length or Transfer-Encoding on 204/304
+    if (statusCode in 100..199 || statusCode == 204 || statusCode == 304) {
+        // No Content-Length or Transfer-Encoding on 1xx/204/304
     } else if (statusCode == 205) {
         out.add("Content-Length" to "0")
     } else if (responseBodySize != null) {

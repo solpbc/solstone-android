@@ -4,13 +4,19 @@
 package app.solstone.platform.pl.transport.conscrypt
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.solstone.core.crypto.jidFromSpkiDer
+import app.solstone.core.identity.ClientCredential
 import app.solstone.core.pl.ALERT_CERTIFICATE_REQUIRED
+import app.solstone.core.pl.DirectEndpoint
 import app.solstone.core.pl.HandshakeFailure
 import app.solstone.core.pl.JournalRefusalException
-import app.solstone.core.pl.JournalVerdictListener
 import app.solstone.core.pl.journalRefusalIn
-import java.security.Security
-import javax.net.ssl.SSLContext
+import app.solstone.core.pl.unknownJournalIn
+import app.solstone.platform.identity.file.AndroidKeyStoreProtector
+import app.solstone.platform.identity.file.FileClientCredentialStore
+import java.io.File
+import java.security.cert.CertificateFactory
 import javax.net.ssl.SSLException
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,28 +29,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The refusal rule on Conscrypt (BoringSSL), the TLS stack the phone runs, against an in-process
- * TLS 1.3 server that sends a chosen alert. The host suite runs the same cases on JSSE, which
- * reports alerts differently; only this suite proves the device reads BoringSSL's reports.
- *
- * Both client paths run: the direct socket (SSLSocket) and the engine the relay's inner TLS uses.
+ * The refusal rule, unknown-journal attribution, direct-pair window-closed behavior, and
+ * pre-migration Keystore credential loading on the real Android JNI `libsolstone_mobile.so`
+ * (`rustls` + `aws-lc-rs`) stack against an in-process TLS 1.3 server.
  */
 @RunWith(AndroidJUnit4::class)
-class ConscryptRefusalInstrumentedTest {
+class RustSplRefusalInstrumentedTest {
     private lateinit var pki: TestJournalPki
     private val servers = mutableListOf<ChosenAlertTlsServer>()
 
-    private val paths: List<Pair<String, (Int, JournalVerdictListener) -> DialResult>> = listOf(
-        "direct" to { port, listener -> dialDirect(port, pki.credential, listener) },
-        "engine" to { port, listener -> dialEngine(port, pki.credential, listener) },
-    )
-
     @Before
     fun setUp() {
-        installConscrypt()
-        assertNotNull("the Conscrypt provider is installed", Security.getProvider("Conscrypt"))
-        assertEquals("Conscrypt", SSLContext.getInstance("TLS", "Conscrypt").provider.name)
-        assertEquals("Conscrypt is the first provider", "Conscrypt", Security.getProviders().first().name)
         pki = TestJournalPki.generate()
     }
 
@@ -53,20 +48,17 @@ class ConscryptRefusalInstrumentedTest {
         servers.forEach { it.close() }
     }
 
-    private fun run(ending: ChosenAlertTlsServer.Ending, dial: (Int, JournalVerdictListener) -> DialResult): Pair<DialResult, RecordingVerdicts> {
+    private fun run(ending: ChosenAlertTlsServer.Ending): Pair<DialResult, RecordingVerdicts> {
         val server = ChosenAlertTlsServer(listOf(pki.serverDer, pki.caDer), pki.serverKeys).also { servers += it }
         val heard = RecordingVerdicts()
         val done = server.serveOnce(ending)
-        val result = dial(server.port, heard)
+        val result = dialDirect(server.port, pki.credential, heard)
         ChosenAlertTlsServer.await(done) { "client saw ${result.error?.stackTraceToString()}" }
         return result to heard
     }
 
-    // Falsified by reading BoringSSL's alert reports wrongly: 49 as anything but a stop, 46 as a
-    // counted refusal, 80 as unreachable, or an unassigned code (200), which BoringSSL may not name,
-    // as anything but a counted refusal.
     @Test
-    fun alertsAfterTheClientFinishedClassifyOnConscrypt() {
+    fun alertsAfterTheClientFinishedClassifyOnRustSpl() {
         val expected = listOf(
             49 to HandshakeFailure.TLS_ACCESS_DENIED,
             46 to HandshakeFailure.TLS_CERTIFICATE_UNKNOWN,
@@ -74,44 +66,64 @@ class ConscryptRefusalInstrumentedTest {
             200 to HandshakeFailure.TLS_REFUSED,
         )
         for ((code, failure) in expected) {
-            for ((path, dial) in paths) {
-                val (result, heard) = run(ChosenAlertTlsServer.Ending.AlertAfterClientFinished(code), dial)
-                val context = "$path alert $code: ${result.error}"
-                android.util.Log.i("RefusalOnConscrypt", "$path alert $code -> ${result.failure} code=${result.alertCode}: ${result.error?.cause?.message}")
-                assertEquals(context, failure, result.failure)
-                assertTrue(context, result.error is JournalRefusalException)
-                assertEquals(context, listOf("refused $failure ${result.alertCode}"), heard.heard)
-                assertEquals(context, code, result.alertCode)
-            }
+            val (result, heard) = run(ChosenAlertTlsServer.Ending.AlertAfterClientFinished(code))
+            val context = "direct alert $code: ${result.error}"
+            assertEquals(context, failure, result.failure)
+            assertTrue(context, result.error is JournalRefusalException)
+            assertEquals(context, listOf("refused $failure ${result.alertCode}"), heard.heard)
+            assertEquals(context, code, result.alertCode)
         }
     }
 
-    // Falsified by trusting an alert that arrived before this client confirmed the journal.
     @Test
-    fun anAccessDeniedBeforeTheClientFinishedIsUnreachableOnConscrypt() {
-        for ((path, dial) in paths) {
-            val (result, heard) = run(ChosenAlertTlsServer.Ending.AlertBeforeClientFinished(49), dial)
-            assertEquals("$path: ${result.error}", HandshakeFailure.UNREACHABLE, result.failure)
-            assertTrue("$path", heard.heard.isEmpty())
+    fun anAccessDeniedBeforeTheClientFinishedIsUnreachableOnRustSpl() {
+        val (result, heard) = run(ChosenAlertTlsServer.Ending.AlertBeforeClientFinished(49))
+        assertEquals("${result.error}", HandshakeFailure.UNREACHABLE, result.failure)
+        assertTrue(heard.heard.isEmpty())
+    }
+
+    @Test
+    fun aResetOrACloseNotifyBeforeAnyAnswerIsUnreachableOnRustSpl() {
+        for (ending in listOf(
+            ChosenAlertTlsServer.Ending.ResetAfterHandshake,
+            ChosenAlertTlsServer.Ending.CloseNotifyAfterHandshake,
+        )) {
+            val (result, heard) = run(ending)
+            assertEquals("$ending: ${result.error}", HandshakeFailure.UNREACHABLE, result.failure)
+            assertTrue("$ending", heard.heard.isEmpty())
         }
     }
 
-    // Falsified by counting a reset or a clean close before any answer.
     @Test
-    fun aResetOrACloseNotifyBeforeAnyAnswerIsUnreachableOnConscrypt() {
-        for (ending in listOf(ChosenAlertTlsServer.Ending.ResetAfterHandshake, ChosenAlertTlsServer.Ending.CloseNotifyAfterHandshake)) {
-            for ((path, dial) in paths) {
-                val (result, heard) = run(ending, dial)
-                assertEquals("$path $ending: ${result.error}", HandshakeFailure.UNREACHABLE, result.failure)
-                assertTrue("$path $ending", heard.heard.isEmpty())
-            }
-        }
+    fun wrongCaIsUnknownJournalWithClaimAndExpiredChainIsUnreachableOnRustSpl() {
+        val other = TestJournalPki.generate()
+        val wrongCaServer = ChosenAlertTlsServer(listOf(other.serverDer, other.caDer), other.serverKeys)
+            .also { servers += it }
+        val done1 = wrongCaServer.serveOnce(ChosenAlertTlsServer.Ending.CloseNotifyAfterHandshake)
+        val heard1 = RecordingVerdicts()
+        val res1 = dialDirect(wrongCaServer.port, pki.credential, heard1)
+        ChosenAlertTlsServer.await(done1)
+        assertEquals(HandshakeFailure.UNKNOWN_JOURNAL, res1.failure)
+        val unknown = unknownJournalIn(res1.error!!)
+        assertNotNull(unknown)
+        assertEquals("127.0.0.1:${wrongCaServer.port}", unknown!!.address)
+        val cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(other.caDer.inputStream()) as java.security.cert.X509Certificate
+        assertEquals(jidFromSpkiDer(cert.publicKey.encoded), unknown.claimedJournalId)
+        assertTrue(heard1.heard.isEmpty())
+
+        val (expiredKeys, expiredDer) = pki.expiredServer()
+        val expiredServer = ChosenAlertTlsServer(listOf(expiredDer, pki.caDer), expiredKeys)
+            .also { servers += it }
+        val done2 = expiredServer.serveOnce(ChosenAlertTlsServer.Ending.CloseNotifyAfterHandshake)
+        val res2 = dialDirect(expiredServer.port, pki.credential, null)
+        ChosenAlertTlsServer.await(done2)
+        assertEquals(HandshakeFailure.UNREACHABLE, res2.failure)
+        assertNull(unknownJournalIn(res2.error!!))
     }
 
-    // Falsified by leaving certificate_required (116) unclassified on Conscrypt direct pairing,
-    // or by letting the alert race with the first write lose the closed-window answer.
     @Test
-    fun directPairingCertificateRequiredAfterClientFinishedIsCodeExpiredOnConscrypt() {
+    fun directPairingCertificateRequiredAfterClientFinishedIsCodeExpiredOnRustSpl() {
         repeat(10) { runIndex ->
             val server = ChosenAlertTlsServer(listOf(pki.serverDer, pki.caDer), pki.serverKeys).also { servers += it }
             val done = server.serveOnce(ChosenAlertTlsServer.Ending.AlertAfterClientFinished(ALERT_CERTIFICATE_REQUIRED))
@@ -140,10 +152,8 @@ class ConscryptRefusalInstrumentedTest {
         }
     }
 
-    // Falsified by treating a pre-Finished 116, another alert, a clean close, a reset, or a
-    // wrong-CA peer's 116 as a closed pairing window on Conscrypt.
     @Test
-    fun directPairingNonWindowClosedEndingsDoNotClassifyAsCodeExpiredOnConscrypt() {
+    fun directPairingNonWindowClosedEndingsDoNotClassifyAsCodeExpiredOnRustSpl() {
         val ordinaryEndings = listOf(
             ChosenAlertTlsServer.Ending.AlertBeforeClientFinished(ALERT_CERTIFICATE_REQUIRED),
             ChosenAlertTlsServer.Ending.AlertAfterClientFinished(49),
@@ -200,5 +210,31 @@ class ConscryptRefusalInstrumentedTest {
             ChosenAlertTlsServer.await(wrongCaDone) { "wrong CA saw ${wrongCaThrown?.stackTraceToString()}" }
         }
         assertTrue("wrong CA saw $wrongCaThrown", wrongCaThrown is DirectPairNotVerifiedException)
+    }
+
+    @Test
+    fun preMigrationKeystoreWrappedCredentialAuthenticatesOverRustSpl() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = File(ctx.cacheDir, "pre-migration-cred-${System.nanoTime()}").apply { mkdirs() }
+        val credFile = File(dir, "credential.pem")
+        try {
+            val store = FileClientCredentialStore(credFile, AndroidKeyStoreProtector())
+            store.save(pki.credential)
+            val loaded: ClientCredential = requireNotNull(store.load())
+            assertEquals(pki.credential, loaded)
+
+            // Verify the loaded Keystore-wrapped credential completes mTLS on Rust SPL.
+            val server = ChosenAlertTlsServer(listOf(pki.serverDer, pki.caDer), pki.serverKeys)
+                .also { servers += it }
+            val done = server.serveOnce(ChosenAlertTlsServer.Ending.AlertAfterClientFinished(49))
+            val result = dialDirect(server.port, loaded, RecordingVerdicts())
+            ChosenAlertTlsServer.await(done)
+            // Reaching post-Finished alert 49 proves Rust loaded the Keystore-persisted client
+            // key & cert chain, verified the server against the pinned CA, and sent client mTLS.
+            assertEquals(HandshakeFailure.TLS_ACCESS_DENIED, result.failure)
+            assertEquals(49, result.alertCode)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

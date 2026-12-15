@@ -5,13 +5,14 @@ package app.solstone.platform.pl.transport.conscrypt
 import app.solstone.core.crypto.jidFromSpkiDer
 import app.solstone.core.pl.parseRelayAccessJwtV2
 import java.io.DataInputStream
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.URI
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.security.interfaces.ECPublicKey
 import java.util.Base64
 import java.util.UUID
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.bouncycastle.asn1.ASN1Encoding
 import org.bouncycastle.asn1.ASN1Integer
 import org.bouncycastle.asn1.ASN1Primitive
@@ -27,30 +28,75 @@ internal fun DataInputStream.exact(n: Int) = ByteArray(n).also { readFully(it) }
 internal fun DataInputStream.variable() = exact(readUnsignedShort())
 
 internal fun canonicalOrigin(origin: String): Boolean {
-    if (!origin.startsWith("https://") || !origin.all { it.code in 33..126 }) return false
+    if (!origin.startsWith("https://") || !origin.all { it.code in 33..126 } || '%' in origin) return false
     val uri = runCatching { URI(origin) }.getOrNull() ?: return false
     if (
-        uri.rawPath.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null || '%' in origin
-    )
+        uri.rawPath.isNotEmpty() ||
+            uri.rawQuery != null ||
+            uri.rawFragment != null ||
+            uri.rawUserInfo != null
+    ) {
         return false
-    val url = origin.toHttpUrlOrNull() ?: return false
-    val host = url.host
-    if (
-        uri.host.isNullOrEmpty() ||
-            host.endsWith(".") ||
-            uri.rawUserInfo != null ||
-            url.toString() != "$origin/" ||
-            url.port !in 1..65535
-    )
-        return false
-    if (host.contains(':')) return true // HttpUrl serializes an IPv6 literal canonically.
-    if (host.all { it == '.' || it.isDigit() }) {
-        val octets = host.split('.')
+    }
+    val rawHost = uri.host ?: return false
+    if (rawHost.isEmpty()) return false
+    val port = uri.port
+    if (port != -1 && (port !in 1..65535 || port == 443)) return false
+    val portSuffix = if (port == -1) "" else ":$port"
+    if (rawHost.startsWith("[") && rawHost.endsWith("]")) {
+        val inner = rawHost.substring(1, rawHost.length - 1)
+        if (':' !in inner || '%' in inner) return false
+        val addr = runCatching { InetAddress.getByName(inner) }.getOrNull() as? Inet6Address ?: return false
+        val canonicalIpv6 = formatCanonicalIpv6(addr.address)
+        return inner == canonicalIpv6 && origin == "https://[$canonicalIpv6]$portSuffix"
+    }
+    if (rawHost.endsWith(".") || origin != "https://$rawHost$portSuffix") return false
+    if (rawHost.all { it == '.' || it.isDigit() }) {
+        val octets = rawHost.split('.')
         return octets.size == 4 &&
             octets.all { it.toIntOrNull() in 0..255 && it == it.toInt().toString() }
     }
-    return host.length <= 253 &&
-        host.split('.').all { it.matches(Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")) }
+    return rawHost.length <= 253 &&
+        rawHost.split('.').all { it.matches(Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")) }
+}
+
+private fun formatCanonicalIpv6(bytes: ByteArray): String {
+    val groups = IntArray(8) { i ->
+        ((bytes[2 * i].toInt() and 0xff) shl 8) or (bytes[2 * i + 1].toInt() and 0xff)
+    }
+    var bestStart = -1
+    var bestLen = 0
+    var curStart = -1
+    var curLen = 0
+    for (i in 0 until 8) {
+        if (groups[i] == 0) {
+            if (curStart == -1) curStart = i
+            curLen++
+            if (curLen > bestLen) {
+                bestStart = curStart
+                bestLen = curLen
+            }
+        } else {
+            curStart = -1
+            curLen = 0
+        }
+    }
+    if (bestLen < 2) {
+        return groups.joinToString(":") { it.toString(16) }
+    }
+    val sb = StringBuilder()
+    var i = 0
+    while (i < 8) {
+        if (i == bestStart) {
+            sb.append("::")
+            i += bestLen
+        } else {
+            if (i > 0 && i != bestStart + bestLen) sb.append(':')
+            sb.append(groups[i].toString(16))
+            i++
+        }
+    }
+    return sb.toString()
 }
 
 internal fun verifiedMoveIdentity(
@@ -131,7 +177,7 @@ internal fun usableRelay(bundle: ByteArray, origin: String, jid: String, now: Lo
             val claims = requireNotNull(parseRelayAccessJwtV2(token, jid))
             val expiry = input.readLong()
             require(input.available() == 0)
-            claims.iss == origin.toHttpUrlOrNull()?.host &&
+            claims.iss == URI(origin).host?.removePrefix("[")?.removeSuffix("]") &&
                 claims.exp == expiry &&
                 expiry > now &&
                 runCatching { UUID.fromString(claims.jti).version() == 7 }.getOrDefault(false)

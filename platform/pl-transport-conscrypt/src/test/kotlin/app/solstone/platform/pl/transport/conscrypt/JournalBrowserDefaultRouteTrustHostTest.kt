@@ -123,25 +123,23 @@ class JournalBrowserDefaultRouteTrustHostTest {
         }
         serverThread.start()
 
-        fixture.withClientTrustDefault {
-            try {
-                // The relay's outer connection failed before any inner TLS began. That is the
-                // journal unreachable, never a refusal. Falsified by counting any SSLException
-                // in the cause chain, a captive portal's included.
-                val failure = assertFailsWith<IOException> {
-                    val client = openRelaySyncClient(
-                        relayOrigin = "https://127.0.0.1:$serverPort",
-                        instanceId = "inst",
-                        deviceToken = "tok",
-                        credential = fixture.wrongCredential,
-                    )
-                    client.request("GET", "/test", emptyMap(), null)
-                }
-                assertEquals(HandshakeFailure.UNREACHABLE, handshakeFailureOf(failure))
-            } finally {
-                serverSocket.close()
-                serverThread.join(1000)
+        try {
+            // The relay's outer connection failed before any inner TLS began (closed socket /
+            // untrusted outer cert under webpki-roots). That is the journal unreachable, never
+            // a refusal.
+            val failure = assertFailsWith<IOException> {
+                val client = openRelaySyncClient(
+                    relayOrigin = "https://127.0.0.1:$serverPort",
+                    instanceId = "inst",
+                    deviceToken = "tok",
+                    credential = fixture.wrongCredential,
+                )
+                client.request("GET", "/test", emptyMap(), null)
             }
+            assertEquals(HandshakeFailure.UNREACHABLE, handshakeFailureOf(failure))
+        } finally {
+            serverSocket.close()
+            serverThread.join(1000)
         }
 
         assertEquals(fixture.wrongCredential, credStore.load())

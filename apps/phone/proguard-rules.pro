@@ -1,5 +1,5 @@
-# R8 rules for the phone release build. Library consumer rules (Room, WorkManager, OkHttp,
-# Conscrypt, kotlinx, Compose) come in with their artifacts; this file adds only what the
+# R8 rules for the phone release build. Library consumer rules (Room, WorkManager,
+# kotlinx, Compose) come in with their artifacts; this file adds only what the
 # app itself depends on.
 
 # Package names stay readable. The release dex purity check and the analytics scan identify

@@ -12,16 +12,7 @@ import app.solstone.core.crypto.sha256
 import app.solstone.core.crypto.sha256Hex
 import app.solstone.core.observer.INGEST_PATH
 import app.solstone.core.observer.SEGMENTS_PATH
-import app.solstone.core.pl.FLAG_CLOSE
-import app.solstone.core.pl.FLAG_DATA
-import app.solstone.core.pl.FLAG_OPEN
-import app.solstone.core.pl.FLAG_PING
-import app.solstone.core.pl.FLAG_PONG
-import app.solstone.core.pl.Frame
 import app.solstone.core.pl.HttpResponse
-import app.solstone.core.pl.decodeFrame
-import app.solstone.core.pl.encodeFrame
-import app.solstone.core.pl.indexOf
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
 import org.bouncycastle.asn1.pkcs.CertificationRequest

@@ -5,7 +5,6 @@ package app.solstone.platform.pl.transport.conscrypt
 import android.os.Bundle
 import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
-import app.solstone.core.pl.ByteDuplex
 import java.io.DataInputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -98,19 +97,19 @@ class Spl2Handshake {
             transportLeafChecks(session.peerCertificates.single().encoded)
         }
         if (relay) {
-            val engine = certlessEngine(host, port)
+            val engine = spl2CertlessEngine(host, port)
             check(Conscrypt.isConscrypt(engine))
             Conscrypt.setApplicationProtocols(engine, arrayOf(ALPN))
             Socket(host, port).use { carrier ->
                 carrier.soTimeout = 15000
                 val raw =
-                    object : ByteDuplex {
+                    object : Spl2ByteDuplex {
                         override val input = carrier.getInputStream()
                         override val output = carrier.getOutputStream()
 
                         override fun close() = carrier.close()
                     }
-                TlsEngineDuplex(engine, raw).use { inner ->
+                Spl2TlsEngineDuplex(engine, raw).use { inner ->
                     checkPeer(engine.session, Conscrypt.getApplicationProtocol(engine))
                     checkGroup(Conscrypt.getGroupName(engine))
                     run(
@@ -123,7 +122,7 @@ class Spl2Handshake {
                 }
             }
         } else {
-            (certlessFactory().createSocket() as SSLSocket).use { socket ->
+            (spl2CertlessFactory().createSocket() as SSLSocket).use { socket ->
                 check(Conscrypt.isConscrypt(socket))
                 socket.enabledProtocols = arrayOf("TLSv1.3")
                 Conscrypt.setNamedGroups(socket, groups)

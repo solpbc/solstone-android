@@ -3,14 +3,16 @@
 
 package app.solstone.platform.pl.transport.conscrypt
 
-import app.solstone.core.pl.DirectEndpoint
-import app.solstone.core.pl.LocalIPv4Interface
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.ClientCredentialStore
 import app.solstone.core.identity.IdentityStore
 import app.solstone.core.model.PairedHome
+import app.solstone.core.pl.DialOutcome
+import app.solstone.core.pl.DirectEndpoint
 import app.solstone.core.pl.EndpointStore
-import java.net.ConnectException
+import app.solstone.core.pl.LocalIPv4Interface
+import java.net.InetAddress
+import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -18,34 +20,34 @@ import kotlin.test.assertIs
 class DirectPairEndpointFailureTest {
     @Test
     fun finalFailureReportsEndpointAfterCandidateReordering() {
+        val unusedPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val attempted = mutableListOf<DirectEndpoint>()
 
         val failure = assertIs<DirectPairEndpointException>(
             runCatching {
-                pairAndProbe(
+                pairAndProbeInternal(
                     pairLink = pairLink(
                         listOf(
-                            byteArrayOf(10, 0, 1, 2),
-                            byteArrayOf(10, 0, 0, 2),
+                            byteArrayOf(127, 0, 1, 2),
+                            byteArrayOf(127, 0, 0, 2),
                         ),
+                        port = unusedPort,
                     ),
                     deviceLabel = "test device",
                     credentialStore = FakeCredentialStore,
                     identityStore = FakeIdentityStore,
                     endpointStore = FakeEndpointStore,
-                    sessionOpener = { endpoint, _ ->
-                        attempted += endpoint
-                        throw ConnectException("refused ${endpoint.host}")
-                    },
-                    localInterfaces = listOf(LocalIPv4Interface("10.0.0.8", 24)),
+                    localInterfaces = listOf(LocalIPv4Interface("127.0.0.8", 24)),
+                    onDialOutcome = { ep, _: DialOutcome -> attempted += ep },
+                    directDialStaggerMs = 50L,
                 )
             }.exceptionOrNull(),
         )
 
-        assertEquals("10.0.1.2", failure.endpointHost)
-        assertEquals(7657, failure.endpointPort)
+        assertEquals("127.0.1.2", failure.endpointHost)
+        assertEquals(unusedPort, failure.endpointPort)
         assertEquals(
-            listOf(DirectEndpoint("10.0.0.2", 7657), DirectEndpoint("10.0.1.2", 7657)),
+            listOf(DirectEndpoint("127.0.0.2", unusedPort), DirectEndpoint("127.0.1.2", unusedPort)),
             attempted,
         )
     }

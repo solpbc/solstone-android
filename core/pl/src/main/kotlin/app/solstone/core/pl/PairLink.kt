@@ -297,7 +297,7 @@ private fun parseRelayFromDecoded(decoded: ByteArray): RelayPairLink {
     } else {
         requireExactLength(decoded, RELAY_BASE_LENGTH + selector)
         val originBytes = decoded.copyOfRange(RELAY_BASE_LENGTH, RELAY_BASE_LENGTH + selector)
-        try {
+        val origin = try {
             Charsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -306,6 +306,11 @@ private fun parseRelayFromDecoded(decoded: ByteArray): RelayPairLink {
         } catch (_: CharacterCodingException) {
             refuse(PairLinkRefusal.BadRelayOrigin)
         }
+        if (origin.endsWith("/")) {
+            refuse(PairLinkRefusal.BadRelayOrigin)
+        }
+        parseProductionRelayOrigin(origin)?.httpsBase
+            ?: refuse(PairLinkRefusal.BadRelayOrigin)
     }
     return RelayPairLink(s, caFpSpki, relayOrigin)
 }

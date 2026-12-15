@@ -22,12 +22,14 @@ import app.solstone.core.identity.IdentityStore
 import app.solstone.core.identity.JournalConfirmationStore
 import app.solstone.core.identity.JournalMarkStore
 import app.solstone.core.identity.JournalVersionStore
+import app.solstone.core.identity.PairingPublisher
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.DirectEndpoint
 import app.solstone.core.pl.EndpointStore
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.JournalIdentityRefreshCoordinator
+import app.solstone.core.pl.JournalVerdictListener
 import app.solstone.core.pl.JournalVersionRefreshCoordinator
 import app.solstone.core.pl.PairRelayAccess
 import app.solstone.core.pl.PairRequest
@@ -39,100 +41,25 @@ import app.solstone.core.pl.RelayAccessResponse
 import app.solstone.core.pl.RelayDialObserver
 import app.solstone.core.pl.RelayOrigin
 import app.solstone.core.pl.RelayPairLink
+import app.solstone.core.pl.advertisedDirectEndpoints
 import app.solstone.core.pl.decodePairRelayAccess
-import app.solstone.core.pl.isRelayTokenUsableNow
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.parseProductionRelayOrigin
-import app.solstone.core.pl.parseRelayAccessJwtV2
-import app.solstone.core.pl.parseRelayTokenReplacement
 import app.solstone.core.pl.parseRelayAccessMap
-import app.solstone.core.pl.parseRfc3339ToEpochSeconds
-import app.solstone.core.pl.supportedDirectDialEndpoint
+import app.solstone.core.pl.parseRelayTokenReplacement
 import app.solstone.core.pl.toJson
-import java.io.ByteArrayOutputStream
+import app.solstone.core.rust.PhoneRust
 import java.io.Closeable
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.security.KeyPair
-
-import java.net.SocketTimeoutException
-import java.util.concurrent.TimeUnit
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 const val SPL_USER_AGENT = "spl"
 const val MAX_CONTROL_RESPONSE_BYTES = 64 * 1024
 
 fun interface HttpsPoster {
     fun post(url: String, body: ByteArray, headers: Map<String, String>): HttpResponse
-}
-
-private fun defaultOkHttpClient(): OkHttpClient =
-    OkHttpClient.Builder()
-        .callTimeout(15, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .addInterceptor { chain ->
-            chain.proceed(
-                chain.request().newBuilder()
-                    .header("User-Agent", SPL_USER_AGENT)
-                    .build(),
-            )
-        }
-        .build()
-
-class OkHttpHttpsPoster(private val client: OkHttpClient = defaultOkHttpClient()) : HttpsPoster {
-    override fun post(url: String, body: ByteArray, headers: Map<String, String>): HttpResponse {
-        try {
-            val requestBody = body.toRequestBody((headers["content-type"] ?: "application/json").toMediaType())
-            val requestBuilder = Request.Builder()
-                .url(url)
-                .post(requestBody)
-            headers.forEach { (name, value) -> requestBuilder.header(name, value) }
-            requestBuilder.header("User-Agent", SPL_USER_AGENT)
-            val request = requestBuilder.build()
-            client.newCall(request).execute().use { response ->
-                if (response.code in 300..399) {
-                    throw IOException("relay control redirect refused")
-                }
-                val responseBody = response.body
-                val responseBytes = if (responseBody != null) {
-                    val stream = responseBody.byteStream()
-                    val buffer = ByteArrayOutputStream()
-                    val temp = ByteArray(4096)
-                    var totalRead = 0
-                    while (true) {
-                        val read = stream.read(temp)
-                        if (read == -1) break
-                        totalRead += read
-                        if (totalRead > MAX_CONTROL_RESPONSE_BYTES) {
-                            throw IOException("relay control response too large")
-                        }
-                        buffer.write(temp, 0, read)
-                    }
-                    buffer.toByteArray()
-                } else {
-                    ByteArray(0)
-                }
-                return HttpResponse(
-                    response.code,
-                    response.headers.names().associateWith { name -> response.header(name).orEmpty() },
-                    responseBytes,
-                )
-            }
-        } catch (e: IOException) {
-            val msg = e.message
-            if (msg == "relay control redirect refused" || msg == "relay control response too large") {
-                throw e
-            }
-            if (e is SocketTimeoutException || e is InterruptedIOException) {
-                throw IOException("relay control timeout", e)
-            }
-            throw IOException("relay control request failed", e)
-        }
-    }
 }
 
 interface RelayDialSession : Closeable {
@@ -145,46 +72,31 @@ fun interface RelayPairDialer {
     fun open(host: String, port: Int, rk: ByteArray): RelayDialSession
 }
 
-private fun defaultDialerOkHttpClient(): OkHttpClient =
-    OkHttpClient.Builder()
-        .addInterceptor { chain ->
-            chain.proceed(
-                chain.request().newBuilder()
-                    .header("User-Agent", SPL_USER_AGENT)
-                    .build(),
-            )
-        }
-        .build()
-
-class OkHttpRelayPairDialer(
-    private val client: OkHttpClient = defaultDialerOkHttpClient(),
-    private val streamObserver: PlStreamObserver? = null,
-    dialObserver: RelayDialObserver? = null,
-) : RelayPairDialer {
-    private val dialObs = dialObserver
-
-    override fun open(host: String, port: Int, rk: ByteArray): RelayDialSession {
-        val bracketedHost = if (host.contains(':')) "[$host]" else host
-        val wssBase = if (port == 443) "wss://$bracketedHost" else "wss://$bracketedHost:$port"
-        val request = relayPairDialRequest(wssBase, rk)
-        val relayClient = openRelayClient(
-            host,
-            port,
-            OkHttpTunnelOpener(client, request),
-            RelayTlsMode.Certless,
-            streamObserver,
-            dialObs,
+internal object RustDefaultHttpsPoster : HttpsPoster {
+    override fun post(url: String, body: ByteArray, headers: Map<String, String>): HttpResponse {
+        throw UnsupportedOperationException(
+            "Default HTTPS control requests are executed by shared Rust inside refreshDeviceToken and pairOverRelay",
         )
-        return RelayPlClientDialSession(relayClient)
     }
 }
 
-fun defaultHttpsPoster(): HttpsPoster = OkHttpHttpsPoster()
+internal class RustDefaultRelayPairDialer(
+    val streamObserver: PlStreamObserver? = null,
+    val dialObserver: RelayDialObserver? = null,
+) : RelayPairDialer {
+    override fun open(host: String, port: Int, rk: ByteArray): RelayDialSession {
+        throw UnsupportedOperationException(
+            "Default relay pair sessions are executed by shared Rust inside pairOverRelay",
+        )
+    }
+}
+
+fun defaultHttpsPoster(): HttpsPoster = RustDefaultHttpsPoster
 
 fun defaultRelayPairDialer(
     streamObserver: PlStreamObserver? = null,
     dialObserver: RelayDialObserver? = null,
-): RelayPairDialer = OkHttpRelayPairDialer(
+): RelayPairDialer = RustDefaultRelayPairDialer(
     streamObserver = streamObserver,
     dialObserver = dialObserver,
 )
@@ -204,6 +116,8 @@ enum class RelayPairConnectionMode { PAIRING, ALREADY_CONNECTED, RECONNECTING }
 class RelayPairWindowClosedException(cause: Throwable? = null) :
     IOException("The pairing window is closed, expired, or was already used. Ask for a fresh pair link and try again.", cause)
 
+private val nextRelayPairOpId = AtomicLong(1_000_000L)
+
 fun pairOverRelay(
     link: RelayPairLink,
     deviceLabel: String,
@@ -218,18 +132,40 @@ fun pairOverRelay(
     endpointStore: EndpointStore? = null,
     journalMarkStore: JournalMarkStore? = null,
     journalIdentityCoordinator: JournalIdentityRefreshCoordinator? = null,
-    publisher: app.solstone.core.identity.PairingPublisher? = null,
+    publisher: PairingPublisher? = null,
     keyPairFactory: () -> KeyPair = { generateP256KeyPair() },
     confirmation: JournalConfirmationStore? = null,
 ): RelayPairResult {
-
-
-    val origin = parseProductionRelayOrigin(link.relayOrigin ?: DEFAULT_RELAY_ORIGIN)
+    val rawOrigin = link.relayOrigin ?: DEFAULT_RELAY_ORIGIN
+    if (rawOrigin.endsWith("/")) {
+        throw IOException("relay origin invalid")
+    }
+    val origin = parseProductionRelayOrigin(rawOrigin)
         ?: throw IOException("relay origin invalid")
     val relayOrigin = origin.httpsBase
     val relayHost = origin.host
-    val rk = deriveRk(link.s)
 
+    if (relayPairDialer is RustDefaultRelayPairDialer) {
+        return pairOverRelayRust(
+            link = link,
+            origin = origin,
+            deviceLabel = deviceLabel,
+            httpsPoster = httpsPoster,
+            dialObserver = relayPairDialer.dialObserver,
+            credentialStore = credentialStore,
+            identityStore = identityStore,
+            journalVersionStore = journalVersionStore,
+            coordinator = coordinator,
+            mutator = mutator,
+            relayAccessCoordinator = relayAccessCoordinator,
+            journalMarkStore = journalMarkStore,
+            journalIdentityCoordinator = journalIdentityCoordinator,
+            publisher = publisher,
+            confirmation = confirmation,
+        )
+    }
+
+    val rk = deriveRk(link.s)
     val keyPair = keyPairFactory()
     val privateKeyPem = pem("PRIVATE KEY", keyPair.private.encoded)
     val csr = buildCsrPem(deviceLabel, keyPair)
@@ -290,24 +226,194 @@ fun pairOverRelay(
     val caDer = pemToDer(pairResponse.caChain.first(), "CERTIFICATE")
     val caChainFingerprint = "sha256:" + sha256Hex(caDer)
     val credential = ClientCredential(privateKeyPem, pairResponse.clientCert, pairResponse.caChain)
+    val admitted = advertisedDirectEndpoints(pairResponse.localEndpoints)
 
+    return commitRelayPairAndOptionallyEnroll(
+        origin = origin,
+        relayOrigin = relayOrigin,
+        relayHost = relayHost,
+        instanceId = pairResponse.instanceId,
+        homeLabel = pairResponse.homeLabel,
+        caChainFingerprint = caChainFingerprint,
+        clientCertFingerprint = clientCertFingerprint,
+        credential = credential,
+        admitted = admitted,
+        pairStatus = pairStatus,
+        bootstrapOrigin = relayAccessDecoded?.relayOrigin,
+        bootstrapToken = relayAccessDecoded?.deviceToken,
+        bootstrapExpiresAt = relayAccessDecoded?.expiresAt,
+        homeAttestation = pairResponse.homeAttestation,
+        httpsPoster = httpsPoster,
+        credentialStore = credentialStore,
+        identityStore = identityStore,
+        journalVersionStore = journalVersionStore,
+        coordinator = coordinator,
+        mutator = mutator,
+        relayAccessCoordinator = relayAccessCoordinator,
+        journalMarkStore = journalMarkStore,
+        journalIdentityCoordinator = journalIdentityCoordinator,
+        publisher = publisher,
+        confirmation = confirmation,
+    )
+}
+
+private fun pairOverRelayRust(
+    link: RelayPairLink,
+    origin: RelayOrigin,
+    deviceLabel: String,
+    httpsPoster: HttpsPoster,
+    dialObserver: RelayDialObserver?,
+    credentialStore: ClientCredentialStore,
+    identityStore: IdentityStore,
+    journalVersionStore: JournalVersionStore?,
+    coordinator: JournalVersionRefreshCoordinator?,
+    mutator: IdentityMutator?,
+    relayAccessCoordinator: RelayAccessRefreshCoordinator?,
+    journalMarkStore: JournalMarkStore?,
+    journalIdentityCoordinator: JournalIdentityRefreshCoordinator?,
+    publisher: PairingPublisher?,
+    confirmation: JournalConfirmationStore?,
+): RelayPairResult {
+    try {
+        dialObserver?.onRelayDialAttempt(1, origin.host, origin.effectivePort)
+    } catch (_: Throwable) {
+        // Optional telemetry must never alter production pairing.
+    }
+    val opId = nextRelayPairOpId.incrementAndGet()
+    val reqJson = toJson(
+        mapOf(
+            "op_id" to opId,
+            "relay" to mapOf(
+                "s_hex" to hex(link.s),
+                "ca_fp_spki_hex" to hex(link.caFpSpki),
+                "relay_origin" to origin.httpsBase,
+            ),
+            "device_label" to deviceLabel,
+            "additional_fields" to mapOf("platform" to PairRequest.PLATFORM),
+            "strict_https" to true,
+            "skip_enroll" to true,
+        ),
+    )
+
+    val value = when (val env = runCancellableSplPairStart(reqJson, opId)) {
+        is SplEnvelope.Ok -> env.value
+        is SplEnvelope.Err -> {
+            val err = env.error
+            if (err.windowClosed == true || err.relayError == "pair_window_closed") {
+                throw RelayPairWindowClosedException(
+                    RelayPairWindowUnavailableException(err.relayUpgradeStatus ?: 401),
+                )
+            }
+            if (err.code == "pairing") {
+                throw CaPinException(err.message)
+            }
+            throw mapSplError(
+                err = err,
+                isRelay = true,
+                directAddress = null,
+                verdictListener = null,
+            )
+        }
+    }
+
+    val credMap = value["credential"] as? Map<*, *>
+        ?: throw IOException("spl_pair_start missing credential")
+    val pairStatus = (value["pair_status"] as? Number)?.toInt() ?: 200
+    val privateKeyPem = credMap["client_key_pem"] as? String
+        ?: throw IOException("spl_pair_start credential missing client_key_pem")
+    val clientCertPem = credMap["client_cert_pem"] as? String
+        ?: throw IOException("spl_pair_start credential missing client_cert_pem")
+    val caChainPem = (credMap["ca_chain_pem"] as? List<*>)?.mapNotNull { it as? String }
+        ?.takeIf { it.isNotEmpty() }
+        ?: throw IOException("spl_pair_start credential missing ca_chain_pem")
+    val instanceId = credMap["instance_id"] as? String
+        ?: throw IOException("spl_pair_start credential missing instance_id")
+    val homeLabel = (credMap["home_label"] as? String) ?: ""
+    val deviceToken = credMap["device_token"] as? String
+    val bootstrapOrigin = if (deviceToken != null) (credMap["relay_origin"] as? String) ?: origin.httpsBase else null
+    val expiresAtUnix = (credMap["device_token_expires_at"] as? Number)?.toLong()
+    val bootstrapExpiresAt = expiresAtUnix?.let { Instant.ofEpochSecond(it).toString() }
+    val homeAttestation = credMap["home_attestation"] as? String
+    val admitted = advertisedDirectEndpoints(parseLocalEndpoints(credMap["local_endpoints"]))
+
+    val clientDer = certificateFromPem(clientCertPem).encoded
+    val clientCertFingerprint = "sha256:" + sha256Hex(clientDer)
+    val caDer = pemToDer(caChainPem.first(), "CERTIFICATE")
+    val caChainFingerprint = "sha256:" + sha256Hex(caDer)
+    val credential = ClientCredential(privateKeyPem, clientCertPem, caChainPem)
+
+    return commitRelayPairAndOptionallyEnroll(
+        origin = origin,
+        relayOrigin = origin.httpsBase,
+        relayHost = origin.host,
+        instanceId = instanceId,
+        homeLabel = homeLabel,
+        caChainFingerprint = caChainFingerprint,
+        clientCertFingerprint = clientCertFingerprint,
+        credential = credential,
+        admitted = admitted,
+        pairStatus = pairStatus,
+        bootstrapOrigin = bootstrapOrigin,
+        bootstrapToken = deviceToken,
+        bootstrapExpiresAt = bootstrapExpiresAt,
+        homeAttestation = homeAttestation,
+        httpsPoster = httpsPoster,
+        credentialStore = credentialStore,
+        identityStore = identityStore,
+        journalVersionStore = journalVersionStore,
+        coordinator = coordinator,
+        mutator = mutator,
+        relayAccessCoordinator = relayAccessCoordinator,
+        journalMarkStore = journalMarkStore,
+        journalIdentityCoordinator = journalIdentityCoordinator,
+        publisher = publisher,
+        confirmation = confirmation,
+    )
+}
+
+private fun commitRelayPairAndOptionallyEnroll(
+    origin: RelayOrigin,
+    relayOrigin: String,
+    relayHost: String,
+    instanceId: String,
+    homeLabel: String,
+    caChainFingerprint: String,
+    clientCertFingerprint: String,
+    credential: ClientCredential,
+    admitted: List<DirectEndpoint>,
+    pairStatus: Int,
+    bootstrapOrigin: String?,
+    bootstrapToken: String?,
+    bootstrapExpiresAt: String?,
+    homeAttestation: String?,
+    httpsPoster: HttpsPoster,
+    credentialStore: ClientCredentialStore,
+    identityStore: IdentityStore,
+    journalVersionStore: JournalVersionStore?,
+    coordinator: JournalVersionRefreshCoordinator?,
+    mutator: IdentityMutator?,
+    relayAccessCoordinator: RelayAccessRefreshCoordinator?,
+    journalMarkStore: JournalMarkStore?,
+    journalIdentityCoordinator: JournalIdentityRefreshCoordinator?,
+    publisher: PairingPublisher?,
+    confirmation: JournalConfirmationStore?,
+): RelayPairResult {
     val activePublisher = requireNotNull(publisher) { "PairingPublisher is required" }
     val prior = (activePublisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.home
         ?: (if (mutator != null) mutator.current() else identityStore.load())
-    val isSameCert = prior?.instanceId == pairResponse.instanceId &&
+    val isSameCert = prior?.instanceId == instanceId &&
         prior.clientCertFingerprint == clientCertFingerprint &&
         prior.state == IdentityState.PAIRED
 
     if (isSameCert) {
         val current = activePublisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed
-        val endpoints = app.solstone.core.pl.advertisedDirectEndpoints(pairResponse.localEndpoints)
-        if (current != null && endpoints.isNotEmpty()) activePublisher.replaceDirectEndpoints(current, endpoints)
-        if (relayAccessDecoded != null) {
+        if (current != null && admitted.isNotEmpty()) activePublisher.replaceDirectEndpoints(current, admitted)
+        if (bootstrapOrigin != null && bootstrapToken != null) {
             val res = activePublisher.updateRelayAccess(
                 expectedPairing = app.solstone.core.identity.PairingGeneration(prior.instanceId, prior.clientCertFingerprint),
-                relayOrigin = relayAccessDecoded.relayOrigin,
-                deviceToken = relayAccessDecoded.deviceToken,
-                expiresAt = relayAccessDecoded.expiresAt,
+                relayOrigin = bootstrapOrigin,
+                deviceToken = bootstrapToken,
+                expiresAt = bootstrapExpiresAt,
             )
             if (res !is app.solstone.core.identity.GraphMutationResult.Applied) {
                 if (res is app.solstone.core.identity.GraphMutationResult.PersistenceFailed) {
@@ -323,10 +429,10 @@ fun pairOverRelay(
         val curToken = currentHome?.deviceToken
         if (cred != null && curToken != null && curOrigin != null) {
             coordinator?.onUsableConnection(prior.instanceId, prior.caChainFingerprint, prior.clientCertFingerprint) {
-                app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint)) { openRelaySyncClient(curOrigin, prior.instanceId, curToken, cred) }
+                app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint)) { openRelaySyncClient(curOrigin, prior.instanceId, curToken, cred) }
             }
             relayAccessCoordinator?.onUsableConnection(prior.instanceId, prior.caChainFingerprint, prior.clientCertFingerprint) {
-                app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint)) { openRelaySyncClient(curOrigin, prior.instanceId, curToken, cred) }
+                app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint)) { openRelaySyncClient(curOrigin, prior.instanceId, curToken, cred) }
             }
         }
         return RelayPairResult(
@@ -340,7 +446,7 @@ fun pairOverRelay(
         )
     }
 
-    val connectionMode = if (prior?.instanceId == pairResponse.instanceId) {
+    val connectionMode = if (prior?.instanceId == instanceId) {
         coordinator?.onPairingChanged()
         relayAccessCoordinator?.onPairingChanged()
         journalIdentityCoordinator?.onPairingChanged()
@@ -352,19 +458,18 @@ fun pairOverRelay(
         RelayPairConnectionMode.PAIRING
     }
 
-    val admitted = app.solstone.core.pl.advertisedDirectEndpoints(pairResponse.localEndpoints)
     val firstAdmitted = admitted.firstOrNull()
 
-    if (relayAccessDecoded != null) {
+    if (bootstrapOrigin != null && bootstrapToken != null) {
         val home = PairedHome(
-            instanceId = pairResponse.instanceId,
-            homeLabel = pairResponse.homeLabel,
-            relayOrigin = relayAccessDecoded.relayOrigin,
+            instanceId = instanceId,
+            homeLabel = homeLabel,
+            relayOrigin = bootstrapOrigin,
             caChainFingerprint = caChainFingerprint,
             clientCertFingerprint = clientCertFingerprint,
             observerHandle = null,
-            deviceToken = relayAccessDecoded.deviceToken,
-            expiresAt = relayAccessDecoded.expiresAt,
+            deviceToken = bootstrapToken,
+            expiresAt = bootstrapExpiresAt,
             state = IdentityState.PAIRED,
         )
         val res = activePublisher.withMutationBoundary {
@@ -372,7 +477,7 @@ fun pairOverRelay(
             activePublisher.installOrReplace(
                 home,
                 credential,
-                admitted.firstOrNull(),
+                firstAdmitted,
                 isDirectAssociated = admitted.isNotEmpty(),
                 directEndpoints = admitted,
                 provenance = app.solstone.core.identity.PairingProvenance.FRESH_LINK,
@@ -386,27 +491,27 @@ fun pairOverRelay(
         }
 
         coordinator?.onUsableConnection(home.instanceId, home.caChainFingerprint, home.clientCertFingerprint) {
-            app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint)) { openRelaySyncClient(relayAccessDecoded.relayOrigin, pairResponse.instanceId, relayAccessDecoded.deviceToken, credential) }
+            app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint)) { openRelaySyncClient(bootstrapOrigin, instanceId, bootstrapToken, credential) }
         }
         relayAccessCoordinator?.onUsableConnection(home.instanceId, home.caChainFingerprint, home.clientCertFingerprint) {
-            app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint)) { openRelaySyncClient(relayAccessDecoded.relayOrigin, pairResponse.instanceId, relayAccessDecoded.deviceToken, credential) }
+            app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint)) { openRelaySyncClient(bootstrapOrigin, instanceId, bootstrapToken, credential) }
         }
 
         return RelayPairResult(
             handshakePinned = true,
             pairStatus = pairStatus,
             enrollStatus = null,
-            homeLabel = pairResponse.homeLabel,
+            homeLabel = homeLabel,
             relayOrigin = relayOrigin,
             relayHost = relayHost,
             connectionMode = connectionMode,
         )
     }
 
-    // Omitted relay_access: publish first, then transitional enroll
+    // Omitted relay_access: commit pairing FIRST, then transitional enroll.
     val homeInitial = PairedHome(
-        instanceId = pairResponse.instanceId,
-        homeLabel = pairResponse.homeLabel,
+        instanceId = instanceId,
+        homeLabel = homeLabel,
         relayOrigin = null,
         caChainFingerprint = caChainFingerprint,
         clientCertFingerprint = clientCertFingerprint,
@@ -420,7 +525,7 @@ fun pairOverRelay(
         activePublisher.installOrReplace(
             homeInitial,
             credential,
-            admitted.firstOrNull(),
+            firstAdmitted,
             isDirectAssociated = admitted.isNotEmpty(),
             directEndpoints = admitted,
             provenance = app.solstone.core.identity.PairingProvenance.FRESH_LINK,
@@ -433,102 +538,148 @@ fun pairOverRelay(
         throw IOException("pairing graph install failed")
     }
 
-    val enrollAccess = mutator?.accessSnapshot()
     var enrollStatus: Int? = null
-    try {
-        val enrollBody = toJson(
-            mapOf(
-                "instance_id" to pairResponse.instanceId,
-                "home_attestation" to pairResponse.homeAttestation,
-                "protocol_version" to 2,
-            ),
-        ).toByteArray(Charsets.UTF_8)
-        val enrollHttp = httpsPoster.post("${origin.httpsBase}/enroll/device", enrollBody, JSON_HEADERS)
-        enrollStatus = enrollHttp.status
-        if (enrollHttp.status == 200) {
-            val root = runCatching { parseJson(enrollHttp.bodyText()) as? Map<*, *> }.getOrNull()
-            if (root != null) {
-                val parsedAccess: Pair<String, String?>? = run {
-                    val status = root["status"] as? String
-                    if (status != null) {
-                        when (val access = parseRelayAccessMap(root, pairResponse.instanceId)) {
-                            is RelayAccessResponse.Ready -> {
-                                val parsedOrigin = parseProductionRelayOrigin(access.relayOrigin)
-                                if (parsedOrigin != null &&
-                                    parsedOrigin.scheme == origin.scheme &&
-                                    parsedOrigin.host == origin.host &&
-                                    parsedOrigin.effectivePort == origin.effectivePort
-                                ) {
-                                    Pair(access.deviceToken, access.expiresAt)
-                                } else null
-                            }
-                            else -> null
-                        }
-                    } else {
-                        val replacement = parseRelayTokenReplacement(root, pairResponse.instanceId, false, System.currentTimeMillis())
-                            ?: return@run null
-                        Pair(replacement.token, replacement.expiresAt)
-                    }
-                }
-
-                if (parsedAccess != null) {
-                    val (deviceToken, expiresAt) = parsedAccess
-                    val updatedHome = homeInitial.copy(
-                        relayOrigin = origin.httpsBase,
-                        deviceToken = deviceToken,
-                        expiresAt = expiresAt,
-                    )
-                    val accessResult = activePublisher.updateRelayAccess(
-                        expectedPairing = app.solstone.core.identity.PairingGeneration(homeInitial.instanceId, homeInitial.clientCertFingerprint),
-                        relayOrigin = origin.httpsBase,
-                        deviceToken = deviceToken,
-                        expiresAt = expiresAt,
-                    )
-                    if (accessResult !is app.solstone.core.identity.GraphMutationResult.Applied) {
-                        throw IOException("pairing graph update failed")
-                    }
-
-                    coordinator?.onUsableConnection(updatedHome.instanceId, updatedHome.caChainFingerprint, updatedHome.clientCertFingerprint) {
-                        app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint)) { openRelaySyncClient(origin.httpsBase, pairResponse.instanceId, deviceToken, credential) }
-                    }
-                    relayAccessCoordinator?.onUsableConnection(updatedHome.instanceId, updatedHome.caChainFingerprint, updatedHome.clientCertFingerprint) {
-                        app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint)) { openRelaySyncClient(origin.httpsBase, pairResponse.instanceId, deviceToken, credential) }
-                    }
-                }
+    if (!homeAttestation.isNullOrEmpty()) {
+        try {
+            val enrolled: Pair<Int?, Pair<String, String?>?> = if (httpsPoster === RustDefaultHttpsPoster) {
+                enrollDeviceViaRust(origin.httpsBase, instanceId, homeAttestation)
+            } else {
+                enrollDeviceViaPoster(httpsPoster, origin, instanceId, homeAttestation)
             }
-        } else if (firstAdmitted != null) {
-            activePublisher.associateDirectIfProven(
-                expectedPairing = app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint),
-                endpoint = firstAdmitted,
-                proof = { true },
-            )
-        }
-    } catch (_: Exception) {
-        // Transitional enroll failed: stores keep new pairing with null relay token
-        if (firstAdmitted != null) {
-            activePublisher.associateDirectIfProven(
-                expectedPairing = app.solstone.core.identity.PairingGeneration(pairResponse.instanceId, clientCertFingerprint),
-                endpoint = firstAdmitted,
-                proof = { true },
-            )
+            enrollStatus = enrolled.first
+            val parsedAccess = enrolled.second
+            if (enrollStatus == 200 && parsedAccess != null) {
+                val (deviceToken, expiresAt) = parsedAccess
+                val updatedHome = homeInitial.copy(
+                    relayOrigin = origin.httpsBase,
+                    deviceToken = deviceToken,
+                    expiresAt = expiresAt,
+                )
+                val accessResult = activePublisher.updateRelayAccess(
+                    expectedPairing = app.solstone.core.identity.PairingGeneration(homeInitial.instanceId, homeInitial.clientCertFingerprint),
+                    relayOrigin = origin.httpsBase,
+                    deviceToken = deviceToken,
+                    expiresAt = expiresAt,
+                )
+                if (accessResult !is app.solstone.core.identity.GraphMutationResult.Applied) {
+                    throw IOException("pairing graph update failed")
+                }
+
+                coordinator?.onUsableConnection(updatedHome.instanceId, updatedHome.caChainFingerprint, updatedHome.clientCertFingerprint) {
+                    app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint)) { openRelaySyncClient(origin.httpsBase, instanceId, deviceToken, credential) }
+                }
+                relayAccessCoordinator?.onUsableConnection(updatedHome.instanceId, updatedHome.caChainFingerprint, updatedHome.clientCertFingerprint) {
+                    app.solstone.core.pl.openAddressRefreshingClient(activePublisher, app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint)) { openRelaySyncClient(origin.httpsBase, instanceId, deviceToken, credential) }
+                }
+            } else if (firstAdmitted != null) {
+                activePublisher.associateDirectIfProven(
+                    expectedPairing = app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint),
+                    endpoint = firstAdmitted,
+                    proof = { true },
+                )
+            }
+        } catch (_: Exception) {
+            if (firstAdmitted != null) {
+                activePublisher.associateDirectIfProven(
+                    expectedPairing = app.solstone.core.identity.PairingGeneration(instanceId, clientCertFingerprint),
+                    endpoint = firstAdmitted,
+                    proof = { true },
+                )
+            }
         }
     }
-
 
     return RelayPairResult(
         handshakePinned = true,
         pairStatus = pairStatus,
         enrollStatus = enrollStatus,
-        homeLabel = pairResponse.homeLabel,
+        homeLabel = homeLabel,
         relayOrigin = relayOrigin,
         relayHost = relayHost,
         connectionMode = connectionMode,
     )
 }
 
+private fun enrollDeviceViaRust(
+    relayOrigin: String,
+    instanceId: String,
+    homeAttestation: String,
+): Pair<Int?, Pair<String, String?>?> {
+    val reqJson = toJson(
+        mapOf(
+            "relay_origin" to relayOrigin,
+            "instance_id" to instanceId,
+            "home_attestation" to homeAttestation,
+            "strict_https" to true,
+        ),
+    )
+    return when (val env = invokeSpl(reqJson) { PhoneRust.splEnrollDevice(it) }) {
+        is SplEnvelope.Ok -> {
+            val status = (env.value["status"] as? Number)?.toInt() ?: 200
+            val token = env.value["device_token"] as? String
+            val expiresAt = (env.value["expires_at"] as? String)
+                ?: (env.value["expires_at_unix"] as? Number)?.toLong()?.let { Instant.ofEpochSecond(it).toString() }
+            status to token?.let { it to expiresAt }
+        }
+        is SplEnvelope.Err -> env.error.httpStatus to null
+    }
+}
+
+private fun enrollDeviceViaPoster(
+    httpsPoster: HttpsPoster,
+    origin: RelayOrigin,
+    instanceId: String,
+    homeAttestation: String,
+): Pair<Int?, Pair<String, String?>?> {
+    val enrollBody = toJson(
+        mapOf(
+            "instance_id" to instanceId,
+            "home_attestation" to homeAttestation,
+            "protocol_version" to 2,
+        ),
+    ).toByteArray(Charsets.UTF_8)
+    val enrollHttp = try {
+        httpsPoster.post("${origin.httpsBase}/enroll/device", enrollBody, JSON_HEADERS)
+    } finally {
+        enrollBody.fill(0)
+    }
+    if (enrollHttp.status != 200) {
+        return enrollHttp.status to null
+    }
+    val root = runCatching { parseJson(enrollHttp.bodyText()) as? Map<*, *> }.getOrNull()
+        ?: return enrollHttp.status to null
+    val parsedAccess: Pair<String, String?>? = run {
+        val status = root["status"] as? String
+        if (status != null) {
+            when (val access = parseRelayAccessMap(root, instanceId)) {
+                is RelayAccessResponse.Ready -> {
+                    val parsedOrigin = parseProductionRelayOrigin(access.relayOrigin)
+                    if (parsedOrigin != null &&
+                        parsedOrigin.scheme == origin.scheme &&
+                        parsedOrigin.host == origin.host &&
+                        parsedOrigin.effectivePort == origin.effectivePort
+                    ) {
+                        Pair(access.deviceToken, access.expiresAt)
+                    } else null
+                }
+                else -> null
+            }
+        } else {
+            val replacement = parseRelayTokenReplacement(root, instanceId, false, System.currentTimeMillis())
+                ?: return@run null
+            Pair(replacement.token, replacement.expiresAt)
+        }
+    }
+    return enrollHttp.status to parsedAccess
+}
+
 fun relayPairEndpoint(link: RelayPairLink): DirectEndpoint {
-    val origin = parseProductionRelayOrigin(link.relayOrigin ?: DEFAULT_RELAY_ORIGIN)
-        ?: throw java.io.IOException("relay origin invalid")
+    val rawOrigin = link.relayOrigin ?: DEFAULT_RELAY_ORIGIN
+    if (rawOrigin.endsWith("/")) {
+        throw IOException("relay origin invalid")
+    }
+    val origin = parseProductionRelayOrigin(rawOrigin)
+        ?: throw IOException("relay origin invalid")
     return DirectEndpoint(origin.host, origin.effectivePort)
 }
 
@@ -541,70 +692,24 @@ fun openRelaySyncClient(
     credential: ClientCredential,
     streamObserver: PlStreamObserver? = null,
     dialObserver: RelayDialObserver? = null,
-    verdictListener: app.solstone.core.pl.JournalVerdictListener? = null,
+    verdictListener: JournalVerdictListener? = null,
     readIdleTimeoutMillis: Long = 0L,
-): ConscryptPlHttpClient {
-    val origin = parseProductionRelayOrigin(relayOrigin) ?: error("invalid relay origin: $relayOrigin")
-    val request = relayWebSocketRequest(origin, "/session/dial", instanceId, deviceToken)
-    return openRelayClient(
-        origin.host,
-        origin.effectivePort,
-        OkHttpTunnelOpener(
-            OkHttpClient.Builder()
-                .pingInterval(15, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .addInterceptor { chain ->
-                    chain.proceed(
-                        chain.request().newBuilder()
-                            .header("User-Agent", SPL_USER_AGENT)
-                            .build(),
-                    )
-                }
-                .build(),
-            request,
-            RELAY_SYNC_WAITING_TIMEOUT_MS,
-            readIdleTimeoutMillis,
+): ConscryptPlHttpClient =
+    ConscryptPlHttpClient(
+        RustSplSession.openRelay(
+            relayOrigin = relayOrigin,
+            instanceId = instanceId,
+            deviceToken = deviceToken,
+            credential = credential,
+            streamObserver = streamObserver,
+            dialObserver = dialObserver,
+            verdictListener = verdictListener,
+            waitingTimeoutMillis = RELAY_SYNC_WAITING_TIMEOUT_MS,
+            readIdleTimeoutMillis = readIdleTimeoutMillis,
         ),
-        RelayTlsMode.Authenticated(credential),
-        streamObserver,
-        dialObserver,
-        verdictListener,
-    ).client
-}
-
-internal fun relayWebSocketRequest(origin: RelayOrigin, path: String, instanceId: String, token: String): Request =
-    relayWebSocketRequest(origin.wssBase, path, instanceId, token)
-
-internal fun relayWebSocketRequest(wssBase: String, path: String, instanceId: String, token: String): Request {
-    val cleanPath = if (path.startsWith("/")) path else "/$path"
-    return Request.Builder()
-        .url("$wssBase$cleanPath?instance=$instanceId&token=$token")
-        .header("User-Agent", SPL_USER_AGENT)
-        .build()
-}
-
-internal fun relayPairDialRequest(origin: RelayOrigin, rk: ByteArray): Request =
-    relayPairDialRequest(origin.wssBase, rk)
-
-internal fun relayPairDialRequest(wssBase: String, rk: ByteArray): Request {
-    return Request.Builder()
-        .url("$wssBase/session/pair-dial")
-        .header("User-Agent", SPL_USER_AGENT)
-        .header("Sec-Pair-Key", hex(rk))
-        .build()
-}
+    )
 
 internal fun normalizeRelayOrigin(relayOrigin: String): String = relayOrigin.trimEnd('/')
-
-private class RelayPlClientDialSession(private val relayClient: RelayPlClient) : RelayDialSession {
-    override val client: PlHttpClient = relayClient.client
-    override val peerLeafCertificateDer: ByteArray? = relayClient.peerLeafCertificateDer
-    override val peerCertificateChainDer: List<ByteArray>? = relayClient.peerCertificateChainDer
-
-    override fun close() {
-        relayClient.close()
-    }
-}
 
 private fun pinInnerPeerBeforeSend(
     chainDer: List<ByteArray>?,

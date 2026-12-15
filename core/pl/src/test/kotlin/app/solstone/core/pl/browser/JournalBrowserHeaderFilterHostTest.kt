@@ -5,7 +5,6 @@ package app.solstone.core.pl.browser
 
 import app.solstone.core.diagnostics.DiagEvent
 import app.solstone.core.identity.PairingGeneration
-import app.solstone.core.pl.httpRequestBytes
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.net.Socket
@@ -70,16 +69,32 @@ class JournalBrowserHeaderFilterHostTest {
     }
 
     @Test
-    fun formatsHttpRequestBytesWithSplLocalHostHeader() {
-        val bytes = httpRequestBytes(
-            method = "GET",
-            path = "/api/resource",
-            headers = mapOf("accept" to "application/json", "cookie" to "session=1"),
-            body = null,
+    fun preservesDateAndAgeResponseHeadersAndOmitsContentLengthOn103() {
+        val (filtered200, _) = requireNotNull(
+            filterAndFormatResponseHeaders(
+                statusCode = 200,
+                upstreamHeaders = listOf(
+                    "Content-Type" to "text/plain",
+                    "Date" to "Mon, 14 Dec 2026 12:00:00 GMT",
+                    "Age" to "42",
+                ),
+                localOriginUrl = "http://token.localhost:8080",
+                responseBodySize = 2,
+            ),
         )
-        val text = String(bytes, Charsets.US_ASCII)
-        assertTrue(text.contains("host: spl.local\r\n", ignoreCase = true), "Expected Host: spl.local in request framing: $text")
-        assertTrue(text.startsWith("GET /api/resource HTTP/1.1\r\n"))
+        assertTrue(filtered200.contains("Date" to "Mon, 14 Dec 2026 12:00:00 GMT"))
+        assertTrue(filtered200.contains("Age" to "42"))
+
+        val (filtered103, _) = requireNotNull(
+            filterAndFormatResponseHeaders(
+                statusCode = 103,
+                upstreamHeaders = listOf("Date" to "Mon, 14 Dec 2026 12:00:00 GMT"),
+                localOriginUrl = "http://token.localhost:8080",
+                responseBodySize = 0,
+            ),
+        )
+        assertTrue(filtered103.none { it.first.equals("content-length", ignoreCase = true) })
+        assertTrue(filtered103.none { it.first.equals("transfer-encoding", ignoreCase = true) })
     }
 
     @Test

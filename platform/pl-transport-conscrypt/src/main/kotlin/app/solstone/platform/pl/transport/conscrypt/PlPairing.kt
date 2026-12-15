@@ -3,17 +3,10 @@
 
 package app.solstone.platform.pl.transport.conscrypt
 
-import app.solstone.core.crypto.CaPinException
-import app.solstone.core.crypto.assertDirectPairIdentity
-import app.solstone.core.crypto.buildCsrPem
 import app.solstone.core.crypto.certificateFromPem
-import app.solstone.core.crypto.generateP256KeyPair
-import app.solstone.core.crypto.pem
+import app.solstone.core.crypto.hex
 import app.solstone.core.crypto.pemToDer
-import app.solstone.core.crypto.requireTls13
-import app.solstone.core.crypto.sha256
 import app.solstone.core.crypto.sha256Hex
-import app.solstone.core.crypto.startsWith
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.ClientCredentialStore
 import app.solstone.core.identity.IdentityMutator
@@ -22,48 +15,43 @@ import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.JournalConfirmationStore
 import app.solstone.core.identity.JournalMarkStore
 import app.solstone.core.identity.JournalVersionStore
-import app.solstone.core.identity.PairingPublisher
 import app.solstone.core.identity.PairingLease
+import app.solstone.core.identity.PairingPublisher
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.ALERT_CERTIFICATE_REQUIRED
-import app.solstone.core.pl.DialDecision
 import app.solstone.core.pl.DialOutcome
 import app.solstone.core.pl.DirectDialObserver
 import app.solstone.core.pl.DirectEndpoint
 import app.solstone.core.pl.EndpointStore
+import app.solstone.core.pl.HandshakeFailure
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.JournalIdentityRefreshCoordinator
+import app.solstone.core.pl.JournalRefusalException
+import app.solstone.core.pl.JournalVerdictListener
 import app.solstone.core.pl.JournalVersionRefreshCoordinator
 import app.solstone.core.pl.LocalIPv4Interface
-import app.solstone.core.pl.MuxSession
-import app.solstone.core.pl.PairRelayAccess
 import app.solstone.core.pl.PairRequest
-import app.solstone.core.pl.PairResponse
 import app.solstone.core.pl.PlStreamObserver
 import app.solstone.core.pl.RelayAccessRefreshCoordinator
-import app.solstone.core.pl.RelayAccessResponse
-import app.solstone.core.pl.SOCKET_TIMEOUT_MS
-import app.solstone.core.pl.classifyDialFailure
-import app.solstone.core.pl.classifyPairResponseStatus
-import app.solstone.core.pl.journalRefusalIn
+import app.solstone.core.pl.advertisedDirectEndpoints
 import app.solstone.core.pl.orderCandidatesBySubnet
 import app.solstone.core.pl.parseDirectPairLink
-import app.solstone.core.pl.parseRelayAccessMap
-import app.solstone.core.pl.VerdictWindowDuplex
+import app.solstone.core.pl.toJson
+import app.solstone.core.rust.PhoneRust
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.Inet4Address
-import java.net.InetSocketAddress
 import java.net.NetworkInterface
-import java.net.Socket
 import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLException
-import javax.net.ssl.SSLSocketFactory
-import javax.net.ssl.SSLSocket
-import kotlin.concurrent.withLock
 
 internal fun settleBeforeInstall(confirmation: JournalConfirmationStore?) {
     if (!JournalConfirmationPolicy.consults) return
@@ -76,7 +64,7 @@ internal fun settleBeforeInstall(confirmation: JournalConfirmationStore?) {
  * so whatever it replaces is kept to come back to. An app that asks no question has nothing to wait for.
  */
 internal fun prepareInstall(
-    publisher: app.solstone.core.identity.PairingPublisher,
+    publisher: PairingPublisher,
     confirmation: JournalConfirmationStore?,
     replacement: app.solstone.core.identity.PairingGeneration,
 ) {
@@ -118,18 +106,78 @@ class DirectPairCodeExpiredException(
     cause: Throwable? = null,
 ) : IOException("direct pairing code expired at $endpointHost:$endpointPort", cause)
 
-internal data class DirectPairMaterial(
-    val privateKeyPem: String,
-    val publicKeySpki: ByteArray,
-    val requestBody: ByteArray,
-)
+private val nextPairOpId = AtomicLong(1L)
 
-internal fun generateDirectPairMaterial(deviceLabel: String): DirectPairMaterial {
-    val keyPair = generateP256KeyPair()
-    val privateKeyPem = pem("PRIVATE KEY", keyPair.private.encoded)
-    val csr = buildCsrPem(deviceLabel, keyPair)
-    val body = PairRequest(csr, deviceLabel).toJson().toByteArray(Charsets.UTF_8)
-    return DirectPairMaterial(privateKeyPem, keyPair.public.encoded, body)
+internal fun runCancellableSplPairStart(reqJson: String, opId: Long): SplEnvelope {
+    if (Thread.currentThread().isInterrupted) {
+        throw InterruptedIOException("pairing interrupted")
+    }
+    val responseRef = AtomicReference<ByteArray?>(null)
+    val errorRef = AtomicReference<Throwable?>(null)
+    val abandoned = AtomicBoolean(false)
+    val done = CountDownLatch(1)
+    Thread(
+        {
+            try {
+                if (abandoned.get()) return@Thread
+                val res = PhoneRust.withZeroedUtf8Bytes(reqJson) { PhoneRust.splPairStart(it) }
+                if (!responseRef.compareAndSet(null, res)) {
+                    res.fill(0)
+                } else if (abandoned.get()) {
+                    responseRef.getAndSet(null)?.fill(0)
+                }
+            } catch (t: Throwable) {
+                errorRef.set(t)
+            } finally {
+                done.countDown()
+            }
+        },
+        "spl-pair-$opId",
+    ).apply {
+        isDaemon = true
+        start()
+    }
+    try {
+        done.await()
+    } catch (_: InterruptedException) {
+        abandoned.set(true)
+        try {
+            val deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            var cancelledRegistered = false
+            while (true) {
+                if (!cancelledRegistered) {
+                    val env = runCatching { invokeSplNoReq { PhoneRust.splPairCancel(opId) } }.getOrNull()
+                    if (env is SplEnvelope.Ok && env.value["cancelled"] == true) {
+                        cancelledRegistered = true
+                    }
+                }
+                val remainingNanos = deadlineNanos - System.nanoTime()
+                if (remainingNanos <= 0L) break
+                val stepNanos = if (cancelledRegistered) {
+                    remainingNanos
+                } else {
+                    minOf(remainingNanos, TimeUnit.MILLISECONDS.toNanos(20))
+                }
+                val finished = try {
+                    done.await(stepNanos, TimeUnit.NANOSECONDS)
+                } catch (_: InterruptedException) {
+                    false
+                }
+                if (finished) break
+            }
+        } finally {
+            responseRef.getAndSet(null)?.fill(0)
+            Thread.currentThread().interrupt()
+        }
+        throw InterruptedIOException("pairing interrupted")
+    }
+    errorRef.get()?.let { err ->
+        responseRef.getAndSet(null)?.fill(0)
+        throw err
+    }
+    val bytes = responseRef.getAndSet(null)
+        ?: throw IOException("spl_pair_start produced no response")
+    return PhoneRust.withZeroedBytes(bytes) { parseSplEnvelopeBytes(it) }
 }
 
 private fun probeDirectStatus(endpoint: DirectEndpoint, credential: ClientCredential, publisher: PairingPublisher?): HttpResponse =
@@ -155,56 +203,14 @@ fun pairAndProbe(
     publisher: PairingPublisher? = null,
     onDialOutcome: ((DirectEndpoint, DialOutcome) -> Unit)? = null,
     confirmation: JournalConfirmationStore? = null,
-): PairProbeResult = pairAndProbeWithCancel(
+): PairProbeResult = pairAndProbeInternal(
     pairLink = pairLink,
     deviceLabel = deviceLabel,
     credentialStore = credentialStore,
     identityStore = identityStore,
     endpointStore = endpointStore,
-    sessionOpener = ::openCertlessSession,
     localInterfaces = readLocalIPv4Interfaces(),
-    journalVersionStore = journalVersionStore,
-    coordinator = coordinator,
-    mutator = mutator,
-    relayAccessCoordinator = relayAccessCoordinator,
-    journalMarkStore = journalMarkStore,
-    journalIdentityCoordinator = journalIdentityCoordinator,
-    publisher = publisher,
-    onDialOutcome = onDialOutcome,
-    confirmation = confirmation,
     statusProbe = { ep, cred -> probeDirectStatus(ep, cred, publisher) },
-)
-
-internal fun pairAndProbe(
-    pairLink: String,
-    deviceLabel: String,
-    credentialStore: ClientCredentialStore,
-    identityStore: IdentityStore,
-    endpointStore: EndpointStore,
-    sessionOpener: (DirectEndpoint, ByteArray) -> CertlessSession,
-    localInterfaces: List<LocalIPv4Interface>,
-    materialFactory: (String) -> DirectPairMaterial = ::generateDirectPairMaterial,
-    statusProbe: (DirectEndpoint, ClientCredential) -> HttpResponse = { ep, cred -> probeDirectStatus(ep, cred, null) },
-    journalVersionStore: JournalVersionStore? = null,
-    coordinator: JournalVersionRefreshCoordinator? = null,
-    mutator: IdentityMutator? = null,
-    relayAccessCoordinator: RelayAccessRefreshCoordinator? = null,
-    journalMarkStore: JournalMarkStore? = null,
-    journalIdentityCoordinator: JournalIdentityRefreshCoordinator? = null,
-    publisher: PairingPublisher? = null,
-    onDialOutcome: ((DirectEndpoint, DialOutcome) -> Unit)? = null,
-    confirmation: JournalConfirmationStore? = null,
-    directDialStaggerMs: Long = DIRECT_DIAL_STAGGER_MS,
-): PairProbeResult = pairAndProbeWithCancel(
-    pairLink = pairLink,
-    deviceLabel = deviceLabel,
-    credentialStore = credentialStore,
-    identityStore = identityStore,
-    endpointStore = endpointStore,
-    sessionOpener = { ep, caFp, _ -> sessionOpener(ep, caFp) },
-    localInterfaces = localInterfaces,
-    materialFactory = materialFactory,
-    statusProbe = statusProbe,
     journalVersionStore = journalVersionStore,
     coordinator = coordinator,
     mutator = mutator,
@@ -214,18 +220,16 @@ internal fun pairAndProbe(
     publisher = publisher,
     onDialOutcome = onDialOutcome,
     confirmation = confirmation,
-    directDialStaggerMs = directDialStaggerMs,
+    directDialStaggerMs = DIRECT_DIAL_STAGGER_MS,
 )
 
-private fun pairAndProbeWithCancel(
+internal fun pairAndProbeInternal(
     pairLink: String,
     deviceLabel: String,
     credentialStore: ClientCredentialStore,
     identityStore: IdentityStore,
     endpointStore: EndpointStore,
-    sessionOpener: (DirectEndpoint, ByteArray, DialCancelSignal) -> CertlessSession,
-    localInterfaces: List<LocalIPv4Interface>,
-    materialFactory: (String) -> DirectPairMaterial = ::generateDirectPairMaterial,
+    localInterfaces: List<LocalIPv4Interface> = readLocalIPv4Interfaces(),
     statusProbe: (DirectEndpoint, ClientCredential) -> HttpResponse = { ep, cred -> probeDirectStatus(ep, cred, null) },
     journalVersionStore: JournalVersionStore? = null,
     coordinator: JournalVersionRefreshCoordinator? = null,
@@ -237,108 +241,100 @@ private fun pairAndProbeWithCancel(
     onDialOutcome: ((DirectEndpoint, DialOutcome) -> Unit)? = null,
     confirmation: JournalConfirmationStore? = null,
     directDialStaggerMs: Long = DIRECT_DIAL_STAGGER_MS,
+    onPairOpAllocated: ((Long) -> Unit)? = null,
 ): PairProbeResult {
-
     val link = parseDirectPairLink(pairLink)
     val ordered = orderCandidatesBySubnet(link.candidates, localInterfaces)
-    val material = materialFactory(deviceLabel)
-    // Every candidate's outcome is reported, not only the last one's. Reporting must never change
-    // the pairing itself.
+    if (ordered.isEmpty()) {
+        throw IOException("all pair candidates exhausted")
+    }
+
     fun report(endpoint: DirectEndpoint, outcome: DialOutcome) {
         runCatching { onDialOutcome?.invoke(endpoint, outcome) }
     }
 
-    // Per proto/pairing.md (multi-candidate form), stagger connection establishment across
-    // candidates and commit at most one nonce-bearing pair request on the first connection up.
-    val (endpoint, pairSession) = raceDirectDials(
-        ordered = ordered,
-        caFingerprintPrefix = link.caFingerprintPrefix,
-        openSession = sessionOpener,
-        staggerMs = directDialStaggerMs,
-        report = ::report,
-    )
-
-    val pinned = pairSession.handshakePinned
-    val peerLeafDer = pairSession.peerLeafDer
-    val pairHttp = try {
-        val pairPath = "/app/network/pair?token=" + link.nonce
-        val pairHeaders = mapOf("content-type" to "application/json")
-        val pairBody = material.requestBody
-        pairSession.session.use { session ->
-            session.request("POST", pairPath, pairHeaders, pairBody)
+    fun reportOutcome(outcome: SplCandidateOutcome) {
+        val ep = DirectEndpoint(outcome.host, outcome.port)
+        val dialOutcome = when {
+            outcome.succeeded || outcome.errorCode == "pair_window_closed" -> DialOutcome.CONNECTED
+            outcome.errorCode == "unknown_journal" || outcome.errorCode == "tls" || outcome.alertCode != null -> DialOutcome.NOT_VERIFIED
+            outcome.errorCode == "timed_out" -> DialOutcome.NO_ANSWER
+            else -> DialOutcome.FAILED
         }
-    } catch (e: Exception) {
-        val refusal = journalRefusalIn(e)
-        if (refusal != null) {
-            if (refusal.alertCode == ALERT_CERTIFICATE_REQUIRED) {
-                report(endpoint, DialOutcome.CONNECTED)
-                throw DirectPairCodeExpiredException(endpoint.host, endpoint.port, refusal)
-            }
-            val raw = (refusal.cause as? Exception) ?: e
-            report(endpoint, classifyDialFailure(raw))
-            throw directPairFailure(endpoint, raw)
-        }
-        report(endpoint, classifyDialFailure(e))
-        throw directPairFailure(endpoint, e)
+        report(ep, dialOutcome)
     }
 
-    when (classifyPairResponseStatus(pairHttp.status)) {
-        DialDecision.SUCCEED -> {
-            val resp = PairResponse.fromJson(pairHttp.bodyText())
-            val caDer = pemToDer(resp.caChain.first(), "CERTIFICATE")
-            if (!startsWith(sha256(caDer), link.caFingerprintPrefix)) {
-                report(endpoint, DialOutcome.NOT_VERIFIED)
-                throw DirectPairNotVerifiedException(
-                    endpoint.host,
-                    endpoint.port,
-                    "pair response CA fingerprint did not match QR pin",
+    val opId = nextPairOpId.incrementAndGet()
+    onPairOpAllocated?.invoke(opId)
+    val reqJson = toJson(
+        mapOf(
+            "op_id" to opId,
+            "direct" to mapOf(
+                "candidates" to ordered.map { mapOf("host" to it.host, "port" to it.port) },
+                "nonce_hex" to link.nonce,
+                "ca_fp_prefix_hex" to hex(link.caFingerprintPrefix),
+            ),
+            "device_label" to deviceLabel,
+            "additional_fields" to mapOf("platform" to PairRequest.PLATFORM),
+            "stagger_ms" to directDialStaggerMs.coerceAtLeast(0L),
+            "strict_https" to true,
+        ),
+    )
+
+    when (val env = runCancellableSplPairStart(reqJson, opId)) {
+        is SplEnvelope.Ok -> {
+            val outcomes = parseOutcomesList(env.value["outcomes"])
+            outcomes.forEach(::reportOutcome)
+
+            val credMap = env.value["credential"] as? Map<*, *>
+                ?: throw IOException("spl_pair_start missing credential")
+            val winningMap = env.value["winning_endpoint"] as? Map<*, *>
+            val winningEndpoint = if (winningMap != null) {
+                DirectEndpoint(
+                    (winningMap["host"] as? String) ?: ordered.first().host,
+                    (winningMap["port"] as? Number)?.toInt() ?: ordered.first().port,
                 )
+            } else {
+                ordered.first()
             }
-            try {
-                assertDirectPairIdentity(resp.instanceId, resp.caChain.first(), caDer, peerLeafDer)
-            } catch (e: CaPinException) {
-                report(endpoint, DialOutcome.NOT_VERIFIED)
-                throw SSLException("direct pair response did not match the pinned CA", e)
-            }
-            report(endpoint, DialOutcome.CONNECTED)
-            val clientCertificate = certificateFromPem(resp.clientCert)
-            val clientDer = clientCertificate.encoded
-            if ("sha256:" + sha256Hex(clientDer) != resp.fingerprint) {
-                throw SSLException("pair response client fingerprint mismatch")
-            }
-            if (!clientCertificate.publicKey.encoded.contentEquals(material.publicKeySpki)) {
-                throw SSLException("pair response client certificate key mismatch")
-            }
+            val pairStatus = (env.value["pair_status"] as? Number)?.toInt() ?: 200
+            val privateKeyPem = credMap["client_key_pem"] as? String
+                ?: throw IOException("spl_pair_start credential missing client_key_pem")
+            val clientCertPem = credMap["client_cert_pem"] as? String
+                ?: throw IOException("spl_pair_start credential missing client_cert_pem")
+            val caChainPem = (credMap["ca_chain_pem"] as? List<*>)?.mapNotNull { it as? String }
+                ?.takeIf { it.isNotEmpty() }
+                ?: throw IOException("spl_pair_start credential missing ca_chain_pem")
+            val instanceId = credMap["instance_id"] as? String
+                ?: throw IOException("spl_pair_start credential missing instance_id")
+            val homeLabel = (credMap["home_label"] as? String) ?: ""
+            val relayOrigin = credMap["relay_origin"] as? String
+            val deviceToken = credMap["device_token"] as? String
+            val expiresAtUnix = (credMap["device_token_expires_at"] as? Number)?.toLong()
+            val expiresAt = expiresAtUnix?.let { Instant.ofEpochSecond(it).toString() }
+            val localEndpointsRaw = parseLocalEndpoints(credMap["local_endpoints"])
 
-            val bootstrapAccess = when (val access = resp.relayAccess) {
-                is PairRelayAccess.Object -> {
-                    when (val parsed = parseRelayAccessMap(access.fields, resp.instanceId)) {
-                        is RelayAccessResponse.Ready -> parsed
-                        else -> null
-                    }
-                }
-                else -> null
-            }
-
-            val credential = ClientCredential(material.privateKeyPem, resp.clientCert, resp.caChain)
+            val caDer = pemToDer(caChainPem.first(), "CERTIFICATE")
+            val clientDer = certificateFromPem(clientCertPem).encoded
+            val credential = ClientCredential(privateKeyPem, clientCertPem, caChainPem)
             val home = PairedHome(
-                instanceId = resp.instanceId,
-                homeLabel = resp.homeLabel,
-                relayOrigin = bootstrapAccess?.relayOrigin,
+                instanceId = instanceId,
+                homeLabel = homeLabel,
+                relayOrigin = relayOrigin,
                 caChainFingerprint = "sha256:" + sha256Hex(caDer),
                 clientCertFingerprint = "sha256:" + sha256Hex(clientDer),
                 observerHandle = null,
-                deviceToken = bootstrapAccess?.deviceToken,
-                expiresAt = bootstrapAccess?.expiresAt,
+                deviceToken = deviceToken,
+                expiresAt = expiresAt,
                 state = IdentityState.PAIRED,
             )
             return persistOrReturnDirectPairResult(
                 home = home,
                 credential = credential,
-                endpoint = endpoint,
-                knownEndpoints = (ordered + app.solstone.core.pl.advertisedDirectEndpoints(resp.localEndpoints)).distinct(),
-                handshakePinned = pinned,
-                pairStatus = pairHttp.status,
+                endpoint = winningEndpoint,
+                knownEndpoints = (ordered + advertisedDirectEndpoints(localEndpointsRaw)).distinct(),
+                handshakePinned = true,
+                pairStatus = pairStatus,
                 credentialStore = credentialStore,
                 identityStore = identityStore,
                 endpointStore = endpointStore,
@@ -353,286 +349,107 @@ private fun pairAndProbeWithCancel(
                 confirmation = confirmation,
             )
         }
-        DialDecision.TERMINAL -> {
-            report(endpoint, DialOutcome.CONNECTED)
-            throw DirectPairCodeExpiredException(endpoint.host, endpoint.port)
+        is SplEnvelope.Err -> {
+            val err = env.error
+            if (err.code == "cancelled") {
+                throw InterruptedIOException("direct pairing interrupted")
+            }
+            err.outcomes.forEach(::reportOutcome)
+            throw mapDirectPairError(err, ordered)
         }
-        DialDecision.ADVANCE -> {
-            report(endpoint, DialOutcome.CONNECTED)
-            throw directPairFailure(
-                endpoint,
-                IOException("pair failed HTTP " + pairHttp.status),
+    }
+}
+
+internal fun mapDirectPairError(err: SplAbiError, ordered: List<DirectEndpoint>): Exception {
+    val winnerOutcome = err.outcomes.firstOrNull { it.succeeded }
+    val windowClosedOutcome = err.outcomes.firstOrNull {
+        it.succeeded || it.errorCode == "pair_window_closed" || it.alertCode == ALERT_CERTIFICATE_REQUIRED
+    }
+    if (err.windowClosed == true) {
+        val ep = windowClosedOutcome?.let { DirectEndpoint(it.host, it.port) } ?: ordered.first()
+        val cause = if (err.alertCode == ALERT_CERTIFICATE_REQUIRED || err.code == "pair_window_closed") {
+            JournalRefusalException(
+                HandshakeFailure.TLS_REFUSED,
+                ALERT_CERTIFICATE_REQUIRED,
+                SSLException(err.message),
             )
+        } else {
+            null
         }
-    }
-}
-
-/**
- * Per-dial cancellation latch that closes registered sockets immediately when a sibling candidate
- * wins or the pairing is interrupted, unblocking [Socket.connect] and [SSLSocket.startHandshake].
- */
-internal class DialCancelSignal {
-    private val lock = Any()
-    private var cancelled = false
-    private val resources = mutableListOf<AutoCloseable>()
-
-    val isCancelled: Boolean
-        get() = synchronized(lock) { cancelled }
-
-    fun register(resource: AutoCloseable) {
-        val closeNow = synchronized(lock) {
-            if (cancelled) {
-                true
-            } else {
-                if (resources.none { it === resource }) {
-                    resources += resource
-                }
-                false
-            }
-        }
-        if (closeNow) runCatching { resource.close() }
+        return DirectPairCodeExpiredException(ep.host, ep.port, cause)
     }
 
-    fun unregister(resource: AutoCloseable) {
-        synchronized(lock) { resources.removeAll { it === resource } }
-    }
-
-    fun cancel() {
-        val toClose = synchronized(lock) {
-            if (cancelled) return
-            cancelled = true
-            resources.toList().also { resources.clear() }
-        }
-        toClose.forEach { runCatching { it.close() } }
-    }
-}
-
-/**
- * Opens a certless CA-pinned connection to one candidate in [ordered], without writing any
- * request bytes. Dials start in order, each [staggerMs] after the newest or immediately when the
- * newest in-flight dial fails (or none remain in flight). The first connection up is returned;
- * every other dial is cancelled and any late connection is closed before any request byte is sent.
- */
-private fun raceDirectDials(
-    ordered: List<DirectEndpoint>,
-    caFingerprintPrefix: ByteArray,
-    openSession: (DirectEndpoint, ByteArray, DialCancelSignal) -> CertlessSession,
-    staggerMs: Long,
-    report: (DirectEndpoint, DialOutcome) -> Unit,
-): Pair<DirectEndpoint, CertlessSession> {
-    if (ordered.isEmpty()) {
-        throw IOException("all pair candidates exhausted")
-    }
-
-    val lock = ReentrantLock()
-    val stateChanged = lock.newCondition()
-    val cancelSignals = Array(ordered.size) { DialCancelSignal() }
-    val dialThreads = arrayOfNulls<Thread>(ordered.size)
-
-    var nextIndex = 0
-    var inFlight = 0
-    var settled = false
-    var winner: Pair<Int, CertlessSession>? = null
-    var closedWindowRefusal: Pair<Int, Throwable>? = null
-    var fatalThrowable: Throwable? = null
-    val failures = ArrayList<Pair<Int, Exception>>(ordered.size)
-    var reportedFailureCount = 0
-    var nextStaggerDeadlineNanos = 0L
-    val staggerNanos = TimeUnit.MILLISECONDS.toNanos(staggerMs.coerceAtLeast(0L))
-
-    fun startNextDialLocked() {
-        if (Thread.currentThread().isInterrupted) {
-            throw InterruptedException()
-        }
-        val index = nextIndex++
-        val endpoint = ordered[index]
-        val signal = cancelSignals[index]
-        inFlight++
-        if (nextIndex < ordered.size) {
-            nextStaggerDeadlineNanos = System.nanoTime() + staggerNanos
-        }
-        val thread = Thread(
-            {
-                if (signal.isCancelled) {
-                    lock.withLock {
-                        inFlight--
-                        stateChanged.signalAll()
-                    }
-                    return@Thread
-                }
-                try {
-                    val session = openSession(endpoint, caFingerprintPrefix, signal)
-                    var mustClose = false
-                    lock.withLock {
-                        inFlight--
-                        if (settled) {
-                            mustClose = true
-                        } else {
-                            settled = true
-                            winner = index to session
-                            stateChanged.signalAll()
-                        }
-                    }
-                    if (mustClose) {
-                        runCatching { session.session.close() }
-                    }
-                } catch (e: Exception) {
-                    lock.withLock {
-                        inFlight--
-                        if (!settled) {
-                            val refusal = journalRefusalIn(e)
-                            if (refusal != null && refusal.alertCode == ALERT_CERTIFICATE_REQUIRED) {
-                                settled = true
-                                closedWindowRefusal = index to refusal
-                            } else {
-                                val recorded = if (refusal != null) (refusal.cause as? Exception) ?: e else e
-                                failures.add(index to recorded)
-                            }
-                            stateChanged.signalAll()
-                        }
-                    }
-                } catch (t: Throwable) {
-                    lock.withLock {
-                        inFlight--
-                        if (!settled) {
-                            settled = true
-                            fatalThrowable = t
-                            stateChanged.signalAll()
-                        }
-                    }
-                }
-            },
-            "direct-pair-dial-$index",
-        ).apply { isDaemon = true }
-        dialThreads[index] = thread
-        try {
-            thread.start()
-        } catch (t: Throwable) {
-            dialThreads[index] = null
-            inFlight--
-            throw t
-        }
-    }
-
-    fun cancelOtherDials(keepIndex: Int) {
-        for (i in ordered.indices) {
-            if (i == keepIndex) continue
-            cancelSignals[i].cancel()
-            dialThreads[i]?.interrupt()
-        }
-    }
-
-    fun abortAllLocked() {
-        var lateWinner: CertlessSession? = null
-        lock.withLock {
-            settled = true
-            lateWinner = winner?.second
-            winner = null
-        }
-        lateWinner?.let { runCatching { it.session.close() } }
-        cancelOtherDials(keepIndex = -1)
-    }
-
-    try {
-        if (Thread.currentThread().isInterrupted) {
-            lock.withLock { settled = true }
-            throw InterruptedIOException("direct pairing interrupted")
-        }
-
-        lock.withLock {
-            startNextDialLocked()
-        }
-
-        while (true) {
-            var toReport: List<Pair<Int, Exception>> = emptyList()
-            var done = false
-            lock.withLock {
-                if (reportedFailureCount < failures.size) {
-                    toReport = failures.subList(reportedFailureCount, failures.size).toList()
-                    reportedFailureCount = failures.size
-                }
-                if (
-                    !settled &&
-                    toReport.isNotEmpty() &&
-                    nextIndex < ordered.size &&
-                    (inFlight == 0 || toReport.any { it.first == nextIndex - 1 })
-                ) {
-                    startNextDialLocked()
-                }
-                if (settled || (inFlight == 0 && nextIndex == ordered.size)) {
-                    settled = true
-                    done = true
-                }
-            }
-            for ((idx, err) in toReport) {
-                report(ordered[idx], classifyDialFailure(err))
-            }
-            if (done) break
-
-            lock.withLock {
-                while (!settled && reportedFailureCount == failures.size && (inFlight > 0 || nextIndex < ordered.size)) {
-                    if (Thread.currentThread().isInterrupted) {
-                        throw InterruptedException()
-                    }
-                    if (nextIndex < ordered.size) {
-                        val remaining = nextStaggerDeadlineNanos - System.nanoTime()
-                        if (remaining <= 0L) {
-                            startNextDialLocked()
-                            continue
-                        }
-                        stateChanged.awaitNanos(remaining)
-                    } else {
-                        stateChanged.await()
-                    }
-                }
-            }
-        }
-    } catch (_: InterruptedException) {
-        abortAllLocked()
-        Thread.currentThread().interrupt()
-        throw InterruptedIOException("direct pairing interrupted")
-    } catch (t: Throwable) {
-        abortAllLocked()
-        throw t
-    }
-
-    val won = winner
-    if (won != null) {
-        cancelOtherDials(keepIndex = won.first)
-        if (Thread.currentThread().isInterrupted) {
-            runCatching { won.second.session.close() }
-            throw InterruptedIOException("direct pairing interrupted")
-        }
-        return ordered[won.first] to won.second
-    }
-
-    cancelOtherDials(keepIndex = -1)
-
-    fatalThrowable?.let { throw it }
-
-    closedWindowRefusal?.let { (index, refusal) ->
-        val endpoint = ordered[index]
-        report(endpoint, DialOutcome.CONNECTED)
-        throw DirectPairCodeExpiredException(endpoint.host, endpoint.port, refusal)
-    }
-
-    // Pick the final error in dial order, not finish order.
-    val orderedFailures = failures.sortedBy { it.first }
-    val firstCaMismatch = orderedFailures.firstOrNull { (_, err) ->
-        err is SSLException && err.message == PAIR_TLS_CA_PIN_MISMATCH
-    }?.let { (index, _) -> ordered[index] }
-    if (firstCaMismatch != null) {
-        throw DirectPairNotVerifiedException(
-            firstCaMismatch.host,
-            firstCaMismatch.port,
+    if (err.code == "unknown_journal" ||
+        err.failure == "unknown_journal" ||
+        err.unknownJournalAddress != null ||
+        err.unknownJournalJid != null
+    ) {
+        val ep = err.outcomes
+            .sortedBy { it.ordinal }
+            .firstOrNull { it.errorCode == "unknown_journal" }
+            ?.let { DirectEndpoint(it.host, it.port) }
+            ?: ordered.first()
+        return DirectPairNotVerifiedException(
+            ep.host,
+            ep.port,
             "scanned a pair link whose host did not match its CA pin",
         )
     }
-    val last = orderedFailures.lastOrNull()
-    val endpoint = last?.let { ordered[it.first] }
-    val failure = last?.second ?: IOException("all pair candidates exhausted")
-    throw directPairFailure(endpoint, failure)
+
+    if (err.code == "pairing") {
+        if (err.message.contains("direct pinned ca not found", ignoreCase = true)) {
+            val ep = winnerOutcome?.let { DirectEndpoint(it.host, it.port) } ?: ordered.first()
+            return DirectPairNotVerifiedException(
+                ep.host,
+                ep.port,
+                "pair response CA fingerprint did not match QR pin",
+            )
+        }
+        return SSLException(err.message)
+    }
+
+    if (err.code == "pair_link") {
+        return IllegalArgumentException(err.message)
+    }
+
+    val ep = winnerOutcome?.let { DirectEndpoint(it.host, it.port) }
+        ?: err.outcomes.maxByOrNull { it.ordinal }?.let { DirectEndpoint(it.host, it.port) }
+        ?: ordered.lastOrNull()
+    val cause: Exception = when {
+        err.httpStatus != null -> IOException("pair failed HTTP ${err.httpStatus}")
+        err.alertCode != null || err.code == "tls" -> SSLException(err.message)
+        err.timedOut == true || err.code == "timed_out" -> SocketTimeoutException(err.message)
+        err.code == "io" -> mapRustIoException(err.message)
+        else -> IOException(err.message)
+    }
+    return directPairFailure(ep, cause)
 }
+
+internal fun parseOutcomesList(raw: Any?): List<SplCandidateOutcome> =
+    (raw as? List<*>)?.mapNotNull { item ->
+        val map = item as? Map<*, *> ?: return@mapNotNull null
+        val host = map["host"] as? String ?: return@mapNotNull null
+        val port = (map["port"] as? Number)?.toInt() ?: return@mapNotNull null
+        SplCandidateOutcome(
+            ordinal = (map["ordinal"] as? Number)?.toInt() ?: 0,
+            host = host,
+            port = port,
+            succeeded = map["succeeded"] == true,
+            errorCode = map["error_code"] as? String,
+            alertCode = (map["alert_code"] as? Number)?.toInt(),
+            unknownJournalJid = map["unknown_journal_jid"] as? String,
+        )
+    }.orEmpty()
+
+internal fun parseLocalEndpoints(raw: Any?): List<Map<String, Any?>> =
+    (raw as? List<*>)?.mapNotNull { item ->
+        val map = item as? Map<*, *> ?: return@mapNotNull null
+        LinkedHashMap<String, Any?>().also { out ->
+            for ((k, v) in map) {
+                if (k is String) out[k] = v
+            }
+        }
+    }.orEmpty()
 
 internal fun directPairFailure(endpoint: DirectEndpoint?, failure: Exception): Exception =
     if (endpoint == null) failure else DirectPairEndpointException(endpoint.host, endpoint.port, failure)
@@ -653,7 +470,7 @@ internal fun persistOrReturnDirectPairResult(
     relayAccessCoordinator: RelayAccessRefreshCoordinator? = null,
     journalMarkStore: JournalMarkStore? = null,
     journalIdentityCoordinator: JournalIdentityRefreshCoordinator? = null,
-    publisher: app.solstone.core.identity.PairingPublisher? = null,
+    publisher: PairingPublisher? = null,
     confirmation: JournalConfirmationStore? = null,
     knownEndpoints: List<DirectEndpoint> = listOf(endpoint),
 ): PairProbeResult {
@@ -768,29 +585,24 @@ internal fun persistOrReturnDirectPairResult(
     )
 }
 
-
-
 /**
  * Open an authenticated mTLS PL session to [endpoint] using a previously persisted
- * [credential] and wrap it as a reusable [ConscryptPlHttpClient]. This is the seam a
- * paired observer reuses across process restarts to register, ingest, and reconcile —
- * pairing happens once (see [pairAndProbe]); every later request opens an authenticated
- * client from the stored credential. Caller owns the returned client and must close it.
+ * [credential] and wrap it as a reusable [ConscryptPlHttpClient].
  */
 fun openAuthenticatedClient(
     endpoint: DirectEndpoint,
     credential: ClientCredential,
     streamObserver: PlStreamObserver? = null,
     directDialObserver: DirectDialObserver? = null,
-    verdictListener: app.solstone.core.pl.JournalVerdictListener? = null,
+    verdictListener: JournalVerdictListener? = null,
 ): ConscryptPlHttpClient =
     ConscryptPlHttpClient(
-        openAuthenticatedSession(
-            endpoint,
-            credential,
-            streamObserver,
-            directDialObserver,
-            verdictListener,
+        RustSplSession.openDirect(
+            endpoint = endpoint,
+            credential = credential,
+            streamObserver = streamObserver,
+            directDialObserver = directDialObserver,
+            verdictListener = verdictListener,
         ),
     )
 
@@ -806,138 +618,6 @@ fun openAuthenticatedLeaseClient(lease: PairingLease): ConscryptPlHttpClient = w
         lease.deviceToken,
         lease.credential,
     )
-}
-
-internal class CertlessSession(
-    val session: MuxSession,
-    val handshakePinned: Boolean,
-    /** The leaf the handshake proved. The real opener always sets it. */
-    val peerLeafDer: ByteArray? = null,
-)
-
-/**
- * The handshake checks the peer's certificate chain against the pairing link's CA pin before this
- * client's Finished (`proto/session.md` § 7). Once it completes, the journal's pairing-window
- * verdict is still to come, so the session reads through a [VerdictWindowDuplex] that surfaces a
- * received fatal alert before the journal's first application byte.
- */
-internal fun openCertlessSession(
-    endpoint: DirectEndpoint,
-    caFingerprintPrefix: ByteArray,
-    cancelSignal: DialCancelSignal? = null,
-): CertlessSession {
-    if (cancelSignal?.isCancelled == true) {
-        throw InterruptedIOException("direct pair dial cancelled")
-    }
-    val check = DirectPairingPeerCheck(caFingerprintPrefix)
-    val socket = connectedSslSocket(
-        directPairingFactory(check),
-        endpoint.host,
-        endpoint.port,
-        cancelSignal = cancelSignal,
-    )
-    try {
-        // Bound the TLS handshake to CONNECT_TIMEOUT_MS too so a peer that completes TCP and
-        // stalls TLS does not hold the dial for SOCKET_TIMEOUT_MS, then restore SOCKET_TIMEOUT_MS
-        // before handing the session to the pair request.
-        socket.soTimeout = CONNECT_TIMEOUT_MS
-        socket.enabledProtocols = requireTls13(socket.supportedProtocols)
-        try {
-            socket.startHandshake()
-        } catch (e: Exception) {
-            check.pinMismatch?.let { throw SSLException(PAIR_TLS_CA_PIN_MISMATCH, it) }
-            throw e
-        }
-        val leafDer = check.peerLeafDer
-        if (!check.verified || leafDer == null) {
-            throw SSLException(PAIR_TLS_CA_PIN_MISMATCH)
-        }
-        if (cancelSignal?.isCancelled == true) {
-            throw InterruptedIOException("direct pair dial cancelled")
-        }
-        socket.soTimeout = SOCKET_TIMEOUT_MS
-        val duplex = VerdictWindowDuplex(SocketByteDuplex(socket), listener = null)
-        val session = MuxSession(duplex)
-        // Ownership transfers to the race coordinator only once the session is constructed.
-        cancelSignal?.unregister(socket)
-        return CertlessSession(session, true, leafDer)
-    } catch (t: Throwable) {
-        cancelSignal?.unregister(socket)
-        runCatching { socket.close() }
-        throw t
-    }
-}
-
-/**
- * The handshake checks the journal's certificate against the pinned CA before this client's
- * Finished. Once it completes, the journal's verdict on this device is still to come, so the
- * session reads through a [VerdictWindowDuplex] that names a refusal and tells [verdictListener].
- */
-private fun openAuthenticatedSession(
-    endpoint: DirectEndpoint,
-    credential: ClientCredential,
-    streamObserver: PlStreamObserver?,
-    directDialObserver: DirectDialObserver?,
-    verdictListener: app.solstone.core.pl.JournalVerdictListener?,
-): MuxSession {
-    val check = JournalPeerCheck(credential)
-    val socket = connectedSslSocket(
-        authenticatedFactory(credential, check),
-        endpoint.host,
-        endpoint.port,
-        directDialObserver,
-    )
-    try {
-        configureSocket(socket)
-        try {
-            socket.startHandshake()
-        } catch (e: Exception) {
-            throw check.explain(e, app.solstone.core.pl.displayAddress(endpoint.host, endpoint.port))
-        }
-        val raw = SocketByteDuplex(socket)
-        val duplex = if (check.verified) VerdictWindowDuplex(raw, verdictListener) else raw
-        return MuxSession(duplex, streamObserver)
-    } catch (e: Exception) {
-        socket.close()
-        throw e
-    }
-}
-
-private fun notifyDirectDialObserver(
-    observer: DirectDialObserver?,
-    endpoint: DirectEndpoint,
-) {
-    try {
-        observer?.onDirectDialAttempt(endpoint.host, endpoint.port)
-    } catch (_: Throwable) {
-        // Optional gate telemetry must never change the production direct dial.
-    }
-}
-
-private fun connectedSslSocket(
-    factory: SSLSocketFactory,
-    host: String,
-    port: Int,
-    directDialObserver: DirectDialObserver? = null,
-    cancelSignal: DialCancelSignal? = null,
-): SSLSocket {
-    val plainSocket = Socket()
-    cancelSignal?.register(plainSocket)
-    try {
-        if (cancelSignal?.isCancelled == true) {
-            throw InterruptedIOException("direct pair dial cancelled")
-        }
-        notifyDirectDialObserver(directDialObserver, DirectEndpoint(host, port))
-        plainSocket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-        val sslSocket = factory.createSocket(plainSocket, host, port, true) as SSLSocket
-        cancelSignal?.register(sslSocket)
-        cancelSignal?.unregister(plainSocket)
-        return sslSocket
-    } catch (t: Throwable) {
-        cancelSignal?.unregister(plainSocket)
-        runCatching { plainSocket.close() }
-        throw t
-    }
 }
 
 fun readLocalIPv4Interfaces(): List<LocalIPv4Interface> {
@@ -965,11 +645,4 @@ fun readLocalIPv4Interfaces(): List<LocalIPv4Interface> {
     }
 }
 
-private fun configureSocket(socket: SSLSocket) {
-    socket.soTimeout = SOCKET_TIMEOUT_MS
-    socket.enabledProtocols = requireTls13(socket.supportedProtocols)
-}
-
-private const val CONNECT_TIMEOUT_MS = 5000
 private const val DIRECT_DIAL_STAGGER_MS = 500L
-internal const val PAIR_TLS_CA_PIN_MISMATCH = "pair TLS peer chain did not match QR CA pin"

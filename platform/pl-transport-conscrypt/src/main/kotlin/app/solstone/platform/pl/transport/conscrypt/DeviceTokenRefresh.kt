@@ -3,16 +3,16 @@
 
 package app.solstone.platform.pl.transport.conscrypt
 
-import app.solstone.core.pl.parseRelayTokenReplacement
 import app.solstone.core.pl.inspectRelayTokenPayload
-import app.solstone.core.pl.isRelayTokenUsableNow
 import app.solstone.core.pl.isRelayTokenWithinRefreshGrace
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.parseLegacyDeviceTokenJwt
 import app.solstone.core.pl.parseProductionRelayOrigin
 import app.solstone.core.pl.parseRelayAccessJwtV2
-import app.solstone.core.pl.parseRfc3339ToEpochSeconds
+import app.solstone.core.pl.parseRelayTokenReplacement
 import app.solstone.core.pl.toJson
+import app.solstone.core.rust.PhoneRust
+import java.time.Instant
 
 sealed interface DeviceTokenRefresh {
     data class Refreshed(val deviceToken: String, val expiresAt: String?) : DeviceTokenRefresh {
@@ -52,8 +52,33 @@ fun refreshDeviceToken(
     return try {
         val origin = parseProductionRelayOrigin(relayOrigin) ?: return DeviceTokenRefresh.TransientError
         val decoded = decodeCurrentToken(currentToken) ?: return DeviceTokenRefresh.TransientError
-        if (!isRelayTokenWithinRefreshGrace(decoded.exp, nowEpochMs ?: System.currentTimeMillis())) {
+        val nowMs = nowEpochMs ?: System.currentTimeMillis()
+        if (!isRelayTokenWithinRefreshGrace(decoded.exp, nowMs)) {
             return DeviceTokenRefresh.ReconnectNeeded
+        }
+
+        if (poster === RustDefaultHttpsPoster) {
+            val reqJson = toJson(
+                mapOf(
+                    "relay_origin" to origin.httpsBase,
+                    "current_token" to currentToken,
+                    "strict_https" to true,
+                ),
+            )
+            return when (val env = invokeSpl(reqJson) { PhoneRust.splRefreshDeviceToken(it) }) {
+                is SplEnvelope.Ok -> when (env.value["outcome"] as? String) {
+                    "refreshed" -> {
+                        val nextToken = env.value["device_token"] as? String
+                            ?: return DeviceTokenRefresh.TransientError
+                        val expiresUnix = (env.value["expires_at"] as? Number)?.toLong()
+                        val expiresAt = expiresUnix?.let { Instant.ofEpochSecond(it).toString() }
+                        DeviceTokenRefresh.Refreshed(nextToken, expiresAt)
+                    }
+                    "reconnect_needed" -> DeviceTokenRefresh.ReconnectNeeded
+                    else -> DeviceTokenRefresh.TransientError
+                }
+                is SplEnvelope.Err -> DeviceTokenRefresh.TransientError
+            }
         }
 
         val requestPayload = mapOf(
@@ -61,11 +86,15 @@ fun refreshDeviceToken(
             "protocol_version" to 2,
         )
         val body = toJson(requestPayload).toByteArray(Charsets.UTF_8)
-        val response = poster.post("${origin.httpsBase}/token/refresh", body, JSON_HEADERS)
+        val response = try {
+            poster.post("${origin.httpsBase}/token/refresh", body, JSON_HEADERS)
+        } finally {
+            body.fill(0)
+        }
         when (response.status) {
             200 -> {
                 val root = parseJson(response.bodyText()) as? Map<*, *> ?: return DeviceTokenRefresh.TransientError
-                val replacement = parseRelayTokenReplacement(root, decoded.instanceId, decoded.isV2, nowEpochMs ?: System.currentTimeMillis())
+                val replacement = parseRelayTokenReplacement(root, decoded.instanceId, decoded.isV2, nowMs)
                     ?: return DeviceTokenRefresh.TransientError
                 DeviceTokenRefresh.Refreshed(replacement.token, replacement.expiresAt)
             }

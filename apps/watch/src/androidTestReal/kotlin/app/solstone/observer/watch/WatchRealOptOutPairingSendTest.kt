@@ -11,6 +11,8 @@ import androidx.work.WorkManager
 import app.solstone.core.model.IdentityState
 import app.solstone.core.observer.INGEST_PATH
 import app.solstone.core.observer.SEGMENTS_PATH
+import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.RelayPairLink
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.core.sources.WATCH_STREAM
@@ -18,24 +20,36 @@ import app.solstone.observer.harness.RealPairProbe
 import app.solstone.observer.harness.RealRelayPairProbe
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
-import app.solstone.platform.pl.transport.conscrypt.OkHttpHttpsPoster
-import app.solstone.platform.pl.transport.conscrypt.OkHttpRelayPairDialer
+import app.solstone.platform.pl.transport.conscrypt.HttpsPoster
+import app.solstone.platform.pl.transport.conscrypt.RelayDialSession
+import app.solstone.platform.pl.transport.conscrypt.RelayPairDialer
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.plStoreDir
 import app.solstone.platform.work.syncStores
+import app.solstone.testing.FLAG_CLOSE
+import app.solstone.testing.FLAG_DATA
+import app.solstone.testing.FLAG_OPEN
 import app.solstone.testing.JournalLoopbackStandIn
-import okhttp3.OkHttpClient
+import app.solstone.testing.encodeFrame
+import app.solstone.testing.indexOf
+import app.solstone.testing.readRawMuxFrame
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.URL
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
@@ -81,7 +95,7 @@ class WatchRealOptOutPairingSendTest {
         db.close()
     }
 
-    private fun buildStandInOkHttpClient(caCert: X509Certificate): OkHttpClient {
+    private fun buildStandInSslContext(caCert: X509Certificate): SSLContext {
         val trustStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
             load(null, null)
             setCertificateEntry("ca", caCert)
@@ -90,12 +104,80 @@ class WatchRealOptOutPairingSendTest {
             init(trustStore)
         }
         val trustManager = tmf.trustManagers.filterIsInstance<X509TrustManager>().first()
-        val sslContext = SSLContext.getInstance("TLS").apply {
+        return SSLContext.getInstance("TLS").apply {
             init(null, arrayOf(trustManager), SecureRandom())
         }
-        return OkHttpClient.Builder()
-            .sslSocketFactory(sslContext.socketFactory, trustManager)
-            .build()
+    }
+
+    private fun standInHttpsPoster(sslContext: SSLContext): HttpsPoster = HttpsPoster { url, body, headers ->
+        val conn = (URL(url).openConnection() as HttpsURLConnection).apply {
+            sslSocketFactory = sslContext.socketFactory
+            hostnameVerifier = HostnameVerifier { _, _ -> true }
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 5_000
+            readTimeout = 5_000
+            headers.forEach { (k, v) -> setRequestProperty(k, v) }
+        }
+        try {
+            conn.outputStream.use { it.write(body) }
+            val status = conn.responseCode
+            val stream = if (status in 200..399) conn.inputStream else conn.errorStream
+            val respBytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+            HttpResponse(status, emptyMap(), respBytes)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun standInRelayPairDialer(sslContext: SSLContext): RelayPairDialer = RelayPairDialer { host, port, _ ->
+        val socket = (sslContext.socketFactory.createSocket() as SSLSocket).apply {
+            enabledProtocols = arrayOf("TLSv1.3")
+            soTimeout = 10_000
+            connect(InetSocketAddress(host, port), 5_000)
+            startHandshake()
+        }
+        val chain = socket.session.peerCertificates.map { it.encoded }
+        val client = object : PlHttpClient {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                val payload = body ?: ByteArray(0)
+                val reqHead = buildString {
+                    append("$method $path HTTP/1.1\r\n")
+                    append("Host: spl.local\r\n")
+                    headers.forEach { (k, v) -> append("$k: $v\r\n") }
+                    append("Content-Length: ${payload.size}\r\n\r\n")
+                }.toByteArray(Charsets.US_ASCII)
+                socket.outputStream.write(encodeFrame(1, FLAG_OPEN or FLAG_DATA or FLAG_CLOSE, reqHead + payload))
+                socket.outputStream.flush()
+                val assembled = ByteArrayOutputStream()
+                while (true) {
+                    val frame = readRawMuxFrame(socket.inputStream) ?: break
+                    if (frame.streamId == 1) {
+                        assembled.write(frame.payload)
+                        if ((frame.flags and FLAG_CLOSE) != 0) break
+                    }
+                }
+                val raw = assembled.toByteArray()
+                val marker = "\r\n\r\n".toByteArray(Charsets.US_ASCII)
+                val split = indexOf(raw, marker)
+                val headStr = String(raw, 0, split, Charsets.ISO_8859_1)
+                val status = headStr.substringBefore("\r\n").split(" ")[1].toInt()
+                val respBody = raw.copyOfRange(split + marker.size, raw.size)
+                return HttpResponse(status, emptyMap(), respBody)
+            }
+        }
+        object : RelayDialSession {
+            override val client: PlHttpClient = client
+            override val peerLeafCertificateDer: ByteArray? = chain.firstOrNull()
+            override val peerCertificateChainDer: List<ByteArray> = chain
+            override fun close() = socket.close()
+        }
     }
 
     @Test
@@ -165,7 +247,7 @@ class WatchRealOptOutPairingSendTest {
         standIn.relayEnrollStatus = 503
         seedWatchSegments(db, spoolDir, MAIN_STREAM, standIn.instanceId)
         val stores = syncStores(context)
-        val standInClient = buildStandInOkHttpClient(standIn.caCert)
+        val standInSsl = buildStandInSslContext(standIn.caCert)
         val relayPairProbe = RealRelayPairProbe(
             credentialStore = stores.credentialStore,
             identityStore = stores.identityStore,
@@ -178,8 +260,8 @@ class WatchRealOptOutPairingSendTest {
             journalIdentityCoordinator = stores.journalIdentityCoordinator,
             publisher = stores.publisher,
             confirmation = stores.journalConfirmationStore,
-            poster = OkHttpHttpsPoster(standInClient),
-            dialer = OkHttpRelayPairDialer(client = standInClient),
+            poster = standInHttpsPoster(standInSsl),
+            dialer = standInRelayPairDialer(standInSsl),
         )
 
         val relayLink = RelayPairLink(

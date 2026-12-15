@@ -7,6 +7,15 @@ import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 
+const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+const val MAX_BROWSER_RESPONSE_BYTES = 16 * 1024 * 1024
+const val SESSION_UNUSABLE = "PL session unusable"
+const val SOCKET_TIMEOUT_MS = 30000
+
+data class HttpResponse(val status: Int, val headers: Map<String, String>, val body: ByteArray) {
+    fun bodyText(): String = body.toString(Charsets.UTF_8)
+}
+
 interface StreamingBody : Closeable {
     val contentLength: Long
     fun readChunk(target: ByteArray, offset: Int, length: Int): Int
@@ -58,4 +67,3 @@ interface PlHttpClient {
         }
     }
 }
-

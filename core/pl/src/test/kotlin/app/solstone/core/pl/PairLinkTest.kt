@@ -142,6 +142,14 @@ class PairLinkTest {
         assertFailsWith<IllegalArgumentException> {
             parsePairLink(withBlob(relayWindowBlob("abc") + 0x00.toByte()))
         }
+        for (badOrigin in listOf("http://relay.example", "ws://relay.example", "https://relay.example/", "https://user:pass@relay.example", "https://relay.example/path")) {
+            val link = withBlob(relayWindowBlob(badOrigin))
+            val ex = assertFailsWith<PairLinkRefusedException>(badOrigin) {
+                parsePairLink(link)
+            }
+            assertEquals(PairLinkRefusal.BadRelayOrigin, ex.refusal, badOrigin)
+            assertEquals(PairLinkAcceptance.Rejected, acceptPairLink(link), badOrigin)
+        }
     }
 
     @Test

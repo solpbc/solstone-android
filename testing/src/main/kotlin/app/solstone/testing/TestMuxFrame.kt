@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 sol pbc
 
-package app.solstone.core.pl
+package app.solstone.testing
+
+import java.io.EOFException
+import java.io.InputStream
+import java.io.OutputStream
 
 const val FLAG_OPEN = 0x01
 const val FLAG_DATA = 0x02
@@ -12,7 +16,8 @@ const val FLAG_PING = 0x20
 const val FLAG_PONG = 0x40
 const val FLAG_RESERVED = 0x80
 
-val VALID_RECEIVE_FLAGS = setOf(0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x10, 0x20, 0x40)
+const val INITIAL_SEND_WINDOW = 1024 * 1024
+const val MAX_DATA_CHUNK_BYTES = 64 * 1024
 
 class Frame(
     val streamId: Int,
@@ -64,12 +69,12 @@ fun encodeWindowCredit(n: Int): ByteArray = byteArrayOf(
     (n and 0xff).toByte(),
 )
 
-fun decodeWindowCredit(buf: ByteArray): Int {
-    if (buf.size < 4) return 0
-    return ((buf[0].toInt() and 0xff) shl 24) or
-        ((buf[1].toInt() and 0xff) shl 16) or
-        ((buf[2].toInt() and 0xff) shl 8) or
-        (buf[3].toInt() and 0xff)
+fun decodeWindowCredit(payload: ByteArray): Long {
+    require(payload.size == 4) { "invalid window payload length: ${payload.size}" }
+    return ((payload[0].toLong() and 0xff) shl 24) or
+        ((payload[1].toLong() and 0xff) shl 16) or
+        ((payload[2].toLong() and 0xff) shl 8) or
+        (payload[3].toLong() and 0xff)
 }
 
 fun decodeFrame(buf: ByteArray, offset: Int = 0): DecodedFrame {
@@ -93,27 +98,60 @@ fun decodeFrame(buf: ByteArray, offset: Int = 0): DecodedFrame {
     )
 }
 
-fun controlPong(frame: Frame): Frame? =
-    if (frame.streamId == 0 && frame.flags == FLAG_PING && frame.payload.size == 8) {
-        Frame(0, FLAG_PONG, frame.payload)
-    } else {
-        null
+fun readRawMuxFrame(input: InputStream): Frame? {
+    val header = ByteArray(8)
+    var off = 0
+    while (off < 8) {
+        val n = input.read(header, off, 8 - off)
+        if (n < 0) return if (off == 0) null else throw EOFException("truncated mux header")
+        off += n
     }
-
-class FrameDialer(initialStreamId: Int = 1) {
-    var nextStreamId = initialStreamId
-        private set
-
-    fun allocate(): Int {
-        val id = nextStreamId
-        if (id <= 0) {
-            throw IllegalStateException("Stream ID allocation exhausted")
-        }
-        if (id == Int.MAX_VALUE) {
-            nextStreamId = -1
-            return id
-        }
-        nextStreamId += 2
-        return id
+    val streamId = ((header[0].toInt() and 0xff) shl 24) or
+        ((header[1].toInt() and 0xff) shl 16) or
+        ((header[2].toInt() and 0xff) shl 8) or
+        (header[3].toInt() and 0xff)
+    val flags = header[4].toInt() and 0xff
+    val length = ((header[5].toInt() and 0xff) shl 16) or
+        ((header[6].toInt() and 0xff) shl 8) or
+        (header[7].toInt() and 0xff)
+    val payload = ByteArray(length)
+    var pOff = 0
+    while (pOff < length) {
+        val n = input.read(payload, pOff, length - pOff)
+        if (n < 0) throw EOFException("truncated mux payload")
+        pOff += n
     }
+    return Frame(streamId, flags, payload)
+}
+
+/**
+ * Reads the next non-control mux frame, answering any stream-0 [FLAG_PING] with [FLAG_PONG]
+ * so synthetic test servers satisfy the shared Rust session's eager connect verdict probe.
+ */
+fun readNextStreamFrame(input: InputStream, output: OutputStream): Frame? {
+    while (true) {
+        val frame = readRawMuxFrame(input) ?: return null
+        if (frame.streamId == 0 && frame.flags == FLAG_PING) {
+            output.write(encodeFrame(0, FLAG_PONG, frame.payload))
+            output.flush()
+            continue
+        }
+        return frame
+    }
+}
+
+fun indexOf(haystack: ByteArray, needle: ByteArray, start: Int = 0): Int {
+    var i = maxOf(0, start)
+    while (i <= haystack.size - needle.size) {
+        var matched = true
+        for (j in needle.indices) {
+            if (haystack[i + j] != needle[j]) {
+                matched = false
+                break
+            }
+        }
+        if (matched) return i
+        i += 1
+    }
+    return -1
 }

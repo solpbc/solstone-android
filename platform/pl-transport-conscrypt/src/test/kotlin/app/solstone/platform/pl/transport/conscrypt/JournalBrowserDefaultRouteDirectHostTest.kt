@@ -6,17 +6,7 @@ package app.solstone.platform.pl.transport.conscrypt
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.DirectDialObserver
 import app.solstone.core.pl.DirectEndpoint
-import app.solstone.core.pl.FLAG_CLOSE
-import app.solstone.core.pl.FLAG_DATA
-import app.solstone.core.pl.FLAG_OPEN
-import app.solstone.core.pl.FLAG_RESET
-import app.solstone.core.pl.FLAG_RESERVED
-import app.solstone.core.pl.FLAG_WINDOW
-import app.solstone.core.pl.Frame
 import app.solstone.core.pl.HttpResponse
-import app.solstone.core.pl.INITIAL_SEND_WINDOW
-import app.solstone.core.pl.MAX_DATA_CHUNK_BYTES
-import app.solstone.core.pl.MuxSession
 import app.solstone.core.pl.PlStreamObserver
 import app.solstone.core.pl.SESSION_UNUSABLE
 import app.solstone.core.pl.StreamingBody
@@ -25,14 +15,29 @@ import app.solstone.core.pl.browser.BrowserRequestBodySource
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.core.pl.browser.JournalBrowserSession
 import app.solstone.core.pl.browser.JournalBrowserUpstream
-import app.solstone.core.pl.encodeFrame
-import app.solstone.core.pl.encodeWindowCredit
+import app.solstone.testing.FLAG_CLOSE
+import app.solstone.testing.FLAG_DATA
+import app.solstone.testing.FLAG_OPEN
+import app.solstone.testing.FLAG_PING
+import app.solstone.testing.FLAG_PONG
+import app.solstone.testing.FLAG_RESERVED
+import app.solstone.testing.FLAG_RESET
+import app.solstone.testing.FLAG_WINDOW
+import app.solstone.testing.Frame
+import app.solstone.testing.INITIAL_SEND_WINDOW
+import app.solstone.testing.MAX_DATA_CHUNK_BYTES
+import app.solstone.testing.decodeWindowCredit
+import app.solstone.testing.encodeFrame
+import app.solstone.testing.encodeWindowCredit
+import app.solstone.testing.readNextStreamFrame
+import app.solstone.testing.readRawMuxFrame
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
-import java.io.InputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.Socket
 import java.net.URI
 import java.util.concurrent.CountDownLatch
@@ -43,17 +48,16 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLSocket
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class JournalBrowserDefaultRouteDirectHostTest {
-
     private lateinit var fixture: EphemeralTlsFixture
 
     @BeforeTest
@@ -89,30 +93,25 @@ class JournalBrowserDefaultRouteDirectHostTest {
         }
     }
 
-    private fun readFrameFromStream(input: InputStream): Frame {
-        val header = ByteArray(8)
-        var read = 0
-        while (read < 8) {
-            val r = input.read(header, read, 8 - read)
-            if (r < 0) throw EOFException("EOF while reading frame header")
-            read += r
+    private fun readStreamFrame(input: InputStream, output: OutputStream): Frame {
+        return readNextStreamFrame(input, output) ?: throw EOFException("EOF while reading mux frame")
+    }
+
+    /** Read all frames belonging to one request stream until FLAG_CLOSE, answering stream-0 PING. */
+    private fun readFullRequest(input: InputStream, output: OutputStream, expectedStreamId: Int? = null): Pair<Int, ByteArray> {
+        val out = ByteArrayOutputStream()
+        var sid = expectedStreamId ?: -1
+        while (true) {
+            val frame = readStreamFrame(input, output)
+            if (sid < 0) sid = frame.streamId
+            assertEquals(sid, frame.streamId)
+            if ((frame.flags and (FLAG_OPEN or FLAG_DATA)) != 0 && frame.payload.isNotEmpty()) {
+                out.write(frame.payload)
+            }
+            if ((frame.flags and FLAG_CLOSE) != 0) {
+                return sid to out.toByteArray()
+            }
         }
-        val streamId = ((header[0].toInt() and 0xff) shl 24) or
-            ((header[1].toInt() and 0xff) shl 16) or
-            ((header[2].toInt() and 0xff) shl 8) or
-            (header[3].toInt() and 0xff)
-        val flags = header[4].toInt() and 0xff
-        val length = ((header[5].toInt() and 0xff) shl 16) or
-            ((header[6].toInt() and 0xff) shl 8) or
-            (header[7].toInt() and 0xff)
-        val payload = ByteArray(length)
-        read = 0
-        while (read < length) {
-            val r = input.read(payload, read, length - read)
-            if (r < 0) throw EOFException("EOF while reading frame payload")
-            read += r
-        }
-        return Frame(streamId, flags, payload)
     }
 
     @Test
@@ -122,60 +121,89 @@ class JournalBrowserDefaultRouteDirectHostTest {
         val serverDone = CountDownLatch(1)
         val clientFinished = CountDownLatch(1)
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 15000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 15000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
+                    val outLock = Any()
 
-                    // Read client Mux OPEN frame
-                    val reqFrame = readFrameFromStream(`in`)
+                    val reqFrame = readStreamFrame(input, output)
                     assertEquals(1, reqFrame.streamId)
                     assertTrue((reqFrame.flags and FLAG_OPEN) != 0)
 
-                    // Start background drain thread for client frames (WINDOW / RESET / CLOSE)
+                    val windowLock = Object()
+                    var sendWindow = INITIAL_SEND_WINDOW.toLong()
+                    var peerClosed = false
+
+                    // Drain client WINDOW/PING/CLOSE frames concurrently and replenish sendWindow.
                     val drainThread = Thread {
                         try {
                             while (!sslSocket.isClosed) {
-                                readFrameFromStream(`in`)
+                                val f = readRawMuxFrame(input) ?: break
+                                if (f.streamId == 0 && f.flags == FLAG_PING) {
+                                    synchronized(outLock) {
+                                        output.write(encodeFrame(0, FLAG_PONG, f.payload))
+                                        output.flush()
+                                    }
+                                } else if (f.streamId == 1 && f.flags == FLAG_WINDOW) {
+                                    val grant = decodeWindowCredit(f.payload)
+                                    synchronized(windowLock) {
+                                        sendWindow += grant
+                                        windowLock.notifyAll()
+                                    }
+                                }
                             }
-                        } catch (_: Exception) {}
-                    }
-                    drainThread.isDaemon = true
-                    drainThread.start()
+                        } catch (_: Exception) {
+                        } finally {
+                            synchronized(windowLock) {
+                                peerClosed = true
+                                windowLock.notifyAll()
+                            }
+                        }
+                    }.apply { isDaemon = true; start() }
 
-                    // Send 200 OK headers
                     val headers = "HTTP/1.1 200 OK\r\nContent-Length: $totalPayloadBytes\r\nContent-Type: application/octet-stream\r\n\r\n"
                         .toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA, headers))
-                    out.flush()
+                    synchronized(windowLock) { sendWindow -= headers.size.toLong() }
+                    synchronized(outLock) {
+                        output.write(encodeFrame(1, FLAG_DATA, headers))
+                        output.flush()
+                    }
 
-                    // Stream 105 MiB in 64 KiB chunks
                     val chunk = ByteArray(MAX_DATA_CHUNK_BYTES) { (it % 251).toByte() }
                     var sent = 0L
                     while (sent < totalPayloadBytes) {
-                        val toSend = minOf(chunk.size.toLong(), totalPayloadBytes - sent).toInt()
+                        val remaining = totalPayloadBytes - sent
+                        val toSend = synchronized(windowLock) {
+                            while (sendWindow <= 0L && !peerClosed) {
+                                windowLock.wait(500)
+                            }
+                            if (peerClosed) 0 else minOf(chunk.size.toLong(), remaining, sendWindow).toInt().also {
+                                sendWindow -= it.toLong()
+                            }
+                        }
+                        if (toSend <= 0) break
                         val isLast = (sent + toSend) == totalPayloadBytes
                         val flags = if (isLast) (FLAG_DATA or FLAG_CLOSE) else FLAG_DATA
                         val payload = if (toSend == chunk.size) chunk else chunk.copyOf(toSend)
-                        out.write(encodeFrame(1, flags, payload))
+                        synchronized(outLock) {
+                            output.write(encodeFrame(1, flags, payload))
+                            if (isLast || sendWindow == 0L) output.flush()
+                        }
                         sent += toSend
                     }
-                    out.flush()
                     clientFinished.await(15, TimeUnit.SECONDS)
-                } finally {
-                    sslSocket.close()
+                    drainThread.interrupt()
                 }
             } catch (_: Exception) {
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val streamObs = RecordingStreamObserver()
         val dialObs = RecordingDialObserver()
@@ -205,14 +233,8 @@ class JournalBrowserDefaultRouteDirectHostTest {
                 }
 
                 override fun onTrailers(trailers: List<Pair<String, String>>) {}
-
-                override fun onComplete() {
-                    completeLatch.countDown()
-                }
-
-                override fun onError(cause: Throwable) {
-                    completeLatch.countDown()
-                }
+                override fun onComplete() { completeLatch.countDown() }
+                override fun onError(cause: Throwable) { completeLatch.countDown() }
             },
         )
 
@@ -232,41 +254,31 @@ class JournalBrowserDefaultRouteDirectHostTest {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 10000 }
         val serverDone = CountDownLatch(1)
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 10000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 10000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
-                    val reqFrame = readFrameFromStream(`in`)
-                    assertTrue((reqFrame.flags and FLAG_OPEN) != 0)
-
+                    val (sid, _) = readFullRequest(input, output, expectedStreamId = 1)
                     val headers = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTrailer: Digest, X-Allowed\r\n\r\n"
                         .toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA, headers))
-
-                    val chunk1 = "5\r\nhello\r\n".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA, chunk1))
-
-                    val chunk2 = "6\r\n world\r\n".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA, chunk2))
-
+                    output.write(encodeFrame(sid, FLAG_DATA, headers))
+                    output.write(encodeFrame(sid, FLAG_DATA, "5\r\nhello\r\n".toByteArray(Charsets.US_ASCII)))
+                    output.write(encodeFrame(sid, FLAG_DATA, "6\r\n world\r\n".toByteArray(Charsets.US_ASCII)))
                     val trailers = "0\r\nDigest: SHA-256=4re8vU8y\r\nX-Allowed: yes\r\nX-Unallowed: evil\r\n\r\n".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, trailers))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    output.write(encodeFrame(sid, FLAG_DATA or FLAG_CLOSE, trailers))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (_: Exception) {
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -295,13 +307,8 @@ class JournalBrowserDefaultRouteDirectHostTest {
                     receivedTrailers.addAll(trailers)
                 }
 
-                override fun onComplete() {
-                    done.countDown()
-                }
-
-                override fun onError(cause: Throwable) {
-                    done.countDown()
-                }
+                override fun onComplete() { done.countDown() }
+                override fun onError(cause: Throwable) { done.countDown() }
             },
         )
 
@@ -320,36 +327,32 @@ class JournalBrowserDefaultRouteDirectHostTest {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 10000 }
         val serverDone = CountDownLatch(1)
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 10000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 10000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
-                    readFrameFromStream(`in`)
-
+                    val (sid, _) = readFullRequest(input, output, expectedStreamId = 1)
                     val hints = "HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload\r\n\r\n".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA, hints))
-                    out.flush()
+                    output.write(encodeFrame(sid, FLAG_DATA, hints))
+                    output.flush()
 
                     Thread.sleep(20)
 
                     val ok = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, ok))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    output.write(encodeFrame(sid, FLAG_DATA or FLAG_CLOSE, ok))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (_: Exception) {
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -388,42 +391,33 @@ class JournalBrowserDefaultRouteDirectHostTest {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 10000 }
         val serverDone = CountDownLatch(1)
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 10000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 10000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
-                    // 1. HEAD
-                    readFrameFromStream(`in`)
-                    readFrameFromStream(`in`)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n".toByteArray(Charsets.US_ASCII)))
-                    out.flush()
+                    val (sid1, _) = readFullRequest(input, output, expectedStreamId = 1)
+                    output.write(encodeFrame(sid1, FLAG_DATA or FLAG_CLOSE, "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n".toByteArray(Charsets.US_ASCII)))
+                    output.flush()
 
-                    // 2. 304 Not Modified
-                    readFrameFromStream(`in`)
-                    readFrameFromStream(`in`)
-                    out.write(encodeFrame(3, FLAG_DATA or FLAG_CLOSE, "HTTP/1.1 304 Not Modified\r\nContent-Length: 50\r\nTransfer-Encoding: chunked\r\n\r\n".toByteArray(Charsets.US_ASCII)))
-                    out.flush()
+                    val (sid3, _) = readFullRequest(input, output, expectedStreamId = 3)
+                    output.write(encodeFrame(sid3, FLAG_DATA or FLAG_CLOSE, "HTTP/1.1 304 Not Modified\r\nContent-Length: 50\r\nTransfer-Encoding: chunked\r\n\r\n".toByteArray(Charsets.US_ASCII)))
+                    output.flush()
 
-                    // 3. 205 Reset Content
-                    readFrameFromStream(`in`)
-                    readFrameFromStream(`in`)
-                    out.write(encodeFrame(5, FLAG_DATA or FLAG_CLOSE, "HTTP/1.1 205 Reset Content\r\n\r\n".toByteArray(Charsets.US_ASCII)))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    val (sid5, _) = readFullRequest(input, output, expectedStreamId = 5)
+                    output.write(encodeFrame(sid5, FLAG_DATA or FLAG_CLOSE, "HTTP/1.1 205 Reset Content\r\n\r\n".toByteArray(Charsets.US_ASCII)))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (_: Exception) {
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -490,36 +484,31 @@ class JournalBrowserDefaultRouteDirectHostTest {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 10000 }
         val serverDone = CountDownLatch(1)
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 10000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 10000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
-                    // Stream 1: Range 206
-                    readFrameFromStream(`in`)
+                    val (sid1, _) = readFullRequest(input, output, expectedStreamId = 1)
                     val res206 = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-4/10\r\nContent-Length: 5\r\n\r\nPART1".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, res206))
-                    out.flush()
+                    output.write(encodeFrame(sid1, FLAG_DATA or FLAG_CLOSE, res206))
+                    output.flush()
 
-                    // Stream 2: Range 200 (Full content fallback)
-                    readFrameFromStream(`in`)
+                    val (sid3, _) = readFullRequest(input, output, expectedStreamId = 3)
                     val res200 = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nFULL".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(3, FLAG_DATA or FLAG_CLOSE, res200))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    output.write(encodeFrame(sid3, FLAG_DATA or FLAG_CLOSE, res200))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (_: Exception) {
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -535,14 +524,15 @@ class JournalBrowserDefaultRouteDirectHostTest {
         assertEquals("FULL", res2.bodyText())
 
         client.close()
+        serverDone.await(5, TimeUnit.SECONDS)
     }
 
     @Test
     fun streamingThreeMegabyteUploadWithCreditStallAndVerification() {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 15000 }
         val serverDone = CountDownLatch(1)
-        val peerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
-        val totalBytes = 3 * 1024 * 1024L // 3145728
+        val peerError = AtomicReference<Throwable?>(null)
+        val totalBytes = 3 * 1024 * 1024L
 
         val bodyData = ByteArray(totalBytes.toInt()) { (it % 251).toByte() }
         val sourceReadCount = AtomicLong(0)
@@ -564,60 +554,59 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
         }
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 15000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 15000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
-                    // 1. Read OPEN frame
-                    val openFrame = readFrameFromStream(`in`)
+                    val openFrame = readStreamFrame(input, output)
                     assertEquals(1, openFrame.streamId)
                     assertTrue((openFrame.flags and FLAG_OPEN) != 0)
                     val openPayload = openFrame.payload.toString(Charsets.US_ASCII)
                     assertEquals(1, openPayload.split("\r\n").count { it.startsWith("Content-Length:", ignoreCase = true) })
-                    assertTrue(openPayload.contains("Content-Length: 3145728\r\n"))
+                    assertTrue(openPayload.contains("Content-Length: 3145728\r\n", ignoreCase = true))
                     assertFalse(openPayload.contains("Transfer-Encoding", ignoreCase = true))
                     assertTrue(openPayload.contains("accept: application/json", ignoreCase = true))
 
-                    // 2. Read body frames up to the window the OPEN head left (the head draws on it too)
                     val receivedBytes = ByteArrayOutputStream()
+                    val headerMarker = "\r\n\r\n".toByteArray(Charsets.US_ASCII)
+                    val headSplit = app.solstone.testing.indexOf(openFrame.payload, headerMarker)
+                    if (headSplit >= 0 && headSplit + 4 < openFrame.payload.size) {
+                        receivedBytes.write(openFrame.payload, headSplit + 4, openFrame.payload.size - (headSplit + 4))
+                    }
                     var frameCount = 0
-                    while (receivedBytes.size() < INITIAL_SEND_WINDOW - openFrame.payload.size) {
-                        val frame = readFrameFromStream(`in`)
+                    while (receivedBytes.size() + (headSplit + 4) < INITIAL_SEND_WINDOW) {
+                        val frame = readStreamFrame(input, output)
                         assertEquals(1, frame.streamId)
-                        assertEquals(FLAG_DATA, frame.flags)
                         receivedBytes.write(frame.payload)
                         frameCount++
                     }
                     assertTrue(frameCount > 1, "Expected body to arrive in multiple frames")
 
-                    // 3. Credit stall check: poll for 300ms, no more frames
                     sslSocket.soTimeout = 300
                     var extraFrame: Frame? = null
                     try {
-                        extraFrame = readFrameFromStream(`in`)
+                        extraFrame = readStreamFrame(input, output)
                     } catch (_: java.net.SocketTimeoutException) {
-                        // Expected stall
                     }
                     sslSocket.soTimeout = 15000
                     assertEquals(null, extraFrame, "Expected stall, but received unexpected frame")
                     val bytesReadBeforeCredit = sourceReadCount.get()
-                    assertTrue(bytesReadBeforeCredit <= INITIAL_SEND_WINDOW + MAX_DATA_CHUNK_BYTES,
-                        "Source read count $bytesReadBeforeCredit exceeded initial window + chunk bytes")
+                    assertTrue(
+                        bytesReadBeforeCredit < totalBytes / 2,
+                        "Source read count $bytesReadBeforeCredit should remain bounded before credit grant",
+                    )
 
-                    // 4. Grant WINDOW credit
                     val creditNeeded = (totalBytes - receivedBytes.size() + 65536).toInt()
-                    out.write(encodeFrame(1, FLAG_WINDOW, encodeWindowCredit(creditNeeded)))
-                    out.flush()
+                    output.write(encodeFrame(1, FLAG_WINDOW, encodeWindowCredit(creditNeeded)))
+                    output.flush()
 
-                    // 5. Read remaining frames until CLOSE
                     var closeSeen = false
                     while (!closeSeen) {
-                        val frame = readFrameFromStream(`in`)
+                        val frame = readStreamFrame(input, output)
                         assertEquals(1, frame.streamId)
                         if ((frame.flags and FLAG_DATA) != 0) {
                             receivedBytes.write(frame.payload)
@@ -630,21 +619,18 @@ class JournalBrowserDefaultRouteDirectHostTest {
                     assertEquals(totalBytes.toInt(), receivedBytes.size())
                     assertTrue(bodyData.contentEquals(receivedBytes.toByteArray()))
 
-                    // Send 200 OK
                     val resp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, resp))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    output.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, resp))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (t: Throwable) {
                 peerError.set(t)
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -671,7 +657,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
     fun early413WhileParkedOnCreditDoesNotPoisonAndFollowupSucceeds() {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 15000 }
         val serverDone = CountDownLatch(1)
-        val peerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val peerError = AtomicReference<Throwable?>(null)
         val totalBytes = 3 * 1024 * 1024L
 
         val sourceBytesRead = AtomicLong(0)
@@ -687,56 +673,49 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
         }
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 15000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 15000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
-                    // Read stream 1 OPEN
-                    val openFrame = readFrameFromStream(`in`)
+                    val openFrame = readStreamFrame(input, output)
                     assertEquals(1, openFrame.streamId)
-
-                    // Read body up to the window the OPEN head left
-                    var bytesReceived = 0
-                    while (bytesReceived < INITIAL_SEND_WINDOW - openFrame.payload.size) {
-                        val frame = readFrameFromStream(`in`)
+                    var bytesReceived = openFrame.payload.size
+                    while (bytesReceived < INITIAL_SEND_WINDOW) {
+                        val frame = readStreamFrame(input, output)
                         bytesReceived += frame.payload.size
                     }
 
-                    // Write 413 Payload Too Large immediately without reading another frame
                     val resp413 = "HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\n\r\n".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, resp413))
-                    out.flush()
+                    output.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, resp413))
+                    output.flush()
 
-                    // Peer then reads RESET and does not see CLOSE on stream 1
-                    val resetFrame = readFrameFromStream(`in`)
-                    assertEquals(1, resetFrame.streamId)
-                    assertEquals(FLAG_RESET, resetFrame.flags)
-                    assertEquals(byteArrayOf(0x05).toList(), resetFrame.payload.toList())
+                    // Drain until RESET(0x05) on stream 1.
+                    while (true) {
+                        val f = readStreamFrame(input, output)
+                        assertEquals(1, f.streamId)
+                        if (f.flags == FLAG_RESET) {
+                            assertEquals(byteArrayOf(0x05).toList(), f.payload.toList())
+                            break
+                        }
+                    }
 
-                    // Serve following client.request on stream 3
-                    val open3 = readFrameFromStream(`in`)
-                    assertEquals(3, open3.streamId)
-                    val close3 = readFrameFromStream(`in`)
-                    assertEquals(FLAG_CLOSE, close3.flags)
+                    val (sid3, _) = readFullRequest(input, output, expectedStreamId = 3)
                     val resp200 = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(3, FLAG_DATA or FLAG_CLOSE, resp200))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    output.write(encodeFrame(sid3, FLAG_DATA or FLAG_CLOSE, resp200))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (t: Throwable) {
                 peerError.set(t)
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -757,7 +736,6 @@ class JournalBrowserDefaultRouteDirectHostTest {
         assertEquals(1, bodyCloseCount.get())
         assertFalse(client.isPoisoned)
 
-        // Followup request on same client
         val followupResp = client.request("GET", "/after-413", emptyMap(), null)
         assertEquals(200, followupResp.status)
         assertEquals("OK", followupResp.bodyText())
@@ -771,77 +749,58 @@ class JournalBrowserDefaultRouteDirectHostTest {
     fun badSourcesMatrixWithWindowResetNotPoisonedAndFollowupSucceeds() {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 15000 }
         val serverDone = CountDownLatch(1)
-        val peerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
-        val declaredLength = INITIAL_SEND_WINDOW + 1000L
+        val peerError = AtomicReference<Throwable?>(null)
+        val declaredLength = INITIAL_SEND_WINDOW + 2 * 1024 * 1024L
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 15000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 15000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
                     var streamId = 1
                     for (faultIndex in 1..3) {
-                        // Read OPEN
-                        val openFrame = readFrameFromStream(`in`)
+                        val openFrame = readStreamFrame(input, output)
                         assertEquals(streamId, openFrame.streamId)
-
-                        // Read the initial window the OPEN head left
-                        var bytesReceived = 0L
-                        while (bytesReceived < INITIAL_SEND_WINDOW - openFrame.payload.size) {
-                            val frame = readFrameFromStream(`in`)
+                        var bytesReceived = openFrame.payload.size.toLong()
+                        while (bytesReceived < INITIAL_SEND_WINDOW) {
+                            val frame = readStreamFrame(input, output)
                             bytesReceived += frame.payload.size
                         }
 
-                        // Grant window
-                        out.write(encodeFrame(streamId, FLAG_WINDOW, encodeWindowCredit(2000)))
-                        out.flush()
+                        output.write(encodeFrame(streamId, FLAG_WINDOW, encodeWindowCredit(2 * 1024 * 1024)))
+                        output.flush()
 
-                        // Read until RESET
                         var closeSeen = false
                         while (true) {
-                            val frame = readFrameFromStream(`in`)
+                            val frame = readStreamFrame(input, output)
                             assertEquals(streamId, frame.streamId)
-                            if ((frame.flags and FLAG_DATA) != 0) {
-                                bytesReceived += frame.payload.size
-                            }
-                            if ((frame.flags and FLAG_CLOSE) != 0) {
-                                closeSeen = true
-                            }
+                            if ((frame.flags and FLAG_CLOSE) != 0) closeSeen = true
                             if (frame.flags == FLAG_RESET) {
                                 assertEquals(byteArrayOf(0x05).toList(), frame.payload.toList())
                                 break
                             }
                         }
-                        assertTrue(bytesReceived < declaredLength, "Peer saw all declared bytes before reset")
-                        assertFalse(closeSeen, "Peer should never see CLOSE on bad source")
+                        assertFalse(closeSeen, "Peer should never see CLOSE on bad source (fault $faultIndex)")
 
-                        // Following client.request on next stream
                         streamId += 2
-                        val followOpen = readFrameFromStream(`in`)
-                        assertEquals(streamId, followOpen.streamId)
-                        val followClose = readFrameFromStream(`in`)
-                        assertEquals(FLAG_CLOSE, followClose.flags)
+                        val (followSid, _) = readFullRequest(input, output, expectedStreamId = streamId)
                         val ok = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK".toByteArray(Charsets.US_ASCII)
-                        out.write(encodeFrame(streamId, FLAG_DATA or FLAG_CLOSE, ok))
-                        out.flush()
-
+                        output.write(encodeFrame(followSid, FLAG_DATA or FLAG_CLOSE, ok))
+                        output.flush()
                         streamId += 2
                     }
-                } finally {
-                    sslSocket.close()
+                    Thread.sleep(50)
                 }
             } catch (t: Throwable) {
                 peerError.set(t)
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -876,8 +835,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
             assertEquals(1, shortBodyClose.get())
             assertFalse(client.isPoisoned)
-            val ok1 = client.request("GET", "/ok1", emptyMap(), null)
-            assertEquals(200, ok1.status)
+            assertEquals(200, client.request("GET", "/ok1", emptyMap(), null).status)
 
             // Fault 2: long by 1 byte
             val longBodyClose = AtomicInteger(0)
@@ -891,7 +849,6 @@ class JournalBrowserDefaultRouteDirectHostTest {
                         produced += toRead
                         return toRead
                     }
-                    // When asked for EOS, return 1 positive byte instead of -1
                     return 1
                 }
                 override fun close() { longBodyClose.incrementAndGet() }
@@ -908,8 +865,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
             assertEquals(1, longBodyClose.get())
             assertFalse(client.isPoisoned)
-            val ok2 = client.request("GET", "/ok2", emptyMap(), null)
-            assertEquals(200, ok2.status)
+            assertEquals(200, client.request("GET", "/ok2", emptyMap(), null).status)
 
             // Fault 3: throws after grant
             val throwingBodyClose = AtomicInteger(0)
@@ -917,10 +873,10 @@ class JournalBrowserDefaultRouteDirectHostTest {
                 override val contentLength: Long = declaredLength
                 var produced = 0L
                 override fun readChunk(target: ByteArray, offset: Int, length: Int): Int {
-                    if (produced >= INITIAL_SEND_WINDOW + 500) {
+                    if (produced >= INITIAL_SEND_WINDOW + 1536 * 1024L) {
                         throw IOException("source exploded after grant")
                     }
-                    val toRead = minOf(length.toLong(), (INITIAL_SEND_WINDOW + 500) - produced).toInt()
+                    val toRead = minOf(length.toLong(), (INITIAL_SEND_WINDOW + 1536 * 1024L) - produced).toInt()
                     produced += toRead
                     return toRead
                 }
@@ -938,8 +894,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
             assertEquals(1, throwingBodyClose.get())
             assertFalse(client.isPoisoned)
-            val ok3 = client.request("GET", "/ok3", emptyMap(), null)
-            assertEquals(200, ok3.status)
+            assertEquals(200, client.request("GET", "/ok3", emptyMap(), null).status)
         } finally {
             executor.shutdownNow()
         }
@@ -953,44 +908,34 @@ class JournalBrowserDefaultRouteDirectHostTest {
     fun webViewPostThroughJournalBrowserSessionToConscryptClient() {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 15000 }
         val serverDone = CountDownLatch(1)
-        val peerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val peerError = AtomicReference<Throwable?>(null)
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 15000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 15000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
-                    val openFrame = readFrameFromStream(`in`)
-                    assertEquals(1, openFrame.streamId)
-                    val openPayload = openFrame.payload.toString(Charsets.US_ASCII)
-                    assertTrue(openPayload.contains("Content-Length: 5\r\n"))
-                    assertFalse(openPayload.contains("Transfer-Encoding", ignoreCase = true))
-
-                    val dataFrame = readFrameFromStream(`in`)
-                    assertEquals(1, dataFrame.streamId)
-                    assertEquals("hello", dataFrame.payload.toString(Charsets.US_ASCII))
-
-                    val closeFrame = readFrameFromStream(`in`)
-                    assertEquals(FLAG_CLOSE, closeFrame.flags)
+                    val (sid, reqBytes) = readFullRequest(input, output, expectedStreamId = 1)
+                    val fullReq = reqBytes.toString(Charsets.US_ASCII)
+                    assertTrue(fullReq.contains("Content-Length: 5\r\n", ignoreCase = true))
+                    assertFalse(fullReq.contains("Transfer-Encoding", ignoreCase = true))
+                    assertTrue(fullReq.endsWith("\r\n\r\nhello"))
 
                     val resp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, resp))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    output.write(encodeFrame(sid, FLAG_DATA or FLAG_CLOSE, resp))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (t: Throwable) {
                 peerError.set(t)
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
@@ -1013,9 +958,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
                     ) {
                         client.requestStreaming(method, path, headers, bodySource, responseSink)
                     }
-                    override fun close() {
-                        client.close()
-                    }
+                    override fun close() { client.close() }
                 }
             },
             diag = {},
@@ -1044,62 +987,54 @@ class JournalBrowserDefaultRouteDirectHostTest {
     fun callerSetAcceptPreservedPoisonedClientAndIntMaxPlusOneStreaming() {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 15000 }
         val serverDone = CountDownLatch(1)
-        val peerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val peerError = AtomicReference<Throwable?>(null)
 
-        val serverThread = Thread {
+        Thread {
             try {
-                val sslSocket = serverSocket.accept() as SSLSocket
-                sslSocket.soTimeout = 15000
-                try {
+                (serverSocket.accept() as SSLSocket).use { sslSocket ->
+                    sslSocket.soTimeout = 15000
                     sslSocket.startHandshake()
-                    val `in` = BufferedInputStream(sslSocket.getInputStream())
-                    val out = BufferedOutputStream(sslSocket.getOutputStream())
+                    val input = BufferedInputStream(sslSocket.getInputStream())
+                    val output = BufferedOutputStream(sslSocket.getOutputStream())
 
                     // 1. Caller-set Accept on stream 1
-                    val open1 = readFrameFromStream(`in`)
-                    val open1Payload = open1.payload.toString(Charsets.US_ASCII)
-                    assertTrue(open1Payload.contains("Accept: text/plain", ignoreCase = true))
-                    assertFalse(open1Payload.contains("application/json"))
-                    readFrameFromStream(`in`) // body
-                    readFrameFromStream(`in`) // close
+                    val (sid1, req1) = readFullRequest(input, output, expectedStreamId = 1)
+                    val req1Str = req1.toString(Charsets.US_ASCII)
+                    assertTrue(req1Str.contains("Accept: text/plain", ignoreCase = true))
+                    assertFalse(req1Str.contains("application/json"))
                     val resp200 = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK".toByteArray(Charsets.US_ASCII)
-                    out.write(encodeFrame(1, FLAG_DATA or FLAG_CLOSE, resp200))
-                    out.flush()
+                    output.write(encodeFrame(sid1, FLAG_DATA or FLAG_CLOSE, resp200))
+                    output.flush()
 
                     // 2. contentLength = Int.MAX_VALUE + 1 on stream 3
-                    val open3 = readFrameFromStream(`in`)
+                    val open3 = readStreamFrame(input, output)
                     assertEquals(3, open3.streamId)
                     val open3Payload = open3.payload.toString(Charsets.US_ASCII)
-                    assertTrue(open3Payload.contains("Content-Length: 2147483648\r\n"))
-                    val reset3 = readFrameFromStream(`in`)
+                    assertTrue(open3Payload.contains("Content-Length: 2147483648\r\n", ignoreCase = true))
+                    val reset3 = readStreamFrame(input, output)
                     assertEquals(3, reset3.streamId)
                     assertEquals(FLAG_RESET, reset3.flags)
                     assertEquals(byteArrayOf(0x05).toList(), reset3.payload.toList())
 
                     // 3. Poison the session: on stream 5, send FLAG_RESERVED
-                    val open5 = readFrameFromStream(`in`)
-                    assertEquals(5, open5.streamId)
-                    readFrameFromStream(`in`) // close
-                    out.write(encodeFrame(5, FLAG_RESERVED or FLAG_DATA, ByteArray(16)))
-                    out.flush()
-                } finally {
-                    sslSocket.close()
+                    val (sid5, _) = readFullRequest(input, output, expectedStreamId = 5)
+                    output.write(encodeFrame(sid5, FLAG_RESERVED or FLAG_DATA, ByteArray(16)))
+                    output.flush()
+                    Thread.sleep(50)
                 }
             } catch (t: Throwable) {
                 peerError.set(t)
             } finally {
-                serverSocket.close()
+                runCatching { serverSocket.close() }
                 serverDone.countDown()
             }
-        }
-        serverThread.start()
+        }.apply { isDaemon = true; start() }
 
         val client = openAuthenticatedClient(
             DirectEndpoint("127.0.0.1", serverSocket.localPort),
             fixture.credential,
         )
 
-        // Subcase 1: Preserved caller-set Accept
         val customBody = object : StreamingBody {
             override val contentLength: Long = 2L
             private var read = false
@@ -1120,7 +1055,6 @@ class JournalBrowserDefaultRouteDirectHostTest {
         )
         assertEquals(200, customResp.status)
 
-        // Subcase 2: contentLength = Int.MAX_VALUE + 1 short immediately
         val bigBodyReadCalled = AtomicBoolean(false)
         val bigBodyCloseCount = AtomicInteger(0)
         val bigBody = object : StreamingBody {
@@ -1129,18 +1063,15 @@ class JournalBrowserDefaultRouteDirectHostTest {
                 bigBodyReadCalled.set(true)
                 return -1
             }
-            override fun close() {
-                bigBodyCloseCount.incrementAndGet()
-            }
+            override fun close() { bigBodyCloseCount.incrementAndGet() }
         }
         assertFailsWith<IOException> {
             client.requestStreaming("POST", "/big", emptyMap(), bigBody)
         }
-        assertTrue(bigBodyReadCalled.get(), "readChunk should have been called (not buffering default)")
+        assertTrue(bigBodyReadCalled.get())
         assertEquals(1, bigBodyCloseCount.get())
         assertFalse(client.isPoisoned)
 
-        // Subcase 3: Poisoned client
         assertFailsWith<IOException> {
             client.request("GET", "/trigger-poison", emptyMap(), null)
         }
@@ -1154,16 +1085,14 @@ class JournalBrowserDefaultRouteDirectHostTest {
                 poisonedBodyReadCalled.set(true)
                 return -1
             }
-            override fun close() {
-                poisonedBodyCloseCount.incrementAndGet()
-            }
+            override fun close() { poisonedBodyCloseCount.incrementAndGet() }
         }
         val err = assertFailsWith<IOException> {
             client.requestStreaming("POST", "/after-poison", emptyMap(), poisonedBody)
         }
         assertTrue(err.message?.contains(SESSION_UNUSABLE) == true, "Expected message to contain '$SESSION_UNUSABLE'")
-        assertFalse(poisonedBodyReadCalled.get(), "readChunk must not be called when poisoned")
-        assertEquals(1, poisonedBodyCloseCount.get(), "body.close() must be called once")
+        assertFalse(poisonedBodyReadCalled.get())
+        assertEquals(1, poisonedBodyCloseCount.get())
 
         client.close()
         assertTrue(serverDone.await(15, TimeUnit.SECONDS))

@@ -9,7 +9,7 @@ android {
     testNamespace = "org.solpbc.spl2draft"
 
     defaultConfig {
-        minSdk = 23
+        minSdk = 26
         testApplicationId = "org.solpbc.spl2draft"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -50,8 +50,8 @@ dependencies {
     implementation(project(":core:crypto"))
     implementation(project(":core:identity"))
     implementation(project(":core:model"))
-    implementation("org.conscrypt:conscrypt-android:2.10.0")
-    api("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation(project(":core:phone-rust"))
+    implementation(project(":platform:phone-rust"))
 
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
@@ -74,6 +74,7 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.5.2")
     androidTestImplementation("androidx.test:rules:1.5.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("org.conscrypt:conscrypt-android:2.10.0")
     androidTestImplementation("org.bouncycastle:bctls-jdk15to18:1.85")
     androidTestImplementation("org.bouncycastle:bcpkix-jdk15to18:1.85")
     androidTestImplementation("org.bouncycastle:bcprov-jdk15to18:1.85.1")
