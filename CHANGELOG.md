@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- the solstone app now uses less battery while open or in the background and keeps screens more responsive. checks on chosen folders also finish faster, including after you've used glow.
+
 ### Fixed
 
 - when your device is on a network but can't reach your journal on its saved addresses, status now explains what may have happened and offers "pair again". scanning a fresh pairing code or opening a pairing link from that same journal now reconnects after you confirm its mark, without forgetting your journal first, and keeps anything waiting on this device.
