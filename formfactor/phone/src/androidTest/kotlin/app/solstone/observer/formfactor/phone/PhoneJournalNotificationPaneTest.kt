@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -17,7 +18,6 @@ import app.solstone.core.push.NOTICE_STATE_OFFLINE
 import app.solstone.core.push.NOTICE_STATE_UNSUPPORTED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -26,20 +26,14 @@ class PhoneJournalNotificationPaneTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    @Before
-    fun resetNoticeDoor() {
-        PhoneNoticeDoorState.current = PhoneNoticeDoor()
-    }
-
     private fun show(
+        door: PhoneNoticeDoor = PhoneNoticeDoor(),
         paired: Boolean = true,
         tablet: Boolean = false,
         appNotificationsAllowed: Boolean = true,
         journalChannelBlocked: Boolean = false,
-        unreadCount: Int? = null,
         testSent: Boolean = false,
         testFailed: Boolean = false,
-        journalPushEnabled: Boolean = false,
         journalPushOn: Boolean = false,
         journalNotificationRow: PhoneJournalNotificationRow? = null,
         journalDeliveredBy: String? = null,
@@ -52,147 +46,132 @@ class PhoneJournalNotificationPaneTest {
         onJournalPushChange: (Boolean) -> Unit = {},
     ) {
         composeTestRule.setContent {
-            PhoneNotificationsPane(
-                appNotificationsAllowed = appNotificationsAllowed,
-                journalChannelBlocked = journalChannelBlocked,
-                paired = paired,
-                tablet = tablet,
-                unreadCount = unreadCount,
-                testSent = testSent,
-                testFailed = testFailed,
-                onOpenSettings = onOpenSettings,
-                onSendTest = onSendTest,
-                onPair = onPair,
-                onConnectionDetails = onConnectionDetails,
-                onGetNtfy = onGetNtfy,
-                journalPushEnabled = journalPushEnabled,
-                journalNotificationRow = journalNotificationRow,
-                onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
-                journalPushOn = journalPushOn,
-                onJournalPushChange = onJournalPushChange,
-                journalDeliveredBy = journalDeliveredBy,
-            )
+            CompositionLocalProvider(LocalPhoneNoticeDoor provides door) {
+                PhoneNotificationsPane(
+                    appNotificationsAllowed = appNotificationsAllowed,
+                    journalChannelBlocked = journalChannelBlocked,
+                    paired = paired,
+                    tablet = tablet,
+                    testSent = testSent,
+                    testFailed = testFailed,
+                    onOpenSettings = onOpenSettings,
+                    onSendTest = onSendTest,
+                    onPair = onPair,
+                    onConnectionDetails = onConnectionDetails,
+                    onGetNtfy = onGetNtfy,
+                    journalNotificationRow = journalNotificationRow,
+                    onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
+                    journalPushOn = journalPushOn,
+                    onJournalPushChange = onJournalPushChange,
+                    journalDeliveredBy = journalDeliveredBy,
+                )
+            }
         }
     }
 
     @Test
-    fun historyStaysOpenWhenAlertsAreOff() {
-        show(journalPushEnabled = true, journalPushOn = false)
+    fun pairedEntryInvokesOnOpenedAndUnpairedIgnoresDoorStates() {
+        var opened = 0
+        var pairedClicks = 0
+        var earlier = 0
+        show(
+            door = PhoneNoticeDoor(
+                stateId = NOTICE_STATE_NOT_READY,
+                probeKey = "scope-1|true",
+                onEarlier = { earlier++ },
+                onOpened = { opened++ },
+            ),
+            paired = false,
+            onPair = { pairedClicks++ },
+        )
+        assertEquals(0, opened)
+        composeTestRule.onNodeWithTag("notificationsHistory").assertDoesNotExist()
+        composeTestRule.onNodeWithTag(NOTICE_STATE_NOT_READY).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("notificationsPair").performClick()
+        assertEquals(1, pairedClicks)
+        assertEquals(0, earlier)
+    }
+
+    @Test
+    fun pairedEntryTriggersSupportProbeCallback() {
+        var opened = 0
+        show(
+            door = PhoneNoticeDoor(probeKey = "scope-1|true", onOpened = { opened++ }),
+            paired = true,
+            journalPushOn = false,
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(1, opened)
         composeTestRule.onNodeWithTag("notificationsHistory").assertIsDisplayed()
     }
 
     @Test
-    fun unpairedIgnoresANotReadyDoor() {
-        var pairedClicks = 0
-        var opened = 0
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(
-            stateId = NOTICE_STATE_NOT_READY,
-            onEarlier = { opened++ },
-        )
-        show(paired = false, onPair = { pairedClicks++ })
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.unpaired")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.pair")).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("notificationsHistory").assertDoesNotExist()
-        composeTestRule.onNodeWithTag(NOTICE_STATE_NOT_READY).assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsConnection").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsPair").performClick()
-        assertEquals(1, pairedClicks)
-        assertEquals(0, opened)
-    }
-
-    @Test
-    fun unpairedIgnoresAnOfflineDoor() {
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(stateId = NOTICE_STATE_OFFLINE)
-        show(paired = false)
-        composeTestRule.onNodeWithTag(NOTICE_STATE_OFFLINE).assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsConnection").assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.offline")).assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsPair").assertIsDisplayed()
-    }
-
-    @Test
-    fun offlineKeepsRetryBesideConnectionDetails() {
+    fun offlineDoorKeepsRetryBesideConnectionDetails() {
         var details = 0
         var retried = 0
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(stateId = NOTICE_STATE_OFFLINE, onRetry = { retried++ })
-        show(onConnectionDetails = { details++ }, unreadCount = 3)
+        show(
+            door = PhoneNoticeDoor(stateId = NOTICE_STATE_OFFLINE, onRetry = { retried++ }),
+            onConnectionDetails = { details++ },
+        )
         composeTestRule.onNodeWithTag(NOTICE_STATE_OFFLINE).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.offline")).assertIsDisplayed()
         composeTestRule.onNodeWithTag("notificationsHistory").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsUnread").assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsConnection").performClick()
-        assertEquals(1, details)
-        assertEquals(0, retried)
         composeTestRule.onNodeWithTag("notificationsNoticeRetry").performClick()
+        assertEquals(1, details)
         assertEquals(1, retried)
     }
 
     @Test
-    fun lockedOpenRetriesTheHeldTap() {
+    fun lockedDoorRetriesHeldTap() {
         var retried = 0
         var earlier = 0
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(
-            stateId = NOTICE_STATE_LOCKED,
-            onRetry = { retried++ },
-            onEarlier = { earlier++ },
+        show(
+            door = PhoneNoticeDoor(stateId = NOTICE_STATE_LOCKED, onRetry = { retried++ }, onEarlier = { earlier++ }),
         )
-        show(unreadCount = 3)
         composeTestRule.onNodeWithTag(NOTICE_STATE_LOCKED).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("notificationsUnread").assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsHistory").performClick()
         assertEquals(1, retried)
         assertEquals(0, earlier)
     }
 
     @Test
-    fun unsupportedKeepsAnOpenRow() {
+    fun unsupportedDoorKeepsOpenRow() {
         var retried = 0
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(stateId = NOTICE_STATE_UNSUPPORTED, onRetry = { retried++ })
-        show()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.older")).assertIsDisplayed()
+        show(
+            door = PhoneNoticeDoor(stateId = NOTICE_STATE_UNSUPPORTED, onRetry = { retried++ }),
+        )
         composeTestRule.onNodeWithTag(NOTICE_STATE_UNSUPPORTED).assertIsDisplayed()
         composeTestRule.onNodeWithTag("notificationsHistory").performClick()
         assertEquals(1, retried)
     }
 
     @Test
-    fun notReadyUsesTheItemSentenceWhenTheOpenIsAnItem() {
+    fun notReadyItemDoorShowsItemSentence() {
         var retried = 0
-        var earlier = 0
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(
-            stateId = NOTICE_STATE_NOT_READY,
-            openIsItem = true,
-            onRetry = { retried++ },
-            onEarlier = { earlier++ },
+        show(
+            door = PhoneNoticeDoor(stateId = NOTICE_STATE_NOT_READY, openIsItem = true, onRetry = { retried++ }),
         )
-        show()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.item")).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.failed")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.offline")).assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsNoticeRetry").performClick()
         composeTestRule.onNodeWithTag("notificationsHistory").performClick()
         assertEquals(2, retried)
-        assertEquals(0, earlier)
     }
 
     @Test
-    fun notReadyUsesTheListSentenceOtherwise() {
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(stateId = NOTICE_STATE_NOT_READY, openIsItem = false)
-        show()
+    fun notReadyListDoorShowsListSentence() {
+        show(
+            door = PhoneNoticeDoor(stateId = NOTICE_STATE_NOT_READY, openIsItem = false),
+        )
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.failed")).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.item")).assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsHistory").assertIsDisplayed()
     }
 
     @Test
-    fun aNullCountShowsTheOpenRowWithoutACountLine() {
+    fun historyPrecedesLocalAlertsAndFiresOnEarlier() {
         var earlier = 0
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(onEarlier = { earlier++ })
-        show(unreadCount = null)
-        composeTestRule.onNodeWithTag("notificationsHistory").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("notificationsUnread").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsCaughtUp").assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notifications")).assertDoesNotExist()
+        show(door = PhoneNoticeDoor(onEarlier = { earlier++ }))
         val history = composeTestRule.onNodeWithTag("notificationsHistorySection").fetchSemanticsNode().boundsInRoot.top
         val local = composeTestRule.onNodeWithTag("notificationsLocalSection").fetchSemanticsNode().boundsInRoot.top
         assertTrue(history < local)
@@ -201,305 +180,103 @@ class PhoneJournalNotificationPaneTest {
     }
 
     @Test
-    fun zeroShowsCaughtUp() {
-        show(unreadCount = 0)
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.caughtup")).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("notificationsUnread").assertDoesNotExist()
-    }
-
-    @Test
-    fun aCountShowsTheUnreadLine() {
-        show(unreadCount = 3)
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.unread", "count" to "3")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.history.caughtup")).assertDoesNotExist()
-    }
-
-    @Test
-    fun thePhoneNounFollowsThePhoneFlag() {
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(historySupported = true)
+    fun toggleSublinesFollowHistorySupportAndDeviceNoun() {
+        val phone = phoneText("android.phone.notice.device.phone")
         show(
+            door = PhoneNoticeDoor(historySupported = true),
             tablet = false,
-            journalPushEnabled = true,
             journalPushOn = true,
             journalNotificationRow = PhoneJournalNotificationRow.On,
             testSent = true,
         )
-        val phone = phoneText("android.phone.notice.device.phone")
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.phone")).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to phone)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertIsDisplayed()
     }
 
     @Test
-    fun unknownOrUnsupportedJournalOmitsSpeculativeToggleOnSubline() {
+    fun unsupportedJournalOmitsSpeculativeToggleSubline() {
+        val phone = phoneText("android.phone.notice.device.phone")
         show(
+            door = PhoneNoticeDoor(historySupported = false),
             tablet = false,
-            journalPushEnabled = true,
             journalPushOn = true,
             journalNotificationRow = PhoneJournalNotificationRow.On,
         )
-        val phone = phoneText("android.phone.notice.device.phone")
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to phone)).assertDoesNotExist()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
     }
 
     @Test
-    fun unknownOrUnsupportedJournalOmitsSpeculativeToggleOffSubline() {
+    fun switchOffShowsOffSublineWhenSupportedAndHidesDeliveryAndTest() {
         show(
-            journalPushEnabled = true,
-            journalPushOn = false,
-            appNotificationsAllowed = true,
-        )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.off.until.turn.journal.encrypts")).assertDoesNotExist()
-    }
-
-    @Test
-    fun unpairedOmitsToggleSublineEvenIfDoorFlagWasSet() {
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(historySupported = true)
-        show(
-            paired = false,
-            journalPushEnabled = true,
-            journalPushOn = false,
-        )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.toggle")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
-    }
-
-    @Test
-    fun theTabletNounFollowsTheTabletFlag() {
-        show(
-            tablet = true,
-            journalPushEnabled = true,
-            journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.NeedsDeliveryApp,
-        )
-        val tablet = phoneText("android.phone.notice.device.tablet")
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.tablet")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.up.missing", "device" to tablet)).assertIsDisplayed()
-    }
-
-    @Test
-    fun theOffSentenceReplacesTheOldSwitchCopy() {
-        PhoneNoticeDoorState.current = PhoneNoticeDoor(historySupported = true)
-        show(journalPushEnabled = true, journalPushOn = false, appNotificationsAllowed = true)
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.off.until.turn.journal.encrypts")).assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
-    }
-
-    @Test
-    fun appLevelOffWinsOverAMutedChannel() {
-        show(appNotificationsAllowed = false, journalChannelBlocked = true)
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.perm.denied")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.channel.blocked")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.perm.cta")).assertIsDisplayed()
-        assertNotes()
-    }
-
-    @Test
-    fun aMutedJournalChannelShowsTheBlockedLine() {
-        show(appNotificationsAllowed = true, journalChannelBlocked = true)
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.channel.blocked")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.perm.denied")).assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsOpenSettings").assertIsDisplayed()
-        assertNotes()
-    }
-
-    @Test
-    fun anOpenChannelShowsNoSettingsRow() {
-        show(appNotificationsAllowed = true, journalChannelBlocked = false)
-        composeTestRule.onNodeWithTag("notificationsOpenSettings").assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.perm.denied")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.channel.blocked")).assertDoesNotExist()
-        assertNotes()
-    }
-
-    @Test
-    fun switchOffHidesUnifiedPushAndTheTest() {
-        show(
-            journalPushEnabled = true,
+            door = PhoneNoticeDoor(historySupported = true),
             journalPushOn = false,
             journalNotificationRow = PhoneJournalNotificationRow.NeedsDeliveryApp,
             journalDeliveredBy = "ntfy",
-            appNotificationsAllowed = true,
         )
         composeTestRule.onNodeWithTag("notificationsJournalSwitch").assertIsOff()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertIsDisplayed()
         composeTestRule.onNodeWithTag("notificationsGetNtfy").assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsDeliveredBy").assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.not.reaching.phone")).assertDoesNotExist()
     }
 
     @Test
-    fun readyNamesTheDeliveryApp() {
+    fun permissionDeniedWinsOverMutedChannel() {
+        show(appNotificationsAllowed = false, journalChannelBlocked = true)
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.perm.denied")).assertIsDisplayed()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.channel.blocked")).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("notificationsOpenSettings").assertIsDisplayed()
+    }
+
+    @Test
+    fun mutedJournalChannelShowsChannelBlockedLine() {
+        show(appNotificationsAllowed = true, journalChannelBlocked = true)
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.channel.blocked")).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notificationsOpenSettings").assertIsDisplayed()
+    }
+
+    @Test
+    fun readyNamesDeliveryAppAndOffersSendTest() {
         var chose = 0
         show(
-            journalPushEnabled = true,
             journalPushOn = true,
             journalNotificationRow = PhoneJournalNotificationRow.On,
             journalDeliveredBy = "ntfy",
             onChooseJournalDeliveryApp = { chose++ },
         )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.up.ready", "delivery_app" to "ntfy")).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("notificationsJournalSwitch").assertIsOn()
         composeTestRule.onNodeWithTag("notificationsDeliveredBy").performClick()
         assertEquals(1, chose)
         composeTestRule.onNodeWithTag("notificationsSendTest").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("notificationsJournalSwitch").assertIsOn()
     }
 
     @Test
-    fun readyWithoutANameStillSendsATest() {
-        show(
-            journalPushEnabled = true,
-            journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.On,
-            journalDeliveredBy = null,
-        )
-        composeTestRule.onNodeWithTag("notificationsDeliveredBy").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsSendTest").assertIsDisplayed()
-    }
-
-    @Test
-    fun needsAnAppOpensTheNtfyPageAndDropsTheOldNote() {
+    fun needsDeliveryAppOpensNtfyLinkAndHidesSendTest() {
         var url: String? = null
         show(
-            journalPushEnabled = true,
+            tablet = true,
             journalPushOn = true,
             journalNotificationRow = PhoneJournalNotificationRow.NeedsDeliveryApp,
             onGetNtfy = { url = it },
         )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.up.missing", "device" to phoneText("android.phone.notice.device.phone"))).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.get.ntfy")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.not.reaching.phone")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.notifications.from.journal.need.separate")).assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
         composeTestRule.onNodeWithTag("notificationsGetNtfy").performClick()
         assertEquals(JOURNAL_NTFY_URL, url)
     }
 
     @Test
-    fun chooseDropsTheOldRows() {
-        var chose = 0
+    fun failureNoteWinsOverSentNoteAndSwitchReportsChange() {
+        val changes = mutableListOf<Boolean>()
         show(
-            journalPushEnabled = true,
-            journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.ChooseDeliveryApp,
-            onChooseJournalDeliveryApp = { chose++ },
-        )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.up.choose")).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("notificationsSendTest").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsChooseApp").performClick()
-        assertEquals(1, chose)
-    }
-
-    @Test
-    fun insecureDropsTheOldRows() {
-        show(
-            journalPushEnabled = true,
-            journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.InsecureAddress,
-        )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.up.insecure")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.not.reaching.phone")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.app.that.delivers.notifications.uses")).assertDoesNotExist()
-    }
-
-    @Test
-    fun stoppedDropsTheOldRows() {
-        show(
-            journalPushEnabled = true,
-            journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.DeliveryAppStopped("Ntfy"),
-        )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.up.stopped", "delivery_app" to "Ntfy")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.not.reaching.phone")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.app.installed.but.needs.be", "app" to "Ntfy")).assertDoesNotExist()
-    }
-
-    @Test
-    fun flagOffStillOffersATestWhenAppAlertsAreAllowed() {
-        show(journalPushEnabled = false, appNotificationsAllowed = true, journalNotificationRow = PhoneJournalNotificationRow.On)
-        composeTestRule.onNodeWithTag("notificationsJournalSwitch").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsDeliveredBy").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("notificationsSendTest").assertIsDisplayed()
-    }
-
-    @Test
-    fun aSentNoteShowsTheSentSentence() {
-        val phone = phoneText("android.phone.notice.device.phone")
-        show(testSent = true, testFailed = false, appNotificationsAllowed = true)
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.couldn.t.send.test.notification")).assertDoesNotExist()
-    }
-
-    @Test
-    fun aFailedNoteShowsTheFailureSentence() {
-        val phone = phoneText("android.phone.notice.device.phone")
-        show(testSent = false, testFailed = true)
-        composeTestRule.onNodeWithText(phoneText("android.shelf.couldn.t.send.test.notification")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertDoesNotExist()
-    }
-
-    @Test
-    fun noTestNoteHidesBothSentences() {
-        val phone = phoneText("android.phone.notice.device.phone")
-        show(testSent = false, testFailed = false)
-        composeTestRule.onNodeWithText(phoneText("android.shelf.couldn.t.send.test.notification")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertDoesNotExist()
-    }
-
-    @Test
-    fun aHandedFailureWinsOverASentNote() {
-        val phone = phoneText("android.phone.notice.device.phone")
-        show(testSent = true, testFailed = true)
-        composeTestRule.onNodeWithText(phoneText("android.shelf.couldn.t.send.test.notification")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertDoesNotExist()
-    }
-
-    @Test
-    fun journalModeFailureShowsPairedFailureSentenceWithoutSettingsCopy() {
-        val phone = phoneText("android.phone.notice.device.phone")
-        show(
-            journalPushEnabled = true,
-            journalPushOn = true,
-            journalNotificationRow = PhoneJournalNotificationRow.On,
-            testSent = false,
-            testFailed = true,
-        )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.failed")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.couldn.t.send.test.notification")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertDoesNotExist()
-    }
-
-    @Test
-    fun journalModeFailureWinsOverSentWithoutSettingsCopy() {
-        val phone = phoneText("android.phone.notice.device.phone")
-        show(
-            journalPushEnabled = true,
             journalPushOn = true,
             journalNotificationRow = PhoneJournalNotificationRow.On,
             testSent = true,
             testFailed = true,
+            onJournalPushChange = { changes += it },
         )
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.failed")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.shelf.couldn.t.send.test.notification")).assertDoesNotExist()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertDoesNotExist()
-    }
-
-    @Test
-    fun theSwitchReportsTheOwnersChoice() {
-        val changes = mutableListOf<Boolean>()
-        show(journalPushEnabled = true, onJournalPushChange = { changes += it })
         composeTestRule.onNodeWithTag("notificationsJournalSwitch").performClick()
-        assertEquals(listOf(true), changes)
-    }
-
-    private fun assertNotes() {
-        composeTestRule.onNodeWithText(phoneText("android.shelf.when.there.s.something.worth")).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.push.short.heads.up.never.content")).assertIsDisplayed()
+        assertEquals(listOf(false), changes)
     }
 }

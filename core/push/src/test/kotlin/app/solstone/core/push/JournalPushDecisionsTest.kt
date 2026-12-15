@@ -13,14 +13,15 @@ class JournalPushDecisionsTest {
     @Test
     fun pathTable() {
         val longPath = "/app/" + "a".repeat(395)
+        val validItem = "/app/notifications/" + "0123456789abcdef".repeat(2)
         val accepted = listOf(
             "/app/health",
             "/app/journal/today",
             "/app/",
             longPath,
             "/app/network/api/clients",
-            "/app/a..b",
-            "/app/...",
+            "/app/notifications/",
+            validItem,
         )
         for (path in accepted) {
             assertEquals(path, validJournalOpenPath(path), "Path should be accepted: $path")
@@ -30,11 +31,15 @@ class JournalPushDecisionsTest {
             "/app/../network",
             "/app/./x",
             "/app/x/..",
+            "/app/a..b",
+            "/app/...",
             "/app//x",
             "/app/x?y=1",
             "/app/x#y",
             "/app/%2e%2e",
             "/app/x\n",
+            "/app/notifications/weekly",
+            "/app/notifications/ready.json",
             "https://example.com/app/x",
             "/network/api/clients",
             "/app/ x",
@@ -51,63 +56,27 @@ class JournalPushDecisionsTest {
     @Test
     fun openDecision() {
         val validPath = "/app/health"
+        val scope = "inst-1\nfp-1"
         assertEquals(
             validPath,
             journalOpenPath(
-                pushRegistration = true,
                 freshCreate = true,
                 launchedFromHistory = false,
                 pairingCommitted = true,
+                intentScope = scope,
+                currentScope = scope,
                 rawPath = validPath,
             ),
         )
 
-        // Flipping any one gate yields null
-        assertNull(
-            journalOpenPath(
-                pushRegistration = false,
-                freshCreate = true,
-                launchedFromHistory = false,
-                pairingCommitted = true,
-                rawPath = validPath,
-            ),
-        )
-        assertNull(
-            journalOpenPath(
-                pushRegistration = true,
-                freshCreate = false,
-                launchedFromHistory = false,
-                pairingCommitted = true,
-                rawPath = validPath,
-            ),
-        )
-        assertNull(
-            journalOpenPath(
-                pushRegistration = true,
-                freshCreate = true,
-                launchedFromHistory = true,
-                pairingCommitted = true,
-                rawPath = validPath,
-            ),
-        )
-        assertNull(
-            journalOpenPath(
-                pushRegistration = true,
-                freshCreate = true,
-                launchedFromHistory = false,
-                pairingCommitted = false,
-                rawPath = validPath,
-            ),
-        )
-        assertNull(
-            journalOpenPath(
-                pushRegistration = true,
-                freshCreate = true,
-                launchedFromHistory = false,
-                pairingCommitted = true,
-                rawPath = "/app/../invalid",
-            ),
-        )
+        // Flipping any gate, including missing or mismatched scope, yields null.
+        assertNull(journalOpenPath(false, false, true, scope, scope, validPath))
+        assertNull(journalOpenPath(true, true, true, scope, scope, validPath))
+        assertNull(journalOpenPath(true, false, false, scope, scope, validPath))
+        assertNull(journalOpenPath(true, false, true, null, scope, validPath))
+        assertNull(journalOpenPath(true, false, true, "inst-2\nfp-2", scope, validPath))
+        assertNull(journalOpenPath(true, false, true, "", "", validPath))
+        assertNull(journalOpenPath(true, false, true, scope, scope, "/app/../invalid"))
     }
 
     @Test

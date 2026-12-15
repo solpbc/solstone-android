@@ -20,7 +20,7 @@ internal fun defaultNotificationIdDraw(): Int = defaultSecureRandom.nextInt()
 internal fun nextNotificationId(draw: () -> Int = ::defaultNotificationIdDraw): Int {
     while (true) {
         val candidate = draw()
-        if (candidate !in 100..199 && candidate !in 201..203) {
+        if (candidate !in 100..199 && candidate !in 201..203 && candidate !in 220..221) {
             return candidate
         }
     }

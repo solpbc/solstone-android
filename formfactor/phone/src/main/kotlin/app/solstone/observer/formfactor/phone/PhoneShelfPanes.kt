@@ -30,10 +30,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -373,13 +375,13 @@ data class PhoneNoticeDoor(
     val stateId: String? = null,
     val openIsItem: Boolean = false,
     val historySupported: Boolean = false,
+    val probeKey: String = "",
     val onEarlier: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onOpened: () -> Unit = {},
 )
 
-object PhoneNoticeDoorState {
-    var current by mutableStateOf(PhoneNoticeDoor())
-}
+val LocalPhoneNoticeDoor = staticCompositionLocalOf { PhoneNoticeDoor() }
 
 @Composable
 private fun NoticeSentence(text: String, tag: String) {
@@ -401,7 +403,6 @@ fun PhoneNotificationsPane(
     journalChannelBlocked: Boolean,
     paired: Boolean,
     tablet: Boolean,
-    unreadCount: Int? = null,
     testSent: Boolean = false,
     testFailed: Boolean = false,
     onOpenSettings: () -> Unit,
@@ -409,7 +410,6 @@ fun PhoneNotificationsPane(
     onPair: () -> Unit = {},
     onConnectionDetails: () -> Unit = {},
     onGetNtfy: ((String) -> Unit)? = null,
-    journalPushEnabled: Boolean = false,
     journalNotificationRow: PhoneJournalNotificationRow? = null,
     onChooseJournalDeliveryApp: () -> Unit = {},
     journalPushOn: Boolean = false,
@@ -420,7 +420,10 @@ fun PhoneNotificationsPane(
     val context = LocalContext.current
     val openNtfy = onGetNtfy ?: { url -> context.openUrl(url) }
     val device = phoneText(if (tablet) "android.phone.notice.device.tablet" else "android.phone.notice.device.phone")
-    val door = PhoneNoticeDoorState.current
+    val door = LocalPhoneNoticeDoor.current
+    LaunchedEffect(paired, door.probeKey) {
+        if (paired) door.onOpened()
+    }
     val note = noticeTestNoteShown(testSent, testFailed)
     PhonePaneScaffold(
         modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.Notifications) },
@@ -494,17 +497,6 @@ fun PhoneNotificationsPane(
                         )
                     }
                     else -> {
-                        if (door.stateId == null && unreadCount != null) {
-                            if (unreadCount == 0) {
-                                NoticeSentence(phoneText("android.phone.notice.history.caughtup"), "notificationsCaughtUp")
-                            } else {
-                                NoticeSentence(
-                                    phoneText("android.phone.notice.history.unread", "count" to unreadCount.toString()),
-                                    "notificationsUnread",
-                                )
-                            }
-                            PaneRowDivider()
-                        }
                         PaneNavRow(
                             label = phoneText("android.phone.notice.history.open"),
                             onClick = door.onEarlier,
@@ -519,26 +511,24 @@ fun PhoneNotificationsPane(
             Modifier.testTag("notificationsLocalSection"),
         )
         PaneCard {
-            if (journalPushEnabled) {
-                PaneSwitchRow(
-                    label = phoneText("android.phone.notice.local.toggle"),
-                    subLine = if (noticeToggleShowsSupportCopy(paired, door.historySupported)) {
-                        if (journalPushOn) {
-                            phoneText("android.phone.notice.local.on", "device" to device)
-                        } else {
-                            phoneText("android.phone.notice.local.off")
-                        }
+            PaneSwitchRow(
+                label = phoneText("android.phone.notice.local.toggle"),
+                subLine = if (noticeToggleShowsSupportCopy(paired, door.historySupported)) {
+                    if (journalPushOn) {
+                        phoneText("android.phone.notice.local.on", "device" to device)
                     } else {
-                        null
-                    },
-                    checked = journalPushOn,
-                    onCheckedChange = onJournalPushChange,
-                    switchModifier = Modifier.testTag("notificationsJournalSwitch"),
-                )
-            }
+                        phoneText("android.phone.notice.local.off")
+                    }
+                } else {
+                    null
+                },
+                checked = journalPushOn,
+                onCheckedChange = onJournalPushChange,
+                switchModifier = Modifier.testTag("notificationsJournalSwitch"),
+            )
             when (noticeSettingsLine(appNotificationsAllowed, journalChannelBlocked)) {
                 NoticeSettingsLine.Denied -> {
-                    if (journalPushEnabled) PaneRowDivider()
+                    PaneRowDivider()
                     NoticeSentence(phoneText("android.phone.notice.perm.denied"), "notice-perm-denied")
                     PaneRowDivider()
                     PaneNavRow(
@@ -548,7 +538,7 @@ fun PhoneNotificationsPane(
                     )
                 }
                 NoticeSettingsLine.ChannelBlocked -> {
-                    if (journalPushEnabled) PaneRowDivider()
+                    PaneRowDivider()
                     NoticeSentence(phoneText("android.phone.notice.channel.blocked"), "notice-channel-blocked")
                     PaneRowDivider()
                     PaneNavRow(
@@ -559,7 +549,7 @@ fun PhoneNotificationsPane(
                 }
                 NoticeSettingsLine.Hidden -> Unit
             }
-            if (journalPushEnabled && journalPushOn) {
+            if (journalPushOn) {
                 if (journalDeliveredBy != null) {
                     PaneRowDivider()
                     PaneNavRow(
@@ -605,16 +595,13 @@ fun PhoneNotificationsPane(
                 }
             }
             if (noticeTestControlVisible(
-                    journalPushEnabled = journalPushEnabled,
                     journalPushOn = journalPushOn,
                     appNotificationsAllowed = appNotificationsAllowed,
                     journalChannelMuted = journalChannelBlocked,
                     rowIsOn = journalNotificationRow == PhoneJournalNotificationRow.On,
                 )
             ) {
-                if (journalPushEnabled || noticeSettingsLine(appNotificationsAllowed, journalChannelBlocked) != NoticeSettingsLine.Hidden) {
-                    PaneRowDivider()
-                }
+                PaneRowDivider()
                 PaneNavRow(
                     label = phoneText("android.shelf.send.test.notification"),
                     onClick = onSendTest,
@@ -623,12 +610,7 @@ fun PhoneNotificationsPane(
             }
         }
         if (note.failed) {
-            val failedKey = if (journalPushEnabled) {
-                "android.phone.notice.test.failed"
-            } else {
-                "android.shelf.couldn.t.send.test.notification"
-            }
-            PaneNote(phoneText(failedKey))
+            PaneNote(phoneText("android.phone.notice.test.failed"))
         } else if (note.sent) {
             PaneNote(phoneText("android.phone.notice.test.sent", "device" to device))
         }

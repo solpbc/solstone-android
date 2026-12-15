@@ -11,135 +11,78 @@ import java.math.BigDecimal
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-internal const val NOTICE_SETTLED_KEEP = 64
+private val STORE_ENVELOPE_VERSION = BigDecimal.valueOf(2L)
 
-internal data class NoticeRef(
-    val id: String,
-    val revision: Long?,
-    val settled: Boolean,
-    val outstanding: Boolean,
-    val tag: String,
-    val order: Long,
-)
-
-internal data class NoticeMemory(
-    val scope: String = "",
-    val generation: String? = null,
-    val since: Long = 0,
+internal data class NoticeStoreState(
+    val book: Map<*, *>? = null,
     val links: Boolean = false,
-    val items: Map<String, NoticeRef> = emptyMap(),
+) {
+    val scope: String get() = book?.get("pairing_scope") as? String ?: ""
+    val generation: String get() = book?.get("generation") as? String ?: ""
+    val feedRevision: BigDecimal get() = book?.get("feed_revision") as? BigDecimal ?: BigDecimal.ZERO
+}
+
+internal data class NoticeStoreUpdate<T>(
+    val state: NoticeStoreState,
+    val persist: Boolean,
+    val result: T,
 )
 
 class NoticeStore(private val file: File) {
     private val lock = ReentrantLock()
-    private var cached: NoticeMemory? = null
+    private var cached: NoticeStoreState? = null
 
-    internal fun <T> edit(block: (NoticeMemory) -> Pair<NoticeMemory, T>): T = lock.withLock {
+    internal fun <T> withLock(block: (NoticeStoreState) -> NoticeStoreUpdate<T>): T = lock.withLock {
         val current = loadLocked()
-        val (next, result) = block(current)
-        if (next != current) saveLocked(next)
-        result
+        val update = block(current)
+        cached = update.state
+        if (update.persist && update.state.book != null) {
+            saveLocked(update.state)
+        }
+        update.result
     }
 
-    internal fun read(): NoticeMemory = lock.withLock { loadLocked() }
+    internal fun read(): NoticeStoreState = lock.withLock { loadLocked() }
 
-    private fun loadLocked(): NoticeMemory {
+    private fun loadLocked(): NoticeStoreState {
         cached?.let { return it }
         val loaded = readFile()
         cached = loaded
         return loaded
     }
 
-    private fun saveLocked(memory: NoticeMemory) {
-        val kept = evictSettled(memory)
-        cached = kept
+    private fun saveLocked(state: NoticeStoreState) {
         file.parentFile?.mkdirs()
-        atomicWriteOwnerOnly(file, (toJson(memoryJson(kept)) + "\n").toByteArray(Charsets.UTF_8))
+        val envelope = linkedMapOf<String, Any?>(
+            "v" to STORE_ENVELOPE_VERSION,
+            "links" to state.links,
+            "book" to state.book,
+        )
+        atomicWriteOwnerOnly(file, (toJson(envelope) + "\n").toByteArray(Charsets.UTF_8))
     }
 
-    private fun readFile(): NoticeMemory {
-        if (!file.exists()) return NoticeMemory()
-        val text = try {
-            file.readText(Charsets.UTF_8)
-        } catch (_: Exception) {
-            file.delete()
-            return NoticeMemory()
-        }
+    private fun readFile(): NoticeStoreState {
+        if (!file.exists()) return NoticeStoreState()
         val parsed = try {
-            parseMemory(text)
+            parseEnvelope(file.readText(Charsets.UTF_8))
         } catch (_: Exception) {
             null
         }
         if (parsed == null) {
-            file.delete()
-            return NoticeMemory()
+            runCatching { file.delete() }
+            return NoticeStoreState()
         }
         return parsed
     }
 }
 
-internal fun evictSettled(memory: NoticeMemory): NoticeMemory {
-    val quiet = memory.items.values.filter { it.settled && !it.outstanding }.sortedBy { it.order }
-    val extra = quiet.size - NOTICE_SETTLED_KEEP
-    if (extra <= 0) return memory
-    val drop = quiet.take(extra).map { it.id }.toSet()
-    return memory.copy(items = memory.items.filterKeys { it !in drop })
-}
-
-private fun memoryJson(memory: NoticeMemory): Map<String, Any?> = mapOf(
-    "scope" to memory.scope,
-    "generation" to memory.generation,
-    "since" to memory.since,
-    "links" to memory.links,
-    "items" to memory.items.values.sortedBy { it.order }.map { ref ->
-        val row = linkedMapOf<String, Any?>(
-            "id" to ref.id,
-            "settled" to ref.settled,
-            "outstanding" to ref.outstanding,
-            "tag" to ref.tag,
-            "order" to ref.order,
-        )
-        if (ref.revision != null) row["revision"] = ref.revision
-        row
-    },
-)
-
-private fun parseMemory(text: String): NoticeMemory? {
+private fun parseEnvelope(text: String): NoticeStoreState? {
     val root = parseJson(text) as? Map<*, *> ?: return null
-    val scope = root["scope"] as? String ?: return null
-    val generation = root["generation"] as? String
-    val since = exactJsonLong(root["since"]) ?: return null
+    val version = root["v"] as? BigDecimal ?: return null
+    if (version.compareTo(STORE_ENVELOPE_VERSION) != 0 || version.scale() > 0) return null
     val links = root["links"] as? Boolean ?: return null
-    val rows = root["items"] as? List<*> ?: return null
-    val items = linkedMapOf<String, NoticeRef>()
-    for (row in rows) {
-        val map = row as? Map<*, *> ?: return null
-        val id = map["id"] as? String ?: return null
-        val ref = NoticeRef(
-            id = id,
-            revision = if (map.containsKey("revision")) {
-                exactJsonLong(map["revision"]) ?: return null
-            } else {
-                null
-            },
-            settled = map["settled"] as? Boolean ?: return null,
-            outstanding = map["outstanding"] as? Boolean ?: return null,
-            tag = map["tag"] as? String ?: return null,
-            order = exactJsonLong(map["order"]) ?: return null,
-        )
-        items[id] = ref
-    }
-    return NoticeMemory(scope, generation, since, links, items)
-}
-
-internal fun exactJsonLong(value: Any?): Long? {
-    val number = value as? BigDecimal ?: return null
-    if (number.signum() < 0) return null
-    return try {
-        number.longValueExact()
-    } catch (_: ArithmeticException) {
-        null
-    }
+    val book = root["book"] as? Map<*, *> ?: return null
+    return NoticeStoreState(book = book, links = links)
 }
 
 internal fun jsonBooleanTrue(value: Any?): Boolean = value is Boolean && value

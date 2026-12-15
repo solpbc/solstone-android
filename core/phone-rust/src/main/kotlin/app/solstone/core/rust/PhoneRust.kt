@@ -19,54 +19,12 @@ object PhoneRust {
 
     private external fun decideFolder(selected: Boolean, other: Boolean, withinLimit: Boolean, detailsOnly: Boolean): Int
 
-    fun decideNotice(
-        scopeChanged: Int,
-        sameScope: Int,
-        revision: Int,
-        arrival: Int,
-        disposition: Int,
-        alert: Int,
-        read: Int,
-        explicitUnread: Int,
-        settled: Int,
-        outstanding: Int,
-        permission: Int,
-        preference: Int,
-        foreground: Int,
-    ): Int {
+    fun noticeDispatch(request: ByteArray): ByteArray {
         loaded
-        return noticeDecide(
-            scopeChanged,
-            sameScope,
-            revision,
-            arrival,
-            disposition,
-            alert,
-            read,
-            explicitUnread,
-            settled,
-            outstanding,
-            permission,
-            preference,
-            foreground,
-        )
+        return nativeNoticeDispatch(request) ?: error("noticeDispatch failed")
     }
 
-    private external fun noticeDecide(
-        scopeChanged: Int,
-        sameScope: Int,
-        revision: Int,
-        arrival: Int,
-        disposition: Int,
-        alert: Int,
-        read: Int,
-        explicitUnread: Int,
-        settled: Int,
-        outstanding: Int,
-        permission: Int,
-        preference: Int,
-        foreground: Int,
-    ): Int
+    private external fun nativeNoticeDispatch(request: ByteArray): ByteArray?
 
     internal fun exportDecision(total: Long, saved: Long, seekable: Boolean, status: Int, fields: ByteArray): Int {
         loaded

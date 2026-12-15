@@ -188,8 +188,11 @@ class JournalSheetBackRuntimeTest {
 
     @Test
     fun backOnDeepLinkDismissesSheet() {
+        val snapshot = committedSnapshot()
+        val scope = app.solstone.core.push.noticeScope(snapshot.home.instanceId, snapshot.home.clientCertFingerprint)
         val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
             putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
+            putExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE, scope)
         }
         ActivityScenario.launch<PhoneShellActivity>(launchIntent).use { scenario ->
             assertEquals(Lifecycle.State.RESUMED, scenario.state)

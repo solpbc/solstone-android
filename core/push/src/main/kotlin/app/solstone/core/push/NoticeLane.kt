@@ -3,7 +3,7 @@
 
 package app.solstone.core.push
 
-import app.solstone.core.pl.parseJson
+import java.math.BigDecimal
 import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -12,872 +12,524 @@ internal const val NOTICE_PROBE_LIST = "/api/notifications?limit=1"
 internal const val NOTICE_READY_DOCUMENT = "/app/notifications/ready.json"
 internal const val NOTICE_PAGE_PATH = "/api/notifications?limit=50"
 internal const val NOTICE_CHANGES_WAIT_SECONDS = 20
-internal const val NOTICE_PARK_MS = -1L
+const val NOTICE_PARK_MS = -1L
+internal const val NOTICE_LOOP_FLOOR_MS = 1_000L
 internal const val NOTICE_BACKOFF_MIN_MS = 2_000L
-private const val NOTICE_BACKOFF_MAX_MS = 30_000L
+internal const val NOTICE_BACKOFF_MAX_MS = 60_000L
+internal const val NOTICE_AWAIT_MAX_MS = 75_000L
+internal const val NOTICE_BACKOFF_JITTER_PCT = 20
+internal const val NOTICE_MAX_DETAIL_CHECKS = 8
 private const val NOTICE_PAGE_CAP = 4
+private const val NOTICE_MAX_SNAPSHOT_PASSES = 4
 
-internal enum class LiveNoticeMode {
-    Stop,
-    Backoff,
-    Reconcile,
-}
-
-/** List-present stays on the reconcile path, including when the ready document fails. */
-internal fun liveNoticeMode(list: NoticeResponse): LiveNoticeMode = when (list) {
-    NoticeResponse.Present -> LiveNoticeMode.Reconcile
-    NoticeResponse.Locked, NoticeResponse.Denied, NoticeResponse.Offline -> LiveNoticeMode.Backoff
-    else -> LiveNoticeMode.Stop
-}
-
-internal fun noticeChangesPath(generation: String, since: Long): String {
+internal fun noticeChangesPath(generation: String, since: BigDecimal): String {
     val encoded = URLEncoder.encode(generation, Charsets.UTF_8.name())
-    return "/api/notifications/changes?generation=$encoded&since=$since&wait=$NOTICE_CHANGES_WAIT_SECONDS"
+    return "/api/notifications/changes?generation=$encoded&since=${since.toPlainString()}&wait=$NOTICE_CHANGES_WAIT_SECONDS"
 }
 
 internal fun noticeLivePath(id: String): String = "/app/notifications/$id"
-
-internal fun noticeSealedTag(scope: String, openPath: String): String =
-    noticeTag(scope, "sealed\n$openPath")
+internal fun noticeSealedTag(scope: String, openPath: String): String = noticeTag(scope, "sealed\n$openPath")
 
 interface NoticeTransport {
     fun get(path: String): NoticeFetch
-    fun cancel()
+    fun cancel() {}
 }
 
-data class NoticeFetch(val status: Int?, val body: String?)
+data class NoticeFetch(val status: Int?, val body: String?, val bodyTruncated: Boolean = false)
 
 interface NoticePoster {
     fun post(tag: String, title: String, body: String, openPath: String?): Boolean
     fun cancel(tag: String)
 }
 
-private sealed interface DetailResult {
-    data class Found(val read: Boolean, val state: String?, val title: String, val body: String) : DetailResult
-    data object Missing : DetailResult
-    data object Failed : DetailResult
-}
+private enum class NoticeSupport { Unknown, Older, ApiOnly, PageReady }
+private data class ChangeFetchTask(val id: String, val revision: BigDecimal, val alert: Boolean)
 
-private data class ChangeItem(val id: String, val revision: Long, val cancel: Boolean, val alert: Boolean)
-
-private data class ChangeBody(
-    val versionOk: Boolean,
-    val generation: String,
-    val revision: Long,
-    val reset: Boolean,
-    val links: Boolean,
-    val items: List<ChangeItem>,
-)
-
-private data class PageItem(val id: String, val revision: Long, val read: Boolean, val state: String?, val alert: Boolean)
-
-private data class PageBody(
-    val generation: String?,
-    val revision: Long,
-    val items: List<PageItem>,
-    val nextPath: String?,
-)
-
-/**
- * One subscriber for live changes and sealed receipts. The decider is the packed
- * `solstone_notice_decide` result. This type does not choose the effect itself.
- */
 class NoticeLane(
     private val scope: () -> String,
-    private val decide: (NoticeFact) -> Int,
     private val transport: NoticeTransport,
     private val poster: NoticePoster,
     private val store: NoticeStore,
     private val permission: () -> Boolean,
     private val preference: () -> Boolean,
-    private val now: () -> Long = { System.currentTimeMillis() },
-    private val visibleRaw: (() -> String?)? = null,
+    private val visibleRaw: () -> String? = { NoticePageSample.read() },
+    private val activeOsIds: () -> List<String>? = { null },
+    private val requestVisibleRefresh: () -> Unit = { NoticePageSample.requestRefresh() },
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val nextSeed: () -> Long = { System.nanoTime() },
 ) {
-    private val inWait = AtomicBoolean(false)
-    private val epoch = AtomicLong(0)
-    private val resumeRequested = AtomicBoolean(false)
-    private var launched = false
-    private var needsSnapshot = true
-    private var knownReady = false
-    private var stoppedFor: String? = null
-    private var notBefore = 0L
-    private var backoffMs = NOTICE_BACKOFF_MIN_MS
-    private var lastStepScope: String? = null
-    private var lastStepEpoch: Long = -1L
+    private val epoch = AtomicLong(0L)
+    @Volatile private var scopedSupport: Pair<String, NoticeSupport>? = null
+    @Volatile private var resnapshotNeeded = true
+    @Volatile private var reconcileNeeded = true
+    @Volatile private var consecutiveErrors = 0
 
-    fun beginWait(): Boolean = inWait.compareAndSet(false, true)
+    private fun supportFor(boundScope: String): NoticeSupport =
+        scopedSupport?.takeIf { it.first == boundScope }?.second ?: NoticeSupport.Unknown
 
-    internal fun epochNow(): Long = epoch.get()
-
-    /** Clears an unsupported park so the next pass may probe once. */
-    fun resume() {
-        resumeRequested.set(true)
+    private fun setSupport(boundScope: String, stepEpoch: Long, next: NoticeSupport) {
+        if (!epochChanged(boundScope, stepEpoch)) {
+            scopedSupport = boundScope to next
+        }
     }
 
-    /** One pass. A returned delay is how long the caller waits before the next pass. [NOTICE_PARK_MS] waits for a signal. */
-    fun step(): Long? {
-        if (resumeRequested.getAndSet(false)) {
-            stoppedFor = null
-            notBefore = 0
-            backoffMs = NOTICE_BACKOFF_MIN_MS
+    fun pairingChanged() {
+        epoch.incrementAndGet()
+        transport.cancel()
+        scopedSupport = null
+        resnapshotNeeded = true
+        reconcileNeeded = true
+        consecutiveErrors = 0
+        val clear = store.withLock { state ->
+            val current = scope()
+            val (step, _) = runBookStep(state.book, mapOf("cmd" to "apply_pairing_change", "new_scope" to current), current)
+            NoticeStoreUpdate(
+                state = NoticeStoreState(book = step.book, links = false),
+                persist = step.dirty || state.links,
+                result = step.effect.stringList("clear_os_ids"),
+            )
         }
-        val stepEpoch = epoch.get()
-        val stepScope = scope()
-        if (stepScope != lastStepScope || stepEpoch != lastStepEpoch) {
-            lastStepScope = stepScope
-            lastStepEpoch = stepEpoch
-            knownReady = false
-            needsSnapshot = true
-            stoppedFor = null
-            notBefore = 0
-            backoffMs = NOTICE_BACKOFF_MIN_MS
-        }
-        if (stepScope.isEmpty()) {
-            adoptScope()
-            knownReady = false
-            stoppedFor = null
-            return NOTICE_PARK_MS
-        }
-        adoptScope()
-        if (epoch.get() != stepEpoch || scope() != stepScope) return null
-        if (!permission() || !preference()) {
-            if (inWait.get() || store.read().items.values.any { it.outstanding }) withdrawConsent()
-            knownReady = false
-            return NOTICE_PARK_MS
-        }
-        // An unsupported journal stays quiet until resume, retry, or a new pairing.
-        if (stoppedFor == stepScope) return NOTICE_PARK_MS
-        val clock = now()
-        if (clock < notBefore) return notBefore - clock
+        cancelAll(clear)
+    }
 
-        val held = store.read()
-        val skipProbes = knownReady && launched && !needsSnapshot && held.generation != null && held.scope == stepScope
-        val list = if (skipProbes) {
-            NoticeResponse.Present
-        } else {
-            val listFetch = transport.get(NOTICE_PROBE_LIST)
-            classifyNoticeResponse(listFetch.status, listFetch.body)
+    fun withdrawConsent() {
+        epoch.incrementAndGet()
+        transport.cancel()
+        val clear = store.withLock { state ->
+            val (step, recovered) = runBookStep(
+                state.book,
+                mapOf("cmd" to "apply_lens", "lens" to lensMap(includeVisible = false)),
+                state.scope,
+            )
+            NoticeStoreUpdate(
+                state = NoticeStoreState(book = step.book, links = if (recovered) false else state.links),
+                persist = step.dirty || (recovered && state.links),
+                result = step.effect.stringList("clear_os_ids"),
+            )
         }
-        if (epoch.get() != stepEpoch || scope() != stepScope) return null
-        val ready = if (skipProbes) {
-            NoticeResponse.Present
-        } else if (list == NoticeResponse.Present) {
-            val readyFetch = transport.get(NOTICE_READY_DOCUMENT)
-            classifyNoticeResponse(readyFetch.status, readyFetch.body)
-        } else {
-            null
-        }
-        if (epoch.get() != stepEpoch || scope() != stepScope) return null
-        when (liveNoticeMode(list)) {
-            LiveNoticeMode.Stop -> {
-                knownReady = false
-                stoppedFor = stepScope
-                notBefore = 0
-                backoffMs = NOTICE_BACKOFF_MIN_MS
-                return NOTICE_PARK_MS
+        cancelAll(clear)
+    }
+
+    fun resume() {
+        reconcileNeeded = true
+        if (scopedSupport?.second == NoticeSupport.Older) scopedSupport = null
+        consecutiveErrors = 0
+    }
+
+    fun backoffDelayMs(): Long {
+        val count = (consecutiveErrors + 1).coerceAtMost(20)
+        consecutiveErrors = count
+        return NoticeRust.backoffMs(count, NOTICE_BACKOFF_MIN_MS, NOTICE_BACKOFF_MAX_MS, nextSeed(), NOTICE_BACKOFF_JITTER_PCT)
+    }
+
+    fun onSealed(title: String, body: String, open: String): Boolean {
+        val parsed = NoticeRust.parseOpenPath(open) as? NoticeOpenPath.Notice ?: return false
+        val id = parsed.id
+        return store.withLock { state ->
+            val boundScope = scope()
+            if (boundScope.isEmpty()) return@withLock NoticeStoreUpdate(state, persist = false, result = false)
+            var working = state
+            var dirty = false
+            if (working.scope != boundScope) {
+                val (pairingStep, _) = runBookStep(
+                    working.book,
+                    mapOf("cmd" to "apply_pairing_change", "new_scope" to boundScope),
+                    boundScope,
+                )
+                cancelAll(pairingStep.effect.stringList("clear_os_ids"))
+                working = NoticeStoreState(book = pairingStep.book, links = false)
+                dirty = dirty || pairingStep.dirty || state.links
             }
-            LiveNoticeMode.Backoff -> {
-                knownReady = false
-                stoppedFor = null
-                val wait = backoffMs
-                notBefore = clock + wait
-                backoffMs = (backoffMs * 2).coerceAtMost(NOTICE_BACKOFF_MAX_MS)
-                return wait
+            val (sealedStep, recovered) = runBookStep(
+                working.book,
+                mapOf("cmd" to "apply_sealed", "id" to id, "lens" to lensMap(includeVisible = true)),
+                boundScope,
+            )
+            working = NoticeStoreState(book = sealedStep.book, links = if (recovered) false else working.links)
+            dirty = dirty || sealedStep.dirty || (recovered && state.links)
+            (sealedStep.effect["clear_os_id"] as? String)?.let(poster::cancel)
+            if (sealedStep.effect["should_post"] == true) {
+                val tag = if (working.links) noticeTag(boundScope, open) else noticeSealedTag(boundScope, open)
+                val postOpen = if (working.links) open else null
+                if (poster.post(tag, title, body, postOpen)) {
+                    val (markStep, _) = runBookStep(
+                        working.book,
+                        mapOf("cmd" to "mark_posted", "id" to id, "os_id" to tag, "revision" to null),
+                        boundScope,
+                    )
+                    working = working.copy(book = markStep.book)
+                    dirty = dirty || markStep.dirty
+                }
             }
-            LiveNoticeMode.Reconcile -> {
-                stoppedFor = null
-                notBefore = 0
-                val pageReady = ready == NoticeResponse.Present
-                if (!launched || needsSnapshot || store.read().generation == null) {
-                    if (!snapshot(stepScope, stepEpoch)) {
-                        if (epoch.get() != stepEpoch || scope() != stepScope) return null
-                        needsSnapshot = true
-                        knownReady = false
-                        return NOTICE_BACKOFF_MIN_MS
-                    }
-                    if (epoch.get() != stepEpoch || scope() != stepScope) return null
-                    launched = true
-                    needsSnapshot = false
-                }
-                val memory = store.read()
-                if (epoch.get() != stepEpoch || scope() != stepScope || memory.scope != stepScope) return null
-                val generation = memory.generation
-                if (generation == null) {
-                    needsSnapshot = true
-                    knownReady = false
-                    return NOTICE_BACKOFF_MIN_MS
-                }
-                if (!beginWait()) return null
-                val fetch = try {
-                    if (epoch.get() != stepEpoch || scope() != stepScope) return null
-                    transport.get(noticeChangesPath(generation, memory.since))
-                } finally {
-                    endWait()
-                }
-                if (epoch.get() != stepEpoch || scope() != stepScope) return null
-                if (!permission() || !preference()) {
-                    withdrawConsent()
-                    return NOTICE_PARK_MS
-                }
-                if (fetch.status == null) {
-                    needsSnapshot = true
-                    knownReady = false
-                    return NOTICE_BACKOFF_MIN_MS
-                }
-                if (fetch.status != 200 || fetch.body == null) {
-                    knownReady = false
-                    if (fetch.status == 404 || fetch.status == 501) {
-                        stoppedFor = stepScope
-                        backoffMs = NOTICE_BACKOFF_MIN_MS
-                        return NOTICE_PARK_MS
-                    }
-                    needsSnapshot = true
-                    return NOTICE_BACKOFF_MIN_MS
-                }
-                val parsed = parseChanges(fetch.body)
-                if (parsed == null || !parsed.versionOk) {
-                    knownReady = false
-                    val wait = backoffMs
-                    notBefore = now() + wait
-                    backoffMs = (backoffMs * 2).coerceAtMost(NOTICE_BACKOFF_MAX_MS)
-                    return wait
-                }
-                if (applyBound(stepScope, stepEpoch, generation, fetch.body, pageReady)) return NOTICE_BACKOFF_MIN_MS
-                if (epoch.get() != stepEpoch || scope() != stepScope) return null
-                backoffMs = NOTICE_BACKOFF_MIN_MS
-                knownReady = pageReady
-                return null
-            }
+            NoticeStoreUpdate(state = working, persist = dirty, result = true)
         }
     }
 
     /**
-     * Applies one changes body that was requested for [boundScope] at [boundEpoch].
-     * Returns true when the body was unusable or a detail failure left the cursor where it was.
+     * Runs one foreground live-lane cycle. Returns [NOTICE_PARK_MS] to park until kicked,
+     * a positive delay in milliseconds for backoff / loop floor, or `null` to continue immediately.
      */
-    fun applyBound(
-        boundScope: String,
-        boundEpoch: Long,
-        boundGeneration: String?,
-        body: String,
-        pageReady: Boolean,
-    ): Boolean {
-        val parsed = parseChanges(body) ?: return true
-        if (!parsed.versionOk) return true
-        if (responseIsStale(boundScope, boundEpoch, boundGeneration)) return false
-        val details = linkedMapOf<String, DetailResult>()
-        if (!parsed.reset) {
-            for (item in parsed.items) {
-                if (item.cancel) continue
-                when (val detail = fetchDetail(item.id, parsed.generation)) {
-                    DetailResult.Failed -> return true
-                    else -> details[item.id] = detail
-                }
-            }
-        }
-        val visibleId = if (visibleRaw != null && !parsed.reset && batchInterrupts(store.read(), boundScope, boundEpoch, boundGeneration, parsed, details, pageReady)) {
-            sampleVisibleId()
-        } else {
-            null
-        }
-        val gap = store.edit { memory ->
-            if (storedResponseIsStale(memory, boundScope, boundEpoch, boundGeneration)) {
-                return@edit memory to false
-            }
-            val base = memory.copy(scope = boundScope)
-            // A reset for the generation already held is a gap, not a new journal.
-            val sameGenerationGap = parsed.reset && base.generation != null && base.generation == parsed.generation
-            val next = when {
-                sameGenerationGap -> base.copy(since = parsed.revision, links = parsed.links)
-                parsed.reset -> resetScope(base, parsed)
-                else -> applyChanges(base, parsed, details, pageReady, visibleId)
-            }
-            next to sameGenerationGap
-        }
-        if (gap) needsSnapshot = true
-        return false
-    }
-
-    fun onSealed(title: String, body: String, open: String): Boolean {
-        val id = noticeItemId(open) ?: return false
+    fun step(): Long? {
+        val startedAt = clockMs()
+        val stepEpoch = epoch.get()
         val boundScope = scope()
-        val boundEpoch = epoch.get()
-        // Any valid item path belongs to this lane; never fall back to the legacy notifier on stale or empty scope.
-        if (boundScope.isEmpty()) return true
-        val visibleId = if (visibleRaw != null && sealedInterrupts(boundScope, id)) {
-            sampleVisibleId()
-        } else {
-            null
+        if (boundScope.isEmpty()) {
+            if (store.read().scope.isNotEmpty()) pairingChanged()
+            return NOTICE_PARK_MS
         }
-        store.edit { memory ->
-            if (scope() != boundScope || epoch.get() != boundEpoch) return@edit memory to Unit
-            if (memory.scope.isNotEmpty() && memory.scope != boundScope) return@edit memory to Unit
-            applySealed(memory, boundScope, title, body, open, id, bit(visibleId == id)) to Unit
+        val adopted = store.withLock { state ->
+            if (epochChanged(boundScope, stepEpoch)) return@withLock NoticeStoreUpdate(state, persist = false, result = null)
+            if (state.scope == boundScope) return@withLock NoticeStoreUpdate(state, persist = false, result = false to emptyList<String>())
+            val (step, _) = runBookStep(state.book, mapOf("cmd" to "apply_pairing_change", "new_scope" to boundScope), boundScope)
+            NoticeStoreUpdate(
+                state = NoticeStoreState(book = step.book, links = false),
+                persist = step.dirty || state.links,
+                result = true to step.effect.stringList("clear_os_ids"),
+            )
+        } ?: return null
+        if (adopted.first) {
+            cancelAll(adopted.second)
+            scopedSupport = null
+            resnapshotNeeded = true
+            reconcileNeeded = true
         }
-        return true
+        if (!permission() || !preference()) {
+            withdrawConsent()
+            return NOTICE_PARK_MS
+        }
+        reconcileActiveOsIfNeeded(boundScope, stepEpoch)
+        requestVisibleRefresh()
+
+        if (supportFor(boundScope) == NoticeSupport.Unknown) {
+            runProbe(boundScope, stepEpoch)?.let { return it }
+        }
+        if (supportFor(boundScope) == NoticeSupport.Older) return NOTICE_PARK_MS
+        if (epochChanged(boundScope, stepEpoch)) return null
+
+        if (resnapshotNeeded || store.read().generation.isEmpty()) {
+            runSnapshot(boundScope, stepEpoch)?.let { return it }
+        }
+        if (epochChanged(boundScope, stepEpoch)) return null
+
+        runChanges(boundScope, stepEpoch)?.let { return it }
+        if (epochChanged(boundScope, stepEpoch)) return null
+
+        val elapsed = (clockMs() - startedAt).coerceAtLeast(0L)
+        return if (elapsed < NOTICE_LOOP_FLOOR_MS) NOTICE_LOOP_FLOOR_MS - elapsed else null
     }
 
-    /** Drops outstanding journal tags now. A parked read is cancelled before it is applied. */
-    fun withdrawConsent() {
-        if (permission() && preference()) return
-        epoch.incrementAndGet()
-        store.edit { memory ->
-            var next = memory
-            for (ref in memory.items.values) {
-                if (!ref.outstanding) continue
-                if (ref.tag.isNotEmpty()) poster.cancel(ref.tag)
-                next = next.copy(items = next.items + (ref.id to ref.copy(outstanding = false)))
+    private fun runProbe(boundScope: String, stepEpoch: Long): Long? {
+        val listFetch = transport.get(NOTICE_PROBE_LIST)
+        if (epochChanged(boundScope, stepEpoch)) return null
+        return when (val list = NoticeRust.listProbe(listFetch.status, listFetch.body, listFetch.bodyTruncated)) {
+            ListProbeOutcome.Older -> { setSupport(boundScope, stepEpoch, NoticeSupport.Older); consecutiveErrors = 0; NOTICE_PARK_MS }
+            ListProbeOutcome.Locked, ListProbeOutcome.Denied, ListProbeOutcome.Retry -> backoffDelayMs()
+            is ListProbeOutcome.NeedsReady -> {
+                val readyFetch = transport.get(NOTICE_READY_DOCUMENT)
+                if (epochChanged(boundScope, stepEpoch)) return null
+                when (NoticeRust.readyProbe(list.meta, readyFetch.status, readyFetch.body, readyFetch.bodyTruncated)) {
+                    ReadyProbeOutcome.Ready -> { setSupport(boundScope, stepEpoch, NoticeSupport.PageReady); consecutiveErrors = 0; null }
+                    ReadyProbeOutcome.ApiOnly -> { setSupport(boundScope, stepEpoch, NoticeSupport.ApiOnly); consecutiveErrors = 0; null }
+                    ReadyProbeOutcome.Locked, ReadyProbeOutcome.Denied, ReadyProbeOutcome.Retry -> backoffDelayMs()
+                }
             }
-            next to Unit
         }
-        transport.cancel()
     }
 
-    /** The pairing changed. Outstanding tags for the scope we no longer hold are dropped first. */
-    fun pairingChanged() {
-        epoch.incrementAndGet()
-        adoptScope()
-        transport.cancel()
-    }
-
-    private fun endWait() {
-        inWait.set(false)
-    }
-
-    /** A body from an older scope, epoch, or generation is not applied and is not fetched. */
-    private fun responseIsStale(boundScope: String, boundEpoch: Long, boundGeneration: String?): Boolean {
-        if (scope() != boundScope || epoch.get() != boundEpoch) return true
-        return storedResponseIsStale(store.read(), boundScope, boundEpoch, boundGeneration)
-    }
-
-    private fun storedResponseIsStale(
-        memory: NoticeMemory,
-        boundScope: String,
-        boundEpoch: Long,
-        boundGeneration: String?,
-    ): Boolean {
-        if (scope() != boundScope || epoch.get() != boundEpoch) return true
-        if (memory.scope.isNotEmpty() && memory.scope != boundScope) return true
-        return memory.generation != null && boundGeneration != null && memory.generation != boundGeneration
-    }
-
-    private fun adoptScope() {
-        val current = scope()
-        store.edit { memory ->
-            if (memory.scope == current) return@edit memory to Unit
-            for (ref in memory.items.values) {
-                if (ref.outstanding && ref.tag.isNotEmpty()) poster.cancel(ref.tag)
+    private fun runSnapshot(boundScope: String, stepEpoch: Long): Long? {
+        repeat(NOTICE_MAX_SNAPSHOT_PASSES) {
+            if (epochChanged(boundScope, stepEpoch)) return null
+            val page = fetchMergedSnapshotPage(boundScope, stepEpoch)
+            if (page == null) {
+                if (epochChanged(boundScope, stepEpoch)) return null
+                return if (supportFor(boundScope) == NoticeSupport.Older) NOTICE_PARK_MS else backoffDelayMs()
             }
-            NoticeMemory(scope = current) to Unit
+            val effect = applyBoundCommand(boundScope, stepEpoch) {
+                mapOf(
+                    "cmd" to "apply_snapshot",
+                    "page" to page.raw,
+                    "lens" to lensMap(includeVisible = true),
+                    "max_detail_checks" to NOTICE_MAX_DETAIL_CHECKS,
+                )
+            } ?: return if (epochChanged(boundScope, stepEpoch)) null else backoffDelayMs()
+            cancelAll(effect.stringList("clear_os_ids"))
+
+            val needDetails = effect.stringList("need_detail_ids")
+            for (id in needDetails) {
+                if (epochChanged(boundScope, stepEpoch)) return null
+                if (!fetchAndApplyDetail(id, page.generation, page.revision, "catch_up", false, boundScope, stepEpoch)) {
+                    return if (epochChanged(boundScope, stepEpoch)) null else backoffDelayMs()
+                }
+            }
+            (effect["advance_cursor"] as? BigDecimal)?.let { advance ->
+                if (applyBoundCommand(boundScope, stepEpoch) { mapOf("cmd" to "advance_cursor", "revision" to advance) } == null) {
+                    return if (epochChanged(boundScope, stepEpoch)) null else backoffDelayMs()
+                }
+            }
+            if (effect["more_detail_checks_pending"] != true) {
+                if (epochChanged(boundScope, stepEpoch)) return null
+                resnapshotNeeded = false
+                consecutiveErrors = 0
+                return null
+            }
+            if (needDetails.isEmpty()) return backoffDelayMs()
         }
+        return NOTICE_LOOP_FLOOR_MS
     }
 
-    private fun snapshot(boundScope: String, boundEpoch: Long): Boolean {
+    private fun fetchMergedSnapshotPage(boundScope: String, stepEpoch: Long): ParsedCollection? {
         var path: String? = NOTICE_PAGE_PATH
-        var page = 0
-        var sinceFromFirst: Long? = null
-        var generation: String? = null
-        val seen = linkedMapOf<String, PageItem>()
-        while (path != null && page < NOTICE_PAGE_CAP) {
+        var pageIndex = 0
+        var firstPage: ParsedCollection? = null
+        val mergedItems = mutableListOf<Any?>()
+        val seenIds = HashSet<String>()
+        var lastCursor: String? = null
+        while (path != null && pageIndex < NOTICE_PAGE_CAP) {
+            if (epochChanged(boundScope, stepEpoch)) return null
             val fetch = transport.get(path)
-            if (fetch.status != 200 || fetch.body == null) return false
-            val parsed = parsePage(fetch.body) ?: return false
-            if (page == 0) {
-                sinceFromFirst = parsed.revision
-                generation = parsed.generation
-            } else if (parsed.generation != generation) {
-                // Pages from two generations are not one snapshot. Retry the whole read.
-                return false
+            if (epochChanged(boundScope, stepEpoch)) return null
+            if (fetch.status == 404 || fetch.status == 501) {
+                setSupport(boundScope, stepEpoch, NoticeSupport.Older)
+                consecutiveErrors = 0
+                return null
             }
-            for (item in parsed.items) seen[item.id] = item
-            val outstanding = store.read().items.values.filter { it.outstanding && journalId(it.id) }.map { it.id }
-            path = if (outstanding.all { it in seen }) null else parsed.nextPath
-            page++
+            if (fetch.status != 200 || fetch.body == null || fetch.bodyTruncated) return null
+            val parsed = NoticeRust.parseCollection(fetch.body) ?: return null
+            if (firstPage == null) firstPage = parsed else if (parsed.generation != firstPage.generation) return null
+            for (item in (parsed.raw["items"] as? List<*>).orEmpty()) {
+                val id = (item as? Map<*, *>)?.get("id") as? String
+                if (id != null && seenIds.add(id)) mergedItems += item
+            }
+            lastCursor = parsed.cursor
+            val outstanding = outstandingIds(store.read().book)
+            path = if (outstanding.all { it in seenIds } || lastCursor.isNullOrBlank()) null
+            else "$NOTICE_PAGE_PATH&cursor=${URLEncoder.encode(lastCursor, Charsets.UTF_8.name())}"
+            pageIndex++
         }
-        val missing = store.read().items.values
-            .filter { it.outstanding && journalId(it.id) && it.id !in seen }
-            .map { it.id }
-        val details = linkedMapOf<String, DetailResult>()
-        for (id in missing) details[id] = fetchDetail(id, generation)
-        val firstSince = sinceFromFirst ?: return false
-        return store.edit { memory ->
-            if (scope() != boundScope || epoch.get() != boundEpoch) return@edit memory to false
-            if (memory.scope.isNotEmpty() && memory.scope != boundScope) return@edit memory to false
-            // A stored generation that names a different journal is cleared before the new rows.
-            val replaced = memory.generation != null && generation != null && memory.generation != generation
-            var next = if (replaced) {
-                for (ref in memory.items.values) {
-                    if (ref.outstanding && ref.tag.isNotEmpty()) poster.cancel(ref.tag)
-                }
-                NoticeMemory(
-                    scope = boundScope,
-                    generation = generation,
-                    since = firstSince,
-                    links = memory.links,
-                )
-            } else {
-                var kept = memory.copy(scope = boundScope, since = firstSince)
-                if (generation != null) kept = kept.copy(generation = generation)
-                kept
-            }
-            for (item in seen.values) {
-                next = applyCatchUp(next, item.id, item.revision, item.read, item.state, item.alert, null, null)
-            }
-            for ((id, detail) in details) {
-                val ref = next.items[id]
-                next = when (detail) {
-                    DetailResult.Failed -> next
-                    DetailResult.Missing -> clearRef(next, ref)
-                    is DetailResult.Found -> if (detail.read || ref == null) {
-                        clearRef(next, ref)
-                    } else {
-                        applyCatchUp(next, id, ref.revision ?: firstSince, false, detail.state, false, null, null)
-                    }
-                }
-            }
-            next to true
-        }
+        val base = firstPage ?: return null
+        val combined = linkedMapOf<String, Any?>(
+            "generation" to base.generation,
+            "revision" to base.revision,
+            "unread_total" to (base.raw["unread_total"] ?: BigDecimal.ZERO),
+            "cursor" to lastCursor,
+            "items" to mergedItems,
+        )
+        return ParsedCollection(combined, base.generation, base.revision, lastCursor)
     }
 
-    private fun resetScope(memory: NoticeMemory, parsed: ChangeBody): NoticeMemory {
-        val fact = NoticeFact(
-            scopeChanged = 1,
-            sameScope = 1,
-            revision = NOTICE_REVISION_NEWER,
-            arrival = NOTICE_ARRIVAL_LIVE,
-            disposition = NOTICE_DISPOSITION_EVENT,
-            alert = 1,
-            read = 0,
-            explicitUnread = 0,
-            settled = 0,
-            outstanding = 0,
-            permission = bit(permission()),
-            preference = bit(preference()),
-            foreground = 0,
-        )
-        val decision = decodeNoticeDecision(decide(fact))
-        if (decision?.effect == NoticeEffect.Reset) {
-            // The reset call writes nothing from the payload that arrived with it.
+    private fun runChanges(boundScope: String, stepEpoch: Long): Long? {
+        val currentState = store.read()
+        if (currentState.scope != boundScope) return null
+        val generation = currentState.generation
+        if (generation.isEmpty()) { resnapshotNeeded = true; return null }
+        val fetch = transport.get(noticeChangesPath(generation, currentState.feedRevision))
+        if (epochChanged(boundScope, stepEpoch)) return null
+        if (!permission() || !preference()) { withdrawConsent(); return NOTICE_PARK_MS }
+        if (fetch.status == 404 || fetch.status == 501) { setSupport(boundScope, stepEpoch, NoticeSupport.Older); consecutiveErrors = 0; return NOTICE_PARK_MS }
+        if (fetch.status != 200 || fetch.body == null || fetch.bodyTruncated) return backoffDelayMs()
+        val parsed = NoticeRust.parseChanges(fetch.body) ?: return backoffDelayMs()
+        val effect = applyBoundCommand(boundScope, stepEpoch, newLinks = parsed.sealedNoticeLinks) {
+            mapOf("cmd" to "apply_changes", "batch" to parsed.raw, "lens" to lensMap(includeVisible = true))
+        } ?: return if (epochChanged(boundScope, stepEpoch)) null else backoffDelayMs()
+        cancelAll(effect.stringList("clear_os_ids"))
+
+        if (effect["need_resnapshot"] == true) {
+            if (!epochChanged(boundScope, stepEpoch)) {
+                resnapshotNeeded = true
+                consecutiveErrors = 0
+            }
+            return null
         }
-        for (ref in memory.items.values) {
-            if (ref.outstanding && ref.tag.isNotEmpty()) poster.cancel(ref.tag)
+
+        val pageReady = supportFor(boundScope) == NoticeSupport.PageReady
+        for (task in parseChangeTasks(effect["fetch_details"])) {
+            if (epochChanged(boundScope, stepEpoch)) return null
+            val arrival = if (pageReady && parsed.sealedNoticeLinks && task.alert) "live" else "catch_up"
+            if (!fetchAndApplyDetail(task.id, parsed.generation, task.revision, arrival, task.alert, boundScope, stepEpoch)) {
+                return if (epochChanged(boundScope, stepEpoch)) null else backoffDelayMs()
+            }
         }
-        return NoticeMemory(
-            scope = memory.scope,
-            generation = parsed.generation,
-            since = parsed.revision,
-            links = parsed.links,
-        )
+        (effect["advance_cursor"] as? BigDecimal)?.let { advance ->
+            if (applyBoundCommand(boundScope, stepEpoch) { mapOf("cmd" to "advance_cursor", "revision" to advance) } == null) {
+                return if (epochChanged(boundScope, stepEpoch)) null else backoffDelayMs()
+            }
+        }
+        consecutiveErrors = 0
+        return null
     }
 
-    private fun applyChanges(
-        memory: NoticeMemory,
-        parsed: ChangeBody,
-        details: Map<String, DetailResult>,
-        pageReady: Boolean,
-        visibleId: String?,
-    ): NoticeMemory {
-        var next = memory.copy(links = parsed.links, generation = parsed.generation)
-        for (item in parsed.items) {
-            if (item.cancel) {
-                next = applyLiveItem(
-                    next,
-                    item.id,
-                    item.revision,
-                    NOTICE_ARRIVAL_CATCH_UP,
-                    NOTICE_DISPOSITION_WITHDRAWN,
-                    alert = false,
-                    read = false,
-                    explicitUnread = false,
-                    title = null,
-                    body = null,
-                    openPath = noticeLivePath(item.id),
+    private fun fetchAndApplyDetail(
+        id: String,
+        expectedGeneration: String,
+        revision: BigDecimal,
+        arrival: String,
+        changeAlert: Boolean,
+        boundScope: String,
+        stepEpoch: Long,
+    ): Boolean {
+        val fetch = transport.get("/api/notifications/$id")
+        if (epochChanged(boundScope, stepEpoch)) return false
+        if (fetch.status == 404) {
+            val effect = applyBoundCommand(boundScope, stepEpoch) {
+                mapOf(
+                    "cmd" to "apply_missing",
+                    "id" to id,
+                    "expected_generation" to expectedGeneration,
+                    "revision" to revision,
+                    "lens" to lensMap(includeVisible = true),
                 )
-                continue
+            } ?: return false
+            (effect["clear_os_id"] as? String)?.let(poster::cancel)
+            return true
+        }
+        if (fetch.status != 200 || fetch.body == null || fetch.bodyTruncated) return false
+        val detail = NoticeRust.parseDetail(fetch.body, expectedId = id) ?: return false
+        if (detail.generation != expectedGeneration) return false
+        return store.withLock { state ->
+            if (epochChanged(boundScope, stepEpoch) || state.scope != boundScope) {
+                return@withLock NoticeStoreUpdate(state, persist = false, result = false)
             }
-            when (val detail = details[item.id]) {
-                null, DetailResult.Failed -> return memory
-                DetailResult.Missing -> {
-                    val existing = next.items[item.id]
-                    if (existing?.outstanding == true) next = clearRef(next, existing)
-                }
-                is DetailResult.Found -> {
-                    val existing = next.items[item.id]
-                    val explicit = existing?.settled == true && !detail.read
-                    val arrival = if (pageReady && parsed.links && item.alert) {
-                        NOTICE_ARRIVAL_LIVE
-                    } else {
-                        NOTICE_ARRIVAL_CATCH_UP
-                    }
-                    val disposition = dispositionCode(detail.state)
-                    next = applyLiveItem(
-                        next,
-                        item.id,
-                        item.revision,
-                        arrival,
-                        disposition,
-                        alert = item.alert,
-                        read = detail.read,
-                        explicitUnread = explicit,
-                        title = detail.title,
-                        body = detail.body,
-                        openPath = noticeLivePath(item.id),
-                        foreground = bit(visibleId != null && visibleId == item.id),
+            val (step, recovered) = runBookStep(
+                state.book,
+                mapOf(
+                    "cmd" to "apply_detail",
+                    "detail" to detail.raw,
+                    "arrival" to arrival,
+                    "change_alert" to changeAlert,
+                    "change_revision" to revision,
+                    "lens" to lensMap(includeVisible = true),
+                ),
+                boundScope,
+            )
+            var working = NoticeStoreState(book = step.book, links = if (recovered) false else state.links)
+            var dirty = step.dirty || (recovered && state.links)
+            (step.effect["clear_os_id"] as? String)?.let(poster::cancel)
+            if (step.effect["should_post"] == true) {
+                val openPath = noticeLivePath(detail.id)
+                val tag = noticeTag(boundScope, openPath)
+                if (poster.post(tag, detail.title, detail.body, openPath)) {
+                    val (markStep, _) = runBookStep(
+                        working.book,
+                        mapOf("cmd" to "mark_posted", "id" to detail.id, "os_id" to tag, "revision" to revision),
+                        boundScope,
                     )
+                    working = working.copy(book = markStep.book)
+                    dirty = dirty || markStep.dirty
                 }
             }
+            NoticeStoreUpdate(state = working, persist = dirty, result = true)
         }
-        return next.copy(since = parsed.revision)
     }
 
-    private fun applyCatchUp(
-        memory: NoticeMemory,
-        id: String,
-        revision: Long,
-        read: Boolean,
-        state: String?,
-        alert: Boolean,
-        title: String?,
-        body: String?,
-    ): NoticeMemory {
-        val stored = memory.items[id]
-        // A row revision is not the feed cursor. An older number still describes this alert.
-        val compared = if (stored?.outstanding == true && stored.revision != null && revision < stored.revision) {
-            stored.revision
-        } else {
-            revision
-        }
-        return applyLiveItem(
-            memory,
-            id,
-            compared,
-            NOTICE_ARRIVAL_CATCH_UP,
-            dispositionCode(state),
-            alert = alert,
-            read = read,
-            explicitUnread = memory.items[id]?.settled == true && !read,
-            title = title,
-            body = body,
-            openPath = noticeLivePath(id),
-        )
-    }
-
-    private fun applyLiveItem(
-        memory: NoticeMemory,
-        id: String,
-        revision: Long,
-        arrival: Int,
-        disposition: Int,
-        alert: Boolean,
-        read: Boolean,
-        explicitUnread: Boolean,
-        title: String?,
-        body: String?,
-        openPath: String,
-        foreground: Int = 0,
-    ): NoticeMemory {
-        val existing = memory.items[id]
-        val fact = NoticeFact(
-            scopeChanged = 0,
-            sameScope = 1,
-            revision = noticeRevisionCode(existing?.revision, revision),
-            arrival = arrival,
-            disposition = disposition,
-            alert = bit(alert),
-            read = bit(read),
-            explicitUnread = bit(explicitUnread),
-            settled = bit(existing?.settled == true),
-            outstanding = bit(existing?.outstanding == true),
-            permission = bit(permission()),
-            preference = bit(preference()),
-            foreground = foreground,
-        )
-        val decision = decodeNoticeDecision(decide(fact)) ?: return memory
-        val tagScope = memory.scope.ifEmpty { scope() }
-        val tag = existing?.tag?.takeIf { it.isNotEmpty() } ?: noticeTag(tagScope, openPath)
-        return applyDecision(memory, id, existing, decision, tag, title, body, openPath, revision)
-    }
-
-    private fun applyDecision(
-        memory: NoticeMemory,
-        id: String,
-        existing: NoticeRef?,
-        decision: NoticeDecision,
-        tag: String,
-        title: String?,
-        body: String?,
-        openPath: String?,
-        comparedRevision: Long?,
-    ): NoticeMemory {
-        if (decision.effect == NoticeEffect.Reset) return memory
-        var revision = existing?.revision
-        var settled = existing?.settled == true
-        var outstanding = existing?.outstanding == true
-        var storedTag = existing?.tag ?: ""
-        val order = existing?.order ?: nextOrder(memory)
-        if (decision.accept && comparedRevision != null) revision = comparedRevision
-        if (decision.effect == NoticeEffect.Clear && outstanding) {
-            if (storedTag.isNotEmpty()) poster.cancel(storedTag)
-            outstanding = false
-        }
-        val wantsPost = decision.effect == NoticeEffect.Local || decision.effect == NoticeEffect.Sealed
-        var posted = false
-        if (wantsPost && permission() && preference() && title != null && body != null && openPath != null) {
-            posted = poster.post(tag, title, body, openPath)
-            if (posted) {
-                outstanding = true
-                storedTag = tag
+    private fun reconcileActiveOsIfNeeded(boundScope: String, stepEpoch: Long) {
+        if (!reconcileNeeded) return
+        store.withLock { state ->
+            if (!reconcileNeeded || epochChanged(boundScope, stepEpoch) || state.scope != boundScope) {
+                return@withLock NoticeStoreUpdate(state, persist = false, result = Unit)
             }
+            val active = activeOsIds() ?: return@withLock NoticeStoreUpdate(state, persist = false, result = Unit)
+            reconcileNeeded = false
+            val (step, recovered) = runBookStep(
+                state.book,
+                mapOf("cmd" to "reconcile_active_os_ids", "active_os_ids" to active),
+                boundScope,
+            )
+            NoticeStoreUpdate(
+                state = NoticeStoreState(book = step.book, links = if (recovered) false else state.links),
+                persist = step.dirty || (recovered && state.links),
+                result = Unit,
+            )
         }
-        if (decision.remember && (!wantsPost || posted)) settled = true
-        val ref = NoticeRef(id, revision, settled, outstanding, storedTag, order)
-        return memory.copy(items = memory.items + (id to ref))
     }
 
-    private fun clearRef(memory: NoticeMemory, ref: NoticeRef?): NoticeMemory {
-        if (ref == null) return memory
-        if (ref.outstanding && ref.tag.isNotEmpty()) poster.cancel(ref.tag)
-        return memory.copy(items = memory.items + (ref.id to ref.copy(outstanding = false)))
+    private fun applyBoundCommand(
+        boundScope: String,
+        stepEpoch: Long,
+        newLinks: Boolean? = null,
+        commandBuilder: () -> Map<String, Any?>,
+    ): Map<*, *>? = store.withLock { state ->
+        if (epochChanged(boundScope, stepEpoch) || state.scope != boundScope) {
+            return@withLock NoticeStoreUpdate(state, persist = false, result = null)
+        }
+        val (step, recovered) = runBookStep(state.book, commandBuilder(), boundScope)
+        val nextLinks = when {
+            newLinks != null -> newLinks
+            recovered -> false
+            else -> state.links
+        }
+        NoticeStoreUpdate(
+            state = NoticeStoreState(book = step.book, links = nextLinks),
+            persist = step.dirty || nextLinks != state.links,
+            result = step.effect,
+        )
     }
 
-    private fun sampleVisibleId(): String? {
-        val raw = try {
-            visibleRaw?.invoke()
-        } catch (_: Exception) {
+    private fun runBookStep(
+        book: Map<*, *>?,
+        command: Map<String, Any?>,
+        expectedScope: String,
+    ): Pair<BookStepOutcome, Boolean> {
+        NoticeRust.bookStep(book, command)?.let { return it to false }
+        // Corrupt persisted book: seed a fresh book with expectedScope before applying command.
+        val seeded = if (expectedScope.isNotEmpty() && command["cmd"] != "apply_pairing_change") {
+            NoticeRust.bookStep(null, mapOf("cmd" to "apply_pairing_change", "new_scope" to expectedScope))?.book
+        } else {
             null
         }
-        return noticeVisibleId(raw)
+        val recovered = NoticeRust.bookStep(seeded, command)
+            ?: error("Rust notice book_step rejected command ${command["cmd"]}")
+        return recovered.copy(dirty = true) to true
     }
 
-    private fun batchInterrupts(
-        memory: NoticeMemory,
-        boundScope: String,
-        boundEpoch: Long,
-        boundGeneration: String?,
-        parsed: ChangeBody,
-        details: Map<String, DetailResult>,
-        pageReady: Boolean,
-    ): Boolean {
-        if (storedResponseIsStale(memory, boundScope, boundEpoch, boundGeneration)) return false
-        if (!pageReady || !parsed.links) return false
-        for (item in parsed.items) {
-            if (item.cancel || !item.alert) continue
-            val detail = details[item.id] as? DetailResult.Found ?: continue
-            val existing = memory.items[item.id]
-            val explicit = existing?.settled == true && !detail.read
-            val disposition = dispositionCode(detail.state)
-            if (liveInterrupts(memory, item.id, item.revision, NOTICE_ARRIVAL_LIVE, disposition, true, detail.read, explicit)) {
-                return true
-            }
-        }
-        return false
-    }
+    private fun lensMap(includeVisible: Boolean): Map<String, Any?> = mapOf(
+        "permission" to permission(),
+        "preference" to preference(),
+        "foreground_notice_id" to if (includeVisible) noticeVisibleId(visibleRaw()) else null,
+        "history_visible" to false,
+    )
 
-    private fun liveInterrupts(
-        memory: NoticeMemory,
-        id: String,
-        revision: Long,
-        arrival: Int,
-        disposition: Int,
-        alert: Boolean,
-        read: Boolean,
-        explicitUnread: Boolean,
-    ): Boolean {
-        val existing = memory.items[id]
-        val fact = NoticeFact(
-            scopeChanged = 0,
-            sameScope = 1,
-            revision = noticeRevisionCode(existing?.revision, revision),
-            arrival = arrival,
-            disposition = disposition,
-            alert = bit(alert),
-            read = bit(read),
-            explicitUnread = bit(explicitUnread),
-            settled = bit(existing?.settled == true),
-            outstanding = bit(existing?.outstanding == true),
-            permission = bit(permission()),
-            preference = bit(preference()),
-            foreground = 0,
-        )
-        val decision = decodeNoticeDecision(decide(fact)) ?: return false
-        return decision.effect == NoticeEffect.Local || decision.effect == NoticeEffect.Sealed
-    }
+    private fun epochChanged(boundScope: String, stepEpoch: Long): Boolean =
+        epoch.get() != stepEpoch || scope() != boundScope
 
-    private fun sealedInterrupts(boundScope: String, id: String): Boolean {
-        val memory = store.read()
-        if (memory.scope.isNotEmpty() && memory.scope != boundScope) return false
-        val existing = memory.items[id]
-        val fact = NoticeFact(
-            scopeChanged = 0,
-            sameScope = 1,
-            revision = NOTICE_REVISION_ABSENT,
-            arrival = NOTICE_ARRIVAL_SEALED,
-            disposition = NOTICE_DISPOSITION_NONE,
-            alert = 0,
-            read = 0,
-            explicitUnread = 0,
-            settled = bit(existing?.settled == true),
-            outstanding = bit(existing?.outstanding == true),
-            permission = bit(permission()),
-            preference = bit(preference()),
-            foreground = 0,
-        )
-        val decision = decodeNoticeDecision(decide(fact)) ?: return false
-        return decision.effect == NoticeEffect.Sealed
-    }
-
-    private fun applySealed(
-        memory: NoticeMemory,
-        boundScope: String,
-        title: String,
-        body: String,
-        open: String,
-        id: String,
-        foreground: Int,
-    ): NoticeMemory {
-        if (memory.scope.isNotEmpty() && memory.scope != boundScope) return memory
-        val tag = if (memory.links) noticeTag(boundScope, open) else noticeSealedTag(boundScope, open)
-        val existing = memory.items[id]
-        val fact = NoticeFact(
-            scopeChanged = 0,
-            sameScope = 1,
-            revision = NOTICE_REVISION_ABSENT,
-            arrival = NOTICE_ARRIVAL_SEALED,
-            disposition = NOTICE_DISPOSITION_NONE,
-            alert = 0,
-            read = 0,
-            explicitUnread = 0,
-            settled = bit(existing?.settled == true),
-            outstanding = bit(existing?.outstanding == true),
-            permission = bit(permission()),
-            preference = bit(preference()),
-            foreground = foreground,
-        )
-        val decision = decodeNoticeDecision(decide(fact)) ?: return memory.copy(scope = boundScope)
-        return applyDecision(
-            memory.copy(scope = boundScope),
-            id,
-            existing,
-            decision,
-            tag,
-            title,
-            body,
-            open,
-            comparedRevision = null,
-        )
-    }
-
-    private fun fetchDetail(id: String, expectedGeneration: String?): DetailResult {
-        val fetch = transport.get("/api/notifications/$id")
-        if (fetch.status == null) return DetailResult.Failed
-        if (fetch.status == 404) return DetailResult.Missing
-        if (fetch.status != 200 || fetch.body == null) return DetailResult.Failed
-        return parseDetail(fetch.body, id, expectedGeneration) ?: DetailResult.Failed
+    private fun cancelAll(tags: List<String>) {
+        for (tag in tags) if (tag.isNotEmpty()) poster.cancel(tag)
     }
 }
 
-/**
- * Waits out [delay] unless [kicked] is already set or becomes set.
- * [NOTICE_PARK_MS] waits without a deadline. A kick that arrived first is not lost.
- */
-fun noticeAwait(lock: Object, kicked: java.util.concurrent.atomic.AtomicBoolean, delay: Long?) {
+private fun outstandingIds(book: Map<*, *>?): List<String> {
+    val entries = book?.get("entries") as? Map<*, *> ?: return emptyList()
+    return entries.entries.mapNotNull { (id, value) ->
+        val idStr = id as? String ?: return@mapNotNull null
+        if ((value as? Map<*, *>)?.get("outstanding") == true) idStr else null
+    }
+}
+
+private fun Map<*, *>.stringList(key: String): List<String> =
+    (this[key] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+
+private fun parseChangeTasks(raw: Any?): List<ChangeFetchTask> =
+    (raw as? List<*>).orEmpty().mapNotNull { entry ->
+        val map = entry as? Map<*, *> ?: return@mapNotNull null
+        val id = map["id"] as? String ?: return@mapNotNull null
+        val revision = map["revision"] as? BigDecimal ?: return@mapNotNull null
+        ChangeFetchTask(id, revision, map["alert"] == true)
+    }
+
+/** Waits out [delay] on a monotonic clock unless [kicked] is set. [NOTICE_PARK_MS] waits without deadline. */
+fun noticeAwait(lock: Object, kicked: AtomicBoolean, delay: Long?) {
     if (delay == null || delay == 0L) return
     synchronized(lock) {
         if (delay == NOTICE_PARK_MS) {
             while (!kicked.get()) lock.wait()
-        } else if (delay > 0) {
-            val bounded = delay.coerceIn(NOTICE_BACKOFF_MIN_MS, NOTICE_BACKOFF_MAX_MS)
-            val deadline = System.currentTimeMillis() + bounded
+        } else if (delay > 0L) {
+            val bounded = delay.coerceIn(NOTICE_LOOP_FLOOR_MS, NOTICE_AWAIT_MAX_MS)
+            val deadlineNs = System.nanoTime() + bounded * 1_000_000L
             while (!kicked.get()) {
-                val remain = deadline - System.currentTimeMillis()
-                if (remain <= 0) break
-                lock.wait(remain)
+                val remainNs = deadlineNs - System.nanoTime()
+                if (remainNs <= 0L) break
+                lock.wait((remainNs + 999_999L) / 1_000_000L)
             }
         }
         kicked.set(false)
     }
-}
-
-private fun nextOrder(memory: NoticeMemory): Long =
-    (memory.items.values.maxOfOrNull { it.order } ?: 0L) + 1L
-
-private fun bit(on: Boolean): Int = if (on) 1 else 0
-
-private fun journalId(id: String): Boolean = noticeItemPath(noticeLivePath(id))
-
-private fun dispositionCode(state: String?): Int = when (state) {
-    "event" -> NOTICE_DISPOSITION_EVENT
-    "active" -> NOTICE_DISPOSITION_ACTIVE
-    "resolved" -> NOTICE_DISPOSITION_RESOLVED
-    "withdrawn" -> NOTICE_DISPOSITION_WITHDRAWN
-    else -> NOTICE_DISPOSITION_NONE
-}
-
-private fun parseChanges(body: String): ChangeBody? {
-    val root = runCatching { parseJson(body) }.getOrNull() as? Map<*, *> ?: return null
-    val generation = root["generation"] as? String ?: return null
-    val revision = exactJsonLong(root["revision"]) ?: return null
-    val items = mutableListOf<ChangeItem>()
-    for (row in root["items"] as? List<*> ?: return null) {
-        val map = row as? Map<*, *> ?: return null
-        val id = map["id"] as? String ?: return null
-        if (!noticeItemPath(noticeLivePath(id))) return null
-        val itemRevision = exactJsonLong(map["revision"]) ?: return null
-        val op = map["op"] as? String ?: return null
-        if (op != "upsert" && op != "cancel") return null
-        items += ChangeItem(id, itemRevision, cancel = op == "cancel", alert = jsonBooleanTrue(map["alert"]))
-    }
-    return ChangeBody(
-        versionOk = noticeProtocolVersionOne(body),
-        generation = generation,
-        revision = revision,
-        reset = jsonBooleanTrue(root["reset"]),
-        links = jsonBooleanTrue(root["sealed_notice_links"]),
-        items = items,
-    )
-}
-
-private fun parsePage(body: String): PageBody? {
-    if (!noticeProtocolVersionOne(body)) return null
-    val root = runCatching { parseJson(body) }.getOrNull() as? Map<*, *> ?: return null
-    val generation = (root["generation"] as? String)?.takeIf { it.isNotBlank() } ?: return null
-    val revision = exactJsonLong(root["revision"]) ?: return null
-    val items = mutableListOf<PageItem>()
-    for (row in root["items"] as? List<*> ?: return null) {
-        val map = row as? Map<*, *> ?: return null
-        val id = map["id"] as? String ?: return null
-        if (!noticeItemPath(noticeLivePath(id))) return null
-        val itemRevision = exactJsonLong(map["revision"]) ?: return null
-        items += PageItem(
-            id = id,
-            revision = itemRevision,
-            read = jsonBooleanTrue(map["read"]),
-            state = map["state"] as? String,
-            alert = jsonBooleanTrue(map["alert"]),
-        )
-    }
-    val cursor = root["cursor"] as? String
-    val next = if (cursor.isNullOrEmpty()) {
-        null
-    } else {
-        NOTICE_PAGE_PATH + "&cursor=" + URLEncoder.encode(cursor, Charsets.UTF_8.name())
-    }
-    return PageBody(generation, revision, items, next)
-}
-
-private fun parseDetail(body: String, requestedId: String, expectedGeneration: String?): DetailResult.Found? {
-    if (!noticeProtocolVersionOne(body)) return null
-    val root = runCatching { parseJson(body) }.getOrNull() as? Map<*, *> ?: return null
-    val item = root["item"] as? Map<*, *> ?: return null
-    val id = item["id"] as? String ?: return null
-    if (id != requestedId) return null
-    if (expectedGeneration != null && root["generation"] as? String != expectedGeneration) return null
-    val title = item["title"] as? String ?: return null
-    val text = item["body"] as? String ?: return null
-    return DetailResult.Found(
-        read = jsonBooleanTrue(item["read"]),
-        state = item["state"] as? String,
-        title = title,
-        body = text,
-    )
 }

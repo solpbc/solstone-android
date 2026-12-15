@@ -38,25 +38,18 @@ fun noticeSettingsLine(appNotificationsAllowed: Boolean, journalChannelMuted: Bo
 }
 
 fun noticeTestControlVisible(
-    journalPushEnabled: Boolean,
     journalPushOn: Boolean,
     appNotificationsAllowed: Boolean,
     journalChannelMuted: Boolean,
     rowIsOn: Boolean,
-): Boolean = appNotificationsAllowed && (
-    !journalPushEnabled || (journalPushOn && !journalChannelMuted && rowIsOn)
-    )
+): Boolean = appNotificationsAllowed && journalPushOn && !journalChannelMuted && rowIsOn
 
 data class NoticeTestNote(val sent: Boolean, val failed: Boolean)
 
 fun noticeTestNoteAfterPost(posted: Boolean): NoticeTestNote =
     if (posted) NoticeTestNote(sent = true, failed = false) else NoticeTestNote(sent = false, failed = true)
 
-/** Turning alerts off clears a sent note. A failure note stays. */
-fun noticeTestNoteAfterSwitch(on: Boolean, note: NoticeTestNote): NoticeTestNote =
-    if (on) note else note.copy(sent = false)
-
-/** In journal mode, switching alerts off hides the test control and clears both notes. */
+/** Switching alerts off hides the test control and clears both notes. */
 fun noticeTestNoteAfterPairedSwitch(on: Boolean, note: NoticeTestNote): NoticeTestNote =
     if (on) note else NoticeTestNote(sent = false, failed = false)
 
@@ -80,7 +73,7 @@ enum class PairedNoticeTestPlan {
 /**
  * Explicit test-alert routing against a journal probe:
  * - `PageReady`: send authenticated `POST /api/notifications/test` (`{"delivery":"paired"}`).
- * - `Unsupported` / `ApiWithoutPage`: paired test availability is unproven; preserve local `ObserverNotification.postTest`.
+ * - `Unsupported` / `ApiWithoutPage`: paired test availability is unproven; fall back to local `journal_push` test.
  * - `Offline` / `Locked` / `Denied`: fail honestly with no local fallback.
  */
 fun pairedNoticeTestPlan(probe: NoticeProbe): PairedNoticeTestPlan = when (probe) {
@@ -97,7 +90,7 @@ fun parsePairedNoticeTestResponse(status: Int?, body: String?): Boolean {
     if (status != 200 || body == null) return false
     val parsed = runCatching { parseJson(body) }.getOrNull() as? Map<*, *> ?: return false
     val version = parsed["v"] as? BigDecimal ?: return false
-    if (version != BigDecimal.ONE) return false
+    if (version.compareTo(BigDecimal.ONE) != 0 || version.scale() > 0) return false
     if (!jsonBooleanTrue(parsed["requested"])) return false
     val id = parsed["id"] as? String ?: return false
     return isNoticeNonce(id)

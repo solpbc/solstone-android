@@ -113,10 +113,10 @@ class JournalOpenRuntimeTest {
     @Test
     fun queuedJournalPushDoesNotPostAfterTurnOff() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val notificationId = NOTICE_NOTIFICATION_ID
-        val postedTag = noticeLaunch("", null).tag
+        val notificationId = 410
+        val postedTag = noticeLaunch("", null, fallbackId = notificationId).tag
         fun pendingIntent(): PendingIntent? = PendingIntent.getActivity(
-            context, NOTICE_REQUEST_CODE, JournalPushPoster.buildLaunchIntent(context, null),
+            context, NOTICE_REQUEST_CODE, JournalPushPoster.buildLaunchIntent(context, null, fallbackId = notificationId),
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
         fun posted(): Boolean = manager.activeNotifications.any { it.id == notificationId && it.tag == postedTag }
@@ -233,15 +233,46 @@ class JournalOpenRuntimeTest {
             assertNull(todayIntent.data)
             assertEquals(health, healthIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
             assertEquals(today, todayIntent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
-            assertNull(JournalPushPoster.buildLaunchIntent(context, null).getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
-            assertNull(JournalPushPoster.buildLaunchIntent(context, "/app/../x").getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+            assertNull(JournalPushPoster.buildLaunchIntent(context, null, fallbackId = 412).getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
+            assertNull(JournalPushPoster.buildLaunchIntent(context, "/app/../x", fallbackId = 412).getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN))
             assertTrue(
-                JournalPushPoster.buildLaunchIntent(context, "/app/../x")
+                JournalPushPoster.buildLaunchIntent(context, "/app/../x", fallbackId = 412)
                     .getBooleanExtra(JournalPushPoster.EXTRA_NOTICE_OPEN_REJECTED, false),
             )
+            // Two 2.0.109 pathless pushes stay simultaneously active and never collide with rejected-open pushes.
+            poster.post(412, "Pathless 1", "Body 1", null)
+            poster.post(413, "Pathless 2", "Body 2", null)
+            poster.post(412, "Rejected", "Bad open", "/app/../x")
+            val tag412 = noticeLaunch("", null, fallbackId = 412).tag
+            val tag413 = noticeLaunch("", null, fallbackId = 413).tag
+            val tagRej = noticeLaunch("", "/app/../x", fallbackId = 412).tag
+            waitUntil("distinct pathless and rejected pushes active") {
+                val active = manager.activeNotifications
+                active.any { it.id == 412 && it.tag == tag412 } &&
+                    active.any { it.id == 413 && it.tag == tag413 } &&
+                    active.any { it.id == 412 && it.tag == tagRej }
+            }
+            val piPathless = PendingIntent.getActivity(
+                context, NOTICE_REQUEST_CODE,
+                JournalPushPoster.buildLaunchIntent(context, null, fallbackId = 412),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val piRejected = PendingIntent.getActivity(
+                context, NOTICE_REQUEST_CODE,
+                JournalPushPoster.buildLaunchIntent(context, "/app/../x", fallbackId = 412),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
+            assertNotNull(piPathless)
+            assertNotNull(piRejected)
+            assertNotEquals(piPathless, piRejected)
+            piPathless?.cancel()
+            piRejected?.cancel()
         } finally {
             manager.cancel(noticeLaunch("", health).tag, NOTICE_NOTIFICATION_ID)
             manager.cancel(noticeLaunch("", today).tag, NOTICE_NOTIFICATION_ID)
+            manager.cancel(noticeLaunch("", null, fallbackId = 412).tag, 412)
+            manager.cancel(noticeLaunch("", null, fallbackId = 413).tag, 413)
+            manager.cancel(noticeLaunch("", "/app/../x", fallbackId = 412).tag, 412)
             probe(health)?.cancel()
             probe(today)?.cancel()
         }
@@ -251,19 +282,20 @@ class JournalOpenRuntimeTest {
     fun deletedJournalChannelStillPosts() {
         val poster = JournalPushPoster(context)
         val manager = context.getSystemService(NotificationManager::class.java)
-        val tag = noticeLaunch("", null).tag
-        manager.cancel(tag, NOTICE_NOTIFICATION_ID)
+        val id = 414
+        val tag = noticeLaunch("", null, fallbackId = id).tag
+        manager.cancel(tag, id)
         try {
             // Delete first. Android restores a deleted channel's last importance, so this
             // only proves a missing channel is recreated. Opt-out and importance none are
             // decided in noticeChannelAllowsPost, without writing that importance here.
             manager.deleteNotificationChannel(JournalPushPoster.CHANNEL_ID)
-            poster.post(1, "missing", "missing", null)
+            poster.post(id, "missing", "missing", null)
             waitUntil("missing channel still posts") {
-                manager.activeNotifications.any { it.id == NOTICE_NOTIFICATION_ID && it.tag == tag }
+                manager.activeNotifications.any { it.id == id && it.tag == tag }
             }
         } finally {
-            manager.cancel(tag, NOTICE_NOTIFICATION_ID)
+            manager.cancel(tag, id)
         }
     }
 
@@ -271,22 +303,31 @@ class JournalOpenRuntimeTest {
     fun noticePendingIsAbsentFromABundleSavedOutsideConfigurationChange() {
         val pending = app.solstone.core.push.NoticePending("ab".repeat(16), "scope", "/app/health", false)
         val kept = Bundle()
-        writeNoticePending(kept, changingConfigurations = true, pending)
+        writeNoticeUiState(kept, changingConfigurations = true, pending = pending, stateId = "notice-offline", holdForRetry = true)
         assertEquals(pending.nonce, readNoticePending(kept)?.nonce)
+        assertEquals("notice-offline", kept.getString(STATE_NOTICE_STATE_ID))
+        assertTrue(kept.getBoolean(STATE_NOTICE_HOLD_FOR_RETRY))
+
+        // stateId restores across config change even when pendingNotice is null (e.g. unsupported).
+        val unsupportedOnly = Bundle()
+        writeNoticeUiState(unsupportedOnly, changingConfigurations = true, pending = null, stateId = "notice-unsupported", holdForRetry = false)
+        assertNull(readNoticePending(unsupportedOnly))
+        assertEquals("notice-unsupported", unsupportedOnly.getString(STATE_NOTICE_STATE_ID))
+
         val dropped = Bundle()
-        writeNoticePending(dropped, changingConfigurations = false, pending)
+        writeNoticeUiState(dropped, changingConfigurations = false, pending = pending, stateId = "notice-offline", holdForRetry = true)
         assertNull(readNoticePending(dropped))
         assertFalse(dropped.containsKey(STATE_NOTICE_NONCE))
+        assertFalse(dropped.containsKey(STATE_NOTICE_STATE_ID))
     }
 
     @Test
     fun launchWithValidPath_opensJournalSheetAndLoadsTarget() {
-        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
-        }
+        val launchIntent = scopedOpenIntent(snapshot, "/app/health")
 
         ActivityScenario.launch<PhoneShellActivity>(launchIntent).use { scenario ->
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
@@ -306,12 +347,11 @@ class JournalOpenRuntimeTest {
 
     @Test
     fun recreatingTheActivity_keepsTheJournalOpen() {
-        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
-        }
+        val launchIntent = scopedOpenIntent(snapshot, "/app/health")
 
         ActivityScenario.launch<PhoneShellActivity>(launchIntent).use { scenario ->
             composeRule.waitUntil(10_000) { loadedUrls.size == 1 }
@@ -327,12 +367,11 @@ class JournalOpenRuntimeTest {
      */
     @Test
     fun turningOrResizingTheScreen_keepsTheSameJournalOpen() {
-        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
-        }
+        val launchIntent = scopedOpenIntent(snapshot, "/app/health")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val application = context.applicationContext as Application
         val created = CopyOnWriteArrayList<PhoneShellActivity>()
@@ -440,12 +479,11 @@ class JournalOpenRuntimeTest {
 
     @Test
     fun launchWithInvalidPath_doesNotOpenSheetOrLoadTarget() {
-        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/../x")
-        }
+        val launchIntent = scopedOpenIntent(snapshot, "/app/../x")
 
         ActivityScenario.launch<PhoneShellActivity>(launchIntent).use { scenario ->
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
@@ -457,6 +495,26 @@ class JournalOpenRuntimeTest {
     }
 
     @Test
+    fun exportedExtraJournalOpenRejectsMissingOrMismatchedScope() {
+        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
+
+        for (scope in listOf(null, "wrong-instance\nwrong-fp")) {
+            val intent = Intent(context, PhoneShellActivity::class.java).apply {
+                putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
+                if (scope != null) putExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE, scope)
+            }
+            ActivityScenario.launch<PhoneShellActivity>(intent).use { scenario ->
+                assertEquals(Lifecycle.State.RESUMED, scenario.state)
+                composeRule.waitForIdle()
+                Thread.sleep(300)
+                assertTrue("Scope-less or wrong-scope EXTRA_JOURNAL_OPEN must be rejected", loadedUrls.isEmpty())
+                composeRule.onNodeWithText("close").assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
     fun pushWhileResumed_reusesShellAndReloadsEachDelivery() {
         val snapshot = committedSnapshot()
         val scope = noticeScope(snapshot.home.instanceId, snapshot.home.clientCertFingerprint)
@@ -464,9 +522,7 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
         PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
-        }
+        val launchIntent = scopedOpenIntent(snapshot, "/app/health")
 
         val scenario = ActivityScenario.launch<PhoneShellActivity>(launchIntent)
         var originalActivity: PhoneShellActivity? = null
@@ -505,12 +561,11 @@ class JournalOpenRuntimeTest {
 
     @Test
     fun recreateActivity_doesNotReopenOrReload() {
-        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/health")
-        }
+        val launchIntent = scopedOpenIntent(snapshot, "/app/health")
 
         ActivityScenario.launch<PhoneShellActivity>(launchIntent).use { scenario ->
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
@@ -533,12 +588,11 @@ class JournalOpenRuntimeTest {
         val fixturePath = "/app/privacycheckdistincttarget"
         Runtime.getRuntime().exec(arrayOf("logcat", "-c")).waitFor()
 
-        PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
         PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession("http://127.0.0.1:8080/") }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, fixturePath)
-        }
+        val launchIntent = scopedOpenIntent(snapshot, fixturePath)
 
         ActivityScenario.launch<PhoneShellActivity>(launchIntent).use { scenario ->
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
@@ -842,9 +896,7 @@ class JournalOpenRuntimeTest {
         PhoneJournalTestHooks.onWebViewCreated = { createdViews.add(it) }
         PhoneJournalTestHooks.onVisitedHistory = { url, canGoBack -> visited.add(url to canGoBack) }
 
-        val launchIntent = Intent(context, PhoneShellActivity::class.java).apply {
-            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, "/app/import/")
-        }
+        val launchIntent = scopedOpenIntent(committedSnapshot(), "/app/import/")
 
         ActivityScenario.launch<PhoneShellActivity>(launchIntent).use { scenario ->
             composeRule.waitUntil(10_000) { visited.any { it.first.endsWith("/app/import/") } }
@@ -1174,11 +1226,10 @@ class JournalOpenRuntimeTest {
                 """.trimIndent()
             }
         }.use { server ->
-            PhoneJournalTestHooks.pairingSnapshotOverride = committedSnapshot()
+            val snapshot = committedSnapshot()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
             PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
-            val launch = Intent(context, PhoneShellActivity::class.java).apply {
-                putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, failedPath)
-            }
+            val launch = scopedOpenIntent(snapshot, failedPath)
             fun sampleOffMain(): String? {
                 val out = AtomicReference<String?>(null)
                 val done = CountDownLatch(1)
@@ -1203,24 +1254,26 @@ class JournalOpenRuntimeTest {
                 composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$renderedPath" }
                 scenario.onActivity { it.dashboardLock.pageCover(false) }
                 composeRule.waitUntil(10_000) { NoticePageSample.reader != null }
+                composeRule.waitUntil(10_000) { noticeVisibleId(sampleOffMain()) == idB }
                 assertEquals(idB, noticeVisibleId(sampleOffMain()))
 
-                // Main-thread guard returns null immediately without blocking the UI thread.
-                var mainRaw: String? = "unexpected"
+                // Non-blocking volatile read returns immediately on main thread too (no CountDownLatch).
+                var mainRaw: String? = null
                 var mainElapsedMs = -1L
                 InstrumentationRegistry.getInstrumentation().runOnMainSync {
                     val start = SystemClock.uptimeMillis()
                     mainRaw = NoticePageSample.read()
                     mainElapsedMs = SystemClock.uptimeMillis() - start
                 }
-                assertNull(mainRaw)
-                assertTrue("Main-thread guard blocked for ${mainElapsedMs}ms", mainElapsedMs < 50L)
+                assertEquals(idB, noticeVisibleId(mainRaw))
+                assertTrue("Main-thread read blocked for ${mainElapsedMs}ms", mainElapsedMs < 50L)
 
                 // Back to list returns null so the next eligible arrival posts.
                 evalInAttachedWebView("window.location.href = '$listPath';")
                 composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$listPath" }
                 scenario.onActivity { it.dashboardLock.pageCover(false) }
                 composeRule.waitUntil(10_000) { NoticePageSample.reader != null }
+                composeRule.waitUntil(10_000) { noticeVisibleId(sampleOffMain()) == null }
                 assertNull(noticeVisibleId(sampleOffMain()))
 
                 // Re-covering the page unregisters the sampler; closing the sheet keeps it unregistered.
@@ -1281,6 +1334,14 @@ class JournalOpenRuntimeTest {
             val failedText = phoneText("android.phone.notice.test.failed")
             val localFailedText = phoneText("android.shelf.couldn.t.send.test.notification")
 
+            // Settings entry auto-populates noticeSupportedScope so the toggle ON subline appears immediately.
+            composeRule.waitUntil(10_000) {
+                runCatching {
+                    composeRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to device)).assertIsDisplayed()
+                    true
+                }.getOrDefault(false)
+            }
+
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("notificationsSendTest").fetchSemanticsNodes().isNotEmpty()
             }
@@ -1305,7 +1366,7 @@ class JournalOpenRuntimeTest {
             composeRule.onNodeWithText(sentText).assertDoesNotExist()
             assertEquals(0, localCalls.get())
 
-            // OFF -> ON switch bounce while in flight discards the stale response and still frees in-flight guard.
+            // OFF -> ON switch bounce while in flight immediately unlocks next click even before old IO finishes.
             mode = 2
             composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
             assertTrue(bounceEntered.await(5, TimeUnit.SECONDS))
@@ -1313,13 +1374,10 @@ class JournalOpenRuntimeTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("notificationsJournalSwitch").performScrollTo().performClick()
             composeRule.waitForIdle()
-            bounceRelease.countDown()
-            SystemClock.sleep(400)
-            composeRule.waitForIdle()
             composeRule.onNodeWithText(sentText).assertDoesNotExist()
             composeRule.onNodeWithText(failedText).assertDoesNotExist()
 
-            // Next click after bounce succeeds cleanly (in-flight lock was released in finally).
+            // Next click after bounce succeeds immediately while the superseded call is still blocked.
             mode = 3
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("notificationsSendTest").fetchSemanticsNodes().isNotEmpty()
@@ -1328,6 +1386,7 @@ class JournalOpenRuntimeTest {
             composeRule.waitUntil(10_000) {
                 runCatching { composeRule.onNodeWithText(sentText).assertIsDisplayed(); true }.getOrDefault(false)
             }
+            bounceRelease.countDown()
         }
         } finally {
             syncStores(context).setJournalPushOn(false)
@@ -1423,6 +1482,63 @@ class JournalOpenRuntimeTest {
         }
     }
 
+    @Test
+    fun http302RedirectAndSheetCloseRetirePendingNotice() {
+        val idA = "aa".repeat(16)
+        val idB = "bb".repeat(16)
+        val redirectedItem = "/app/notifications/$idA"
+        val redirectedLegacy = "/app/health"
+        val livePath = "/app/notifications/$idB"
+        NoticePageServer(
+            redirectForPath = { path ->
+                when (path) {
+                    redirectedItem -> "/app/notifications/"
+                    redirectedLegacy -> "/app/today"
+                    else -> null
+                }
+            },
+        ).use { server ->
+            val snapshot = committedSnapshot()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession(server.origin) }
+            PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+            JournalLinkActivity(noticeIntent(snapshot, redirectedItem), allowRelaunch = true).use { activity ->
+                // Item HTTP 302 redirect retires pendingNotice immediately.
+                composeRule.waitUntil(15_000) {
+                    noticePageTitle() == "notice:/app/notifications/" && noticeNonce(activity) == null
+                }
+                assertNull(noticeNonce(activity))
+
+                // Non-item HTTP 302 redirect also retires pendingNotice immediately.
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, redirectedLegacy)) }
+                composeRule.waitUntil(15_000) {
+                    noticePageTitle() == "notice:/app/today" && noticeNonce(activity) == null
+                }
+                assertNull(noticeNonce(activity))
+
+                // Failed -> inline retry restores navigated state so closing retires pendingNotice.
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, livePath)) }
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$livePath" && !noticeNonce(activity).isNullOrBlank() }
+                activity.onActivity {
+                    it.onNoticePageFailed()
+                    it.onNoticeInlineRetry()
+                }
+                composeRule.onNodeWithTag("journalSheetClose").performClick()
+                composeRule.waitUntil(10_000) { noticeNonce(activity) == null }
+                assertNull(noticeNonce(activity))
+            }
+        }
+    }
+
+    private fun scopedOpenIntent(snapshot: PairingGraphSnapshot.Committed, path: String): Intent =
+        Intent(context, PhoneShellActivity::class.java).apply {
+            putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, path)
+            putExtra(
+                JournalPushPoster.EXTRA_NOTICE_SCOPE,
+                noticeScope(snapshot.home.instanceId, snapshot.home.clientCertFingerprint),
+            )
+        }
+
     private fun noticeNonce(activity: JournalLinkActivity): String? {
         var nonce: String? = null
         activity.onActivity { nonce = it.noticeNonceForTest() }
@@ -1517,6 +1633,7 @@ class JournalOpenRuntimeTest {
 
     /** Serves the journal page on `*.localhost`, which is the cleartext host the phone allows. */
     private class NoticePageServer(
+        private val redirectForPath: (String) -> String? = { null },
         private val bodyForPath: (String) -> String = { path ->
             "<!doctype html><html><head><title>notice:$path</title></head><body>ok</body></html>"
         },
@@ -1549,12 +1666,18 @@ class JournalOpenRuntimeTest {
                         }
                         val request = String(header, 0, count, Charsets.US_ASCII)
                         val path = request.lineSequence().firstOrNull()?.split(' ')?.getOrNull(1) ?: "/"
-                        val body = bodyForPath(path)
-                        val bytes = body.toByteArray(Charsets.UTF_8)
-                        val response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        val redirect = redirectForPath(path)
                         val output = client.getOutputStream()
-                        output.write(response.toByteArray(Charsets.US_ASCII))
-                        output.write(bytes)
+                        if (redirect != null) {
+                            val response = "HTTP/1.1 302 Found\r\nLocation: $redirect\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            output.write(response.toByteArray(Charsets.US_ASCII))
+                        } else {
+                            val body = bodyForPath(path)
+                            val bytes = body.toByteArray(Charsets.UTF_8)
+                            val response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                            output.write(response.toByteArray(Charsets.US_ASCII))
+                            output.write(bytes)
+                        }
                         output.flush()
                     }
                 } catch (_: SocketTimeoutException) {

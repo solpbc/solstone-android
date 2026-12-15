@@ -15,29 +15,34 @@ import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.openPairingClient
 import app.solstone.core.push.NOTICE_TEST_PAIRED_BODY
 import app.solstone.core.push.NOTICE_TEST_PATH
+import app.solstone.core.push.NoticeFetch
 import app.solstone.core.push.NoticePending
 import app.solstone.core.push.NoticeProbe
-import app.solstone.core.push.NoticeResponse
-import app.solstone.core.push.classifyNoticeProbe
-import app.solstone.core.push.classifyNoticeResponse
 import app.solstone.core.push.isNoticeNonce
 import app.solstone.core.push.noticePendingForSave
 import app.solstone.core.push.parsePairedNoticeTestResponse
+import app.solstone.core.push.probeNoticePair
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
 import app.solstone.platform.work.SyncStores
 import java.io.Closeable
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
 
 internal const val NOTICE_LIST_PATH = "/api/notifications?limit=1"
 internal const val NOTICE_READY_PATH = "/app/notifications/ready.json"
-internal const val NOTICE_FETCH_MAX_BYTES = 64 * 1024
+internal const val NOTICE_PROBE_MAX_BYTES = 64 * 1024
+internal const val NOTICE_FEED_MAX_BYTES = 512 * 1024
 
 internal const val STATE_NOTICE_NONCE = "notice_nonce"
 internal const val STATE_NOTICE_SCOPE = "notice_scope"
 internal const val STATE_NOTICE_PATH = "notice_path"
 internal const val STATE_NOTICE_NAVIGATED = "notice_navigated"
+internal const val STATE_NOTICE_STATE_ID = "notice_state_id"
+internal const val STATE_NOTICE_HOLD_FOR_RETRY = "notice_hold_for_retry"
 
 internal fun freshNoticeNonce(random: SecureRandom = SecureRandom()): String {
     val bytes = ByteArray(16)
@@ -45,37 +50,46 @@ internal fun freshNoticeNonce(random: SecureRandom = SecureRandom()): String {
     return bytes.joinToString("") { "%02x".format(it) }
 }
 
-internal fun fetchNoticeDocument(client: PlHttpClient, path: String): Pair<Int?, String?> {
-    return try {
-        val response = client.request(
-            method = "GET",
-            path = path,
-            headers = mapOf(
-                "Cache-Control" to "no-store",
-                "Accept" to "application/json",
-            ),
-            body = null,
-            maxResponseBytes = NOTICE_FETCH_MAX_BYTES,
-        )
-        response.status to response.bodyText()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null to null
-    }
+internal fun decodeNoticeBodyUtf8(bytes: ByteArray): Pair<String?, Boolean> = try {
+    val decoder = Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+    decoder.decode(ByteBuffer.wrap(bytes)).toString() to false
+} catch (_: CharacterCodingException) {
+    null to true
 }
 
-internal fun probeNoticeDocuments(fetch: (String) -> Pair<Int?, String?>): NoticeProbe {
-    val (listStatus, listBody) = fetch(NOTICE_LIST_PATH)
-    val list = classifyNoticeResponse(listStatus, listBody)
-    val ready = if (list == NoticeResponse.Present) {
-        val (readyStatus, readyBody) = fetch(NOTICE_READY_PATH)
-        classifyNoticeResponse(readyStatus, readyBody)
-    } else {
-        null
-    }
-    return classifyNoticeProbe(list, ready)
+internal fun requestNoticeDocument(
+    client: PlHttpClient,
+    path: String,
+    maxResponseBytes: Int = NOTICE_PROBE_MAX_BYTES,
+): NoticeFetch {
+    val response = client.request(
+        method = "GET",
+        path = path,
+        headers = mapOf(
+            "Cache-Control" to "no-store",
+            "Accept" to "application/json",
+        ),
+        body = null,
+        maxResponseBytes = maxResponseBytes,
+    )
+    val (body, truncated) = decodeNoticeBodyUtf8(response.body)
+    return NoticeFetch(status = response.status, body = body, bodyTruncated = truncated)
 }
+
+internal fun fetchNoticeDocument(client: PlHttpClient, path: String): NoticeFetch = try {
+    requestNoticeDocument(client, path, NOTICE_PROBE_MAX_BYTES)
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    NoticeFetch(null, null)
+}
+
+internal fun probeNoticeDocuments(fetch: (String) -> NoticeFetch): NoticeProbe = probeNoticePair(
+    fetchList = { fetch(NOTICE_LIST_PATH) },
+    fetchReady = { fetch(NOTICE_READY_PATH) },
+)
 
 internal fun eligibleNoticePairing(
     snapshot: PairingGraphSnapshot,
@@ -95,7 +109,7 @@ internal fun eligibleNoticePairing(
     return pairing
 }
 
-private fun eligibleNoticePairing(stores: SyncStores): PairingGeneration? = eligibleNoticePairing(
+internal fun eligibleNoticePairing(stores: SyncStores): PairingGeneration? = eligibleNoticePairing(
     snapshot = stores.publisher.currentSnapshot(),
     confirmed = { fingerprint ->
         confirmedFor(
@@ -108,15 +122,25 @@ private fun eligibleNoticePairing(stores: SyncStores): PairingGeneration? = elig
     handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
 )
 
-internal fun probePairedNotice(stores: SyncStores): NoticeProbe {
-    val pairing = eligibleNoticePairing(stores) ?: return NoticeProbe.Offline
+internal fun <T> probePairedNoticeWithGate(
+    publisher: PairingPublisher,
+    confirmed: (String) -> Boolean,
+    refused: (PairingGeneration) -> Boolean,
+    handshakeStopped: (PairingGeneration) -> Boolean,
+    openLeaseClient: (PairingLease) -> T,
+): NoticeProbe where T : PlHttpClient, T : Closeable {
+    val pairing = eligibleNoticePairing(
+        snapshot = publisher.currentSnapshot(),
+        confirmed = confirmed,
+        refused = refused,
+        handshakeStopped = handshakeStopped,
+    ) ?: return NoticeProbe.Offline
     return try {
         val client = openPairingClient(
-            publisher = stores.publisher,
-            nextLegAfter = { true },
+            publisher = publisher,
         ) { lease ->
             if (lease.snapshot.pairing != pairing) throw IOException("pairing changed")
-            openAuthenticatedLeaseClient(lease)
+            openLeaseClient(lease)
         }
         client.use { probeNoticeDocuments { path -> fetchNoticeDocument(it, path) } }
     } catch (e: CancellationException) {
@@ -125,6 +149,20 @@ internal fun probePairedNotice(stores: SyncStores): NoticeProbe {
         NoticeProbe.Offline
     }
 }
+
+internal fun probePairedNotice(stores: SyncStores): NoticeProbe = probePairedNoticeWithGate(
+    publisher = stores.publisher,
+    confirmed = { fingerprint ->
+        confirmedFor(
+            JournalConfirmationPolicy.consults,
+            stores.journalConfirmationStore,
+            fingerprint,
+        )
+    },
+    refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
+    handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
+    openLeaseClient = ::openAuthenticatedLeaseClient,
+)
 
 internal fun sendPairedNoticeTest(client: PlHttpClient): Boolean {
     return try {
@@ -137,7 +175,7 @@ internal fun sendPairedNoticeTest(client: PlHttpClient): Boolean {
                 "Cache-Control" to "no-store",
             ),
             body = NOTICE_TEST_PAIRED_BODY.toByteArray(Charsets.UTF_8),
-            maxResponseBytes = NOTICE_FETCH_MAX_BYTES,
+            maxResponseBytes = NOTICE_PROBE_MAX_BYTES,
         )
         parsePairedNoticeTestResponse(response.status, response.bodyText())
     } catch (e: CancellationException) {
@@ -208,4 +246,17 @@ internal fun readNoticePending(saved: Bundle): NoticePending? {
         openPath = saved.getString(STATE_NOTICE_PATH),
         navigated = saved.getBoolean(STATE_NOTICE_NAVIGATED),
     )
+}
+
+internal fun writeNoticeUiState(
+    outState: Bundle,
+    changingConfigurations: Boolean,
+    pending: NoticePending?,
+    stateId: String?,
+    holdForRetry: Boolean,
+) {
+    if (!changingConfigurations) return
+    writeNoticePending(outState, changingConfigurations = true, pending = pending)
+    if (stateId != null) outState.putString(STATE_NOTICE_STATE_ID, stateId)
+    outState.putBoolean(STATE_NOTICE_HOLD_FOR_RETRY, holdForRetry)
 }

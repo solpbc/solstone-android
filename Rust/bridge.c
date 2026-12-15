@@ -2,6 +2,7 @@
 // Copyright (c) 2026 sol pbc
 
 #include <jni.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include "include/SolstoneRust.h"
 
@@ -27,15 +28,36 @@ static jint decide_folder(JNIEnv *env, jobject self, jboolean selected, jboolean
     return result.content ? 2 : 1;
 }
 
-static jint notice_decide(JNIEnv *env, jobject self, jint scope_changed, jint same_scope,
-                          jint revision, jint arrival, jint disposition, jint alert, jint read,
-                          jint explicit_unread, jint settled, jint outstanding, jint permission,
-                          jint preference, jint foreground) {
-    (void)env;
+static jbyteArray notice_dispatch(JNIEnv *env, jobject self, jbyteArray request) {
     (void)self;
-    return solstone_notice_decide(scope_changed, same_scope, revision, arrival, disposition, alert,
-                                  read, explicit_unread, settled, outstanding, permission, preference,
-                                  foreground);
+    if (!request) return NULL;
+    jsize n = (*env)->GetArrayLength(env, request);
+    if (n < 0 || n > 16 * 1024 * 1024) return NULL;
+    uint8_t *copy = NULL;
+    if (n > 0) {
+        copy = (uint8_t *)malloc((size_t)n);
+        if (!copy) return NULL;
+        (*env)->GetByteArrayRegion(env, request, 0, n, (jbyte *)copy);
+        if ((*env)->ExceptionCheck(env)) {
+            free(copy);
+            return NULL;
+        }
+    }
+    uint8_t *out_ptr = NULL;
+    size_t out_len = 0;
+    int32_t ok = solstone_notice_dispatch_json(copy, (size_t)n, &out_ptr, &out_len);
+    free(copy);
+    if (!ok || (out_len > 0 && !out_ptr) || out_len > (size_t)INT32_MAX) {
+        if (out_ptr) solstone_notice_free(out_ptr, out_len);
+        return NULL;
+    }
+    jbyteArray out = (*env)->NewByteArray(env, (jsize)out_len);
+    if (out && out_len > 0) {
+        (*env)->SetByteArrayRegion(env, out, 0, (jsize)out_len, (const jbyte *)out_ptr);
+    }
+    solstone_notice_free(out_ptr, out_len);
+    if (!out || (*env)->ExceptionCheck(env)) return NULL;
+    return out;
 }
 
 static jint download(JNIEnv *env, jobject self, jlong total, jlong saved, jboolean seekable,
@@ -95,7 +117,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"resume", "(JJJJZ)J", (void *)resume},
         {"grow", "(JJJJ)J", (void *)grow},
         {"decideFolder", "(ZZZZ)I", (void *)decide_folder},
-        {"noticeDecide", "(IIIIIIIIIIIII)I", (void *)notice_decide},
+        {"nativeNoticeDispatch", "([B)[B", (void *)notice_dispatch},
         {"recognize", "(I[B)I", (void *)recognize},
     };
     if (!type || (*env)->RegisterNatives(env, type, methods, sizeof(methods) / sizeof(methods[0])) != JNI_OK) return JNI_ERR;

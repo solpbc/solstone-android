@@ -22,6 +22,9 @@ fun isNoticeLaunchAction(action: String?): Boolean =
     action != null && action.startsWith(NOTICE_ACTION_PREFIX) &&
         HEX64.matches(action.removePrefix(NOTICE_ACTION_PREFIX))
 
+fun noticeActionForTag(tag: String): String? =
+    if (HEX64.matches(tag)) NOTICE_ACTION_PREFIX + tag else null
+
 fun noticeScope(instanceId: String?, fingerprint: String?): String {
     if (instanceId.isNullOrBlank() || fingerprint.isNullOrBlank()) return ""
     return instanceId + "\n" + fingerprint
@@ -33,18 +36,58 @@ data class NoticeLaunch(
     val notificationId: Int,
     val tag: String,
     val openPath: String?,
+    val openRejected: Boolean,
     val scope: String,
 )
 
-fun noticeLaunch(scope: String, rawOpen: String?): NoticeLaunch {
-    val path = validJournalOpenPath(rawOpen)
-    val tag = noticeTag(scope, path)
+/**
+ * Computes notification identity, tag, and launch intent action for one push/notice.
+ *
+ * - Valid open path (`Notice`, `HistoryList`, `Legacy`): stable per-(scope, path) tag with [NOTICE_NOTIFICATION_ID].
+ * - Pathless push (`rawOpen == null`, e.g. 2.0.109 or undecrypted fallback): distinct tag and notification ID per [fallbackId].
+ * - Rejected open path (`rawOpen != null` rejected by Rust `parse_open_path`): separate rejected domain so extras never collide.
+ */
+fun noticeLaunch(scope: String, rawOpen: String?, fallbackId: Int? = null): NoticeLaunch {
+    if (rawOpen == null) {
+        val id = fallbackId ?: NOTICE_NOTIFICATION_ID
+        val tag = noticeTag(scope, "pathless\n$id")
+        return NoticeLaunch(
+            action = NOTICE_ACTION_PREFIX + tag,
+            requestCode = NOTICE_REQUEST_CODE,
+            notificationId = id,
+            tag = tag,
+            openPath = null,
+            openRejected = false,
+            scope = scope,
+        )
+    }
+    val canonicalPath = when (val parsed = NoticeRust.parseOpenPath(rawOpen)) {
+        is NoticeOpenPath.Notice -> "/app/notifications/${parsed.id}"
+        NoticeOpenPath.HistoryList -> "/app/notifications/"
+        is NoticeOpenPath.Legacy -> parsed.path
+        NoticeOpenPath.Rejected -> null
+    }
+    if (canonicalPath == null) {
+        val id = fallbackId ?: NOTICE_NOTIFICATION_ID
+        val tag = noticeTag(scope, "rejected\n$id")
+        return NoticeLaunch(
+            action = NOTICE_ACTION_PREFIX + tag,
+            requestCode = NOTICE_REQUEST_CODE,
+            notificationId = id,
+            tag = tag,
+            openPath = null,
+            openRejected = true,
+            scope = scope,
+        )
+    }
+    val tag = noticeTag(scope, canonicalPath)
     return NoticeLaunch(
         action = NOTICE_ACTION_PREFIX + tag,
         requestCode = NOTICE_REQUEST_CODE,
         notificationId = NOTICE_NOTIFICATION_ID,
         tag = tag,
-        openPath = path,
+        openPath = canonicalPath,
+        openRejected = false,
         scope = scope,
     )
 }
@@ -57,39 +100,6 @@ fun noticeTag(scope: String, openPath: String?): String {
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
-private val versionOne: BigDecimal = run {
-    val body = parseJson("""{"protocol_version":1}""") as Map<*, *>
-    body["protocol_version"] as BigDecimal
-}
-
-fun noticeProtocolVersionOne(body: String?): Boolean {
-    val parsed = runCatching { body?.let(::parseJson) }.getOrNull() as? Map<*, *> ?: return false
-    val version = parsed["protocol_version"] as? BigDecimal ?: return false
-    return version == versionOne
-}
-
-enum class NoticeResponse {
-    Locked,
-    Denied,
-    Unsupported,
-    Offline,
-    Absent,
-    Present,
-    NotThis,
-}
-
-fun classifyNoticeResponse(status: Int?, body: String?): NoticeResponse {
-    val parsed = runCatching { body?.let(::parseJson) }.getOrNull() as? Map<*, *>
-    val reason = parsed?.get("reason_code") as? String
-    if (reason == "locked" || status == 423) return NoticeResponse.Locked
-    if (status == 401 || status == 403) return NoticeResponse.Denied
-    if (status == 501) return NoticeResponse.Unsupported
-    if (status == null || (status != 200 && status != 404)) return NoticeResponse.Offline
-    if (status == 404) return NoticeResponse.Absent
-    if (noticeProtocolVersionOne(body)) return NoticeResponse.Present
-    return NoticeResponse.NotThis
-}
-
 enum class NoticeProbe {
     Locked,
     Denied,
@@ -99,90 +109,70 @@ enum class NoticeProbe {
     PageReady,
 }
 
-fun classifyNoticeProbe(list: NoticeResponse, ready: NoticeResponse?): NoticeProbe = when (list) {
-    NoticeResponse.Locked -> NoticeProbe.Locked
-    NoticeResponse.Denied -> NoticeProbe.Denied
-    NoticeResponse.Offline -> NoticeProbe.Offline
-    NoticeResponse.Present -> when (ready) {
-        NoticeResponse.Locked -> NoticeProbe.Locked
-        NoticeResponse.Denied -> NoticeProbe.Denied
-        NoticeResponse.Offline, null -> NoticeProbe.Offline
-        NoticeResponse.Present -> NoticeProbe.PageReady
-        else -> NoticeProbe.ApiWithoutPage
-    }
-    else -> NoticeProbe.Unsupported
-}
-
-private val itemPath = Regex("^/app/notifications/[0-9a-f]{32}$")
-
-fun noticeListPath(path: String?): Boolean = path == "/app/notifications" || path == "/app/notifications/"
-
-fun noticeItemPath(path: String?): Boolean = path != null && itemPath.matches(path)
-
-data class NoticeDestination(
-    val path: String?,
-    val stateId: String?,
-    val keep: Boolean,
-)
-
-fun chooseNoticeDestination(probe: NoticeProbe, rawOpen: String?): NoticeDestination {
-    val path = validJournalOpenPath(rawOpen)
-    val rejected = rawOpen != null && path == null
-    return when (probe) {
-        NoticeProbe.Locked -> NoticeDestination(
-            path = null,
-            stateId = NOTICE_STATE_LOCKED,
-            keep = true,
-        )
-        NoticeProbe.Offline -> NoticeDestination(
-            path = null,
-            stateId = NOTICE_STATE_OFFLINE,
-            keep = true,
-        )
-        NoticeProbe.Denied -> NoticeDestination(
-            path = null,
-            stateId = NOTICE_STATE_NOT_READY,
-            keep = true,
-        )
-        NoticeProbe.Unsupported, NoticeProbe.ApiWithoutPage -> legacyDestination(path, rejected)
-        NoticeProbe.PageReady -> if (rejected) {
-            NoticeDestination(path = null, stateId = NOTICE_STATE_UNSUPPORTED, keep = false)
-        } else {
-            pageReadyDestination(path)
+fun probeNoticePair(
+    fetchList: () -> NoticeFetch,
+    fetchReady: () -> NoticeFetch,
+): NoticeProbe {
+    val listFetch = fetchList()
+    return when (val list = NoticeRust.listProbe(listFetch.status, listFetch.body, listFetch.bodyTruncated)) {
+        ListProbeOutcome.Older -> NoticeProbe.Unsupported
+        ListProbeOutcome.Locked -> NoticeProbe.Locked
+        ListProbeOutcome.Denied -> NoticeProbe.Denied
+        ListProbeOutcome.Retry -> NoticeProbe.Offline
+        is ListProbeOutcome.NeedsReady -> {
+            val readyFetch = fetchReady()
+            when (NoticeRust.readyProbe(list.meta, readyFetch.status, readyFetch.body, readyFetch.bodyTruncated)) {
+                ReadyProbeOutcome.Ready -> NoticeProbe.PageReady
+                ReadyProbeOutcome.ApiOnly -> NoticeProbe.ApiWithoutPage
+                ReadyProbeOutcome.Locked -> NoticeProbe.Locked
+                ReadyProbeOutcome.Denied -> NoticeProbe.Denied
+                ReadyProbeOutcome.Retry -> NoticeProbe.Offline
+            }
         }
     }
 }
 
-private fun legacyDestination(path: String?, rejected: Boolean): NoticeDestination {
-    if (path == null && !rejected) {
-        return NoticeDestination(path = null, stateId = null, keep = false)
-    }
-    if (path != null && !noticeListPath(path) && !noticeItemPath(path)) {
-        return NoticeDestination(path = path, stateId = null, keep = false)
-    }
-    return NoticeDestination(path = null, stateId = NOTICE_STATE_UNSUPPORTED, keep = false)
-}
+fun noticeItemPath(path: String?): Boolean =
+    path != null && NoticeRust.parseOpenPath(path) is NoticeOpenPath.Notice
 
-private fun pageReadyDestination(path: String?): NoticeDestination {
-    val chosen = when {
-        noticeItemPath(path) -> path
-        path == null || noticeListPath(path) -> "/app/notifications/"
-        else -> path
+fun noticeListPath(path: String?): Boolean =
+    path != null && NoticeRust.parseOpenPath(path) == NoticeOpenPath.HistoryList
+
+fun isNoticeNonce(value: String?): Boolean = value != null && HEX32.matches(value)
+
+data class NoticeDestination(val path: String?, val stateId: String?)
+
+const val NOTICE_REJECTED_OPEN = "\u0000rejected"
+
+fun resolveNoticeDestination(rawOpen: String?, probe: NoticeProbe): NoticeDestination {
+    when (probe) {
+        NoticeProbe.Locked -> return NoticeDestination(null, NOTICE_STATE_LOCKED)
+        NoticeProbe.Denied -> return NoticeDestination(null, NOTICE_STATE_NOT_READY)
+        NoticeProbe.Offline -> return NoticeDestination(null, NOTICE_STATE_OFFLINE)
+        NoticeProbe.PageReady, NoticeProbe.Unsupported, NoticeProbe.ApiWithoutPage -> Unit
     }
-    return NoticeDestination(path = chosen, stateId = null, keep = false)
+    if (rawOpen == NOTICE_REJECTED_OPEN) return NoticeDestination(null, NOTICE_STATE_UNSUPPORTED)
+    if (rawOpen == null) {
+        return if (probe == NoticeProbe.PageReady) NoticeDestination("/app/notifications/", null) else NoticeDestination(null, null)
+    }
+    return when (val parsed = NoticeRust.parseOpenPath(rawOpen)) {
+        is NoticeOpenPath.Legacy -> NoticeDestination(parsed.path, null)
+        is NoticeOpenPath.Notice ->
+            if (probe == NoticeProbe.PageReady) NoticeDestination("/app/notifications/${parsed.id}", null)
+            else NoticeDestination(null, NOTICE_STATE_UNSUPPORTED)
+        NoticeOpenPath.HistoryList ->
+            if (probe == NoticeProbe.PageReady) NoticeDestination("/app/notifications/", null)
+            else NoticeDestination(null, NOTICE_STATE_UNSUPPORTED)
+        NoticeOpenPath.Rejected -> NoticeDestination(null, NOTICE_STATE_UNSUPPORTED)
+    }
 }
 
 data class NoticePending(
     val nonce: String,
     val scope: String,
     val openPath: String?,
-    val navigated: Boolean,
+    val navigated: Boolean = false,
 )
-
-fun isNoticeNonce(nonce: String): Boolean = HEX32.matches(nonce)
-
-/** Stand-in for an open the path check rejects. It is not a loadable path and it is not a missing open. */
-internal const val NOTICE_REJECTED_OPEN = "rejected"
 
 fun rememberNoticeTap(
     current: NoticePending?,
@@ -197,39 +187,35 @@ fun rememberNoticeTap(
     return NoticePending(nonce = nonce, scope = scope, openPath = stored, navigated = false)
 }
 
-fun noticeMayNavigate(pending: NoticePending, currentScope: String, markConfirmed: Boolean, pairingClosed: Boolean): Boolean =
-    !pending.navigated && noticeScopeStillCurrent(pending, currentScope) && markConfirmed && pairingClosed
-
-fun noticeScopeStillCurrent(pending: NoticePending, currentScope: String): Boolean =
-    currentScope.isNotEmpty() && pending.scope == currentScope
-
-enum class NoticeTurn { Drop, Wait, Probe }
-
-/** A pairing that no longer matches drops the tap, including one already opened. A matching opened tap is not loaded again. */
-fun noticeTurn(pending: NoticePending, currentScope: String, holdForRetry: Boolean): NoticeTurn =
-    when {
-        !noticeScopeStillCurrent(pending, currentScope) -> NoticeTurn.Drop
-        pending.navigated || holdForRetry -> NoticeTurn.Wait
-        else -> NoticeTurn.Probe
-    }
-
 fun noticePendingForSave(changingConfigurations: Boolean, pending: NoticePending?): NoticePending? =
     if (changingConfigurations) pending else null
 
-data class AppliedNotice(val pending: NoticePending?, val destination: NoticeDestination)
+enum class NoticeTurn { Drop, Wait, Probe }
 
-fun applyNoticeProbe(pending: NoticePending, probe: NoticeProbe): AppliedNotice {
-    val destination = chooseNoticeDestination(probe, pending.openPath)
+fun noticeTurn(pending: NoticePending?, activeScope: String, heldForRetry: Boolean = false): NoticeTurn = when {
+    pending == null -> NoticeTurn.Wait
+    activeScope.isEmpty() || pending.scope != activeScope -> NoticeTurn.Drop
+    pending.navigated || heldForRetry -> NoticeTurn.Wait
+    else -> NoticeTurn.Probe
+}
+
+fun noticeMayNavigate(pending: NoticePending?, activeScope: String, confirmed: Boolean, pairingClosed: Boolean): Boolean =
+    activeScope.isNotEmpty() && pending != null && !pending.navigated && pending.scope == activeScope && confirmed && pairingClosed
+
+data class NoticeApply(val pending: NoticePending?, val destination: NoticeDestination)
+
+fun applyNoticeProbe(pending: NoticePending, probe: NoticeProbe): NoticeApply {
+    val destination = resolveNoticeDestination(pending.openPath, probe)
     val next = when {
-        destination.keep -> pending
-        destination.path != null -> pending.copy(navigated = true, openPath = destination.path)
-        else -> null
+        destination.path != null -> pending.copy(openPath = destination.path, navigated = true)
+        destination.stateId == null || destination.stateId == NOTICE_STATE_UNSUPPORTED -> null
+        else -> pending.copy(navigated = false)
     }
-    return AppliedNotice(next, destination)
+    return NoticeApply(next, destination)
 }
 
 fun noticeItemId(path: String?): String? =
-    if (noticeItemPath(path)) path!!.substringAfterLast('/') else null
+    (path?.let(NoticeRust::parseOpenPath) as? NoticeOpenPath.Notice)?.id
 
 data class NoticeHostSnapshot(val visible: Boolean, val intent: String?, val id: String?)
 
@@ -241,11 +227,11 @@ fun noticeHostSnapshot(
     pendingPath: String?,
     shownPath: String?,
 ): NoticeHostSnapshot {
-    val item = pendingNonce != null && noticeItemPath(pendingPath) && pendingPath == shownPath
+    val id = if (pendingNonce != null && pendingPath == shownPath) noticeItemId(pendingPath) else null
     return NoticeHostSnapshot(
         visible = sheetForeground && !covered,
-        intent = if (item) pendingNonce else null,
-        id = if (item) noticeItemId(pendingPath) else null,
+        intent = if (id != null) pendingNonce else null,
+        id = id,
     )
 }
 
@@ -261,8 +247,13 @@ fun parseNoticeSelection(raw: String?): NoticeSelection? {
         raw
     }
     val parsed = runCatching { parseJson(text) }.getOrNull() as? Map<*, *> ?: return null
+    return parseNoticeSelectionMap(parsed)
+}
+
+fun parseNoticeSelectionMap(parsed: Map<*, *>?): NoticeSelection? {
+    if (parsed == null) return null
     val version = parsed["v"] as? BigDecimal ?: return null
-    if (version != BigDecimal.ONE) return null
+    if (version.compareTo(BigDecimal.ONE) != 0 || version.scale() > 0) return null
     val intent = parsed["intent"] as? String ?: return null
     if (!isNoticeNonce(intent)) return null
     val id = parsed["id"] as? String
@@ -291,74 +282,67 @@ fun noticeSelectionConsumes(
 ): Boolean {
     if (gate.covered || !gate.clearedSinceCover || !sheetVisible || pending == null) return false
     if (selection == null || selection.v != 1 || selection.intent != pending.nonce) return false
-    val expected = if (noticeItemPath(pending.openPath)) pending.openPath!!.substringAfterLast('/') else null
+    val expected = noticeItemId(pending.openPath)
     return selection.id == expected
 }
 
-/** One prompt read, then this many reads [NOTICE_SELECTION_DELAY_MS] apart. Thirty seconds. */
-const val NOTICE_SELECTION_DELAY_MS = 1_000L
-const val NOTICE_SELECTION_ATTEMPTS = 30
+/** Single watch timeout while waiting for a push-delivered selection from the page. */
+const val NOTICE_SELECTION_TIMEOUT_MS = 30_000L
 
-/** Delay before the next read, or null when this budget is spent. */
-fun noticeWatchDelayMs(attemptsLeft: Int, delayMs: Long = NOTICE_SELECTION_DELAY_MS): Long? =
-    if (attemptsLeft <= 0) null else delayMs
-
-data class NoticeWatchPass(
-    val consumedAtMs: Long?,
-    val timedOut: Boolean,
-    val readAtMs: List<Long>,
-)
-
-/**
- * The sheet watch. A prompt read, then one read per delay while a visible item tap is waiting.
- * A match or a departure stops it. A departure at the same instant as a read wins, so Back is not a match.
- */
-fun noticeWatchPass(
-    visibleAtMs: Long,
-    cancelAtMs: Long,
-    delayMs: Long = NOTICE_SELECTION_DELAY_MS,
-    attempts: Int = NOTICE_SELECTION_ATTEMPTS,
-): NoticeWatchPass {
-    val reads = mutableListOf<Long>()
-    fun read(now: Long): Boolean {
-        if (now >= cancelAtMs) return false
-        reads += now
-        return now >= visibleAtMs
-    }
-    if (read(0L)) return NoticeWatchPass(0L, timedOut = false, reads)
-    var left = attempts
-    var now = 0L
-    while (true) {
-        val wait = noticeWatchDelayMs(left, delayMs)
-        if (wait == null) return NoticeWatchPass(null, timedOut = now < cancelAtMs, reads)
-        val at = now + wait
-        if (at >= cancelAtMs) return NoticeWatchPass(null, timedOut = false, reads)
-        now = at
-        left -= 1
-        if (read(now)) return NoticeWatchPass(now, timedOut = false, reads)
-    }
-}
-
-fun noticeHostUpdate(visible: Boolean, intent: String?, id: String?): String {
+fun noticeHostUpdate(visible: Boolean, intent: String?, id: String?, seq: Long = 0L): String {
     require(intent == null || isNoticeNonce(intent)) { "notice intent" }
     require(id == null || isNoticeNonce(id)) { "notice id" }
     val intentJs = intent?.let { "\"$it\"" } ?: "null"
     val idJs = id?.let { "\"$it\"" } ?: "null"
     val visibleJs = if (visible) "true" else "false"
-    return "if(typeof window.__solstoneNoticeApply===\"function\")window.__solstoneNoticeApply($visibleJs,$intentJs,$idJs);"
+    return "if(typeof window.__solstoneNoticeApply===\"function\")window.__solstoneNoticeApply($visibleJs,$intentJs,$idJs,$seq);"
 }
+
+const val NOTICE_SYNC_VISIBLE_JS =
+    "if(typeof window.__solstoneNoticeSyncVis===\"function\")window.__solstoneNoticeSyncVis();"
 
 val NOTICE_HOST_BOOTSTRAP: String = """
 (function(){
+  if (window !== window.top) return;
   if (window.__solstoneNoticeApply) return;
+  var _sel = window.__solstoneNoticeSelection !== undefined ? window.__solstoneNoticeSelection : null;
+  var _visFn = typeof window.__solstoneVisibleNoticeId === "function" ? window.__solstoneVisibleNoticeId : null;
+  function readVis() {
+    try { return typeof _visFn === "function" ? _visFn() : null; } catch (e) { return null; }
+  }
+  function emit(kind, sel, seq) {
+    try {
+      if (window.solstoneNoticePort) {
+        var msg = { v: 1, kind: kind, selection: sel, visibleId: readVis() };
+        if (seq !== undefined) msg.seq = seq;
+        window.solstoneNoticePort.postMessage(JSON.stringify(msg));
+      }
+    } catch (e) {}
+  }
+  Object.defineProperty(window, "__solstoneNoticeSelection", {
+    configurable: true,
+    enumerable: true,
+    get: function() { return _sel; },
+    set: function(v) { _sel = v; emit("selection", v); }
+  });
+  Object.defineProperty(window, "__solstoneVisibleNoticeId", {
+    configurable: true,
+    enumerable: true,
+    get: function() { return _visFn; },
+    set: function(v) { _visFn = v; emit("visible", _sel); }
+  });
+  window.__solstoneNoticeSyncVis = function() {
+    emit("sync", _sel);
+  };
   window.__solstoneNoticeHost = {v:1, visible:false, intent:null, id:null};
   window.dispatchEvent(new Event("solstone:notice-host"));
-  window.__solstoneNoticeApply = function(visible, intent, id) {
+  window.__solstoneNoticeApply = function(visible, intent, id, seq) {
     if ((intent != null || id != null) && (typeof intent !== "string" || typeof id !== "string" || !/^[0-9a-f]{32}$/.test(id) || window.location.pathname !== "/app/notifications/" + id)) return;
     window.__solstoneNoticeHost = {v:1, visible:!!visible, intent:intent, id:id};
-    window.__solstoneNoticeSelection = null;
+    _sel = null;
+    emit("applied", null, seq);
     window.dispatchEvent(new Event("solstone:notice-host"));
-    if (!visible) window.__solstoneNoticeSelection = null;
+    if (!visible) _sel = null;
   };
 })();
 """.trimIndent()

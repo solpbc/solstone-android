@@ -100,7 +100,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -206,7 +205,6 @@ import app.solstone.core.push.journalChannelMuted
 import app.solstone.core.push.noticeDeviceIsTablet
 import app.solstone.core.push.noticeTestNoteAfterPairedSwitch
 import app.solstone.core.push.noticeTestNoteAfterPost
-import app.solstone.core.push.noticeTestNoteAfterSwitch
 import app.solstone.core.push.pairedNoticeTestPlan
 import app.solstone.core.push.NoticePending
 import app.solstone.core.push.NoticeReadGate
@@ -225,9 +223,8 @@ import app.solstone.core.push.noticeScope
 import app.solstone.core.push.noticeSelectionConsumes
 import app.solstone.core.push.noticeTurn
 import app.solstone.core.push.rememberNoticeTap
+import app.solstone.observer.formfactor.phone.LocalPhoneNoticeDoor
 import app.solstone.observer.formfactor.phone.PhoneNoticeDoor
-import app.solstone.observer.formfactor.phone.PhoneNoticeDoorState
-import app.solstone.core.push.validJournalOpenPath
 import app.solstone.core.push.journalPushRepair
 import app.solstone.core.push.journalPushPickerResult
 import app.solstone.core.push.JournalPushPickerAction
@@ -339,8 +336,12 @@ class PhoneShellActivity : ComponentActivity() {
     private var notificationTestSent by mutableStateOf(false)
     private var notificationTestFailed by mutableStateOf(false)
     private var noticeTestInFlight = false
+    private var noticeTestInFlightEpoch = 0L
     private var noticeTestEpoch = 0L
+    private var noticeTestJob: kotlinx.coroutines.Job? = null
     private var noticeSupportedScope by mutableStateOf<String?>(null)
+    private var noticeSupportProbeScope: String? = null
+    private var noticeSupportProbeJob: kotlinx.coroutines.Job? = null
     private var journalNotificationRow by mutableStateOf<PhoneJournalNotificationRow?>(null)
     private var journalTarget by mutableStateOf<JournalSheetTarget>(JournalSheetTarget.Normal())
     private var pendingJournalLinkPath by mutableStateOf<String?>(null)
@@ -897,6 +898,54 @@ class PhoneShellActivity : ComponentActivity() {
         }
     }
 
+    private fun resetNoticeTestState(clearSupportedScope: Boolean = false) {
+        noticeTestEpoch++
+        noticeTestJob?.cancel()
+        noticeTestJob = null
+        noticeTestInFlight = false
+        notificationTestSent = false
+        notificationTestFailed = false
+        if (clearSupportedScope) {
+            noticeSupportedScope = null
+            noticeSupportProbeJob?.cancel()
+            noticeSupportProbeJob = null
+            noticeSupportProbeScope = null
+        }
+    }
+
+    private fun clearPendingNotice() {
+        pendingNotice = null
+        noticeStateId = null
+        noticeHoldForRetry = false
+    }
+
+    private fun ensureNoticeSupportProbed() {
+        val scope = currentNoticeScope()
+        if (scope.isEmpty() || noticeSupportedScope == scope) return
+        if (noticeSupportProbeJob?.isActive == true && noticeSupportProbeScope == scope) return
+        val committed = displayedSnapshot() as? PairingGraphSnapshot.Committed ?: return
+        val confirmed = confirmedFor(
+            JournalConfirmationPolicy.consults,
+            stores.journalConfirmationStore,
+            committed.home.clientCertFingerprint,
+        )
+        if (!confirmed || stores.pairingRefusalStore?.refusedFor(committed.pairing) == true) return
+        noticeSupportProbeJob?.cancel()
+        noticeSupportProbeScope = scope
+        noticeSupportProbeJob = lifecycleScope.launch {
+            try {
+                val probe = withContext(Dispatchers.IO) {
+                    PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
+                }
+                recordNoticeProbeSupport(scope, probe)
+            } finally {
+                if (noticeSupportProbeScope == scope) {
+                    noticeSupportProbeScope = null
+                }
+            }
+        }
+    }
+
     private fun openEarlierNotices() {
         val scope = currentNoticeScope()
         if (scope.isEmpty()) return
@@ -953,10 +1002,18 @@ class PhoneShellActivity : ComponentActivity() {
 
     internal fun onNoticeDeparted(nonce: String) {
         val pending = pendingNotice ?: return
-        if (pending.nonce != nonce || !pending.navigated || !noticeItemPath(pending.openPath)) return
+        if (pending.nonce != nonce || !pending.navigated) return
         pendingNotice = null
         noticeHoldForRetry = false
         if (noticeStateId == NOTICE_STATE_NOT_READY) noticeStateId = null
+    }
+
+    internal fun onNoticeInlineRetry() {
+        val pending = pendingNotice ?: return
+        if (!noticeHoldForRetry || pending.navigated) return
+        noticeHoldForRetry = false
+        if (noticeStateId == NOTICE_STATE_NOT_READY) noticeStateId = null
+        pendingNotice = pending.copy(navigated = true)
     }
 
     internal fun onNoticeWatchTimedOut() {
@@ -1114,12 +1171,26 @@ class PhoneShellActivity : ComponentActivity() {
                 return
             }
         }
+        val committed = displayedSnapshot() as? PairingGraphSnapshot.Committed
+        val confirmed = committed != null && confirmedFor(
+            JournalConfirmationPolicy.consults,
+            stores.journalConfirmationStore,
+            committed.home.clientCertFingerprint,
+        )
+        val refused = committed != null && stores.pairingRefusalStore?.refusedFor(committed.pairing) == true
+        val rawOpen = intent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN)
+        val intentScope = intent.getStringExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE)
+        intent.removeExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN)
+        intent.removeExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE)
+        setIntent(intent)
+        if (!confirmed || refused) return
         val path = journalOpenPath(
-            pushRegistration = BuildConfig.PUSH_REGISTRATION,
             freshCreate = true,
             launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0,
-            pairingCommitted = displayedSnapshot() is PairingGraphSnapshot.Committed,
-            rawPath = intent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN),
+            pairingCommitted = committed != null,
+            intentScope = intentScope,
+            currentScope = currentNoticeScope(),
+            rawPath = rawOpen,
         ) ?: return
         PhoneDiagLog.appendRaw("kind=journal_open")
         journalTarget = JournalSheetTarget.Path(path)
@@ -1185,7 +1256,13 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
-            writeNoticePending(outState, changingConfigurations = true, pendingNotice)
+            writeNoticeUiState(
+                outState = outState,
+                changingConfigurations = true,
+                pending = pendingNotice,
+                stateId = noticeStateId,
+                holdForRetry = noticeHoldForRetry,
+            )
         }
     }
 
@@ -1248,6 +1325,8 @@ class PhoneShellActivity : ComponentActivity() {
             handleIntent(intent, cold = true)
         } else {
             pendingNotice = readNoticePending(restored)
+            noticeStateId = restored.getString(STATE_NOTICE_STATE_ID)
+            noticeHoldForRetry = restored.getBoolean(STATE_NOTICE_HOLD_FOR_RETRY, false)
             pendingJournalLinkPath = restored.getString(STATE_PENDING_JOURNAL_LINK)
             pendingSocialJoinOpen = restored.getBoolean(STATE_PENDING_SOCIAL_JOIN)
             pendingJournalRootOpen = restored.getBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN)
@@ -1279,14 +1358,12 @@ class PhoneShellActivity : ComponentActivity() {
             }
         }
 
-        if (BuildConfig.PUSH_REGISTRATION) {
-            pushFactsExecutor = Executors.newSingleThreadExecutor { runnable ->
-                Thread(runnable, "phone-push-facts").apply { isDaemon = true }
-            }
-            pushDeliveryUnsubscribe = stores.addPushDeliveryStateListener { nextState ->
-                pushFactsExecutor?.execute {
-                    refreshJournalPush(nextState, repair = false)
-                }
+        pushFactsExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "phone-push-facts").apply { isDaemon = true }
+        }
+        pushDeliveryUnsubscribe = stores.addPushDeliveryStateListener { nextState ->
+            pushFactsExecutor?.execute {
+                refreshJournalPush(nextState, repair = false)
             }
         }
 
@@ -1681,10 +1758,8 @@ class PhoneShellActivity : ComponentActivity() {
                         log = PhoneDiagLog::appendRaw,
                     ) is GraphMutationResult.Cleared
                     if (cleared) {
-                        noticeTestEpoch++
-                        noticeSupportedScope = null
-                        notificationTestSent = false
-                        notificationTestFailed = false
+                        resetNoticeTestState(clearSupportedScope = true)
+                        clearPendingNotice()
                         forgetPushAfterCleared(stores)
                         statusViewModel.refresh()
                     } else {
@@ -1918,10 +1993,7 @@ class PhoneShellActivity : ComponentActivity() {
             LaunchedEffect(activeNoticeScope) {
                 if (lastNoticeTestScope.value != activeNoticeScope) {
                     lastNoticeTestScope.value = activeNoticeScope
-                    noticeTestEpoch++
-                    noticeSupportedScope = null
-                    notificationTestSent = false
-                    notificationTestFailed = false
+                    resetNoticeTestState(clearSupportedScope = true)
                 }
             }
             val noticeDoorState = noticeStateId
@@ -1929,15 +2001,16 @@ class PhoneShellActivity : ComponentActivity() {
             val noticeHistorySupported = activeNoticeScope.isNotEmpty() && noticeSupportedScope == activeNoticeScope
             val openEarlier = remember { { openEarlierNotices() } }
             val retryNotice = remember { { retryHeldNotice() } }
-            SideEffect {
-                PhoneNoticeDoorState.current = PhoneNoticeDoor(
-                    stateId = noticeDoorState,
-                    openIsItem = noticeOpenIsItem,
-                    historySupported = noticeHistorySupported,
-                    onEarlier = openEarlier,
-                    onRetry = retryNotice,
-                )
-            }
+            val onNoticePaneOpened = remember { { ensureNoticeSupportProbed() } }
+            val noticeDoor = PhoneNoticeDoor(
+                stateId = noticeDoorState,
+                openIsItem = noticeOpenIsItem,
+                historySupported = noticeHistorySupported,
+                probeKey = "$activeNoticeScope|$journalConfirmed",
+                onEarlier = openEarlier,
+                onRetry = retryNotice,
+                onOpened = onNoticePaneOpened,
+            )
             LaunchedEffect(
                 pendingNotice?.nonce,
                 pendingNotice?.navigated,
@@ -2075,6 +2148,7 @@ class PhoneShellActivity : ComponentActivity() {
                     android.net.Uri.parse("package:$packageName"))) },
             )
             androidx.compose.runtime.CompositionLocalProvider(
+                LocalPhoneNoticeDoor provides noticeDoor,
                 LocalPhoneGlow provides
                     if (BuildConfig.GLOW) glowBinding(this@PhoneShellActivity) else null,
                 LocalPhoneImport provides importBinding,
@@ -2270,7 +2344,6 @@ class PhoneShellActivity : ComponentActivity() {
                 },
                 modifier = if (pairingOpen) Modifier.clearAndSetSemantics {} else Modifier,
                 journalFacts = journalFacts,
-                journalPushEnabled = BuildConfig.PUSH_REGISTRATION,
                 journalNotificationRow = journalNotificationRow,
                 onChooseJournalDeliveryApp = { pickJournalDistributor() },
                 journalPushOn = journalPushOn,
@@ -2287,7 +2360,6 @@ class PhoneShellActivity : ComponentActivity() {
                 appNotificationsAllowed = appNotificationsAllowed,
                 journalChannelBlocked = journalChannelBlocked,
                 noticeTablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp),
-                noticeUnreadCount = null,
                 showWelcome = shouldShowWelcome(
                     wishes = wishStoreState,
                     pairing = pairingSnapshot,
@@ -2334,69 +2406,69 @@ class PhoneShellActivity : ComponentActivity() {
                     )
                 },
                 onSendTestNotification = {
-                    if (BuildConfig.PUSH_REGISTRATION) {
-                        if (!noticeTestInFlight) {
-                            noticeTestInFlight = true
-                            val requestEpoch = ++noticeTestEpoch
-                            val requestScope = currentNoticeScope()
-                            notificationTestSent = false
-                            notificationTestFailed = false
-                            shellScope.launch {
-                                try {
-                                    val probe = withContext(Dispatchers.IO) {
-                                        PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
-                                    }
-                                    recordNoticeProbeSupport(requestScope, probe)
-                                    if (requestScope.isNotEmpty() &&
-                                        noticeTestEpoch == requestEpoch &&
-                                        currentNoticeScope() == requestScope &&
-                                        journalPushOn
-                                    ) {
-                                        when (pairedNoticeTestPlan(probe)) {
-                                            PairedNoticeTestPlan.PairedPost -> {
-                                                val ok = withContext(Dispatchers.IO) {
-                                                    PhoneJournalTestHooks.pairedNoticeTestOverride?.invoke()
-                                                        ?: postPairedNoticeTest(stores)
-                                                }
-                                                if (noticeTestEpoch == requestEpoch &&
-                                                    currentNoticeScope() == requestScope &&
-                                                    journalPushOn
-                                                ) {
-                                                    val note = noticeTestNoteAfterPost(ok)
-                                                    notificationTestSent = note.sent
-                                                    notificationTestFailed = note.failed
-                                                }
+                    if (!noticeTestInFlight) {
+                        noticeTestInFlight = true
+                        val requestEpoch = ++noticeTestEpoch
+                        noticeTestInFlightEpoch = requestEpoch
+                        val requestScope = currentNoticeScope()
+                        notificationTestSent = false
+                        notificationTestFailed = false
+                        noticeTestJob = shellScope.launch {
+                            try {
+                                val probe = withContext(Dispatchers.IO) {
+                                    PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
+                                }
+                                recordNoticeProbeSupport(requestScope, probe)
+                                if (requestScope.isNotEmpty() &&
+                                    noticeTestEpoch == requestEpoch &&
+                                    currentNoticeScope() == requestScope &&
+                                    journalPushOn
+                                ) {
+                                    when (pairedNoticeTestPlan(probe)) {
+                                        PairedNoticeTestPlan.PairedPost -> {
+                                            val ok = withContext(Dispatchers.IO) {
+                                                PhoneJournalTestHooks.pairedNoticeTestOverride?.invoke()
+                                                    ?: postPairedNoticeTest(stores)
                                             }
-                                            PairedNoticeTestPlan.LegacyLocalTest -> {
-                                                readNoticePosture()
-                                                val posted = if (appNotificationsAllowed && !journalChannelBlocked) {
-                                                    PhoneJournalTestHooks.localNoticeTestOverride?.invoke()
-                                                        ?: ObserverNotification.postTest(this@PhoneShellActivity)
-                                                } else {
-                                                    false
-                                                }
+                                            if (noticeTestEpoch == requestEpoch &&
+                                                currentNoticeScope() == requestScope &&
+                                                journalPushOn
+                                            ) {
+                                                val note = noticeTestNoteAfterPost(ok)
+                                                notificationTestSent = note.sent
+                                                notificationTestFailed = note.failed
+                                            }
+                                        }
+                                        PairedNoticeTestPlan.LegacyLocalTest -> {
+                                            readNoticePosture()
+                                            val posted = if (appNotificationsAllowed && !journalChannelBlocked) {
+                                                PhoneJournalTestHooks.localNoticeTestOverride?.invoke()
+                                                    ?: JournalPushPoster(this@PhoneShellActivity).postLocalTest()
+                                            } else {
+                                                false
+                                            }
+                                            if (noticeTestEpoch == requestEpoch &&
+                                                currentNoticeScope() == requestScope &&
+                                                journalPushOn
+                                            ) {
                                                 notificationTestSent = false
                                                 notificationTestFailed = !posted
                                             }
-                                            PairedNoticeTestPlan.Fail -> {
-                                                notificationTestSent = false
-                                                notificationTestFailed = true
-                                            }
+                                        }
+                                        PairedNoticeTestPlan.Fail -> {
+                                            notificationTestSent = false
+                                            notificationTestFailed = true
                                         }
                                     }
-                                } finally {
+                                }
+                            } finally {
+                                if (noticeTestInFlightEpoch == requestEpoch) {
                                     noticeTestInFlight = false
                                 }
-                                notificationsEnabled = ObserverNotification.notificationsEnabled(this@PhoneShellActivity)
-                                readNoticePosture()
                             }
+                            notificationsEnabled = ObserverNotification.notificationsEnabled(this@PhoneShellActivity)
+                            readNoticePosture()
                         }
-                    } else {
-                        val note = noticeTestNoteAfterPost(ObserverNotification.postTest(this@PhoneShellActivity))
-                        notificationTestSent = note.sent
-                        notificationTestFailed = note.failed
-                        notificationsEnabled = ObserverNotification.notificationsEnabled(this@PhoneShellActivity)
-                        readNoticePosture()
                     }
                 },
                 onReportProblem = {
@@ -2516,12 +2588,16 @@ class PhoneShellActivity : ComponentActivity() {
                                 val fromTile = journalTarget is JournalSheetTarget.TileRecord
                                 val reveal = ::dashboardLock.isInitialized && !dashboardLock.covered && !dashboardLock.pageCovered
                                 journalOpen = false
+                                if (!(noticeHoldForRetry && pendingNotice?.navigated == false)) {
+                                    clearPendingNotice()
+                                }
                                 if (fromTile) webTiles().onSheetClosed(reveal)
                                 triggerImportReconciliation()
                                 (application as PhoneApplication).sourcesCatalog.refresh(force = true)
                             },
                             onPairingRepair = {
                                 journalOpen = false
+                                clearPendingNotice()
                                 pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
                             },
                             target = journalTarget,
@@ -2562,6 +2638,7 @@ class PhoneShellActivity : ComponentActivity() {
                             onNoticeRetired = ::onNoticeRetired,
                             onNoticeDeparted = ::onNoticeDeparted,
                             onNoticeWatchTimedOut = ::onNoticeWatchTimedOut,
+                            onNoticeInlineRetry = ::onNoticeInlineRetry,
                             noticeWatchRetry = noticeHoldForRetry &&
                                 pendingNotice?.navigated == true &&
                                 noticeItemPath(pendingNotice?.openPath),
@@ -2970,10 +3047,8 @@ class PhoneShellActivity : ComponentActivity() {
         readNoticePosture()
         captureOwnerToken = container.captureAuthority.acquire()
         mainHandler.post(startWhenReady)
-        if (BuildConfig.PUSH_REGISTRATION) {
-            pushFactsExecutor?.execute {
-                refreshJournalPush(stores.pushDeliveryState, repair = true)
-            }
+        pushFactsExecutor?.execute {
+            refreshJournalPush(stores.pushDeliveryState, repair = true)
         }
     }
 
@@ -3113,7 +3188,7 @@ class PhoneShellActivity : ComponentActivity() {
             val nowMillis = System.currentTimeMillis()
             if (paired && distributorPackages != null) {
                 val decision = journalPushRepair(
-                    pushRegistration = BuildConfig.PUSH_REGISTRATION && ownerOn,
+                    pushRegistration = ownerOn,
                     pairingCommitted = true,
                     state = effectiveState,
                     nowMillis = nowMillis,
@@ -3137,7 +3212,7 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             } else if (!paired) {
                 val decision = journalPushRepair(
-                    pushRegistration = BuildConfig.PUSH_REGISTRATION,
+                    pushRegistration = true,
                     pairingCommitted = false,
                     state = effectiveState,
                     nowMillis = nowMillis,
@@ -3152,12 +3227,9 @@ class PhoneShellActivity : ComponentActivity() {
     }
 
     private fun setJournalPush(on: Boolean) {
-        noticeTestEpoch++
-        val note = if (BuildConfig.PUSH_REGISTRATION) {
-            noticeTestNoteAfterPairedSwitch(on, NoticeTestNote(notificationTestSent, notificationTestFailed))
-        } else {
-            noticeTestNoteAfterSwitch(on, NoticeTestNote(notificationTestSent, notificationTestFailed))
-        }
+        val priorNote = NoticeTestNote(notificationTestSent, notificationTestFailed)
+        resetNoticeTestState()
+        val note = noticeTestNoteAfterPairedSwitch(on, priorNote)
         notificationTestSent = note.sent
         notificationTestFailed = note.failed
         journalPushOn = on
@@ -3203,6 +3275,7 @@ class PhoneShellActivity : ComponentActivity() {
         ObsidianRuntimes.current?.onForeground(true)
         ScreenshotsRuntimes.current?.onForeground(true)
         FoldersRuntimes.current?.onForeground(true)
+        NoticeLiveBridge.setForeground(true)
         armMidnight()
     }
 
@@ -3274,6 +3347,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (!isChangingConfigurations) ObsidianRuntimes.current?.onForeground(false)
         if (!isChangingConfigurations) ScreenshotsRuntimes.current?.onForeground(false)
         if (!isChangingConfigurations) FoldersRuntimes.current?.onForeground(false)
+        if (!isChangingConfigurations) NoticeLiveBridge.setForeground(false)
         connectionCheck = null
         mainHandler.removeCallbacks(startWhenReady)
         if (!container.captureAuthority.isCurrent(captureOwnerToken)) return
@@ -3411,6 +3485,7 @@ class PhoneShellActivity : ComponentActivity() {
             statusViewModel.refresh()
         } else if (requestCode == NOTIFICATIONS_REQUEST) {
             container.controller.onPermissionsRequested()
+            NoticeLiveBridge.onResume?.invoke()
             sourcesViewModel.refresh()
             statusViewModel.refresh()
         }

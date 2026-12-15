@@ -6,12 +6,16 @@ package app.solstone.observer.phone
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
-import app.solstone.core.identity.JournalConfirmationPolicy
+import app.solstone.core.identity.GraphRevisions
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.core.identity.confirmedFor
-import app.solstone.core.model.IdentityState
+import app.solstone.core.identity.PairingLease
+import app.solstone.core.identity.PairingPublisher
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.isPairingTrustRefusal
 import app.solstone.core.pl.openPairingClient
-import app.solstone.core.push.NoticeFact
+import app.solstone.core.push.NOTICE_NOTIFICATION_ID
+import app.solstone.core.push.NOTICE_PARK_MS
 import app.solstone.core.push.NoticeFetch
 import app.solstone.core.push.NoticeLane
 import app.solstone.core.push.NoticePageSample
@@ -21,13 +25,15 @@ import app.solstone.core.push.NoticeStore
 import app.solstone.core.push.NoticeTransport
 import app.solstone.core.push.noticeAwait
 import app.solstone.core.push.noticeScope
-import app.solstone.core.rust.PhoneRust
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
 import app.solstone.platform.work.syncStores
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 
 internal object NoticeLiveBridge {
@@ -36,70 +42,137 @@ internal object NoticeLiveBridge {
 
     @Volatile
     var onResume: (() -> Unit)? = null
+
+    @Volatile
+    var onForeground: ((Boolean) -> Unit)? = null
+
+    @Volatile
+    internal var foreground: Boolean = false
+
+    fun setForeground(inForeground: Boolean) {
+        foreground = inForeground
+        onForeground?.invoke(inForeground)
+    }
 }
 
-private val noticeLiveStarted = AtomicBoolean(false)
+private val noticeLiveLock = Any()
+private var noticeLiveStarted = false
+
+private val noticeCloseExecutor: Executor by lazy {
+    Executors.newSingleThreadExecutor { task ->
+        Thread(task, "solstone-notice-close").apply { isDaemon = true }
+    }
+}
 
 internal fun startNoticeLive(context: Context) {
-    if (!noticeLiveStarted.compareAndSet(false, true)) return
-    val app = context.applicationContext
-    val poster = JournalPushPoster(app) { currentNoticeScope(app) }
-    val noticePoster = object : NoticePoster {
-        override fun post(tag: String, title: String, body: String, openPath: String?): Boolean =
-            poster.postTagged(tag, title, body, openPath)
+    synchronized(noticeLiveLock) {
+        if (noticeLiveStarted) return
+        val app = context.applicationContext
+        val poster = JournalPushPoster(app) { currentNoticeScope(app) }
+        val noticePoster = object : NoticePoster {
+            override fun post(tag: String, title: String, body: String, openPath: String?): Boolean =
+                poster.postTagged(tag, title, body, openPath)
 
-        override fun cancel(tag: String) {
-            poster.cancelTagged(tag)
+            override fun cancel(tag: String) {
+                poster.cancelTagged(tag)
+            }
         }
-    }
-    val lane = NoticeLane(
-        scope = { currentNoticeScope(app) },
-        decide = { fact -> phoneNoticeDecide(fact) },
-        transport = PairingNoticeTransport(app),
-        poster = noticePoster,
-        store = NoticeStore(File(app.filesDir, "notice-live.json")),
-        permission = { noticeChannelAllowsNow(app) },
-        preference = { syncStores(app).pushRegistration?.ownerOn == true },
-        visibleRaw = { NoticePageSample.read() },
-    )
-    NoticeLiveBridge.onSealed = { title, body, open -> lane.onSealed(title, body, open) }
-    val pace = Object()
-    val kicked = AtomicBoolean(false)
-    fun kick() {
-        synchronized(pace) {
-            kicked.set(true)
-            pace.notifyAll()
+        val stores = syncStores(app)
+        val transport = PairingNoticeTransport(
+            publisher = stores.publisher,
+            eligiblePairing = { eligibleNoticePairing(syncStores(app)) },
+            openLeaseClient = ::openAuthenticatedLeaseClient,
+            closeExecutor = noticeCloseExecutor,
+        )
+        val lane = NoticeLane(
+            scope = { currentNoticeScope(app) },
+            transport = transport,
+            poster = noticePoster,
+            store = NoticeStore(File(app.filesDir, "notice-live.json")),
+            permission = { noticeChannelAllowsNow(app) },
+            preference = { syncStores(app).pushRegistration?.ownerOn == true },
+            visibleRaw = { NoticePageSample.read() },
+            activeOsIds = { activeNoticeTags(app) },
+            requestVisibleRefresh = { NoticePageSample.requestRefresh() },
+        )
+        val pace = Object()
+        val kicked = AtomicBoolean(false)
+        fun kick() {
+            synchronized(pace) {
+                kicked.set(true)
+                pace.notifyAll()
+            }
         }
-    }
-    NoticeLiveBridge.onResume = {
-        lane.resume()
-        kick()
-    }
-    NoticeSignals.listen {
-        if (!noticeConsent(app)) lane.withdrawConsent()
-        kick()
-    }
-    var seen = currentNoticeScope(app)
-    val subscription = syncStores(app).publisher.subscribe {
-        val nowScope = currentNoticeScope(app)
-        if (nowScope != seen) {
-            seen = nowScope
-            lane.pairingChanged()
+        NoticeLiveBridge.onSealed = { title, body, open -> lane.onSealed(title, body, open) }
+        NoticeLiveBridge.onResume = {
+            // Never perform disk/JNI consent withdrawal on the UI thread; the background worker handles it on wake.
+            if (!noticeConsent(app)) {
+                transport.cancel()
+            } else {
+                lane.resume()
+            }
             kick()
         }
-    }
-    Thread({
-        while (true) {
-            val delay = try {
-                lane.step()
-            } catch (_: Throwable) {
-                2_000L
+        NoticeLiveBridge.onForeground = { inForeground ->
+            NoticeLiveBridge.foreground = inForeground
+            if (!inForeground) {
+                // Close any open socket off the main thread without cancelling active OS banners.
+                transport.cancel()
+            } else {
+                lane.resume()
             }
-            noticeAwait(pace, kicked, delay)
+            kick()
         }
-    }, "solstone-notice-live").apply { isDaemon = true }.start()
-    // The subscription lives as long as this process.
-    subscription.hashCode()
+        NoticeSignals.listen {
+            if (!noticeConsent(app)) lane.withdrawConsent()
+            kick()
+        }
+        var seen = currentNoticeScope(app)
+        val subscription = stores.publisher.subscribe {
+            val nowScope = currentNoticeScope(app)
+            if (nowScope != seen) {
+                seen = nowScope
+                lane.pairingChanged()
+                kick()
+            }
+        }
+        Thread({
+            while (true) {
+                val delay = try {
+                    stepNoticeLiveCycle(
+                        activeScope = currentNoticeScope(app),
+                        consent = noticeConsent(app),
+                        foreground = NoticeLiveBridge.foreground,
+                        onUnpaired = lane::pairingChanged,
+                        onNoConsent = lane::withdrawConsent,
+                        onBackground = transport::cancel,
+                        onActiveStep = lane::step,
+                    )
+                } catch (_: Throwable) {
+                    lane.backoffDelayMs()
+                }
+                noticeAwait(pace, kicked, delay)
+            }
+        }, "solstone-notice-live").apply { isDaemon = true }.start()
+        // The subscription lives as long as this process.
+        subscription.hashCode()
+        noticeLiveStarted = true
+    }
+}
+
+internal fun stepNoticeLiveCycle(
+    activeScope: String,
+    consent: Boolean,
+    foreground: Boolean,
+    onUnpaired: () -> Unit,
+    onNoConsent: () -> Unit,
+    onBackground: () -> Unit,
+    onActiveStep: () -> Long?,
+): Long? = when {
+    activeScope.isEmpty() -> { onUnpaired(); NOTICE_PARK_MS }
+    !consent -> { onNoConsent(); NOTICE_PARK_MS }
+    !foreground -> { onBackground(); NOTICE_PARK_MS }
+    else -> onActiveStep()
 }
 
 private fun currentNoticeScope(context: Context): String {
@@ -121,68 +194,158 @@ private fun noticeChannelAllowsNow(context: Context): Boolean {
     return noticeChannelAllowsPost(enabled, importance)
 }
 
-private fun phoneNoticeDecide(fact: NoticeFact): Int = PhoneRust.decideNotice(
-    fact.scopeChanged,
-    fact.sameScope,
-    fact.revision,
-    fact.arrival,
-    fact.disposition,
-    fact.alert,
-    fact.read,
-    fact.explicitUnread,
-    fact.settled,
-    fact.outstanding,
-    fact.permission,
-    fact.preference,
-    fact.foreground,
-)
+private fun activeNoticeTags(context: Context): List<String>? {
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return null
+    return try {
+        manager.activeNotifications
+            .filter { it.id == NOTICE_NOTIFICATION_ID }
+            .mapNotNull { it.tag }
+    } catch (_: Throwable) {
+        null
+    }
+}
 
-private class PairingNoticeTransport(private val context: Context) : NoticeTransport {
+internal class PairingNoticeTransport<T>(
+    private val publisher: PairingPublisher,
+    private val eligiblePairing: () -> PairingGeneration?,
+    private val openLeaseClient: (PairingLease) -> T,
+    private val closeExecutor: Executor = noticeCloseExecutor,
+) : NoticeTransport where T : PlHttpClient, T : Closeable {
+
+    private class PooledClient<T>(
+        val client: T,
+        val pairing: PairingGeneration,
+        val revisions: GraphRevisions,
+    ) where T : PlHttpClient, T : Closeable
+
     private val lock = Any()
-    private var current: Closeable? = null
+    private val cancelEpoch = AtomicLong(0L)
+    private var session: PooledClient<T>? = null
 
     override fun get(path: String): NoticeFetch {
-        val stores = syncStores(context)
-        val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed
-            ?: return NoticeFetch(null, null)
-        val pairing = snapshot.pairing
-        val confirmed = confirmedFor(
-            JournalConfirmationPolicy.consults,
-            stores.journalConfirmationStore,
-            pairing.clientCertFingerprint,
-        )
-        if (snapshot.home.state != IdentityState.PAIRED ||
-            !confirmed ||
-            stores.pairingRefusalStore?.refusedFor(pairing) == true ||
-            stores.handshakeGuard?.stopped(pairing) == true
-        ) {
+        val myEpoch = cancelEpoch.get()
+        val pairing = eligiblePairing()
+        if (pairing == null) {
+            evictSession()
             return NoticeFetch(null, null)
         }
-        return try {
-            val client = openPairingClient(
-                publisher = stores.publisher,
-                nextLegAfter = { true },
-            ) { lease ->
-                if (lease.snapshot.pairing != pairing) throw IOException("pairing changed")
-                openAuthenticatedLeaseClient(lease)
-            }
-            synchronized(lock) { current = client }
+        val snapshot = publisher.currentSnapshot() as? PairingGraphSnapshot.Committed
+        if (snapshot == null || snapshot.pairing != pairing) {
+            evictSession()
+            return NoticeFetch(null, null)
+        }
+        val maxBytes = if (path == NOTICE_LIST_PATH || path == NOTICE_READY_PATH) {
+            NOTICE_PROBE_MAX_BYTES
+        } else {
+            NOTICE_FEED_MAX_BYTES
+        }
+
+        val existing = takeMatchingOrEvict(pairing, snapshot.revisions)
+        if (existing != null) {
             try {
-                val (status, body) = fetchNoticeDocument(client, path)
-                NoticeFetch(status, body)
-            } finally {
-                synchronized(lock) { if (current === client) current = null }
-                client.close()
+                return requestNoticeDocument(existing.client, path, maxBytes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                evictIfSame(existing)
+                if (cancelEpoch.get() != myEpoch) return NoticeFetch(null, null)
+                // Reused keep-alive/SPL socket failed: fall through to one fresh dial.
             }
+        }
+
+        if (cancelEpoch.get() != myEpoch) return NoticeFetch(null, null)
+        val fresh = openFreshClient(pairing, myEpoch) ?: return NoticeFetch(null, null)
+        return try {
+            requestNoticeDocument(fresh.client, path, maxBytes)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            evictIfSame(fresh)
             NoticeFetch(null, null)
         }
     }
 
     override fun cancel() {
-        val open = synchronized(lock) { current }
-        runCatching { open?.close() }
+        cancelEpoch.incrementAndGet()
+        evictSession()
+    }
+
+    private fun takeMatchingOrEvict(pairing: PairingGeneration, revisions: GraphRevisions): PooledClient<T>? {
+        val stale: PooledClient<T>?
+        val match: PooledClient<T>?
+        synchronized(lock) {
+            val current = session
+            if (current != null && current.pairing == pairing && current.revisions == revisions) {
+                match = current
+                stale = null
+            } else {
+                match = null
+                stale = current
+                session = null
+            }
+        }
+        if (stale != null) closeAsync(stale.client)
+        return match
+    }
+
+    private fun openFreshClient(pairing: PairingGeneration, myEpoch: Long): PooledClient<T>? {
+        val client = try {
+            openPairingClient(
+                publisher = publisher,
+                nextLegAfter = { err -> !isPairingTrustRefusal(err) && cancelEpoch.get() == myEpoch },
+            ) { lease ->
+                if (cancelEpoch.get() != myEpoch) throw IOException("cancelled")
+                if (lease.snapshot.pairing != pairing) throw IOException("pairing changed")
+                openLeaseClient(lease)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
+
+        val after = publisher.currentSnapshot() as? PairingGraphSnapshot.Committed
+        if (cancelEpoch.get() != myEpoch || after == null || after.pairing != pairing || eligiblePairing() != pairing) {
+            closeAsync(client)
+            return null
+        }
+
+        val pooled = PooledClient(client, pairing, after.revisions)
+        val replaced: PooledClient<T>?
+        synchronized(lock) {
+            if (cancelEpoch.get() != myEpoch) {
+                replaced = pooled
+            } else {
+                replaced = session
+                session = pooled
+            }
+        }
+        if (replaced != null) closeAsync(replaced.client)
+        return if (replaced === pooled) null else pooled
+    }
+
+    private fun evictSession() {
+        val toClose = synchronized(lock) {
+            val current = session
+            session = null
+            current
+        }
+        if (toClose != null) closeAsync(toClose.client)
+    }
+
+    private fun evictIfSame(target: PooledClient<T>) {
+        val removed = synchronized(lock) {
+            if (session === target) {
+                session = null
+                true
+            } else {
+                false
+            }
+        }
+        if (removed) closeAsync(target.client)
+    }
+
+    private fun closeAsync(client: Closeable) {
+        closeExecutor.execute { runCatching { client.close() } }
     }
 }

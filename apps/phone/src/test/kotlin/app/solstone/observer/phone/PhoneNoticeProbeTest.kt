@@ -20,9 +20,14 @@ import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.push.NOTICE_TEST_PAIRED_BODY
 import app.solstone.core.push.NOTICE_TEST_PATH
+import app.solstone.core.push.NoticeProbe
 import java.io.Closeable
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLHandshakeException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -168,7 +173,7 @@ class PhoneNoticeProbeTest {
         assertEquals("application/json", post.headers["Content-Type"])
         assertEquals("application/json", post.headers["Accept"])
         assertEquals("no-store", post.headers["Cache-Control"])
-        assertEquals(NOTICE_FETCH_MAX_BYTES, post.maxResponseBytes)
+        assertEquals(NOTICE_PROBE_MAX_BYTES, post.maxResponseBytes)
         assertTrue(client.calls.none { it.path == NOTICE_READY_PATH || it.path == "/api/push/test" || it.path.endsWith("/view") || it.path.endsWith("/read") })
     }
 
@@ -255,5 +260,224 @@ class PhoneNoticeProbeTest {
         val text = phoneText("android.phone.notice.test.failed")
         assertTrue(text.isNotBlank())
         assertTrue(text != phoneText("android.shelf.couldn.t.send.test.notification"))
+    }
+
+    @Test
+    fun probePairedNoticeFailsClosedOnTrustRefusalAndFallsThroughOnNonTlsIo() {
+        val tlsAttempts = mutableListOf<String>()
+        val refused = probePairedNoticeWithGate(
+            publisher = TestPairingPublisher(committed()),
+            confirmed = { true },
+            refused = { false },
+            handshakeStopped = { false },
+            openLeaseClient = { lease ->
+                tlsAttempts += lease.javaClass.simpleName
+                throw SSLHandshakeException("ca pin mismatch")
+            },
+        )
+        assertEquals(NoticeProbe.Offline, refused)
+        assertEquals(listOf("Direct"), tlsAttempts)
+
+        // Negative twin: a non-TLS IOException still walks to relay and succeeds.
+        val ioAttempts = mutableListOf<String>()
+        val listBody = """{"protocol_version":1,"generation":"g1","revision":1,"unread_total":0,"cursor":null,"items":[]}"""
+        val relayClient = RecordingCloseableClient { _, path ->
+            when (path) {
+                NOTICE_LIST_PATH -> HttpResponse(200, emptyMap(), listBody.toByteArray(Charsets.UTF_8))
+                NOTICE_READY_PATH -> HttpResponse(200, emptyMap(), """{"protocol_version":1}""".toByteArray(Charsets.UTF_8))
+                else -> HttpResponse(200, emptyMap(), """{"endpoints":[]}""".toByteArray(Charsets.UTF_8))
+            }
+        }
+        val probed = probePairedNoticeWithGate(
+            publisher = TestPairingPublisher(committed()),
+            confirmed = { true },
+            refused = { false },
+            handshakeStopped = { false },
+            openLeaseClient = { lease ->
+                ioAttempts += lease.javaClass.simpleName
+                if (lease is PairingLease.Direct) throw IOException("lan unreachable")
+                relayClient
+            },
+        )
+        assertEquals(NoticeProbe.PageReady, probed)
+        assertEquals(listOf("Direct", "Relay"), ioAttempts)
+        assertTrue(relayClient.closed)
+    }
+
+    @Test
+    fun pairingNoticeTransportReusesSessionReconnectsOnceFailsClosedAndClosesOffThread() {
+        var snapshot = committed()
+        val publisher = object : PairingPublisher by TestPairingPublisher(snapshot) {
+            override fun currentSnapshot(): PairingGraphSnapshot = snapshot
+            override fun acquireDirectLeases(): List<PairingLease.Direct> =
+                TestPairingPublisher(snapshot).acquireDirectLeases()
+            override fun acquireRelayLease(): PairingLease.Relay? =
+                TestPairingPublisher(snapshot).acquireRelayLease()
+            override fun validateLease(lease: PairingLease): Boolean =
+                lease.snapshot.pairing == snapshot.pairing
+        }
+
+        val clients = mutableListOf<RecordingCloseableClient>()
+        var failNextRequest = false
+        val closeThread = AtomicReference<String>()
+        val closedLatch = CountDownLatch(1)
+        val bgClose = Executor { task ->
+            Thread {
+                closeThread.set(Thread.currentThread().name)
+                task.run()
+                closedLatch.countDown()
+            }.apply { name = "test-close-thread"; isDaemon = true }.start()
+        }
+        val transport = PairingNoticeTransport(
+            publisher = publisher,
+            eligiblePairing = { snapshot.pairing },
+            openLeaseClient = { _ ->
+                RecordingCloseableClient { _, path ->
+                    if (failNextRequest) {
+                        failNextRequest = false
+                        throw IOException("stale socket")
+                    }
+                    if (path == "/app/network/local-endpoints") {
+                        HttpResponse(200, emptyMap(), """{"endpoints":[]}""".toByteArray(Charsets.UTF_8))
+                    } else {
+                        HttpResponse(200, emptyMap(), """{"ok":true}""".toByteArray(Charsets.UTF_8))
+                    }
+                }.also { clients += it }
+            },
+            closeExecutor = bgClose,
+        )
+
+        // Probe -> snapshot -> changes all reuse ONE openPairingClient session.
+        assertEquals(200, transport.get(NOTICE_LIST_PATH).status)
+        assertEquals(200, transport.get("/api/notifications?limit=50").status)
+        assertEquals(200, transport.get("/api/notifications/changes?generation=g1&since=1&wait=20").status)
+        assertEquals(1, clients.size)
+        // Probes use 64 KiB cap; feed fetches use 512 KiB cap.
+        assertEquals(NOTICE_PROBE_MAX_BYTES, clients[0].calls.first { it.path == NOTICE_LIST_PATH }.maxResponseBytes)
+        assertEquals(NOTICE_FEED_MAX_BYTES, clients[0].calls.first { it.path == "/api/notifications?limit=50" }.maxResponseBytes)
+
+        // Reused client throwing IOException evicts stale session and reconnects once transparently.
+        failNextRequest = true
+        assertEquals(200, transport.get("/api/notifications/changes?generation=g1&since=2&wait=20").status)
+        assertEquals(2, clients.size)
+        assertTrue(closedLatch.await(3, TimeUnit.SECONDS))
+        assertTrue(clients[0].closed)
+        assertEquals("test-close-thread", closeThread.get())
+
+        // TLS trust refusal stops immediately on Direct leg without trying Relay.
+        val tlsLegs = mutableListOf<String>()
+        val tlsTransport = PairingNoticeTransport<RecordingCloseableClient>(
+            publisher = TestPairingPublisher(committed()),
+            eligiblePairing = { committed().pairing },
+            openLeaseClient = { lease ->
+                tlsLegs += lease.javaClass.simpleName
+                throw SSLHandshakeException("untrusted")
+            },
+        )
+        assertEquals(null, tlsTransport.get(NOTICE_LIST_PATH).status)
+        assertEquals(listOf("Direct"), tlsLegs)
+
+        // Cancel closes cached client off caller thread.
+        val cancelClosed = CountDownLatch(1)
+        val cancelThread = AtomicReference<String>()
+        val cancelTransport = PairingNoticeTransport(
+            publisher = publisher,
+            eligiblePairing = { snapshot.pairing },
+            openLeaseClient = {
+                RecordingCloseableClient { _, _ ->
+                    HttpResponse(200, emptyMap(), """{"endpoints":[]}""".toByteArray(Charsets.UTF_8))
+                }.also { clients += it }
+            },
+            closeExecutor = Executor { task ->
+                Thread {
+                    cancelThread.set(Thread.currentThread().name)
+                    task.run()
+                    cancelClosed.countDown()
+                }.apply { name = "test-cancel-close"; isDaemon = true }.start()
+            },
+        )
+        assertEquals(200, cancelTransport.get(NOTICE_LIST_PATH).status)
+        val cachedClient = clients.last()
+        cancelTransport.cancel()
+        assertTrue(cancelClosed.await(3, TimeUnit.SECONDS))
+        assertTrue(cachedClient.closed)
+        assertEquals("test-cancel-close", cancelThread.get())
+
+        // Mid-walk cancel aborts remaining legs and closes any late-opened client immediately.
+        val walkLegs = mutableListOf<String>()
+        lateinit var midWalkTransport: PairingNoticeTransport<RecordingCloseableClient>
+        val lateClientClosed = CountDownLatch(1)
+        midWalkTransport = PairingNoticeTransport(
+            publisher = TestPairingPublisher(committed()),
+            eligiblePairing = { committed().pairing },
+            openLeaseClient = { lease ->
+                walkLegs += lease.javaClass.simpleName
+                midWalkTransport.cancel()
+                throw IOException("direct failed after cancel")
+            },
+        )
+        assertEquals(null, midWalkTransport.get(NOTICE_LIST_PATH).status)
+        assertEquals(listOf("Direct"), walkLegs)
+
+        lateinit var lateCancelTransport: PairingNoticeTransport<RecordingCloseableClient>
+        var lateClient: RecordingCloseableClient? = null
+        lateCancelTransport = PairingNoticeTransport(
+            publisher = TestPairingPublisher(committed()),
+            eligiblePairing = { committed().pairing },
+            openLeaseClient = {
+                RecordingCloseableClient { _, _ ->
+                    HttpResponse(200, emptyMap(), """{"endpoints":[]}""".toByteArray(Charsets.UTF_8))
+                }.also {
+                    lateClient = it
+                    lateCancelTransport.cancel()
+                }
+            },
+            closeExecutor = Executor { task ->
+                task.run()
+                lateClientClosed.countDown()
+            },
+        )
+        assertEquals(null, lateCancelTransport.get(NOTICE_LIST_PATH).status)
+        assertTrue(lateClientClosed.await(3, TimeUnit.SECONDS))
+        assertTrue(lateClient?.closed == true)
+    }
+
+    @Test
+    fun stepNoticeLiveCycleSeparatesBackgroundConsentAndUnpaired() {
+        var unpaired = 0
+        var noConsent = 0
+        var background = 0
+        var active = 0
+
+        // Backgrounded with consent ON: closes transport & parks ONLY (no unpair, no consent cancel).
+        assertEquals(
+            app.solstone.core.push.NOTICE_PARK_MS,
+            stepNoticeLiveCycle("inst\nfp", consent = true, foreground = false, { unpaired++ }, { noConsent++ }, { background++ }, { active++; 0L }),
+        )
+        assertEquals(0, unpaired)
+        assertEquals(0, noConsent)
+        assertEquals(1, background)
+        assertEquals(0, active)
+
+        // Unpaired: runs pairingChanged & parks.
+        assertEquals(
+            app.solstone.core.push.NOTICE_PARK_MS,
+            stepNoticeLiveCycle("", consent = true, foreground = true, { unpaired++ }, { noConsent++ }, { background++ }, { active++; 0L }),
+        )
+        assertEquals(1, unpaired)
+
+        // Consent OFF: runs withdrawConsent & parks.
+        assertEquals(
+            app.solstone.core.push.NOTICE_PARK_MS,
+            stepNoticeLiveCycle("inst\nfp", consent = false, foreground = true, { unpaired++ }, { noConsent++ }, { background++ }, { active++; 0L }),
+        )
+        assertEquals(1, noConsent)
+
+        // Foreground + consent + paired: runs active step.
+        assertEquals(
+            5_000L,
+            stepNoticeLiveCycle("inst\nfp", consent = true, foreground = true, { unpaired++ }, { noConsent++ }, { background++ }, { active++; 5_000L }),
+        )
+        assertEquals(1, active)
     }
 }

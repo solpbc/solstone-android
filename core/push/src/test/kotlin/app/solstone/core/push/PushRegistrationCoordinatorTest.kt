@@ -1364,7 +1364,7 @@ class PushRegistrationCoordinatorTest {
 
     @Test
     fun ac25_notificationIdDrawExcludes100To199() {
-        val draws = mutableListOf(100, 199, 150, 201, 202, 203, 50)
+        val draws = mutableListOf(100, 199, 150, 201, 202, 203, 220, 221, 50)
         val drawnId = nextNotificationId { draws.removeAt(0) }
         assertEquals(50, drawnId)
 

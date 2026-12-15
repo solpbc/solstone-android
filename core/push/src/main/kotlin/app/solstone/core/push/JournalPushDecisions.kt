@@ -6,21 +6,27 @@ package app.solstone.core.push
 private const val REPAIR_CAP_MILLIS = 60_000L
 
 fun validJournalOpenPath(raw: String?): String? {
-    if (raw == null || !raw.startsWith("/app/")) return null
-    if (Regex("^/[A-Za-z0-9._~/-]*$").matchEntire(raw) == null) return null
-    if ("//" in raw) return null
-    if (raw.split('/').any { it == "." || it == ".." }) return null
-    return raw
+    if (raw == null) return null
+    return when (val parsed = NoticeRust.parseOpenPath(raw)) {
+        is NoticeOpenPath.Notice -> "/app/notifications/${parsed.id}"
+        NoticeOpenPath.HistoryList -> "/app/notifications/"
+        is NoticeOpenPath.Legacy -> parsed.path
+        NoticeOpenPath.Rejected -> null
+    }
 }
 
 fun journalOpenPath(
-    pushRegistration: Boolean,
     freshCreate: Boolean,
     launchedFromHistory: Boolean,
     pairingCommitted: Boolean,
+    intentScope: String?,
+    currentScope: String,
     rawPath: String?,
 ): String? {
-    if (!pushRegistration || !freshCreate || launchedFromHistory || !pairingCommitted) {
+    if (!freshCreate || launchedFromHistory || !pairingCommitted) {
+        return null
+    }
+    if (currentScope.isEmpty() || intentScope != currentScope) {
         return null
     }
     return validJournalOpenPath(rawPath)

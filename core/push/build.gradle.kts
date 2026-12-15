@@ -11,5 +11,6 @@ dependencies {
     api(project(":core:i18n"))
     implementation(project(":core:pl"))
     implementation(project(":core:identity"))
+    implementation(project(":core:phone-rust"))
     testImplementation(kotlin("test"))
 }
