@@ -10,5 +10,5 @@ license = "AGPL-3.0-only"
 [workspace]
 
 [dependencies]
-spl-core = { git = "https://github.com/solpbc/spl-rust.git", rev = "2f6821e165e5efe73910877e2b5712f214fd8394" }
+spl-core = { git = "https://github.com/solpbc/spl-rust.git", rev = "1564a195885409c5a452e4a1e8700ce5dd697fc0" }
 serde_json = "1"
