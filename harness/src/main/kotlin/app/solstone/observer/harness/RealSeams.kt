@@ -17,6 +17,7 @@ import app.solstone.core.identity.JournalConfirmationStore
 import app.solstone.core.identity.JournalMarkStore
 import app.solstone.core.identity.JournalVersionStore
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.model.QueueState
@@ -574,10 +575,15 @@ class RealBacklogStatusReader(
     private val pendingGlows: () -> Int = { 0 },
     private val activelyTransferring: () -> Boolean = { false },
     private val present: ((Int, Boolean) -> PresentedStatus)? = null,
+    private val publisher: PairingPublisher? = null,
 ) : BacklogStatusReader {
     override fun read(): HarnessBacklogStatus {
         val status = plStatus()
-        val identity = identityStore?.load()
+        val identity = if (publisher != null) {
+            (publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home
+        } else {
+            identityStore?.load()
+        }
         val journalVersion = if (identity != null && coordinator != null) {
             coordinator.currentReading(identity.instanceId, identity.caChainFingerprint)
         } else {

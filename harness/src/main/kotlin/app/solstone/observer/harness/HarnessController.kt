@@ -708,8 +708,27 @@ class HarnessController(
         val status: HarnessPlStatus,
     )
 
-    private fun routineProbeKey(): Any =
-        identityStore.load().let { Triple(pairingFact(), it?.instanceId, it?.clientCertFingerprint) }
+    private fun pairingFactFromSnapshot(snap: app.solstone.core.identity.PairingGraphSnapshot): PairingFact =
+        when (snap) {
+            is app.solstone.core.identity.PairingGraphSnapshot.Absent -> PairingFact.UNPAIRED
+            is app.solstone.core.identity.PairingGraphSnapshot.Uncertain -> PairingFact.UNPAIRED
+            is app.solstone.core.identity.PairingGraphSnapshot.Committed -> {
+                when (snap.home.state) {
+                    IdentityState.REVOKED -> PairingFact.REVOKED
+                    IdentityState.PAIRED -> PairingFact.PAIRED
+                    else -> PairingFact.UNPAIRED
+                }
+            }
+        }
+
+    private fun routineProbeKey(): Any {
+        if (publisher != null) {
+            val snap = publisher.currentSnapshot()
+            val home = (snap as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.home
+            return Triple(pairingFactFromSnapshot(snap), home?.instanceId, home?.clientCertFingerprint)
+        }
+        return identityStore.load().let { Triple(pairingFact(), it?.instanceId, it?.clientCertFingerprint) }
+    }
 
     fun syncNow(): SyncNowResult {
         val fact = pairingFact()
@@ -732,17 +751,7 @@ class HarnessController(
 
     fun pairingFact(): PairingFact {
         if (publisher != null) {
-            return when (val snap = publisher.currentSnapshot()) {
-                is app.solstone.core.identity.PairingGraphSnapshot.Absent -> PairingFact.UNPAIRED
-                is app.solstone.core.identity.PairingGraphSnapshot.Uncertain -> PairingFact.UNPAIRED
-                is app.solstone.core.identity.PairingGraphSnapshot.Committed -> {
-                    when (snap.home.state) {
-                        IdentityState.REVOKED -> PairingFact.REVOKED
-                        IdentityState.PAIRED -> PairingFact.PAIRED
-                        else -> PairingFact.UNPAIRED
-                    }
-                }
-            }
+            return pairingFactFromSnapshot(publisher.currentSnapshot())
         }
         val identity = identityStore.load()
 
@@ -759,10 +768,37 @@ class HarnessController(
 
     fun globalFactInputs(): HarnessFactInputs {
         val snapshot = sourceSnapshot()
-        val identity = identityStore.load()
-        val credentialPresent = credentialStore.load() != null
-        val endpointPresent = endpointStore.load() != null
-        val identityPersistenceOk = identityMutator?.lastPersistenceIssue() == null
+        val identity: app.solstone.core.model.PairedHome?
+        val credentialPresent: Boolean
+        val endpointPresent: Boolean
+        val identityPersistenceOk: Boolean
+        if (publisher != null) {
+            when (val pairingSnap = publisher.currentSnapshot()) {
+                is app.solstone.core.identity.PairingGraphSnapshot.Committed -> {
+                    identity = pairingSnap.home
+                    credentialPresent = true
+                    endpointPresent = pairingSnap.hasDirectEndpoint
+                    identityPersistenceOk = identityMutator?.lastPersistenceIssue() == null
+                }
+                is app.solstone.core.identity.PairingGraphSnapshot.Absent -> {
+                    identity = null
+                    credentialPresent = false
+                    endpointPresent = false
+                    identityPersistenceOk = identityMutator?.lastPersistenceIssue() == null
+                }
+                is app.solstone.core.identity.PairingGraphSnapshot.Uncertain -> {
+                    identity = identityStore.load()
+                    credentialPresent = credentialStore.load() != null
+                    endpointPresent = endpointStore.load() != null
+                    identityPersistenceOk = false
+                }
+            }
+        } else {
+            identity = identityStore.load()
+            credentialPresent = credentialStore.load() != null
+            endpointPresent = endpointStore.load() != null
+            identityPersistenceOk = identityMutator?.lastPersistenceIssue() == null
+        }
         return HarnessFactInputs(
             desiredOn = desiredOn,
             engineRunning = snapshot.engineRunning,

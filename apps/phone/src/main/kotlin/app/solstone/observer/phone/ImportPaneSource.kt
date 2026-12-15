@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import app.solstone.core.diagnostics.PairingFact
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.observer.formfactor.phone.ImportRecentOutcome
 import app.solstone.observer.formfactor.phone.ImportRowKind
 import app.solstone.observer.formfactor.phone.ImportWaiting
@@ -43,7 +44,7 @@ internal fun readImportPane(
     awaitingConfirmation: Boolean,
     online: Boolean = true,
 ): PhoneImportPaneState {
-    val identity = stores.identityStore.load()
+    val identity = (stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home
     val record = stores.journalVersionStore.load()
     val gate = if (identity == null) ImportVersionGate.UNKNOWN else importVersionGate(record, identity.instanceId, identity.caChainFingerprint)
     val items = intake.store.items(identity?.instanceId, record?.version)

@@ -11,6 +11,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.net.Network
 import android.os.Build
+import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.observer.RESUMABLE_UPLOAD_PHASE_PAUSED
 import app.solstone.core.observer.RESUMABLE_UPLOAD_PHASE_SENDING
 import app.solstone.core.sources.MAIN_STREAM
@@ -128,7 +129,7 @@ class ImportUploadJobService : JobService() {
                     )
                 }
                 val stores = syncStores(app)
-                val instanceId = stores.identityStore.load()?.instanceId
+                val instanceId = (stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home?.instanceId
                 val outcome = runResumableImportUploadLoop(
                     stores = stores,
                     importStore = intake.store,
@@ -286,7 +287,7 @@ class ImportUploadJobService : JobService() {
                 try {
                     val intake = ImportIntake.get(app)
                     val stores = syncStores(app)
-                    val instanceId = stores.identityStore.load()?.instanceId
+                    val instanceId = (stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home?.instanceId
                     val initialRow = intake.store.items(instanceId, null).firstOrNull {
                         it.state == IMPORT_STATE_PENDING && (it.uploadResumable || it.inFlight)
                     } ?: intake.store.items(instanceId, null).firstOrNull { it.state == IMPORT_STATE_PENDING }
@@ -319,7 +320,7 @@ class ImportUploadJobService : JobService() {
                     // at 0 B because the journal is unreachable, clear the active sending notice.
                     val remainingPartial = runCatching {
                         val stores = syncStores(app)
-                        val instanceId = stores.identityStore.load()?.instanceId
+                        val instanceId = (stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home?.instanceId
                         ImportIntake.get(app).store.items(instanceId, null).firstOrNull {
                             it.state == IMPORT_STATE_PENDING &&
                                 it.uploadResumable &&
@@ -388,7 +389,9 @@ internal object ImportUploadScheduler {
     fun scheduleForImports(context: Context) {
         val app = context.applicationContext
         val store = ImportIntake.get(app).store
-        val instanceId = runCatching { syncStores(app).identityStore.load()?.instanceId }.getOrNull()
+        val instanceId = runCatching {
+            (syncStores(app).publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home?.instanceId
+        }.getOrNull()
         val hintThreshold = ResumableThresholdHintStore(importStoreRoot(app)).readFor(instanceId)
             ?: INITIAL_UIDT_HINT_BYTES
         val pending = store.items(instanceId, null).filter { it.state == IMPORT_STATE_PENDING }
@@ -443,7 +446,9 @@ internal object ImportUploadScheduler {
         }
         val app = context.applicationContext
         val store = ImportIntake.get(app).store
-        val instanceId = runCatching { syncStores(app).identityStore.load()?.instanceId }.getOrNull()
+        val instanceId = runCatching {
+            (syncStores(app).publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home?.instanceId
+        }.getOrNull()
         val hintThreshold = ResumableThresholdHintStore(importStoreRoot(app)).readFor(instanceId)
             ?: INITIAL_UIDT_HINT_BYTES
         val pending = store.items(instanceId, null).filter {

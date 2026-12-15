@@ -47,7 +47,7 @@ fun buildObserverFlavor(
     val evidenceReader = RealEvidenceReader(
         dao = database.segmentDao(),
         pendingImports = {
-            val identity = stores.identityStore.load()
+            val identity = (stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.home
             val version = stores.journalVersionStore.load()?.version
             app.solstone.platform.persistence.room.countWaitingImports(
                 rows = database.importDao().all(),
@@ -190,6 +190,7 @@ fun buildObserverFlavor(
         pendingGlows = { glowHost?.pendingGlows() ?: 0 },
         activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
         present = controller::presentConnection,
+        publisher = stores.publisher,
     )
     return SharedObserverFlavor(
         controller = controller,
@@ -211,7 +212,7 @@ internal fun realImportBacklog(
         database.importDao(),
     )
     return {
-        val identity = stores.identityStore.load()
+        val identity = (stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.home
         val record = stores.journalVersionStore.load()
         val gate = if (identity == null) {
             app.solstone.platform.work.ImportVersionGate.UNKNOWN
