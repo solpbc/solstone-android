@@ -380,6 +380,98 @@ class PhoneTilePinsTest {
         assertEquals("lock-3", tiles.state.value.dashboardLockRevision)
     }
 
+    @Test
+    fun tilesAvailableTracksStateAndSeenOnAcross404403AndOfflineRestore() {
+        // Fresh journal with no stored pins offline: unreachable status leaves Unknown + seenOn=false -> tilesAvailable=false.
+        down = true
+        val darkOffline = create().apply {
+            followPairing()
+            onConnectivityChanged(true)
+            refreshForJournal()
+        }
+        drain()
+        assertEquals(TilesAvailability.Unknown, darkOffline.state.value.availability)
+        assertFalse(darkOffline.seenOn)
+        assertFalse(darkOffline.tilesAvailable())
+        assertTrue(darkOffline.needsTilesRecheck())
+
+        // Status 200 On + pins 404 (Off) -> tilesAvailable is false (state overrides stale fresh).
+        down = false
+        status = { ok(statusBody(REV_1)) }
+        pins = { HttpResponse(404, emptyMap(), ByteArray(0)) }
+        val pins404 = started()
+        assertEquals(TilesAvailability.Off, pins404.state.value.availability)
+        assertFalse(pins404.tilesAvailable())
+        assertTrue(pins404.needsTilesRecheck())
+
+        // Status 200 On + pins 200 (persists pins.json), then pins 403 (Unavailable):
+        // tilesAvailable stays true and seenOn stays true so 403 reaches unavailable, not unsupported.
+        pins = { ok(PINS_1, mapOf("etag" to "\"$REV_1\"")) }
+        val live = started()
+        assertTrue(live.seenOn)
+        assertTrue(live.tilesAvailable())
+        assertFalse(live.needsTilesRecheck())
+
+        status = { ok(statusBody(REV_2)) }
+        pins = { HttpResponse(403, emptyMap(), ByteArray(0)) }
+        live.refresh()
+        drain()
+        assertEquals(TilesAvailability.Unavailable, live.state.value.availability)
+        assertTrue(live.seenOn)
+        assertTrue(live.tilesAvailable())
+
+        // Fresh restore from persisted pins.json while offline (fresh == null, state == Unknown, seenOn == true).
+        down = true
+        val restored = create().apply {
+            followPairing()
+            onConnectivityChanged(false)
+        }
+        assertNull(restored.fresh.value)
+        assertEquals(TilesAvailability.Unknown, restored.state.value.availability)
+        assertTrue(restored.seenOn)
+        assertTrue(restored.tilesAvailable())
+        assertTrue(restored.needsTilesRecheck())
+    }
+
+    @Test
+    fun openJournalSheetPollsWithHomeHiddenAndRefreshesEvenWhenObserverOffline() {
+        val tiles = started()
+        tiles.setForeground(true)
+        drain()
+        requests.clear()
+
+        // Home hidden & no tile open: tick skips until journal sheet is visible.
+        tiles.tick()
+        drain()
+        assertTrue(requests.isEmpty())
+
+        tiles.setJournalVisible(true)
+        drain()
+        assertEquals(listOf("/api/system/status"), requests.map { it.second })
+
+        tiles.tick()
+        drain()
+        assertEquals(2, requests.size)
+
+        // Closing the journal sheet stops periodic polling again.
+        tiles.setJournalVisible(false)
+        requests.clear()
+        tiles.tick()
+        drain()
+        assertTrue(requests.isEmpty())
+
+        // Even when observer connectivity flag is false, multiple refreshForJournal() calls coalesce
+        // into a single status check through drain().
+        tiles.onConnectivityChanged(false)
+        requests.clear()
+        tiles.refreshForJournal()
+        tiles.refreshForJournal()
+        tiles.setJournalVisible(true)
+        drain()
+        assertEquals(listOf("/api/system/status"), requests.map { it.second })
+        tiles.setJournalVisible(false)
+    }
+
     private fun ok(body: String, headers: Map<String, String> = emptyMap()) =
         HttpResponse(200, headers, body.encodeToByteArray())
 

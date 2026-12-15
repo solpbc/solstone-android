@@ -91,8 +91,10 @@ internal class PhoneTilePins(
     // so a flag would end false with `home` on screen and the poll would never run.
     private var foregrounds = 0
     private var homeViews = 0
+    private var journalViews = 0
     private var tileOpen = false
     private var queued = false
+    private var forceQueued = false
     private var running = false
 
     private val pinsFile get() = File(dir, "pins.json")
@@ -113,6 +115,8 @@ internal class PhoneTilePins(
             fresh.value = null
             freshListener?.invoke(null)
             if (current == null) {
+                queued = false
+                forceQueued = false
                 wipe()
                 state.value = PhoneTilesUiState()
                 return
@@ -156,6 +160,60 @@ internal class PhoneTilePins(
         if (!was && homeViews > 0) schedule()
     }
 
+    /** Paired per open journal sheet: each `true` is matched by one `false` when it closes. */
+    fun setJournalVisible(visible: Boolean) = synchronized(this) {
+        val was = journalViews > 0
+        journalViews = (journalViews + if (visible) 1 else -1).coerceAtLeast(0)
+        if (!was && journalViews > 0) refreshForJournalLocked()
+    }
+
+    /**
+     * Status refresh driven by the journal sheet itself. Uses [schedule] when observer
+     * connectivity is already online, or falls back to a direct [checkNow] while the sheet's
+     * own tunnel is live ahead of the observer's online flag.
+     */
+    fun refreshForJournal() = synchronized(this) {
+        refreshForJournalLocked()
+    }
+
+    private fun refreshForJournalLocked() {
+        if (online) {
+            schedule()
+        } else if (pairing != null) {
+            forceQueued = true
+            if (!running) {
+                running = true
+                worker.execute(::drain)
+            }
+        }
+    }
+
+    /**
+     * Whether the journal sheet should advertise `tile.open`. Uses [state] (which reflects both
+     * `/api/system/status` and `/app/tiles/api/pins` 404/403 replies) and [seenOn] across
+     * transient offline states so offline/403 opens surface the right placeholder instead of
+     * claiming tiles are unsupported.
+     */
+    fun tilesAvailable(): Boolean = when (state.value.availability) {
+        is TilesAvailability.On,
+        TilesAvailability.Unreadable,
+        TilesAvailability.Unavailable,
+        -> true
+        TilesAvailability.Unknown -> seenOn
+        TilesAvailability.Off -> false
+    }
+
+    /** True when visiting `/app/tiles/` should request a fresh status read. */
+    fun needsTilesRecheck(): Boolean = when (state.value.availability) {
+        TilesAvailability.Off,
+        TilesAvailability.Unknown,
+        -> true
+        is TilesAvailability.On,
+        TilesAvailability.Unreadable,
+        TilesAvailability.Unavailable,
+        -> false
+    }
+
     /**
      * The tile view says a tile is on screen (its activity started), so the poll keeps running while
      * it covers `home` and the shell is stopped. An open tile that is itself stopped doesn't count.
@@ -166,7 +224,7 @@ internal class PhoneTilePins(
 
     /** The periodic check: runs only while it is worth running. */
     fun tick() = synchronized(this) {
-        if (online && ((foregrounds > 0 && homeViews > 0) || tileOpen)) schedule()
+        if (online && ((foregrounds > 0 && (homeViews > 0 || journalViews > 0)) || tileOpen)) schedule()
     }
 
     /**
@@ -252,11 +310,13 @@ internal class PhoneTilePins(
         while (true) {
             val work = synchronized(this) {
                 val id = pairing
-                if (!queued || id == null || !online) {
+                val shouldRun = (queued && online) || forceQueued
+                if (!shouldRun || id == null) {
                     running = false
                     return
                 }
                 queued = false
+                forceQueued = false
                 Work(id, epoch)
             }
             try {

@@ -59,12 +59,17 @@ class JournalTileHostTest {
     fun theTemplateAdvertisesTileOpenOnlyWithTheTileContract() {
         val template = File("src/main/assets/journal-web-host/import-host.js").readText()
         val origin = "https://journal.example:7443"
-        val off = journalImportHostScript(template, importContract, origin)
-        val onScript = journalImportHostScript(template, importContract, origin, tileContract = tileContract)
-        assertTrue(off.substringAfterLast("})(").contains("null, \"$origin\""), "no tile contract: tileTypes stays empty")
-        assertFalse(off.substringAfterLast("})(").contains("tile.open"))
-        assertTrue(onScript.substringAfterLast("})(").contains("\"tile.open\""))
-        assertTrue("__" !in onScript.substringAfterLast("})("), "every placeholder is filled")
-        assertTrue(template.contains("...dashboardTypes, ...tileTypes]"), "tile.open joins types only through tileTypes")
+        val noContract = journalImportHostScript(template, importContract, origin)
+        val initialOff = journalImportHostScript(template, importContract, origin, tileContract = tileContract, tilesOn = false)
+        val initialOn = journalImportHostScript(template, importContract, origin, tileContract = tileContract, tilesOn = true)
+        val noContractArgs = noContract.substringAfterLast("})(")
+        val initialOffArgs = initialOff.substringAfterLast("})(")
+        val initialOnArgs = initialOn.substringAfterLast("})(")
+        assertTrue(noContractArgs.contains("null, false, \"$origin\""), "no tile contract: tileTypes stays empty and tilesOn false")
+        assertFalse(noContractArgs.contains("tile.open"))
+        assertTrue(initialOffArgs.contains("\"tile.open\"") && initialOffArgs.contains(", false, \"$origin\""))
+        assertTrue(initialOnArgs.contains("\"tile.open\"") && initialOnArgs.contains(", true, \"$origin\""))
+        assertTrue("__" !in noContractArgs && "__" !in initialOffArgs && "__" !in initialOnArgs, "every placeholder is filled")
+        assertTrue(template.contains("...baseTypes, ...tileTypes]"), "tile.open joins types only through tileTypes")
     }
 }

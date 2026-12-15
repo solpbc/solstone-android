@@ -60,6 +60,8 @@ internal fun interface WebTileViewSink {
 internal interface WebTileEffects {
     /** Start (or bring forward) the tile view for [token]. */
     fun startView(token: String)
+    /** Start the tile view for [token], noting whether a dashboard open owns pre-mount errors. */
+    fun startView(token: String, fromDashboard: Boolean) = startView(token)
     /** Start the tile view showing only [notice]. */
     fun showNotice(notice: WebTileNotice)
     /** Bring the shell forward for a hand-off; it takes the path from [WebTileSessions.takeHandoff]. */
@@ -81,6 +83,8 @@ internal data class WebTileOpenRequest(
     /** The app's device lock: enabled and available, the rule that covers the sheet today. */
     val deviceLock: Boolean,
     val lockEpoch: Long,
+    /** Dashboard opens render pre-mount errors inside the dashboard itself instead of a duplicate native notice. */
+    val fromDashboard: Boolean = false,
 ) {
     /** Either lock covers the dashboard, so either locks the tile: drives the unlock and the stop-close. */
     val locked: Boolean get() = WebTileLockRule.needsUnlock(revisionAtOpen) || deviceLock
@@ -205,7 +209,7 @@ internal class WebTileSessions(
             deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
             return s
         }
-        effects.startView(s.token)
+        effects.startView(s.token, s.request.fromDashboard)
         worker.execute { fetchAndOpen(s) }
         return s
     }
@@ -298,12 +302,14 @@ internal class WebTileSessions(
         } catch (e: OpenFailed) {
             sid?.let(::closeLater)
             deliver(s, WebTileOpenResult.Unavailable(e.failure.reason))
-            close(s, closeFor(e.failure), notify = true)
+            val preMountClose = if (s.request.fromDashboard) WebTileClose.SILENT else closeFor(e.failure)
+            close(s, preMountClose, notify = true)
         } catch (e: IOException) {
             log("tile open deferred (${e.javaClass.simpleName})")
             sid?.let(::closeLater)
             deliver(s, WebTileOpenResult.Unavailable(WebTileOpenFailure.JOURNAL_OFFLINE.reason))
-            close(s, WebTileClose.OFFLINE, notify = true)
+            val preMountClose = if (s.request.fromDashboard) WebTileClose.SILENT else WebTileClose.OFFLINE
+            close(s, preMountClose, notify = true)
         }
     }
 
@@ -463,7 +469,9 @@ internal class WebTileSessions(
                 ) { current === s && s.hostGeneration == generation }
             }
             is WebTileViewStatus.Failed -> {
-                close(s, WebTileClose.FAILED, notify = false, failure = WebTileOpenFailure.BUSY) {
+                val preMountDashboard = synchronized(lock) { s.request.fromDashboard && !s.mounted }
+                val closeKind = if (preMountDashboard) WebTileClose.SILENT else WebTileClose.FAILED
+                close(s, closeKind, notify = false, failure = WebTileOpenFailure.BUSY) {
                     current === s && s.hostGeneration == generation
                 }
             }
@@ -770,7 +778,8 @@ internal class WebTileSessions(
     private data class Quad(val sink: WebTileViewSink?, val wasCurrent: Boolean, val client: PlHttpClient?, val sid: String?)
 
     private fun watchdog(s: WebTileSession) {
-        close(s, WebTileClose.FAILED, notify = true, failure = WebTileOpenFailure.BUSY) { !s.mounted }
+        val preMountClose = if (s.request.fromDashboard) WebTileClose.SILENT else WebTileClose.FAILED
+        close(s, preMountClose, notify = true, failure = WebTileOpenFailure.BUSY) { !s.mounted }
     }
 
     private fun deliver(s: WebTileSession, r: WebTileOpenResult) {

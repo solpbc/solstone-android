@@ -79,7 +79,46 @@ class WebTileOpenerTest {
         read = { TilesFresh(4, TilesStatus(TilesAvailability.Unavailable)) }
         open()
         assertEquals(List(2) { WebTileNotice.ENDED }, notices)
-        assertEquals(List<WebTileOpenResult>(2) { WebTileOpenResult.Unsupported("not_available") }, results)
+        assertEquals(
+            listOf(
+                WebTileOpenResult.Unsupported("not_available"),
+                WebTileOpenResult.Unavailable("not_available"),
+            ),
+            results,
+        )
+    }
+
+    @Test
+    fun dashboardSuppressesNativeNoticeAtEveryFailureSiteWhileCardsShowIt() {
+        // 1. Platform gate shortfall: DASHBOARD gets Unsupported with 0 notices.
+        shortfall = "webview"
+        open(WebTileEntry.DASHBOARD)
+        assertEquals(WebTileOpenResult.Unsupported("platform_gate"), results.last())
+        assertTrue(notices.isEmpty())
+        shortfall = null
+
+        // 2. Off and Unavailable (403): DASHBOARD gets Unsupported / Unavailable with 0 notices.
+        read = { TilesFresh(10, TilesStatus(TilesAvailability.Off)) }
+        open(WebTileEntry.DASHBOARD)
+        assertEquals(WebTileOpenResult.Unsupported("not_available"), results.last())
+        read = { TilesFresh(11, TilesStatus(TilesAvailability.Unavailable)) }
+        open(WebTileEntry.DASHBOARD)
+        assertEquals(WebTileOpenResult.Unavailable("not_available"), results.last())
+        assertTrue(notices.isEmpty())
+
+        // 3. Unknown / offline status: DASHBOARD gets journal_offline with 0 notices.
+        read = { null }
+        open(WebTileEntry.DASHBOARD)
+        assertEquals(WebTileOpenResult.Unavailable("journal_offline"), results.last())
+        assertTrue(notices.isEmpty())
+
+        // 4. openPinPath() == false (sheet not admitted, PIN lock on, no device lock): 0 notices for DASHBOARD.
+        read = { TilesFresh(12, TilesStatus(TilesAvailability.On("p"), "lock-1")) }
+        admitted = false
+        pinOpens = false
+        open(WebTileEntry.DASHBOARD)
+        assertEquals(WebTileOpenResult.Unavailable("journal_offline"), results.last())
+        assertTrue(notices.isEmpty())
     }
 
     @Test
@@ -114,9 +153,14 @@ class WebTileOpenerTest {
         read = { TilesFresh(5, TilesStatus(TilesAvailability.On("p"), "r1")) }
         open(WebTileEntry.DASHBOARD)
         assertEquals(1, begun.size)
+        assertEquals(true, begun.last().fromDashboard)
         read = { TilesFresh(6, TilesStatus(TilesAvailability.Unreadable, "off")) }
         open(WebTileEntry.LINK)
         assertEquals(2, begun.size)
+        assertEquals(false, begun.last().fromDashboard)
+        open(WebTileEntry.CARD)
+        assertEquals(3, begun.size)
+        assertEquals(false, begun.last().fromDashboard)
         assertTrue(unlocks.isEmpty())
         assertEquals(0, pinPathCalls)
     }

@@ -66,6 +66,8 @@ class WebTileActivity : SolstoneTileActivity() {
     private var started = false
     private var remote: WebTileRemote? = null
     private var attachedToken: String? = null
+    private var fromDashboard = false
+    private var mounted = false
     private var payload: WebTileOpenPayload? = null
     private var pkg: TilePackage? = null
     private var client: RemoteTileClient? = null
@@ -164,10 +166,17 @@ class WebTileActivity : SolstoneTileActivity() {
 
     private fun handleIntent(intent: Intent?) {
         val token = intent?.getStringExtra(EXTRA_TOKEN)
+        val fromDashboardIntent = intent?.getBooleanExtra(EXTRA_FROM_DASHBOARD, false) ?: false
         val notice = WebTileNotice.decode(intent?.getStringExtra(EXTRA_NOTICE))
         when {
-            token != null -> if (tokens.receive(token)) switchTo(token)
+            token != null -> if (tokens.receive(token)) {
+                fromDashboard = fromDashboardIntent
+                mounted = false
+                switchTo(token)
+            }
             notice != null -> {
+                fromDashboard = false
+                mounted = false
                 tokens.clear()
                 remote?.let(::closeOffMain) // a notice displaces the session view: close it
                 detach()
@@ -198,6 +207,7 @@ class WebTileActivity : SolstoneTileActivity() {
         closeHost()
         remote = null
         attachedToken = null
+        mounted = false
         payload = null
         pkg = null
     }
@@ -242,7 +252,7 @@ class WebTileActivity : SolstoneTileActivity() {
             main.post {
                 if (!attached(token, r) || !r.state.allows(generation)) return@post
                 report(r, WebTileViewStatus.Refused(shortfall))
-                endWith(notice)
+                if (fromDashboard && !mounted) ownerGone() else endWith(notice)
             }
             return
         }
@@ -264,7 +274,7 @@ class WebTileActivity : SolstoneTileActivity() {
                 main.post {
                     if (!attached(token, r) || !r.state.allows(generation)) return@post
                     report(r, WebTileViewStatus.Failed("verify"))
-                    onClosed(token, WebTileClose.FAILED)
+                    onClosed(token, if (fromDashboard && !mounted) WebTileClose.SILENT else WebTileClose.FAILED)
                 }
             }
         }
@@ -304,6 +314,7 @@ class WebTileActivity : SolstoneTileActivity() {
         originView.text = origin?.let(::barText) ?: ""
         originView.visibility = if (origin == null) View.GONE else View.VISIBLE
         if (buildHost(r, p, built)) {
+            mounted = true
             report(r, WebTileViewStatus.Mounted)
         } else {
             mountFailed(token, r)
@@ -313,7 +324,8 @@ class WebTileActivity : SolstoneTileActivity() {
     private fun mountFailed(token: String, r: WebTileRemote) {
         val reason = r.state.terminal
         if (reason == null) report(r, WebTileViewStatus.Failed("mount"))
-        onClosed(token, reason ?: WebTileClose.FAILED)
+        val fallback = if (fromDashboard && !mounted) WebTileClose.SILENT else WebTileClose.FAILED
+        onClosed(token, reason ?: fallback)
     }
 
     private fun buildHost(r: WebTileRemote, p: WebTileOpenPayload, built: TilePackage): Boolean = try {
@@ -576,6 +588,7 @@ class WebTileActivity : SolstoneTileActivity() {
     companion object {
         const val EXTRA_TOKEN = "app.solstone.phone.webtile.TOKEN"
         const val EXTRA_NOTICE = "app.solstone.phone.webtile.NOTICE"
+        const val EXTRA_FROM_DASHBOARD = "app.solstone.phone.webtile.FROM_DASHBOARD"
         private const val SUPERSEDE_WAIT_MS = 5_000L
         private const val MENU_RELOAD = 1
         private const val MENU_MANAGE = 2

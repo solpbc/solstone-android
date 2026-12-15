@@ -22,8 +22,14 @@ internal fun phoneWebTiles(app: PhoneApplication): WebTileSessions {
         app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     val effects = object : WebTileEffects {
-        override fun startView(token: String) =
-            start(Intent(app, WebTileActivity::class.java).putExtra(WebTileActivity.EXTRA_TOKEN, token))
+        override fun startView(token: String) = startView(token, fromDashboard = false)
+
+        override fun startView(token: String, fromDashboard: Boolean) =
+            start(
+                Intent(app, WebTileActivity::class.java)
+                    .putExtra(WebTileActivity.EXTRA_TOKEN, token)
+                    .putExtra(WebTileActivity.EXTRA_FROM_DASHBOARD, fromDashboard),
+            )
 
         override fun showNotice(notice: WebTileNotice) =
             start(Intent(app, WebTileActivity::class.java).putExtra(WebTileActivity.EXTRA_NOTICE, notice.wire))

@@ -1529,5 +1529,47 @@ class WebTileSessionsTest {
         assertTrue(liveSessions.isEmpty())
     }
 
+    @Test
+    fun dashboardPreMountFailuresCloseSilentlyWithoutNativeNoticeWhileDeliveringResult() {
+        // 1. HTTP 403 on /package -> dashboard gets Unavailable("not_available"), tile view closes SILENT.
+        packageReply = { HttpResponse(403, emptyMap(), ByteArray(0)) }
+        val first = sessions.open(req().copy(fromDashboard = true)) { results += it }
+        drain()
+        assertEquals(WebTileOpenResult.Unavailable("not_available"), results.last())
+        assertEquals(WebTileClose.SILENT, first.closed)
+        assertNull(WebTileNotice.of(assertNotNull(first.closed)))
+
+        // 2. IOException during fetch -> dashboard gets Unavailable("journal_offline"), tile view closes SILENT.
+        packageReply = { ok(descriptorJson()) }
+        down = true
+        val second = sessions.open(req().copy(fromDashboard = true)) { results += it }
+        drain()
+        assertEquals(WebTileOpenResult.Unavailable("journal_offline"), results.last())
+        assertEquals(WebTileClose.SILENT, second.closed)
+        assertNull(WebTileNotice.of(assertNotNull(second.closed)))
+
+        // 3. Pre-mount viewStatus(Failed) closes SILENT for dashboard opens, FAILED for card opens.
+        down = false
+        val third = sessions.open(req().copy(fromDashboard = true)) { results += it }
+        drain()
+        sessions.viewStatus(third, WebTileViewStatus.Failed("verify"))
+        assertEquals(WebTileClose.SILENT, third.closed)
+        assertNull(WebTileNotice.of(assertNotNull(third.closed)))
+
+        // 4. Pre-mount watchdog timeout closes SILENT for dashboard opens.
+        val fourth = sessions.open(req().copy(fromDashboard = true)) { results += it }
+        drain()
+        scheduled.removeAt(scheduled.lastIndex).second()
+        assertEquals(WebTileClose.SILENT, fourth.closed)
+        assertNull(WebTileNotice.of(assertNotNull(fourth.closed)))
+
+        // 5. Contrast: non-dashboard card open still closes with a visible notice.
+        down = true
+        val card = sessions.open(req().copy(fromDashboard = false)) { results += it }
+        drain()
+        assertEquals(WebTileClose.OFFLINE, card.closed)
+        assertEquals(WebTileNotice.OFFLINE, WebTileNotice.of(assertNotNull(card.closed)))
+    }
+
     private fun ok(body: String) = HttpResponse(200, emptyMap(), body.encodeToByteArray())
 }

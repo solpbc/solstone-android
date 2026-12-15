@@ -46,13 +46,15 @@ internal fun journalImportHostScript(
     origin: String,
     authContract: AuthHostContract? = null,
     exportContract: ExportHostContract? = null,
-    /** Only when this journal's tiles are on: then `tile.open` joins the page's `types`. */
     tileContract: TileHostContract? = null,
+    /** Initial live availability; subsequent flips push over the bridge without reload. */
+    tilesOn: Boolean = tileContract != null,
 ): String =
     template.replace("__CONTRACT__", contract.json)
         .replace("__AUTH_CONTRACT__", authContract?.json ?: "null")
         .replace("__EXPORT_CONTRACT__", exportContract?.json ?: "null")
         .replace("__TILE_CONTRACT__", tileContract?.json ?: "null")
+        .replace("__TILES_ON__", if (tilesOn && tileContract != null) "true" else "false")
         .replace("__ORIGIN__", toJson(origin))
         .replace("__BRIDGE__", toJson(JOURNAL_IMPORT_BRIDGE))
 
@@ -80,6 +82,8 @@ internal class JournalImportHost<P>(
     internal val authHost: JournalAuthHost? = null,
     internal val exportHost: JournalExportHost? = null,
     internal val tileHost: JournalTileHost? = null,
+    internal val onDocumentStarted: (() -> Unit)? = null,
+    internal val onTearDown: (() -> Unit)? = null,
 ) {
     @Volatile private var busy = false
     @Volatile private var document = 0L
@@ -89,12 +93,14 @@ internal class JournalImportHost<P>(
         document++
         authHost?.tearDown()
         exportHost?.detachEventSink()
+        onDocumentStarted?.invoke()
     }
 
     /** Tears down any in-flight OAuth session when the WebView is released or crashes. */
     fun tearDown() {
         authHost?.tearDown()
         exportHost?.detachEventSink()
+        onTearDown?.invoke()
     }
 
     /**
@@ -109,6 +115,7 @@ internal class JournalImportHost<P>(
         val answer = { body: Map<String, Any?> -> reply(toJson(linkedMapOf("seq" to seq, "body" to body))) }
         val type = message["type"]
         when {
+            type == "host.attach" -> return
             type == "host.status" -> {
                 val item = message["item"] as? String
                 if (item == null) {

@@ -3,15 +3,23 @@
 
 // Installed at document start in frames on the journal's origin. Only the top journal document
 // gets the host; the app also refuses any message that does not come from the main frame.
-((contract, auth, exportContract, tileContract, origin, bridgeName) => {
+((contract, auth, exportContract, tileContract, tilesOnInit, origin, bridgeName) => {
   if (window !== window.top || location.origin !== origin) return;
   const bridge = window[bridgeName];
   if (!bridge) return;
   let sequence = 0;
   const pending = new Map();
+  const tileTypes = tileContract && tileContract.version === contract.version && tileContract.capability === contract.capability
+    ? [tileContract.open]
+    : [];
+  let tilesOn = tilesOnInit === true && tileTypes.length > 0;
   bridge.onmessage = event => {
     let answer;
     try { answer = JSON.parse(event.data); } catch (_) { return; }
+    if (answer && answer.control === 'tilesAvailability' && typeof answer.on === 'boolean') {
+      tilesOn = answer.on === true && tileTypes.length > 0;
+      return;
+    }
     if (answer && typeof answer.event === 'string' && answer.detail) {
       window.dispatchEvent(new CustomEvent(answer.event, {detail: answer.detail}));
       return;
@@ -39,10 +47,6 @@
         exportContract.reveal,
         exportContract.deviceSpace,
       ]
-    : [];
-  // The app passes the tile contract only when this journal's tiles are on.
-  const tileTypes = tileContract && tileContract.version === contract.version && tileContract.capability === contract.capability
-    ? [tileContract.open]
     : [];
   const dashboard = window.solstoneDashboardPort;
   const dashboardTypes = dashboard ? ['dashboardLock.policy', 'dashboardLock.lock', 'dashboardLock.openSettings'] : [];
@@ -122,9 +126,12 @@
     }
     timer = items.size ? setTimeout(update, hasFast ? 400 : 2000) : undefined;
   }
+  const baseTypes = Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes]);
+  const withTileTypes = Object.freeze([...baseTypes, ...tileTypes]);
   const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
   Object.defineProperty(window, contract.capability, {value:Object.freeze({
-    version:contract.version, types:Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes, ...tileTypes]),
+    version:contract.version,
+    get types() { return tilesOn ? withTileTypes : baseTypes; },
     async send(message) {
       if (!message || typeof message.id !== 'string' || typeof message.type !== 'string') throw new TypeError();
       if (dashboardTypes.includes(message.type)) {
@@ -132,7 +139,10 @@
         return;
       }
       if (authTypes.includes(message.type) || exportTypes.includes(message.type)) return await post(message, null);
-      if (tileTypes.includes(message.type)) return await post({type:message.type, id:message.id, tileId:message.tileId}, null);
+      if (tileTypes.includes(message.type)) {
+        if (!tilesOn) return {type:contract.unsupported, id:message.id};
+        return await post({type:message.type, id:message.id, tileId:message.tileId}, null);
+      }
       if (message.type !== contract.pick) return {type:contract.unsupported, id:message.id};
       const request = {type:message.type, id:message.id, area:message.area, multiple:message.multiple,
         accept:Array.isArray(message.accept) ? message.accept.filter(entry => typeof entry === 'string') : null};
@@ -142,4 +152,11 @@
       return reply;
     }
   })});
-})(__CONTRACT__, __AUTH_CONTRACT__, __EXPORT_CONTRACT__, __TILE_CONTRACT__, __ORIGIN__, __BRIDGE__);
+  const attachHost = () => {
+    try { bridge.postMessage(JSON.stringify({seq: 0, message: {type: 'host.attach'}, context: null})); } catch (_) {}
+  };
+  attachHost();
+  document.addEventListener('DOMContentLoaded', attachHost);
+  window.addEventListener('load', attachHost);
+  window.addEventListener('pageshow', attachHost);
+})(__CONTRACT__, __AUTH_CONTRACT__, __EXPORT_CONTRACT__, __TILE_CONTRACT__, __TILES_ON__, __ORIGIN__, __BRIDGE__);

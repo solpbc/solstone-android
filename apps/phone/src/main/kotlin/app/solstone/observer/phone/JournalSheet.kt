@@ -3,7 +3,6 @@
 
 package app.solstone.observer.phone
 
-import app.solstone.core.pl.TilesAvailability
 import app.solstone.core.push.NoticePageSample
 import app.solstone.core.push.noticeItemPath
 import app.solstone.core.i18n.JOURNAL_LOCALE_HEADER
@@ -95,9 +94,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.solstone.core.diagnostics.DiagEvent
+import app.solstone.core.pl.parseJson
+import app.solstone.core.pl.toJson
 import app.solstone.core.push.NOTICE_STATE_NOT_READY
 import app.solstone.core.push.NoticeSelection
 import app.solstone.core.push.noticeHostSnapshot
@@ -115,7 +117,9 @@ import app.solstone.observer.formfactor.phone.shellHairline
 import app.solstone.observer.formfactor.phone.shellSecondaryInk
 import app.solstone.observer.formfactor.phone.shellSurface
 import app.solstone.observer.formfactor.phone.spokenPaneTitle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -207,7 +211,19 @@ internal fun JournalSheet(
     // Only an admitted sheet keeps a locked tile: a covered one is the lock, not the dashboard. While
     // its own unlock prompt is up it still holds the tile (every hand-off lands covered); a cancel
     // leaves it covered with no prompt, and the tile closes.
-    val sheetTiles = (LocalContext.current.applicationContext as? PhoneApplication)?.webTiles
+    val phoneApp = LocalContext.current.applicationContext as? PhoneApplication
+    val sheetTiles = phoneApp?.webTiles
+    val journalVisibleHeld = remember(phoneApp) { AtomicBoolean(false) }
+    DisposableEffect(phoneApp) {
+        if (phoneApp != null && journalVisibleHeld.compareAndSet(false, true)) {
+            phoneApp.tilePins.setJournalVisible(true)
+        }
+        onDispose {
+            if (phoneApp != null && journalVisibleHeld.compareAndSet(true, false)) {
+                phoneApp.tilePins.setJournalVisible(false)
+            }
+        }
+    }
     val holdsTile = !covered || deviceLock?.prompting == true
     // Either lock's cover, the page's own included: a tile hidden behind it comes back only through the unlock.
     val sheetCovered = covered || deviceLock?.pageCovered != false
@@ -1411,7 +1427,10 @@ internal fun createJournalWebView(
     onRenderProcessGone: ((WebView, RenderProcessGoneDetail) -> Unit)? = null,
     deviceLock: DashboardDeviceLock? = null,
     localeTagProvider: () -> String? = { journalLocaleHeaderValue() },
+    tilePinsOverride: PhoneTilePins? = null,
+    tileOpenOverride: ((tileId: String, result: (WebTileOpenResult) -> Unit) -> Unit)? = null,
 ): WebView {
+    val activeTilePins = tilePinsOverride ?: (context.applicationContext as? PhoneApplication)?.tilePins
     val policy = JournalWebPolicy(origin)
     val insetPolicy = journalWebInsetPolicy(WebView.getCurrentWebViewPackage()?.versionName)
     val blocked = {
@@ -1545,6 +1564,14 @@ internal fun createJournalWebView(
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                if (policy.allows(url)) {
+                    val visitedPath = runCatching { java.net.URI(url).rawPath }.getOrNull()
+                    if (visitedPath == "/app/tiles" || visitedPath?.startsWith("/app/tiles/") == true) {
+                        if (activeTilePins?.needsTilesRecheck() == true) {
+                            activeTilePins.refreshForJournal()
+                        }
+                    }
+                }
                 onVisitedHistory(view, url, view.canGoBack())
             }
 
@@ -1630,7 +1657,16 @@ internal fun createJournalWebView(
         dashboardPort = deviceLock?.let { installDashboardPort(this, origin, it) }
         applyJournalWebHostUserAgent(context, settings)
         importHost = openPicker?.let {
-            installJournalImportHost(context, this, origin, it, pickExportDestination, openAuthBrowser)
+            installJournalImportHost(
+                context = context,
+                view = this,
+                url = origin,
+                openPicker = it,
+                pickExportDestination = pickExportDestination,
+                openAuthBrowser = openAuthBrowser,
+                tilePinsOverride = activeTilePins,
+                tileOpenOverride = tileOpenOverride,
+            )
         }
         if (onImportHostForView != null) onImportHostForView(this, importHost) else onImportHost?.invoke(importHost)
         PhoneJournalTestHooks.onLoadUrl?.invoke(loadTarget)
@@ -1695,13 +1731,78 @@ internal fun journalOriginOf(url: String): String? {
  * Without either, the page sees no host and keeps its own file input, which the app refuses with
  * a pointer to the import tile and Share.
  */
-private fun installJournalImportHost(
+private class JournalTilesBridge(
+    private val main: android.os.Handler,
+    private val tilesAvailable: () -> Boolean,
+) {
+    private var activeReplyProxy: JavaScriptReplyProxy? = null
+    private var tornDown = false
+    private var collectorJob: Job? = null
+
+    private fun runOnMain(action: () -> Unit) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            action()
+        } else {
+            main.post(action)
+        }
+    }
+
+    fun startCollecting(tilePins: PhoneTilePins?) {
+        if (tilePins == null) return
+        collectorJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+            tilePins.state.collect {
+                pushCurrentOnMain()
+            }
+        }
+    }
+
+    fun attachProxy(replyProxy: JavaScriptReplyProxy) {
+        runOnMain {
+            if (tornDown) return@runOnMain
+            activeReplyProxy = replyProxy
+            pushCurrentOnMain()
+        }
+    }
+
+    fun documentStarted() {
+        runOnMain {
+            activeReplyProxy = null
+        }
+    }
+
+    fun tearDown() {
+        runOnMain {
+            tornDown = true
+            collectorJob?.cancel()
+            collectorJob = null
+            activeReplyProxy = null
+        }
+    }
+
+    private fun pushCurrentOnMain() {
+        if (tornDown) return
+        val proxy = activeReplyProxy ?: return
+        val payload = toJson(mapOf("control" to "tilesAvailability", "on" to tilesAvailable()))
+        runCatching { proxy.postMessage(payload) }
+    }
+}
+
+private fun isHostAttachMessage(data: String?): Boolean {
+    if (data == null) return false
+    val packet = runCatching { parseJson(data) }.getOrNull() as? Map<*, *> ?: return false
+    val message = packet["message"] as? Map<*, *> ?: return false
+    return message["type"] == "host.attach"
+}
+
+internal fun installJournalImportHost(
     context: android.content.Context,
     view: WebView,
     url: String,
     openPicker: (Boolean, (List<Uri>?) -> Unit) -> Unit,
     pickExportDestination: ((String, (ExportDestination?) -> Unit) -> Unit)? = null,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
+    tilePinsOverride: PhoneTilePins? = null,
+    tileOpenOverride: ((tileId: String, result: (WebTileOpenResult) -> Unit) -> Unit)? = null,
 ): JournalImportHost<Uri>? {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
         !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
@@ -1752,20 +1853,19 @@ private fun installJournalImportHost(
     }
     val identityStore = syncStores(app).identityStore
     val documentJournal = identityStore.load()?.instanceId
-    // D2: `tile.open` joins the page's types only when this journal's tiles are on as the sheet is built.
-    val phoneApp = app as? PhoneApplication
-    fun tilesOn(): Boolean = phoneApp?.tilePins?.fresh?.value?.status?.availability.let {
-        it is TilesAvailability.On || it == TilesAvailability.Unreadable
-    }
+    val tilePins = tilePinsOverride ?: (app as? PhoneApplication)?.tilePins
+    val tilesAvailable = { tilePins?.tilesAvailable() == true }
     val tileContract = runCatching {
         context.assets.open("journal-web-host/tile-host-contract.json").use { parseTileHostContract(it.readBytes()) }
     }.getOrNull()?.takeIf { it.capability == contract.capability }
-    if (phoneApp != null && phoneApp.tilePins.fresh.value == null) phoneApp.tilePins.refresh()
-    val tileHost = tileContract?.let { tc ->
-        JournalTileHost(tc, ::tilesOn) { tileId, result ->
-            main.post { WebTileLauncher.open(context, tileId, "", "", WebTileEntry.DASHBOARD, result) }
-        }
+    if (tilePins != null && tilePins.fresh.value == null) tilePins.refreshForJournal()
+    val tileOpener: (tileId: String, result: (WebTileOpenResult) -> Unit) -> Unit = tileOpenOverride ?: { tileId, result ->
+        main.post { WebTileLauncher.open(context, tileId, "", "", WebTileEntry.DASHBOARD, result) }
     }
+    val tileHost = tileContract?.let { tc ->
+        JournalTileHost(tc, tilesAvailable, tileOpener)
+    }
+    val tilesBridge = if (tileContract != null) JournalTilesBridge(main, tilesAvailable) else null
     val host = JournalImportHost(
         origin = origin,
         contract = contract,
@@ -1780,6 +1880,8 @@ private fun installJournalImportHost(
         authHost = authHost,
         exportHost = exportHost,
         tileHost = tileHost,
+        onDocumentStarted = { tilesBridge?.documentStarted() },
+        onTearDown = { tilesBridge?.tearDown() },
     )
     return try {
         val rules = setOf(origin)
@@ -1788,6 +1890,9 @@ private fun installJournalImportHost(
                 exportHost?.attachEventSink { eventJson ->
                     main.post { runCatching { replyProxy.postMessage(eventJson) } }
                 }
+                if (tilesBridge != null && isHostAttachMessage(message.data)) {
+                    tilesBridge.attachProxy(replyProxy)
+                }
             }
             host.onMessage(message.data, sourceOrigin.toString(), isMainFrame) { text ->
                 main.post { runCatching { replyProxy.postMessage(text) } }
@@ -1795,11 +1900,21 @@ private fun installJournalImportHost(
         }
         WebViewCompat.addDocumentStartJavaScript(
             view,
-            journalImportHostScript(template, contract, origin, authContract, exportContract, tileContract?.takeIf { tilesOn() }),
+            journalImportHostScript(
+                template = template,
+                contract = contract,
+                origin = origin,
+                authContract = authContract,
+                exportContract = exportContract,
+                tileContract = tileContract,
+                tilesOn = tilesAvailable(),
+            ),
             rules,
         )
+        tilesBridge?.startCollecting(tilePins)
         host
     } catch (_: RuntimeException) {
+        tilesBridge?.tearDown()
         PhoneDiagLog.emit(DiagEvent.JournalBrowser(eventClass = "import-host", outcome = "refused"))
         null
     }

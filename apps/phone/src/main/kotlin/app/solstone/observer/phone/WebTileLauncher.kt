@@ -61,7 +61,7 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
         }
         // A link can arrive from anywhere, tiles on or not: it checks the gate after the read, so a journal
         // without tiles makes it do nothing at all (tiles stay dark). Cards and `tile.open` exist only when on.
-        if (entry != WebTileEntry.LINK && gateRefuses(result)) return
+        if (entry != WebTileEntry.LINK && gateRefuses(entry, result)) return
         val mine = ++generation
         val epoch = port.lockEpoch()
         var answered = false
@@ -93,20 +93,31 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
             // A link to a journal whose last good read for this pairing said tiles are on (it persists)
             // shows the offline line when its read fails (E4); otherwise it stays silent (tiles stay dark).
             if (!on && !(unknown && port.tilesSeenOn())) return result(WebTileOpenResult.Unsupported(WebTileOpenFailure.NOT_AVAILABLE.reason))
-            if (gateRefuses(result)) return
+            if (gateRefuses(entry, result)) return
         }
         when (status?.availability) {
             is TilesAvailability.On, TilesAvailability.Unreadable -> Unit
-            TilesAvailability.Off, TilesAvailability.Unavailable -> {
-                port.showNotice(WebTileNotice.ENDED)
+            TilesAvailability.Off -> {
+                showNoticeIfNeeded(entry, WebTileNotice.ENDED)
                 return result(WebTileOpenResult.Unsupported(WebTileOpenFailure.NOT_AVAILABLE.reason))
             }
+            TilesAvailability.Unavailable -> {
+                showNoticeIfNeeded(entry, WebTileNotice.ENDED)
+                return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
+            }
             TilesAvailability.Unknown, null -> {
-                port.showNotice(WebTileNotice.OFFLINE)
+                showNoticeIfNeeded(entry, WebTileNotice.OFFLINE)
                 return result(WebTileOpenResult.Unavailable(WebTileOpenFailure.JOURNAL_OFFLINE.reason))
             }
         }
-        val request = WebTileOpenRequest(tileId, status.dashboardLockRevision, fresh.seq, port.deviceLock(), epoch)
+        val request = WebTileOpenRequest(
+            tileId = tileId,
+            revisionAtOpen = status.dashboardLockRevision,
+            statusSeq = fresh.seq,
+            deviceLock = port.deviceLock(),
+            lockEpoch = epoch,
+            fromDashboard = entry == WebTileEntry.DASHBOARD,
+        )
         // The dashboard's `tile.open` comes from the sheet; it skips the unlock only while that sheet is
         // admitted. A lock that fired since this open began ends it.
         val admitted = entry == WebTileEntry.DASHBOARD && port.dashboardAdmitted()
@@ -126,18 +137,22 @@ internal class WebTileOpener(private val port: WebTileLaunchPort) {
             // The owner unlocks with the PIN on the journal's tiles page and opens the tile from there.
             result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))
         } else {
-            port.showNotice(WebTileNotice.OFFLINE)
+            showNoticeIfNeeded(entry, WebTileNotice.OFFLINE)
             result(WebTileOpenResult.Unavailable(WebTileOpenFailure.JOURNAL_OFFLINE.reason))
         }
     }
 
-    private fun gateRefuses(result: (WebTileOpenResult) -> Unit): Boolean {
+    private fun showNoticeIfNeeded(entry: WebTileEntry, notice: WebTileNotice) {
+        if (entry != WebTileEntry.DASHBOARD) port.showNotice(notice)
+    }
+
+    private fun gateRefuses(entry: WebTileEntry, result: (WebTileOpenResult) -> Unit): Boolean {
         val notice = when (port.platformShortfall()) {
             null -> return false
             "android" -> WebTileNotice.ANDROID
             else -> WebTileNotice.WEBVIEW
         }
-        port.showNotice(notice)
+        showNoticeIfNeeded(entry, notice)
         result(WebTileOpenResult.Unsupported(WebTileOpenFailure.PLATFORM_GATE.reason))
         return true
     }
