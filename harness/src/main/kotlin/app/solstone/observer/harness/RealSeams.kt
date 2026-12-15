@@ -417,12 +417,88 @@ class RealSyncEnqueue(private val context: Context, private val streamType: Stri
     }
 }
 
+internal data class NetworkTransition(
+    val fireLost: Boolean,
+    val fireUsable: Boolean,
+)
+
+/**
+ * Pure state tracker behind [AndroidNetworkAvailability]. Tracks all concurrently usable networks
+ * and their `NET_CAPABILITY_VALIDATED` status so same-network RSSI/bandwidth chatter and
+ * dual-network handover chatter are deduplicated, while captive-portal/WAN validation transitions,
+ * failover on loss of one network while another remains usable, and post-stop callback rejection
+ * are handled deterministically.
+ */
+internal class NetworkAvailabilityTracker<K : Any> {
+    private val lock = Any()
+    private var activeToken: Any? = null
+    private val usableNetworks = LinkedHashMap<K, Boolean>()
+
+    fun begin(token: Any) {
+        synchronized(lock) {
+            activeToken = token
+            usableNetworks.clear()
+        }
+    }
+
+    fun end(): Any? = synchronized(lock) {
+        val prev = activeToken
+        activeToken = null
+        usableNetworks.clear()
+        prev
+    }
+
+    fun isActive(token: Any): Boolean = synchronized(lock) { activeToken === token }
+
+    fun onCapabilities(
+        token: Any,
+        network: K,
+        hasInternet: Boolean,
+        validated: Boolean,
+    ): NetworkTransition = synchronized(lock) {
+        if (activeToken !== token) return NetworkTransition(fireLost = false, fireUsable = false)
+        if (!hasInternet) {
+            val wasPresent = usableNetworks.remove(network) != null
+            if (!wasPresent) return NetworkTransition(fireLost = false, fireUsable = false)
+            return if (usableNetworks.isEmpty()) {
+                NetworkTransition(fireLost = true, fireUsable = false)
+            } else {
+                NetworkTransition(fireLost = true, fireUsable = true)
+            }
+        }
+        val hadExisting = usableNetworks.isNotEmpty()
+        val prevValidated = usableNetworks.put(network, validated)
+        val joinedAlongsideExisting = prevValidated == null && hadExisting
+        val newlyValidated = prevValidated == false && validated
+        return when {
+            joinedAlongsideExisting || newlyValidated ->
+                NetworkTransition(fireLost = true, fireUsable = true)
+            prevValidated == null ->
+                NetworkTransition(fireLost = false, fireUsable = true)
+            else ->
+                NetworkTransition(fireLost = false, fireUsable = false)
+        }
+    }
+
+    fun onLost(token: Any, network: K): NetworkTransition = synchronized(lock) {
+        if (activeToken !== token) return NetworkTransition(fireLost = false, fireUsable = false)
+        val wasPresent = usableNetworks.remove(network) != null
+        if (!wasPresent) return NetworkTransition(fireLost = false, fireUsable = false)
+        if (usableNetworks.isEmpty()) {
+            NetworkTransition(fireLost = true, fireUsable = false)
+        } else {
+            NetworkTransition(fireLost = true, fireUsable = true)
+        }
+    }
+}
+
 @SuppressLint("MissingPermission")
 class AndroidNetworkAvailability(context: Context) : NetworkAvailability {
     private val connectivityManager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
     private val lock = Any()
+    private val tracker = NetworkAvailabilityTracker<Network>()
     private var callback: ConnectivityManager.NetworkCallback? = null
-    private var activeUsableNetwork: Network? = null
+    private var dispatchExecutor: java.util.concurrent.ExecutorService? = null
 
     override fun start(onUsableNetwork: () -> Unit) {
         start(onUsableNetwork, onNetworkLost = {})
@@ -430,52 +506,95 @@ class AndroidNetworkAvailability(context: Context) : NetworkAvailability {
 
     override fun start(onUsableNetwork: () -> Unit, onNetworkLost: () -> Unit) {
         val manager = connectivityManager ?: error("connectivity manager unavailable")
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "solstone-net-avail").apply { isDaemon = true }
+        }
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                handleCapabilities(network, manager.getNetworkCapabilities(network), onUsableNetwork, onNetworkLost)
+                val caps = manager.getNetworkCapabilities(network) ?: return
+                dispatch(
+                    this,
+                    tracker.onCapabilities(
+                        token = this,
+                        network = network,
+                        hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                    ),
+                    executor,
+                    onUsableNetwork,
+                    onNetworkLost,
+                )
             }
 
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                handleCapabilities(network, networkCapabilities, onUsableNetwork, onNetworkLost)
+                dispatch(
+                    this,
+                    tracker.onCapabilities(
+                        token = this,
+                        network = network,
+                        hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        validated = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                    ),
+                    executor,
+                    onUsableNetwork,
+                    onNetworkLost,
+                )
             }
 
             override fun onLost(network: Network) {
-                val lostActive = synchronized(lock) {
-                    if (activeUsableNetwork == network) {
-                        activeUsableNetwork = null
-                        true
-                    } else {
-                        false
-                    }
-                }
-                if (lostActive) {
-                    onNetworkLost()
-                }
+                dispatch(
+                    this,
+                    tracker.onLost(token = this, network = network),
+                    executor,
+                    onUsableNetwork,
+                    onNetworkLost,
+                )
             }
         }
+        val priorCallback: ConnectivityManager.NetworkCallback?
+        val priorExecutor: java.util.concurrent.ExecutorService?
         synchronized(lock) {
-            activeUsableNetwork = null
-        }
-        manager.registerNetworkCallback(
-            NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build(),
-            networkCallback,
-        )
-        synchronized(lock) {
+            priorCallback = callback
+            priorExecutor = dispatchExecutor
             callback = networkCallback
+            dispatchExecutor = executor
+            tracker.begin(networkCallback)
+        }
+        priorCallback?.let { runCatching { manager.unregisterNetworkCallback(it) } }
+        priorExecutor?.shutdown()
+        try {
+            manager.registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build(),
+                networkCallback,
+            )
+        } catch (t: Throwable) {
+            synchronized(lock) {
+                if (callback === networkCallback) {
+                    callback = null
+                    dispatchExecutor = null
+                    tracker.end()
+                }
+            }
+            executor.shutdown()
+            throw t
         }
     }
 
     override fun stop() {
         val manager = connectivityManager ?: return
-        val registered = synchronized(lock) {
-            val current = callback
+        val registered: ConnectivityManager.NetworkCallback?
+        val executor: java.util.concurrent.ExecutorService?
+        synchronized(lock) {
+            registered = callback
+            executor = dispatchExecutor
             callback = null
-            activeUsableNetwork = null
-            current
-        } ?: return
-        runCatching { manager.unregisterNetworkCallback(registered) }
+            dispatchExecutor = null
+            tracker.end()
+        }
+        registered?.let { runCatching { manager.unregisterNetworkCallback(it) } }
+        executor?.shutdown()
     }
 
     override fun isUsableNow(): Boolean {
@@ -490,36 +609,26 @@ class AndroidNetworkAvailability(context: Context) : NetworkAvailability {
     // validates. Only no default network at all (airplane mode, no signal, a blocked app) is no network.
     override fun hasNetwork(): Boolean = connectivityManager?.activeNetwork != null
 
-    private fun handleCapabilities(
-        network: Network,
-        capabilities: NetworkCapabilities?,
+    private fun dispatch(
+        token: Any,
+        transition: NetworkTransition,
+        executor: java.util.concurrent.ExecutorService,
         onUsableNetwork: () -> Unit,
         onNetworkLost: () -> Unit,
     ) {
-        val usable = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        if (!usable) {
-            val lostActive = synchronized(lock) {
-                if (activeUsableNetwork == network) {
-                    activeUsableNetwork = null
-                    true
-                } else {
-                    false
+        if (!transition.fireLost && !transition.fireUsable) return
+        try {
+            executor.execute {
+                if (!tracker.isActive(token)) return@execute
+                if (transition.fireLost) {
+                    runCatching { onNetworkLost() }
+                }
+                if (transition.fireUsable && tracker.isActive(token)) {
+                    runCatching { onUsableNetwork() }
                 }
             }
-            if (lostActive) {
-                onNetworkLost()
-            }
-            return
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
         }
-        val switchedNetwork = synchronized(lock) {
-            val previous = activeUsableNetwork
-            activeUsableNetwork = network
-            previous != null && previous != network
-        }
-        if (switchedNetwork) {
-            onNetworkLost()
-        }
-        onUsableNetwork()
     }
 }
 
