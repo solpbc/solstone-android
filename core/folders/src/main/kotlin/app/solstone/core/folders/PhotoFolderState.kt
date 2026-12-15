@@ -884,12 +884,13 @@ class PhotoFolderState(
             item.documentId?.let { byDocId[it] = item }
         }
         val renameBySig = buildUniqueTrackedRenameMap(photoFiles, completeListing)
+        val preOptInPaths = preOptInExcluded.mapTo(HashSet(preOptInExcluded.size)) { it.relPath }
 
         val probes = ArrayList<PhotoMetadataProbeRequest>()
         for (file in photoFiles) {
             if (file.isScreenshot || isPhotoLibraryPackagePath(file.relPath)) continue
             if (file.settling) continue
-            if (isPreOptInExcluded(file.relPath)) continue
+            if (file.relPath in preOptInPaths) continue
             val rejected = rejectedHeaders[file.relPath]
             if (rejected != null && rejected.first == file.sizeBytes && rejected.second == file.mtimeMs) {
                 continue
@@ -976,14 +977,31 @@ class PhotoFolderState(
         }
 
         val renameBySig = buildUniqueTrackedRenameMap(photoFiles, completeListing)
+        val preOptInPaths = preOptInExcluded.mapTo(HashSet(preOptInExcluded.size)) { it.relPath }
+        val byPath = HashMap<String, String>(items.size)
+        val byDocId = HashMap<String, String>(items.size)
+        for (item in items.values) {
+            byPath.putIfAbsent(item.relPath, item.candidateId)
+            item.documentId?.let { byDocId.putIfAbsent(it, item.candidateId) }
+        }
+        fun indexNewItem(item: TrackedPhotoItem) {
+            byPath[item.relPath] = item.candidateId
+            item.documentId?.let { byDocId[it] = item.candidateId }
+        }
+        fun removeItemFromIndex(item: TrackedPhotoItem) {
+            if (byPath[item.relPath] == item.candidateId) byPath.remove(item.relPath)
+            item.documentId?.let { docId ->
+                if (byDocId[docId] == item.candidateId) byDocId.remove(docId)
+            }
+        }
         val seenCandidateIds = HashSet<String>()
 
         for (file in photoFiles) {
             if (file.isScreenshot || isPhotoLibraryPackagePath(file.relPath)) continue
-            if (isPreOptInExcluded(file.relPath)) continue
+            if (file.relPath in preOptInPaths) continue
 
-            val existingId = items.values.firstOrNull { it.relPath == file.relPath }?.candidateId
-                ?: file.documentId?.let { docId -> items.values.firstOrNull { it.documentId == docId }?.candidateId }
+            val existingId = byPath[file.relPath]
+                ?: file.documentId?.let { byDocId[it] }
                 ?: renameBySig[file.relPath]?.candidateId
 
             // Settling files (delayed write / HDR finalization): keep already-tracked candidates
@@ -1010,12 +1028,18 @@ class PhotoFolderState(
                 seenCandidateIds.add(existingId)
                 val tracked = items[existingId] ?: continue
                 if (tracked.relPath != file.relPath) {
+                    if (byPath[tracked.relPath] == existingId) byPath.remove(tracked.relPath)
                     tracked.relPath = file.relPath
+                    byPath[file.relPath] = existingId
                     tracked.candidate = tracked.candidate.copy(relativePath = file.relPath)
                     changed = true
                 }
                 if (tracked.documentId != file.documentId) {
+                    tracked.documentId?.let { oldDocId ->
+                        if (byDocId[oldDocId] == existingId) byDocId.remove(oldDocId)
+                    }
                     tracked.documentId = file.documentId
+                    file.documentId?.let { byDocId[it] = existingId }
                     changed = true
                 }
                 if (tracked.candidate.originSignal != originSignal) {
@@ -1094,7 +1118,7 @@ class PhotoFolderState(
                             }
                         }
                         PhotoEdgeMetadataResult.Excluded -> {
-                            items.remove(existingId)
+                            items.remove(existingId)?.let(::removeItemFromIndex)
                             pendingWanted.remove(existingId)
                             attentionWantedRevisions.remove(existingId)
                             changed = true
@@ -1103,6 +1127,7 @@ class PhotoFolderState(
                             rejectedHeaders[file.relPath] = file.sizeBytes to file.mtimeMs
                             val removed = items.remove(existingId)
                             if (removed != null) {
+                                removeItemFromIndex(removed)
                                 pendingWanted.remove(existingId)
                                 attentionWantedRevisions.remove(existingId)
                                 if (removed.syncedRevision != null || removed.syncedRelPath != null) {
@@ -1141,7 +1166,7 @@ class PhotoFolderState(
                     fileModifiedAt = formatEpochMsRfc3339(file.mtimeMs),
                     revision = revision,
                 )
-                items[cid] = TrackedPhotoItem(
+                val created = TrackedPhotoItem(
                     candidateId = cid,
                     relPath = file.relPath,
                     documentId = file.documentId,
@@ -1156,6 +1181,8 @@ class PhotoFolderState(
                     deferredPostOptIn = bootstrapZeroScanPending,
                     reprobeRequired = false,
                 )
+                items[cid] = created
+                indexNewItem(created)
                 seenCandidateIds.add(cid)
                 changed = true
                 continue
@@ -1181,7 +1208,7 @@ class PhotoFolderState(
                         mtimeMs = file.mtimeMs,
                         availability = CloudAvailability.LOCAL_AVAILABLE,
                     )
-                    items[cid] = TrackedPhotoItem(
+                    val created = TrackedPhotoItem(
                         candidateId = cid,
                         relPath = file.relPath,
                         documentId = file.documentId,
@@ -1199,6 +1226,8 @@ class PhotoFolderState(
                         probedWithoutMediaLocation = !outcome.mediaLocationAccessHeld,
                         metadataDirty = false,
                     )
+                    items[cid] = created
+                    indexNewItem(created)
                     seenCandidateIds.add(cid)
                     rejectedHeaders.remove(file.relPath)
                     changed = true
@@ -1217,7 +1246,7 @@ class PhotoFolderState(
                         fileModifiedAt = formatEpochMsRfc3339(file.mtimeMs),
                         revision = revision,
                     )
-                    items[cid] = TrackedPhotoItem(
+                    val created = TrackedPhotoItem(
                         candidateId = cid,
                         relPath = file.relPath,
                         documentId = file.documentId,
@@ -1232,6 +1261,8 @@ class PhotoFolderState(
                         deferredPostOptIn = bootstrapZeroScanPending,
                         reprobeRequired = false,
                     )
+                    items[cid] = created
+                    indexNewItem(created)
                     seenCandidateIds.add(cid)
                     changed = true
                 }
@@ -1280,11 +1311,16 @@ class PhotoFolderState(
         val claimedPaths = preOptInExcluded.mapTo(HashSet()) { it.relPath }
 
         // Pass 1: exact documentId match (opaque-ID providers).
+        val walkedByDocId = HashMap<String, MutableList<WalkedPhotoFile>>()
+        for (file in allWalkedFiles) {
+            val docId = file.documentId ?: continue
+            walkedByDocId.getOrPut(docId) { ArrayList(1) }.add(file)
+        }
         for (entry in preOptInExcluded) {
             if (entry.relPath in presentPaths) continue
             val docId = entry.documentId ?: continue
-            val renamed = allWalkedFiles.firstOrNull {
-                it.documentId == docId && it.relPath !in trackedPaths && it.relPath !in claimedPaths
+            val renamed = walkedByDocId[docId]?.firstOrNull {
+                it.relPath !in trackedPaths && it.relPath !in claimedPaths
             }
             if (renamed != null) {
                 claimedPaths.remove(entry.relPath)
@@ -1344,10 +1380,11 @@ class PhotoFolderState(
         }
         if (missingTracked.isEmpty()) return emptyMap()
 
+        val preOptInPaths = preOptInExcluded.mapTo(HashSet(preOptInExcluded.size)) { it.relPath }
         val unmatchedNew = photoFiles.filter { file ->
             !file.isScreenshot &&
                 !isPhotoLibraryPackagePath(file.relPath) &&
-                !isPreOptInExcluded(file.relPath) &&
+                file.relPath !in preOptInPaths &&
                 file.sizeBytes > 0L &&
                 file.relPath !in trackedPaths &&
                 (file.documentId == null || file.documentId !in trackedDocIds)

@@ -144,14 +144,23 @@ class AndroidFolderFileSystem(
                     if (privateScreens?.hasHistory() == true &&
                         size <= SCREENSHOT_MAX_BYTES
                     ) {
-                        when (detectScreenshot(uri, doc.file, relPath, signal)) {
+                        val cached = screenshotCache.lookup(treeUri, doc.file.documentId, size, modified)
+                        val verdict = cached ?: detectScreenshot(uri, doc.file, relPath, signal)
+                        when (verdict) {
                             null -> { unreadable++; return@walk null }
                             true -> {
                                 val bytes = readBytes(treeUri, doc.file.documentId, relPath, SCREENSHOT_MAX_BYTES)
                                 if (bytes == null) { unreadable++; return@walk null }
                                 if (privateScreens.excludes(bytes, modified)) return@walk null
+                                if (cached == null) {
+                                    screenshotCache.put(treeUri, doc.file.documentId, size, modified, true)
+                                }
                             }
-                            false -> Unit
+                            false -> {
+                                if (cached == null) {
+                                    screenshotCache.put(treeUri, doc.file.documentId, size, modified, false)
+                                }
+                            }
                         }
                     }
                     WalkedFile(
@@ -177,6 +186,8 @@ class AndroidFolderFileSystem(
             return WalkOutcome.Unreadable
         } catch (_: Exception) {
             return WalkOutcome.Unreadable
+        } finally {
+            screenshotCache.flush()
         }
 
         val complete = unreadable == 0L

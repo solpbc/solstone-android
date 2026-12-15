@@ -33,6 +33,8 @@ import app.solstone.core.folders.FolderClock
 import app.solstone.core.folders.FolderEngine
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderScreenshotCache
+import app.solstone.core.screenshots.PrivateScreens
+import java.time.ZoneOffset
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.SupportedList
 import app.solstone.core.folders.WalkOutcome
@@ -411,6 +413,127 @@ class FolderImageAndSafTest {
         assertEquals(0, provider.openCount.get())
         assertEquals(FileKind.SCREENSHOT, engineMetaOnly.folderById(idMeta)!!.files["flaky-shot.png"]?.kind)
         assertEquals(DeliveryMode.METADATA_ONLY, engineMetaOnly.folderById(idMeta)!!.files["flaky-shot.png"]?.delivery)
+    }
+
+    @Test
+    fun privateScreensWalkCachesNonScreenshotsAcrossRestartAndAvoidsThrashWithExcludedShot() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-private-cache")
+        val spansDir = temp.newFolder("private-spans")
+        val tree = Uri.parse("content://app.solstone.test.folders.privatecache/tree/root")
+        val tNow = 1_795_837_800_000L
+        val excludedMs = tNow - 60_000L
+        val keptShotMs = tNow - 300_000L
+        val photoMs = tNow - 120_000L
+
+        val provider = FakeDocumentsProvider(backingDir).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = tree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        provider.put("photo-1", "photo-1.jpg", "image/jpeg", buildJpegWithExif(120_000, "HDR+ 1.0", "samsung"), photoMs)
+        provider.put("note-1", "note-1.txt", "text/plain", "hello world".toByteArray(), photoMs)
+        provider.put("shot-excluded", "shot-excluded.png", "image/png", buildPng(30_000, "Android 16", trailing = false), excludedMs)
+        provider.put("shot-kept", "shot-kept.png", "image/png", buildPng(30_000, "Android 16", trailing = false), keptShotMs)
+
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+        val cacheFile = File(temp.root, "private-screenshot-cache.tsv")
+        val privateScreens = PrivateScreens(spansDir).apply {
+            begin("span-1", excludedMs - 1_000L, 100, ZoneOffset.UTC)
+            close("span-1", excludedMs + 1_000L)
+        }
+        val priorPrivateScreens = PrivateScreens.current
+        PrivateScreens.current = privateScreens
+        try {
+            val fs1 = AndroidFolderFileSystem(saf, FolderScreenshotCache(cacheFile))
+            val walk1 = fs1.walk(tree.toString()) as WalkOutcome.Ok
+            assertEquals(setOf("photo-1.jpg", "note-1.txt", "shot-kept.png"), walk1.files.map { it.relPath }.toSet())
+            assertTrue(cacheFile.exists())
+            val cacheBytesAfterWalk1 = cacheFile.readBytes()
+            val cacheMtimeAfterWalk1 = cacheFile.lastModified()
+
+            // Reload from disk (simulated process restart): non-screenshots perform 0 SAF opens
+            // and the excluded screenshot does not trigger cache-file rewrite thrashing.
+            provider.openedIds.clear()
+            provider.openCount.set(0)
+            val fs2 = AndroidFolderFileSystem(saf, FolderScreenshotCache(cacheFile))
+            val walk2 = fs2.walk(tree.toString()) as WalkOutcome.Ok
+            assertEquals(setOf("photo-1.jpg", "note-1.txt", "shot-kept.png"), walk2.files.map { it.relPath }.toSet())
+            assertFalse("photo-1" in provider.openedIds)
+            assertFalse("note-1" in provider.openedIds)
+            assertEquals(cacheMtimeAfterWalk1, cacheFile.lastModified())
+            assertEquals(cacheBytesAfterWalk1.toList(), cacheFile.readBytes().toList())
+
+            // Modifying photo-1 (new size/mtime) triggers re-detection once.
+            provider.put("photo-1", "photo-1.jpg", "image/jpeg", buildJpegWithExif(125_000, "HDR+ 1.0", "samsung"), photoMs + 5_000L)
+            provider.openedIds.clear()
+            val walk3 = fs2.walk(tree.toString()) as WalkOutcome.Ok
+            assertTrue("photo-1" in provider.openedIds)
+            assertFalse("note-1" in provider.openedIds)
+            assertTrue(walk3.files.any { it.relPath == "photo-1.jpg" })
+
+            // Adding a new PrivateScreens span covering shot-kept excludes the previously cached screenshot.
+            privateScreens.begin("span-2", keptShotMs - 1_000L, 100, ZoneOffset.UTC)
+            privateScreens.close("span-2", keptShotMs + 1_000L)
+            val walk4 = fs2.walk(tree.toString()) as WalkOutcome.Ok
+            assertEquals(setOf("photo-1.jpg", "note-1.txt"), walk4.files.map { it.relPath }.toSet())
+        } finally {
+            PrivateScreens.current = priorPrivateScreens
+        }
+    }
+
+    @Test
+    fun privateScreensWalkFlushesReadableCacheEntriesWhenSiblingFileFailsOpen() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val backingDir = temp.newFolder("saf-private-partial")
+        val spansDir = temp.newFolder("private-spans-partial")
+        val tree = Uri.parse("content://app.solstone.test.folders.privatepartial/tree/root")
+        val tNow = 1_795_837_800_000L
+
+        val provider = FakeDocumentsProvider(backingDir).apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = tree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        provider.put("good-photo", "good-photo.jpg", "image/jpeg", buildJpegWithExif(120_000, "HDR+ 1.0", "samsung"), tNow - 60_000L)
+        provider.put("flaky-file", "flaky-file.png", "image/png", buildPng(30_000, "Android 16", trailing = false), tNow - 60_000L)
+        provider.failOpenIds.add("flaky-file")
+
+        val saf = SafFolder(ContentResolver.wrap(provider)) { it == tree }
+        val cacheFile = File(temp.root, "private-partial-cache.tsv")
+        val privateScreens = PrivateScreens(spansDir).apply {
+            begin("span-p", tNow - 10_000L, 100, ZoneOffset.UTC)
+            close("span-p", tNow - 5_000L)
+        }
+        val priorPrivateScreens = PrivateScreens.current
+        PrivateScreens.current = privateScreens
+        try {
+            val fs1 = AndroidFolderFileSystem(saf, FolderScreenshotCache(cacheFile))
+            val walk1 = fs1.walk(tree.toString()) as WalkOutcome.Ok
+            assertFalse(walk1.complete)
+            assertEquals(1L, walk1.unreadable)
+            assertEquals(listOf("good-photo.jpg"), walk1.files.map { it.relPath })
+
+            // Reload from disk: good-photo was flushed even though walk1.complete == false,
+            // and flaky-file was never cached.
+            val reloadedCache = FolderScreenshotCache(cacheFile)
+            assertEquals(false, reloadedCache.lookup(tree.toString(), "good-photo", provider.sizeOf("good-photo"), tNow - 60_000L))
+            assertNull(reloadedCache.lookup(tree.toString(), "flaky-file", provider.sizeOf("flaky-file"), tNow - 60_000L))
+
+            provider.failOpenIds.clear()
+            provider.openedIds.clear()
+            val fs2 = AndroidFolderFileSystem(saf, reloadedCache)
+            val walk2 = fs2.walk(tree.toString()) as WalkOutcome.Ok
+            assertTrue(walk2.complete)
+            assertFalse("good-photo" in provider.openedIds)
+            assertTrue("flaky-file" in provider.openedIds)
+        } finally {
+            PrivateScreens.current = priorPrivateScreens
+        }
     }
 
     private class MutableClock(var now: Long) : FolderClock {
