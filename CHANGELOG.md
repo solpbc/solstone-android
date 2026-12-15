@@ -6,8 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.73] - 2026-12-15
+
+### Changed
+
+- the solstone app now reaches your journal through shared connection code, in place of code of its own. connections through the relay sol pbc runs now check the relay against the trusted certificate issuers built into the app, not the ones on your device.
+- in this app, a reply that's meant to be empty is now read as empty, even when it states a size.
+- the same shared code changes how a connection ends on your journal's side, once your journal is on a release built on it. when the other end cuts off a transfer that's waiting for room to send, it now stops waiting at once, and sending that's waiting for room stops at once when a connection drops or shuts down. the code also stops its relay connection when it shuts down, a part this app doesn't run.
+
 ### Fixed
 
+- when you open an invite and your journal has stopped or removed this phone's pairing, the app now takes you to pair again and keeps the invite, instead of showing a general failure.
 - when your device is on a network but can't reach your journal on its saved addresses, status now explains what may have happened and offers "pair again". scanning a fresh pairing code or opening a pairing link from that same journal now reconnects after you confirm its mark, without forgetting your journal first, and keeps anything waiting on this device.
 - status on home and when opened now shows pulsing "syncing" only while data is moving to your journal, and steady "waiting" when items are queued between transfers. the waiting count in status includes only items ready to go to your journal, and items from more than one source appear under their main source only.
 - delivery errors from your sources that you can't fix on your own no longer stay counted as waiting in status or show "needs attention" on home or error notes on source pages. ones that can recover retry on their own, and technical details lists held copies with a remove option where safe.
