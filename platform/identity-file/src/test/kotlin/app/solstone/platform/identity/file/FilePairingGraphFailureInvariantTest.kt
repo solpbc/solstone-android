@@ -37,13 +37,14 @@ class FilePairingGraphFailureInvariantTest {
     )
     private val endpoint = DirectEndpoint("10.0.0.1", 7657)
 
-    private inner class Fixture {
+    private inner class Fixture(
+        val protector: SecretProtector = SpySecretProtector(),
+    ) {
         val dir = temp.newFolder()
         val identity = File(dir, "identity.tsv")
         val credentials = File(dir, "credential.pem")
         val direct = File(dir, "endpoint.txt")
         val marker = File(dir, "pairing.commit")
-        val protector = SpySecretProtector()
         fun graph(writer: AtomicFileWriter = AtomicFileWriter.Default, hook: DurableTxnHook? = null) =
             FilePairingGraph(identity, credentials, direct, marker, protector, writer, hook)
         fun seed(directEndpoint: DirectEndpoint? = endpoint) {
@@ -186,30 +187,39 @@ class FilePairingGraphFailureInvariantTest {
 
     @Test
     fun failedRollbackReportsUncertainAndRestartRecoversBackedAssociation() {
-        for (operation in listOf("revoke", "associate")) {
-            val fixture = Fixture()
+        for (operation in listOf("update", "revoke", "associate")) {
+            val fixture = Fixture(FreshNonceSecretProtector())
             fixture.seed()
-            var failedMarker = false
+            val priorIdentityBytes = fixture.identity.readBytes()
+            var failedCommitMarker = false
             val graph = fixture.graph(AtomicFileWriter { target, bytes ->
-                if (target == fixture.marker) {
-                    failedMarker = true
+                if (target == fixture.marker && bytes.decodeToString().contains("status\tCOMMITTED")) {
+                    failedCommitMarker = true
                     throw IOException("marker unavailable")
                 }
-                if (failedMarker) throw IOException("rollback unavailable")
+                if (failedCommitMarker) throw IOException("rollback unavailable")
                 AtomicFileWriter.Default.write(target, bytes)
             })
-            mutate(graph, operation)
-            assertTrue(graph.currentSnapshot() is PairingGraphSnapshot.Uncertain, operation)
+            val result = mutate(graph, operation)
+            assertTrue(failedCommitMarker, "$operation must reach COMMITTED marker write before fault")
+            assertFalse(
+                fixture.identity.readBytes().contentEquals(priorIdentityBytes),
+                "$operation must write fresh ciphertext before failed COMMITTED marker",
+            )
             if (operation == "associate") {
-                // Association now stages complete backups before any live write. A new
-                // process with a working writer can recover even after rollback failed.
-                val restarted = fixture.graph()
-                assertTrue(restarted.currentSnapshot() is PairingGraphSnapshot.Committed)
-                assertEquals(home, (restarted.currentSnapshot() as PairingGraphSnapshot.Committed).home)
-                assertEquals(endpoint, restarted.acquireDirectLease()?.endpoint)
+                assertEquals(false, result, operation)
             } else {
-                assertEquals(durableState(graph), durableState(fixture.graph()), operation)
+                assertTrue(result is GraphMutationResult.DurabilityUncertain, operation)
             }
+            assertTrue(graph.currentSnapshot() is PairingGraphSnapshot.Uncertain, operation)
+            assertEquals(CommitMarkerStatus.IN_FLIGHT, PairingCommitMarker.parse(fixture.marker)?.status, operation)
+            assertTrue(File(fixture.dir, "identity.tsv.bak").exists(), operation)
+
+            val restarted = fixture.graph()
+            assertTrue(restarted.currentSnapshot() is PairingGraphSnapshot.Committed, operation)
+            assertEquals(home, (restarted.currentSnapshot() as PairingGraphSnapshot.Committed).home, operation)
+            assertEquals(endpoint, restarted.acquireDirectLease()?.endpoint, operation)
+            fixture.assertNoBackups()
         }
     }
 

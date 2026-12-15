@@ -21,6 +21,7 @@ enum class CommitInFlightOp {
     ACCESS_UPDATE,
     ADDRESS_UPDATE,
     REVOKE_ACCESS,
+    REVOKE_PAIRING,
     FORGET,
 }
 

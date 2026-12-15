@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- if android stopped the solstone app while it was updating your saved pairing details, reopening the app could leave your journal's mark unavailable and ask you to pair again. the app now skips saving pairing details when nothing has changed and recovers cleanly if android stops it partway through an update.
 - when your device is on a network but can't reach your journal on its saved addresses, status now explains what may have happened and offers "pair again". scanning a fresh pairing code or opening a pairing link from that same journal now reconnects after you confirm its mark, without forgetting your journal first, and keeps anything waiting on this device.
 - status on home and when opened now shows pulsing "syncing" only while data is moving to your journal, and steady "waiting" when items are queued between transfers. the waiting count in status includes only items ready to go to your journal, and items from more than one source appear under their main source only.
 - delivery errors from your sources that you can't fix on your own no longer stay counted as waiting in status or show "needs attention" on home or error notes on source pages. ones that can recover retry on their own, and technical details lists held copies with a remove option where safe.

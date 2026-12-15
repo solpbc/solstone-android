@@ -73,7 +73,11 @@ class FilePairingGraph(
         }
         currentSnapshotState = synchronized(lock) {
             try {
-                recoverOrAdoptLocked().also { cleanBackupAndStagingFiles() }
+                recoverOrAdoptLocked().also { snapshot ->
+                    if (snapshot !is PairingGraphSnapshot.Uncertain) {
+                        cleanBackupAndStagingFiles()
+                    }
+                }
             } catch (_: Exception) {
                 // Keep the in-flight marker and backups so a later start can retry recovery.
                 PairingGraphSnapshot.Uncertain(sequenceGen.incrementAndGet(), PersistenceIssue.PERSISTENCE_FAILED)
@@ -182,10 +186,16 @@ class FilePairingGraph(
         var inFlightMarker: PairingCommitMarker? = null
         var durableDecision = false
         return try {
-            // Step 1: STAGING_WRITE - backup prior files and write IN_FLIGHT marker
-            if (identityFile.exists()) fileWriter.write(identityBakFile, identityFile.readBytes())
-            if (credentialFile.exists()) fileWriter.write(credentialBakFile, credentialFile.readBytes())
-            if (endpointFile.exists()) fileWriter.write(endpointBakFile, endpointFile.readBytes())
+            // Step 1: STAGING_WRITE - backup prior files when replacing a committed pairing and write IN_FLIGHT marker
+            if (priorCommitted != null) {
+                if (identityFile.exists()) fileWriter.write(identityBakFile, identityFile.readBytes()) else identityBakFile.delete()
+                if (credentialFile.exists()) fileWriter.write(credentialBakFile, credentialFile.readBytes()) else credentialBakFile.delete()
+                if (priorCommitted.hasDirectEndpoint && endpointFile.exists()) {
+                    fileWriter.write(endpointBakFile, endpointFile.readBytes())
+                } else {
+                    endpointBakFile.delete()
+                }
+            }
 
             val stagedMarker = PairingCommitMarker(
                 status = CommitMarkerStatus.IN_FLIGHT,
@@ -197,13 +207,13 @@ class FilePairingGraph(
                 priorHasDirectEndpoint = priorCommitted?.hasDirectEndpoint ?: false,
                 priorDirectAssociated = priorCommitted?.directAssociated ?: false,
                 priorHasRelayAccess = priorCommitted?.home?.let { it.relayOrigin != null && it.deviceToken != null } ?: false,
-                priorIdentityChecksum = if (identityBakFile.exists()) PairingCommitMarker.checksumOf(identityBakFile) else null,
-                priorCredentialChecksum = if (credentialBakFile.exists()) PairingCommitMarker.checksumOf(credentialBakFile) else null,
-                priorEndpointChecksum = if (endpointBakFile.exists()) PairingCommitMarker.checksumOf(endpointBakFile) else null,
+                priorIdentityChecksum = if (priorCommitted != null && identityBakFile.exists()) PairingCommitMarker.checksumOf(identityBakFile) else null,
+                priorCredentialChecksum = if (priorCommitted != null && credentialBakFile.exists()) PairingCommitMarker.checksumOf(credentialBakFile) else null,
+                priorEndpointChecksum = if (priorCommitted?.hasDirectEndpoint == true && endpointBakFile.exists()) PairingCommitMarker.checksumOf(endpointBakFile) else null,
                 priorPairingProvenance = priorCommitted?.provenance,
             )
-            inFlightMarker = stagedMarker
             writeCommitMarker(stagedMarker)
+            inFlightMarker = stagedMarker
             stepHook?.onStep(DurableTxnStep.STAGING_WRITE, op.name)
 
             // Step 2: RENAME_REPLACE - write live files
@@ -250,9 +260,13 @@ class FilePairingGraph(
                 hasDirectEndpoint = directEndpoint != null,
                 directAssociated = directEndpoint != null && isDirectAssociated,
                 hasRelayAccess = home.relayOrigin != null && home.deviceToken != null,
-                identityChecksum = PairingCommitMarker.checksumOf(identityFile),
-                credentialChecksum = PairingCommitMarker.checksumOf(credentialFile),
-                endpointChecksum = if (directEndpoint != null) PairingCommitMarker.checksumOf(endpointFile) else null,
+                identityChecksum = checkNotNull(PairingCommitMarker.checksumOf(identityFile)) { "Missing identity file before commit" },
+                credentialChecksum = checkNotNull(PairingCommitMarker.checksumOf(credentialFile)) { "Missing credential file before commit" },
+                endpointChecksum = if (directEndpoint != null) {
+                    checkNotNull(PairingCommitMarker.checksumOf(endpointFile)) { "Missing endpoint file before commit" }
+                } else {
+                    null
+                },
                 pairingProvenance = provenance,
             )
             writeCommitMarker(commitMarker)
@@ -286,7 +300,9 @@ class FilePairingGraph(
                 val marker = inFlightMarker
                 if (marker != null) {
                     if (!rollbackInFlightLocked(marker)) return GraphMutationResult.DurabilityUncertain(e)
-                } else cleanBackupAndStagingFiles()
+                } else if (priorCommitted != null) {
+                    cleanBackupAndStagingFiles()
+                }
                 GraphMutationResult.PersistenceFailed(e)
             } else {
                 val recovered = PairingCommitMarker.parse(commitMarkerFile)?.let(::loadCommittedFromMarker)
@@ -312,21 +328,35 @@ class FilePairingGraph(
         }
     }
 
-    private fun restoreRelayAccessBackup(backupWritten: Boolean): Boolean {
-        if (!backupWritten) {
-            identityBakFile.delete()
-        } else if (identityBakFile.exists()) {
-            try {
-                fileWriter.write(identityFile, identityBakFile.readBytes())
-                identityBakFile.delete()
-            } catch (_: Exception) {
-                // do not delete bak
+    private data class SingleFilePreconditions(
+        val priorCredentialChecksum: String,
+        val priorEndpointChecksum: String?,
+    )
+
+    private fun readSingleFilePreconditionsLocked(current: PairingGraphSnapshot.Committed): SingleFilePreconditions? {
+        return try {
+            if (!identityFile.exists() || !credentialFile.exists()) return null
+            if (endpointFile.exists() != current.hasDirectEndpoint) return null
+            val credChecksum = PairingCommitMarker.checksumOf(credentialFile) ?: return null
+            val epChecksum = if (current.hasDirectEndpoint) {
+                PairingCommitMarker.checksumOf(endpointFile) ?: return null
+            } else {
+                null
             }
+            SingleFilePreconditions(credChecksum, epChecksum)
+        } catch (_: Exception) {
+            null
         }
-        val marker = PairingCommitMarker.parse(commitMarkerFile)
-        return marker != null &&
-            marker.status == CommitMarkerStatus.COMMITTED &&
-            PairingCommitMarker.checksumOf(identityFile) == marker.identityChecksum
+    }
+
+    private fun failUncertainLocked(cause: Throwable): GraphMutationResult.DurabilityUncertain {
+        val uncertain = PairingGraphSnapshot.Uncertain(
+            sequenceNumber = sequenceGen.incrementAndGet(),
+            reason = PersistenceIssue.PERSISTENCE_FAILED,
+        )
+        currentSnapshotState = uncertain
+        notifySubscribers(uncertain)
+        return GraphMutationResult.DurabilityUncertain(cause)
     }
 
     override fun updateRelayAccess(
@@ -340,42 +370,63 @@ class FilePairingGraph(
         if (current.pairing != expectedPairing) {
             return GraphMutationResult.Conflict("Pairing mismatch")
         }
+        if (current.home.relayOrigin == relayOrigin &&
+            current.home.deviceToken == deviceToken &&
+            current.home.expiresAt == expiresAt &&
+            current.relayLiveEligible
+        ) {
+            return GraphMutationResult.Applied(current)
+        }
 
-        var backupWritten = false
-        var markerWritten = false
+        val preconditions = readSingleFilePreconditionsLocked(current)
+            ?: return failUncertainLocked(IllegalStateException("Committed pairing files missing or unreadable"))
+
+        val updatedHome = current.home.copy(
+            relayOrigin = relayOrigin,
+            deviceToken = deviceToken,
+            expiresAt = expiresAt,
+        )
+        var inFlightMarker: PairingCommitMarker? = null
+        var durableDecision = false
         try {
-            if (identityFile.exists()) {
-                fileWriter.write(identityBakFile, identityFile.readBytes())
-                backupWritten = true
+            fileWriter.write(identityBakFile, identityFile.readBytes())
+            val priorIdentityChecksum = checkNotNull(PairingCommitMarker.checksumOf(identityBakFile)) {
+                "Missing identity backup checksum"
             }
+            val stagedMarker = PairingCommitMarker(
+                status = CommitMarkerStatus.IN_FLIGHT,
+                inFlightOp = CommitInFlightOp.ACCESS_UPDATE,
+                inFlightStep = CommitInFlightStep.STAGING_WRITE,
+                priorStatus = CommitMarkerStatus.COMMITTED,
+                priorInstanceId = current.home.instanceId,
+                priorClientCertSha256 = current.home.clientCertFingerprint,
+                priorHasDirectEndpoint = current.hasDirectEndpoint,
+                priorDirectAssociated = current.directAssociated,
+                priorHasRelayAccess = current.home.relayOrigin != null && current.home.deviceToken != null,
+                priorIdentityChecksum = priorIdentityChecksum,
+                priorCredentialChecksum = preconditions.priorCredentialChecksum,
+                priorEndpointChecksum = preconditions.priorEndpointChecksum,
+                priorPairingProvenance = current.provenance,
+            )
+            writeCommitMarker(stagedMarker)
+            inFlightMarker = stagedMarker
             stepHook?.onStep(DurableTxnStep.STAGING_WRITE, CommitInFlightOp.ACCESS_UPDATE.name)
 
-            val updatedHome = current.home.copy(
-                relayOrigin = relayOrigin,
-                deviceToken = deviceToken,
-                expiresAt = expiresAt,
-            )
             identityStore.save(updatedHome)
             stepHook?.onStep(DurableTxnStep.RENAME_REPLACE, CommitInFlightOp.ACCESS_UPDATE.name)
             stepHook?.onStep(DurableTxnStep.DURABILITY_ACK, CommitInFlightOp.ACCESS_UPDATE.name)
 
             val inspect = identityStore.inspect()
             if (inspect !is StoreInspectResult.Ready || inspect.value != updatedHome) {
-                val matches = restoreRelayAccessBackup(backupWritten)
-                stepHook?.onStep(DurableTxnStep.READ_BACK, CommitInFlightOp.ACCESS_UPDATE.name)
-                if (!matches) {
-                    val uncertain = PairingGraphSnapshot.Uncertain(
-                        sequenceNumber = sequenceGen.incrementAndGet(),
-                        reason = PersistenceIssue.PERSISTENCE_FAILED,
-                    )
-                    currentSnapshotState = uncertain
-                    notifySubscribers(uncertain)
+                if (!rollbackInFlightLocked(stagedMarker)) {
+                    return GraphMutationResult.DurabilityUncertain(IllegalStateException("Relay access read-back and rollback failed"))
                 }
+                inFlightMarker = null
+                stepHook?.onStep(DurableTxnStep.READ_BACK, CommitInFlightOp.ACCESS_UPDATE.name)
                 return GraphMutationResult.PersistenceFailed(IllegalStateException("Relay access readback failed"))
             }
             stepHook?.onStep(DurableTxnStep.READ_BACK, CommitInFlightOp.ACCESS_UPDATE.name)
 
-            stepHook?.onStep(DurableTxnStep.DURABLE_COMMIT_DECISION, CommitInFlightOp.ACCESS_UPDATE.name)
             val marker = PairingCommitMarker(
                 status = CommitMarkerStatus.COMMITTED,
                 instanceId = updatedHome.instanceId,
@@ -383,13 +434,18 @@ class FilePairingGraph(
                 hasDirectEndpoint = current.hasDirectEndpoint,
                 directAssociated = current.directAssociated,
                 hasRelayAccess = true,
-                identityChecksum = PairingCommitMarker.checksumOf(identityFile),
-                credentialChecksum = PairingCommitMarker.checksumOf(credentialFile),
-                endpointChecksum = if (current.hasDirectEndpoint) PairingCommitMarker.checksumOf(endpointFile) else null,
+                identityChecksum = checkNotNull(PairingCommitMarker.checksumOf(identityFile)) { "Missing identity file before commit" },
+                credentialChecksum = checkNotNull(PairingCommitMarker.checksumOf(credentialFile)) { "Missing credential file before commit" },
+                endpointChecksum = if (current.hasDirectEndpoint) {
+                    checkNotNull(PairingCommitMarker.checksumOf(endpointFile)) { "Missing endpoint file before commit" }
+                } else {
+                    null
+                },
                 pairingProvenance = current.provenance,
             )
             writeCommitMarker(marker)
-            markerWritten = true
+            durableDecision = true
+            stepHook?.onStep(DurableTxnStep.DURABLE_COMMIT_DECISION, CommitInFlightOp.ACCESS_UPDATE.name)
 
             cleanBackupAndStagingFiles()
             stepHook?.onStep(DurableTxnStep.CLEANUP, CommitInFlightOp.ACCESS_UPDATE.name)
@@ -405,15 +461,12 @@ class FilePairingGraph(
             notifySubscribers(updatedSnapshot)
             GraphMutationResult.Applied(updatedSnapshot)
         } catch (e: Exception) {
-            if (!markerWritten) {
-                val matches = restoreRelayAccessBackup(backupWritten)
-                if (!matches) {
-                    val uncertain = PairingGraphSnapshot.Uncertain(
-                        sequenceNumber = sequenceGen.incrementAndGet(),
-                        reason = PersistenceIssue.PERSISTENCE_FAILED,
-                    )
-                    currentSnapshotState = uncertain
-                    notifySubscribers(uncertain)
+            if (!durableDecision) {
+                val marker = inFlightMarker
+                if (marker != null) {
+                    if (!rollbackInFlightLocked(marker)) return GraphMutationResult.DurabilityUncertain(e)
+                } else {
+                    cleanBackupAndStagingFiles()
                 }
                 GraphMutationResult.PersistenceFailed(e)
             } else {
@@ -430,13 +483,7 @@ class FilePairingGraph(
                     notifySubscribers(committed)
                     GraphMutationResult.Applied(committed)
                 } else {
-                    val uncertain = PairingGraphSnapshot.Uncertain(
-                        sequenceNumber = sequenceGen.incrementAndGet(),
-                        reason = PersistenceIssue.PERSISTENCE_FAILED,
-                    )
-                    currentSnapshotState = uncertain
-                    notifySubscribers(uncertain)
-                    GraphMutationResult.DurabilityUncertain(e)
+                    failUncertainLocked(e)
                 }
             }
         }
@@ -450,8 +497,18 @@ class FilePairingGraph(
         if (current.pairing != expectedPairing) {
             return GraphMutationResult.Conflict("Pairing mismatch")
         }
+        if (current.home.relayOrigin == null &&
+            current.home.deviceToken == null &&
+            current.home.expiresAt == null &&
+            !current.relayLiveEligible
+        ) {
+            return GraphMutationResult.Applied(current)
+        }
 
-        // Immediately disable live relay without advancing pairing or direct route revision
+        val preconditions = readSingleFilePreconditionsLocked(current)
+            ?: return failUncertainLocked(IllegalStateException("Committed pairing files missing or unreadable"))
+
+        // Immediately disable live relay without advancing pairing or direct route revision.
         relayRev++
         val liveDisabledSnapshot = current.copy(
             sequenceNumber = sequenceGen.incrementAndGet(),
@@ -461,20 +518,52 @@ class FilePairingGraph(
         currentSnapshotState = liveDisabledSnapshot
         notifySubscribers(liveDisabledSnapshot)
 
-        var backupWritten = false
-        var markerWritten = false
+        val strippedHome = current.home.copy(
+            relayOrigin = null,
+            deviceToken = null,
+            expiresAt = null,
+        )
+        var inFlightMarker: PairingCommitMarker? = null
+        var durableDecision = false
         try {
-            if (identityFile.exists()) {
-                fileWriter.write(identityBakFile, identityFile.readBytes())
-                backupWritten = true
+            fileWriter.write(identityBakFile, identityFile.readBytes())
+            val priorIdentityChecksum = checkNotNull(PairingCommitMarker.checksumOf(identityBakFile)) {
+                "Missing identity backup checksum"
             }
-            val strippedHome = current.home.copy(
-                relayOrigin = null,
-                deviceToken = null,
-                expiresAt = null,
+            val stagedMarker = PairingCommitMarker(
+                status = CommitMarkerStatus.IN_FLIGHT,
+                inFlightOp = CommitInFlightOp.REVOKE_ACCESS,
+                inFlightStep = CommitInFlightStep.STAGING_WRITE,
+                priorStatus = CommitMarkerStatus.COMMITTED,
+                priorInstanceId = current.home.instanceId,
+                priorClientCertSha256 = current.home.clientCertFingerprint,
+                priorHasDirectEndpoint = current.hasDirectEndpoint,
+                priorDirectAssociated = current.directAssociated,
+                priorHasRelayAccess = current.home.relayOrigin != null && current.home.deviceToken != null,
+                priorIdentityChecksum = priorIdentityChecksum,
+                priorCredentialChecksum = preconditions.priorCredentialChecksum,
+                priorEndpointChecksum = preconditions.priorEndpointChecksum,
+                priorPairingProvenance = current.provenance,
             )
+            writeCommitMarker(stagedMarker)
+            inFlightMarker = stagedMarker
+            stepHook?.onStep(DurableTxnStep.STAGING_WRITE, CommitInFlightOp.REVOKE_ACCESS.name)
+
             identityStore.save(strippedHome)
-            check(identityStore.load() == strippedHome) { "Relay revocation readback failed" }
+            stepHook?.onStep(DurableTxnStep.RENAME_REPLACE, CommitInFlightOp.REVOKE_ACCESS.name)
+            stepHook?.onStep(DurableTxnStep.DURABILITY_ACK, CommitInFlightOp.REVOKE_ACCESS.name)
+
+            val inspect = identityStore.inspect()
+            if (inspect !is StoreInspectResult.Ready || inspect.value != strippedHome) {
+                if (!rollbackInFlightLocked(stagedMarker)) {
+                    return GraphMutationResult.DurabilityUncertain(IllegalStateException("Relay revocation read-back and rollback failed"))
+                }
+                inFlightMarker = null
+                stepHook?.onStep(DurableTxnStep.READ_BACK, CommitInFlightOp.REVOKE_ACCESS.name)
+                return GraphMutationResult.PersistenceFailed(IllegalStateException("Relay revocation readback failed"))
+            }
+            stepHook?.onStep(DurableTxnStep.READ_BACK, CommitInFlightOp.REVOKE_ACCESS.name)
+
             val marker = PairingCommitMarker(
                 status = CommitMarkerStatus.COMMITTED,
                 instanceId = strippedHome.instanceId,
@@ -482,41 +571,54 @@ class FilePairingGraph(
                 hasDirectEndpoint = current.hasDirectEndpoint,
                 directAssociated = current.directAssociated,
                 hasRelayAccess = false,
-                identityChecksum = PairingCommitMarker.checksumOf(identityFile),
-                credentialChecksum = PairingCommitMarker.checksumOf(credentialFile),
-                endpointChecksum = if (current.hasDirectEndpoint) PairingCommitMarker.checksumOf(endpointFile) else null,
+                identityChecksum = checkNotNull(PairingCommitMarker.checksumOf(identityFile)) { "Missing identity file before commit" },
+                credentialChecksum = checkNotNull(PairingCommitMarker.checksumOf(credentialFile)) { "Missing credential file before commit" },
+                endpointChecksum = if (current.hasDirectEndpoint) {
+                    checkNotNull(PairingCommitMarker.checksumOf(endpointFile)) { "Missing endpoint file before commit" }
+                } else {
+                    null
+                },
                 pairingProvenance = current.provenance,
             )
             writeCommitMarker(marker)
-            markerWritten = true
+            durableDecision = true
+            stepHook?.onStep(DurableTxnStep.DURABLE_COMMIT_DECISION, CommitInFlightOp.REVOKE_ACCESS.name)
+
             cleanBackupAndStagingFiles()
+            stepHook?.onStep(DurableTxnStep.CLEANUP, CommitInFlightOp.REVOKE_ACCESS.name)
 
             val strippedSnapshot = liveDisabledSnapshot.copy(
+                sequenceNumber = sequenceGen.incrementAndGet(),
                 home = strippedHome,
             )
             currentSnapshotState = strippedSnapshot
             notifySubscribers(strippedSnapshot)
             GraphMutationResult.Applied(strippedSnapshot)
         } catch (e: Exception) {
-            if (markerWritten) {
+            if (!durableDecision) {
+                val marker = inFlightMarker
+                if (marker != null) {
+                    if (!rollbackInFlightLocked(marker)) return GraphMutationResult.DurabilityUncertain(e)
+                } else {
+                    cleanBackupAndStagingFiles()
+                }
+                GraphMutationResult.PersistenceFailed(e)
+            } else {
                 val recovered = PairingCommitMarker.parse(commitMarkerFile)?.let(::loadCommittedFromMarker)
                 if (recovered is PairingGraphSnapshot.Committed) {
-                    val stripped = recovered.copy(revisions = liveDisabledSnapshot.revisions, relayLiveEligible = false)
+                    val stripped = recovered.copy(
+                        sequenceNumber = sequenceGen.incrementAndGet(),
+                        revisions = liveDisabledSnapshot.revisions,
+                        relayLiveEligible = false,
+                    )
                     currentSnapshotState = stripped
                     cleanBackupAndStagingFiles()
                     notifySubscribers(stripped)
-                    return GraphMutationResult.Applied(stripped)
+                    GraphMutationResult.Applied(stripped)
+                } else {
+                    failUncertainLocked(e)
                 }
             }
-            if (markerWritten || !restoreRelayAccessBackup(backupWritten)) {
-                val uncertain = PairingGraphSnapshot.Uncertain(
-                    sequenceNumber = sequenceGen.incrementAndGet(),
-                    reason = PersistenceIssue.PERSISTENCE_FAILED,
-                )
-                currentSnapshotState = uncertain
-                notifySubscribers(uncertain)
-            }
-            GraphMutationResult.PersistenceFailed(e)
         }
     }
 
@@ -528,27 +630,47 @@ class FilePairingGraph(
         }
         if (current.home.state == IdentityState.REVOKED) return GraphMutationResult.Applied(current)
 
+        val preconditions = readSingleFilePreconditionsLocked(current)
+            ?: return failUncertainLocked(IllegalStateException("Committed pairing files missing or unreadable"))
+
         val revokedHome = current.home.copy(state = IdentityState.REVOKED)
-        var backupWritten = false
-        var markerWritten = false
+        var inFlightMarker: PairingCommitMarker? = null
+        var durableDecision = false
         try {
-            if (identityFile.exists()) {
-                fileWriter.write(identityBakFile, identityFile.readBytes())
-                backupWritten = true
+            fileWriter.write(identityBakFile, identityFile.readBytes())
+            val priorIdentityChecksum = checkNotNull(PairingCommitMarker.checksumOf(identityBakFile)) {
+                "Missing identity backup checksum"
             }
+            val stagedMarker = PairingCommitMarker(
+                status = CommitMarkerStatus.IN_FLIGHT,
+                inFlightOp = CommitInFlightOp.REVOKE_PAIRING,
+                inFlightStep = CommitInFlightStep.STAGING_WRITE,
+                priorStatus = CommitMarkerStatus.COMMITTED,
+                priorInstanceId = current.home.instanceId,
+                priorClientCertSha256 = current.home.clientCertFingerprint,
+                priorHasDirectEndpoint = current.hasDirectEndpoint,
+                priorDirectAssociated = current.directAssociated,
+                priorHasRelayAccess = current.home.relayOrigin != null && current.home.deviceToken != null,
+                priorIdentityChecksum = priorIdentityChecksum,
+                priorCredentialChecksum = preconditions.priorCredentialChecksum,
+                priorEndpointChecksum = preconditions.priorEndpointChecksum,
+                priorPairingProvenance = current.provenance,
+            )
+            writeCommitMarker(stagedMarker)
+            inFlightMarker = stagedMarker
+            stepHook?.onStep(DurableTxnStep.STAGING_WRITE, CommitInFlightOp.REVOKE_PAIRING.name)
+
             identityStore.save(revokedHome)
+            stepHook?.onStep(DurableTxnStep.RENAME_REPLACE, CommitInFlightOp.REVOKE_PAIRING.name)
+            stepHook?.onStep(DurableTxnStep.DURABILITY_ACK, CommitInFlightOp.REVOKE_PAIRING.name)
+
             val inspect = identityStore.inspect()
             if (inspect !is StoreInspectResult.Ready || inspect.value != revokedHome) {
-                if (!restoreRelayAccessBackup(backupWritten)) {
-                    val uncertain = PairingGraphSnapshot.Uncertain(
-                        sequenceNumber = sequenceGen.incrementAndGet(),
-                        reason = PersistenceIssue.PERSISTENCE_FAILED,
-                    )
-                    currentSnapshotState = uncertain
-                    notifySubscribers(uncertain)
-                }
-                return GraphMutationResult.PersistenceFailed(IllegalStateException("Revoked state readback failed"))
+                // Once REVOKE_PAIRING is in-flight, never roll back to PAIRED; leave recovery material for roll-forward.
+                return failUncertainLocked(IllegalStateException("Revoked state readback failed"))
             }
+            stepHook?.onStep(DurableTxnStep.READ_BACK, CommitInFlightOp.REVOKE_PAIRING.name)
+
             writeCommitMarker(
                 PairingCommitMarker(
                     status = CommitMarkerStatus.COMMITTED,
@@ -557,14 +679,21 @@ class FilePairingGraph(
                     hasDirectEndpoint = current.hasDirectEndpoint,
                     directAssociated = current.directAssociated,
                     hasRelayAccess = revokedHome.relayOrigin != null && revokedHome.deviceToken != null,
-                    identityChecksum = PairingCommitMarker.checksumOf(identityFile),
-                    credentialChecksum = PairingCommitMarker.checksumOf(credentialFile),
-                    endpointChecksum = if (current.hasDirectEndpoint) PairingCommitMarker.checksumOf(endpointFile) else null,
+                    identityChecksum = checkNotNull(PairingCommitMarker.checksumOf(identityFile)) { "Missing identity file before commit" },
+                    credentialChecksum = checkNotNull(PairingCommitMarker.checksumOf(credentialFile)) { "Missing credential file before commit" },
+                    endpointChecksum = if (current.hasDirectEndpoint) {
+                        checkNotNull(PairingCommitMarker.checksumOf(endpointFile)) { "Missing endpoint file before commit" }
+                    } else {
+                        null
+                    },
                     pairingProvenance = current.provenance,
                 ),
             )
-            markerWritten = true
+            durableDecision = true
+            stepHook?.onStep(DurableTxnStep.DURABLE_COMMIT_DECISION, CommitInFlightOp.REVOKE_PAIRING.name)
+
             cleanBackupAndStagingFiles()
+            stepHook?.onStep(DurableTxnStep.CLEANUP, CommitInFlightOp.REVOKE_PAIRING.name)
 
             // Every lease and every snapshot taken before the stop is obsolete.
             pairingRev++
@@ -579,40 +708,53 @@ class FilePairingGraph(
             notifySubscribers(revoked)
             GraphMutationResult.Applied(revoked)
         } catch (e: Exception) {
-            if (markerWritten) {
+            if (!durableDecision) {
+                if (inFlightMarker == null) {
+                    cleanBackupAndStagingFiles()
+                    GraphMutationResult.PersistenceFailed(e)
+                } else {
+                    // Never roll back an in-flight revocation; keep IN_FLIGHT + backup for startup roll-forward.
+                    failUncertainLocked(e)
+                }
+            } else {
                 val recovered = PairingCommitMarker.parse(commitMarkerFile)?.let(::loadCommittedFromMarker)
                 if (recovered is PairingGraphSnapshot.Committed) {
                     pairingRev++
                     directRev++
                     relayRev++
-                    val committed = recovered.copy(revisions = GraphRevisions(pairingRev, directRev, relayRev))
+                    val committed = recovered.copy(
+                        sequenceNumber = sequenceGen.incrementAndGet(),
+                        revisions = GraphRevisions(pairingRev, directRev, relayRev),
+                        relayLiveEligible = current.relayLiveEligible && recovered.relayLiveEligible,
+                    )
                     currentSnapshotState = committed
                     cleanBackupAndStagingFiles()
                     notifySubscribers(committed)
-                    return GraphMutationResult.Applied(committed)
+                    GraphMutationResult.Applied(committed)
+                } else {
+                    failUncertainLocked(e)
                 }
             }
-            if (markerWritten || !restoreRelayAccessBackup(backupWritten)) {
-                val uncertain = PairingGraphSnapshot.Uncertain(
-                    sequenceNumber = sequenceGen.incrementAndGet(),
-                    reason = PersistenceIssue.PERSISTENCE_FAILED,
-                )
-                currentSnapshotState = uncertain
-                notifySubscribers(uncertain)
-            }
-            GraphMutationResult.PersistenceFailed(e)
         }
     }
 
     override fun forget(): GraphMutationResult = synchronized(lock) {
         val priorCommitted = currentSnapshotState as? PairingGraphSnapshot.Committed
+        var inFlightMarker: PairingCommitMarker? = null
+        var durableDecision = false
         try {
-            // Step 1: STAGING_WRITE - backup live files and write IN_FLIGHT(FORGET)
-            if (identityFile.exists()) fileWriter.write(identityBakFile, identityFile.readBytes())
-            if (credentialFile.exists()) fileWriter.write(credentialBakFile, credentialFile.readBytes())
-            if (endpointFile.exists()) fileWriter.write(endpointBakFile, endpointFile.readBytes())
+            // Step 1: STAGING_WRITE - backup live files when committed and write IN_FLIGHT(FORGET)
+            if (priorCommitted != null) {
+                if (identityFile.exists()) fileWriter.write(identityBakFile, identityFile.readBytes()) else identityBakFile.delete()
+                if (credentialFile.exists()) fileWriter.write(credentialBakFile, credentialFile.readBytes()) else credentialBakFile.delete()
+                if (priorCommitted.hasDirectEndpoint && endpointFile.exists()) {
+                    fileWriter.write(endpointBakFile, endpointFile.readBytes())
+                } else {
+                    endpointBakFile.delete()
+                }
+            }
 
-            val inFlightMarker = PairingCommitMarker(
+            val stagedMarker = PairingCommitMarker(
                 status = CommitMarkerStatus.IN_FLIGHT,
                 inFlightOp = CommitInFlightOp.FORGET,
                 inFlightStep = CommitInFlightStep.STAGING_WRITE,
@@ -622,16 +764,18 @@ class FilePairingGraph(
                 priorHasDirectEndpoint = priorCommitted?.hasDirectEndpoint ?: false,
                 priorDirectAssociated = priorCommitted?.directAssociated ?: false,
                 priorHasRelayAccess = priorCommitted?.home?.let { it.relayOrigin != null && it.deviceToken != null } ?: false,
-                priorIdentityChecksum = if (identityBakFile.exists()) PairingCommitMarker.checksumOf(identityBakFile) else null,
-                priorCredentialChecksum = if (credentialBakFile.exists()) PairingCommitMarker.checksumOf(credentialBakFile) else null,
-                priorEndpointChecksum = if (endpointBakFile.exists()) PairingCommitMarker.checksumOf(endpointBakFile) else null,
+                priorIdentityChecksum = if (priorCommitted != null && identityBakFile.exists()) PairingCommitMarker.checksumOf(identityBakFile) else null,
+                priorCredentialChecksum = if (priorCommitted != null && credentialBakFile.exists()) PairingCommitMarker.checksumOf(credentialBakFile) else null,
+                priorEndpointChecksum = if (priorCommitted?.hasDirectEndpoint == true && endpointBakFile.exists()) PairingCommitMarker.checksumOf(endpointBakFile) else null,
                 priorPairingProvenance = priorCommitted?.provenance,
             )
-            writeCommitMarker(inFlightMarker)
+            writeCommitMarker(stagedMarker)
+            inFlightMarker = stagedMarker
             stepHook?.onStep(DurableTxnStep.STAGING_WRITE, CommitInFlightOp.FORGET.name)
 
             // Step 2: DURABLE_COMMIT_DECISION - write ABSENT marker
             writeCommitMarker(PairingCommitMarker.absent())
+            durableDecision = true
             stepHook?.onStep(DurableTxnStep.DURABLE_COMMIT_DECISION, CommitInFlightOp.FORGET.name)
 
             // Step 3: RENAME_REPLACE - delete artifacts
@@ -655,8 +799,7 @@ class FilePairingGraph(
             notifySubscribers(absent)
             GraphMutationResult.Cleared(absent)
         } catch (e: Exception) {
-            val marker = PairingCommitMarker.parse(commitMarkerFile)
-            if (marker?.status == CommitMarkerStatus.ABSENT) {
+            if (durableDecision) {
                 cleanBackupAndStagingFiles()
                 deletePriorFilesLocked()
                 pushKeyFile?.delete()
@@ -671,10 +814,11 @@ class FilePairingGraph(
                 notifySubscribers(absent)
                 GraphMutationResult.Cleared(absent)
             } else {
-                if (marker?.status == CommitMarkerStatus.IN_FLIGHT) {
+                val marker = inFlightMarker
+                if (marker != null) {
                     if (!rollbackInFlightLocked(marker)) return GraphMutationResult.DurabilityUncertain(e)
-                } else {
-                    // Backup preparation failed before any live file or marker changed.
+                } else if (priorCommitted != null) {
+                    // Backup or IN_FLIGHT write failed before any live file or marker changed.
                     cleanBackupAndStagingFiles()
                 }
                 GraphMutationResult.PersistenceFailed(e)
@@ -814,9 +958,13 @@ class FilePairingGraph(
         }
 
         if (marker.status == CommitMarkerStatus.IN_FLIGHT) {
+            if (marker.inFlightOp == CommitInFlightOp.REVOKE_PAIRING) {
+                return completeInFlightRevokePairingLocked(marker)
+            }
             restorePriorFromBackupLocked(marker)
             val restoredMarker = PairingCommitMarker.parse(commitMarkerFile)
-            if (restoredMarker == null || restoredMarker.status == CommitMarkerStatus.ABSENT) {
+                ?: return PairingGraphSnapshot.Uncertain(sequenceGen.incrementAndGet(), PersistenceIssue.PERSISTENCE_FAILED)
+            if (restoredMarker.status == CommitMarkerStatus.ABSENT) {
                 return PairingGraphSnapshot.Absent(sequenceGen.incrementAndGet())
             }
             return loadCommittedFromMarker(restoredMarker)
@@ -838,7 +986,87 @@ class FilePairingGraph(
         return loadCommittedFromMarker(marker)
     }
 
+    private fun completeInFlightRevokePairingLocked(marker: PairingCommitMarker): PairingGraphSnapshot {
+        fun uncertain() = PairingGraphSnapshot.Uncertain(sequenceGen.incrementAndGet(), PersistenceIssue.PERSISTENCE_FAILED)
+
+        if (marker.status != CommitMarkerStatus.IN_FLIGHT || marker.inFlightOp != CommitInFlightOp.REVOKE_PAIRING) {
+            return uncertain()
+        }
+        if (marker.priorStatus != CommitMarkerStatus.COMMITTED) return uncertain()
+        val priorInstanceId = marker.priorInstanceId ?: return uncertain()
+        val priorClientCertSha256 = marker.priorClientCertSha256 ?: return uncertain()
+        val priorIdentityChecksum = marker.priorIdentityChecksum ?: return uncertain()
+        val priorCredentialChecksum = marker.priorCredentialChecksum ?: return uncertain()
+        if (marker.priorDirectAssociated && !marker.priorHasDirectEndpoint) return uncertain()
+        val priorEndpointChecksum = marker.priorEndpointChecksum
+        if (marker.priorHasDirectEndpoint && priorEndpointChecksum == null) return uncertain()
+        if (!marker.priorHasDirectEndpoint && priorEndpointChecksum != null) return uncertain()
+
+        if (!credentialFile.exists() || PairingCommitMarker.checksumOf(credentialFile) != priorCredentialChecksum) {
+            return uncertain()
+        }
+        val credInspect = credentialStore.inspect()
+        if (credInspect !is StoreInspectResult.Ready ||
+            !certFingerprintMatches(credInspect.value.clientCertPem, priorClientCertSha256)
+        ) {
+            return uncertain()
+        }
+
+        val epInspect = endpointStore.inspectAll()
+        val epValid = if (marker.priorHasDirectEndpoint) {
+            endpointFile.exists() &&
+                PairingCommitMarker.checksumOf(endpointFile) == priorEndpointChecksum &&
+                epInspect is StoreInspectResult.Ready
+        } else {
+            !endpointFile.exists() && epInspect is StoreInspectResult.Missing
+        }
+        if (!epValid) return uncertain()
+
+        if (!identityBakFile.exists() || PairingCommitMarker.checksumOf(identityBakFile) != priorIdentityChecksum) {
+            return uncertain()
+        }
+        val priorInspect = FileIdentityStore(identityBakFile, protector, fileWriter = fileWriter).inspect()
+        if (priorInspect !is StoreInspectResult.Ready) return uncertain()
+        val priorHome = priorInspect.value
+        val priorRelayPresent = priorHome.relayOrigin != null && priorHome.deviceToken != null
+        if (priorHome.instanceId != priorInstanceId ||
+            priorHome.clientCertFingerprint != priorClientCertSha256 ||
+            priorRelayPresent != marker.priorHasRelayAccess
+        ) {
+            return uncertain()
+        }
+
+        val revokedHome = priorHome.copy(state = IdentityState.REVOKED)
+        val liveInspect = identityStore.inspect()
+        if (liveInspect !is StoreInspectResult.Ready || liveInspect.value != revokedHome) {
+            identityStore.save(revokedHome)
+            val verified = identityStore.inspect()
+            if (verified !is StoreInspectResult.Ready || verified.value != revokedHome) {
+                return uncertain()
+            }
+        }
+
+        val revokedIdentityChecksum = PairingCommitMarker.checksumOf(identityFile) ?: return uncertain()
+        val committedMarker = PairingCommitMarker(
+            status = CommitMarkerStatus.COMMITTED,
+            instanceId = revokedHome.instanceId,
+            clientCertSha256 = revokedHome.clientCertFingerprint,
+            hasDirectEndpoint = marker.priorHasDirectEndpoint,
+            directAssociated = marker.priorDirectAssociated,
+            hasRelayAccess = marker.priorHasRelayAccess,
+            identityChecksum = revokedIdentityChecksum,
+            credentialChecksum = priorCredentialChecksum,
+            endpointChecksum = priorEndpointChecksum,
+            pairingProvenance = marker.priorPairingProvenance ?: PairingProvenance.UNKNOWN_LEGACY,
+        )
+        writeCommitMarker(committedMarker)
+        return loadCommittedFromMarker(committedMarker)
+    }
+
     private fun loadCommittedFromMarker(marker: PairingCommitMarker): PairingGraphSnapshot {
+        if (marker.status != CommitMarkerStatus.COMMITTED) {
+            return PairingGraphSnapshot.Uncertain(sequenceGen.incrementAndGet(), PersistenceIssue.PERSISTENCE_FAILED)
+        }
         val identInspect = identityStore.inspect()
         val credInspect = credentialStore.inspect()
         val epInspect = endpointStore.inspectAll()
@@ -860,7 +1088,11 @@ class FilePairingGraph(
 
         val epPresent = epInspect is StoreInspectResult.Ready
         val epMatches = epPresent == marker.hasDirectEndpoint &&
-            if (epPresent) PairingCommitMarker.checksumOf(endpointFile) == marker.endpointChecksum else marker.endpointChecksum == null
+            if (epPresent) {
+                PairingCommitMarker.checksumOf(endpointFile) == marker.endpointChecksum
+            } else {
+                !endpointFile.exists() && epInspect is StoreInspectResult.Missing && marker.endpointChecksum == null
+            }
         val relayPresent = home.relayOrigin != null && home.deviceToken != null
         if (!epMatches || relayPresent != marker.hasRelayAccess || (marker.directAssociated && !epPresent)) {
             return PairingGraphSnapshot.Uncertain(sequenceGen.incrementAndGet(), PersistenceIssue.PERSISTENCE_FAILED)
@@ -961,7 +1193,7 @@ class FilePairingGraph(
             currentSnapshotState = restored
             notifySubscribers(restored)
         }
-        true
+        restored !is PairingGraphSnapshot.Uncertain
     } catch (_: Exception) {
         val uncertain = PairingGraphSnapshot.Uncertain(sequenceGen.incrementAndGet(), PersistenceIssue.PERSISTENCE_FAILED)
         currentSnapshotState = uncertain
@@ -971,7 +1203,15 @@ class FilePairingGraph(
 
     private fun restorePriorFromBackupLocked(marker: PairingCommitMarker) {
         require(marker.status == CommitMarkerStatus.IN_FLIGHT) { "Rollback requires an in-flight marker" }
+        require(marker.inFlightOp != CommitInFlightOp.NONE && marker.inFlightOp != CommitInFlightOp.REVOKE_PAIRING) {
+            "Rollback unsupported for ${marker.inFlightOp}"
+        }
+        val identityOnly = marker.inFlightOp == CommitInFlightOp.ACCESS_UPDATE ||
+            marker.inFlightOp == CommitInFlightOp.REVOKE_ACCESS
         if (marker.priorStatus == null || marker.priorStatus == CommitMarkerStatus.ABSENT) {
+            check(marker.inFlightOp == CommitInFlightOp.INSTALL || marker.inFlightOp == CommitInFlightOp.FORGET) {
+                "Absent prior status is invalid for ${marker.inFlightOp}"
+            }
             pushKeyFile?.delete()
             identityFile.delete()
             credentialFile.delete()
@@ -979,31 +1219,73 @@ class FilePairingGraph(
             cleanBackupAndStagingFiles()
             writeCommitMarker(PairingCommitMarker.absent())
         } else if (marker.priorStatus == CommitMarkerStatus.COMMITTED) {
-            if (identityBakFile.exists()) {
-                fileWriter.write(identityFile, identityBakFile.readBytes())
-            }
-            if (credentialBakFile.exists()) {
-                fileWriter.write(credentialFile, credentialBakFile.readBytes())
-            }
-            if (endpointBakFile.exists()) {
-                fileWriter.write(endpointFile, endpointBakFile.readBytes())
+            // Validate all static prior-marker invariants before touching any live file.
+            val priorInstanceId = checkNotNull(marker.priorInstanceId) { "Missing priorInstanceId" }
+            val priorClientCertSha256 = checkNotNull(marker.priorClientCertSha256) { "Missing priorClientCertSha256" }
+            check(!(marker.priorDirectAssociated && !marker.priorHasDirectEndpoint)) { "Invalid prior endpoint association" }
+            val priorIdentityChecksum = checkNotNull(marker.priorIdentityChecksum) { "Missing priorIdentityChecksum" }
+            val priorCredentialChecksum = checkNotNull(marker.priorCredentialChecksum) { "Missing priorCredentialChecksum" }
+            val priorEndpointChecksum = marker.priorEndpointChecksum
+            if (marker.priorHasDirectEndpoint) {
+                checkNotNull(priorEndpointChecksum) { "Missing priorEndpointChecksum" }
             } else {
-                endpointFile.delete()
+                check(priorEndpointChecksum == null) { "Unexpected priorEndpointChecksum" }
             }
+
+            if (PairingCommitMarker.checksumOf(identityFile) != priorIdentityChecksum && identityBakFile.exists()) {
+                val bakBytes = identityBakFile.readBytes()
+                if (PairingCommitMarker.checksumOf(bakBytes) == priorIdentityChecksum) {
+                    fileWriter.write(identityFile, bakBytes)
+                }
+            }
+            if (!identityOnly) {
+                if (PairingCommitMarker.checksumOf(credentialFile) != priorCredentialChecksum && credentialBakFile.exists()) {
+                    val bakBytes = credentialBakFile.readBytes()
+                    if (PairingCommitMarker.checksumOf(bakBytes) == priorCredentialChecksum) {
+                        fileWriter.write(credentialFile, bakBytes)
+                    }
+                }
+                if (!marker.priorHasDirectEndpoint) {
+                    endpointFile.delete()
+                } else if (PairingCommitMarker.checksumOf(endpointFile) != priorEndpointChecksum && endpointBakFile.exists()) {
+                    val bakBytes = endpointBakFile.readBytes()
+                    if (PairingCommitMarker.checksumOf(bakBytes) == priorEndpointChecksum) {
+                        fileWriter.write(endpointFile, bakBytes)
+                    }
+                }
+            }
+
+            // Refuse to write COMMITTED or delete backups unless restored live bytes match every prior checksum.
+            check(PairingCommitMarker.checksumOf(identityFile) == priorIdentityChecksum) {
+                "Identity rollback checksum verification failed"
+            }
+            check(PairingCommitMarker.checksumOf(credentialFile) == priorCredentialChecksum) {
+                "Credential rollback checksum verification failed"
+            }
+            if (marker.priorHasDirectEndpoint) {
+                check(endpointFile.exists() && PairingCommitMarker.checksumOf(endpointFile) == priorEndpointChecksum) {
+                    "Endpoint rollback checksum verification failed"
+                }
+            } else {
+                check(!endpointFile.exists()) { "Unexpected endpoint remained after rollback" }
+            }
+
             val priorMarker = PairingCommitMarker(
                 status = CommitMarkerStatus.COMMITTED,
-                instanceId = marker.priorInstanceId,
-                clientCertSha256 = marker.priorClientCertSha256,
+                instanceId = priorInstanceId,
+                clientCertSha256 = priorClientCertSha256,
                 hasDirectEndpoint = marker.priorHasDirectEndpoint,
                 directAssociated = marker.priorDirectAssociated,
                 hasRelayAccess = marker.priorHasRelayAccess,
-                identityChecksum = marker.priorIdentityChecksum,
-                credentialChecksum = marker.priorCredentialChecksum,
-                endpointChecksum = marker.priorEndpointChecksum,
+                identityChecksum = priorIdentityChecksum,
+                credentialChecksum = priorCredentialChecksum,
+                endpointChecksum = priorEndpointChecksum,
                 pairingProvenance = marker.priorPairingProvenance ?: PairingProvenance.UNKNOWN_LEGACY,
             )
             writeCommitMarker(priorMarker)
             cleanBackupAndStagingFiles()
+        } else {
+            throw IllegalStateException("Unsupported priorStatus for rollback: ${marker.priorStatus}")
         }
     }
 
