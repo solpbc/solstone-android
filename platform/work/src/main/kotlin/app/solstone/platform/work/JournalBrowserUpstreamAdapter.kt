@@ -29,9 +29,10 @@ import app.solstone.core.pl.JournalVerdictListener
  *
  * Every open is an attempt under the refusal rule shared with sync and the status probe: each saved
  * address, then the relay, with a peer that is not the paired journal never ending the walk. The
- * journal's verdict arrives on the connection's first read, so each upstream carries its attempt.
- * Only a stop routes the browser to pairing repair ([JournalBrowserIdentityException]); a 46, a
- * refusal below the limit, an outer TLS failure or an unknown journal is an ordinary failure.
+ * journal's verdict may arrive on connect or on the connection's first read; the first verdict ends
+ * the walk, and each upstream carries its attempt. Only a stop routes the browser to pairing repair
+ * ([JournalBrowserIdentityException]); a 46, a refusal below the limit, an outer TLS failure or an
+ * unknown journal is an ordinary failure.
  */
 class JournalBrowserUpstreamAdapter(
     private val publisher: PairingPublisher,
@@ -160,7 +161,7 @@ class JournalBrowserUpstreamAdapter(
         val sightingsStartedAt = dialEvents?.sightingEpoch()
         var dialed: PairingLease? = null
         val opened = try {
-            app.solstone.core.pl.openPairingClient(publisher, nextLegAfter = { true }, order = ::answeredLegFirst) { lease ->
+            app.solstone.core.pl.openPairingClient(publisher, nextLegAfter = { !attempt.decided }, order = ::answeredLegFirst) { lease ->
                 val upstream = try {
                     when (lease) {
                         is PairingLease.Direct -> directClientOpener(DirectEndpoint(lease.endpoint.host, lease.endpoint.port), lease.credential, attempt)
