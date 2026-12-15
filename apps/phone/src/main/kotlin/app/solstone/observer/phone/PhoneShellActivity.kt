@@ -565,6 +565,46 @@ class PhoneShellActivity : ComponentActivity() {
     }
 
     private val importWork = java.util.concurrent.Executors.newSingleThreadExecutor { java.lang.Thread(it, "import-pane").apply { isDaemon = true } }
+    private fun submitImportWork(task: () -> Unit): Boolean = submitOnExecutor(importWork, task)
+    @Volatile private var lastKnownOnlineForImports = true
+    private val importsRefreshChannel by lazy {
+        CoalescedRefreshChannel(
+            submit = ::submitImportWork,
+            read = {
+                readImportPane(
+                    intake = ImportIntake.get(this),
+                    stores = stores,
+                    pairingFact = container.controller.pairingFact(),
+                    awaitingConfirmation = phoneAwaitingMarkConfirmation(this),
+                    online = lastKnownOnlineForImports,
+                )
+            },
+            publish = { state -> runOnUiThread { importBinding = PhoneImportBinding(state, importActions) } },
+        )
+    }
+    private val intakeRefreshChannel by lazy {
+        CoalescedRefreshChannel(
+            submit = ::submitImportWork,
+            read = {
+                val rows = runCatching {
+                    container.persistenceDatabase().segmentDao().allIntake()
+                }.getOrDefault(emptyList())
+                val map = rows.associateTo(LinkedHashMap()) {
+                    it.sourceId to PhoneIntakeReading(it.total, it.startedAt, it.lastAt)
+                }
+                val folderSummaries = FoldersRuntimes.current?.ui?.folders.orEmpty()
+                val folderTotal = folderSummaries.sumOf { it.itemsTakenIn }
+                val folderLast = folderSummaries.mapNotNull { it.lastTakenInMs }.maxOrNull()
+                val folderStarted = folderSummaries.mapNotNull { it.lastTakenInMs }.minOrNull()
+                if (folderTotal > 0L && folderLast != null && folderStarted != null) {
+                    map[app.solstone.core.sources.FOLDERS_SOURCE_ID] =
+                        PhoneIntakeReading(folderTotal, folderStarted, folderLast)
+                }
+                PhoneIntakeSnapshot(map)
+            },
+            publish = { next -> runOnUiThread { intakeSnapshot = next } },
+        )
+    }
     private val reconcileInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val reconcilePendingAgain = java.util.concurrent.atomic.AtomicBoolean(false)
     private val lastImportProgressRefreshMs = java.util.concurrent.atomic.AtomicLong(0L)
@@ -592,7 +632,7 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             },
             onSendAgain = { id ->
-                importWork.execute {
+                submitImportWork {
                     val change = ImportIntake.get(this).store.sendAgain(id)
                     if (change == app.solstone.platform.persistence.room.ImportChange.DONE) {
                         ImportUploadScheduler.scheduleForImports(this)
@@ -605,7 +645,7 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             },
             onRemove = { id ->
-                importWork.execute {
+                submitImportWork {
                     val change = ImportIntake.get(this).store.remove(id)
                     importChangeText(change)?.let(::showImportNotice)
                     refreshImports()
@@ -615,7 +655,7 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             },
             onCancel = { id ->
-                importWork.execute {
+                submitImportWork {
                     ImportUploadCancelReceiver.cancelImportItem(this, id)
                     refreshImports()
                     if (::statusViewModel.isInitialized) {
@@ -624,7 +664,7 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             },
             onRetry = { id ->
-                importWork.execute {
+                submitImportWork {
                     val change = ImportIntake.get(this).store.retry(id)
                     if (change == app.solstone.platform.persistence.room.ImportChange.DONE) {
                         ImportUploadScheduler.scheduleForImports(this)
@@ -655,7 +695,7 @@ class PhoneShellActivity : ComponentActivity() {
             reconcilePendingAgain.set(true)
             return
         }
-        importWork.execute {
+        val accepted = submitImportWork {
             try {
                 do {
                     reconcilePendingAgain.set(false)
@@ -678,6 +718,10 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             }
         }
+        if (!accepted) {
+            reconcileInFlight.set(false)
+            reconcilePendingAgain.set(false)
+        }
     }
 
     private fun showImportNotice(text: String) {
@@ -696,50 +740,22 @@ class PhoneShellActivity : ComponentActivity() {
 
     private fun refreshImports() {
         if (!::container.isInitialized) return
-        val online = if (::statusViewModel.isInitialized) {
+        lastKnownOnlineForImports = if (::statusViewModel.isInitialized) {
             (statusViewModel.statusState as? LoadState.Loaded)?.value?.status?.online ?: true
         } else {
             true
         }
-        importWork.execute {
-            val state = runCatching {
-                readImportPane(
-                    intake = ImportIntake.get(this),
-                    stores = stores,
-                    pairingFact = container.controller.pairingFact(),
-                    awaitingConfirmation = phoneAwaitingMarkConfirmation(this),
-                    online = online,
-                )
-            }.getOrNull() ?: return@execute
-            runOnUiThread { importBinding = PhoneImportBinding(state, importActions) }
-        }
+        importsRefreshChannel.trigger()
     }
 
     private fun refreshIntake() {
         if (!::container.isInitialized) return
-        importWork.execute {
-            val rows = runCatching {
-                container.persistenceDatabase().segmentDao().allIntake()
-            }.getOrDefault(emptyList())
-            val map = rows.associateTo(LinkedHashMap()) {
-                it.sourceId to PhoneIntakeReading(it.total, it.startedAt, it.lastAt)
-            }
-            val folderSummaries = FoldersRuntimes.current?.ui?.folders.orEmpty()
-            val folderTotal = folderSummaries.sumOf { it.itemsTakenIn }
-            val folderLast = folderSummaries.mapNotNull { it.lastTakenInMs }.maxOrNull()
-            val folderStarted = folderSummaries.mapNotNull { it.lastTakenInMs }.minOrNull()
-            if (folderTotal > 0L && folderLast != null && folderStarted != null) {
-                map[app.solstone.core.sources.FOLDERS_SOURCE_ID] =
-                    PhoneIntakeReading(folderTotal, folderStarted, folderLast)
-            }
-            val next = PhoneIntakeSnapshot(map)
-            runOnUiThread { intakeSnapshot = next }
-        }
+        intakeRefreshChannel.trigger()
     }
 
     private fun refreshHeldFailedSegments() {
         if (!::container.isInitialized) return
-        importWork.execute {
+        submitImportWork {
             val items = runCatching {
                 val dao = container.persistenceDatabase().segmentDao()
                 dao.unfixableFailedSegments().map { row ->
@@ -773,7 +789,7 @@ class PhoneShellActivity : ComponentActivity() {
             onDone(false)
             return
         }
-        importWork.execute {
+        if (!submitImportWork {
             val retirer = app.solstone.platform.persistence.room.FailedSegmentRetirer(
                 spoolRoot = container.spoolDirectory(),
                 dao = container.persistenceDatabase().segmentDao(),
@@ -795,6 +811,8 @@ class PhoneShellActivity : ComponentActivity() {
                 }
                 onDone(retired)
             }
+        }) {
+            onDone(false)
         }
     }
 
@@ -1484,6 +1502,15 @@ class PhoneShellActivity : ComponentActivity() {
             }
             var watchPage by remember { mutableStateOf<WatchSourcePageModel?>(null) }
             var watchReloadTrigger by remember { mutableStateOf(0) }
+            val onUpdateSolstoneApp = remember {
+                val appContext = applicationContext
+                { GarminWatchPage.openStore(appContext, appContext.packageName) }
+            }
+            val onUpdatePlayServices = remember {
+                val appContext = applicationContext
+                { GarminWatchPage.openStore(appContext, "com.google.android.gms") }
+            }
+            val onWatchRetry = remember<() -> Unit> { { watchReloadTrigger++ } }
             LaunchedEffect(watchReloadTrigger) {
                 everyWhileStarted(2_000) {
                     val prior = watchPage
@@ -1492,38 +1519,34 @@ class PhoneShellActivity : ComponentActivity() {
                         runCatching {
                             val dao = container.persistenceDatabase().watchSourceDao()
                             val first = dao.firstReceiptEpochMs()
-                            val storageLow = filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES
-                            val now = System.currentTimeMillis()
-                            // One watch per phone: a Garmin contact takes the watch page.
-                            if (contact?.isGarmin == true) {
-                                GarminWatchPage.build(
-                                    context = this@PhoneShellActivity,
-                                    contact = contact,
-                                    firstReceiptEpochMs = first,
-                                    heldOnPhone = dao.heldOnPhone(),
-                                    storageLow = storageLow,
-                                    nowMs = now,
-                                )
-                            } else {
-                                val appContext = applicationContext
-                                val playServicesOk = com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance()
-                                    .isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS
-                                buildWearWatchSourcePageModel(
-                                    contact = contact,
-                                    firstReceiptEpochMs = first,
-                                    heldOnPhone = dao.heldOnPhone(),
-                                    storageLow = storageLow,
-                                    playServicesAvailable = playServicesOk,
-                                    nowMs = now,
-                                    onUpdateSolstoneApp = { GarminWatchPage.openStore(appContext, appContext.packageName) },
-                                    onUpdatePlayServices = { GarminWatchPage.openStore(appContext, "com.google.android.gms") },
-                                )
-                            }
+                            pollWatchSourcePage(
+                                contact = contact,
+                                firstReceiptEpochMs = first,
+                                storageLow = { filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES },
+                                heldOnPhone = { dao.heldOnPhone() },
+                                playServicesAvailable = {
+                                    com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance()
+                                        .isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS
+                                },
+                                nowMs = System.currentTimeMillis(),
+                                buildGarmin = { garminContact, firstReceipt, held, low, now ->
+                                    GarminWatchPage.build(
+                                        context = this@PhoneShellActivity,
+                                        contact = garminContact,
+                                        firstReceiptEpochMs = firstReceipt,
+                                        heldOnPhone = held,
+                                        storageLow = low,
+                                        nowMs = now,
+                                    )
+                                },
+                                onUpdateSolstoneApp = onUpdateSolstoneApp,
+                                onUpdatePlayServices = onUpdatePlayServices,
+                            )
                         }.getOrElse {
                             buildWatchReadErrorFallback(
                                 contact = contact,
                                 priorPage = prior,
-                                onRetry = { watchReloadTrigger++ },
+                                onRetry = onWatchRetry,
                             )
                         }
                     }
@@ -1997,11 +2020,17 @@ class PhoneShellActivity : ComponentActivity() {
                 intakeRunning = ObserverForegroundService.heldCaptureForegroundTypes != null,
                 check = connectionCheck,
             )
-            val eventLog = when (val log = PhoneDiagLog.installedSink()?.readResult()) {
-                is DiagnosticLogRead.Complete -> log.content
-                is DiagnosticLogRead.Partial -> phoneText("android.phone.some.events.couldn.t.be") + "\n" + log.content
-                DiagnosticLogRead.Unreadable -> phoneText("android.phone.event.log.couldn.t.be")
-                null -> phoneText("android.phone.event.log.couldn.t.be")
+            val loadEventLog: suspend () -> String = remember {
+                {
+                    withContext(Dispatchers.IO) {
+                        when (val log = PhoneDiagLog.installedSink()?.readResult()) {
+                            is DiagnosticLogRead.Complete -> log.content
+                            is DiagnosticLogRead.Partial -> phoneText("android.phone.some.events.couldn.t.be") + "\n" + log.content
+                            DiagnosticLogRead.Unreadable -> phoneText("android.phone.event.log.couldn.t.be")
+                            null -> phoneText("android.phone.event.log.couldn.t.be")
+                        }
+                    }
+                }
             }
             val pairingOpen = pairingViewModel.pairingState.session !is PhonePairingSession.Closed
             LaunchedEffect(pairingViewModel.pairingState.session, pairingViewModel.inFlightPairAttempts,
@@ -2442,7 +2471,7 @@ class PhoneShellActivity : ComponentActivity() {
                 journalDeliveredBy = journalDeliveredBy,
                 hapticsEnabled = hapticsEnabled,
                 notificationsEnabled = notificationsEnabled,
-                eventLog = eventLog,
+                loadEventLog = loadEventLog,
                 problemReports = problemReports.map { it.savedAt },
                 journalMutationFailed = journalMutationFailed,
                 journalMutationFromThisDevice = journalMutationFromThisDevice,
@@ -3146,6 +3175,7 @@ class PhoneShellActivity : ComponentActivity() {
             ImportCustodyStore.removeProgressListener(it)
         }
         importProgressListener = null
+        importWork.shutdown()
         if (ageHeld) return
         pushFactsStopped = true
         pushDeliveryUnsubscribe?.invoke()

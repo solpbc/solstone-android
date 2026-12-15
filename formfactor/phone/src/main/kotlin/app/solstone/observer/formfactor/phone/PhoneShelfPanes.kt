@@ -482,12 +482,29 @@ internal val FORGET_JOURNAL_BODY get() = phoneText("android.shelf.nothing.more.f
 internal val EVENT_LOG_EMPTY get() = phoneText("android.shelf.nothing.yet.fills.as.app")
 
 @Composable
-fun PhoneEventLogPane(eventLog: String, modifier: Modifier = Modifier) {
+fun PhoneEventLogPane(
+    loadEventLog: suspend () -> String = { "" },
+    modifier: Modifier = Modifier,
+) {
+    var loaded by remember(loadEventLog) { mutableStateOf<String?>(null) }
+    LaunchedEffect(loadEventLog) {
+        loaded = try {
+            loadEventLog()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            phoneText("android.phone.event.log.couldn.t.be")
+        }
+    }
+    val text = when (val content = loaded) {
+        null -> ""
+        else -> content.ifBlank { EVENT_LOG_EMPTY }
+    }
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.EventLog) }) {
         Spacer(Modifier.height(ShellMetrics.sectionGap))
         SelectionContainer {
             Text(
-                text = eventLog.ifBlank { EVENT_LOG_EMPTY },
+                text = text,
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
             )

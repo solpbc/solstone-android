@@ -8,6 +8,36 @@ import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
 
+internal fun pollWatchSourcePage(
+    contact: PhoneWatchContactStore.Contact?,
+    firstReceiptEpochMs: Long?,
+    storageLow: () -> Boolean,
+    heldOnPhone: () -> Int?,
+    playServicesAvailable: () -> Boolean,
+    nowMs: Long,
+    buildGarmin: (PhoneWatchContactStore.Contact, Long?, Int?, Boolean, Long) -> WatchSourcePageModel,
+    onUpdateSolstoneApp: () -> Unit,
+    onUpdatePlayServices: () -> Unit,
+): WatchSourcePageModel? {
+    if (contact == null && firstReceiptEpochMs == null) return null
+    val low = storageLow()
+    val held = heldOnPhone()
+    return if (contact?.isGarmin == true) {
+        buildGarmin(contact, firstReceiptEpochMs, held, low, nowMs)
+    } else {
+        buildWearWatchSourcePageModel(
+            contact = contact,
+            firstReceiptEpochMs = firstReceiptEpochMs,
+            heldOnPhone = held,
+            storageLow = low,
+            playServicesAvailable = playServicesAvailable(),
+            nowMs = nowMs,
+            onUpdateSolstoneApp = onUpdateSolstoneApp,
+            onUpdatePlayServices = onUpdatePlayServices,
+        )
+    }
+}
+
 internal fun buildWearWatchSourcePageModel(
     contact: PhoneWatchContactStore.Contact?,
     firstReceiptEpochMs: Long?,

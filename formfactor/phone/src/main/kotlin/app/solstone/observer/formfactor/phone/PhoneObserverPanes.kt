@@ -62,7 +62,7 @@ internal fun PhoneDetailPane(
     journalPushOn: Boolean = false,
     onJournalPushChange: (Boolean) -> Unit = {},
     journalDeliveredBy: String? = null,
-    eventLog: String,
+    loadEventLog: suspend () -> String = { "" },
     problemReports: List<String>,
     journalMutationFailed: Boolean,
     journalMutationFromThisDevice: Boolean = false,
@@ -132,7 +132,7 @@ internal fun PhoneDetailPane(
             journalPushOn = journalPushOn,
             onJournalPushChange = onJournalPushChange,
             journalDeliveredBy = journalDeliveredBy,
-            eventLog = eventLog,
+            loadEventLog = loadEventLog,
             problemReports = problemReports,
             journalMutationFailed = journalMutationFailed,
             journalMutationFromThisDevice = journalMutationFromThisDevice,
@@ -202,7 +202,7 @@ private fun PhoneDetailContent(
     journalPushOn: Boolean = false,
     onJournalPushChange: (Boolean) -> Unit = {},
     journalDeliveredBy: String? = null,
-    eventLog: String,
+    loadEventLog: suspend () -> String = { "" },
     problemReports: List<String>,
     journalMutationFailed: Boolean,
     journalMutationFromThisDevice: Boolean = false,
@@ -343,7 +343,7 @@ private fun PhoneDetailContent(
                 ?.gapTechnicalDetails
                 ?: phoneText("android.gap.not.run"),
         )
-        PhoneRoute.EventLog -> PhoneEventLogPane(eventLog = eventLog, modifier = modifier)
+        PhoneRoute.EventLog -> PhoneEventLogPane(loadEventLog = loadEventLog, modifier = modifier)
         PhoneRoute.ProblemReports -> PhoneProblemReportsPane(
             reports = problemReports,
             onSaveReport = onSaveProblemReport,
