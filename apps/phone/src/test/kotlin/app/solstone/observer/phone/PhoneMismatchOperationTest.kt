@@ -247,4 +247,49 @@ class PhoneMismatchOperationTest {
         assertIs<PairingGraphSnapshot.Absent>(graph.currentSnapshot())
         assertTrue(pushReset)
     }
+
+    @Test fun answeringNoToSameJournalReplacementRestoresPriorGenerationAndConfirmation() = runBlocking {
+        val graph = graph()
+        val store = FileJournalConfirmationStore(File(temp.root, "confirmation-same-journal.json"))
+        val prior = install(graph, "journal-a")
+        val priorCred = storedCredential()
+        store.confirm(prior.home.clientCertFingerprint)
+        store.settle()
+
+        val replacementFp = "sha256:replacement-same-journal-cert"
+        val replacementGen = PairingGeneration(prior.home.instanceId, replacementFp)
+        graph.holdPriorFor(replacementGen)
+        assertIs<GraphMutationResult.Applied>(
+            graph.installOrReplace(
+                home = prior.home.copy(clientCertFingerprint = replacementFp),
+                credential = ClientCredential(
+                    privateKeyPem = "-----BEGIN PRIVATE KEY-----\nkey-new\n-----END PRIVATE KEY-----\n",
+                    clientCertPem = "-----BEGIN CERTIFICATE-----\ncert-new\n-----END CERTIFICATE-----\n",
+                    caChainPem = priorCred!!.caChainPem,
+                ),
+                directEndpoint = null,
+                isDirectAssociated = false,
+            ),
+        )
+        assertTrue(awaitingMarkConfirmation(true, graph.currentSnapshot(), store))
+        var revokedCredential: ClientCredential? = null
+
+        val result = clearMismatchedPairing(
+            publisher = graph,
+            expected = replacementGen,
+            revoke = {
+                revokedCredential = storedCredential()
+                JournalRevokeOutcome.REMOVED
+            },
+            afterCleared = { error("restoring prior must not clear push state") },
+            canClear = { awaitingMarkConfirmation(true, graph.currentSnapshot(), store) },
+            log = {},
+        )
+
+        assertIs<GraphMutationResult.Applied>(result)
+        assertEquals(prior.pairing, assertIs<PairingGraphSnapshot.Committed>(graph.currentSnapshot()).pairing)
+        assertEquals(priorCred, storedCredential())
+        assertNotEquals(priorCred, revokedCredential)
+        assertFalse(awaitingMarkConfirmation(true, graph.currentSnapshot(), store))
+    }
 }

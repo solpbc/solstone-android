@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.send.yourself.link" to PhoneMessage("m616e64726f69642e73657475702e73656e642e796f757273656c662e6c696e6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send yourself the link"))),
     "android.setup.setupjournal" to PhoneMessage("m616e64726f69642e73657475702e73657475706a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "set up a journal"))),
     "android.setup.solstone.app.takes.what.share" to PhoneMessage("m616e64726f69642e73657475702e736f6c73746f6e652e6170702e74616b65732e776861742e7368617265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app takes in what you share with it, and all of it goes into your journal."))),
     "android.setup.sources" to PhoneMessage("m616e64726f69642e73657475702e736f7572636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sources"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.settings" to PhoneMessage("m616e64726f69642e7368656c662e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "settings"))),
     "android.shelf.status" to PhoneMessage("m616e64726f69642e7368656c662e737461747573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "status"))),
     "android.shelf.support.solstone.app" to PhoneMessage("m616e64726f69642e7368656c662e737570706f72742e736f6c73746f6e652e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "support.solstone.app"))),
-    "android.shelf.unpair.device" to PhoneMessage("m616e64726f69642e7368656c662e756e706169722e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair this device?"))),
 )

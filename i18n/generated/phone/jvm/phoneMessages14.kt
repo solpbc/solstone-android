@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.unpair.device" to PhoneMessage("m616e64726f69642e7368656c662e756e706169722e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair this device?"))),
     "android.shelf.unpair" to PhoneMessage("m616e64726f69642e7368656c662e756e70616972", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unpair"))),
     "android.shelf.when.there.s.something.worth" to PhoneMessage("m616e64726f69642e7368656c662e7768656e2e74686572652e732e736f6d657468696e672e776f727468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "when there's something worth a look"))),
     "android.shellactivity.confirmjournalsmark" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e636f6e6669726d6a6f75726e616c736d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm your journal's mark to send held material."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.source.journal" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal"))),
     "android.source.journalconfirmed" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c636f6e6669726d6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal confirmed"))),
     "android.source.lastcheck" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last check-in"))),
-    "android.source.lastcheck2" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b32", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s at last check-in"))),
 )

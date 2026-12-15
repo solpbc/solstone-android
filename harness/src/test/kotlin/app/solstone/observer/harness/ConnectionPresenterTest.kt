@@ -112,11 +112,11 @@ class ConnectionPresenterTest {
     fun activeQueueDrainingKeepsSyncingLingerForASecondAndAHalfWithoutFakingCount() {
         val p = ConnectionPresenter(0L)
         p.heard(0L)
-        assertEquals(PresentedStatus(CONNECTED, 2, syncingLingers = false), p.present(0L, 2, activelyTransferring = true))
-        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false), p.present(1_000L, 1, activelyTransferring = true))
-        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), p.present(2_000L, 0, activelyTransferring = true), "drained: syncing linger stays")
-        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), p.present(3_499L, 0, activelyTransferring = false))
-        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false), p.present(3_500L, 0, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 2, syncingLingers = false, networkPresent = true), p.present(0L, 2, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false, networkPresent = true), p.present(1_000L, 1, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true, networkPresent = true), p.present(2_000L, 0, activelyTransferring = true), "drained: syncing linger stays")
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true, networkPresent = true), p.present(3_499L, 0, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false, networkPresent = true), p.present(3_500L, 0, activelyTransferring = false))
         assertEquals(3_500L, ConnectionPresenter(0L).run {
             heard(0L); present(0L, 1, activelyTransferring = true); present(2_000L, 0, activelyTransferring = true); nextChangeAt(2_000L)
         })
@@ -128,22 +128,22 @@ class ConnectionPresenterTest {
         // current poll sees pending == 0 while 15s byte window is active -> arms linger.
         val fast = ConnectionPresenter(0L)
         fast.heard(0L)
-        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false), fast.present(0L, 1, activelyTransferring = false))
-        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), fast.present(500L, 0, activelyTransferring = true))
-        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false), fast.present(2_000L, 0, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false, networkPresent = true), fast.present(0L, 1, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true, networkPresent = true), fast.present(500L, 0, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false, networkPresent = true), fast.present(2_000L, 0, activelyTransferring = true))
 
         // Calm waiting dropping to 0 without active transfer never arms linger.
         val calm = ConnectionPresenter(0L)
         calm.heard(0L)
-        assertEquals(PresentedStatus(CONNECTED, 2, syncingLingers = false), calm.present(0L, 2, activelyTransferring = false))
-        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false), calm.present(500L, 0, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 2, syncingLingers = false, networkPresent = true), calm.present(0L, 2, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = false, networkPresent = true), calm.present(500L, 0, activelyTransferring = false))
 
         // New pending > 0 or disconnect clears linger immediately.
         val interrupted = ConnectionPresenter(0L)
         interrupted.heard(0L)
         interrupted.present(0L, 1, activelyTransferring = true)
-        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true), interrupted.present(500L, 0, activelyTransferring = true))
-        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false), interrupted.present(800L, 1, activelyTransferring = false))
+        assertEquals(PresentedStatus(CONNECTED, 0, syncingLingers = true, networkPresent = true), interrupted.present(500L, 0, activelyTransferring = true))
+        assertEquals(PresentedStatus(CONNECTED, 1, syncingLingers = false, networkPresent = true), interrupted.present(800L, 1, activelyTransferring = false))
     }
 
     @Test
@@ -152,7 +152,21 @@ class ConnectionPresenterTest {
         p.heard(0L)
         assertEquals(3, p.present(0L, 3).pendingCount)
         p.network(false, 1_000L)
-        assertEquals(PresentedStatus(OFFLINE, 0), p.present(1_000L, 0))
+        assertEquals(PresentedStatus(OFFLINE, 0, networkPresent = false), p.present(1_000L, 0))
+    }
+
+    @Test
+    fun offlineReportsWhetherNetworkIsPresent() {
+        val p = ConnectionPresenter(0L)
+        p.unheard(1_000L)
+        val afterTimeout = p.present(30_000L, 2)
+        assertEquals(OFFLINE, afterTimeout.connection)
+        assertEquals(true, afterTimeout.networkPresent)
+
+        p.network(false, 31_000L)
+        val airplane = p.present(31_000L, 2)
+        assertEquals(OFFLINE, airplane.connection)
+        assertEquals(false, airplane.networkPresent)
     }
 
     @Test

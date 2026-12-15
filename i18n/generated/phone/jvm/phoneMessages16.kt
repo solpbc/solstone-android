@@ -2,7 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
+    "android.status.nothing.waiting.sync" to PhoneMessage("m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e73796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing waiting to sync"))),
     "android.status.offline.model.pendingcount.waiting" to PhoneMessage("m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "offline · %1\$s waiting", "other" to "offline · %1\$s waiting"))),
+    "android.status.offline.pair.again.detail" to PhoneMessage("m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "if your journal is running and this keeps happening, its addresses may have changed. pairing again gives this device the current ones."))),
     "android.status.open.import.review.start" to PhoneMessage("m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open import to review and start."))),
     "android.status.open.import.see.why" to PhoneMessage("m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open import to see why"))),
     "android.status.pairagainwaiting" to PhoneMessage("m616e64726f69642e7374617475732e70616972616761696e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "pair again · %1\$s waiting", "other" to "pair again · %1\$s waiting"))),

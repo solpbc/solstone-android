@@ -814,6 +814,7 @@
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e6174">"dein Journal war unter ⁨%1$s⁩ nicht erreichbar. sieh nach, dass es läuft, und versuch es noch einmal."</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e61742e6e32">"dein Journal war unter ⁨%1$s⁩ nicht erreichbar. sieh nach, dass es läuft und im selben WLAN ist, und versuch es noch einmal. manche Netzwerke verhindern, dass Geräte sich direkt verbinden. du kannst dein Journal auch auf das private Netzwerk umstellen, um von überall zu koppeln."</string>
   <string name="m616e64726f69642e70616972696e672e6465766963652e69736e2e742e6e6574776f726b2e676574">"dieses Gerät ist in keinem Netzwerk. geh wieder in ein Netzwerk und versuch es noch einmal. was die solstone-App entgegengenommen hat, ist auf diesem Gerät und geht in dein Journal, sobald sie es erreichen kann."</string>
+  <string name="m616e64726f69642e70616972696e672e646966666572656e742e6a6f75726e616c2e7768696c652e756e726561636861626c65">"that code is for a different journal, and your current journal couldn't be reached, so nothing changed. try again with a fresh code from your current journal, or forget it in settings to connect a different one."</string>
   <string name="m616e64726f69642e70616972696e672e656e7465722e76616c69642e70616972696e672e6c696e6b2e66726f6d">"gib einen gültigen Kopplungslink aus deinem Journal ein."</string>
   <string name="m616e64726f69642e70616972696e672e6a6f75726e616c2e732e636f6d70757465722e6f70656e2e6e6574776f726b">"öffne auf dem Computer deines Journals \"network\" und wähle \"pair a device\". scanne dann den Code, den es zeigt."</string>
   <string name="m616e64726f69642e70616972696e672e6c6f6f6b696e672e636f6465">"sucht einen Code"</string>
@@ -1172,6 +1173,7 @@
     <item quantity="one">"offline · ⁨%1$s⁩ wartet"</item>
     <item quantity="other">"offline · ⁨%1$s⁩ warten"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"if your journal is running and this keeps happening, its addresses may have changed. pairing again gives this device the current ones."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"öffne den Import, um zu prüfen und zu starten."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"öffne den Import, um zu sehen, warum"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

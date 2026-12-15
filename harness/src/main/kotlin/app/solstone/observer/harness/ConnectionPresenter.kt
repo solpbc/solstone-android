@@ -11,6 +11,7 @@ data class PresentedStatus(
     val connection: PresentedConnection,
     val pendingCount: Int,
     val syncingLingers: Boolean = false,
+    val networkPresent: Boolean = false,
 )
 
 /**
@@ -130,6 +131,7 @@ class ConnectionPresenter(
             connection = shown,
             pendingCount = pendingCount,
             syncingLingers = updateSyncingLinger(shown, pendingCount, activelyTransferring, nowMs),
+            networkPresent = networkPresent,
         )
     }
 

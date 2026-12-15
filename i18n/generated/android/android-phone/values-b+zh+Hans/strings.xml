@@ -763,6 +763,7 @@
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e6174">"在 ⁨%1$s⁩ 连不上你的 journal。确认它正在运行，然后再试一次。"</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e61742e6e32">"在 ⁨%1$s⁩ 连不上你的 journal。确认 journal 正在运行，且两台设备连的是同一个无线局域网，然后重试。有些网络会阻止设备直接连接。也可以把你的 journal 切换到专用网络，以便从任何地方配对。"</string>
   <string name="m616e64726f69642e70616972696e672e6465766963652e69736e2e742e6e6574776f726b2e676574">"这台设备没有连上网络。重新联网后再试。solstone 应用已收下的内容在这台设备上，一连上你的 journal 就会送过去。"</string>
+  <string name="m616e64726f69642e70616972696e672e646966666572656e742e6a6f75726e616c2e7768696c652e756e726561636861626c65">"that code is for a different journal, and your current journal couldn't be reached, so nothing changed. try again with a fresh code from your current journal, or forget it in settings to connect a different one."</string>
   <string name="m616e64726f69642e70616972696e672e656e7465722e76616c69642e70616972696e672e6c696e6b2e66726f6d">"输入来自你的 journal 的有效配对链接。"</string>
   <string name="m616e64726f69642e70616972696e672e6a6f75726e616c2e732e636f6d70757465722e6f70656e2e6e6574776f726b">"在你的 journal 的电脑上，打开“network”并选择“pair a device”。然后扫描它显示的码。"</string>
   <string name="m616e64726f69642e70616972696e672e6c6f6f6b696e672e636f6465">"正在查找配对码"</string>
@@ -1111,6 +1112,7 @@
   <plurals name="m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="other">"离线 · ⁨%1$s⁩ 项等待"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"if your journal is running and this keeps happening, its addresses may have changed. pairing again gives this device the current ones."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"打开“导入”，检查后即可开始。"</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"打开导入以查看原因"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

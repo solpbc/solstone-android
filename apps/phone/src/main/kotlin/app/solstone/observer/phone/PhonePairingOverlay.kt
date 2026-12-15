@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.solstone.observer.harness.PairLinkDispatchResult
@@ -116,7 +117,17 @@ internal fun PhonePairingOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        modifier = Modifier.testTag("pairingAttemptingProgress"),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = phoneText("android.journalmark.connecting"),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("pairingAttemptingStatus"),
+                    )
                 }
             }
             is PhonePairingSession.Held -> {

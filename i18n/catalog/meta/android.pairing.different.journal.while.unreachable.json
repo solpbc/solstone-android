@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, when a pairing code from a different journal is used while the paired journal cannot be reached",
+  "context": "pairing error screen when the paired journal does not answer on its saved routes and the scanned or pasted pairing code belongs to a different journal",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 240,
+  "source_revision": "160e0fac8a7ac35c9ccc3dc1180bd33a2857e80d22962142f7a55f93ed68d498",
+  "risk": "account",
+  "auto_merge": true
+}

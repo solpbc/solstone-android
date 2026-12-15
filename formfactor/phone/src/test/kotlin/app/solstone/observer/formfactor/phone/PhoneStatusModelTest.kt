@@ -540,6 +540,44 @@ class PhoneStatusModelTest {
         assertEquals(1, waitingGapPane.lines.count { it == phoneText("android.source.connected") })
     }
 
+    @Test
+    fun offlineStatusOffersPairAgainOnlyWhenNetworkPresentAndJournalSilent() {
+        val offlineZeroWithNetwork = ready(online = false, pendingCount = 0).copy(networkPresent = true)
+        val paneZero = statusPaneCopy(offlineZeroWithNetwork)!!
+        assertFalse(paneZero.count)
+        assertEquals(STATUS_CANT_REACH_JOURNAL, paneZero.lead)
+        assertTrue(OFFLINE_PAIR_AGAIN_DETAIL in paneZero.lines)
+        assertTrue(paneZero.pairAgain)
+
+        val offlinePendingWithNetwork = ready(online = false, pendingCount = 3).copy(networkPresent = true)
+        val panePending = statusPaneCopy(offlinePendingWithNetwork)!!
+        assertTrue(panePending.count)
+        assertNull(panePending.lead)
+        assertEquals(
+            listOf(STATUS_ON_THIS_DEVICE, STATUS_CANT_REACH_JOURNAL, OFFLINE_PAIR_AGAIN_DETAIL),
+            panePending.lines,
+        )
+        assertTrue(panePending.pairAgain)
+
+        // Airplane mode (no network) omits pair again and address-drift guidance, and omits bare 0 at zero pending.
+        val airplaneZero = statusPaneCopy(ready(online = false, pendingCount = 0).copy(networkPresent = false))!!
+        assertFalse(airplaneZero.count)
+        assertEquals(STATUS_CANT_REACH_JOURNAL, airplaneZero.lead)
+        assertFalse(OFFLINE_PAIR_AGAIN_DETAIL in airplaneZero.lines)
+        assertFalse(airplaneZero.pairAgain)
+
+        val airplanePending = statusPaneCopy(ready(online = false, pendingCount = 2).copy(networkPresent = false))!!
+        assertTrue(airplanePending.count)
+        assertFalse(airplanePending.pairAgain)
+        assertFalse(OFFLINE_PAIR_AGAIN_DETAIL in airplanePending.lines)
+
+        // Connecting window, cold redraw, answered-leg probe, and awaiting mark confirmation all suppress offline pair again.
+        assertFalse(statusPaneCopy(offlineZeroWithNetwork.copy(connecting = true))!!.pairAgain)
+        assertFalse(statusPaneCopy(offlineZeroWithNetwork.copy(connectivityKnown = false))!!.pairAgain)
+        assertFalse(statusPaneCopy(offlineZeroWithNetwork.copy(journalAnswered = true))!!.pairAgain)
+        assertFalse(statusPaneCopy(offlineZeroWithNetwork.copy(awaitingMarkConfirmation = true))!!.pairAgain)
+    }
+
     private val ny: ZoneId = ZoneId.of("America/New_York")
 
     private fun at(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =

@@ -72,6 +72,8 @@ fun phoneStatusSnapshotOf(
             importsNeedAttention = (backlog.imports?.attentionCount ?: 0) > 0,
             activelyTransferring = backlog.activelyTransferring,
             syncingLingers = backlog.syncingLingers,
+            networkPresent = backlog.networkPresent,
+            journalAnswered = (backlog.plStatus as? HarnessPlStatus.PairedButUnreachable)?.journalAnswered == true,
         ),
         waiting = waiting,
     )

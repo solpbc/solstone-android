@@ -266,6 +266,57 @@ class PhoneStatusSnapshotTest {
         assertEquals("complete 1", snapshot.status.gapTechnicalDetails)
     }
 
+    @Test
+    fun propagatesNetworkPresentAndJournalAnsweredSeparately() {
+        val silentWithNetwork = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(
+                plStatus = HarnessPlStatus.PairedButUnreachable("offline", journalAnswered = false),
+                pendingCount = 0,
+                pendingSourceIds = emptyList(),
+                connection = PresentedConnection.OFFLINE,
+                networkPresent = true,
+            ),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+        ).status
+        assertTrue(silentWithNetwork.networkPresent)
+        assertFalse(silentWithNetwork.journalAnswered)
+
+        val answeredWithNetwork = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(
+                plStatus = HarnessPlStatus.PairedButUnreachable("alert 46", journalAnswered = true),
+                pendingCount = 0,
+                pendingSourceIds = emptyList(),
+                connection = PresentedConnection.OFFLINE,
+                networkPresent = true,
+            ),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+        ).status
+        assertTrue(answeredWithNetwork.networkPresent)
+        assertTrue(answeredWithNetwork.journalAnswered)
+
+        val airplane = phoneStatusSnapshotOf(
+            backlog = HarnessBacklogStatus(
+                plStatus = HarnessPlStatus.PairedButUnreachable("offline"),
+                pendingCount = 0,
+                pendingSourceIds = emptyList(),
+                connection = PresentedConnection.OFFLINE,
+                networkPresent = false,
+            ),
+            registered = emptyList(),
+            awaitingMarkConfirmation = false,
+            recoveryCompleted = true,
+            audioAwaitingCustody = false,
+        ).status
+        assertFalse(airplane.networkPresent)
+        assertFalse(airplane.journalAnswered)
+    }
+
     private fun flagsFor(plStatus: HarnessPlStatus): Pair<Boolean, Boolean> {
         val snapshot = phoneStatusSnapshotOf(
             backlog = HarnessBacklogStatus(plStatus, 0, emptyList()),

@@ -619,6 +619,7 @@ class RealBacklogStatusReader(
             calendarHeldForJournal = calendarHeldForJournal,
             activelyTransferring = transferring,
             syncingLingers = presented?.syncingLingers ?: false,
+            networkPresent = presented?.networkPresent ?: false,
         )
         return if (presented != null) backlog.copy(connection = presented.connection) else backlog
     }

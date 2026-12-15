@@ -113,6 +113,7 @@ data class HarnessBacklogStatus(
         if (plStatus.journalHeard()) PresentedConnection.CONNECTED else PresentedConnection.OFFLINE,
     val activelyTransferring: Boolean = false,
     val syncingLingers: Boolean = false,
+    val networkPresent: Boolean = false,
 )
 
 /**

@@ -82,6 +82,8 @@ fun pairStatusText(outcome: PairAttemptOutcome): String =
             phoneText("android.pairing.phone.already.connected.working.journal")
         PairAttemptOutcome.ExistingPairingUnreachable ->
             phoneText("android.pairing.couldn.t.check.journal.phone")
+        PairAttemptOutcome.DifferentJournalWhileUnreachable ->
+            phoneText("android.pairing.different.journal.while.unreachable")
         // ⛔ Not a scanner-state word, and ⛔ not `already pairing` either. `withPairLock` returns
         // null on TWO conditions — the camera lock and the sync drain gate — and on the scanner
         // path the camera leg is already held by the scan session, so a draining sync is the only
@@ -251,6 +253,8 @@ fun PairLinkDispatchResult.isRetryableSameLink(): Boolean = when (this) {
         PairAttemptOutcome.ExistingPairingActive -> false
         // The existing pairing's reachability is what failed to check, not this link.
         PairAttemptOutcome.ExistingPairingUnreachable -> true
+        // This code proved a different journal; retrying the same link cannot succeed without forgetting first.
+        PairAttemptOutcome.DifferentJournalWhileUnreachable -> false
         PairAttemptOutcome.Retry -> true
         is PairAttemptOutcome.NetworkUnavailable -> true
         // The answer came from whatever the phone's current network routed to; after a network

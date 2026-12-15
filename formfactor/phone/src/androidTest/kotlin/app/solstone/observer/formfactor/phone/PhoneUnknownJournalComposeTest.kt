@@ -128,7 +128,7 @@ class PhoneUnknownJournalComposeTest {
         composeRule.onNodeWithTag("statusPairAgain").performClick()
         assertEquals(1, pairAgain)
 
-        model = model.copy(refused = false)
+        model = model.copy(refused = false, connecting = true, networkPresent = true)
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("statusPairAgain").fetchSemanticsNodes().size)
     }

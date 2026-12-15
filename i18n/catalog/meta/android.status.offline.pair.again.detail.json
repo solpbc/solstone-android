@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner, inside status when the device is on a network but cannot reach the paired journal",
+  "context": "status pane explanation directly above the pair again button when offline with an active network",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "9543ed23c7157f8f032f21173e85592aa208e4875d51539036a79a3afb34daf3",
+  "risk": "account",
+  "auto_merge": true
+}

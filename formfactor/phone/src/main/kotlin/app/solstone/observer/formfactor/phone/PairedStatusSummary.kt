@@ -8,6 +8,7 @@ enum class PairedStatusLead {
     COUNT,
     MARK_LINE,
     REFUSED,
+    OFFLINE_UNREACHABLE,
     SYNCING_LINGER,
     WAITING_UNCOUNTED,
 }
@@ -91,10 +92,25 @@ fun pairedStatusSummary(
             action = false,
         )
     }
-    StatusPillKind.CONNECTING, StatusPillKind.OFFLINE -> PairedStatusSummary(
+    StatusPillKind.CONNECTING -> PairedStatusSummary(
         lead = PairedStatusLead.COUNT,
         markLineFollowsCount = false,
         subLine = true,
         action = false,
     )
+    StatusPillKind.OFFLINE -> if (model.pendingCount > 0) {
+        PairedStatusSummary(
+            lead = PairedStatusLead.COUNT,
+            markLineFollowsCount = false,
+            subLine = true,
+            action = false,
+        )
+    } else {
+        PairedStatusSummary(
+            lead = PairedStatusLead.OFFLINE_UNREACHABLE,
+            markLineFollowsCount = false,
+            subLine = true,
+            action = false,
+        )
+    }
 }

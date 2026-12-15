@@ -4,11 +4,19 @@
 package app.solstone.observer.harness
 
 import android.os.SystemClock
+import app.solstone.core.crypto.caSpkiFp16
+import app.solstone.core.crypto.instanceIdMatchesCa
+import app.solstone.core.crypto.pemToDer
+import app.solstone.core.crypto.sha256
+import app.solstone.core.crypto.sha256Hex
+import app.solstone.core.crypto.startsWith
 import app.solstone.core.diagnostics.PairingFact
 import app.solstone.core.diagnostics.pairingFactOf
 import app.solstone.core.identity.ClientCredentialStore
+import app.solstone.core.identity.GraphMutationResult
 import app.solstone.core.identity.IdentityMutator
 import app.solstone.core.identity.IdentityStore
+import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SilencedFact
@@ -16,6 +24,7 @@ import app.solstone.core.model.SourceState
 import app.solstone.core.pl.EndpointStore
 import app.solstone.core.pl.DirectPairLink
 import app.solstone.core.pl.DirectEndpoint
+import app.solstone.core.pl.PairLink
 import app.solstone.core.pl.RelayPairLink
 import app.solstone.core.pl.looksLikePairLink
 import app.solstone.core.pl.parsePairLink
@@ -333,12 +342,37 @@ class HarnessController(
         cameraLock.release()
     }
 
+    private class PinnedJournalIdentity(
+        val instanceId: String,
+        val caChainFingerprint: String,
+        val caDer: ByteArray,
+    )
+
+    private sealed interface ReplacementPreflight {
+        data class Block(val outcome: PairAttemptOutcome) : ReplacementPreflight
+        data class Proceed(val requiredSameJournal: PinnedJournalIdentity? = null) : ReplacementPreflight
+    }
+
+    private sealed interface StoredJournalMatch {
+        data class SameJournal(val identity: PinnedJournalIdentity) : StoredJournalMatch
+        data object DifferentJournal : StoredJournalMatch
+        data object Unverifiable : StoredJournalMatch
+    }
+
+    private data class AttemptResult<T>(
+        val value: T,
+        val accepted: Boolean,
+        val restored: Boolean,
+    )
+
     /**
      * Runs one pairing attempt, and puts back the pairing it replaced unless it [succeeded]. An
      * attempt that failed before installing anything leaves the committed pairing as it found it, so
-     * there is nothing to put back.
+     * there is nothing to put back. Acceptance is evaluated once before rollback so post-restore
+     * state can never masquerade as success, and an unexpected error while verifying acceptance
+     * still triggers rollback.
      */
-    private fun <T> restoringPriorUnless(succeeded: (T) -> Boolean, attempt: () -> T): T {
+    private fun <T> restoringPriorUnless(succeeded: (T) -> Boolean, attempt: () -> T): AttemptResult<T> {
         val before = committedPairing()
         val outcome = try {
             attempt()
@@ -346,102 +380,189 @@ class HarnessController(
             restorePriorIfReplaced(before)
             throw t
         }
-        if (!succeeded(outcome)) restorePriorIfReplaced(before)
-        return outcome
+        val accepted = runCatching { succeeded(outcome) }.getOrDefault(false)
+        val restored = if (!accepted) restorePriorIfReplaced(before) else true
+        return AttemptResult(outcome, accepted, restored)
     }
 
     private fun committedPairing(): app.solstone.core.identity.PairingGeneration? =
-        (publisher?.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.pairing
+        (publisher?.currentSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
 
-    private fun restorePriorIfReplaced(before: app.solstone.core.identity.PairingGeneration?) {
-        val activePublisher = publisher ?: return
-        val current = committedPairing() ?: return
-        if (current != before && activePublisher.canRestorePrior(current)) activePublisher.restorePrior(current)
+    private fun restorePriorIfReplaced(before: app.solstone.core.identity.PairingGeneration?): Boolean {
+        val activePublisher = publisher ?: return before == null
+        val current = committedPairing() ?: return before == null
+        if (current == before) return true
+        if (!activePublisher.canRestorePrior(current)) return false
+        return runCatching { activePublisher.restorePrior(current) is GraphMutationResult.Applied }
+            .getOrDefault(false)
     }
+
+    private fun isHttpPairSuccess(result: HarnessPairProbeResult): Boolean =
+        result.pairStatus in 200..299 && result.statusStatus in 200..299
+
+    private fun isHttpPairSuccess(outcome: PairAttemptOutcome): Boolean =
+        outcome is PairAttemptOutcome.Linked && isHttpPairSuccess(outcome.result)
 
     fun onScannedPairLink(rawText: String): HarnessPairProbeResult? {
         if (!looksLikePairLink(rawText)) return null
         val link = parsePairLink(rawText)
-        val result = withPairLock {
-            if (replacementPreflight() != null) {
-                null
-            } else {
-                restoringPriorUnless({ it.pairStatus in 200..299 && it.statusStatus in 200..299 }) {
-                    when (link) {
-                        is DirectPairLink -> runPairProbe(rawText)
-                        is RelayPairLink -> runRelayPairProbe(link)
+        val attempt = withPairLock {
+            when (val preflight = replacementPreflight(link)) {
+                is ReplacementPreflight.Block -> null
+                is ReplacementPreflight.Proceed -> {
+                    val required = preflight.requiredSameJournal
+                    val run = restoringPriorUnless({
+                        isHttpPairSuccess(it) && (required == null || committedMatchesPinnedJournal(required))
+                    }) {
+                        when (link) {
+                            is DirectPairLink -> runPairProbe(rawText)
+                            is RelayPairLink -> runRelayPairProbe(link)
+                        }
+                    }
+                    if (!run.accepted && required != null && isHttpPairSuccess(run.value)) {
+                        null
+                    } else {
+                        run
                     }
                 }
             }
         }
-        if (result != null && result.pairStatus in 200..299 && result.statusStatus in 200..299) {
+        if (attempt != null && attempt.accepted) {
             notePairingCommitted()
         }
-        return result
+        return attempt?.value
     }
 
     fun onScannedPairLinkClassified(rawText: String): PairAttemptOutcome {
         if (!looksLikePairLink(rawText)) return PairAttemptOutcome.Retry
         val link = parsePairLink(rawText)
-        val outcome = withPairLock {
-            replacementPreflight() ?: restoringPriorUnless({
-                it is PairAttemptOutcome.Linked && it.result.pairStatus in 200..299 && it.result.statusStatus in 200..299
-            }) {
-                when (link) {
-                    is RelayPairLink -> try {
-                        PairAttemptOutcome.Linked(runRelayPairProbe(link))
-                    } catch (e: Throwable) {
-                        val endpoint = runCatching { relayPairEndpoint(link) }
-                            .getOrElse { DirectEndpoint("", 443) }
-                        classifyPairException(e, endpoint.host, endpoint.port, PairRoute.RELAY, isUsableNetworkPresent)
+        val attempt = withPairLock {
+            when (val preflight = replacementPreflight(link)) {
+                is ReplacementPreflight.Block -> AttemptResult(preflight.outcome, accepted = false, restored = true)
+                is ReplacementPreflight.Proceed -> {
+                    val required = preflight.requiredSameJournal
+                    val run = restoringPriorUnless({
+                        isHttpPairSuccess(it) && (required == null || committedMatchesPinnedJournal(required))
+                    }) {
+                        when (link) {
+                            is RelayPairLink -> try {
+                                PairAttemptOutcome.Linked(runRelayPairProbe(link))
+                            } catch (e: Throwable) {
+                                val endpoint = runCatching { relayPairEndpoint(link) }
+                                    .getOrElse { DirectEndpoint("", 443) }
+                                classifyPairException(e, endpoint.host, endpoint.port, PairRoute.RELAY, isUsableNetworkPresent)
+                            }
+                            is DirectPairLink -> try {
+                                PairAttemptOutcome.Linked(runPairProbe(rawText))
+                            } catch (e: Throwable) {
+                                val endpoint = link.endpoint()
+                                classifyPairException(e, endpoint.host, endpoint.port, PairRoute.DIRECT, isUsableNetworkPresent)
+                            }
+                        }
                     }
-                    is DirectPairLink -> try {
-                        PairAttemptOutcome.Linked(runPairProbe(rawText))
-                    } catch (e: Throwable) {
-                        val endpoint = link.endpoint()
-                        classifyPairException(e, endpoint.host, endpoint.port, PairRoute.DIRECT, isUsableNetworkPresent)
+                    if (!run.accepted && required != null && isHttpPairSuccess(run.value)) {
+                        val rejected = if (run.restored) {
+                            PairAttemptOutcome.DifferentJournalWhileUnreachable
+                        } else {
+                            PairAttemptOutcome.OtherFailure("RestorePriorFailed", null)
+                        }
+                        AttemptResult(rejected, accepted = false, restored = run.restored)
+                    } else {
+                        run
                     }
                 }
             }
         } ?: return PairAttemptOutcome.Retry
-        if (
-            outcome is PairAttemptOutcome.Linked &&
-            outcome.result.pairStatus in 200..299 &&
-            outcome.result.statusStatus in 200..299
-        ) {
+        if (attempt.accepted) {
             notePairingCommitted()
         }
-        return outcome
+        return attempt.value
     }
 
     /**
      * A revoked pairing is deliberately not treated as current: pairing a fresh link is its repair.
      * A current pairing, however, must prove it is dead before this device changes credentials.
      *
-     * A peer answering where the paired journal should be, with no leg reaching that journal, is the
-     * one state where an unreachable pairing may be replaced. Only the owner can tell a reset journal
-     * from another device holding the address, and a changed certificate is a re-pair: refusing here
-     * would leave the notice's own `pair again` a dead end. A journal refusing this device has proven
-     * its pairing dead, the same as a revoked one. Both rest on the mark question, which can put the
-     * prior pairing back, so an app that asks no question replaces nothing this way.
+     * Three narrow states allow an existing pairing to be replaced when the app asks the mark
+     * question (which holds the prior pairing aside so `no` puts it back):
+     * - A journal refusing this device has proven its pairing dead, the same as a revoked one.
+     * - A peer answering where the paired journal should be, with no leg reaching that journal,
+     *   lets the owner compare marks and repair a reset journal.
+     * - When every saved route is silent (`PairedButUnreachable`, no leg answered by the journal),
+     *   a fresh code whose CA pin matches this device's verified pinned CA may dial to restore reach
+     *   to that same journal, subject to exact full-CA proof before the replacement is admitted.
      */
-    private fun replacementPreflight(): PairAttemptOutcome? {
-        if (pairingFact() != PairingFact.PAIRED) return null
+    private fun replacementPreflight(link: PairLink): ReplacementPreflight {
+        if (pairingFact() != PairingFact.PAIRED) return ReplacementPreflight.Proceed()
         val status = probePlStatus()
         val answerable = consultsConfirmation()
-        if (answerable && status.journalRefusesThisDevice()) return null
+        if (answerable && status.journalRefusesThisDevice()) return ReplacementPreflight.Proceed()
         return when (status) {
-            is HarnessPlStatus.Reachable -> PairAttemptOutcome.ExistingPairingActive
-            is HarnessPlStatus.PairedButUnreachable ->
-                if (answerable && status.unknownJournal != null && !status.journalAnswered) {
-                    null
-                } else {
-                    PairAttemptOutcome.ExistingPairingUnreachable
+            is HarnessPlStatus.Reachable -> ReplacementPreflight.Block(PairAttemptOutcome.ExistingPairingActive)
+            is HarnessPlStatus.PairedButUnreachable -> when {
+                answerable && status.unknownJournal != null && !status.journalAnswered ->
+                    ReplacementPreflight.Proceed()
+                answerable && !status.journalAnswered -> when (val match = classifyLinkAgainstPinnedJournal(link)) {
+                    is StoredJournalMatch.SameJournal -> ReplacementPreflight.Proceed(requiredSameJournal = match.identity)
+                    StoredJournalMatch.DifferentJournal ->
+                        ReplacementPreflight.Block(PairAttemptOutcome.DifferentJournalWhileUnreachable)
+                    StoredJournalMatch.Unverifiable ->
+                        ReplacementPreflight.Block(PairAttemptOutcome.ExistingPairingUnreachable)
                 }
+                else -> ReplacementPreflight.Block(PairAttemptOutcome.ExistingPairingUnreachable)
+            }
             // The persisted pairing fact and the probe disagree: the current journal record is
             // gone, so this is the same repair path as a journal-side revocation.
-            HarnessPlStatus.NotPaired -> null
+            HarnessPlStatus.NotPaired -> ReplacementPreflight.Proceed()
         }
+    }
+
+    private fun classifyLinkAgainstPinnedJournal(link: PairLink): StoredJournalMatch {
+        val activePublisher = publisher ?: return StoredJournalMatch.Unverifiable
+        val snapshot = activePublisher.currentSnapshot() as? PairingGraphSnapshot.Committed
+            ?: return StoredJournalMatch.Unverifiable
+        if (snapshot.home.state != IdentityState.PAIRED) return StoredJournalMatch.Unverifiable
+        val caPem = runCatching { activePublisher.pinnedCaPem(snapshot.pairing) }.getOrNull()
+            ?: return StoredJournalMatch.Unverifiable
+        if (runCatching { instanceIdMatchesCa(snapshot.home.instanceId, caPem) }.getOrNull() != true) {
+            return StoredJournalMatch.Unverifiable
+        }
+        val caDer = runCatching { pemToDer(caPem, "CERTIFICATE") }.getOrNull()
+            ?: return StoredJournalMatch.Unverifiable
+        if ("sha256:" + sha256Hex(caDer) != snapshot.home.caChainFingerprint) {
+            return StoredJournalMatch.Unverifiable
+        }
+        val matchesPin = when (link) {
+            is DirectPairLink ->
+                link.caFingerprintPrefix.size == 16 && startsWith(sha256(caDer), link.caFingerprintPrefix)
+            is RelayPairLink -> {
+                if (link.caFpSpki.size != 16) return StoredJournalMatch.DifferentJournal
+                val storedSpkiFp = runCatching { caSpkiFp16(caPem) }.getOrNull()
+                    ?: return StoredJournalMatch.Unverifiable
+                storedSpkiFp.contentEquals(link.caFpSpki)
+            }
+        }
+        return if (matchesPin) {
+            StoredJournalMatch.SameJournal(
+                PinnedJournalIdentity(
+                    instanceId = snapshot.home.instanceId,
+                    caChainFingerprint = snapshot.home.caChainFingerprint,
+                    caDer = caDer,
+                ),
+            )
+        } else {
+            StoredJournalMatch.DifferentJournal
+        }
+    }
+
+    private fun committedMatchesPinnedJournal(expected: PinnedJournalIdentity): Boolean {
+        val activePublisher = publisher ?: return false
+        val snapshot = activePublisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return false
+        if (snapshot.home.instanceId != expected.instanceId) return false
+        if (snapshot.home.caChainFingerprint != expected.caChainFingerprint) return false
+        val caPem = runCatching { activePublisher.pinnedCaPem(snapshot.pairing) }.getOrNull() ?: return false
+        val caDer = runCatching { pemToDer(caPem, "CERTIFICATE") }.getOrNull() ?: return false
+        return caDer.contentEquals(expected.caDer)
     }
 
     private fun notePairingCommitted() {

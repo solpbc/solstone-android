@@ -21,6 +21,12 @@ sealed interface PairAttemptOutcome {
 
     /** The existing pairing cannot be checked, so it must not be replaced on a guess. */
     data object ExistingPairingUnreachable : PairAttemptOutcome
+
+    /**
+     * The existing pairing cannot be reached on its saved routes, its stored CA is verified, and
+     * the incoming pairing code proves a different journal.
+     */
+    data object DifferentJournalWhileUnreachable : PairAttemptOutcome
     data object Retry : PairAttemptOutcome
     data class NetworkUnavailable(
         val failure: ConnectivityFailure,

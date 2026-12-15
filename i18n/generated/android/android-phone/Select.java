@@ -680,6 +680,7 @@ public final class Select {
             case "android.pairing.couldn.t.reach.journal.at": return "m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e6174";
             case "android.pairing.couldn.t.reach.journal.at.n2": return "m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e61742e6e32";
             case "android.pairing.device.isn.t.network.get": return "m616e64726f69642e70616972696e672e6465766963652e69736e2e742e6e6574776f726b2e676574";
+            case "android.pairing.different.journal.while.unreachable": return "m616e64726f69642e70616972696e672e646966666572656e742e6a6f75726e616c2e7768696c652e756e726561636861626c65";
             case "android.pairing.enter.valid.pairing.link.from": return "m616e64726f69642e70616972696e672e656e7465722e76616c69642e70616972696e672e6c696e6b2e66726f6d";
             case "android.pairing.journal.s.computer.open.network": return "m616e64726f69642e70616972696e672e6a6f75726e616c2e732e636f6d70757465722e6f70656e2e6e6574776f726b";
             case "android.pairing.looking.code": return "m616e64726f69642e70616972696e672e6c6f6f6b696e672e636f6465";
@@ -1010,6 +1011,7 @@ public final class Select {
             case "android.status.nothing.waiting.goes.into.journal": return "m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e676f65732e696e746f2e6a6f75726e616c";
             case "android.status.nothing.waiting.sync": return "m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e73796e63";
             case "android.status.offline.model.pendingcount.waiting": return "m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67";
+            case "android.status.offline.pair.again.detail": return "m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c";
             case "android.status.open.import.review.start": return "m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274";
             case "android.status.open.import.see.why": return "m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879";
             case "android.status.pairagainwaiting": return "m616e64726f69642e7374617475732e70616972616761696e77616974696e67";

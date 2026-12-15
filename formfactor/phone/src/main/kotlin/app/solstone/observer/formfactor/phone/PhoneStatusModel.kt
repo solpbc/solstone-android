@@ -80,6 +80,10 @@ data class PhoneStatusModel(
     val activelyTransferring: Boolean = false,
     /** True during the 1.5s post-drain linger after an active transfer finishes draining to 0. */
     val syncingLingers: Boolean = false,
+    /** True when the device has an active network while reading this status; fails closed to false. */
+    val networkPresent: Boolean = false,
+    /** True when the paired journal itself answered a leg on the last unreachable probe (e.g. alert 46). */
+    val journalAnswered: Boolean = false,
 )
 
 data class PhoneJournalFacts(
@@ -124,6 +128,8 @@ val STATUS_UNKNOWN_RECOVERY_LEAD get() = phoneText("android.status.unfinished.it
 val STATUS_WAITING_TO_SYNC_LEAD get() = phoneText("android.status.waiting.sync")
 val STATUS_ON_THIS_DEVICE get() = phoneText("android.import.device")
 val STATUS_REFUSED_LEAD get() = phoneText("android.status.journalstoppedacceptingdevice")
+val STATUS_CANT_REACH_JOURNAL get() = phoneText("android.migration.can.t.reach.journal")
+val OFFLINE_PAIR_AGAIN_DETAIL get() = phoneText("android.status.offline.pair.again.detail")
 private val REFUSED_BODY get() = phoneText("android.status.anythingwaitingstayshere")
 val PAIR_AGAIN get() = phoneText("android.migration.pair.again")
 private val MARK_LINE get() = phoneText("android.status.waiting.confirm.journal.s.mark")
@@ -275,6 +281,11 @@ fun statusPaneCopy(
     val showUnknown = model.gateOpen && model.unknownUnseen
     val notice = showGap || showUnknown
     val kind = statusPillKind(model, nowEpochMs, zone)
+    val offlinePairAgain = kind == StatusPillKind.OFFLINE &&
+        model.connectivityKnown &&
+        model.networkPresent &&
+        !model.journalAnswered &&
+        !model.awaitingMarkConfirmation
     val effectiveImportsNeedYou = importsNeedYou || model.importsNeedAttention
     val effectiveImportsReview = maxOf(importsReadyToReview, model.importReviewCount)
     val effectiveImportsHeldForJournal = importsHeldForJournal || model.importsHeldForJournal
@@ -292,6 +303,7 @@ fun statusPaneCopy(
         PairedStatusLead.COUNT -> null
         PairedStatusLead.MARK_LINE -> MARK_LINE
         PairedStatusLead.REFUSED -> STATUS_REFUSED_LEAD
+        PairedStatusLead.OFFLINE_UNREACHABLE -> STATUS_CANT_REACH_JOURNAL
         PairedStatusLead.CAUGHT_UP -> caughtUpLead
         PairedStatusLead.SYNCING_LINGER -> phoneText("android.status.syncing.journal")
         PairedStatusLead.WAITING_UNCOUNTED -> STATUS_WAITING_TO_SYNC_LEAD
@@ -324,7 +336,18 @@ fun statusPaneCopy(
             } else {
                 lines += STATUS_ON_THIS_DEVICE
             }
-            StatusPillKind.CONNECTING, StatusPillKind.OFFLINE -> lines += STATUS_ON_THIS_DEVICE
+            StatusPillKind.CONNECTING -> lines += STATUS_ON_THIS_DEVICE
+            StatusPillKind.OFFLINE -> {
+                if (model.pendingCount > 0) {
+                    lines += STATUS_ON_THIS_DEVICE
+                    if (offlinePairAgain) {
+                        lines += STATUS_CANT_REACH_JOURNAL
+                        lines += OFFLINE_PAIR_AGAIN_DETAIL
+                    }
+                } else if (offlinePairAgain) {
+                    lines += OFFLINE_PAIR_AGAIN_DETAIL
+                }
+            }
             StatusPillKind.REFUSED -> lines += REFUSED_BODY
             StatusPillKind.AWAITING_MARK_CONFIRMATION -> lines += phoneText("android.status.nothing.waiting.goes.into.journal")
             StatusPillKind.NOT_PAIRED -> Unit
@@ -370,7 +393,7 @@ fun statusPaneCopy(
             lead = lead,
             lines = lines + noticeLines,
             confirm = summary.action,
-            pairAgain = kind == StatusPillKind.REFUSED,
+            pairAgain = kind == StatusPillKind.REFUSED || offlinePairAgain,
             pulsingSyncLine = kind == StatusPillKind.SYNCING,
         )
     }

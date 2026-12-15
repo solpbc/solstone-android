@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.push.needs.attention" to PhoneMessage("m616e64726f69642e707573682e6e656564732e617474656e74696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "needs attention"))),
     "android.push.off" to PhoneMessage("m616e64726f69642e707573682e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off"))),
     "android.push.on" to PhoneMessage("m616e64726f69642e707573682e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on"))),
     "android.push.setting.up" to PhoneMessage("m616e64726f69642e707573682e73657474696e672e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "setting up"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.setup.opensetuppage" to PhoneMessage("m616e64726f69642e73657475702e6f70656e736574757070616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open the setup page"))),
     "android.setup.photos.files" to PhoneMessage("m616e64726f69642e73657475702e70686f746f732e66696c6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "photos and files"))),
     "android.setup.scanpairingcode" to PhoneMessage("m616e64726f69642e73657475702e7363616e70616972696e67636f6465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scan its pairing code"))),
-    "android.setup.send.yourself.link" to PhoneMessage("m616e64726f69642e73657475702e73656e642e796f757273656c662e6c696e6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send yourself the link"))),
 )

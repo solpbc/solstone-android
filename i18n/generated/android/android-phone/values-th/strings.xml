@@ -763,6 +763,7 @@
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e6174">"ติดต่อ journal ของคุณที่ ⁨%1$s⁩ ไม่ได้ ตรวจว่า journal กำลังทำงาน แล้วลองอีกครั้ง"</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e61742e6e32">"ติดต่อ journal ของคุณที่ ⁨%1$s⁩ ไม่ได้ ตรวจว่า journal กำลังทำงานและอยู่ใน wi-fi เดียวกัน แล้วลองอีกครั้ง บางเครือข่ายไม่ให้อุปกรณ์เชื่อมต่อกันโดยตรง คุณยังสลับ journal ไปใช้เครือข่ายส่วนตัวเพื่อจับคู่จากที่ไหนก็ได้"</string>
   <string name="m616e64726f69642e70616972696e672e6465766963652e69736e2e742e6e6574776f726b2e676574">"อุปกรณ์นี้ไม่ได้เชื่อมต่อเครือข่าย เชื่อมต่อแล้วลองอีกครั้ง สิ่งที่แอป solstone รับไว้ยังอยู่บนอุปกรณ์นี้ และจะไปยัง journal ของคุณทันทีที่ติดต่อได้"</string>
+  <string name="m616e64726f69642e70616972696e672e646966666572656e742e6a6f75726e616c2e7768696c652e756e726561636861626c65">"that code is for a different journal, and your current journal couldn't be reached, so nothing changed. try again with a fresh code from your current journal, or forget it in settings to connect a different one."</string>
   <string name="m616e64726f69642e70616972696e672e656e7465722e76616c69642e70616972696e672e6c696e6b2e66726f6d">"ป้อนลิงก์จับคู่ที่ใช้ได้จาก journal ของคุณ"</string>
   <string name="m616e64726f69642e70616972696e672e6a6f75726e616c2e732e636f6d70757465722e6f70656e2e6e6574776f726b">"บนคอมพิวเตอร์ที่มี journal ของคุณ เปิด \"network\" แล้วเลือก \"pair a device\" จากนั้นสแกนรหัสที่แสดง"</string>
   <string name="m616e64726f69642e70616972696e672e6c6f6f6b696e672e636f6465">"กำลังหารหัส"</string>
@@ -1111,6 +1112,7 @@
   <plurals name="m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="other">"ออฟไลน์ · รออยู่ ⁨%1$s⁩ รายการ"</item>
   </plurals>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"if your journal is running and this keeps happening, its addresses may have changed. pairing again gives this device the current ones."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"เปิด \"นำเข้า\" เพื่อตรวจทานและเริ่ม"</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"เปิดหน้านำเข้าเพื่อดูเหตุผล"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

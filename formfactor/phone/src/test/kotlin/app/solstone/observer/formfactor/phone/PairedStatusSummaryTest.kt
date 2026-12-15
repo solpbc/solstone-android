@@ -149,4 +149,24 @@ class PairedStatusSummaryTest {
         assertTrue(summary.subLine)
         assertFalse(summary.action)
     }
+
+    @Test
+    fun offlineWithNothingPendingLeadsWithUnreachableInsteadOfZero() {
+        val summary = pairedStatusSummary(
+            PhoneStatusModel(
+                paired = true,
+                online = false,
+                pendingCount = 0,
+                hasContentPending = false,
+                awaitingMarkConfirmation = false,
+                recoveryCompleted = true,
+                audioAwaitingCustody = false,
+            ),
+        )
+        assertNotNull(summary)
+        assertEquals(PairedStatusLead.OFFLINE_UNREACHABLE, summary.lead)
+        assertFalse(summary.markLineFollowsCount)
+        assertTrue(summary.subLine)
+        assertFalse(summary.action)
+    }
 }

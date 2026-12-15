@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
+    "android.source.lastcheck2" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b32", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s at last check-in"))),
     "android.source.licenses" to PhoneMessage("m616e64726f69642e736f757263652e6c6963656e736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "licenses"))),
     "android.source.location.services.off" to PhoneMessage("m616e64726f69642e736f757263652e6c6f636174696f6e2e73657276696365732e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "location is off on this device."))),
     "android.source.manage.local.storage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage local storage"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
     "android.status.model.pendingcount.waiting" to PhoneMessage("m616e64726f69642e7374617475732e6d6f64656c2e70656e64696e67636f756e742e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s waiting", "other" to "%1\$s waiting"))),
     "android.status.n0.syncing" to PhoneMessage("m616e64726f69642e7374617475732e6e302e73796e63696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s syncing", "other" to "%1\$s syncing"))),
     "android.status.nothing.waiting.goes.into.journal" to PhoneMessage("m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e676f65732e696e746f2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing waiting goes into your journal until you do."))),
-    "android.status.nothing.waiting.sync" to PhoneMessage("m616e64726f69642e7374617475732e6e6f7468696e672e77616974696e672e73796e63", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing waiting to sync"))),
 )

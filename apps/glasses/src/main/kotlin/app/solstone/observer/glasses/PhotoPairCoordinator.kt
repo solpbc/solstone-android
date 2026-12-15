@@ -153,6 +153,7 @@ class PhotoPairCoordinator(private val seams: PhotoPairSeams) {
             }
             PairAttemptOutcome.ExistingPairingActive -> seams.log("relay-pair outcome=ExistingPairingActive")
             PairAttemptOutcome.ExistingPairingUnreachable -> seams.log("relay-pair outcome=ExistingPairingUnreachable")
+            PairAttemptOutcome.DifferentJournalWhileUnreachable -> seams.log("relay-pair outcome=DifferentJournalWhileUnreachable")
             PairAttemptOutcome.Retry -> seams.log("relay-pair outcome=Retry")
             is PairAttemptOutcome.NotVerified -> seams.log("relay-pair outcome=NotVerified")
         }

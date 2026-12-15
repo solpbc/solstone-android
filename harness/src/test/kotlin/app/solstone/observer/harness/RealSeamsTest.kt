@@ -128,6 +128,20 @@ class RealSeamsTest {
 
         val status = reader.read()
         assertNull(status.journalVersion)
+        assertEquals(false, status.networkPresent)
+    }
+
+    @Test
+    fun backlogStatusReaderForwardsPresentedNetworkPresent() {
+        val reader = RealBacklogStatusReader(
+            dao = TestSegmentDao(),
+            plStatus = { HarnessPlStatus.PairedButUnreachable("offline") },
+            present = { pending, _ -> PresentedStatus(PresentedConnection.OFFLINE, pending, networkPresent = true) },
+        )
+
+        val status = reader.read()
+        assertEquals(PresentedConnection.OFFLINE, status.connection)
+        assertEquals(true, status.networkPresent)
     }
 
     @Test

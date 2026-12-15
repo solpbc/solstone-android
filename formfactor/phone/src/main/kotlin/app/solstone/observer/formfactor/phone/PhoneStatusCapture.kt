@@ -53,7 +53,13 @@ fun resolvePhoneStatusCapture(
         PhoneStatusCapture.LOADING -> LoadState.Loading
         PhoneStatusCapture.FAILED -> LoadState.Failed(CapturedPhoneStatusFailure)
         PhoneStatusCapture.UNPAIRED -> capturedStatusState(paired = false, online = false, pendingCount = 0, awaitingMarkConfirmation = false)
-        PhoneStatusCapture.PAIRED_OFFLINE -> capturedStatusState(paired = true, online = false, pendingCount = 1, awaitingMarkConfirmation = false)
+        PhoneStatusCapture.PAIRED_OFFLINE -> capturedStatusState(
+            paired = true,
+            online = false,
+            pendingCount = 1,
+            awaitingMarkConfirmation = false,
+            networkPresent = true,
+        )
         PhoneStatusCapture.PAIRED_CAUGHT_UP -> capturedStatusState(paired = true, online = true, pendingCount = 0, awaitingMarkConfirmation = false)
         PhoneStatusCapture.PAIRED_AWAITING_MARK -> capturedStatusState(paired = true, online = true, pendingCount = 0, awaitingMarkConfirmation = true)
         PhoneStatusCapture.PAIRED_UNKNOWN_JOURNALS -> capturedStatusState(
@@ -74,6 +80,7 @@ private fun capturedStatusState(
     awaitingMarkConfirmation: Boolean = false,
     unknownJournals: List<UnknownJournalSighting> = emptyList(),
     refused: Boolean = false,
+    networkPresent: Boolean = false,
 ): LoadState<PhoneStatusSnapshot> {
     val waiting = if (pendingCount > 0) {
         listOf(SourceStatus("audio", SourceWish.On, SourceState.ON, ReasonCode.NONE))
@@ -92,6 +99,7 @@ private fun capturedStatusState(
                 audioAwaitingCustody = false,
                 unknownJournals = unknownJournals,
                 refused = refused,
+                networkPresent = networkPresent,
             ),
             waiting = waiting,
         ),

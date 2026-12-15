@@ -52,6 +52,7 @@ class QrPairingRendererTest {
             pairStatusText(PairAttemptOutcome.OtherFailure("IOException", null)),
             pairStatusText(PairAttemptOutcome.ExistingPairingActive),
             pairStatusText(PairAttemptOutcome.ExistingPairingUnreachable),
+            pairStatusText(PairAttemptOutcome.DifferentJournalWhileUnreachable),
             pairStatusText(PairAttemptOutcome.WindowClosed(410)),
             pairStatusText(PairAttemptOutcome.WindowClosed(401)),
             pairStatusText(networkFailure(ConnectivityFailure.DEVICE_OFFLINE)),
@@ -166,6 +167,7 @@ class QrPairingRendererTest {
             PairAttemptOutcome.OtherFailure("IOException", null),
             PairAttemptOutcome.ExistingPairingActive,
             PairAttemptOutcome.ExistingPairingUnreachable,
+            PairAttemptOutcome.DifferentJournalWhileUnreachable,
         )
 
         outcomes.forEach { outcome ->
@@ -436,6 +438,9 @@ class QrPairingRendererTest {
         )
         assertTrue(
             PairLinkDispatchResult.Attempted(PairAttemptOutcome.ExistingPairingUnreachable).isRetryableSameLink(),
+        )
+        assertFalse(
+            PairLinkDispatchResult.Attempted(PairAttemptOutcome.DifferentJournalWhileUnreachable).isRetryableSameLink(),
         )
         assertTrue(
             PairLinkDispatchResult.Attempted(PairAttemptOutcome.Retry).isRetryableSameLink(),

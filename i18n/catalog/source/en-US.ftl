@@ -586,6 +586,7 @@ android.pairing.couldn.t.find.journal.at = couldn't find your journal at { $endp
 android.pairing.couldn.t.reach.journal.at = couldn't reach your journal at { $outcome }. make sure it's running, then try again.
 android.pairing.couldn.t.reach.journal.at.n2 = couldn't reach your journal at { $outcome }. make sure it's running and on the same wi-fi, then try again. some networks block devices from connecting directly. you can also switch your journal to private network to pair from anywhere.
 android.pairing.device.isn.t.network.get = this device isn't on a network. get back on a network and try again. what the solstone app has taken in is on this device, and goes to your journal as soon as it can reach it.
+android.pairing.different.journal.while.unreachable = that code is for a different journal, and your current journal couldn't be reached, so nothing changed. try again with a fresh code from your current journal, or forget it in settings to connect a different one.
 android.pairing.enter.valid.pairing.link.from = enter a valid pairing link from your journal.
 android.pairing.journal.s.computer.open.network = on your journal's computer, open "{ $networklabel }" and choose "{ $pairadevice }". then scan the code it shows.
 android.pairing.looking.code = looking for a code
@@ -929,6 +930,7 @@ android.status.offline.model.pendingcount.waiting =
         [one] offline · { $count } waiting
        *[other] offline · { $count } waiting
     }
+android.status.offline.pair.again.detail = if your journal is running and this keeps happening, its addresses may have changed. pairing again gives this device the current ones.
 android.status.open.import.review.start = open import to review and start.
 android.status.open.import.see.why = open import to see why
 android.status.pairagainwaiting =

@@ -23,6 +23,7 @@ android {
 
 dependencies {
     api(project(":core:i18n"))
+    implementation(project(":core:crypto"))
     implementation(project(":core:diagnostics"))
     implementation(project(":core:model"))
     implementation(project(":core:sources"))
@@ -42,5 +43,4 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
     testImplementation(project(":testing"))
-    testImplementation(project(":core:crypto"))
 }
