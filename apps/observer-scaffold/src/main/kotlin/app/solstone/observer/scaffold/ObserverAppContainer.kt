@@ -180,13 +180,19 @@ class ObserverAppContainer(
         }
     }
     private val lifecycle = IdempotentPipelineLifecycle(
-        startForeground = { ObserverForegroundService.startFromVisibleContext(context) },
+        startForeground = {
+            ObserverForegroundService.startFromVisibleContext(context)
+            wakeStatusPoll()
+        },
         stopForeground = { ObserverForegroundService.stop(context) },
         buildPipeline = ::newPipeline,
         startPipeline = { it.start() },
         stopPipeline = { it.stop() },
         isRunning = { sourceSnapshot().engineRunning },
-        onActiveChanged = { activePipeline = it },
+        onActiveChanged = {
+            activePipeline = it
+            if (it != null) wakeStatusPoll()
+        },
         canStart = { recoveryCompleted },
         onStartDeferred = { deferredStartMode = ObserverStartMode.VisibleStart },
         onAlreadyForegroundStartDeferred = { deferredStartMode = ObserverStartMode.ForegroundServiceStart },
@@ -261,12 +267,17 @@ class ObserverAppContainer(
     private val checkQueued = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun requestCheck() {
+        if (recoveryClosed) return
         if (!checkQueued.compareAndSet(false, true)) return
         try {
             checks.execute {
                 checkQueued.set(false)
+                if (recoveryClosed) return@execute
                 val checked = runCatching { controller.checkIfDue() }.getOrDefault(false)
-                if (checked) refreshStatusInBackground()
+                if (checked) {
+                    refreshStatusInBackground()
+                    reschedulePollIfBackgroundIdle()
+                }
             }
         } catch (_: RejectedExecutionException) {
             checkQueued.set(false)
@@ -274,6 +285,7 @@ class ObserverAppContainer(
     }
 
     private fun refreshStatusInBackground() {
+        if (recoveryClosed) return
         try {
             background.execute {
                 runCatching { backgroundStatusRefreshListener?.invoke() }
@@ -287,42 +299,104 @@ class ObserverAppContainer(
 
     /** The presented connection or active-transfer window can change between ticks (grace, dwell, linger, 15s decay); redraw then. */
     private fun scheduleConnectionChange() {
+        if (recoveryClosed) return
         val connectionInMs = runCatching { controller.connectionChangeInMs() }.getOrNull()
         val tracker = app.solstone.platform.work.SyncTransferActivity.tracker
         val nowMs = tracker.nowMs()
         val transferDecayInMs = tracker.nextDecayAtMs(nowMs)?.let { (it - nowMs).coerceAtLeast(0L) }
-        val delayMs = computeNextStatusWakeDelayMs(connectionInMs, transferDecayInMs) ?: return
+        val delayMs = computeNextStatusWakeDelayMs(
+            connectionChangeInMs = connectionInMs,
+            transferDecayInMs = transferDecayInMs,
+            pollIntervalMs = currentPollIntervalMs(),
+        ) ?: return
         mainHandler.removeCallbacks(connectionChangeRunnable)
         mainHandler.postDelayed(connectionChangeRunnable, delayMs)
     }
+
+    private val foregroundLock = Any()
+    private val activeForegroundOwners = mutableSetOf<String>()
+    @Volatile private var ownerInForeground = false
 
     /**
      * The app's window came to the foreground or left it. In the foreground the journal is checked
      * more often, and coming forward checks at once when one is due.
      */
-    fun onOwnerForeground(inForeground: Boolean) {
-        controller.onForeground(inForeground)
-        if (!inForeground) return
-        requestCheck()
-        scheduleConnectionChange()
+    fun onOwnerForeground(inForeground: Boolean, ownerKey: String = DEFAULT_FOREGROUND_OWNER) {
+        val (becameForeground, nowInForeground) = synchronized(foregroundLock) {
+            val was = activeForegroundOwners.isNotEmpty()
+            if (inForeground) activeForegroundOwners.add(ownerKey) else activeForegroundOwners.remove(ownerKey)
+            val now = activeForegroundOwners.isNotEmpty()
+            ownerInForeground = now
+            Pair(!was && now, now)
+        }
+        controller.onForeground(nowInForeground)
+        if (!nowInForeground) return
+        if (becameForeground) {
+            wakeStatusPoll()
+        } else {
+            requestCheck()
+            scheduleConnectionChange()
+        }
+    }
+
+    private fun isBackgroundIdle(): Boolean =
+        !ownerInForeground &&
+            ObserverForegroundService.heldCaptureForegroundTypes == null &&
+            !controller.desiredOn
+
+    private fun currentPollIntervalMs(): Long = statusPollIntervalMs(
+        inForeground = ownerInForeground,
+        fgsLive = ObserverForegroundService.heldCaptureForegroundTypes != null,
+        desiredOn = controller.desiredOn,
+        nextBackgroundCheckInMs = if (isBackgroundIdle()) {
+            runCatching { controller.nextBackgroundCheckInMs() }.getOrNull()
+        } else {
+            null
+        },
+    )
+
+    private fun wakeStatusPoll() {
+        if (recoveryClosed) return
+        mainHandler.post {
+            if (recoveryClosed) return@post
+            mainHandler.removeCallbacks(pollRunnable)
+            mainHandler.post(pollRunnable)
+        }
+    }
+
+    private fun reschedulePollIfBackgroundIdle() {
+        if (recoveryClosed || !isBackgroundIdle()) return
+        mainHandler.post {
+            if (recoveryClosed || !isBackgroundIdle()) return@post
+            mainHandler.removeCallbacks(pollRunnable)
+            mainHandler.postDelayed(pollRunnable, currentPollIntervalMs())
+        }
     }
 
     private val pollRunnable = object : Runnable {
         override fun run() {
+            if (recoveryClosed) return
             journalCacheCoordinator.requestRoutinePass()
             requestCheck()
-            background.execute {
-                runCatching { controller.reconcile(ObserverStartMode.Rehydrate) }
-                runCatching {
-                    val current = controller.diagnostics()
-                    previousDiagnostics = current
-                    backgroundStatusRefreshListener?.invoke()
-                    sources.refreshSubscribersIfChanged()
-                    refreshServiceNotification(current)
+            try {
+                background.execute {
+                    if (recoveryClosed) return@execute
+                    runCatching { controller.reconcile(ObserverStartMode.Rehydrate) }
+                    runCatching {
+                        val current = controller.diagnostics()
+                        previousDiagnostics = current
+                        backgroundStatusRefreshListener?.invoke()
+                        sources.refreshSubscribersIfChanged()
+                        refreshServiceNotification(current)
+                    }
+                    scheduleConnectionChange()
                 }
-                scheduleConnectionChange()
+            } catch (_: RejectedExecutionException) {
+                return
             }
-            mainHandler.postDelayed(this, STATUS_POLL_INTERVAL_MS)
+            if (!recoveryClosed) {
+                mainHandler.postDelayed(this, currentPollIntervalMs())
+            }
         }
     }
 
@@ -448,9 +522,13 @@ class ObserverAppContainer(
 
     /** A pairing that commits now, not at the next process start. */
     fun applyPairedJournal() {
-        background.execute {
-            if (recoveryClosed) return@execute
-            captureSetup.gaps?.journalId(committedJournalId())
+        wakeStatusPoll()
+        try {
+            background.execute {
+                if (recoveryClosed) return@execute
+                captureSetup.gaps?.journalId(committedJournalId())
+            }
+        } catch (_: RejectedExecutionException) {
         }
     }
 
@@ -617,19 +695,41 @@ class ObserverAppContainer(
     internal companion object {
         const val TICK_INTERVAL_MS = 5_000L
         const val STATUS_POLL_INTERVAL_MS = 5_000L
+        const val BACKGROUND_IDLE_POLL_INTERVAL_MS = 60_000L
+        private const val BACKGROUND_PROBE_MARGIN_MS = 50L
+        private const val DEFAULT_FOREGROUND_OWNER = "default"
         const val FINISHER_LOG_TAG = "ConfirmedCopyFinisher"
 
         /**
+         * Returns the next status-poll interval in ms. Active foreground, live capture service,
+         * or desired-on capture poll at [STATUS_POLL_INTERVAL_MS]; idle background aligns to the
+         * next due background journal check (with a small margin so probes never phase-slip past
+         * the background connection lease) or [BACKGROUND_IDLE_POLL_INTERVAL_MS] when idle/unpaired.
+         */
+        fun statusPollIntervalMs(
+            inForeground: Boolean,
+            fgsLive: Boolean,
+            desiredOn: Boolean,
+            nextBackgroundCheckInMs: Long? = null,
+        ): Long {
+            if (inForeground || fgsLive || desiredOn) return STATUS_POLL_INTERVAL_MS
+            val nextCheck = nextBackgroundCheckInMs ?: return BACKGROUND_IDLE_POLL_INTERVAL_MS
+            return (nextCheck.coerceAtLeast(0L) + BACKGROUND_PROBE_MARGIN_MS)
+                .coerceIn(STATUS_POLL_INTERVAL_MS, BACKGROUND_IDLE_POLL_INTERVAL_MS + BACKGROUND_PROBE_MARGIN_MS)
+        }
+
+        /**
          * Returns the next timer delay in ms for redrawing status between periodic polls.
-         * Short connection transitions (grace, dwell, 1.5s linger) below [STATUS_POLL_INTERVAL_MS]
-         * and active-transfer decay deadlines (up to 15s, even when >= [STATUS_POLL_INTERVAL_MS])
+         * Short connection transitions (grace, dwell, 1.5s linger) below [pollIntervalMs]
+         * and active-transfer decay deadlines (up to 15s, even when >= [pollIntervalMs])
          * both schedule an exact wakeup.
          */
         fun computeNextStatusWakeDelayMs(
             connectionChangeInMs: Long?,
             transferDecayInMs: Long?,
+            pollIntervalMs: Long = STATUS_POLL_INTERVAL_MS,
         ): Long? {
-            val connDelay = connectionChangeInMs?.takeIf { it < STATUS_POLL_INTERVAL_MS }
+            val connDelay = connectionChangeInMs?.takeIf { it < pollIntervalMs }
             val transferDelay = transferDecayInMs?.coerceAtLeast(0L)
             return listOfNotNull(connDelay, transferDelay).minOrNull()?.let { it.coerceAtLeast(0L) + 1L }
         }

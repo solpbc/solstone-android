@@ -313,6 +313,10 @@ class PhoneApplication : ObserverApplication(
         }
     }
 
+    private val gapAlarmScheduler by lazy {
+        DeduplicatingGapWindowScheduler(PhoneGapWindowScheduler(this))
+    }
+
     internal fun widgetModel(): PhoneObserverWidgetModel {
         if (runtime.containerIfInitialized != null) return cachedWidgetModel
         val now = System.currentTimeMillis()
@@ -321,7 +325,7 @@ class PhoneApplication : ObserverApplication(
             awaitingMarkConfirmation = runCatching { phoneAwaitingMarkConfirmation(this) }.getOrDefault(false),
             refused = runCatching { storedRefusal() }.getOrDefault(false),
         )
-        syncGapAlarm(PhoneGapWindowScheduler(this), status, now, zone)
+        syncGapAlarm(gapAlarmScheduler, status, now, zone)
         return renderPhoneObserverWidget(
             readModel = SourcesReadModel(
                 observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE),
@@ -341,6 +345,7 @@ class PhoneApplication : ObserverApplication(
     }
 
     internal fun refreshWidgetAfterGapSeen() {
+        gapAlarmScheduler.reset()
         refreshWidgetAndUpdate()
     }
 
@@ -757,6 +762,8 @@ class PhoneApplication : ObserverApplication(
 
     private fun onContainerInitialized(container: ObserverRuntimeContainer) {
         inactiveNotificationRequested = false
+        gapAlarmScheduler.reset()
+        widgetCoordinator.resetDedupe()
         sharedSources // Restore or retire the pairing-bound view before showing the shell.
         sourcesCatalog // Subscribe to pairing/confirmation changes before showing the shell.
         tilePins // Restore or clear the pairing's stored pin list before showing the shell.
@@ -782,8 +789,10 @@ class PhoneApplication : ObserverApplication(
             container.controller.recordStartRefusal()
         }
         container.setBackgroundStatusRefreshListener {
-            refreshWidgetModel(container)
-            widgetCoordinator.updateAll()
+            widgetCoordinator.refreshAndUpdateIfChanged {
+                refreshWidgetModel(container)
+                cachedWidgetModel
+            }
         }
         container.sources.subscribe {
             refreshWidgetAndUpdate()
@@ -792,7 +801,10 @@ class PhoneApplication : ObserverApplication(
     }
 
     private fun refreshWidgetAndUpdate() {
-        widgetCoordinator.refreshAndUpdateAll { refreshWidgetModel() }
+        widgetCoordinator.refreshAndUpdateAll {
+            refreshWidgetModel()
+            cachedWidgetModel
+        }
     }
 
     @Synchronized
@@ -870,7 +882,7 @@ class PhoneApplication : ObserverApplication(
         }
         // The alarm follows the line the widget shows, which leaves the link out with no service running.
         syncGapAlarm(
-            PhoneGapWindowScheduler(this),
+            gapAlarmScheduler,
             if (fgsLive) statusModel else statusModel.copy(connectivityKnown = false),
             now,
             zone,

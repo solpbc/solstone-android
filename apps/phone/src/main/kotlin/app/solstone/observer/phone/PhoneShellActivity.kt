@@ -3381,7 +3381,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (ageHeld) return
         webTiles().onShellStarted()
         activityStarted = true
-        container.onOwnerForeground(true)
+        container.onOwnerForeground(true, PhoneShellActivity::class.java.name)
         (application as? PhoneApplication)?.tilePins?.setForeground(true)
         (application as? PhoneApplication)?.addStatusListener(statusListener)
         if (::statusHost.isInitialized) statusHost.onStart()
@@ -3454,7 +3454,7 @@ class PhoneShellActivity : ComponentActivity() {
         mainHandler.removeCallbacks(midnightTick)
         (application as? PhoneApplication)?.tilePins?.setForeground(false)
         if (::statusHost.isInitialized) statusHost.onStop(isChangingConfigurations)
-        if (!isChangingConfigurations) container.onOwnerForeground(false)
+        if (!isChangingConfigurations) container.onOwnerForeground(false, PhoneShellActivity::class.java.name)
         (application as? PhoneApplication)?.removeStatusListener(statusListener)
         CalendarRuntimes.current?.setOnChanged {}
         ObsidianRuntimes.current?.setListener {}

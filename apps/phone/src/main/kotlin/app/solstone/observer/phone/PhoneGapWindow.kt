@@ -31,6 +31,35 @@ class PhoneGapWindowScheduler(private val context: Context) : GapWindowScheduler
     }
 }
 
+/**
+ * Suppresses repeated identical [GapWindowScheduler.schedule] calls (such as repeated `null`
+ * cancellations on periodic background ticks). Caches the target only after [delegate] succeeds so
+ * transient scheduling failures remain retryable.
+ */
+internal class DeduplicatingGapWindowScheduler(
+    private val delegate: GapWindowScheduler,
+) : GapWindowScheduler {
+    private val lock = Any()
+    private var hasScheduled = false
+    private var lastTarget: Long? = null
+
+    override fun schedule(windowEndMillis: Long?) {
+        synchronized(lock) {
+            if (hasScheduled && lastTarget == windowEndMillis) return
+            delegate.schedule(windowEndMillis)
+            hasScheduled = true
+            lastTarget = windowEndMillis
+        }
+    }
+
+    fun reset() {
+        synchronized(lock) {
+            hasScheduled = false
+            lastTarget = null
+        }
+    }
+}
+
 class PhoneGapWindowReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         (context.applicationContext as? PhoneApplication)?.refreshWidgetAfterGapSeen()

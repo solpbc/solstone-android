@@ -73,6 +73,11 @@ class ObserverActivity : ComponentActivity() {
         if (!harnessUi.handleBack()) super.onBackPressed()
     }
 
+    override fun onStart() {
+        super.onStart()
+        container.onOwnerForeground(true, ObserverActivity::class.java.name)
+    }
+
     override fun onResume() {
         super.onResume()
         captureOwnerToken = container.captureAuthority.acquire()
@@ -91,6 +96,9 @@ class ObserverActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) {
+            container.onOwnerForeground(false, ObserverActivity::class.java.name)
+        }
         if (!container.captureAuthority.isCurrent(captureOwnerToken)) return
         container.captureAuthority.release(captureOwnerToken)
     }

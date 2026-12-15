@@ -654,6 +654,22 @@ class HarnessController(
         due || networkChanged
     }
 
+    /**
+     * Awake milliseconds until the next routine background journal check becomes due, or null
+     * when no background check cadence is pending (in foreground, not paired, or offline).
+     */
+    fun nextBackgroundCheckInMs(): Long? {
+        if (foreground || pairingFact() != PairingFact.PAIRED || !hasNetwork()) return null
+        val last = routineProbe ?: return 0L
+        if (last.key != routineProbeKey()) return 0L
+        val elapsed = awakeMs() - last.finishedAwakeMs
+        return if (elapsed < 0L || elapsed >= ROUTINE_PROBE_MAX_AGE_MS) {
+            0L
+        } else {
+            ROUTINE_PROBE_MAX_AGE_MS - elapsed
+        }
+    }
+
     /** The app came to the foreground or left it. Coming forward starts a new connecting episode. */
     fun onForeground(inForeground: Boolean) {
         foreground = inForeground
