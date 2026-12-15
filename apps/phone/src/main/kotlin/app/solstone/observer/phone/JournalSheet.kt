@@ -772,6 +772,9 @@ private fun JournalBrowserPane(
                         SocialStatusProbeResult.Unreachable -> {
                             state = BrowserPaneState.Failed(INITIAL_FAILURE)
                         }
+                        SocialStatusProbeResult.PairingStopped -> {
+                            onPairingRepair()
+                        }
                     }
                 }
             }
@@ -806,6 +809,9 @@ private fun JournalBrowserPane(
                     }
                     SocialStatusProbeResult.Unreachable -> {
                         state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                    }
+                    SocialStatusProbeResult.PairingStopped -> {
+                        onPairingRepair()
                     }
                 }
             }
@@ -880,6 +886,9 @@ private fun JournalBrowserPane(
                                 rechecking = false,
                                 statusLine = JoinHeldStatusLine.Unreachable,
                             )
+                        }
+                        SocialStatusProbeResult.PairingStopped -> {
+                            onPairingRepair()
                         }
                     }
                 }

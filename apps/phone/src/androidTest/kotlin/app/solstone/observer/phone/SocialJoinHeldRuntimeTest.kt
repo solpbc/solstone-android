@@ -44,6 +44,7 @@ import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.JournalBrowserSession
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.browser.JournalBrowserOrigin
+import app.solstone.core.push.noticeScope
 import app.solstone.platform.work.syncStores
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -93,6 +94,7 @@ class SocialJoinHeldRuntimeTest {
     @After
     fun tearDown() {
         syncStores(context).pairingRefusalStore?.markAuthorized(PairingGeneration("test-instance", "client-fp"))
+        runCatching { syncStores(context).publisher.forget() }
         resetPersistence(context)
         resetObserverRuntime()
         loadedUrls.clear()
@@ -798,6 +800,227 @@ class SocialJoinHeldRuntimeTest {
         }
     }
 
+    @Test
+    fun pairingStoppedFromSocialJoinNormalAndTryAgainOpensPairingRepairAndKeepsHeldInvite() {
+        // 1. SocialJoin target returns PairingStopped -> opens pairing repair, closes sheet, keeps invite.
+        withInviteFile { store, _ ->
+            PhoneJournalTestHooks.socialStatusProbeOverride = { SocialStatusProbeResult.PairingStopped }
+            SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+                waitForTag("pairingPaste")
+                host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                composeRule.onNodeWithTag("journalSheetFailed").assertDoesNotExist()
+                assertEquals(plcRef, store.read())
+                assertTrue(loadedUrls.isEmpty())
+            }
+        }
+
+        // 2. Normal open with a held invite returns PairingStopped -> opens pairing repair, closes sheet, keeps invite.
+        withInviteFile { store, _ ->
+            assertTrue(store.save(plcRef))
+            PhoneJournalTestHooks.socialStatusProbeOverride = { SocialStatusProbeResult.PairingStopped }
+            SocialLinkActivity(Intent(context, PhoneShellActivity::class.java)).use { host ->
+                waitForTag("journalMarkPill")
+                composeRule.onNodeWithTag("journalMarkPill").performClick()
+                waitForTag("pairingPaste")
+                host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                composeRule.onNodeWithTag("journalSheetFailed").assertDoesNotExist()
+                assertEquals(plcRef, store.read())
+                assertTrue(loadedUrls.isEmpty())
+            }
+        }
+
+        // 3. JoinHeld "Try again" returns PairingStopped -> opens pairing repair, closes sheet, keeps invite.
+        withInviteFile { store, _ ->
+            val probes = AtomicInteger()
+            PhoneJournalTestHooks.socialStatusProbeOverride = {
+                if (probes.getAndIncrement() == 0) SocialStatusProbeResult.Held(JoinHeldReason.NeedsUpdate)
+                else SocialStatusProbeResult.PairingStopped
+            }
+            SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+                waitForTag("journalJoinHeldPane")
+                composeRule.onNodeWithTag("journalJoinHeldTryAgain").performScrollTo().performClick()
+                waitForTag("pairingPaste")
+                host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                composeRule.onNodeWithTag("journalSheetFailed").assertDoesNotExist()
+                assertEquals(plcRef, store.read())
+                assertTrue(loadedUrls.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun liveRevokeDuringOpenSocialProbeOpensPairingRepairAndKeepsHeldInvite() = withInviteFile { store, _ ->
+        PhoneJournalTestHooks.pairingSnapshotOverride = null
+        val pairing = seedConfirmedLivePairing(IdentityState.PAIRED)
+        val delayed = DelayedSupport()
+        PhoneJournalTestHooks.socialStatusProbeOverride = delayed::probe
+        SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+            delayed.awaitProbe()
+            // Simulate HandshakeGuard.enforce revoking FilePairingGraph BEFORE the probe returns
+            // and without pairingRefusalStore.refusedFor(pairing) set.
+            val revokeResult = syncStores(context).publisher.revokePairing(pairing)
+            assertTrue("revoke failed: $revokeResult", revokeResult is GraphMutationResult.Applied)
+            assertFalse(syncStores(context).pairingRefusalStore?.refusedFor(pairing) == true)
+
+            waitForTag("pairingPaste")
+            host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+            composeRule.onNodeWithTag("journalSheetFailed").assertDoesNotExist()
+            delayed.finish()
+            composeRule.waitForIdle()
+            host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+            assertEquals(plcRef, store.read())
+            assertTrue(loadedUrls.isEmpty())
+        }
+    }
+
+    @Test
+    fun revokedPairingDoesNotLaunchPairingRepairWhenJournalClosedOrAlreadyInEntry() {
+        // 1. Background revocation while journalOpen == false keeps pairing overlay closed.
+        withInviteFile { _, _ ->
+            PhoneJournalTestHooks.pairingSnapshotOverride = null
+            val pairing = seedConfirmedLivePairing(IdentityState.PAIRED)
+            SocialLinkActivity(Intent(context, PhoneShellActivity::class.java)).use { host ->
+                waitForTag("journalMarkPill")
+                host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                assertTrue(syncStores(context).publisher.revokePairing(pairing) is GraphMutationResult.Applied)
+                composeRule.waitForIdle()
+                assertTrue(composeRule.onAllNodesWithTag("pairingPaste").fetchSemanticsNodes().isEmpty())
+                assertTrue(composeRule.onAllNodesWithTag("pairingScanCode").fetchSemanticsNodes().isEmpty())
+                assertTrue(composeRule.onAllNodesWithTag("pairingLinkField").fetchSemanticsNodes().isEmpty())
+            }
+        }
+
+        // 2. Cold launch with REVOKED pairing keeps pairing overlay closed.
+        withInviteFile { _, _ ->
+            PhoneJournalTestHooks.pairingSnapshotOverride = null
+            seedConfirmedLivePairing(IdentityState.REVOKED)
+            SocialLinkActivity(Intent(context, PhoneShellActivity::class.java)).use { host ->
+                waitForTag("journalMarkPill")
+                host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                assertTrue(composeRule.onAllNodesWithTag("pairingPaste").fetchSemanticsNodes().isEmpty())
+                assertTrue(composeRule.onAllNodesWithTag("pairingScanCode").fetchSemanticsNodes().isEmpty())
+                assertTrue(composeRule.onAllNodesWithTag("pairingLinkField").fetchSemanticsNodes().isEmpty())
+            }
+        }
+
+        // 3. Revocation while journalOpen == true AND PhonePairingSession.Entry is already active
+        // clears journalOpen without hijacking Entry into Scanning.
+        withInviteFile { _, _ ->
+            PhoneJournalTestHooks.pairingSnapshotOverride = null
+            val pairing = seedConfirmedLivePairing(IdentityState.PAIRED)
+            val delayed = DelayedSupport()
+            PhoneJournalTestHooks.socialStatusProbeOverride = delayed::probe
+            SocialLinkActivity(socialJoinIntent(plcRef)).use { host ->
+                delayed.awaitProbe()
+                host.onActivity { assertTrue(it.isJournalOpenForTest()) }
+                val pairIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://go.solstone.app/p#0R0J6HB7H6NWVVR1VTPVXVYAZTXBW0938NKRKAYDXW00"),
+                ).setClass(context, PhoneShellActivity::class.java)
+                host.onActivity { activity ->
+                    InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, pairIntent)
+                }
+                waitForTag("pairingLinkField")
+                assertTrue(syncStores(context).publisher.revokePairing(pairing) is GraphMutationResult.Applied)
+                composeRule.waitUntil(10_000) {
+                    var open = true
+                    host.onActivity { open = it.isJournalOpenForTest() }
+                    !open
+                }
+                composeRule.onNodeWithTag("pairingLinkField").assertIsDisplayed()
+                assertTrue(composeRule.onAllNodesWithTag("pairingPaste").fetchSemanticsNodes().isEmpty())
+                delayed.finish()
+            }
+        }
+    }
+
+    @Test
+    fun revokedSnapshotRefusesAllJournalOpenEntryPointsWithoutRefusalStore() {
+        val path = "/app/health"
+        // Positive PAIRED control across all 4 entry points: openJournalAt, EXTRA_JOURNAL_OPEN,
+        // solstone://journal intent, and journalMarkPill tap.
+        for (state in listOf(IdentityState.PAIRED, IdentityState.REVOKED)) {
+            val expectOpen = state == IdentityState.PAIRED
+            val snapshot = committedSnapshot(state)
+
+            // 1. openJournalAt
+            loadedUrls.clear()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession() }
+            SocialLinkActivity(Intent(context, PhoneShellActivity::class.java)).use { host ->
+                waitForTag("journalMarkPill")
+                var accepted = false
+                host.onActivity { accepted = it.openJournalAt(path) }
+                assertEquals("openJournalAt state=$state", expectOpen, accepted)
+                if (expectOpen) {
+                    composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith(path) } }
+                } else {
+                    composeRule.waitForIdle()
+                    host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                    assertTrue(loadedUrls.isEmpty())
+                }
+            }
+
+            // 2. Scoped EXTRA_JOURNAL_OPEN intent
+            loadedUrls.clear()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession() }
+            val scopedOpen = Intent(context, PhoneShellActivity::class.java).apply {
+                putExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN, path)
+                putExtra(
+                    JournalPushPoster.EXTRA_NOTICE_SCOPE,
+                    noticeScope(snapshot.home.instanceId, snapshot.home.clientCertFingerprint),
+                )
+            }
+            SocialLinkActivity(scopedOpen).use { host ->
+                if (expectOpen) {
+                    composeRule.waitUntil(10_000) { loadedUrls.any { it.endsWith(path) } }
+                    host.onActivity { assertTrue(it.isJournalOpenForTest()) }
+                } else {
+                    waitForTag("journalMarkPill")
+                    composeRule.waitForIdle()
+                    host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                    assertTrue(loadedUrls.isEmpty())
+                }
+            }
+
+            // 3. solstone://journal intent (site 3)
+            loadedUrls.clear()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession() }
+            val rootIntent = Intent(Intent.ACTION_VIEW, Uri.parse("solstone://journal"))
+                .setClass(context, PhoneShellActivity::class.java)
+            SocialLinkActivity(rootIntent).use { host ->
+                if (expectOpen) {
+                    composeRule.waitUntil(10_000) { loadedUrls.isNotEmpty() }
+                    host.onActivity { assertTrue(it.isJournalOpenForTest()) }
+                } else {
+                    waitForTag("journalMarkPill")
+                    composeRule.waitForIdle()
+                    host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                    assertTrue(loadedUrls.isEmpty())
+                }
+            }
+
+            // 4. journalMarkPill tap (site 5)
+            loadedUrls.clear()
+            PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+            PhoneJournalTestHooks.sessionOverride = { FakeJournalSheetSession() }
+            SocialLinkActivity(Intent(context, PhoneShellActivity::class.java)).use { host ->
+                waitForTag("journalMarkPill")
+                composeRule.onNodeWithTag("journalMarkPill").performClick()
+                if (expectOpen) {
+                    composeRule.waitUntil(10_000) { loadedUrls.isNotEmpty() }
+                    host.onActivity { assertTrue(it.isJournalOpenForTest()) }
+                } else {
+                    composeRule.waitForIdle()
+                    host.onActivity { assertFalse(it.isJournalOpenForTest()) }
+                    assertTrue(loadedUrls.isEmpty())
+                }
+            }
+        }
+    }
+
     private fun collectText(node: SemanticsNode): String = buildString {
         node.config.getOrNull(SemanticsProperties.Text)?.forEach { append(it.text).append(' ') }
         node.children.forEach { append(collectText(it)) }
@@ -843,7 +1066,35 @@ class SocialJoinHeldRuntimeTest {
         PhoneShellActivity.promptedConfirmationThisProcess = false
     }
 
-    private fun committedSnapshot(): PairingGraphSnapshot.Committed {
+    private fun seedConfirmedLivePairing(state: IdentityState = IdentityState.PAIRED): PairingGeneration {
+        val container = obtainObserverContainer()
+        assertTrue(waitForRecovery(container))
+        val stores = syncStores(context)
+        stores.publisher.forget()
+        val credential = ClientCredential(
+            privateKeyPem = "-----BEGIN PRIVATE KEY-----\nkey\n-----END PRIVATE KEY-----\n",
+            clientCertPem = "-----BEGIN CERTIFICATE-----\ncert\n-----END CERTIFICATE-----\n",
+            caChainPem = listOf("-----BEGIN CERTIFICATE-----\nca\n-----END CERTIFICATE-----\n"),
+        )
+        assertTrue(
+            stores.publisher.installOrReplace(committedSnapshot(state).home, credential, null, false)
+                is GraphMutationResult.Applied,
+        )
+        val pairing = (stores.publisher.currentSnapshot() as PairingGraphSnapshot.Committed).pairing
+        val mark = JournalMark(
+            JournalMarkIcon("piano", "<path d=\"M18.5 3H5.5\"/>", "blue", "#3b82f6", 45),
+            JournalMarkIcon("key", "<circle cx=\"7.5\" cy=\"15.5\" r=\"5.5\"/>", "purple", "#a855f7", 0),
+            listOf("liquefy", "smock"),
+        )
+        stores.journalMarkStore.save(JournalMarkRecord(pairing.instanceId, mark, pairing, derived = true))
+        stores.journalIdentityCoordinator.onPairingChanged()
+        stores.journalConfirmationStore.confirm(pairing.clientCertFingerprint)
+        stores.pairingRefusalStore?.markAuthorized(pairing)
+        PhoneShellActivity.promptedConfirmationThisProcess = true
+        return pairing
+    }
+
+    private fun committedSnapshot(state: IdentityState = IdentityState.PAIRED): PairingGraphSnapshot.Committed {
         val home = PairedHome(
             instanceId = "test-instance",
             homeLabel = "Test Journal",
@@ -853,7 +1104,7 @@ class SocialJoinHeldRuntimeTest {
             observerHandle = "obs-1",
             deviceToken = null,
             expiresAt = null,
-            state = IdentityState.PAIRED,
+            state = state,
         )
         return PairingGraphSnapshot.Committed(
             sequenceNumber = 1L,

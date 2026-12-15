@@ -5,6 +5,7 @@ package app.solstone.observer.phone
 
 import app.solstone.core.i18n.journalLocaleHeaderValue
 import app.solstone.core.i18n.phoneText
+import app.solstone.core.model.IdentityState
 import app.solstone.platform.persistence.room.ImportCustodyStore
 import app.solstone.platform.persistence.room.ImportUploadProgressEvent
 
@@ -495,6 +496,16 @@ class PhoneShellActivity : ComponentActivity() {
         return openJournalTarget(JournalSheetTarget.TileRecord(validated))
     }
 
+    private fun isPairingRefused(committed: PairingGraphSnapshot.Committed): Boolean =
+        committed.home.state == IdentityState.REVOKED ||
+            stores.pairingRefusalStore?.refusedFor(committed.pairing) == true
+
+    private fun openPairingRepairFromJournalSheet() {
+        journalOpen = false
+        clearPendingNotice()
+        pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
+    }
+
     private fun openJournalTarget(target: JournalSheetTarget): Boolean {
         val committed = (PhoneJournalTestHooks.pairingSnapshotOverride ?: stores.publisher.currentSnapshot())
             as? PairingGraphSnapshot.Committed ?: return false
@@ -504,9 +515,7 @@ class PhoneShellActivity : ComponentActivity() {
             committed.home.clientCertFingerprint,
         )
         if (!confirmed) return false
-        val refused = stores.pairingRefusalStore?.refusedFor(committed.pairing) == true ||
-            (::container.isInitialized && container.controller.pairingFact() == app.solstone.core.diagnostics.PairingFact.REVOKED)
-        if (refused) return false
+        if (isPairingRefused(committed)) return false
         journalTarget = target
         journalVisitedPath = null
         journalOpenSequence++
@@ -993,7 +1002,7 @@ class PhoneShellActivity : ComponentActivity() {
             stores.journalConfirmationStore,
             committed.home.clientCertFingerprint,
         )
-        if (!confirmed || stores.pairingRefusalStore?.refusedFor(committed.pairing) == true) return
+        if (!confirmed || isPairingRefused(committed)) return
         noticeSupportProbeJob?.cancel()
         noticeSupportProbeScope = scope
         noticeSupportProbeJob = lifecycleScope.launch {
@@ -1168,8 +1177,7 @@ class PhoneShellActivity : ComponentActivity() {
                     if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
                     initialPairingTask = false
                     val committed = displayedSnapshot() as? PairingGraphSnapshot.Committed
-                    val pairingRefused = committed != null &&
-                        stores.pairingRefusalStore?.refusedFor(committed.pairing) == true
+                    val pairingRefused = committed != null && isPairingRefused(committed)
                     val transition = reducePhoneJournalLinkIntent(
                         current = PhoneJournalLinkPendingState(
                             pendingJournalLinkPath = pendingJournalLinkPath,
@@ -1241,7 +1249,7 @@ class PhoneShellActivity : ComponentActivity() {
             stores.journalConfirmationStore,
             committed.home.clientCertFingerprint,
         )
-        val refused = committed != null && stores.pairingRefusalStore?.refusedFor(committed.pairing) == true
+        val refused = committed != null && isPairingRefused(committed)
         val rawOpen = intent.getStringExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN)
         val intentScope = intent.getStringExtra(JournalPushPoster.EXTRA_NOTICE_SCOPE)
         intent.removeExtra(JournalPushPoster.EXTRA_JOURNAL_OPEN)
@@ -1878,14 +1886,28 @@ class PhoneShellActivity : ComponentActivity() {
                     removeSightingListener()
                 }
             }
-            LaunchedEffect(pairingSnapshot.sequenceNumber, journalConfirmed, migrationRefreshEpoch) {
+            LaunchedEffect(
+                pairingSnapshot.sequenceNumber,
+                (pairingSnapshot as? PairingGraphSnapshot.Committed)?.home?.state,
+                journalConfirmed,
+                migrationRefreshEpoch,
+            ) {
                 val snapshot = pairingSnapshot
                 journalConfirmed = snapshot is PairingGraphSnapshot.Committed && confirmedFor(
                     JournalConfirmationPolicy.consults,
                     stores.journalConfirmationStore,
                     snapshot.home.clientCertFingerprint,
                 )
-                if (pairingSnapshot !is PairingGraphSnapshot.Committed) journalOpen = false
+                if (snapshot !is PairingGraphSnapshot.Committed) {
+                    journalOpen = false
+                } else if (snapshot.home.state == IdentityState.REVOKED && journalOpen) {
+                    if (pairingViewModel.pairingState.session !is PhonePairingSession.Closed) {
+                        journalOpen = false
+                        clearPendingNotice()
+                    } else {
+                        openPairingRepairFromJournalSheet()
+                    }
+                }
                 val fresh = snapshot as? PairingGraphSnapshot.Committed
                 val owner = migrationOwner
                 if (fresh == null || !journalConfirmed || owner == null) {
@@ -1990,7 +2012,7 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             }
             val journalRefused = (pairingSnapshot as? PairingGraphSnapshot.Committed)?.let { committed ->
-                stores.pairingRefusalStore?.refusedFor(committed.pairing) == true
+                isPairingRefused(committed)
             } ?: false
             LaunchedEffect(
                 pendingJournalLinkPath,
@@ -2664,11 +2686,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 triggerImportReconciliation()
                                 (application as PhoneApplication).sourcesCatalog.refresh(force = true)
                             },
-                            onPairingRepair = {
-                                journalOpen = false
-                                clearPendingNotice()
-                                pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
-                            },
+                            onPairingRepair = ::openPairingRepairFromJournalSheet,
                             target = journalTarget,
                             navigationSequence = journalOpenSequence,
                             onVisitedUrl = { url ->
