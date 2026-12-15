@@ -11,8 +11,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - the solstone app now reaches your journal through shared connection code, in place of code of its own. connections through the relay sol pbc runs now check the relay against the trusted certificate issuers built into the app, not the ones on your device.
-- in this app, a reply that's meant to be empty is now read as empty, even when it states a size.
-- the same shared code changes how a connection ends on your journal's side, once your journal is on a release built on it. when the other end cuts off a transfer that's waiting for room to send, it now stops waiting at once, and sending that's waiting for room stops at once when a connection drops or shuts down. the code also stops its relay connection when it shuts down, a part this app doesn't run.
 
 ### Fixed
 
