@@ -5,6 +5,15 @@ package app.solstone.core.rust
 
 import java.nio.charset.StandardCharsets
 
+fun interface KeyedSave {
+    fun save(bytes: ByteArray): Boolean
+}
+
+interface KeyedGuard {
+    fun guard(operation: Int): Boolean
+    fun proof(output: ByteArray): Int
+}
+
 object PhoneRust {
     // A failed class initializer would prevent retry until process restart.
     private val loaded by lazy { System.loadLibrary("solstone_mobile") }
@@ -60,6 +69,31 @@ object PhoneRust {
     external fun piece(size: Long, offset: Long, total: Long): Long
     external fun resume(advertised: Long, previous: Long, next: Long, total: Long, retry: Boolean): Long
     external fun grow(advertised: Long, current: Long, sent: Long, nanos: Long): Long
+
+    fun spl2Invite(bytes: ByteArray): ByteArray = withZeroedBytes(bytes) {
+        loaded
+        checkNotNull(nativeSpl2Invite(it))
+    }
+
+    fun spl2Compare(bytes: ByteArray): ByteArray = withZeroedBytes(bytes) {
+        loaded
+        checkNotNull(nativeSpl2Compare(it))
+    }
+
+    fun spl2Enroll(bytes: ByteArray, save: KeyedSave): Int = withZeroedBytes(bytes) {
+        loaded
+        nativeSpl2Enroll(it, save)
+    }
+
+    fun spl2Open(guard: KeyedGuard): Long {
+        loaded
+        return nativeSpl2Open(guard)
+    }
+
+    private external fun nativeSpl2Invite(req: ByteArray): ByteArray?
+    private external fun nativeSpl2Compare(req: ByteArray): ByteArray?
+    private external fun nativeSpl2Enroll(req: ByteArray, save: KeyedSave): Int
+    private external fun nativeSpl2Open(guard: KeyedGuard): Long
 
     fun splDeriveMark(reqJson: ByteArray): ByteArray {
         loaded

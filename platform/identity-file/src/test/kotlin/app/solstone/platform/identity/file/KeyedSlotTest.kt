@@ -4,6 +4,7 @@
 package app.solstone.platform.identity.file
 
 import app.solstone.core.crypto.sha256
+import app.solstone.core.rust.PhoneRust
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
@@ -49,6 +50,7 @@ class KeyedSlotTest {
     private class TestPublication : Publication {
         var fail = ""
         var replaced = false
+        var onSync: (() -> Unit)? = null
         override fun sync(output: FileOutputStream) {
             check(fail != "file")
             output.fd.sync()
@@ -59,6 +61,7 @@ class KeyedSlotTest {
             replaced = true
         }
         override fun syncDirectory(dir: File) {
+            onSync?.invoke()
             check(fail != "directory" || !replaced)
             FileChannel.open(dir.toPath(), READ).use { it.force(true) }
             replaced = false
@@ -85,6 +88,129 @@ class KeyedSlotTest {
         val approved = slot.change(stored, KeyedChange.Approve)
         if (phase == Phase.Approved) return approved
         return slot.change(approved, KeyedChange.TrafficOk)
+    }
+
+    private fun stageBytes() = generation().use { KeyedRecord.encode(Phase.Unconfirmed, it) }
+
+    @Test fun lostCommitResponsePreservesOnlyTheGuardedUnconfirmedStage() {
+        val raw = stageBytes()
+        val pending = assertNotNull(enrollOnce(slot, slot.current(), { false }) {
+            assertTrue(it.save(raw))
+            assertFalse(it.save(stageBytes()))
+            1
+        })
+        assertTrue(raw.all { it.toInt() == 0 })
+        assertEquals(Phase.Unconfirmed, pending.phase)
+        assertEquals(pending.revision, open().current().revision)
+        assertFailsWith<SlotUnavailable> { slot.withProof(pending) { fail("premature proof") } }
+        assertFalse(RevisionGuard(slot, pending, null).guard(1))
+    }
+
+    @Test fun cancellationBeforeCommitAbandonsButLateCancellationPreserves() {
+        for (result in listOf(0, 2)) {
+            var cancel = false
+            assertNull(enrollOnce(slot, slot.current(), { cancel }) {
+                assertTrue(it.save(stageBytes()))
+                cancel = true
+                result
+            })
+            assertEquals(if (result == 0) Phase.Vacant else Phase.Unconfirmed, open().current().phase)
+        }
+    }
+
+    @Test fun failedSyncAfterRenameAbandonsOnlyTheAttemptedRevision() {
+        val vacant = slot.current()
+        assertNull(enrollOnce(slot, vacant, { false }) {
+            disk.fail = "directory"
+            assertFailsWith<SlotUnavailable> { it.save(stageBytes()) }
+            disk.fail = ""
+            0
+        })
+        assertEquals(Phase.Vacant, open().current().phase)
+        val attempt = StageAttempt()
+        val previous = slot.stage(slot.current(), generation(), attempt)
+        val next = slot.stage(slot.change(previous, KeyedChange.Abandon), generation())
+        slot.abandonStage(attempt)
+        assertEquals(next.revision, open().current().revision)
+    }
+
+    @Test fun freshProofAndConfirmationFollowTheRevisionAndRevokeIgnoresCancellation() {
+        for (hosted in listOf(false, true)) {
+            val first = slot.stage(slot.current(), generation(hosted))
+            val approved = slot.change(first, KeyedChange.Approve)
+            var cancelled = false
+            val owner = RevisionGuard(slot, approved) { cancelled }
+            val copy = ByteArray(256)
+            val size = owner.proof(copy)
+            assertContentEquals(ByteArray(16) { 42 }, copy.sliceArray(0..15))
+            assertContentEquals(ByteArray(32) { 11 }, copy.sliceArray(16..47))
+            if (hosted) {
+                assertEquals(0, copy[49].toInt())
+                assertEquals("https://link.solstone.app", copy.decodeToString(87, size - 20))
+            } else {
+                assertContentEquals(byteArrayOf(29, -23, -64, -88, 0, 1, 10, 1, 1, 1), copy.sliceArray(48 until size))
+            }
+            assertTrue(owner.guard(1))
+            val confirmed = open().current()
+            assertNotEquals(approved.revision, confirmed.revision)
+            assertTrue(owner.guard(1))
+            assertEquals(confirmed.revision, slot.current().revision)
+            assertEquals(size, owner.proof(copy))
+            cancelled = true
+            assertFalse(owner.handoff())
+            assertTrue(owner.guard(2))
+            assertFalse(owner.guard(0))
+            assertEquals(Phase.Vacant, slot.current().phase)
+        }
+    }
+
+    @Test fun cancellationDuringLastDiskReadPreventsHandoff() {
+        val confirmed = reach(Phase.Confirmed)
+        var cancelled = false
+        val owner = RevisionGuard(slot, confirmed) { cancelled }
+        disk.onSync = { cancelled = true }
+        assertFalse(owner.handoff())
+        assertTrue(cancelled)
+        assertFalse(owner.guard(0))
+        assertTrue(slot.isConfirmed(confirmed))
+    }
+
+    @Test fun failedOrMissingDestroyReceiptNeverReleasesTheLease() {
+        assertFalse(KeyedBinding.destroyed(PhoneRust.splSessionDestroy(0)))
+        assertFalse(KeyedBinding.destroyed("""{"ok":false}""".encodeToByteArray()))
+        assertFalse(KeyedBinding.destroyed(byteArrayOf()))
+        assertTrue(KeyedBinding.destroyed("""{"ok":true,"value":{"destroyed":true}}""".encodeToByteArray()))
+    }
+
+    @Test fun staleRevokeDoesNotRemoveASuccessor() {
+        val confirmed = reach(Phase.Confirmed)
+        val owner = RevisionGuard(slot, confirmed, null)
+        slot.change(confirmed, KeyedChange.Revoked)
+        val replacement = reach(Phase.Approved)
+        assertEquals(0, owner.proof(ByteArray(100)))
+        assertFalse(owner.guard(1))
+        assertFailsWith<SlotUnavailable> { owner.guard(2) }
+        assertEquals(replacement.revision, slot.current().revision)
+    }
+
+    @Test fun nativeBindingsRefuseBadInputAndLeaveLegacyCallable() {
+        val binding = KeyedBinding(slot)
+        val bytes = "bad".encodeToByteArray()
+        assertTrue(PhoneRust.spl2Invite(bytes).decodeToString().contains("\"ok\":false"))
+        assertTrue(bytes.all { it.toInt() == 0 })
+        val link = "bad".encodeToByteArray()
+        val vacant = slot.current()
+        assertNull(binding.enroll(vacant, link, "phone") {
+            assertNull(KeyedBinding(open()).enroll(vacant, byteArrayOf(1), "phone") { fail("duplicate lease") })
+            false
+        })
+        assertTrue(link.all { it.toInt() == 0 })
+        val record = reach(Phase.Unconfirmed)
+        assertTrue(binding.comparison(record).decodeToString().contains("\"ok\":false"))
+        assertNull(binding.connect(record) { false })
+        assertEquals(0L, PhoneRust.spl2Open(RevisionGuard(slot, record, null)))
+        val request = """{"jid":"ba0305ce-1729-8fe9-8f35-9129d3342be6"}""".encodeToByteArray()
+        assertTrue(PhoneRust.splDeriveMark(request).decodeToString().contains("\"ok\":true"))
     }
 
     @Test fun everyTransitionRequiresTheRightStateAndRevision() {

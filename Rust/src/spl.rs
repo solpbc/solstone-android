@@ -5,6 +5,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 use std::slice;
 
+mod keyed;
+
 use spl_client::abi;
 use zeroize::{Zeroize, Zeroizing};
 

@@ -19,6 +19,11 @@ internal class KeyedSnapshot internal constructor(
     val identity: PublicIdentity?,
 )
 
+// Set under the writer lock before rename, including a rename that later reports failure.
+internal class StageAttempt {
+    var revision: String? = null
+}
+
 internal enum class KeyedChange { Approve, Mismatch, Abandon, TrafficOk, Revoked }
 
 internal class SlotUnavailable : Exception()
@@ -62,10 +67,24 @@ internal class KeyedSlot internal constructor(
     fun current(): KeyedSnapshot = locked { snapshot, _ -> snapshot }
 
     // Takes ownership even on failure. Must complete before attempting COMMIT.
-    fun stage(vacancy: KeyedSnapshot, material: KeyedMaterial): KeyedSnapshot = material.use {
+    fun stage(
+        vacancy: KeyedSnapshot,
+        material: KeyedMaterial,
+        attempt: StageAttempt = StageAttempt(),
+    ): KeyedSnapshot = material.use {
         locked { snapshot, _ ->
             check(snapshot.phase == Phase.Vacant && snapshot.revision == vacancy.revision)
-            publish(Phase.Unconfirmed, material)
+            publish(Phase.Unconfirmed, material, attempt)
+        }
+    }
+
+    fun abandonStage(attempt: StageAttempt) {
+        val revision = attempt.revision ?: return
+        locked(revision) { snapshot, _ ->
+            if (snapshot.revision == revision) {
+                check(snapshot.phase == Phase.Unconfirmed)
+                publish(Phase.Vacant, null)
+            }
         }
     }
 
@@ -167,7 +186,11 @@ internal class KeyedSlot internal constructor(
         }
     }
 
-    private fun publish(phase: Phase, value: KeyedMaterial?): KeyedSnapshot {
+    private fun publish(
+        phase: Phase,
+        value: KeyedMaterial?,
+        attempt: StageAttempt? = null,
+    ): KeyedSnapshot {
         val plain = KeyedRecord.encode(phase, value)
         val sealed = try { protector.protect(plain) } finally { plain.fill(0) }
         val staged = File.createTempFile("spl2-", ".tmp", root)
@@ -178,10 +201,12 @@ internal class KeyedSlot internal constructor(
                 output.write(sealed)
                 publication.sync(output)
             }
+            val revision = sha256Hex(sealed)
+            attempt?.revision = revision
             publication.replace(staged, target)
             publication.syncDirectory(root)
             check(sealed.contentEquals(read()))
-            return KeyedSnapshot(phase, sha256Hex(sealed), value?.identity)
+            return KeyedSnapshot(phase, revision, value?.identity)
         } finally {
             staged.delete()
         }

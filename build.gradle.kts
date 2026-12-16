@@ -34,6 +34,7 @@ subprojects {
             ":harness",
             ":platform:work",
             ":platform:folders",
+            ":platform:identity-file",
             ":platform:pl-transport-conscrypt",
             ":apps:observer-scaffold",
             ":apps:phone",

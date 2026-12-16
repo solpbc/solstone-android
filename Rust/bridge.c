@@ -98,6 +98,133 @@ static jbyteArray spl_call_u64(JNIEnv *env, jlong handle, SplBytes (*fn)(uint64_
     return spl_to_jbytes(env, fn((uint64_t)handle));
 }
 
+// Keyed enrollment is synchronous. Only the session owns a global reference.
+extern SplBytes spl2_invite(const uint8_t *, size_t);
+extern SplBytes spl2_compare(const uint8_t *, size_t);
+extern int32_t spl2_enroll(const uint8_t *, size_t, uintptr_t,
+                           int32_t (*)(uintptr_t, const uint8_t *, size_t));
+extern uint64_t spl2_open(uintptr_t, int32_t (*)(uintptr_t, int32_t, uint8_t *, size_t));
+
+static jbyteArray jni_spl2_invite(JNIEnv *env, jobject self, jbyteArray req) {
+    (void)self;
+    return spl_call_bytes(env, req, spl2_invite);
+}
+
+static jbyteArray jni_spl2_compare(JNIEnv *env, jobject self, jbyteArray req) {
+    (void)self;
+    return spl_call_bytes(env, req, spl2_compare);
+}
+
+static int clear_callback_error(JNIEnv *env) {
+    if (!(*env)->ExceptionCheck(env)) return 0;
+    (*env)->ExceptionClear(env);
+    return 1;
+}
+
+static int wipe_array(JNIEnv *env, jbyteArray data, size_t len) {
+    const jbyte zero[1024] = {0};
+    int ok = 1;
+    for (size_t i = 0; i < len; i += sizeof(zero)) {
+        size_t n = len - i < sizeof(zero) ? len - i : sizeof(zero);
+        (*env)->SetByteArrayRegion(env, data, (jsize)i, (jsize)n, zero);
+        if (clear_callback_error(env)) ok = 0;
+    }
+    (*env)->DeleteLocalRef(env, data);
+    return ok;
+}
+
+typedef struct { JNIEnv *env; jobject target; jmethodID save; } StageCallback;
+
+static int32_t save_stage(uintptr_t addr, const uint8_t *bytes, size_t len) {
+    StageCallback *ctx = (StageCallback *)addr;
+    JNIEnv *env = ctx->env;
+    if (!bytes || !len || len > 524288) return 0;
+    jbyteArray data = (*env)->NewByteArray(env, (jsize)len);
+    if (clear_callback_error(env) || !data) return 0;
+    (*env)->SetByteArrayRegion(env, data, 0, (jsize)len, (const jbyte *)bytes);
+    jboolean saved = JNI_FALSE;
+    if (!clear_callback_error(env)) {
+        saved = (*env)->CallBooleanMethod(env, ctx->target, ctx->save, data);
+        if (clear_callback_error(env)) saved = JNI_FALSE;
+    }
+    return wipe_array(env, data, len) && saved == JNI_TRUE;
+}
+
+static jint jni_spl2_enroll(JNIEnv *env, jobject self, jbyteArray req, jobject target) {
+    (void)self;
+    if (!req || !target) return 0;
+    uint8_t copy[1282];
+    jsize n = (*env)->GetArrayLength(env, req);
+    if (n < 4 || n > (jsize)sizeof(copy)) return 0;
+    jclass type = (*env)->GetObjectClass(env, target);
+    if (!type) return 0;
+    StageCallback ctx = {env, target, (*env)->GetMethodID(env, type, "save", "([B)Z")};
+    if (!ctx.save) return 0;
+    (*env)->GetByteArrayRegion(env, req, 0, n, (jbyte *)copy);
+    jint result = (*env)->ExceptionCheck(env) ? 0 : spl2_enroll(copy, n, (uintptr_t)&ctx, save_stage);
+    spl_wipe(copy, sizeof(copy));
+    return result;
+}
+
+typedef struct { JavaVM *vm; jobject target; jmethodID guard; jmethodID proof; } KeyedOwner;
+
+static int32_t invoke_slot(uintptr_t addr, int32_t op, uint8_t *out, size_t capacity) {
+    KeyedOwner *owner = (KeyedOwner *)addr;
+    JavaVM *vm = owner->vm;
+    JNIEnv *env = NULL;
+    jint state = (*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6);
+    if (state == JNI_EDETACHED) {
+#ifdef __ANDROID__
+        if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) return 0;
+#else
+        if ((*vm)->AttachCurrentThread(vm, (void **)&env, NULL) != JNI_OK) return 0;
+#endif
+    } else if (state != JNI_OK) {
+        return 0;
+    }
+    int32_t result = 0;
+    if (op == 3) {
+        (*env)->DeleteGlobalRef(env, owner->target);
+        free(owner);
+    } else if (op == 4 && out && capacity && capacity <= 66000) {
+        jbyteArray data = (*env)->NewByteArray(env, (jsize)capacity);
+        if (!clear_callback_error(env) && data) {
+            jint n = (*env)->CallIntMethod(env, owner->target, owner->proof, data);
+            if (!clear_callback_error(env) && n > 0 && (size_t)n <= capacity) {
+                (*env)->GetByteArrayRegion(env, data, 0, n, (jbyte *)out);
+                if (!clear_callback_error(env)) result = n;
+            }
+            if (!wipe_array(env, data, capacity)) result = 0;
+        }
+    } else if (op >= 0 && op <= 2) {
+        jboolean ok = (*env)->CallBooleanMethod(env, owner->target, owner->guard, (jint)op);
+        if (!clear_callback_error(env) && ok == JNI_TRUE) result = 1;
+    }
+    if (state == JNI_EDETACHED) (*vm)->DetachCurrentThread(vm);
+    return result;
+}
+
+static jlong jni_spl2_open(JNIEnv *env, jobject self, jobject target) {
+    (void)self;
+    if (!target) return 0;
+    jclass type = (*env)->GetObjectClass(env, target);
+    if (!type) return 0;
+    jmethodID guard = (*env)->GetMethodID(env, type, "guard", "(I)Z");
+    if (!guard) return 0;
+    jmethodID proof = (*env)->GetMethodID(env, type, "proof", "([B)I");
+    if (!proof) return 0;
+    KeyedOwner *owner = calloc(1, sizeof(*owner));
+    if (!owner) return 0;
+    if ((*env)->GetJavaVM(env, &owner->vm) != JNI_OK ||
+        !(owner->target = (*env)->NewGlobalRef(env, target))) {
+        free(owner);
+        return 0;
+    }
+    owner->guard = guard;
+    owner->proof = proof;
+    return (jlong)spl2_open((uintptr_t)owner, invoke_slot);
+}
+
 static jbyteArray jni_spl_derive_mark(JNIEnv *env, jobject self, jbyteArray req) {
     (void)self;
     return spl_call_bytes(env, req, spl_derive_mark);
@@ -349,6 +476,10 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"decideFolder", "(ZZZZ)I", (void *)decide_folder},
         {"nativeNoticeDispatch", "([B)[B", (void *)notice_dispatch},
         {"recognize", "(I[B)I", (void *)recognize},
+        {"nativeSpl2Invite", "([B)[B", (void *)jni_spl2_invite},
+        {"nativeSpl2Compare", "([B)[B", (void *)jni_spl2_compare},
+        {"nativeSpl2Enroll", "([BLapp/solstone/core/rust/KeyedSave;)I", (void *)jni_spl2_enroll},
+        {"nativeSpl2Open", "(Lapp/solstone/core/rust/KeyedGuard;)J", (void *)jni_spl2_open},
         {"nativeSplDeriveMark", "([B)[B", (void *)jni_spl_derive_mark},
         {"nativeSplParsePairLink", "([B)[B", (void *)jni_spl_parse_pair_link},
         {"nativeSplGenerateCsr", "([B)[B", (void *)jni_spl_generate_csr},
