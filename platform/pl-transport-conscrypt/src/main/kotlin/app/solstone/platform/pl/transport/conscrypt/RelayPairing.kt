@@ -135,7 +135,7 @@ fun pairOverRelay(
     publisher: PairingPublisher? = null,
     keyPairFactory: () -> KeyPair = { generateP256KeyPair() },
     confirmation: JournalConfirmationStore? = null,
-): RelayPairResult {
+): RelayPairResult = publisher?.reserveLegacy().use {
     val rawOrigin = link.relayOrigin ?: DEFAULT_RELAY_ORIGIN
     if (rawOrigin.endsWith("/")) {
         throw IOException("relay origin invalid")
@@ -146,7 +146,7 @@ fun pairOverRelay(
     val relayHost = origin.host
 
     if (relayPairDialer is RustDefaultRelayPairDialer) {
-        return pairOverRelayRust(
+        return@use pairOverRelayRust(
             link = link,
             origin = origin,
             deviceLabel = deviceLabel,
@@ -228,7 +228,7 @@ fun pairOverRelay(
     val credential = ClientCredential(privateKeyPem, pairResponse.clientCert, pairResponse.caChain)
     val admitted = advertisedDirectEndpoints(pairResponse.localEndpoints)
 
-    return commitRelayPairAndOptionallyEnroll(
+    commitRelayPairAndOptionallyEnroll(
         origin = origin,
         relayOrigin = relayOrigin,
         relayHost = relayHost,
@@ -295,7 +295,7 @@ private fun pairOverRelayRust(
         ),
     )
 
-    val value = when (val env = runCancellableSplPairStart(reqJson, opId)) {
+    val value = when (val env = runCancellableSplPairStart(reqJson, opId, publisher)) {
         is SplEnvelope.Ok -> env.value
         is SplEnvelope.Err -> {
             val err = env.error

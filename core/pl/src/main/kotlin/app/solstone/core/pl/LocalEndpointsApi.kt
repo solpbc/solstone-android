@@ -6,6 +6,8 @@ package app.solstone.core.pl
 import app.solstone.core.identity.GraphMutationResult
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.PairingPublisher
+import java.io.Closeable
+import java.util.concurrent.atomic.AtomicBoolean
 
 fun advertisedDirectEndpoints(entries: List<Map<String, Any?>>): List<DirectEndpoint> =
     entries.map(::parseAdvertisedEndpoint).distinct()
@@ -64,14 +66,33 @@ fun refreshDirectEndpoints(
 }
 
 /** Optional connection jobs also refresh through the client they open. */
-fun <T : PlHttpClient> openAddressRefreshingClient(
+fun openAddressRefreshingClient(
     publisher: PairingPublisher,
     pairing: app.solstone.core.identity.PairingGeneration,
     deliveringAddress: app.solstone.core.model.DirectEndpoint? = null,
-    openClient: () -> T,
-): T {
-    val expected = (publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.takeIf { it.pairing == pairing }
-    val client = openClient()
-    if (expected != null) refreshDirectEndpoints(client, publisher, expected, deliveringAddress)
-    return client
+    openClient: () -> PlHttpClient,
+): PlHttpClient {
+    // A queued refresh can run long after its original pairing has been forgotten.
+    val reservation = publisher.reserveLegacy(pairing)
+    try {
+        val expected = (publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.takeIf { it.pairing == pairing }
+        val client = openClient()
+        try {
+            if (expected != null) refreshDirectEndpoints(client, publisher, expected, deliveringAddress)
+            return object : PlHttpClient by client, Closeable {
+                private val closed = AtomicBoolean()
+                override fun close() {
+                    if (closed.compareAndSet(false, true)) {
+                        try { (client as? Closeable)?.close() } finally { reservation.close() }
+                    }
+                }
+            }
+        } catch (failure: Throwable) {
+            (client as? Closeable)?.close()
+            throw failure
+        }
+    } catch (failure: Throwable) {
+        reservation.close()
+        throw failure
+    }
 }

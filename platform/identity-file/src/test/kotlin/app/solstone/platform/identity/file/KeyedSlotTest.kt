@@ -4,7 +4,19 @@
 package app.solstone.platform.identity.file
 
 import app.solstone.core.crypto.sha256
+import app.solstone.core.identity.ClientCredential
+import app.solstone.core.identity.GraphMutationResult
+import app.solstone.core.identity.PairingGraphSnapshot
+import app.solstone.core.identity.StoreInspectResult
+import app.solstone.core.model.DirectEndpoint
+import app.solstone.core.model.IdentityState
+import app.solstone.core.model.PairedHome
+import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.openAddressRefreshingClient
 import app.solstone.core.rust.PhoneRust
+import java.io.Closeable
+import java.io.IOException
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
@@ -88,6 +100,130 @@ class KeyedSlotTest {
         val approved = slot.change(stored, KeyedChange.Approve)
         if (phase == Phase.Approved) return approved
         return slot.change(approved, KeyedChange.TrafficOk)
+    }
+
+    private val legacy = File(root, "pl")
+    private fun graph() = FilePairingGraph(
+        File(legacy, "identity.tsv"), File(legacy, "credential.pem"), File(legacy, "endpoint.txt"),
+        File(legacy, "pairing.commit"), protector, boundary = PairingBoundary(open()),
+    )
+
+    private fun FilePairingGraph.install() = installOrReplace(
+        PairedHome(
+            instanceId = "home", homeLabel = "home", relayOrigin = "https://link.solstone.app",
+            caChainFingerprint = "sha256:ca", clientCertFingerprint = "sha256:client",
+            observerHandle = "obs", deviceToken = "token", expiresAt = null, state = IdentityState.PAIRED,
+        ),
+        ClientCredential(
+            privateKeyPem = "-----BEGIN PRIVATE KEY-----\nkey-1\n-----END PRIVATE KEY-----\n",
+            clientCertPem = "-----BEGIN CERTIFICATE-----\ncert-1\n-----END CERTIFICATE-----\n",
+            caChainPem = listOf("-----BEGIN CERTIFICATE-----\nca-1\n-----END CERTIFICATE-----\n"),
+        ), DirectEndpoint("10.0.0.1", 7657), true,
+    )
+
+    @Test fun freshInstallDoesNotTouchSlotAndBothCeremoniesExcludeEachOther() {
+        val graph = graph()
+        val one = graph.reserveLegacy()
+        val two = graph.reserveLegacy()
+        one.close()
+        one.close()
+        assertFailsWith<SlotUnavailable> { graph.reserveKeyed() }
+        two.close()
+        graph.reserveKeyed().use {
+            assertFailsWith<SlotUnavailable> { graph.reserveKeyed() }
+            assertFailsWith<IOException> { graph.reserveLegacy() }
+            assertIs<GraphMutationResult.Conflict>(graph.install())
+            assertIs<GraphMutationResult.Conflict>(graph.forget())
+        }
+        assertFalse(target.exists())
+        assertFalse(File(root, "spl2.lock").exists())
+        graph.reserveLegacy().close()
+        assertIs<GraphMutationResult.Applied>(graph.install())
+        assertFailsWith<SlotUnavailable> { graph.reserveKeyed() }
+        assertNotNull(graph.legacyCredential.load())
+    }
+
+    @Test fun allSealedPhasesBlockLegacyUntilRevokedOwnerCloses() {
+        var snapshot = reach(Phase.Unconfirmed)
+        for (change in listOf(KeyedChange.Approve, KeyedChange.TrafficOk, KeyedChange.Revoked)) {
+            val graph = graph()
+            assertIs<PairingGraphSnapshot.Absent>(graph.currentSnapshot())
+            assertFailsWith<IOException> { graph.reserveLegacy() }
+            assertIs<GraphMutationResult.Conflict>(graph.install())
+            assertIs<GraphMutationResult.Conflict>(graph.forget())
+            graph.reserveKeyed().use {
+                snapshot = slot.change(snapshot, change)
+                assertFailsWith<IOException> { graph.reserveLegacy() }
+            }
+        }
+        assertEquals(Phase.Vacant, snapshot.phase)
+        graph().reserveLegacy().close()
+    }
+
+    @Test fun unreadableAndMixedStartupsKeepAllEvidenceAndHideLegacyReaders() {
+        assertIs<GraphMutationResult.Applied>(graph().install())
+        reach(Phase.Confirmed)
+        for (name in listOf("credential.pem.prior", "endpoint.txt.bak")) File(legacy, name).writeText("keep")
+        fun evidence() = legacy.listFiles()!!.associate { it.name to it.readBytes().toList() }
+        val before = evidence()
+        repeat(2) {
+            if (it == 1) target.writeBytes(byteArrayOf(1))
+            val graph = graph()
+            assertIs<PairingGraphSnapshot.Uncertain>(graph.currentSnapshot())
+            assertNull(graph.acquireRelayLease())
+            assertNull(graph.acquireDirectLease())
+            assertTrue(graph.acquireDirectLeases().isEmpty())
+            assertNull(graph.legacyIdentity.load())
+            assertNull(graph.legacyCredential.load())
+            assertIs<StoreInspectResult.Unreadable>(graph.legacyCredential.inspect())
+            assertTrue(graph.legacyEndpoints.loadAll().isEmpty())
+            assertFailsWith<IOException> { graph.legacyIdentity.clear() }
+            assertFailsWith<IOException> { graph.reserveLegacy() }
+            assertFailsWith<SlotUnavailable> { graph.reserveKeyed() }
+            assertIs<GraphMutationResult.Conflict>(graph.forget())
+            assertEquals(before, evidence())
+        }
+    }
+
+    @Test fun interruptedWriteWithAbsentMarkerPreservesStagedCredentialAndBlocksKeyedSetup() {
+        val graph = graph()
+        assertIs<GraphMutationResult.Applied>(graph.install())
+        val wrapped = File(legacy, "credential.pem").readBytes()
+        assertIs<GraphMutationResult.Cleared>(graph.forget())
+        val staged = Files.createTempFile(legacy.toPath(), "sec", ".tmp").toFile()
+        staged.writeBytes(wrapped)
+        val restarted = graph()
+        assertIs<PairingGraphSnapshot.Absent>(restarted.currentSnapshot())
+        assertFailsWith<SlotUnavailable> { restarted.reserveKeyed() }
+        assertContentEquals(wrapped, staged.readBytes())
+        restarted.reserveLegacy().close()
+    }
+
+    @Test fun forgottenGenerationCannotOpenAndAlreadyOpenRefreshMustDrain() {
+        val graph = graph()
+        assertIs<GraphMutationResult.Applied>(graph.install())
+        val pairing = (graph.currentSnapshot() as PairingGraphSnapshot.Committed).pairing
+        assertFailsWith<IOException> {
+            openAddressRefreshingClient(graph, pairing) { throw IOException("open failed") }
+        }
+        val client = openAddressRefreshingClient(graph, pairing) {
+            object : PlHttpClient {
+                override fun request(method: String, path: String, headers: Map<String, String>,
+                    body: ByteArray?, maxResponseBytes: Int) = HttpResponse(404, emptyMap(), byteArrayOf())
+            }
+        }
+        assertIs<GraphMutationResult.Cleared>(graph.forget())
+        assertFailsWith<IOException> { openAddressRefreshingClient(graph, pairing) { fail("stale dial") } }
+        assertFailsWith<SlotUnavailable> { graph.reserveKeyed() }
+        (client as Closeable).close()
+        client.close()
+        graph.reserveKeyed().close()
+        for (name in listOf("identity.tsv", "credential.pem.prior", "endpoint.txt.bak", "pairing.commit.prior")) {
+            val residue = File(legacy, name)
+            residue.writeText("keep")
+            assertFailsWith<SlotUnavailable> { graph.reserveKeyed() }
+            assertTrue(residue.delete())
+        }
     }
 
     private fun stageBytes() = generation().use { KeyedRecord.encode(Phase.Unconfirmed, it) }
@@ -194,14 +330,14 @@ class KeyedSlotTest {
     }
 
     @Test fun nativeBindingsRefuseBadInputAndLeaveLegacyCallable() {
-        val binding = KeyedBinding(slot)
+        val binding = KeyedBinding(slot) { java.io.Closeable {} }
         val bytes = "bad".encodeToByteArray()
         assertTrue(PhoneRust.spl2Invite(bytes).decodeToString().contains("\"ok\":false"))
         assertTrue(bytes.all { it.toInt() == 0 })
         val link = "bad".encodeToByteArray()
         val vacant = slot.current()
         assertNull(binding.enroll(vacant, link, "phone") {
-            assertNull(KeyedBinding(open()).enroll(vacant, byteArrayOf(1), "phone") { fail("duplicate lease") })
+            assertNull(KeyedBinding(open()) { java.io.Closeable {} }.enroll(vacant, byteArrayOf(1), "phone") { fail("duplicate lease") })
             false
         })
         assertTrue(link.all { it.toInt() == 0 })

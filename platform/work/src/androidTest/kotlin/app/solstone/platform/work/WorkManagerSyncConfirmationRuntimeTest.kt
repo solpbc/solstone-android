@@ -101,6 +101,38 @@ class WorkManagerSyncConfirmationRuntimeTest {
         caChainPem = listOf("-----BEGIN CERTIFICATE-----\nca\n-----END CERTIFICATE-----\n"),
     )
 
+    @Test
+    fun productionStoreReadersRefuseMixedRecordsWithoutChangingThem() {
+        val live = syncStores(context)
+        val sealed = File(context.noBackupFilesDir, "spl2.sealed")
+        val lock = File(context.noBackupFilesDir, "spl2.lock")
+        check(!sealed.exists() && !lock.exists())
+        check(live.publisher.currentSnapshot() is app.solstone.core.identity.PairingGraphSnapshot.Absent)
+        val endpoint = app.solstone.core.model.DirectEndpoint("10.0.0.1", 7657)
+        check(live.publisher.installOrReplace(testHome, testCred, endpoint, true) is GraphMutationResult.Applied)
+        try {
+            val home = checkNotNull(live.identityStore.load())
+            check(live.credentialStore.load() == testCred)
+            check(live.endpointStore.load() == endpoint)
+            check(sealed.createNewFile())
+            try {
+                val reopened = syncStores(context)
+                check(reopened.identityStore.load() == null)
+                check(reopened.credentialStore.load() == null)
+                check(reopened.endpointStore.loadAll().isEmpty())
+                check(sealed.length() == 0L)
+            } finally {
+                check(sealed.delete())
+                check(lock.delete())
+            }
+            check(live.identityStore.load() == home)
+            check(live.credentialStore.load() == testCred)
+            check(live.endpointStore.load() == endpoint)
+        } finally {
+            check(live.publisher.forget() is GraphMutationResult.Cleared)
+        }
+    }
+
     @Before
     fun setUp() {
         inFlightLatch = CountDownLatch(1)

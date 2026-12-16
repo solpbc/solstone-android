@@ -26,7 +26,9 @@ import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
+import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,11 +44,18 @@ class FilePairingGraph(
     private val stepHook: DurableTxnHook? = null,
     private val pushKeyFile: File? = null,
     private val pushKeyProtector: SecretProtector? = null,
+    private val boundary: PairingBoundary? = null,
 ) : PairingPublisher, PushKeyAccess {
     private val lock = Any()
+    private var legacyOperations = 0
+    private var keyedOperation = false
     private val identityStore = FileIdentityStore(identityFile, protector, fileWriter = fileWriter)
     private val credentialStore = FileClientCredentialStore(credentialFile, protector, fileWriter = fileWriter)
     private val endpointStore = FileEndpointStore(endpointFile, fileWriter = fileWriter)
+
+    val legacyIdentity = identities(identityStore)
+    val legacyCredential = credentials(credentialStore)
+    val legacyEndpoints = endpoints(endpointStore)
 
     private val identityBakFile = File(identityFile.parentFile, "${identityFile.name}.bak")
     private val credentialBakFile = File(credentialFile.parentFile, "${credentialFile.name}.bak")
@@ -73,6 +82,10 @@ class FilePairingGraph(
         }
         currentSnapshotState = synchronized(lock) {
             try {
+                if (!legacyAllowed()) {
+                    check(cleanLegacyAbsence())
+                    return@synchronized PairingGraphSnapshot.Absent(sequenceGen.incrementAndGet())
+                }
                 recoverOrAdoptLocked().also { snapshot ->
                     if (snapshot !is PairingGraphSnapshot.Uncertain) {
                         cleanBackupAndStagingFiles()
@@ -83,7 +96,62 @@ class FilePairingGraph(
                 PairingGraphSnapshot.Uncertain(sequenceGen.incrementAndGet(), PersistenceIssue.PERSISTENCE_FAILED)
             }
         }
-        synchronized(lock) { dropStalePriorLocked() }
+        synchronized(lock) { if (legacyAllowed()) dropStalePriorLocked() }
+    }
+
+    private fun legacyAllowed(): Boolean = !keyedOperation && (boundary?.permitsLegacy() ?: true)
+
+    private fun cleanLegacyAbsence(): Boolean {
+        val files = listOfNotNull(identityFile, credentialFile, endpointFile, identityBakFile,
+            credentialBakFile, endpointBakFile, priorIdentityFile, priorCredentialFile, priorEndpointFile,
+            priorRecordFile, pushKeyFile)
+        val dir = commitMarkerFile.parentFile ?: return false
+        if (files.any { it.parentFile != dir }) return false
+        // A new installation may not have created the legacy directory yet.
+        val names = dir.list()?.toSet() ?: return dir.parentFile?.list()?.contains(dir.name) == false
+        if (files.any { it.name in names }) return false
+        // An interrupted atomicWriteOwnerOnly can leave a wrapped credential here.
+        if (names.any { it.startsWith("sec") && it.endsWith(".tmp") }) return false
+        return commitMarkerFile.name !in names ||
+            PairingCommitMarker.parse(commitMarkerFile)?.status == CommitMarkerStatus.ABSENT
+    }
+
+    override fun reserveLegacy(expected: PairingGeneration?): Closeable = synchronized(lock) {
+        if (!legacyAllowed()) throw IOException("pairing unavailable")
+        if (expected != null) {
+            val current = currentSnapshotState as? PairingGraphSnapshot.Committed
+            if (current?.pairing != expected || current.home.state != IdentityState.PAIRED) {
+                throw IOException("pairing changed")
+            }
+        }
+        legacyOperations++
+        once { legacyOperations-- }
+    }
+
+    internal fun reserveKeyed(): Closeable = synchronized(lock) {
+        if (boundary == null || keyedOperation || legacyOperations != 0 ||
+            currentSnapshotState !is PairingGraphSnapshot.Absent || !cleanLegacyAbsence()
+        ) throw SlotUnavailable()
+        keyedOperation = true
+        once { keyedOperation = false }
+    }
+
+    private fun once(release: () -> Unit): Closeable {
+        val closed = AtomicBoolean()
+        return Closeable {
+            if (closed.compareAndSet(false, true)) synchronized(lock) { release() }
+        }
+    }
+
+    internal fun binding(): KeyedBinding = KeyedBinding(checkNotNull(boundary).slot, ::reserveKeyed)
+
+    internal fun <T> legacyRead(read: () -> T): T? = synchronized(lock) {
+        if (legacyAllowed()) read() else null
+    }
+
+    internal fun legacyWrite(write: () -> Unit) = synchronized(lock) {
+        if (!legacyAllowed()) throw IOException("pairing unavailable")
+        write()
     }
 
     override fun currentSnapshot(): PairingGraphSnapshot = currentSnapshotState
@@ -180,6 +248,7 @@ class FilePairingGraph(
         provenance: PairingProvenance,
         replacePairing: Boolean,
     ): GraphMutationResult {
+        if (!legacyAllowed()) return GraphMutationResult.Conflict("pairing unavailable")
         val directEndpoint = directEndpoints.firstOrNull()
         val op = if (!replacePairing) CommitInFlightOp.ADDRESS_UPDATE else if (currentSnapshotState is PairingGraphSnapshot.Committed) CommitInFlightOp.REPLACE else CommitInFlightOp.INSTALL
         val priorCommitted = currentSnapshotState as? PairingGraphSnapshot.Committed
@@ -739,6 +808,7 @@ class FilePairingGraph(
     }
 
     override fun forget(): GraphMutationResult = synchronized(lock) {
+        if (!legacyAllowed()) return GraphMutationResult.Conflict("pairing unavailable")
         val priorCommitted = currentSnapshotState as? PairingGraphSnapshot.Committed
         var inFlightMarker: PairingCommitMarker? = null
         var durableDecision = false
@@ -1329,6 +1399,7 @@ class FilePairingGraph(
     }
 
     override fun restorePrior(current: PairingGeneration): GraphMutationResult = synchronized(lock) {
+        if (!legacyAllowed()) return GraphMutationResult.Conflict("pairing unavailable")
         if ((currentSnapshotState as? PairingGraphSnapshot.Committed)?.pairing != current) {
             return GraphMutationResult.Conflict("Pairing changed")
         }
@@ -1351,6 +1422,7 @@ class FilePairingGraph(
     }
 
     override fun discardPrior(current: PairingGeneration): Unit = synchronized(lock) {
+        if (!legacyAllowed()) return
         if (readPriorRecordLocked()?.let { current in it.heldFor } == true) deletePriorFilesLocked()
     }
 

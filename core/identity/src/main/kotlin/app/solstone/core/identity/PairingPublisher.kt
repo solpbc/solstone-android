@@ -166,6 +166,9 @@ interface PairingPublisher {
     fun subscribe(observer: (PairingGraphSnapshot) -> Unit): SubscriptionHandle
     fun <T> withMutationBoundary(block: () -> T): T
 
+    /** Hold until the legacy operation ends, even if its original caller has already left. */
+    fun reserveLegacy(expected: PairingGeneration? = null): java.io.Closeable = java.io.Closeable {}
+
     fun acquireDirectLease(): PairingLease.Direct?
     fun acquireDirectLeases(): List<PairingLease.Direct> {
         val first = acquireDirectLease() ?: return emptyList()

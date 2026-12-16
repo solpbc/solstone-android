@@ -108,7 +108,7 @@ class DirectPairCodeExpiredException(
 
 private val nextPairOpId = AtomicLong(1L)
 
-internal fun runCancellableSplPairStart(reqJson: String, opId: Long): SplEnvelope {
+internal fun runCancellableSplPairStart(reqJson: String, opId: Long, publisher: PairingPublisher?): SplEnvelope {
     if (Thread.currentThread().isInterrupted) {
         throw InterruptedIOException("pairing interrupted")
     }
@@ -119,8 +119,11 @@ internal fun runCancellableSplPairStart(reqJson: String, opId: Long): SplEnvelop
     Thread(
         {
             try {
-                if (abandoned.get()) return@Thread
-                val res = PhoneRust.withZeroedUtf8Bytes(reqJson) { PhoneRust.splPairStart(it) }
+                // Cancellation can return to the caller before the native operation exits.
+                val res = publisher?.reserveLegacy().use {
+                    if (abandoned.get()) return@Thread
+                    PhoneRust.withZeroedUtf8Bytes(reqJson) { PhoneRust.splPairStart(it) }
+                }
                 if (!responseRef.compareAndSet(null, res)) {
                     res.fill(0)
                 } else if (abandoned.get()) {
@@ -242,7 +245,7 @@ internal fun pairAndProbeInternal(
     confirmation: JournalConfirmationStore? = null,
     directDialStaggerMs: Long = DIRECT_DIAL_STAGGER_MS,
     onPairOpAllocated: ((Long) -> Unit)? = null,
-): PairProbeResult {
+): PairProbeResult = publisher?.reserveLegacy().use {
     val link = parseDirectPairLink(pairLink)
     val ordered = orderCandidatesBySubnet(link.candidates, localInterfaces)
     if (ordered.isEmpty()) {
@@ -281,7 +284,7 @@ internal fun pairAndProbeInternal(
         ),
     )
 
-    when (val env = runCancellableSplPairStart(reqJson, opId)) {
+    when (val env = runCancellableSplPairStart(reqJson, opId, publisher)) {
         is SplEnvelope.Ok -> {
             val outcomes = parseOutcomesList(env.value["outcomes"])
             outcomes.forEach(::reportOutcome)
@@ -328,7 +331,7 @@ internal fun pairAndProbeInternal(
                 expiresAt = expiresAt,
                 state = IdentityState.PAIRED,
             )
-            return persistOrReturnDirectPairResult(
+            persistOrReturnDirectPairResult(
                 home = home,
                 credential = credential,
                 endpoint = winningEndpoint,

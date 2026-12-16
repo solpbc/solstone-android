@@ -5,7 +5,13 @@ package app.solstone.platform.pl.transport.conscrypt
 
 import app.solstone.core.crypto.certificateFromPem
 import app.solstone.core.crypto.sha256
+import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingPublisher
 import app.solstone.core.pl.DialOutcome
+import java.io.Closeable
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.util.concurrent.atomic.AtomicReference
 import app.solstone.core.pl.DirectEndpoint
 import app.solstone.testing.FLAG_CLOSE
 import app.solstone.testing.FLAG_DATA
@@ -27,6 +33,61 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DirectPairCommitPolicyTest {
+    private val publisher = FakePairingPublisher(NoOpIdentityStore, NoOpCredentialStore)
+
+    @Test fun directReservationRefusesBeforeOpAllocation() {
+        val blocked = object : PairingPublisher by publisher {
+            override fun reserveLegacy(expected: PairingGeneration?): Closeable = throw IOException("busy")
+        }
+        val failure = assertFailsWith<IOException> {
+            pairAndProbeInternal(
+                v04PairLink(byteArrayOf(10, 0, 0, 1)), "phone", NoOpCredentialStore, NoOpIdentityStore,
+                NoOpEndpointStore, publisher = blocked, onPairOpAllocated = { error("unexpected operation") },
+            )
+        }
+        assertEquals("busy", failure.message)
+    }
+
+    @Test fun interruptedCallerLeavesTheNativeWorkerReservedUntilItExits() {
+        val entered = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val held = AtomicInteger()
+        val paused = object : PairingPublisher by publisher {
+            override fun reserveLegacy(expected: PairingGeneration?): Closeable {
+                if (held.incrementAndGet() == 2) {
+                    entered.countDown()
+                    check(resume.await(15, TimeUnit.SECONDS))
+                }
+                return Closeable { if (held.decrementAndGet() == 0) closed.countDown() }
+            }
+        }
+        val failure = AtomicReference<Throwable>()
+        val caller = Thread {
+            try {
+                pairAndProbeInternal(
+                    v04PairLink(byteArrayOf(10, 0, 0, 1)), "phone", NoOpCredentialStore,
+                    NoOpIdentityStore, NoOpEndpointStore, publisher = paused,
+                )
+            } catch (t: Throwable) {
+                failure.set(t)
+            }
+        }
+        caller.start()
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            caller.interrupt()
+            caller.join(6000)
+            assertFalse(caller.isAlive)
+            assertTrue(failure.get() is InterruptedIOException)
+            assertEquals(1, held.get())
+        } finally {
+            resume.countDown()
+        }
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
+        assertEquals(0, held.get())
+    }
+
     @Test
     fun mixedV05RefusalRejectsBeforeAnyDial() {
         val outcomes = mutableListOf<Pair<DirectEndpoint, DialOutcome>>()

@@ -31,9 +31,7 @@ import app.solstone.core.push.PushDeliveryState
 import app.solstone.core.push.PushRegistrationCoordinator
 import app.solstone.core.identity.JournalConfirmationStore
 import app.solstone.platform.identity.file.AndroidKeyStoreProtector
-import app.solstone.platform.identity.file.FileClientCredentialStore
-import app.solstone.platform.identity.file.FileEndpointStore
-import app.solstone.platform.identity.file.FileIdentityStore
+import app.solstone.platform.identity.file.PairingBoundary
 import app.solstone.platform.identity.file.FileJournalConfirmationStore
 import app.solstone.platform.identity.file.FilePairingRefusalStore
 import app.solstone.platform.identity.file.FileRefusalRecordStore
@@ -271,9 +269,10 @@ private object SyncStoresHolder {
             ).also { pairingMigrationOwner = it }
         }
 
-    fun getPublisher(dir: File, protector: AndroidKeyStoreProtector): FilePairingGraph =
+    fun getPublisher(context: Context, dir: File, protector: AndroidKeyStoreProtector): FilePairingGraph =
         publisher ?: synchronized(this) {
             publisher ?: FilePairingGraph(
+                boundary = PairingBoundary.device(context),
                 identityFile = File(dir, "identity.tsv"),
                 credentialFile = File(dir, "credential.pem"),
                 endpointFile = File(dir, "endpoint.txt"),
@@ -361,16 +360,15 @@ fun syncStores(context: Context): SyncStores {
     val journalVersionStore = FileJournalVersionStore(File(dir, "journal_version.tsv"))
     val journalMarkStore = FileJournalMarkStore(File(dir, "journal_mark.json"))
     val journalConfirmationStore = SyncStoresHolder.getJournalConfirmationStore(dir)
-    val identityStore = FileIdentityStore(File(dir, "identity.tsv"), protector)
-    val graph = SyncStoresHolder.getPublisher(dir, protector)
+    val graph = SyncStoresHolder.getPublisher(context, dir, protector)
     val mutator = SyncStoresHolder.getMutator(graph)
     val pushCoordinator = SyncStoresHolder.getPushCoordinator(dir, graph, mutator)
     return SyncStores(
         publisher = graph,
         pushKeys = graph,
-        endpointStore = FileEndpointStore(File(dir, "endpoint.txt")),
-        credentialStore = FileClientCredentialStore(File(dir, "credential.pem"), protector),
-        identityStore = identityStore,
+        endpointStore = graph.legacyEndpoints,
+        credentialStore = graph.legacyCredential,
+        identityStore = graph.legacyIdentity,
         identityMutator = mutator,
         journalVersionStore = journalVersionStore,
         // A new journal version can release imports held for an older one: ask for a run after

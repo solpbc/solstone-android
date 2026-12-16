@@ -18,6 +18,7 @@ import app.solstone.core.identity.ClientCredentialStore
 import app.solstone.core.identity.IdentityMutator
 import app.solstone.core.identity.IdentityStore
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingPublisher
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.DirectEndpoint
@@ -50,6 +51,20 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RelayPairingTest {
+    @Test fun relayReservationRefusesBeforeKeyOrDial() {
+        val stores = Stores()
+        val blocked = object : PairingPublisher by stores.publisher {
+            override fun reserveLegacy(expected: PairingGeneration?): java.io.Closeable = throw IOException("busy")
+        }
+        val failure = assertFailsWith<IOException> {
+            pairOverRelay(
+                link(), "phone", FakePoster(DynamicFakeSession()), FakeDialer(), stores.credentialStore,
+                stores.identityStore, publisher = blocked, keyPairFactory = { error("unexpected key") },
+            )
+        }
+        assertEquals("busy", failure.message)
+    }
+
     @Test
     fun failedPublicationDoesNotEnrollOrClaimPairing() {
         val token = v2Jwt(INSTANCE_ID, 100, 2000000000)

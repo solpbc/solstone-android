@@ -6,19 +6,23 @@ package app.solstone.platform.identity.file
 import app.solstone.core.rust.KeyedGuard
 import app.solstone.core.rust.KeyedSave
 import app.solstone.core.rust.PhoneRust
+import java.io.Closeable
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 // Only the app process owns links. The caller must exclude legacy activity and
 // bind any answer to the displayed revision. All operations run off the UI thread.
-internal class KeyedBinding(private val slot: KeyedSlot) {
+internal class KeyedBinding(
+    private val slot: KeyedSlot,
+    private val reserve: () -> Closeable,
+) {
     companion object {
         private val occupied = AtomicBoolean()
 
         internal fun destroyed(reply: ByteArray): Boolean =
             reply.contentEquals("""{"ok":true,"value":{"destroyed":true}}""".encodeToByteArray())
 
-        private fun dispose(handle: Long) {
+        private fun dispose(handle: Long, reservation: Closeable?) {
             // Destroy unregisters the handle and drains any verified verdict.
             if (handle != 0L) {
                 PhoneRust.withZeroedBytes(PhoneRust.splSessionDestroy(handle)) {
@@ -26,6 +30,7 @@ internal class KeyedBinding(private val slot: KeyedSlot) {
                     if (!destroyed(it)) throw SlotUnavailable()
                 }
             }
+            reservation?.close()
             occupied.set(false)
         }
     }
@@ -48,7 +53,9 @@ internal class KeyedBinding(private val slot: KeyedSlot) {
         cancelled: () -> Boolean,
     ): KeyedSnapshot? = PhoneRust.withZeroedBytes(link) {
         if (!occupied.compareAndSet(false, true)) return@withZeroedBytes null
+        var reservation: Closeable? = null
         try {
+            reservation = reserve()
             val name = label.encodeToByteArray()
             if (name.size !in 1..256 || link.size !in 1..1024 || cancelled() ||
                 vacancy.phase != Phase.Vacant || slot.current().revision != vacancy.revision
@@ -57,29 +64,31 @@ internal class KeyedBinding(private val slot: KeyedSlot) {
                 .putShort(name.size.toShort()).put(name).put(link).array()
             enrollOnce(slot, vacancy, cancelled) { PhoneRust.spl2Enroll(request, it) }
         } finally {
-            occupied.set(false)
+            dispose(0L, reservation)
         }
     }
 
     fun connect(expected: KeyedSnapshot, cancelled: () -> Boolean): Connection? {
         if (!occupied.compareAndSet(false, true)) return null
+        var reservation: Closeable? = null
         var handle = 0L
         var delivered = false
         try {
+            reservation = reserve()
             if (cancelled() || expected.phase !in listOf(Phase.Approved, Phase.Confirmed)) return null
             val guard = RevisionGuard(slot, expected, cancelled)
             handle = PhoneRust.spl2Open(guard)
             if (handle == 0L || !guard.handoff()) return null
-            return Connection(handle).also { delivered = true }
+            return Connection(handle, reservation).also { delivered = true }
         } finally {
-            if (!delivered) dispose(handle)
+            if (!delivered) dispose(handle, reservation)
         }
     }
 
-    internal class Connection internal constructor(val handle: Long) : AutoCloseable {
+    internal class Connection internal constructor(val handle: Long, private val reservation: Closeable) : AutoCloseable {
         private val closed = AtomicBoolean()
         override fun close() {
-            if (closed.compareAndSet(false, true)) dispose(handle)
+            if (closed.compareAndSet(false, true)) dispose(handle, reservation)
         }
     }
 }

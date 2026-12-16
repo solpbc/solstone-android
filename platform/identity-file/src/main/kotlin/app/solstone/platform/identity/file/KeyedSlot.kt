@@ -64,6 +64,12 @@ internal class KeyedSlot internal constructor(
     private val target = File(root, "spl2.sealed")
     private val lock = File(root, "spl2.lock")
 
+    // An installation that has never used keyed pairing must not create a slot or key.
+    internal fun permitsLegacy(): Boolean = synchronized(monitor) {
+        val files = checkNotNull(root.list())
+        if (target.name !in files) lock.name !in files else current().phase == Phase.Vacant
+    }
+
     fun current(): KeyedSnapshot = locked { snapshot, _ -> snapshot }
 
     // Takes ownership even on failure. Must complete before attempting COMMIT.
