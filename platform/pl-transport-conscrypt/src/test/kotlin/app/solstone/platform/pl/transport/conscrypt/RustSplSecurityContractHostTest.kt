@@ -290,11 +290,28 @@ class RustSplSecurityContractHostTest {
 
         // Positive control: inner (non-relay-error) post-Finished alert 49 MUST trigger verdict & stop.
         val inner49 = SplAbiError(code = "tls_access_denied", message = "access denied", alertCode = 49, failure = "tls_access_denied")
+        val keyed = mapSplError(inner49, true, null, listener, keyed = true)
+        assertEquals(app.solstone.core.pl.SESSION_UNUSABLE, keyed.message)
+        assertNull(keyed.cause)
+        assertNull(journalRefusalIn(keyed))
+        assertTrue(heard.heard.isEmpty())
+
         val mapped49 = mapSplError(inner49, isRelay = true, directAddress = null, verdictListener = listener)
         assertIs<JournalRefusalException>(mapped49)
         assertEquals(HandshakeFailure.TLS_ACCESS_DENIED, handshakeFailureOf(mapped49))
         assertEquals(49, mapped49.alertCode)
         assertEquals(listOf("refused TLS_ACCESS_DENIED 49"), heard.heard)
+    }
+
+    @Test
+    fun lateOpenIsCancelledBeforeAnyStreamConsumerReceivesIt() {
+        val cancelled = mutableListOf<Long>()
+        val reply = mapOf("stream_handle" to 23L, "stream_id" to 5)
+        assertFailsWith<IOException> {
+            acceptStream(reply, { throw IOException("closed during open") }) { cancelled.add(it) }
+        }
+        assertEquals(listOf(23L), cancelled)
+        assertEquals(23L to 5, acceptStream(reply, {}) { error("unexpected cancellation") })
     }
 
     @Test

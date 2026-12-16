@@ -14,12 +14,25 @@ import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.BrowserRequestBodySource
 import app.solstone.core.pl.browser.BrowserResponseSink
+import app.solstone.platform.identity.file.KeyedSetup
 import java.io.Closeable
 import java.io.IOException
 
 class ConscryptPlHttpClient internal constructor(
     private val session: RustSplSession,
 ) : PlHttpClient, Closeable, LiveRoot {
+    companion object {
+        fun fromAdmission(connected: KeyedSetup.Connected): ConscryptPlHttpClient {
+            val streams = connected.takeStreams()
+            var delivered = false
+            try {
+                return ConscryptPlHttpClient(RustSplSession.admitted(streams)).also { delivered = true }
+            } finally {
+                if (!delivered) streams.close()
+            }
+        }
+    }
+
     override val category: LedgerCategory = LedgerCategory.TLS
     override val capacity: Long = 64 * 1024L
 

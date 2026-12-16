@@ -52,6 +52,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:phone-rust"))
     implementation(project(":platform:phone-rust"))
+    implementation(project(":platform:identity-file"))
 
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
@@ -68,7 +69,6 @@ dependencies {
     // unless an `-e pairLink ...` instrumentation arg points it at a live journal,
     // so it is inert in CI / GMD and only runs in a hand-driven device pass.
     androidTestImplementation(project(":core:observer"))
-    androidTestImplementation(project(":platform:identity-file"))
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:core:1.5.0")
     androidTestImplementation("androidx.test:runner:1.5.2")

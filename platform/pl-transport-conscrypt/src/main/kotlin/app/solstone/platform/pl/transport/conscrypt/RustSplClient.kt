@@ -28,6 +28,7 @@ import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.parseProductionRelayOrigin
 import app.solstone.core.pl.toJson
 import app.solstone.core.rust.PhoneRust
+import app.solstone.platform.identity.file.KeyedSetup
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
@@ -225,7 +226,9 @@ internal fun mapSplError(
     verdictListener: JournalVerdictListener?,
     waitingTimeoutMillis: Long = DEFAULT_RELAY_VERDICT_TIMEOUT_MS,
     readIdleTimeoutMillis: Long = 0L,
+    keyed: Boolean = false,
 ): IOException {
+    if (keyed) return IOException(SESSION_UNUSABLE)
     // 1. Outer relay barrier — never a journal verdict.
     if (err.relayWsClose != null || err.relayError != null || err.relayUpgradeStatus != null) {
         err.relayWsClose?.let { closeCode ->
@@ -337,8 +340,28 @@ internal fun credentialPayloadMap(
     )
 }
 
+// Destruction can sweep the registry before a concurrent open registers its stream.
+internal fun acceptStream(
+    response: Map<*, *>,
+    checkActive: () -> Unit,
+    cancel: (Long) -> Unit,
+): Pair<Long, Int> {
+    val handle = (response["stream_handle"] as? Number)?.toLong()
+        ?: throw IOException("spl_stream_open missing stream_handle")
+    try {
+        val id = (response["stream_id"] as? Number)?.toInt()
+            ?: throw IOException("spl_stream_open missing stream_id")
+        checkActive()
+        return handle to id
+    } catch (failure: Throwable) {
+        runCatching { cancel(handle) }
+        throw failure
+    }
+}
+
 internal class RustSplSession private constructor(
-    private val sessionId: Long,
+    private val sessionId: Long?,
+    private val keyed: KeyedSetup.Streams? = null,
     private val isRelay: Boolean,
     private val directAddress: String?,
     private val streamObserver: PlStreamObserver?,
@@ -348,6 +371,13 @@ internal class RustSplSession private constructor(
 ) : Closeable {
     private val closed = AtomicBoolean(false)
     private val verdictDecided = AtomicBoolean(false)
+
+    // A legacy alert must never enter the refusal tracker for a keyed device.
+    private fun streamFailure(error: SplAbiError): IOException =
+        mapSplError(
+            error, isRelay, directAddress, verdictListenerOnce(), waitingTimeoutMillis, readIdleTimeoutMillis,
+            keyed = keyed != null,
+        )
 
     private fun reportAcceptedOnce() {
         if (verdictDecided.compareAndSet(false, true)) {
@@ -375,7 +405,16 @@ internal class RustSplSession private constructor(
     val isPoisoned: Boolean
         get() {
             if (closed.get()) return true
-            return when (val env = invokeSplNoReq { PhoneRust.splSessionStatus(sessionId, System.currentTimeMillis()) }) {
+            val status = if (keyed == null) {
+                invokeSplNoReq { PhoneRust.splSessionStatus(checkNotNull(sessionId), System.currentTimeMillis()) }
+            } else {
+                try {
+                    invokeSplNoReq { keyed.status() }
+                } catch (_: Exception) {
+                    return true
+                }
+            }
+            return when (val env = status) {
                 is SplEnvelope.Ok -> (env.value["is_poisoned"] == true) || (env.value["connected"] == false)
                 is SplEnvelope.Err -> true
             }
@@ -619,14 +658,7 @@ internal class RustSplSession private constructor(
                 }
                 is SplEnvelope.Err -> {
                     if (pendingWriteError != null) throw pendingWriteError
-                    throw mapSplError(
-                        err = env.error,
-                        isRelay = isRelay,
-                        directAddress = directAddress,
-                        verdictListener = verdictListenerOnce(),
-                        waitingTimeoutMillis = waitingTimeoutMillis,
-                        readIdleTimeoutMillis = readIdleTimeoutMillis,
-                    )
+                    throw streamFailure(env.error)
                 }
             }
         }
@@ -714,22 +746,17 @@ internal class RustSplSession private constructor(
                 "omit_default_accept" to true,
             ),
         )
-        return when (val env = invokeSpl(reqJson) { PhoneRust.splStreamOpen(sessionId, it) }) {
-            is SplEnvelope.Ok -> {
-                val handle = (env.value["stream_handle"] as? Number)?.toLong()
-                    ?: throw IOException("spl_stream_open missing stream_handle")
-                val streamId = (env.value["stream_id"] as? Number)?.toInt()
-                    ?: throw IOException("spl_stream_open missing stream_id")
-                handle to streamId
-            }
-            is SplEnvelope.Err -> throw mapSplError(
-                err = env.error,
-                isRelay = isRelay,
-                directAddress = directAddress,
-                verdictListener = verdictListenerOnce(),
-                waitingTimeoutMillis = waitingTimeoutMillis,
-                readIdleTimeoutMillis = readIdleTimeoutMillis,
-            )
+        val reply = invokeSpl(reqJson) {
+            if (keyed != null) keyed.open(it) else PhoneRust.splStreamOpen(checkNotNull(sessionId), it)
+        }
+        return when (val env = reply) {
+            is SplEnvelope.Ok -> acceptStream(env.value, {
+                if (keyed != null) {
+                    keyed.checkActive()
+                    if (closed.get()) throw IOException(SESSION_UNUSABLE)
+                }
+            }) { handle -> invokeSplNoReq { PhoneRust.splStreamCancel(handle) } }
+            is SplEnvelope.Err -> throw streamFailure(env.error)
         }
     }
 
@@ -789,14 +816,7 @@ internal class RustSplSession private constructor(
                     remaining -= chunkLen
                 }
                 is SplEnvelope.Err -> {
-                    val mapped = mapSplError(
-                        err = env.error,
-                        isRelay = isRelay,
-                        directAddress = directAddress,
-                        verdictListener = verdictListenerOnce(),
-                        waitingTimeoutMillis = waitingTimeoutMillis,
-                        readIdleTimeoutMillis = readIdleTimeoutMillis,
-                    )
+                    val mapped = streamFailure(env.error)
                     if (env.error.code == "carrier_closed") {
                         throw EarlyWriteStoppedException(mapped)
                     }
@@ -809,26 +829,29 @@ internal class RustSplSession private constructor(
     private fun finishStreamWrite(streamHandle: Long) {
         when (val env = invokeSplNoReq { PhoneRust.splStreamFinishWrite(streamHandle) }) {
             is SplEnvelope.Ok -> Unit
-            is SplEnvelope.Err -> throw mapSplError(
-                err = env.error,
-                isRelay = isRelay,
-                directAddress = directAddress,
-                verdictListener = verdictListenerOnce(),
-                waitingTimeoutMillis = waitingTimeoutMillis,
-                readIdleTimeoutMillis = readIdleTimeoutMillis,
-            )
+            is SplEnvelope.Err -> throw streamFailure(env.error)
         }
     }
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {
-            runCatching { invokeSplNoReq { PhoneRust.splSessionShutdown(sessionId) } }
-            runCatching { invokeSplNoReq { PhoneRust.splSessionDestroy(sessionId) } }
+            if (keyed != null) {
+                keyed.close()
+                return
+            }
+            val legacy = checkNotNull(sessionId)
+            runCatching { invokeSplNoReq { PhoneRust.splSessionShutdown(legacy) } }
+            runCatching { invokeSplNoReq { PhoneRust.splSessionDestroy(legacy) } }
         }
     }
 
     companion object {
         private const val STREAM_BUFFER_BYTES = 64 * 1024
+
+        fun admitted(streams: KeyedSetup.Streams): RustSplSession = RustSplSession(
+            sessionId = null, keyed = streams, isRelay = false, directAddress = null,
+            streamObserver = null, verdictListener = null, waitingTimeoutMillis = 0, readIdleTimeoutMillis = 0,
+        )
 
         fun openDirect(
             endpoint: DirectEndpoint,

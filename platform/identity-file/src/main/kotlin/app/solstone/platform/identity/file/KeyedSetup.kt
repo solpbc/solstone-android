@@ -8,6 +8,7 @@ import app.solstone.core.pl.decodeComparison
 import app.solstone.core.pl.parseJson
 import app.solstone.core.rust.PhoneRust
 import java.io.Closeable
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -33,8 +34,60 @@ class KeyedSetup internal constructor(
     class Compare internal constructor(revision: String, val mark: JournalMark) : Presentation(revision)
     class Pending internal constructor(revision: String) : Presentation(revision)
     class Offline internal constructor(revision: String) : Presentation(revision)
-    class Connected internal constructor(internal val owner: Admitted) : Result, Closeable {
-        override fun close() = owner.close()
+    class Connected internal constructor(owner: Admitted) : Result, Closeable {
+        private val pending = AtomicReference<Admitted?>(owner)
+
+        fun takeStreams(): Streams {
+            val owner = pending.getAndSet(null) ?: throw IOException("Admission already consumed")
+            var handedOff = false
+            try {
+                return Streams(owner).also {
+                    it.requireCurrent()
+                    handedOff = true
+                }
+            } finally {
+                if (!handedOff) owner.close()
+            }
+        }
+
+        override fun close() {
+            pending.getAndSet(null)?.close()
+        }
+    }
+
+    // Authority only for streams on this admission. The session handle stays in this module.
+    class Streams internal constructor(private val owner: Admitted) : Closeable {
+        private val closed = AtomicBoolean()
+
+        internal fun requireCurrent() {
+            if (closed.get() || !runCatching { owner.current() }.getOrDefault(false)) {
+                throw IOException("Admission unavailable")
+            }
+        }
+
+        fun checkActive() {
+            try {
+                requireCurrent()
+            } catch (failure: IOException) {
+                close()
+                throw failure
+            }
+        }
+
+        // Rust also checks the revision inside every open, including reused carriers.
+        fun open(request: ByteArray): ByteArray {
+            checkActive()
+            return PhoneRust.splStreamOpen(owner.handle, request)
+        }
+
+        fun status(): ByteArray {
+            checkActive()
+            return PhoneRust.splSessionStatus(owner.handle, System.currentTimeMillis())
+        }
+
+        override fun close() {
+            if (closed.compareAndSet(false, true)) owner.close()
+        }
     }
 
     private val busy = AtomicBoolean()
