@@ -64,6 +64,31 @@ class KeyedJournalTest {
         }
     }
 
+    @Test fun cancelledImportStopsAtTheBodyReadAndLeavesOtherLoansUsable() {
+        val fake = Fake()
+        val entry = fake.adopt()
+        var stopped = false
+        val loan = entry.upload { stopped }
+        var reads = 0
+        var closes = 0
+        val body = object : StreamingBody {
+            override val contentLength = 3L
+            override fun readChunk(target: ByteArray, offset: Int, length: Int): Int {
+                if (++reads == 2) stopped = true
+                return if (reads > 3) -1 else 1
+            }
+            override fun close() { closes++ }
+        }
+        assertFailsWith<IOException> {
+            loan.requestStreaming("POST", "/app/import/api/save", emptyMap(), body)
+        }
+        assertEquals(2, reads)
+        assertEquals(1, closes)
+        assertEquals(0, fake.requests)
+        assertTrue(entry.current())
+        entry.upload().use { assertEquals(403, it.request("GET", "/", emptyMap(), null).status) }
+    }
+
     @Test fun delayedReplyCannotPublishOrRetireAnotherAdmissionOfTheSamePairing() {
         val first = Fake()
         val a = first.adopt()

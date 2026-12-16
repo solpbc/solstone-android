@@ -712,6 +712,31 @@ class ImportCustodyStoreTest {
     }
 
     @Test
+    fun retiringWhileTakingAReceiptRetainsTheImportForTheNextAdmission() = withTempDir { root ->
+        val dao = InMemoryImportDao()
+        var retired = false
+        var retireAtReceipt = false
+        val store = ImportCustodyStore(root, dao, clock = {
+            if (retireAtReceipt) retired = true
+            5_000L
+        })
+        val id = published(store, root)
+        val old = store.forDelivery { !retired }
+        assertEquals(ImportChange.DONE, old.beginExchange(id, "A", "2.0.111"))
+        assertEquals(ImportChange.DONE, old.recordSaved(id, "/imports/x/doc.pdf", "20261019_101500", "A"))
+        retireAtReceipt = true
+        assertEquals(ImportChange.REFUSED, old.recordDelivered(id, "A"))
+        store.finish()
+        assertNull(store.lastDelivery())
+        assertTrue(Files.exists(root.resolve(id).resolve("payload")))
+        val next = store.forDelivery { true }
+        assertEquals(ImportChange.DONE, next.beginExchange(id, "A", "2.0.111"))
+        assertEquals(ImportChange.DONE, next.recordDelivered(id, "A"))
+        store.finish()
+        assertFalse(Files.exists(root.resolve(id)))
+    }
+
+    @Test
     fun deliveryEndsTheExchangeAndRecordsWhichJournalHasIt() = withTempDir { root ->
         val dao = InMemoryImportDao()
         val store = ImportCustodyStore(root = root, dao = dao, clock = { 5_000L })

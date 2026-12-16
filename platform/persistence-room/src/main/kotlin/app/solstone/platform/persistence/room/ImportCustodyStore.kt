@@ -314,7 +314,14 @@ class ImportCustodyStore(
     },
     private val afterMove: () -> Unit = {},
     private val remover: ImportDirectoryRemover = NioImportDirectoryRemover(),
+    private val receiptCurrent: () -> Boolean = { true },
 ) {
+    // Per-drain view of the same files, DAO and root lock. Never replace a
+    // check on a store shared with another worker or the intake UI.
+    fun forDelivery(current: () -> Boolean) = ImportCustodyStore(
+        root, dao, clock, fsync, move, afterMove, remover, { receiptCurrent() && current() },
+    )
+
     private fun isUnsafeId(id: String): Boolean =
         id.isEmpty() || id.contains('/') || id.contains('\\') || id.contains('.')
 
@@ -1020,6 +1027,24 @@ class ImportCustodyStore(
         }
     }
 
+    // The reset counts are best effort. Only a successful inventory can show
+    // that no pending item still carries another journal's review or upload.
+    fun prepareForJournal(instanceId: String): Boolean = ImportRootLock.withLock(root) {
+        try {
+            resetReviewItemsForInstanceChange(instanceId)
+            resetUploadSessionsForInstanceChange(instanceId)
+            dao.all().none { row ->
+                if (row.state == IMPORT_STATE_DELIVERED) return@none false
+                val reviewing = row.state == IMPORT_STATE_READY_TO_REVIEW || row.state == IMPORT_STATE_REVIEW_EXPIRED
+                val uploading = row.uploadId != null || row.uploadResumable || row.uploadOffset != 0L
+                isInFlight(row.id) || (reviewing && row.reviewInstanceId != instanceId) ||
+                    (uploading && row.uploadInstanceId != instanceId)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /**
      * When the device pairs with a different journal instance, discard persisted resumable upload
      * sessions (`upload_id`, confirmed offset, journal instance id) belonging to another journal
@@ -1672,6 +1697,7 @@ class ImportCustodyStore(
         val receipt = ImportRecentReceiptRow(id = row.id, filename = row.displayName, importId = importId,
             instanceId = instanceId, deliveredAt = now)
         return try {
+            if (!receiptCurrent()) return false
             dao.completeDelivery(delivered, receipt, now - RECENT_RECEIPT_WINDOW_MS, MAX_HANDOFF_RECEIPTS)
             clearExpiredUploadResetLocked(row.id)
             val outcomes = readRecentOutcomeSidecar()

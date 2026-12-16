@@ -420,6 +420,48 @@ class PhotoFolderAndroidTest {
     }
 
     @Test
+    fun keyedHomesNeverShareFolderDiscoveryEvenWithPrivateStatusReads() {
+        val session = FoldersSession(
+            context = ApplicationProvider.getApplicationContext<Context>(),
+            wishOn = { true }, setEnabled = { true }, ownerStopped = { false },
+            onQueued = {}, onChanged = {}, ledgerFile = File(temp.newFolder(), "ledger.json"),
+        )
+        val paths = mutableListOf<String>()
+        var failAt = ""
+        val client = object : PlHttpClient {
+            override fun request(
+                method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int,
+            ): HttpResponse {
+                val key = path.substringAfterLast('/')
+                paths.add(key)
+                if (key == failAt) return HttpResponse(503, emptyMap(), byteArrayOf())
+                val data = when (key) {
+                    "status" -> """{"capabilities":["folder"]}"""
+                    "supported" -> "{}"
+                    "facets" -> """{"facets":[]}"""
+                    else -> error("unexpected upload")
+                }
+                return HttpResponse(200, emptyMap(), data.toByteArray())
+            }
+        }
+        fun drain(id: String) = session.deliverStage(client, { true }, id, statusKey = "")
+        assertEquals(FolderStageResult.CLEAN, drain("first"))
+        assertTrue("supported" in paths && "facets" in paths)
+        paths.clear()
+        failAt = "status"
+        assertEquals(FolderStageResult.RETRY, drain("second"))
+        assertEquals(listOf("status"), paths)
+        paths.clear()
+        failAt = "supported"
+        assertEquals(FolderStageResult.RETRY, drain("second"))
+        assertEquals(listOf("status", "supported"), paths)
+        paths.clear()
+        failAt = ""
+        assertEquals(FolderStageResult.CLEAN, drain("second"))
+        assertTrue("supported" in paths && "facets" in paths)
+    }
+
+    @Test
     fun foldersSessionEstimateDerivesItemsUnderCurrentCapabilityAfterFacetsFlipAndSkipsVanishedSetup() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val backingDir = temp.newFolder("saf-session-estimate-race")

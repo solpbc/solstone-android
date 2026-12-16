@@ -144,7 +144,7 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
             if (closed || !current()) throw IOException(SESSION_UNUSABLE)
         }
 
-        fun upload(): CloseablePlHttpClient {
+        fun upload(cancelled: () -> Boolean = { false }): CloseablePlHttpClient {
             checkLoan(false)
             return object : CloseablePlHttpClient {
                 private val closed = AtomicBoolean()
@@ -153,21 +153,35 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
                 override fun request(
                     method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int,
                 ): HttpResponse {
-                    checkLoan(closed.get())
-                    return http.request(method, path, headers, body, maxResponseBytes).also { checkLoan(closed.get()) }
+                    checkLoan(closed.get() || cancelled())
+                    return http.request(method, path, headers, body, maxResponseBytes).also { checkLoan(closed.get() || cancelled()) }
                 }
 
                 override fun requestStreaming(
                     method: String, path: String, headers: Map<String, String>, body: StreamingBody, maxResponseBytes: Int,
                 ): HttpResponse {
                     try {
-                        checkLoan(closed.get())
+                        checkLoan(closed.get() || cancelled())
                     } catch (failure: Throwable) {
                         body.close()
                         throw failure
                     }
-                    return http.requestStreaming(method, path, headers, body, maxResponseBytes)
-                        .also { checkLoan(closed.get()) }
+                    // Do not destroy the shared session from inside its writer.
+                    // Throwing here cancels just this stream. The transport closes the body.
+                    val guarded = object : StreamingBody by body {
+                        private fun checkWriter() {
+                            if (closed.get() || cancelled() || retiring.get() || removed() ||
+                                active.get() !== this@Admission
+                            ) throw IOException(SESSION_UNUSABLE)
+                        }
+
+                        override fun readChunk(target: ByteArray, offset: Int, length: Int): Int {
+                            checkWriter()
+                            return body.readChunk(target, offset, length).also { checkWriter() }
+                        }
+                    }
+                    return http.requestStreaming(method, path, headers, guarded, maxResponseBytes)
+                        .also { checkLoan(closed.get() || cancelled()) }
                 }
             }
         }

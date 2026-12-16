@@ -27,9 +27,9 @@ import app.solstone.core.sources.SCREENSHOTS_STREAM
 import app.solstone.core.sources.DELIVERY_STREAMS
 import app.solstone.platform.folders.FolderStageResult
 
-internal fun <C> syncWithTransport(
-    transport: SyncTransport,
-    openClient: (SyncTransport) -> C,
+internal fun <T, C> syncWithTransport(
+    transport: T,
+    openClient: (T) -> C,
     store: DrainStore,
     openPayload: (SegmentRow, BundleFile) -> InputStream,
     host: String,
@@ -51,6 +51,8 @@ internal fun <C> syncWithTransport(
     prepareScreenshots: ((PlHttpClient, () -> Boolean) -> Boolean)? = null,
     foldersStage: ((PlHttpClient, () -> Boolean) -> FolderStageResult)? = null,
     onImportOnlyRetry: () -> Unit = {},
+    receiptCurrent: () -> Boolean = { true },
+    statusKey: String = attempt?.pairing?.clientCertFingerprint.orEmpty(),
     glowStage: ((PlHttpClient, () -> Boolean) -> app.solstone.core.observer.GlowResult)? = null,
 ): SyncOutcome where C : PlHttpClient, C : Closeable {
     val legs = attempt ?: JournalAttempt.untracked(PairingGeneration("", ""))
@@ -102,7 +104,7 @@ internal fun <C> syncWithTransport(
                     false
                 } else {
                     val read = try {
-                        fetchCalendarCapability(c, legs.pairing.clientCertFingerprint)
+                        fetchCalendarCapability(c, statusKey)
                     } catch (e: RelayWebSocketClosedException) {
                         throw e
                     } catch (_: Throwable) {
@@ -143,6 +145,7 @@ internal fun <C> syncWithTransport(
                     finisher = finisher,
                     readStoredZone = { segment -> spoolDir?.let { readStoredZoneFor(it, segment) } },
                     pairingCurrent = pairingCurrent,
+                    receiptCurrent = receiptCurrent,
                     homeInstanceId = homeInstanceId,
                     postCalendar = postCalendar,
                     postObsidian = postObsidian,

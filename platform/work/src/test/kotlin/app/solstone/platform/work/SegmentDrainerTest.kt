@@ -43,6 +43,32 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SegmentDrainerTest {
+    @Test
+    fun lostAdmissionAfterIngestRetainsBothPhoneAndWatchPayloadsForRetry() {
+        for (stream in listOf(MAIN_STREAM, "watch")) {
+            val f = TestFixture()
+            val (segment, dir) = f.createSegment("sample", stream = stream)
+            var accepted = false
+            val result = drainSegments(
+                f.store, uploadAll, { manifest, data ->
+                    acceptedIngest("srv")(manifest, data).also { accepted = true }
+                }, openBytes, { NOW }, f.store::log, f.finisher,
+                receiptCurrent = { !accepted },
+            )
+            assertTrue(accepted)
+            assertEquals(SyncOutcome.RETRY, result.workOutcome)
+            assertEquals(QueueState.UPLOADING, f.store.row(segment.id).state)
+            assertTrue(Files.readAllBytes(dir.resolve("sample.bin")).contentEquals(byteArrayOf(1)))
+            val retry = drainSegments(
+                f.store, uploadAll, acceptedIngest("srv"), openBytes, { NOW + 86_400_000L }, f.store::log,
+                f.finisher, receiptCurrent = { true },
+            )
+            assertEquals(SyncOutcome.SUCCESS, retry.workOutcome)
+            assertEquals(QueueState.EVICTED, f.store.row(segment.id).state)
+            assertFalse(Files.exists(dir))
+        }
+    }
+
     @Test fun aNewStopWitnessHoldsBytesWithoutAnySourceCallback() {
         val f = TestFixture()
         val (notes, _) = f.createSegment("090000_300", stream = "obsidian")

@@ -85,6 +85,7 @@ internal fun drainSegments(
     postCalendar: Boolean = true,
     postObsidian: Boolean = true,
     postScreenshots: Boolean = true,
+    receiptCurrent: () -> Boolean = { true },
     obsidianCurrent: () -> Boolean = { true },
 ): DrainReport {
     val syncState = store.syncState()
@@ -158,7 +159,7 @@ internal fun drainSegments(
 
                 when (actions.getValue(segment.id)) {
                     is DrainAction.Skip -> {
-                        confirmThenRemove(store, finisher, segment, log)?.let { reason ->
+                        confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
                             failedThisRun = true
                             lastFailureAt = now()
                             lastErrorReason = reason
@@ -205,7 +206,7 @@ internal fun drainSegments(
                         when (result) {
                             is SegmentSyncResult.Uploaded,
                             is SegmentSyncResult.JournalRemoved -> {
-                                confirmThenRemove(store, finisher, segment, log)?.let { reason ->
+                                confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
                                     failedThisRun = true
                                     lastFailureAt = now()
                                     lastErrorReason = reason
@@ -308,7 +309,7 @@ internal fun drainSegments(
 
                 when (actions.getValue(segment.id)) {
                     is DrainAction.Skip -> {
-                        confirmThenRemove(store, finisher, segment, log)?.let { reason ->
+                        confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
                             watchFailed = true
                             lastFailureAt = now()
                             lastErrorReason = reason
@@ -351,7 +352,7 @@ internal fun drainSegments(
                         when (result) {
                             is SegmentSyncResult.Uploaded,
                             is SegmentSyncResult.JournalRemoved -> {
-                                confirmThenRemove(store, finisher, segment, log)?.let { reason ->
+                                confirmThenRemove(store, finisher, segment, log, receiptCurrent)?.let { reason ->
                                     watchFailed = true
                                     lastFailureAt = now()
                                     lastErrorReason = reason
@@ -451,6 +452,7 @@ private fun confirmThenRemove(
     finisher: ConfirmedCopyFinisher,
     segment: SegmentRow,
     log: (String, Throwable?) -> Unit,
+    receiptCurrent: () -> Boolean,
 ): String? {
     val refusal = finisher.confirmationRefusal(segment)
     if (refusal != null && refusal != JournalCachePathRefusal.MISSING_DIRECTORY) {
@@ -460,6 +462,9 @@ private fun confirmThenRemove(
         store.recordFailure(segment.id, null, reason)
         return reason
     }
+    // A keyed admission may have retired while the upload or local check ran.
+    // Leave the row recoverable by the next drain, including a watch upload.
+    if (!receiptCurrent()) return "admission changed"
     store.advanceState(segment.id, QueueEvent.MARK_UPLOADED)
     store.recordUploaded(segment.id)
     finisher.finishUploaded(segment.id)

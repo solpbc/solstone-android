@@ -63,6 +63,8 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import app.solstone.core.pl.browser.JournalBrowserUpstream
+import app.solstone.core.pl.browser.BrowserHttpResponse
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -848,15 +850,165 @@ class SyncWorkerGateTest {
         }
     }
 
+    private fun admission(client: PlHttpClient): KeyedJournal.Admission {
+        val browser = object : JournalBrowserUpstream {
+            override val isPoisoned = false
+            override fun close() {}
+            override fun request(
+                method: String, path: String, headers: Map<String, String>, body: ByteArray?,
+            ): BrowserHttpResponse = error("unexpected browser request")
+        }
+        return KeyedJournal.State().adopt(
+            app.solstone.core.identity.PairingGeneration("keyed", "sha256:device"), "sha256:ca",
+            client, browser, { false }, { false },
+        ) as KeyedJournal.Admission
+    }
+
+    @Test
+    fun onlyACurrentAdmissionCanDrainAndOrdinaryHttpRefusalDoesNotRemoveIt() {
+        val (stores, _, port) = createStores()
+        val spool = temp.newFolder()
+        val (store, ids) = setupSpoolAndDrainStore(spool)
+        var status = 401
+        var cancelled = false
+        var cancelAfterStatus = false
+        var legacyOpens = 0
+        val http = MockPlHttpClient { method, path, body ->
+            if (path == "/app/network/api/status") {
+                cancelled = cancelAfterStatus
+                HttpResponse(status, emptyMap(), ByteArray(0))
+            } else standardMockResponses(method, path, body)
+        }
+        val active = admission(http)
+        fun run(result: KeyedJournal.Result) = executeSyncRun(
+            stores, spoolDir = spool, drainStore = store, acquireKeyed = { result },
+            openClient = { _, _ -> legacyOpens++; http }, cancelled = { cancelled },
+        ).outcome
+        assertEquals(SyncOutcome.RETRY, run(KeyedJournal.Unavailable))
+        assertEquals(SyncOutcome.FAILURE, run(KeyedJournal.Removed(active.pairing)))
+        assertEquals(SyncOutcome.FAILURE, run(KeyedJournal.Empty))
+        assertTrue(http.requests.isEmpty())
+        for (code in listOf(401, 403)) {
+            status = code
+            assertEquals(SyncOutcome.RETRY, run(active))
+            assertTrue(active.current())
+        }
+        status = 200
+        cancelAfterStatus = true
+        assertEquals(SyncOutcome.RETRY, run(active))
+        assertTrue(http.requests.all { it.path == "/app/network/api/status" })
+        assertTrue(ids.all { store.row(it).state == QueueState.SEALED })
+        cancelAfterStatus = false
+        cancelled = false
+        assertEquals(SyncOutcome.SUCCESS, run(active))
+        assertTrue(ids.all { store.row(it).state == QueueState.EVICTED })
+        assertEquals(2, http.requests.count { it.path == INGEST_PATH })
+        assertFalse(http.requests.any { it.path.contains("relay") || it.path.contains("/api/push/") })
+        assertTrue(port!!.registeredVapidKeys.isEmpty())
+        assertEquals(0, legacyOpens)
+        assertTrue(active.current())
+    }
+
+    @Test
+    fun foreignImportStateMustBeProvenClearBeforeTheFirstKeyedRequest() {
+        val (stores, _, _) = createStores()
+        val dao = InMemoryImportDao()
+        val root = temp.newFolder().toPath()
+        val imports = ImportCustodyStore(root, dao)
+        fun item(): String {
+            val id = imports.begin("file")!!
+            val dir = root.resolve(".staging").resolve(id)
+            Files.write(dir.resolve("payload"), byteArrayOf(1))
+            Files.write(dir.resolve("caption.txt"), "a caption".toByteArray())
+            assertTrue(imports.publish(id, "doc.pdf", "application/pdf", 1L))
+            return id
+        }
+        val id = item()
+        dao.rows[id] = dao.rows.getValue(id).copy(uploadId = "old", uploadInstanceId = "prior", uploadResumable = true)
+        val review = item()
+        dao.rows[review] = dao.rows.getValue(review).copy(
+            state = app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW,
+            reviewImportId = "20260510_101500", reviewInstanceId = "prior",
+        )
+        var version = "2.0.85"
+        fun json(text: String) = HttpResponse(200, mapOf("content-type" to "application/json"), text.toByteArray())
+        val http = MockPlHttpClient { method, path, body ->
+            when (path) {
+                "/api/system/status" -> json("""{"version":{"current":"$version"}}""")
+                "/app/import/api/save" -> json("""{"status":"staged","client_item_id":"prior","recommended_action":"start","path":"/imports/20261019_101500/doc.pdf","timestamp":"20261019_101500","replay":false}""")
+                "/app/import/api/start" -> json("""{"status":"ok","task_id":"t1","import_id":"20261019_101500"}""")
+                else -> standardMockResponses(method, path, body)
+            }
+        }
+        val active = admission(http)
+        fun run() = executeSyncRun(
+            stores, spoolDir = temp.newFolder(), drainStore = FakeDrainStore(),
+            customImportStore = imports, acquireKeyed = { active },
+        ).outcome
+        dao.blockUpdate = id
+        dao.failRead = 3
+        assertEquals(SyncOutcome.RETRY, run())
+        assertEquals(null, dao.rows.getValue(review).reviewImportId)
+        assertEquals("old", dao.rows.getValue(id).uploadId)
+        assertEquals(SyncOutcome.RETRY, run())
+        assertTrue(http.requests.isEmpty())
+        for (name in listOf(id, review)) assertTrue(Files.exists(root.resolve(name).resolve("payload")))
+        dao.blockUpdate = null
+        run()
+        assertEquals(null, dao.rows.getValue(id).uploadId)
+        assertTrue(http.requests.none { it.path.startsWith("/app/import") })
+        assertEquals("2.0.85", stores.journalVersionStore.load()?.version)
+        stores.journalVersionStore.clear()
+        version = "2.0.111"
+        assertEquals(SyncOutcome.SUCCESS, run())
+        assertEquals(2, http.requests.count { it.path == "/app/import/api/start" })
+        val writes = http.requests.filter { it.path == "/app/import/api/save" }
+        assertEquals(2, writes.size)
+        assertTrue(writes.all { "a caption" in it.body!!.decodeToString() })
+        assertTrue(http.requests.none { "20260510_101500" in it.path || "old" in it.path })
+    }
+
+    @Test
+    fun anInFlightExchangeHoldsTheDrainAndASameJournalSessionSurvives() {
+        val dao = InMemoryImportDao()
+        val root = temp.newFolder().toPath()
+        val imports = ImportCustodyStore(root, dao)
+        val id = imports.begin("file")!!
+        Files.write(root.resolve(".staging").resolve(id).resolve("payload"), byteArrayOf(1, 2, 3))
+        assertTrue(imports.publish(id, "doc.pdf", "application/pdf", 3L))
+        assertEquals(ImportChange.DONE, imports.beginExchange(id, "first", "2.0.111"))
+        try {
+            dao.rows[id] = dao.rows.getValue(id).copy(
+                uploadId = "keep", uploadInstanceId = "first", uploadOffset = 2L, uploadResumable = true,
+            )
+            assertFalse(imports.prepareForJournal("second"))
+        } finally {
+            imports.endExchange(id)
+        }
+        assertTrue(imports.prepareForJournal("first"))
+        assertEquals("keep", dao.rows.getValue(id).uploadId)
+        assertEquals(2L, dao.rows.getValue(id).uploadOffset)
+        assertTrue(imports.prepareForJournal("second"))
+        assertEquals(null, dao.rows.getValue(id).uploadId)
+        assertEquals(0L, dao.rows.getValue(id).uploadOffset)
+        assertContentEquals(byteArrayOf(1, 2, 3), Files.readAllBytes(root.resolve(id).resolve("payload")))
+    }
+
     private class InMemoryImportDao : ImportDao {
         val rows = java.util.concurrent.ConcurrentHashMap<String, ImportItemRow>()
         val recent = java.util.concurrent.ConcurrentHashMap<String, ImportRecentReceiptRow>()
         var delivery: ImportDeliveryRow? = null
         override fun insert(row: ImportItemRow) { rows[row.id] = row }
-        override fun update(row: ImportItemRow): Int = if (rows.containsKey(row.id)) { rows[row.id] = row; 1 } else 0
+        var blockUpdate: String? = null
+        var failRead: Int? = null
+        private var reads = 0
+        override fun update(row: ImportItemRow): Int = if (row.id != blockUpdate && rows.containsKey(row.id)) { rows[row.id] = row; 1 } else 0
         override fun delete(id: String): Int = if (rows.remove(id) != null) 1 else 0
         override fun byId(id: String): ImportItemRow? = rows[id]
-        override fun all(): List<ImportItemRow> = rows.values.sortedWith(compareBy<ImportItemRow> { it.createdAt }.thenBy { it.id })
+        override fun all(): List<ImportItemRow> {
+            check(++reads != failRead)
+            return rows.values.sortedWith(compareBy<ImportItemRow> { it.createdAt }.thenBy { it.id })
+        }
         override fun putDelivery(row: ImportDeliveryRow) { delivery = row }
         override fun delivery(): ImportDeliveryRow? = delivery
         override fun putRecentReceipt(row: ImportRecentReceiptRow) { recent[row.id] = row }

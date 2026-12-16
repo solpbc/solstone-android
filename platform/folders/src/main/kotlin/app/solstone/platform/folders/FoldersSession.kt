@@ -773,18 +773,24 @@ class FoldersSession(
         client: PlHttpClient,
         pairingCurrent: () -> Boolean,
         clientCertFingerprint: String,
+        statusKey: String = clientCertFingerprint,
     ): FolderStageResult {
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
 
         // 1. Check capabilities `"folder"` and `"folder_photos"` in a single status read.
         val caps = try {
-            fetchFolderCapabilities(client, clientCertFingerprint)
+            fetchFolderCapabilities(client, statusKey)
         } catch (e: IOException) {
             throw e
         } catch (_: Exception) {
             null
         }
         if (!pairingCurrent()) return FolderStageResult.PAIRING_LEFT
+        // A keyed status read is private to this admission. No capability
+        // from a previous home may authorize delivery on a failed probe.
+        if (statusKey.isEmpty() && (caps?.folder == null || caps.folderPhotos == null)) {
+            return FolderStageResult.RETRY
+        }
         if (caps != null) {
             if (caps.folder != null) {
                 capability = caps.folder

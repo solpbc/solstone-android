@@ -22,6 +22,10 @@ import app.solstone.core.pl.TransferTrackingPlHttpClient
 import app.solstone.core.pl.ClientReportedDescription
 import app.solstone.core.identity.IdentityMutator
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingGraphSnapshot
+import app.solstone.core.identity.JournalVersionRecord
+import app.solstone.core.pl.fetchJournalVersion
+import kotlinx.coroutines.isActive
 import app.solstone.core.model.PairedHome
 import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.JournalVerdictListener
@@ -131,6 +135,11 @@ private data class SyncCallResult(
     val importRetryScheduled: Boolean = false,
 )
 
+// Only a phone build with the full keyed UI and delivery graph can opt in.
+interface KeyedSyncHost {
+    val keyedSyncEnabled: Boolean
+}
+
 internal fun executeSyncRun(
     stores: SyncStores,
     context: Context? = null,
@@ -148,62 +157,90 @@ internal fun executeSyncRun(
     setPhase: (String) -> Unit = {},
     importTimeBudgetMs: Long = WORKMANAGER_IMPORT_BUDGET_MS,
     scheduleFollowUp: (() -> Unit)? = null,
+    cancelled: () -> Boolean = { false },
+    acquireKeyed: ((() -> Boolean) -> KeyedJournal.Result)? =
+        if ((context?.applicationContext as? KeyedSyncHost)?.keyedSyncEnabled == true) {
+            { stop -> stores.keyedJournal().acquire(null, stop) }
+        } else null,
 ): SyncRunExecutionResult {
     if (!SyncDrainGate.tryAcquire()) {
         workerLog("i", "identity boundary already in use; deferring", null)
         return SyncRunExecutionResult(SyncOutcome.RETRY, false, gateBusy = true)
     }
+    var reservation: java.io.Closeable? = null
     try {
         setPhase("waiting for pairing state")
-        val (credentials, allowsOwnerMaterial) = stores.publisher.withMutationBoundary {
+        // A WorkManager wakeup carries no destination. Freeze one route here.
+        // Never consult legacy credentials on an unsuccessful keyed acquisition.
+        val snapshot = if (acquireKeyed != null) stores.publisher.currentSnapshot() else null
+        val admission = if (acquireKeyed != null && snapshot !is PairingGraphSnapshot.Committed) {
+            if (snapshot !is PairingGraphSnapshot.Absent) return SyncRunExecutionResult(SyncOutcome.RETRY, false)
+            when (val result = acquireKeyed(cancelled)) {
+                is KeyedJournal.Admission -> result
+                KeyedJournal.Empty, is KeyedJournal.Removed -> return SyncRunExecutionResult(SyncOutcome.FAILURE, false)
+                KeyedJournal.Unavailable -> return SyncRunExecutionResult(SyncOutcome.RETRY, false)
+            }
+        } else null
+        val (credentials, allowsOwnerMaterial) = if (admission != null) {
+            null to true
+        } else stores.publisher.withMutationBoundary {
             setPhase("reading pairing state")
             val creds = recoverSyncCredentials(stores.publisher)
-            val allows = when (creds) {
-                is SyncCredentials.Ready -> confirmedFor(
-                    JournalConfirmationPolicy.consults,
-                    stores.journalConfirmationStore,
-                    creds.identity.clientCertFingerprint,
-                )
-                else -> true
-            }
+            val allows = creds !is SyncCredentials.Ready || confirmedFor(
+                JournalConfirmationPolicy.consults,
+                stores.journalConfirmationStore,
+                creds.identity.clientCertFingerprint,
+            )
             creds to allows
         }
         afterCredentialsFrozen?.invoke()
-        when (credentials) {
-            is SyncCredentials.NeedsRepair -> {
-                workerLog("w", "sync credentials need repair: ${credentials.reason}", null)
-                return SyncRunExecutionResult(SyncOutcome.FAILURE, false)
+        if (credentials is SyncCredentials.NeedsRepair) {
+            workerLog("w", "sync credentials need repair: ${credentials.reason}", null)
+            return SyncRunExecutionResult(SyncOutcome.FAILURE, false)
+        }
+        if (snapshot is PairingGraphSnapshot.Committed) {
+            if (credentials !is SyncCredentials.Ready || credentials.pairingSnapshot != snapshot) {
+                return SyncRunExecutionResult(SyncOutcome.RETRY, false)
             }
-            is SyncCredentials.Ready -> {
-                val callResult = sync(
-                    stores = stores,
-                    credentials = credentials,
-                    allowsOwnerMaterial = allowsOwnerMaterial,
-                    context = context,
-                    persistenceDb = db,
-                    customSpoolDir = spoolDir,
-                    openSealedFile = openSealedFile,
-                    deviceLabel = deviceLabel,
-                    drainStore = drainStore,
-                    customOpenClient = openClient,
-                    localDescriptionProvider = localDescriptionProvider,
-                    customImportStore = customImportStore,
-                    now = now,
-                    scheduleImportRetry = scheduleImportRetry,
-                    setPhase = setPhase,
-                    importTimeBudgetMs = importTimeBudgetMs,
-                    scheduleFollowUp = scheduleFollowUp,
-                )
-                val held = callResult.outcome == SyncOutcome.SUCCESS && !allowsOwnerMaterial
-                return SyncRunExecutionResult(
-                    outcome = callResult.outcome,
-                    heldUnconfirmed = held,
-                    importRetryScheduled = callResult.importRetryScheduled,
-                )
+            try {
+                reservation = stores.publisher.reserveLegacy(snapshot.pairing)
+            } catch (_: IOException) {
+                return SyncRunExecutionResult(SyncOutcome.RETRY, false)
             }
         }
+        val callResult = sync(
+            stores = stores,
+            credentials = credentials as? SyncCredentials.Ready,
+            admission = admission,
+            cancelled = cancelled,
+            allowsOwnerMaterial = allowsOwnerMaterial,
+            context = context,
+            persistenceDb = db,
+            customSpoolDir = spoolDir,
+            openSealedFile = openSealedFile,
+            deviceLabel = deviceLabel,
+            drainStore = drainStore,
+            customOpenClient = openClient,
+            localDescriptionProvider = localDescriptionProvider,
+            customImportStore = customImportStore,
+            now = now,
+            scheduleImportRetry = scheduleImportRetry,
+            setPhase = setPhase,
+            importTimeBudgetMs = importTimeBudgetMs,
+            scheduleFollowUp = scheduleFollowUp,
+        )
+        val held = callResult.outcome == SyncOutcome.SUCCESS && !allowsOwnerMaterial
+        return SyncRunExecutionResult(
+            outcome = callResult.outcome,
+            heldUnconfirmed = held,
+            importRetryScheduled = callResult.importRetryScheduled,
+        )
     } finally {
-        SyncDrainGate.release()
+        try {
+            reservation?.close()
+        } finally {
+            SyncDrainGate.release()
+        }
     }
 }
 
@@ -259,11 +296,13 @@ internal fun completeSyncRunDetailed(
     setPhase: (String) -> Unit = {},
     importTimeBudgetMs: Long = WORKMANAGER_IMPORT_BUDGET_MS,
     scheduleFollowUp: (() -> Unit)? = null,
+    cancelled: () -> Boolean = { false },
 ): SyncRunExecutionResult {
     var result = SyncRunExecutionResult(SyncOutcome.FAILURE, heldUnconfirmed = false)
     try {
         val stores = openStores()
         result = executeSyncRun(
+            cancelled = cancelled,
             stores = stores,
             context = context,
             db = db,
@@ -349,6 +388,7 @@ class SyncWorker(
             withContext(Dispatchers.IO) {
                 val streamType = inputData.getString(SyncScheduler.STREAM_TYPE_KEY) ?: MAIN_STREAM
                 completeSyncRunDetailed(
+                    cancelled = { !isActive || isStopped || SyncDrainGate.closed() },
                     openStores = testOpenStores ?: { syncStores(applicationContext) },
                     context = if (testOpenStores != null) null else applicationContext,
                     spoolDir = testSpoolDir,
@@ -413,7 +453,9 @@ internal fun toCloseableClient(client: PlHttpClient): CloseablePlHttpClient =
 
 private fun sync(
     stores: SyncStores,
-    credentials: SyncCredentials.Ready,
+    credentials: SyncCredentials.Ready?,
+    admission: KeyedJournal.Admission?,
+    cancelled: () -> Boolean,
     allowsOwnerMaterial: Boolean,
     context: Context? = null,
     persistenceDb: SolstonePersistenceDatabase? = null,
@@ -430,6 +472,19 @@ private fun sync(
     importTimeBudgetMs: Long = WORKMANAGER_IMPORT_BUDGET_MS,
     scheduleFollowUp: (() -> Unit)? = null,
 ): SyncCallResult {
+    require((admission == null) != (credentials == null))
+    val attemptPairing = admission?.pairing ?: checkNotNull(credentials).let {
+        PairingGeneration(it.identity.instanceId, it.identity.clientCertFingerprint)
+    }
+    val instanceId = attemptPairing.instanceId
+    val ca = admission?.caFingerprint ?: checkNotNull(credentials).identity.caChainFingerprint
+    // Do not coalesce a status read across two admissions of the same device.
+    val statusKey = if (admission == null) attemptPairing.clientCertFingerprint else ""
+    val current = if (admission == null) {
+        { stores.identityMutator.currentPairingGeneration() == attemptPairing }
+    } else {
+        { !cancelled() && admission.current() }
+    }
     val runStartedAtMs = now()
     setPhase("opening delivery stores")
     val spoolDir = customSpoolDir ?: (context?.let { File(it.filesDir, "spool") } ?: File("spool"))
@@ -497,16 +552,16 @@ private fun sync(
         )
         RoomDrainStore(db.segmentDao()) to f
     }
-    val importStore = customImportStore
+    val custody = customImportStore
         ?: if (drainStore == null && context != null) {
             ImportCustodyStore(importStoreRoot(context).toPath(), (persistenceDb ?: dbToClose)!!.importDao())
         } else {
             null
         }
+    val importStore = if (admission == null) custody else custody?.forDelivery(current)
     val importRun = ImportRun()
     val poster = defaultHttpsPoster()
-    val attemptPairing = PairingGeneration(credentials.identity.instanceId, credentials.identity.clientCertFingerprint)
-    val guard = stores.handshakeGuard
+    val guard = if (admission == null) stores.handshakeGuard else null
     if (guard != null && guard.stopped(attemptPairing)) {
         // The journal stopped accepting this credential: nothing dials it again until a re-pair.
         workerLog("w", "credential stopped; not dialling until a new pairing", null)
@@ -517,37 +572,20 @@ private fun sync(
     val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
     var importOnlyRetry = false
     try {
-        val syncTransport: (SyncTransport) -> SyncOutcome = transportAttempt@{ selectedTransport ->
-            importOnlyRetry = false
-            setPhase(if (selectedTransport is SyncTransport.Relay) "syncing over relay" else "syncing directly")
-            val access = stores.identityMutator.accessSnapshot() ?: return@transportAttempt SyncOutcome.RETRY
-            val pairingMatches = access.pairing == PairingGeneration(credentials.identity.instanceId, credentials.identity.clientCertFingerprint)
-            val relayMatches = if (selectedTransport is SyncTransport.Relay) {
-                relaySnapshot(credentials.identity, selectedTransport, stores.identityMutator) == access
-            } else {
-                true
-            }
-            val accessStillCurrent = transportAccessStillCurrent(selectedTransport, credentials.identity, access, stores.identityMutator)
-            if (!pairingMatches || !relayMatches || !accessStillCurrent) {
-                return@transportAttempt if (allowsOwnerMaterial) SyncOutcome.RETRY else SyncOutcome.SUCCESS
-            }
-            val runPairing = PairingGeneration(credentials.identity.instanceId, credentials.identity.clientCertFingerprint)
+        fun <T> deliver(
+            transport: T,
+            openClient: (T) -> CloseablePlHttpClient,
+            onUsableConnection: (PlHttpClient) -> Unit,
+            onRefused: () -> Unit = {},
+            onAuthorized: () -> Unit = {},
+        ): SyncOutcome =
             syncWithTransport(
-                transport = selectedTransport,
-                onRefused = { stores.pairingRefusalStore?.markRefused(runPairing) },
-                onAuthorized = { stores.pairingRefusalStore?.markAuthorized(runPairing) },
+                transport = transport,
+                openClient = openClient,
+                onUsableConnection = onUsableConnection,
+                onRefused = onRefused,
+                onAuthorized = onAuthorized,
                 attempt = attempt,
-                openClient = {
-                    toCloseableClient(
-                        recordDial(DialDiagnostics.events, selectedTransport) {
-                            if (customOpenClient != null) {
-                                customOpenClient(selectedTransport, credentials.credential)
-                            } else {
-                                openSyncClient(selectedTransport, credentials.credential, attempt)
-                            }
-                        },
-                    )
-                },
                 store = store,
                 finisher = finisher,
                 openPayload = { segment, file -> openSealedFile(spoolDir, segment, file) },
@@ -555,66 +593,18 @@ private fun sync(
                 host = deviceLabel,
                 now = now,
                 log = { message, throwable -> workerLog("w", message, throwable) },
-                onUsableConnection = { connectedClient ->
-                    credentials.pairingSnapshot?.let { expected ->
-                        app.solstone.core.pl.refreshDirectEndpoints(
-                            connectedClient, stores.publisher, expected,
-                            (selectedTransport as? SyncTransport.Direct)?.endpoint,
-                            log = { workerLog("w", it, null) },
-                        )
-                    }
-                    if (selectedTransport is SyncTransport.Direct) {
-                        setPhase("updating direct pairing address")
-                        stores.publisher.withMutationBoundary {
-                            val current = stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed
-                            val expected = credentials.pairingSnapshot
-                            if (current != null && expected != null && current.pairing == expected.pairing && current.revisions.pairingRevision == expected.revisions.pairingRevision && !current.directAssociated) {
-                                stores.publisher.associateDirectIfProven(current.pairing, selectedTransport.endpoint) { true }
-                            }
-                        }
-                        setPhase("syncing directly")
-                    }
-                    val currentTransport = currentOptionalTransport(selectedTransport, credentials.identity, stores.identityMutator)
-                    if (currentTransport == null) {
-                        if (allowsOwnerMaterial) {
-                            throw IOException("missing identity")
-                        }
-                        return@syncWithTransport
-                    }
-                    scheduleOptionalJobsIfPairingCurrent(
-                        snapshotIdentity = credentials.identity,
-                        mutator = stores.identityMutator,
-                        journalVersionCoordinator = stores.journalVersionCoordinator,
-                        relayAccessCoordinator = stores.relayAccessCoordinator,
-                        pushRegistration = stores.pushRegistration,
-                        localDescriptionProvider = localDescriptionProvider
-                            ?: { context?.let { currentPhoneDeviceDescription(it) } ?: throw IllegalStateException("localDescriptionProvider or Context required for sync") },
-                        openClient = {
-                            app.solstone.core.pl.openAddressRefreshingClient(
-                                stores.publisher,
-                                PairingGeneration(credentials.identity.instanceId, credentials.identity.clientCertFingerprint),
-                                (currentTransport as? SyncTransport.Direct)?.endpoint,
-                            ) {
-                                if (customOpenClient != null) customOpenClient(currentTransport, credentials.credential)
-                                else openSyncClient(currentTransport, credentials.credential)
-                            }
-                        },
-                        allowsOwnerMaterial = allowsOwnerMaterial,
-                    )
-                },
                 allowsOwnerMaterial = allowsOwnerMaterial,
-                pairingCurrent = {
-                    stores.identityMutator.currentPairingGeneration() ==
-                        PairingGeneration(credentials.identity.instanceId, credentials.identity.clientCertFingerprint)
-                },
-                homeInstanceId = credentials.identity.instanceId,
+                pairingCurrent = current,
+                receiptCurrent = { admission == null || current() },
+                statusKey = statusKey,
+                homeInstanceId = instanceId,
                 importStage = importStore?.let { importCustody ->
                     { connected, pairingNow ->
                         when (
                             reconcileReadyToReviewImports(
                                 http = connected,
                                 store = importCustody,
-                                instanceId = credentials.identity.instanceId,
+                                instanceId = instanceId,
                                 pairingCurrent = pairingNow,
                                 log = { message, throwable -> workerLog("w", message, throwable) },
                             )
@@ -627,9 +617,9 @@ private fun sync(
                                     http = connected,
                                     store = importCustody,
                                     run = importRun,
-                                    instanceId = credentials.identity.instanceId,
+                                    instanceId = instanceId,
                                     journalVersion = record?.version.orEmpty(),
-                                    gate = importVersionGate(record, credentials.identity.instanceId, credentials.identity.caChainFingerprint),
+                                    gate = importVersionGate(record, instanceId, ca),
                                     pairingCurrent = pairingNow,
                                     now = now,
                                     log = { message, throwable -> workerLog("w", message, throwable) },
@@ -637,11 +627,11 @@ private fun sync(
                                         SyncWorker.syncDiag?.invoke(line)
                                         workerLog("w", line, null)
                                     },
-                                    clientCertFingerprint = credentials.identity.clientCertFingerprint,
+                                    clientCertFingerprint = statusKey,
                                     onObservedThreshold = context?.let { ctx ->
                                         { threshold ->
                                             ResumableThresholdHintStore(importStoreRoot(ctx))
-                                                .record(credentials.identity.instanceId, threshold)
+                                                .record(instanceId, threshold)
                                         }
                                     },
                                     shouldYield = {
@@ -656,30 +646,30 @@ private fun sync(
                 prepareObsidian = { connected, pairingNow ->
                     val source = app.solstone.platform.obsidian.ObsidianRuntimes.current
                         ?: (context?.applicationContext as? app.solstone.platform.obsidian.ObsidianWorkerHost)?.obsidianSessionForWork()
-                    source?.prepareDelivery(connected, pairingNow, credentials.identity.clientCertFingerprint) == true
+                    source?.prepareDelivery(connected, pairingNow, statusKey) == true
                 },
                 prepareScreenshots = { connected, pairingNow ->
                     val source = app.solstone.platform.screenshots.ScreenshotsRuntimes.current
                         ?: (context?.applicationContext as? app.solstone.platform.screenshots.ScreenshotsWorkerHost)?.screenshotsSessionForWork()
-                    source?.prepareDelivery(connected, pairingNow, credentials.identity.clientCertFingerprint) == true
+                    source?.prepareDelivery(connected, pairingNow, statusKey) == true
                 },
-                glowStage = { connected, pairingNow ->
+                glowStage = if (admission != null) null else { connected, pairingNow ->
                     (context?.applicationContext as? GlowWorkerHost)?.deliverGlow(
-                        connected, credentials.identity.clientCertFingerprint, pairingNow,
+                        connected, statusKey, pairingNow,
                     ) ?: app.solstone.core.observer.GlowResult.CLEAN
                 },
                 foldersStage = { connected, pairingNow ->
                     val source = app.solstone.platform.folders.FoldersRuntimes.current
                         ?: (context?.applicationContext as? app.solstone.platform.folders.FoldersWorkerHost)?.foldersSessionForWork()
-                    source?.deliverStage(connected, pairingNow, credentials.identity.clientCertFingerprint)
+                    source?.deliverStage(connected, pairingNow, attemptPairing.clientCertFingerprint, statusKey)
                         ?: app.solstone.platform.folders.FolderStageResult.CLEAN
                 },
                 onCalendarCapability = capabilityDb?.let { calendarDb ->
                     { notes ->
                         calendarDb.calendarDao().recordCapability(
                             app.solstone.platform.persistence.room.CalendarCapabilityRow(
-                                instanceId = credentials.identity.instanceId,
-                                caFingerprint = credentials.identity.caChainFingerprint,
+                                instanceId = instanceId,
+                                caFingerprint = ca,
                                 calendarNotes = if (notes) 1 else 0,
                                 observedAt = now(),
                             ),
@@ -688,9 +678,87 @@ private fun sync(
                 },
                 onImportOnlyRetry = { importOnlyRetry = true },
             )
-        }
 
-        val finalOutcome = try {
+        fun legacy(credentials: SyncCredentials.Ready): SyncOutcome {
+            val syncTransport: (SyncTransport) -> SyncOutcome = transportAttempt@{ selectedTransport ->
+                importOnlyRetry = false
+                setPhase(if (selectedTransport is SyncTransport.Relay) "syncing over relay" else "syncing directly")
+                val access = stores.identityMutator.accessSnapshot() ?: return@transportAttempt SyncOutcome.RETRY
+                val pairingMatches = access.pairing == attemptPairing
+                val relayMatches = if (selectedTransport is SyncTransport.Relay) {
+                    relaySnapshot(credentials.identity, selectedTransport, stores.identityMutator) == access
+                } else {
+                    true
+                }
+                val accessStillCurrent = transportAccessStillCurrent(selectedTransport, credentials.identity, access, stores.identityMutator)
+                if (!pairingMatches || !relayMatches || !accessStillCurrent) {
+                    return@transportAttempt if (allowsOwnerMaterial) SyncOutcome.RETRY else SyncOutcome.SUCCESS
+                }
+                deliver(
+                    transport = selectedTransport,
+                    onRefused = { stores.pairingRefusalStore?.markRefused(attemptPairing) },
+                    onAuthorized = { stores.pairingRefusalStore?.markAuthorized(attemptPairing) },
+                    openClient = {
+                        toCloseableClient(
+                            recordDial(DialDiagnostics.events, selectedTransport) {
+                                if (customOpenClient != null) {
+                                    customOpenClient(selectedTransport, credentials.credential)
+                                } else {
+                                    openSyncClient(selectedTransport, credentials.credential, attempt)
+                                }
+                            },
+                        )
+                    },
+                    onUsableConnection = { connectedClient ->
+                        credentials.pairingSnapshot?.let { expected ->
+                            app.solstone.core.pl.refreshDirectEndpoints(
+                                connectedClient, stores.publisher, expected,
+                                (selectedTransport as? SyncTransport.Direct)?.endpoint,
+                                log = { workerLog("w", it, null) },
+                            )
+                        }
+                        if (selectedTransport is SyncTransport.Direct) {
+                            setPhase("updating direct pairing address")
+                            stores.publisher.withMutationBoundary {
+                                val current = stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed
+                                val expected = credentials.pairingSnapshot
+                                if (current != null && expected != null && current.pairing == expected.pairing && current.revisions.pairingRevision == expected.revisions.pairingRevision && !current.directAssociated) {
+                                    stores.publisher.associateDirectIfProven(current.pairing, selectedTransport.endpoint) { true }
+                                }
+                            }
+                            setPhase("syncing directly")
+                        }
+                        val currentTransport = currentOptionalTransport(selectedTransport, credentials.identity, stores.identityMutator)
+                        if (currentTransport == null) {
+                            if (allowsOwnerMaterial) {
+                                throw IOException("missing identity")
+                            }
+                            return@deliver
+                        }
+                        scheduleOptionalJobsIfPairingCurrent(
+                            snapshotIdentity = credentials.identity,
+                            mutator = stores.identityMutator,
+                            journalVersionCoordinator = stores.journalVersionCoordinator,
+                            relayAccessCoordinator = stores.relayAccessCoordinator,
+                            pushRegistration = stores.pushRegistration,
+                            localDescriptionProvider = localDescriptionProvider
+                                ?: { context?.let { currentPhoneDeviceDescription(it) } ?: throw IllegalStateException("localDescriptionProvider or Context required for sync") },
+                            openClient = {
+                                app.solstone.core.pl.openAddressRefreshingClient(
+                                    stores.publisher,
+                                    PairingGeneration(credentials.identity.instanceId, credentials.identity.clientCertFingerprint),
+                                    (currentTransport as? SyncTransport.Direct)?.endpoint,
+                                ) {
+                                    if (customOpenClient != null) customOpenClient(currentTransport, credentials.credential)
+                                    else openSyncClient(currentTransport, credentials.credential)
+                                }
+                            },
+                            allowsOwnerMaterial = allowsOwnerMaterial,
+                        )
+                    },
+                )
+            }
+
             var outcome = when (val transport = credentials.transport) {
                 is SyncTransport.Direct -> {
                     var attempted = SyncOutcome.RETRY
@@ -758,6 +826,34 @@ private fun sync(
                 }
             }
 
+            return outcome
+        }
+
+        val finalOutcome = try {
+            val outcome = if (admission == null) {
+                legacy(checkNotNull(credentials))
+            } else {
+                if (!current() || importStore?.prepareForJournal(instanceId) == false || !current()) {
+                    return SyncCallResult(SyncOutcome.RETRY)
+                }
+                setPhase("syncing with journal")
+                deliver(
+                    transport = admission,
+                    openClient = { it.upload(cancelled) },
+                    onUsableConnection = { client ->
+                        val version = fetchJournalVersion(client)
+                        if (!current()) throw IOException("admission changed")
+                        if (version != null) {
+                            val saved = stores.journalVersionStore.load()
+                            val same = saved?.takeIf { it.instanceId == instanceId && it.caChainFingerprint == ca }
+                            stores.journalVersionStore.save(
+                                same?.copy(version = version, versionSeenAt = now())
+                                    ?: JournalVersionRecord(instanceId, ca, version, versionSeenAt = now()),
+                            )
+                        }
+                    },
+                )
+            }
             // A screenshot just delivered moves the source page's `{d} of {N}` now, not at the next folder read.
             app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.observeDelivery()
             outcome
@@ -780,20 +876,21 @@ private fun sync(
             SyncOutcome.FAILURE
         }
 
+        if (admission != null && !current()) return SyncCallResult(SyncOutcome.RETRY)
         var importRetryScheduled = false
         if (importStore != null) {
             runCatching {
                 val nowMs = now()
-                recordImportRetries(importStore, importRun, credentials.identity.instanceId, nowMs)
+                recordImportRetries(importStore, importRun, instanceId, nowMs)
                 val record = stores.journalVersionStore.load()
                 val journalVersion = record?.version.orEmpty()
-                val gate = importVersionGate(record, credentials.identity.instanceId, credentials.identity.caChainFingerprint)
+                val gate = importVersionGate(record, instanceId, ca)
                 // A clean import stage that left eligible items (the cap, a time-budget yield on a
                 // chunked resumable upload, or one shared after the stage read the queue) asks for
                 // a run after this one. A run that retried, was refused, or never reached the stage
                 // leaves that to its own retry.
                 if (importRun.stageClean &&
-                    hasDeliverableImports(importStore, credentials.identity.instanceId, journalVersion, nowMs)
+                    hasDeliverableImports(importStore, instanceId, journalVersion, nowMs)
                 ) {
                     val followUp = scheduleFollowUp
                         ?: context?.let { ctx -> { SyncScheduler.enqueueFollowUp(ctx, MAIN_STREAM) } }
@@ -802,7 +899,7 @@ private fun sync(
                 if (allowsOwnerMaterial && finalOutcome != SyncOutcome.FAILURE) {
                     val retryDelayMs = nextImportRetryDelayMs(
                         store = importStore,
-                        instanceId = credentials.identity.instanceId,
+                        instanceId = instanceId,
                         journalVersion = journalVersion,
                         gate = gate,
                         now = nowMs,
