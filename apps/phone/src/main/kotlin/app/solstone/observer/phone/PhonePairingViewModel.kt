@@ -17,6 +17,7 @@ import app.solstone.observer.formfactor.phone.reducePhonePairing
 import app.solstone.observer.harness.HarnessController
 import app.solstone.observer.scaffold.CameraAsk
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.identity.file.FilePairingGraph
 import app.solstone.core.identity.PairingGraphSnapshot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,43 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.solstone.observer.formfactor.phone.PairingMismatchResult
 
+internal fun PhonePairingSession.blocksIncomingLink() =
+    this is PhonePairingSession.Attempting || (this is PhonePairingSession.Held && !disconnected)
+
 class PhonePairingViewModel : ViewModel() {
+    internal val approval = if (BuildConfig.DEBUG && BuildConfig.SPL2 && BuildConfig.FLAVOR == "real") {
+        PhoneApproval(viewModelScope)
+    } else null
+
+    override fun onCleared() {
+        approval?.dismiss()
+    }
+
+    internal fun newLinkEntry() {
+        pairingState = PhonePairingState(PhonePairingSession.Entry(null, false, null), pairingState.generation + 1)
+    }
+
+    internal fun offerLink(
+        raw: String,
+        connect: Boolean,
+        controller: HarnessController,
+        stores: SyncStores,
+        fromScan: Boolean = false,
+    ) {
+        val route = approval ?: return
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            val session = pairingState.session
+            if (fromScan && session !is PhonePairingSession.Scanning) return@launch
+            if (session.blocksIncomingLink()) return@launch
+            route.offer(stores.publisher as FilePairingGraph, raw, connect, stage = {
+                pairingState = pairingState.copy(session = PhonePairingSession.Entry(it, false, null))
+            }, legacy = {
+                performDispatch(PhonePairingEvent.Submit(it), controller, stores)
+                if (connect) performDispatch(PhonePairingEvent.Connect, controller, stores)
+            })
+        }
+    }
+
     var pairingState by mutableStateOf(PhonePairingState())
         private set
 
@@ -142,8 +179,15 @@ class PhonePairingViewModel : ViewModel() {
         controller: HarnessController,
         stores: SyncStores,
     ) {
+        if (event is PhonePairingEvent.Dismiss) approval?.dismiss()
         if (event is PhonePairingEvent.OpenScan && pairingState.session !is PhonePairingSession.Scanning) {
             cameraAsk = CameraAsk.NotAsked
+            if (approval != null) {
+                approval.resume(stores.publisher as FilePairingGraph) {
+                    applyStep(reducePhonePairing(pairingState, event), controller, stores)
+                }
+                return
+            }
         }
         val step = reducePhonePairing(pairingState, event)
         applyStep(step, controller, stores)

@@ -2265,3 +2265,63 @@ android.source.camera.capture.failed = camera couldn't take a photo.
 android.calendar.turn.off = turn off calendar
 
 android.screenshots.check.failed = couldn't check your screenshots folder right now.
+
+android.pairing.approval.mark = does this match your journal?
+
+android.pairing.approval.compare = compare both pictures, their colors and angles, and both words with the mark in your journal's network app.
+
+android.pairing.approval.yes = yes, this is my journal
+
+android.pairing.approval.no = that doesn't match
+
+android.pairing.approval.held = waiting for you to confirm your journal's mark
+
+android.pairing.approval.confirm = confirm the mark
+
+android.pairing.approval.mismatch = the marks don't match. get a new pairing link from your journal.
+
+android.pairing.approval.details = full mark
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.unreadable = couldn't show your journal's mark. try again before you pair.
+
+android.pairing.approval.interrupted = pairing stopped before you could check the mark. open a new link from your journal.
+
+android.pairing.approval.link = use a new link
+
+android.pairing.approval.invalid = this pairing link won't work. get a new one from your journal.
+
+android.pairing.approval.insecure = this link uses a relay address without HTTPS. get a new pairing link from your journal.
+
+android.pairing.approval.intact = your current pairing hasn't changed.
+
+android.pairing.approval.checking = checking the connection…
+
+android.pairing.approval.unfinished = pairing isn't confirmed
+
+android.pairing.approval.pending = your progress is on this device. try again to finish pairing.
+
+android.pairing.approval.retry = try again
+
+android.pairing.approval.restart = start pairing over
+
+android.pairing.approval.abandon = start pairing over?
+
+android.pairing.approval.abandonbody = starting over clears this unfinished pairing here. you'll need a new link from your journal.
+
+android.pairing.approval.keep = keep this attempt
+
+android.pairing.approval.connected = connected to your journal
+
+android.pairing.approval.unknown = couldn't verify the connection
+
+android.pairing.approval.retained = your pairing is still on this device. check that your journal is running and try again.
+
+android.pairing.approval.ended = this pairing has ended
+
+android.pairing.approval.endedbody = this device needs a new pairing to connect to your journal.
+
+android.pairing.approval.queue = anything still waiting goes to the journal you pair next.
+
+android.pairing.approval.again = pair again

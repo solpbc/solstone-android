@@ -94,6 +94,9 @@ internal fun PhonePairingOverlay(
             is PhonePairingSession.Closed -> Unit
             is PhonePairingSession.Scanning -> {
                 PhonePairingScanning(
+                    offer = pairingViewModel.approval?.let {
+                        { raw -> pairingViewModel.offerLink(raw, false, controller, stores, fromScan = true) }
+                    },
                     cameraAsk = cameraAsk,
                     hasCamera = hasCamera,
                     onAskForCamera = onAskForCamera,
@@ -105,6 +108,9 @@ internal fun PhonePairingOverlay(
             }
             is PhonePairingSession.Entry -> {
                 PhonePairingEntry(
+                    offer = pairingViewModel.approval?.let {
+                        { raw -> pairingViewModel.offerLink(raw, true, controller, stores) }
+                    },
                     session = session,
                     dispatch = dispatch,
                 )
@@ -168,6 +174,7 @@ internal fun PhonePairingOverlay(
 
 @Composable
 internal fun PhonePairingScanning(
+    offer: ((String) -> Unit)? = null,
     cameraAsk: CameraAsk,
     hasCamera: Boolean,
     onAskForCamera: () -> Unit,
@@ -180,7 +187,7 @@ internal fun PhonePairingScanning(
     val entry = scanEntry(hasCamera, cameraAsk)
     var scannerStatus by remember { mutableStateOf<String?>(null) }
     val onDecoded = { raw: String ->
-        dispatch(PhonePairingEvent.Submit(acceptPairLink(raw)))
+        if (offer != null) offer(raw) else dispatch(PhonePairingEvent.Submit(acceptPairLink(raw)))
     }
     val onPasteLink = {
         dispatch(PhonePairingEvent.CloseScan)
@@ -320,13 +327,18 @@ private fun PasteLinkButton(
 
 @Composable
 private fun PhonePairingEntry(
+    offer: ((String) -> Unit)?,
     session: PhonePairingSession.Entry,
     dispatch: (PhonePairingEvent) -> Unit,
 ) {
     var linkText by remember(session.stagedCanonical) {
         mutableStateOf(session.stagedCanonical.orEmpty())
     }
-    val connect: () -> Unit = {
+    val connect: () -> Unit = connect@{
+        if (offer != null) {
+            offer(linkText)
+            return@connect
+        }
         val acceptance = acceptPairLink(linkText)
         dispatch(PhonePairingEvent.Submit(acceptance))
         if (acceptance is PairLinkAcceptance.Accepted) {

@@ -1,0 +1,16 @@
+{
+  "description": "Journal pairing on the phone",
+  "context": "Android phone pairing. Confirm or cancel clearing an unfinished local pairing. No confirmed connection yet.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 256,
+  "source_revision": "1f7285e52f39356c15c9d2746bdca38e01b73a75b8a072179f711c63ca412a1d",
+  "risk": "routine",
+  "auto_merge": false
+}

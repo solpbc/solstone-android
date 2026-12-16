@@ -1,0 +1,16 @@
+{
+  "description": "Journal pairing on the phone",
+  "context": "Android phone pairing. Ask the owner to compare the mark on the phone with the mark in the network app on their journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 256,
+  "source_revision": "311b20cc6dbaa380b062357ea4dd033a4f96abe34cc86c296d2cf7b8a15349c5",
+  "risk": "routine",
+  "auto_merge": false
+}

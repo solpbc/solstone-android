@@ -1,0 +1,16 @@
+{
+  "description": "Journal pairing on the phone",
+  "context": "Android phone pairing. Only when undelivered material will follow the next pairing and the phone has no usable pairing.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 256,
+  "source_revision": "9444667798f74ecc15160a095eb5ea1f3612b0cce482fafc697621394bdcf80d",
+  "risk": "routine",
+  "auto_merge": false
+}

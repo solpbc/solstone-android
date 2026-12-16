@@ -896,6 +896,7 @@ class PhoneShellActivity : ComponentActivity() {
         val main = Intent(applicationContext, PhoneShellActivity::class.java).apply {
             action = Intent.ACTION_MAIN
             addCategory(Intent.CATEGORY_LAUNCHER)
+            if (pairingViewModel.approval != null) putExtra(EXTRA_RETURN_FROM_PAIRING, true)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         initialPairingTask = false
@@ -1230,6 +1231,16 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                     return
                 }
+            }
+            if (pairingViewModel.approval != null) {
+                intent.data = null
+                if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+                if (isAwaitingMarkConfirmation()) {
+                    pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
+                } else {
+                    pairingViewModel.offerLink(rawData, false, container.controller, stores)
+                }
+                return
             }
             val step = routePhonePairIntent(pairingViewModel.pairingState, rawData, isAwaitingMarkConfirmation())
             pairingViewModel.applyStep(step, container.controller, stores)
@@ -2032,8 +2043,20 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
-            val pairingOpen = pairingViewModel.pairingState.session !is PhonePairingSession.Closed
-            LaunchedEffect(pairingViewModel.pairingState.session, pairingViewModel.inFlightPairAttempts,
+            val approval = pairingViewModel.approval
+            val panel = approval?.panel
+            if (approval != null) {
+                LaunchedEffect(approval) {
+                    val returning = intent?.getBooleanExtra(EXTRA_RETURN_FROM_PAIRING, false) == true
+                    intent?.removeExtra(EXTRA_RETURN_FROM_PAIRING)
+                    approval.onLaunch(
+                        stores.publisher as app.solstone.platform.identity.file.FilePairingGraph,
+                        automatic = !returning && pairingViewModel.pairingState.session is PhonePairingSession.Closed,
+                    )
+                }
+            }
+            val pairingOpen = panel != null || pairingViewModel.pairingState.session !is PhonePairingSession.Closed
+            LaunchedEffect(pairingOpen, pairingViewModel.pairingState.session, pairingViewModel.inFlightPairAttempts,
                 pairingSnapshot, journalConfirmed) {
                 if (initialPairingTask && !pairingOpen && pairingViewModel.inFlightPairAttempts == 0 &&
                     !isAwaitingMarkConfirmation()) {
@@ -2647,7 +2670,19 @@ class PhoneShellActivity : ComponentActivity() {
             }
             if (pairingOpen) {
                 PhoneTheme {
-                PhonePairingOverlay(
+                if (panel != null) {
+                    PhoneApprovalSheet(
+                        panel = panel,
+                        waiting = snapshot?.status?.waitingForApproval(),
+                        dismiss = { pairingViewModel.dispatch(PhonePairingEvent.Dismiss, container.controller, stores) },
+                        choose = { choice ->
+                            approval.act(
+                                stores.publisher as app.solstone.platform.identity.file.FilePairingGraph,
+                                panel, choice, pairingViewModel::newLinkEntry,
+                            )
+                        },
+                    )
+                } else PhonePairingOverlay(
                     state = pairingViewModel.pairingState,
                     cameraAsk = pairingViewModel.cameraAsk,
                     hasCamera = hasCameraPermission,
@@ -3661,6 +3696,7 @@ class PhoneShellActivity : ComponentActivity() {
         private fun isTileLink(raw: String?): Boolean =
             raw != null && android.net.Uri.parse(raw).let { it.scheme == "solstone" && it.host == "tile" }
         private const val CAMERA_FOR_SCAN_REQUEST = 12
+        private const val EXTRA_RETURN_FROM_PAIRING = "app.solstone.return_from_pairing"
         private const val STATE_INITIAL_PAIRING_TASK = "initial_pairing_task"
         private const val STATE_AGE_HELD = "age_held"
         private const val STATE_JOURNAL_OPEN = "journal_open"

@@ -64,7 +64,7 @@ class KeyedSetup internal constructor(
         PhoneRust.withZeroedBytes(link) {
             perform {
                 if (cancelled()) return Interrupted
-                if (link.size !in 1..1024 || !validInvite(link.copyOf())) return Invalid
+                if (link.size !in 1..1024 || !accepts(link.copyOf())) return Invalid
                 shown.set(null)
                 val empty = reserve().use {
                     val current = slot.current()
@@ -173,9 +173,11 @@ class KeyedSetup internal constructor(
         }
     }
 
-    private fun validInvite(link: ByteArray): Boolean =
-        PhoneRust.withZeroedBytes(PhoneRust.spl2Invite(link)) { bytes ->
-            val result = parseJson(bytes.decodeToString()) as? Map<*, *>
-            result?.get("ok") == true && result["value"] in listOf("direct", "relay")
-        }
+    companion object {
+        fun accepts(link: ByteArray): Boolean =
+            PhoneRust.withZeroedBytes(PhoneRust.spl2Invite(link)) { bytes ->
+                val result = parseJson(bytes.decodeToString()) as? Map<*, *>
+                result?.get("ok") == true && result["value"] in listOf("direct", "relay")
+            }
+    }
 }
