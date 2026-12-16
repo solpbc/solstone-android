@@ -67,6 +67,9 @@ data class SyncStores(
     /** The in-app journal's origin for the current pairing, and the port it holds. One per process. */
     val journalBrowserOrigins: JournalBrowserOriginKeeper? = null,
 ) {
+    internal fun keyedJournal(): KeyedJournal =
+        SyncStoresHolder.journalFor(publisher as FilePairingGraph)
+
     val pushDeliveryState: PushDeliveryState
         get() = pushRegistration?.deliveryState ?: PushDeliveryState.Off
 
@@ -192,6 +195,13 @@ fun forgetPushAfterCleared(stores: SyncStores) {
 }
 
 private object SyncStoresHolder {
+    private var keyed: KeyedJournal? = null
+
+    fun journalFor(graph: FilePairingGraph): KeyedJournal = synchronized(this) {
+        check(graph === publisher)
+        keyed ?: KeyedJournal(graph.keyedSetup).also { keyed = it }
+    }
+
     @Volatile
     private var publisher: FilePairingGraph? = null
     @Volatile

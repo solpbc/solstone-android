@@ -235,6 +235,7 @@ class KeyedSlotTest {
         var closes = 0
         var afterIssue = {}
         var afterHandoff = {}
+        var revokeOnClose = false
         var admit = false
         var revoke = false
         var broken = false
@@ -273,9 +274,67 @@ class KeyedSlotTest {
             return object : Admitted {
                 override val handle = 1L
                 override fun current() = guard.handoff()
-                override fun close() { closes++ }
+                override fun close() {
+                    closes++
+                    if (revokeOnClose) check(guard.guard(2))
+                }
             }
         }
+    }
+
+    @Test fun workersLeavePendingQuestionsAndInterruptedCreationAlone() {
+        val transport = Transport()
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        assertSame(KeyedSetup.Empty, setup.rejoin(null) { false })
+        assertFalse(target.exists())
+        File(root, "spl2.lock").createNewFile()
+        assertSame(KeyedSetup.Unavailable, setup.rejoin(null) { false })
+        assertFalse(target.exists())
+        reach(Phase.Unconfirmed)
+        val compare = assertIs<KeyedSetup.Compare>(setup.resume())
+        assertSame(KeyedSetup.Stale, setup.rejoin(null) { false })
+        assertEquals(0, transport.opens)
+        val pending = assertIs<KeyedSetup.Pending>(setup.answer(compare, true) { false })
+        assertSame(KeyedSetup.Stale, setup.rejoin(null) { false })
+        assertEquals(1, transport.opens)
+        assertSame(KeyedSetup.Empty, setup.abandon(pending) { false })
+    }
+
+    @Test fun rejoinBindsThePairingAndKeepsRemovalThroughDestruction() {
+        val transport = Transport().also { it.admit = true }
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        val confirmed = reach(Phase.Confirmed)
+        val first = assertIs<KeyedSetup.Connected>(setup.rejoin(null) { false })
+        assertTrue(setup.issued(first))
+        assertFalse(graph().keyedSetup.issued(first))
+        first.close()
+        assertSame(KeyedSetup.Stale, setup.rejoin(first.pairing.copy(instanceId = "other")) { false })
+        assertEquals(1, transport.opens)
+        val second = assertIs<KeyedSetup.Connected>(setup.rejoin(first.pairing) { false })
+        assertEquals(confirmed.revision, slot.current().revision)
+        transport.revokeOnClose = true
+        second.handoff { it }.close()
+        assertTrue(second.removed)
+        assertFalse(first.removed)
+        assertEquals(Phase.Vacant, slot.current().phase)
+    }
+
+    @Test fun failedTransferDrainsRemovalAndReportsItOnlyOnce() {
+        val transport = Transport().also { it.admit = true }
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        reach(Phase.Confirmed)
+        val first = assertIs<KeyedSetup.Connected>(setup.rejoin(null) { false })
+        assertFailsWith<IllegalStateException> { first.handoff { error("wrapper failed") } }
+        assertFalse(first.removed)
+        assertEquals(1, transport.closes)
+        val second = assertIs<KeyedSetup.Connected>(setup.rejoin(first.pairing) { false })
+        transport.revokeOnClose = true
+        assertFailsWith<KeyedSetup.RemovedDuringTransfer> { second.handoff { error("wrapper failed") } }
+        assertTrue(second.removed)
+        assertEquals(Phase.Vacant, slot.current().phase)
+        val retry = assertFailsWith<IOException> { second.handoff { it } }
+        assertFalse(retry is KeyedSetup.RemovedDuringTransfer)
+        assertEquals(2, transport.closes)
     }
 
     @Test fun callbackStorageFailuresSurviveNativeRefusalAndReadablePrior() {

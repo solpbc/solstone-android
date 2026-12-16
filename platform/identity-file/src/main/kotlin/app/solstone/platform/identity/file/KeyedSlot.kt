@@ -70,6 +70,15 @@ internal class KeyedSlot internal constructor(
         if (target.name !in files) lock.name !in files else current().phase == Phase.Vacant
     }
 
+    // Background rejoin cannot turn a lock-only interruption into a vacant record.
+    internal fun stored(): KeyedSnapshot? = synchronized(monitor) {
+        val files = checkNotNull(root.list())
+        if (target.name in files) current() else {
+            if (lock.name in files) throw SlotUnavailable()
+            null
+        }
+    }
+
     // Only setup may recover interrupted first creation, while it excludes the legacy graph.
     internal fun existing(): KeyedSnapshot? = synchronized(monitor) {
         val files = checkNotNull(root.list())

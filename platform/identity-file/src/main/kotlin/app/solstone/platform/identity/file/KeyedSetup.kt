@@ -3,7 +3,10 @@
 
 package app.solstone.platform.identity.file
 
+import app.solstone.core.crypto.hex
+import app.solstone.core.crypto.sha256Hex
 import app.solstone.core.identity.JournalMark
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.decodeComparison
 import app.solstone.core.pl.parseJson
 import app.solstone.core.rust.PhoneRust
@@ -29,24 +32,37 @@ class KeyedSetup internal constructor(
     object Mismatch : Result
     object Revoked : Result
     object Stale : Result
+    class RemovedDuringRejoin internal constructor(val pairing: PairingGeneration) : Result
 
     sealed class Presentation protected constructor(internal val revision: String) : Result
     class Compare internal constructor(revision: String, val mark: JournalMark) : Presentation(revision)
     class Pending internal constructor(revision: String) : Presentation(revision)
     class Offline internal constructor(revision: String) : Presentation(revision)
-    class Connected internal constructor(owner: Admitted) : Result, Closeable {
+    class RemovedDuringTransfer internal constructor() : IOException("Admission removed")
+
+    class Connected internal constructor(
+        owner: Admitted,
+        internal val source: Any,
+        val pairing: PairingGeneration,
+        val caFingerprint: String,
+        private val removal: AtomicBoolean,
+    ) : Result, Closeable {
+        val removed: Boolean get() = removal.get()
+
         private val pending = AtomicReference<Admitted?>(owner)
 
-        fun takeStreams(): Streams {
+        fun <T> handoff(build: (Streams) -> T): T {
             val owner = pending.getAndSet(null) ?: throw IOException("Admission already consumed")
-            var handedOff = false
+            val streams = Streams(owner)
             try {
-                return Streams(owner).also {
-                    it.requireCurrent()
-                    handedOff = true
-                }
-            } finally {
-                if (!handedOff) owner.close()
+                streams.requireCurrent()
+                return build(streams)
+            } catch (failure: Throwable) {
+                // Destruction drains a concurrent verdict. A failed destroy must
+                // propagate without turning a partially observed verdict into success.
+                streams.close()
+                if (removed) throw RemovedDuringTransfer()
+                throw failure
             }
         }
 
@@ -88,6 +104,27 @@ class KeyedSetup internal constructor(
         override fun close() {
             if (closed.compareAndSet(false, true)) owner.close()
         }
+    }
+
+    private val source = Any()
+
+    fun issued(connected: Connected): Boolean = connected.source === source
+
+    private fun PublicIdentity.generation() = PairingGeneration(jid, "sha256:" + hex(cid))
+
+    // Workers can reconnect only an already confirmed record. Do not consume or
+    // reissue the UI's current presentation, even if the worker cannot connect.
+    fun rejoin(expected: PairingGeneration?, cancelled: () -> Boolean): Result = perform {
+        if (cancelled()) return Interrupted
+        val record = reserve().use {
+            val saved = slot.stored() ?: return Empty
+            if (saved.phase == Phase.Vacant) return Empty
+            if (saved.phase != Phase.Confirmed) return Stale
+            if (expected != null && saved.identity?.generation() != expected) return Stale
+            saved
+        }
+        val outcome = connect(record, cancelled, background = true)
+        if (outcome === Revoked) RemovedDuringRejoin(checkNotNull(record.identity).generation()) else outcome
     }
 
     private val busy = AtomicBoolean()
@@ -199,7 +236,7 @@ class KeyedSetup internal constructor(
         return Unavailable
     }
 
-    private fun connect(record: KeyedSnapshot, cancelled: () -> Boolean): Result {
+    private fun connect(record: KeyedSnapshot, cancelled: () -> Boolean, background: Boolean = false): Result {
         val revoked = AtomicBoolean()
         val owner = try {
             binding.connect(record, { revoked.set(true) }, cancelled)
@@ -210,7 +247,10 @@ class KeyedSetup internal constructor(
             var delivered = false
             try {
                 if (!cancelled() && owner.current() && !cancelled()) {
-                    return Connected(owner).also { delivered = true }
+                    val identity = checkNotNull(record.identity)
+                    return Connected(
+                        owner, source, identity.generation(), "sha256:" + sha256Hex(identity.ca), revoked,
+                    ).also { delivered = true }
                 }
             } finally {
                 if (!delivered) owner.close()
@@ -219,6 +259,7 @@ class KeyedSetup internal constructor(
         return reserve().use {
             val current = slot.current()
             when {
+                background && current.phase != Phase.Vacant -> Unavailable
                 current.phase != Phase.Vacant -> present(current)
                 revoked.get() -> Revoked
                 else -> Unavailable

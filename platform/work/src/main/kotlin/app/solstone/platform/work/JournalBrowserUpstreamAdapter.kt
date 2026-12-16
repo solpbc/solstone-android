@@ -263,7 +263,7 @@ class JournalBrowserUpstreamAdapter(
     }
 
 
-    private class ConscryptJournalBrowserUpstream(
+    internal class ConscryptJournalBrowserUpstream(
         private val client: ConscryptPlHttpClient,
     ) : JournalBrowserUpstream {
         override val isPoisoned: Boolean

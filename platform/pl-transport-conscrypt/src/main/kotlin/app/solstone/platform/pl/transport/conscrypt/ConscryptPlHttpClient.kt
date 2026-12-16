@@ -22,15 +22,8 @@ class ConscryptPlHttpClient internal constructor(
     private val session: RustSplSession,
 ) : PlHttpClient, Closeable, LiveRoot {
     companion object {
-        fun fromAdmission(connected: KeyedSetup.Connected): ConscryptPlHttpClient {
-            val streams = connected.takeStreams()
-            var delivered = false
-            try {
-                return ConscryptPlHttpClient(RustSplSession.admitted(streams)).also { delivered = true }
-            } finally {
-                if (!delivered) streams.close()
-            }
-        }
+        fun fromAdmission(connected: KeyedSetup.Connected): ConscryptPlHttpClient =
+            connected.handoff { ConscryptPlHttpClient(RustSplSession.admitted(it)) }
     }
 
     override val category: LedgerCategory = LedgerCategory.TLS
