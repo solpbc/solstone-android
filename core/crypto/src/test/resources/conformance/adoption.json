@@ -3,10 +3,10 @@
   "adoption_schema_version": 1,
   "consumer_identifier": "solpbc/solstone-android",
   "authority_repository": "https://github.com/solpbc/spl",
-  "authority_commit": "b98dafbaa06b39e994aaee15184a7f6f5e62cae5",
-  "bundle_semver": "10.1.0",
+  "authority_commit": "8c8fe994b8ec6f98c8cc54176ace4bb3ee3ad9f7",
+  "bundle_semver": "10.1.1",
   "authority_manifest_path": "proto/definition/bundle/manifest.json",
-  "authority_manifest_sha256": "ca96764eca08a186e504668f42b234ece1ba9429b2ae3734124829e44f530e64",
+  "authority_manifest_sha256": "4c6096fb94a70e56784ae66604b698ffb325bed49c4dbaa0165afa456e32287a",
   "bundle_files": [
     {
       "path": "definition.json",
