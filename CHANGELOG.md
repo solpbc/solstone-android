@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.74] - 2026-12-16
+
 ### Changed
 
 - the solstone app now uses less battery while open or in the background and keeps screens more responsive. checks on chosen folders also finish faster, including after you've used glow.
