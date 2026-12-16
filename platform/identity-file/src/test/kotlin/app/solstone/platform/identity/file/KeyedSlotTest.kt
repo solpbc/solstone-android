@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.platform.identity.file
+
+import app.solstone.core.crypto.sha256
+import java.io.File
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardOpenOption.READ
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.spec.GCMParameterSpec
+import kotlin.test.*
+
+class KeyedSlotTest {
+    private val root = Files.createTempDirectory("slot").toFile()
+    private val target = File(root, "spl2.sealed")
+    private val protector = TestProtector()
+    private val disk = TestPublication()
+    private fun open() = KeyedSlot(root, protector, disk)
+    private val slot = open()
+
+    @AfterTest fun clean() { root.deleteRecursively() }
+
+    private class TestProtector : SecretProtector {
+        val key = KeyGenerator.getInstance("AES").generateKey()
+        var lastPlain = byteArrayOf()
+        override fun protect(plaintext: ByteArray): ByteArray {
+            lastPlain = plaintext
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            return cipher.iv + cipher.doFinal(plaintext)
+        }
+
+        override fun unprotect(wrapped: ByteArray): ByteArray {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, wrapped, 0, 12))
+            return cipher.doFinal(wrapped, 12, wrapped.size - 12).also { lastPlain = it }
+        }
+    }
+
+    private class TestPublication : Publication {
+        var fail = ""
+        var replaced = false
+        override fun sync(output: FileOutputStream) {
+            check(fail != "file")
+            output.fd.sync()
+        }
+        override fun replace(from: File, to: File) {
+            check(fail != "replace")
+            Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE)
+            replaced = true
+        }
+        override fun syncDirectory(dir: File) {
+            check(fail != "directory" || !replaced)
+            FileChannel.open(dir.toPath(), READ).use { it.force(true) }
+            replaced = false
+        }
+    }
+
+    private fun generation(hosted: Boolean = false): KeyedMaterial {
+        val leaf = byteArrayOf(4, 5, 6)
+        return KeyedMaterial(
+            PublicIdentity("ba0305ce-1729-8fe9-8f35-9129d3342be6", byteArrayOf(1), leaf, byteArrayOf(2), sha256(leaf)),
+            ByteArray(16) { 42 }, ByteArray(64) { 77 }, ByteArray(32) { 11 },
+            if (hosted) emptyList() else listOf("192.168.0.1", "10.1.1.1"),
+            if (hosted) 0 else 7657,
+            if (hosted) "https://link.solstone.app" else "",
+            if (hosted) ByteArray(20) { 33 } else byteArrayOf(),
+        )
+    }
+
+    private fun reach(phase: Phase): KeyedSnapshot {
+        val empty = slot.current()
+        if (phase == Phase.Vacant) return empty
+        val stored = slot.stage(empty, generation())
+        if (phase == Phase.Unconfirmed) return stored
+        val approved = slot.change(stored, KeyedChange.Approve)
+        if (phase == Phase.Approved) return approved
+        return slot.change(approved, KeyedChange.TrafficOk)
+    }
+
+    @Test fun everyTransitionRequiresTheRightStateAndRevision() {
+        val allowed = mapOf(
+            Phase.Unconfirmed to mapOf(KeyedChange.Approve to Phase.Approved, KeyedChange.Mismatch to Phase.Vacant, KeyedChange.Abandon to Phase.Vacant),
+            Phase.Approved to mapOf(KeyedChange.TrafficOk to Phase.Confirmed, KeyedChange.Abandon to Phase.Vacant, KeyedChange.Revoked to Phase.Vacant),
+            Phase.Confirmed to mapOf(KeyedChange.Revoked to Phase.Vacant),
+        )
+        for (phase in Phase.entries) for (action in KeyedChange.entries) {
+            target.delete()
+            val original = reach(phase)
+            val next = allowed[phase]?.get(action)
+            if (next == null) {
+                assertFailsWith<SlotUnavailable> { slot.change(original, action) }
+                assertEquals(original.revision, open().current().revision)
+            } else {
+                val changed = slot.change(original, action)
+                assertEquals(next, changed.phase)
+                assertNotEquals(original.revision, changed.revision)
+                assertFailsWith<SlotUnavailable> { open().change(original, action) }
+                assertEquals(changed.revision, open().current().revision)
+            }
+        }
+    }
+
+    @Test fun lostReplyRetainsProofOnlyAndWipesBuffers() {
+        val staged = reach(Phase.Unconfirmed)
+        assertFailsWith<SlotUnavailable> { slot.withProof(staged) { fail() } }
+        val approved = slot.change(staged, KeyedChange.Approve)
+        assertFalse(open().isConfirmed(approved))
+        var borrowed: KeyedMaterial? = null
+        slot.withProof(approved) {
+            borrowed = it
+            assertContentEquals(ByteArray(32) { 11 }, it.device)
+            assertEquals(listOf("192.168.0.1", "10.1.1.1"), it.addresses)
+            assertEquals(approved.revision, open().current().revision)
+        }
+        assertTrue(checkNotNull(borrowed).device.all { it == 0.toByte() })
+        assertTrue(protector.lastPlain.all { it == 0.toByte() })
+        val confirmed = open().change(approved, KeyedChange.TrafficOk)
+        assertTrue(slot.isConfirmed(confirmed))
+        assertFailsWith<SlotUnavailable> { slot.withProof(approved) { fail() } }
+        assertFalse(target.readBytes().toString(Charsets.ISO_8859_1).contains("M".repeat(64)))
+    }
+
+    @Test fun oneWinnerAndNoAbaAfterAbandon() {
+        val vacancy = slot.current()
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val results = List(2) {
+                pool.submit<Boolean> {
+                    start.await()
+                    runCatching { open().stage(vacancy, generation(true)) }.isSuccess
+                }
+            }
+            start.countDown()
+            assertEquals(1, results.count { it.get(10, TimeUnit.SECONDS) })
+        } finally { pool.shutdownNow() }
+        val pending = slot.current()
+        val approved = slot.change(pending, KeyedChange.Approve)
+        slot.withProof(approved) { assertEquals("https://link.solstone.app", it.origin) }
+        val vacant = slot.change(approved, KeyedChange.Abandon)
+        val stale = generation()
+        assertFailsWith<SlotUnavailable> { slot.stage(vacancy, stale) }
+        assertTrue(stale.privateKey.all { it.toInt() == 0 })
+        val newer = slot.stage(vacant, generation())
+        assertFailsWith<SlotUnavailable> { slot.change(pending, KeyedChange.Approve) }
+        assertEquals(newer.revision, slot.current().revision)
+        val successor = slot.change(newer, KeyedChange.Approve)
+        assertFailsWith<SlotUnavailable> { slot.change(approved, KeyedChange.Revoked) }
+        assertEquals(successor.revision, slot.current().revision)
+    }
+
+    @Test fun mixedRouteRefusedOnStageAndAuthenticatedReopen() {
+        val vacant = slot.current()
+        val direct = generation()
+        val relay = generation(true)
+        val mixed = KeyedMaterial(direct.identity, direct.handle, direct.privateKey, direct.device,
+            direct.addresses, direct.port, relay.origin, relay.bundle)
+        val raw = KeyedRecord.encode(Phase.Unconfirmed, direct)
+        val hosted = KeyedRecord.encode(Phase.Unconfirmed, relay)
+        assertFailsWith<SlotUnavailable> { slot.stage(vacant, mixed) }
+        assertEquals(vacant.revision, slot.current().revision)
+
+        // Replace the two empty trailing fields with the two populated relay fields.
+        val tailLength = relay.origin.length + relay.bundle.size + 4
+        val sealed = protector.protect(raw.copyOf(raw.size - 4) + hosted.copyOfRange(hosted.size - tailLength, hosted.size))
+        target.writeBytes(sealed)
+        assertFailsWith<SlotUnavailable> { open().current() }
+        assertContentEquals(sealed, target.readBytes())
+    }
+
+    @Test fun brokenRecordWrongKeyAndContentionNeverCreateVacancy() {
+        val expected = reach(Phase.Confirmed)
+        val raw = target.readBytes()
+        RandomAccessFile(File(root, "spl2.lock"), "rw").use { guard ->
+            guard.channel.lock().use { assertFailsWith<SlotUnavailable> { open().current() } }
+        }
+        assertFailsWith<SlotUnavailable> { KeyedSlot(root, TestProtector(), disk).current() }
+        assertContentEquals(raw, target.readBytes())
+        val plain = protector.unprotect(raw)
+        for (bad in listOf(
+            byteArrayOf(), raw.copyOf(4), raw + 1.toByte(), protector.protect(plain + 0.toByte()),
+            protector.protect(plain.copyOf().apply { this[3] = 2 }),
+        )) {
+            target.writeBytes(bad)
+            assertFailsWith<SlotUnavailable> { slot.current() }
+            assertFailsWith<SlotUnavailable> { slot.change(expected, KeyedChange.Revoked) }
+            assertContentEquals(bad, target.readBytes())
+        }
+    }
+
+    @Test fun directoryFailureWithholdsTheSurvivorUntilResynced() {
+        val ready = reach(Phase.Approved)
+        disk.fail = "directory"
+        assertFailsWith<SlotUnavailable> { slot.change(ready, KeyedChange.TrafficOk) }
+        assertFailsWith<SlotUnavailable> { open().current() }
+        disk.fail = ""
+        val survivor = open().current()
+        assertEquals(Phase.Confirmed, survivor.phase)
+        assertNotEquals(ready.revision, survivor.revision)
+    }
+
+    @Test fun failedRemovalFencesEveryInstanceUntilRetry() {
+        for (failure in listOf("file", "replace")) {
+            val current = reach(Phase.Confirmed)
+            val raw = target.readBytes()
+            disk.fail = failure
+            assertFailsWith<SlotUnavailable> { slot.change(current, KeyedChange.Revoked) }
+            assertContentEquals(raw, target.readBytes())
+            disk.fail = ""
+            assertFailsWith<SlotUnavailable> { open().withProof(current) { fail() } }
+            val vacant = open().change(current, KeyedChange.Revoked)
+            assertEquals(Phase.Vacant, vacant.phase)
+            assertEquals(vacant.revision, slot.current().revision)
+        }
+    }
+}
