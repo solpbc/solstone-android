@@ -357,10 +357,10 @@ class SourceRegistry(
         notifyListeners()
     }
 
-    fun clearExpressedWish(sourceId: String) {
-        if (storeUnreadable) return
+    fun clearExpressedWish(sourceId: String): Boolean {
+        if (storeUnreadable) return false
         val changed = synchronized(lock) {
-            if (sourceId !in expressed) return
+            if (sourceId !in expressed) return true
             if (sourceId == "screen") {
                 expressed.remove("screen")
                 wishes["screen"] = SourceWish.Off
@@ -384,6 +384,7 @@ class SourceRegistry(
         if (changed) {
             notifyListeners()
         }
+        return changed
     }
 
     fun stopEnginesOutside(heldTypes: Set<CaptureForegroundType>) {

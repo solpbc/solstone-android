@@ -17,7 +17,6 @@ import app.solstone.observer.formfactor.phone.reducePhonePairing
 import app.solstone.observer.harness.HarnessController
 import app.solstone.observer.scaffold.CameraAsk
 import app.solstone.platform.work.SyncStores
-import app.solstone.platform.identity.file.FilePairingGraph
 import app.solstone.core.identity.PairingGraphSnapshot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +54,7 @@ class PhonePairingViewModel : ViewModel() {
             val session = pairingState.session
             if (fromScan && session !is PhonePairingSession.Scanning) return@launch
             if (session.blocksIncomingLink()) return@launch
-            route.offer(stores.publisher as FilePairingGraph, raw, connect, stage = {
+            route.offer(stores, raw, connect, stage = {
                 pairingState = pairingState.copy(session = PhonePairingSession.Entry(it, false, null))
             }, legacy = {
                 performDispatch(PhonePairingEvent.Submit(it), controller, stores)
@@ -183,7 +182,7 @@ class PhonePairingViewModel : ViewModel() {
         if (event is PhonePairingEvent.OpenScan && pairingState.session !is PhonePairingSession.Scanning) {
             cameraAsk = CameraAsk.NotAsked
             if (approval != null) {
-                approval.resume(stores.publisher as FilePairingGraph) {
+                approval.resume(stores) {
                     applyStep(reducePhonePairing(pairingState, event), controller, stores)
                 }
                 return

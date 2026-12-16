@@ -67,7 +67,7 @@ data class SyncStores(
     /** The in-app journal's origin for the current pairing, and the port it holds. One per process. */
     val journalBrowserOrigins: JournalBrowserOriginKeeper? = null,
 ) {
-    internal fun keyedJournal(): KeyedJournal =
+    fun keyedJournal(): KeyedJournal =
         SyncStoresHolder.journalFor(publisher as FilePairingGraph)
 
     val pushDeliveryState: PushDeliveryState
@@ -283,6 +283,11 @@ private object SyncStoresHolder {
         publisher ?: synchronized(this) {
             publisher ?: FilePairingGraph(
                 boundary = PairingBoundary.device(context),
+                prepareKeyed = { pairing ->
+                    val app = context.applicationContext as? KeyedSyncHost
+                    app != null && app.keyedSyncEnabled &&
+                        preparePhoneSources(context.applicationContext, pairing, app::resetKeyedSources)
+                },
                 identityFile = File(dir, "identity.tsv"),
                 credentialFile = File(dir, "credential.pem"),
                 endpointFile = File(dir, "endpoint.txt"),
@@ -370,7 +375,7 @@ fun syncStores(context: Context): SyncStores {
     val journalVersionStore = FileJournalVersionStore(File(dir, "journal_version.tsv"))
     val journalMarkStore = FileJournalMarkStore(File(dir, "journal_mark.json"))
     val journalConfirmationStore = SyncStoresHolder.getJournalConfirmationStore(dir)
-    val graph = SyncStoresHolder.getPublisher(context, dir, protector)
+    val graph = SyncStoresHolder.getPublisher(context.applicationContext, dir, protector)
     val mutator = SyncStoresHolder.getMutator(graph)
     val pushCoordinator = SyncStoresHolder.getPushCoordinator(dir, graph, mutator)
     return SyncStores(

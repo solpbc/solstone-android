@@ -87,7 +87,9 @@ internal fun PhoneApprovalSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                when (val view = panel.outcome) {
+                if (panel.admission != null) {
+                    Text(approvalText("connected"), Modifier.testTag("approval-connected"))
+                } else when (val view = panel.outcome) {
                     is KeyedSetup.Compare -> ApprovalQuestion(view.mark, choose)
                     is KeyedSetup.Pending -> PendingApproval(abandoning, waiting, { abandoning = it }, choose)
                     is KeyedSetup.Offline -> {
@@ -111,7 +113,6 @@ internal fun PhoneApprovalSheet(
                         if (panel.intact) Text(approvalText("intact"))
                         ApprovalButton("link") { choose(Action.NewLink) }
                     }
-                    is KeyedSetup.Connected -> Text(approvalText("connected"), Modifier.testTag("approval-connected"))
                     KeyedSetup.Busy -> {
                         CircularProgressIndicator()
                         Text(approvalText("checking"))

@@ -23,6 +23,8 @@ import app.solstone.core.model.SegmentKey
 import app.solstone.core.observer.INGEST_PATH
 import app.solstone.core.observer.SEGMENTS_PATH
 import app.solstone.core.pl.ClientReportedDescription
+import app.solstone.core.observer.GlowDelivery
+import app.solstone.core.observer.GlowCapture
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.JournalIdentityRefreshCoordinator
 import app.solstone.core.pl.JournalVersionRefreshCoordinator
@@ -862,6 +864,73 @@ class SyncWorkerGateTest {
             app.solstone.core.identity.PairingGeneration("keyed", "sha256:device"), "sha256:ca",
             client, browser, { false }, { false },
         ) as KeyedJournal.Admission
+    }
+
+    @Test
+    fun keyedGlowDeliversOnlyWhenSupportedAndRetainsAnUnconfirmedFinish() {
+        val (stores, _, _) = createStores()
+        val spool = temp.newFolder()
+        val (store, _) = setupSpoolAndDrainStore(spool)
+        val root = temp.newFolder()
+        val queue = GlowDelivery(root)
+        val host = object : GlowWorkerHost {
+            override fun pendingGlows() = queue.pending()
+            override fun deliverGlow(client: PlHttpClient, fingerprint: String, current: () -> Boolean):
+                app.solstone.core.observer.GlowResult {
+                assertEquals("sha256:device", fingerprint)
+                queue.pair(fingerprint)
+                return queue.sync(client, fingerprint, current)
+            }
+        }
+        var supported = false
+        var retire = true
+        val uploads = mutableListOf<String>()
+        lateinit var active: KeyedJournal.Admission
+        val http = MockPlHttpClient { method, path, body ->
+            when {
+                path == "/api/system/status" -> {
+                    val caps = if (supported) """["glow"]""" else "[]"
+                    HttpResponse(200, emptyMap(), """{"capabilities":$caps}""".toByteArray())
+                }
+                path.endsWith("/bundle") -> HttpResponse(503, emptyMap(), byteArrayOf())
+                path.startsWith("/app/devices/ingest/glow/") -> {
+                    val bytes = checkNotNull(body)
+                    val fields = app.solstone.core.pl.parseJson(bytes.decodeToString()) as Map<*, *>
+                    val receipt = mutableMapOf("id" to checkNotNull(fields["id"]),
+                        "sha256" to java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                            .joinToString("") { "%02x".format(it) })
+                    fields["index"]?.let { receipt["index"] = it }
+                    uploads.add(path.substringAfterLast('/'))
+                    if (retire && path.endsWith("/finish")) active.close()
+                    HttpResponse(201, emptyMap(), app.solstone.core.pl.toJson(receipt).toByteArray())
+                }
+                else -> standardMockResponses(method, path, body)
+            }
+        }
+        active = admission(http)
+        fun run() = executeSyncRun(
+            stores, spoolDir = spool, drainStore = store, acquireKeyed = { active }, glowHost = host,
+            openClient = { _, _ -> error("legacy") },
+        )
+        GlowCapture.open(root, java.time.OffsetDateTime.now()).apply {
+            typing(0)
+            edit("test", 1)
+            finish(1)
+            seal()
+        }
+        run()
+        assertTrue(uploads.isEmpty())
+        supported = true
+        run()
+        assertEquals(listOf("part", "finish"), uploads)
+        assertFalse(active.current())
+        assertEquals(1, queue.pending())
+        retire = false
+        active = admission(http)
+        run()
+        assertEquals("finish", uploads.last())
+        assertEquals(0, queue.pending())
+        active.close()
     }
 
     @Test

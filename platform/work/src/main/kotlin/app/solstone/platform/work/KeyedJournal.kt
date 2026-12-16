@@ -17,11 +17,16 @@ import app.solstone.platform.pl.transport.conscrypt.ConscryptPlHttpClient
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
+import app.solstone.core.pl.browser.JournalBrowserOriginKeeper
+import app.solstone.core.pl.browser.JournalBrowserOriginRecord
+import app.solstone.core.pl.browser.JournalBrowserOriginStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 // One owner per graph. All operations that consult storage or dispose run on a worker.
-internal class KeyedJournal(private val setup: KeyedSetup) {
+class KeyedJournal internal constructor(private val setup: KeyedSetup) {
     private val state = State()
+    val observed = state.observed
 
     sealed interface Result
     object Empty : Result
@@ -30,7 +35,7 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
 
     fun acknowledge(receipt: Removed) = state.acknowledge(receipt)
 
-    fun acquire(expected: PairingGeneration?, cancelled: () -> Boolean): Result =
+    internal fun acquire(expected: PairingGeneration?, cancelled: () -> Boolean): Result =
         state.acquire(expected, cancelled) {
             when (val result = setup.rejoin(expected, cancelled)) {
                 is KeyedSetup.Connected -> adopt(result, cancelled)
@@ -57,7 +62,8 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
     }
 
     internal class State {
-        private val current = AtomicReference<Result>(Empty)
+        private val current = MutableStateFlow<Result>(Empty)
+        val observed = current.asStateFlow()
         private val joining = AtomicBoolean()
 
         fun acknowledge(receipt: Removed): Boolean = current.compareAndSet(receipt, Empty)
@@ -69,7 +75,7 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
 
         fun acquire(expected: PairingGeneration?, cancelled: () -> Boolean, rejoin: () -> Result): Result {
             if (cancelled()) return Unavailable
-            when (val live = current.get()) {
+            when (val live = current.value) {
                 is Admission -> return if (expected == null || expected == live.pairing) live.result() else Unavailable
                 is Removed -> return if (expected == null || expected == live.pairing) live else Unavailable
                 Unavailable -> return Unavailable
@@ -77,7 +83,7 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
             }
             if (!joining.compareAndSet(false, true)) return Unavailable
             try {
-                if (current.get() !== Empty) return Unavailable
+                if (current.value !== Empty) return Unavailable
                 return rejoin()
             } finally {
                 joining.set(false)
@@ -88,9 +94,9 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
             pairing: PairingGeneration, ca: String, http: PlHttpClient, browser: JournalBrowserUpstream,
             removed: () -> Boolean, cancelled: () -> Boolean,
         ): Result {
-            val previous = current.get()
+            val previous = current.value
             val entry = Admission(pairing, ca, http, browser, removed, current)
-            if ((previous !== Empty && previous !is Removed) || !current.compareAndSet(previous, entry)) {
+            if ((previous !== Empty && previous !is Removed) || !current.compareAndSet(previous, Unavailable)) {
                 browser.close()
                 return Unavailable
             }
@@ -106,45 +112,57 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
         private val http: PlHttpClient,
         private val upstream: JournalBrowserUpstream,
         private val removed: () -> Boolean,
-        private val active: AtomicReference<Result>,
+        private val active: MutableStateFlow<Result>,
     ) : Result, Closeable {
         private val retiring = AtomicBoolean()
         private val receipt = Removed(pairing)
-        private val ready = AtomicBoolean()
+        // An old localhost URL must never attach to a new admission, even
+        // if its device id is identical. Only this admission keeps the port.
+        val origins = JournalBrowserOriginKeeper(object : JournalBrowserOriginStore {
+            private var record: JournalBrowserOriginRecord? = null
+            override fun read() = record
+            override fun write(record: JournalBrowserOriginRecord) { this.record = record }
+            override fun clear() { record = null }
+        })
 
         internal fun publish(cancelled: () -> Boolean): Result {
             try {
-                if (!cancelled() && !upstream.isPoisoned && !cancelled()) ready.set(true)
+                if (!cancelled() && !upstream.isPoisoned && !cancelled()) {
+                    check(active.compareAndSet(Unavailable, this))
+                    return result()
+                }
             } finally {
-                if (!ready.get()) close()
+                if (active.value !== this) close()
             }
             return result()
         }
 
         fun result(): Result {
-            if (ready.get() && active.get() === this && !retiring.get()) {
-                if (!removed() && !upstream.isPoisoned && active.get() === this && !retiring.get()) {
+            if (active.value === this && !retiring.get()) {
+                if (!removed() && !upstream.isPoisoned && active.value === this && !retiring.get()) {
                     return this
                 }
                 close()
             }
-            return if (active.get() === receipt) receipt else Unavailable
+            return if (active.value === receipt) receipt else Unavailable
         }
 
         fun current(): Boolean = result() === this
 
         override fun close() {
             if (!retiring.compareAndSet(false, true)) return
+            active.compareAndSet(this, Unavailable)
+            origins.retire()
             // Destroy joins any removal callback. Failure retains the fence and reservation.
             upstream.close()
-            active.compareAndSet(this, if (removed()) receipt else Empty)
+            active.compareAndSet(Unavailable, if (removed()) receipt else Empty)
         }
 
         private fun checkLoan(closed: Boolean) {
             if (closed || !current()) throw IOException(SESSION_UNUSABLE)
         }
 
-        fun upload(cancelled: () -> Boolean = { false }): CloseablePlHttpClient {
+        internal fun upload(cancelled: () -> Boolean = { false }): CloseablePlHttpClient {
             checkLoan(false)
             return object : CloseablePlHttpClient {
                 private val closed = AtomicBoolean()
@@ -171,7 +189,7 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
                     val guarded = object : StreamingBody by body {
                         private fun checkWriter() {
                             if (closed.get() || cancelled() || retiring.get() || removed() ||
-                                active.get() !== this@Admission
+                                active.value !== this@Admission
                             ) throw IOException(SESSION_UNUSABLE)
                         }
 
@@ -184,6 +202,10 @@ internal class KeyedJournal(private val setup: KeyedSetup) {
                         .also { checkLoan(closed.get() || cancelled()) }
                 }
             }
+        }
+
+        fun probe(): Boolean = upload().use {
+            it.request("GET", "/app/network/api/status", emptyMap(), null).status == 200
         }
 
         fun browser(): JournalBrowserUpstream {

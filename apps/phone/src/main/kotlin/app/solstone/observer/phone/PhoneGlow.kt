@@ -18,6 +18,10 @@ import app.solstone.core.observer.GlowResult
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.screenshots.PrivateScreens
 import app.solstone.platform.work.SyncScheduler
+import app.solstone.platform.work.KeyedJournal
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import app.solstone.platform.work.syncStores
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +84,13 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     }
 
     private fun authorized(): String? {
+        if (app.keyedSyncEnabled) {
+            when (val state = stores.keyedJournal().observed.value) {
+                is KeyedJournal.Admission -> return state.pairing.clientCertFingerprint.takeUnless { AgeSignalGate.closed() }
+                KeyedJournal.Empty -> Unit
+                else -> return null
+            }
+        }
         val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null
         val pairing = snapshot.pairing
         return pairing.clientCertFingerprint.takeIf {
@@ -121,6 +132,11 @@ internal class PhoneGlow(private val app: PhoneApplication) {
                 peer != null && (peer != old || snapshot != null && snapshot !is PairingGraphSnapshot.Committed)
             }
             if (enqueue) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)
+        }
+        if (app.keyedSyncEnabled) {
+            CoroutineScope(Dispatchers.IO).launch {
+                stores.keyedJournal().observed.collect { update() }
+            }
         }
         stores.publisher.subscribe { update(it) }
         stores.journalConfirmationStore.addListener { update() }

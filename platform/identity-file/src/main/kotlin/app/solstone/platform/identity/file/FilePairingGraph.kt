@@ -45,6 +45,7 @@ class FilePairingGraph(
     private val pushKeyFile: File? = null,
     private val pushKeyProtector: SecretProtector? = null,
     private val boundary: PairingBoundary? = null,
+    private val prepareKeyed: (PairingGeneration) -> Boolean = { true },
 ) : PairingPublisher, PushKeyAccess {
     private val lock = Any()
     private var legacyOperations = 0
@@ -143,7 +144,9 @@ class FilePairingGraph(
         }
     }
 
-    val keyedSetup: KeyedSetup by lazy { KeyedSetup(checkNotNull(boundary).slot, ::reserveKeyed) }
+    val keyedSetup: KeyedSetup by lazy {
+        KeyedSetup(checkNotNull(boundary).slot, ::reserveKeyed, prepare = prepareKeyed)
+    }
 
     internal fun <T> legacyRead(read: () -> T): T? = synchronized(lock) {
         if (legacyAllowed()) read() else null

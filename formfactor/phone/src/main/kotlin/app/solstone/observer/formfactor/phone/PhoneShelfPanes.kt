@@ -530,6 +530,7 @@ data class PhoneNoticeDoor(
     val onEarlier: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpened: () -> Unit = {},
+    val controlsAvailable: Boolean = true,
 )
 
 val LocalPhoneNoticeDoor = staticCompositionLocalOf { PhoneNoticeDoor() }
@@ -572,6 +573,18 @@ fun PhoneNotificationsPane(
     val openNtfy = onGetNtfy ?: { url -> context.openUrl(url) }
     val device = phoneText(if (tablet) "android.phone.notice.device.tablet" else "android.phone.notice.device.phone")
     val door = LocalPhoneNoticeDoor.current
+    if (!door.controlsAvailable) {
+        PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.Notifications) }) {
+            PaneCard {
+                PaneNavRow(
+                    label = phoneText("android.phone.notice.perm.cta"),
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("notificationsOpenSettings"),
+                )
+            }
+        }
+        return
+    }
     LaunchedEffect(paired, door.probeKey) {
         if (paired) door.onOpened()
     }

@@ -12,6 +12,9 @@ import app.solstone.core.pl.acceptPairLink
 import app.solstone.core.pl.decodeCrockford32
 import app.solstone.platform.identity.file.FilePairingGraph
 import app.solstone.platform.identity.file.KeyedSetup
+import app.solstone.platform.work.KeyedJournal
+import app.solstone.platform.work.SyncDrainGate
+import app.solstone.platform.work.SyncStores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,16 +29,18 @@ internal fun approvalResult(result: KeyedSetup.Result): KeyedSetup.Result =
 internal class PhoneApproval(private val scope: CoroutineScope) {
     private var opened = false
 
-    fun onLaunch(graph: FilePairingGraph, automatic: Boolean) {
+    fun onLaunch(stores: SyncStores, automatic: Boolean) {
         if (opened) return
         opened = true
-        if (automatic) resume(graph)
+        if (automatic) resume(stores)
     }
 
     class Panel(
         val outcome: KeyedSetup.Result,
         val insecure: Boolean = false,
         val intact: Boolean = false,
+        val admission: KeyedJournal.Admission? = null,
+        val removal: KeyedJournal.Removed? = null,
     )
 
     var panel by mutableStateOf<Panel?>(null)
@@ -45,30 +50,64 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
     private var setup: KeyedSetup? = null
 
     private fun start(
-        graph: FilePairingGraph,
+        stores: SyncStores,
         work: (KeyedSetup, () -> Boolean) -> KeyedSetup.Result,
         done: (KeyedSetup.Result) -> Unit = { panel = Panel(it) },
     ) {
         if (job?.isActive == true) return
         val current = AtomicBoolean()
         ticket = current
-        val controller = graph.keyedSetup
+        val controller = (stores.publisher as FilePairingGraph).keyedSetup
+        val journal = stores.keyedJournal()
         setup = controller
         panel = Panel(KeyedSetup.Busy)
         job = scope.launch {
             val result = withContext(Dispatchers.IO) {
-                val outcome = work(controller) { current.get() || !isActive }
-                // This slice proves setup only. The sheet never retains a live transport.
-                if (outcome is KeyedSetup.Connected) {
+                val cancelled = { current.get() || !isActive || AgeSignalGate.closed() }
+                if (cancelled()) return@withContext Panel(KeyedSetup.Unavailable)
+                fun present(live: KeyedJournal.Result): Panel = when (live) {
+                    is KeyedJournal.Removed -> Panel(KeyedSetup.Revoked, removal = live)
+                    is KeyedJournal.Admission -> Panel(KeyedSetup.Busy, admission = live)
+                    else -> Panel(KeyedSetup.Unavailable)
+                }
+                try {
+                    val previous = journal.observed.value
+                    if (previous is KeyedJournal.Admission) return@withContext present(previous.result())
+                    if (previous !== KeyedJournal.Empty) return@withContext present(previous)
+                    if (!SyncDrainGate.tryAcquire()) return@withContext Panel(KeyedSetup.Unavailable)
                     try {
-                        outcome.close()
-                        outcome
-                    } catch (_: Exception) {
-                        KeyedSetup.Unavailable
+                        val live = journal.observed.value
+                        if (live !== KeyedJournal.Empty) return@withContext present(live)
+                        val outcome = work(controller, cancelled)
+                        if (outcome is KeyedSetup.Connected) {
+                            present(journal.adopt(outcome, cancelled))
+                        } else Panel(approvalResult(outcome))
+                    } finally {
+                        SyncDrainGate.release()
                     }
-                } else outcome
+                } catch (_: Exception) {
+                    Panel(KeyedSetup.Unavailable)
+                }
             }
-            if (!current.get() && ticket === current) done(approvalResult(result))
+            if (current.get() || ticket !== current) return@launch
+            val now = journal.observed.value
+            when {
+                now is KeyedJournal.Removed -> panel = Panel(KeyedSetup.Revoked, removal = now)
+                now is KeyedJournal.Admission && now === result.admission -> panel = result
+                result.admission != null || now !== KeyedJournal.Empty -> panel = Panel(KeyedSetup.Unavailable)
+                else -> done(result.outcome)
+            }
+        }
+    }
+
+    fun observe(live: KeyedJournal.Result) {
+        val shown = panel
+        if (live is KeyedJournal.Removed) {
+            panel = Panel(KeyedSetup.Revoked, removal = live)
+        } else if (shown?.admission != null && shown.admission !== live) {
+            panel = Panel(KeyedSetup.Unavailable)
+        } else if (live is KeyedJournal.Admission && shown?.outcome === KeyedSetup.Unavailable) {
+            panel = Panel(KeyedSetup.Busy, admission = live)
         }
     }
 
@@ -78,13 +117,13 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         panel = null
     }
 
-    fun resume(graph: FilePairingGraph, ifEmpty: () -> Unit = {}) {
+    fun resume(stores: SyncStores, ifEmpty: () -> Unit = {}) {
         if (panel != null || job?.isActive == true) return
-        if (graph.currentSnapshot() is PairingGraphSnapshot.Committed) {
+        if (stores.publisher.currentSnapshot() is PairingGraphSnapshot.Committed) {
             ifEmpty()
             return
         }
-        start(graph, { controller, cancelled ->
+        start(stores, { controller, cancelled ->
             val stored = controller.resume()
             if (stored is KeyedSetup.Offline) controller.retry(stored, cancelled) else stored
         }) {
@@ -96,7 +135,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
     }
 
     fun offer(
-        graph: FilePairingGraph,
+        stores: SyncStores,
         raw: String,
         connect: Boolean,
         stage: (String) -> Unit,
@@ -104,7 +143,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
     ) {
         if (panel != null || job?.isActive == true) return
         val accepted = acceptPairLink(raw)
-        val paired = graph.currentSnapshot() is PairingGraphSnapshot.Committed
+        val paired = stores.publisher.currentSnapshot() is PairingGraphSnapshot.Committed
         if (accepted is PairLinkAcceptance.Rejected && insecureRelay(raw)) {
             panel = Panel(KeyedSetup.Invalid, insecure = true, intact = paired)
             return
@@ -115,7 +154,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
             return
         }
         val label = phoneSpec.currentDeviceLabel()
-        start(graph, { controller, cancelled ->
+        start(stores, { controller, cancelled ->
             val prior = controller.resume()
             when {
                 prior is KeyedSetup.Offline -> controller.retry(prior, cancelled)
@@ -135,10 +174,13 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
 
     enum class Action { Yes, No, Retry, Abandon, NewLink }
 
-    fun act(graph: FilePairingGraph, shown: Panel, choice: Action, newLink: () -> Unit) {
+    fun act(stores: SyncStores, shown: Panel, choice: Action, newLink: () -> Unit) {
         if (panel !== shown || job?.isActive == true) return
         val view = shown.outcome
         if (choice == Action.NewLink) {
+            val journal = stores.keyedJournal()
+            if (shown.removal != null && !journal.acknowledge(shown.removal)) return
+            if (journal.observed.value !== KeyedJournal.Empty) return
             if (view === KeyedSetup.Invalid || view === KeyedSetup.Interrupted ||
                 view === KeyedSetup.Revoked || view === KeyedSetup.Mismatch) {
                 dismiss()
@@ -146,7 +188,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
             }
             return
         }
-        start(graph, { controller, cancelled ->
+        start(stores, { controller, cancelled ->
             when {
                 view is KeyedSetup.Compare && (choice == Action.Yes || choice == Action.No) ->
                     controller.answer(view, choice == Action.Yes, cancelled)

@@ -21,6 +21,7 @@ class KeyedSetup internal constructor(
     private val slot: KeyedSlot,
     private val reserve: () -> Closeable,
     private val binding: SetupTransport = KeyedBinding(slot, reserve),
+    private val prepare: (PairingGeneration) -> Boolean = { true },
 ) {
     sealed interface Result
     object Empty : Result
@@ -237,6 +238,13 @@ class KeyedSetup internal constructor(
     }
 
     private fun connect(record: KeyedSnapshot, cancelled: () -> Boolean, background: Boolean = false): Result {
+        // Both first approval and cold worker rejoin must finish source
+        // preparation before the transport can prove this identity.
+        reserve().use {
+            if (cancelled() || slot.current().revision != record.revision) return Stale
+            if (!prepare(checkNotNull(record.identity).generation())) return Unavailable
+            if (cancelled() || slot.current().revision != record.revision) return Stale
+        }
         val revoked = AtomicBoolean()
         val owner = try {
             binding.connect(record, { revoked.set(true) }, cancelled)

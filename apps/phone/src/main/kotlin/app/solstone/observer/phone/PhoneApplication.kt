@@ -87,7 +87,23 @@ class PhoneApplication : ObserverApplication(
     gapListener = { kind, source, reason, material ->
         PhoneDiagLog.emit(DiagEvent.GapRow(kind, source, reason, material))
     },
-), app.solstone.platform.work.GlowWorkerHost, app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
+), app.solstone.platform.work.KeyedSyncHost, app.solstone.platform.work.GlowWorkerHost, app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
+    override val keyedSyncEnabled: Boolean
+        get() = BuildConfig.DEBUG && BuildConfig.SPL2 && BuildConfig.FLAVOR == "real"
+
+    override fun resetKeyedSources(): Boolean {
+        if (!keyedSyncEnabled || AgeSignalGate.closed()) return false
+        val sources = runtime.container().sources
+        return calendarSessionForWork()?.restartFirstSetup() == true &&
+            obsidianSessionForWork()?.restartFirstSetup() == true &&
+            screenshotsSessionForWork()?.restartFirstSetup() == true &&
+            foldersSessionForWork()?.restartFirstSetup() == true &&
+            sources.clearExpressedWish(CALENDAR_STREAM) &&
+            sources.clearExpressedWish(app.solstone.core.sources.SCREENSHOTS_STREAM) &&
+            sources.clearExpressedWish(app.solstone.core.sources.FOLDERS_SOURCE_ID) &&
+            !AgeSignalGate.closed()
+    }
+
     internal val glow by lazy { PhoneGlow(this) }
 
     override fun pendingGlows() =

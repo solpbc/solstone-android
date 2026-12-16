@@ -95,6 +95,7 @@ class JournalBrowserOriginKeeper(private val store: JournalBrowserOriginStore) {
     )
 
     private var held: Kept? = null
+    private var retired = false
 
     /**
      * This pairing's origin, its listener holding the port. Throws when no port will bind.
@@ -105,6 +106,7 @@ class JournalBrowserOriginKeeper(private val store: JournalBrowserOriginStore) {
      */
     @Synchronized
     fun acquire(pairing: PairingGeneration): Kept {
+        if (retired) throw IOException("browser closed")
         val stored = runCatching { store.read() }.getOrNull()
             ?.takeIf { it.pairing == pairing && it.token.matches(TOKEN_SHAPE) && it.port in 1..65535 }
         held?.let { h ->
@@ -130,6 +132,13 @@ class JournalBrowserOriginKeeper(private val store: JournalBrowserOriginStore) {
         // A record that can't be written costs the next process its cache, nothing else.
         if (record != stored) runCatching { store.write(record) }
         return Kept(record, JournalBrowserListener(bound), outcome).also { held = it }
+    }
+
+    // A late start from a closed admission must not recreate its listener.
+    @Synchronized
+    fun retire() {
+        retired = true
+        clear()
     }
 
     /** Unpairing: the origin is deleted and its port let go. */

@@ -207,6 +207,30 @@ class GlowCaptureTest {
         assertEquals(2, journal.bundles)
     }
 
+    @Test fun anAdmissionRetiringDuringFinishKeepsTheSealedThoughtUntilAProvenRetry() {
+        thought()
+        val journal = Journal()
+        var active = true
+        val queue = GlowDelivery(root).apply { pair("a") }
+        journal.reply = { path, _ ->
+            if (path.endsWith("finish")) active = false
+            201
+        }
+        assertEquals(GlowResult.CHANGED, queue.sync(journal, "a") { active })
+        assertEquals(1, queue.pending())
+        queue.pair("a")
+        journal.reply = { _, _ -> 403 }
+        assertEquals(GlowResult.REFUSED, queue.sync(journal, "a") { true })
+        assertEquals(1, queue.pending())
+        journal.status = """{"capabilities":[]}"""
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertTrue(root.resolve("sealed").listFiles().orEmpty().isNotEmpty())
+        journal.status = """{"capabilities":["glow"]}"""
+        journal.reply = { _, _ -> 201 }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertEquals(0, queue.pending())
+    }
+
     @Test fun lostFinishReceiptAndNewWorker() {
         thought()
         val journal = Journal()

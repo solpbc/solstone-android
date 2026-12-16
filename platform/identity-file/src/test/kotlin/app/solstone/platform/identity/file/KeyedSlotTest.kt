@@ -300,6 +300,26 @@ class KeyedSlotTest {
         assertSame(KeyedSetup.Empty, setup.abandon(pending) { false })
     }
 
+    @Test fun workerCannotRejoinUntilPreparationSucceedsForTheConfirmedPairing() {
+        val transport = Transport().also { it.admit = true }
+        var allow = false
+        val prepared = mutableListOf<app.solstone.core.identity.PairingGeneration>()
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport) { pairing ->
+            prepared.add(pairing)
+            allow
+        }
+        val saved = reach(Phase.Confirmed)
+        assertSame(KeyedSetup.Unavailable, setup.rejoin(null) { false })
+        assertEquals(0, transport.opens)
+        assertEquals(saved.revision, slot.current().revision)
+        allow = true
+        val owner = assertIs<KeyedSetup.Connected>(setup.rejoin(null) { false })
+        owner.use {
+            assertEquals(1, transport.opens)
+            assertEquals(listOf(it.pairing, it.pairing), prepared)
+        }
+    }
+
     @Test fun rejoinBindsThePairingAndKeepsRemovalThroughDestruction() {
         val transport = Transport().also { it.admit = true }
         val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)

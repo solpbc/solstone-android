@@ -26,6 +26,40 @@ class PhoneJournalNotificationPaneTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    @Test
+    fun anAdmissionWithoutPushOffersOnlyLocalSettings() {
+        var settings = 0
+        show(
+            door = PhoneNoticeDoor(controlsAvailable = false, onOpened = { error("legacy probe") }),
+            journalPushOn = true, onOpenSettings = { settings++ },
+            onSendTest = { error("legacy test") },
+            onChooseJournalDeliveryApp = { error("legacy picker") },
+            onJournalPushChange = { error("legacy switch") },
+        )
+        composeTestRule.onNodeWithTag("notificationsJournalSwitch").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("notificationsHistory").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("notificationsPair").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("notificationsOpenSettings").performClick()
+        composeTestRule.runOnIdle { assertEquals(1, settings) }
+    }
+
+    @Test
+    fun currentAdmissionOverridesOnlyTheLoadedUnpairedReading() {
+        val saved = PhoneStatusModel(false, false, 0, false, false, true, false)
+        fun detail(active: Boolean) = phoneDefaultDetailStatusOf(
+            app.solstone.observer.harness.LoadState.Loaded(
+                PhoneStatusSnapshot(saved.withAdmission(active), emptyList()),
+            ),
+        )
+        for (active in listOf(true, false, true)) {
+            val status = detail(active)
+            if (active) {
+                val shown = (status as PhoneDefaultDetailStatus.Paired).snapshot.status
+                assertTrue(shown.paired && shown.online)
+            } else assertEquals(PhoneDefaultDetailStatus.Unpaired, status)
+        }
+    }
+
     private fun show(
         door: PhoneNoticeDoor = PhoneNoticeDoor(),
         paired: Boolean = true,

@@ -138,6 +138,7 @@ private data class SyncCallResult(
 // Only a phone build with the full keyed UI and delivery graph can opt in.
 interface KeyedSyncHost {
     val keyedSyncEnabled: Boolean
+    fun resetKeyedSources(): Boolean
 }
 
 internal fun executeSyncRun(
@@ -158,6 +159,7 @@ internal fun executeSyncRun(
     importTimeBudgetMs: Long = WORKMANAGER_IMPORT_BUDGET_MS,
     scheduleFollowUp: (() -> Unit)? = null,
     cancelled: () -> Boolean = { false },
+    glowHost: GlowWorkerHost? = context?.applicationContext as? GlowWorkerHost,
     acquireKeyed: ((() -> Boolean) -> KeyedJournal.Result)? =
         if ((context?.applicationContext as? KeyedSyncHost)?.keyedSyncEnabled == true) {
             { stop -> stores.keyedJournal().acquire(null, stop) }
@@ -212,6 +214,7 @@ internal fun executeSyncRun(
             stores = stores,
             credentials = credentials as? SyncCredentials.Ready,
             admission = admission,
+            glowHost = glowHost,
             cancelled = cancelled,
             allowsOwnerMaterial = allowsOwnerMaterial,
             context = context,
@@ -455,6 +458,7 @@ private fun sync(
     stores: SyncStores,
     credentials: SyncCredentials.Ready?,
     admission: KeyedJournal.Admission?,
+    glowHost: GlowWorkerHost?,
     cancelled: () -> Boolean,
     allowsOwnerMaterial: Boolean,
     context: Context? = null,
@@ -653,9 +657,9 @@ private fun sync(
                         ?: (context?.applicationContext as? app.solstone.platform.screenshots.ScreenshotsWorkerHost)?.screenshotsSessionForWork()
                     source?.prepareDelivery(connected, pairingNow, statusKey) == true
                 },
-                glowStage = if (admission != null) null else { connected, pairingNow ->
-                    (context?.applicationContext as? GlowWorkerHost)?.deliverGlow(
-                        connected, statusKey, pairingNow,
+                glowStage = { connected, pairingNow ->
+                    glowHost?.deliverGlow(
+                        connected, attemptPairing.clientCertFingerprint, pairingNow,
                     ) ?: app.solstone.core.observer.GlowResult.CLEAN
                 },
                 foldersStage = { connected, pairingNow ->

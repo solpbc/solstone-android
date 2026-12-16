@@ -11,7 +11,10 @@ import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.BrowserRequestBodySource
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.core.pl.browser.JournalBrowserUpstream
+import app.solstone.core.pl.browser.JournalBrowserSession
 import java.io.IOException
+import java.net.Socket
+import java.net.URI
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -37,7 +40,8 @@ class KeyedJournalTest {
             method: String, path: String, headers: List<Pair<String, String>>,
             bodySource: BrowserRequestBodySource?, responseSink: BrowserResponseSink,
         ) {
-            responseSink.onStatusAndHeaders(200, "OK", emptyList())
+            requests++
+            responseSink.onStatusAndHeaders(200, "OK", listOf("Content-Length" to "1"))
             beforeReply()
             responseSink.onBodyChunk(byteArrayOf(1), 0, 1)
             responseSink.onComplete()
@@ -61,6 +65,66 @@ class KeyedJournalTest {
         override fun close() {
             closes++
             destroy()
+        }
+    }
+
+    @Test fun aSourceReceiptIsSpecificToThePairingAndOnlyFollowsSuccessfulReset() {
+        var receipt: ByteArray? = null
+        var resets = 0
+        var succeeds = false
+        fun prepare(target: PairingGeneration) = prepareSources(
+            target, { resets++; succeeds }, { checkNotNull(receipt) }, { receipt = it },
+        )
+        assertFalse(prepare(pairing))
+        assertNull(receipt)
+        succeeds = true
+        assertTrue(prepare(pairing))
+        assertEquals(32, receipt!!.size)
+        assertTrue(prepare(pairing))
+        assertEquals(2, resets)
+        assertTrue(prepare(pairing.copy(clientCertFingerprint = "replacement")))
+        assertTrue(prepare(pairing.copy(instanceId = "second")))
+        receipt = byteArrayOf()
+        assertTrue(prepare(pairing.copy(instanceId = "second")))
+        assertEquals(5, resets)
+        assertFalse(prepareSources(pairing, { true }, { byteArrayOf() }, {}))
+    }
+
+    @Test fun sameDeviceRejoinRetiresThePriorViewerAndCannotReopenItsListener() {
+        fun viewer(entry: KeyedJournal.Admission) = JournalBrowserSession(
+            pairing = { entry.pairing.takeIf { state.observed.value === entry } },
+            accessStillCurrent = entry::current, upstreamFactory = { entry.browser() },
+            diag = {}, originKeeper = entry.origins,
+        )
+        fun read(uri: URI) = Socket("127.0.0.1", uri.port).use { client ->
+            client.soTimeout = 3000
+            val request = "GET / HTTP/1.1\r\nHost: ${uri.authority}\r\nConnection: close\r\n\r\n"
+            client.getOutputStream().write(request.encodeToByteArray())
+            client.getInputStream().bufferedReader().readLine()?.contains(" 200 ") == true
+        }
+        val first = Fake().adopt()
+        val previous = viewer(first)
+        val original = URI(previous.start().url)
+        assertTrue(read(original))
+        first.close()
+        assertSame(KeyedJournal.Empty, state.observed.value)
+        val successor = Fake()
+        val next = successor.adopt()
+        val reopened = viewer(next)
+        try {
+            val fresh = URI(reopened.start().url)
+            assertNotEquals(original.host, fresh.host)
+            assertFalse(try { read(original) } catch (_: IOException) { false })
+            assertEquals(0, successor.requests)
+            assertTrue(read(fresh))
+            assertEquals(1, successor.requests)
+            assertFailsWith<IOException> { first.origins.acquire(first.pairing) }
+            assertFailsWith<IOException> { first.browser() }
+            assertTrue(next.current())
+        } finally {
+            previous.stop()
+            reopened.stop()
+            next.close()
         }
     }
 
