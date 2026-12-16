@@ -10,12 +10,23 @@ import java.io.Closeable
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal interface Admitted : Closeable {
+    val handle: Long
+    fun current(): Boolean
+}
+
+internal interface SetupTransport {
+    fun comparison(expected: KeyedSnapshot): ByteArray
+    fun enroll(vacancy: KeyedSnapshot, link: ByteArray, label: String, cancelled: () -> Boolean): KeyedSnapshot?
+    fun connect(expected: KeyedSnapshot, revoked: () -> Unit = {}, cancelled: () -> Boolean): Admitted?
+}
+
 // Only the app process owns links. The caller must exclude legacy activity and
 // bind any answer to the displayed revision. All operations run off the UI thread.
 internal class KeyedBinding(
     private val slot: KeyedSlot,
     private val reserve: () -> Closeable,
-) {
+) : SetupTransport {
     companion object {
         private val occupied = AtomicBoolean()
 
@@ -35,7 +46,7 @@ internal class KeyedBinding(
         }
     }
 
-    fun comparison(expected: KeyedSnapshot): ByteArray {
+    override fun comparison(expected: KeyedSnapshot): ByteArray {
         val current = slot.current()
         check(current.revision == expected.revision && current.phase == Phase.Unconfirmed)
         val id = checkNotNull(current.identity)
@@ -46,7 +57,7 @@ internal class KeyedBinding(
         return PhoneRust.spl2Compare(bytes.array()).also { check(slot.current().revision == expected.revision) }
     }
 
-    fun enroll(
+    override fun enroll(
         vacancy: KeyedSnapshot,
         link: ByteArray,
         label: String,
@@ -68,7 +79,7 @@ internal class KeyedBinding(
         }
     }
 
-    fun connect(expected: KeyedSnapshot, cancelled: () -> Boolean): Connection? {
+    override fun connect(expected: KeyedSnapshot, revoked: () -> Unit, cancelled: () -> Boolean): Admitted? {
         if (!occupied.compareAndSet(false, true)) return null
         var reservation: Closeable? = null
         var handle = 0L
@@ -76,20 +87,43 @@ internal class KeyedBinding(
         try {
             reservation = reserve()
             if (cancelled() || expected.phase !in listOf(Phase.Approved, Phase.Confirmed)) return null
-            val guard = RevisionGuard(slot, expected, cancelled)
+            val guard = RevisionGuard(slot, expected, cancelled, revoked)
             handle = PhoneRust.spl2Open(guard)
+            guard.checkStorage()
             if (handle == 0L || !guard.handoff()) return null
-            return Connection(handle, reservation).also { delivered = true }
+            return Connection(handle, reservation, guard).also { delivered = true }
         } finally {
             if (!delivered) dispose(handle, reservation)
         }
     }
 
-    internal class Connection internal constructor(val handle: Long, private val reservation: Closeable) : AutoCloseable {
+    private class Connection(
+        override val handle: Long,
+        private val reservation: Closeable,
+        private val guard: RevisionGuard,
+    ) : Admitted {
+        override fun current() = !closed.get() && guard.handoff()
         private val closed = AtomicBoolean()
         override fun close() {
             if (closed.compareAndSet(false, true)) dispose(handle, reservation)
         }
+    }
+}
+
+// JNI translates callback exceptions into a refusal. Preserve a local storage
+// failure even when the unchanged prior revision can still be read.
+private class StorageFailure {
+    private val failed = AtomicBoolean()
+
+    inline fun <T> observe(action: () -> T): T = try {
+        action()
+    } catch (failure: SlotUnavailable) {
+        failed.set(true)
+        throw failure
+    }
+
+    fun checkStorage() {
+        if (failed.get()) throw SlotUnavailable()
     }
 }
 
@@ -99,6 +133,7 @@ internal fun enrollOnce(
     cancelled: () -> Boolean,
     issue: (KeyedSave) -> Int,
 ): KeyedSnapshot? {
+    val storage = StorageFailure()
     val attempt = StageAttempt()
     val thread = Thread.currentThread()
     val result = issue(KeyedSave { bytes ->
@@ -110,16 +145,21 @@ internal fun enrollOnce(
             checkNotNull(record).use {
                 check(phase == Phase.Unconfirmed)
                 if (cancelled()) return@withZeroedBytes false
-                val staged = slot.stage(vacancy, it, attempt)
-                slot.current().revision == staged.revision && !cancelled()
+                storage.checkStorage()
+                storage.observe {
+                    val staged = slot.stage(vacancy, it, attempt)
+                    slot.current().revision == staged.revision && !cancelled()
+                }
             }
         }
     })
     // A write may be visible even if directory sync or readback reported failure.
     if (result == 0) {
         slot.abandonStage(attempt)
+        storage.checkStorage()
         return null
     }
+    storage.checkStorage()
     val opened = slot.current()
     return opened.takeIf {
         result in 1..2 && it.phase == Phase.Unconfirmed && it.revision == attempt.revision && !cancelled()
@@ -130,20 +170,33 @@ internal class RevisionGuard(
     private val slot: KeyedSlot,
     private var expected: KeyedSnapshot,
     private var cancelled: (() -> Boolean)?,
+    private val revoked: () -> Unit,
 ) : KeyedGuard {
+    constructor(slot: KeyedSlot, expected: KeyedSnapshot, cancelled: (() -> Boolean)?) :
+        this(slot, expected, cancelled, {})
+
+    private val storage = StorageFailure()
+    fun checkStorage() = storage.checkStorage()
+
     private fun current(): Boolean =
         expected.phase in listOf(Phase.Approved, Phase.Confirmed) && cancelled?.invoke() != true &&
             slot.current().revision == expected.revision && cancelled?.invoke() != true
 
     @Synchronized
     fun handoff(): Boolean {
+        checkStorage()
         if (expected.phase != Phase.Confirmed || !current()) return false
         cancelled = null
         return true
     }
 
     @Synchronized
-    override fun guard(operation: Int): Boolean = when (operation) {
+    override fun guard(operation: Int): Boolean = storage.observe {
+        if (operation != 2) checkStorage()
+        applyVerdict(operation)
+    }
+
+    private fun applyVerdict(operation: Int): Boolean = when (operation) {
         0 -> current()
         1 -> {
             if (current() && expected.phase == Phase.Approved) {
@@ -154,15 +207,17 @@ internal class RevisionGuard(
         2 -> {
             // Never suppress a verified revoke because the caller is leaving.
             expected = slot.change(expected, KeyedChange.Revoked)
+            revoked()
             true
         }
         else -> false
     }
 
     @Synchronized
-    override fun proof(output: ByteArray): Int {
+    override fun proof(output: ByteArray): Int = storage.observe {
+        checkStorage()
         if (!current()) return 0
-        return slot.withProof(expected) { material ->
+        slot.withProof(expected) { material ->
             val buf = ByteBuffer.wrap(output)
             buf.put(material.handle).put(material.device).putShort(material.port.toShort())
             if (material.port == 0) {

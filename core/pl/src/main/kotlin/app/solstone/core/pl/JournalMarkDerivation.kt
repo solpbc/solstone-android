@@ -14,7 +14,12 @@ fun journalMarkFromCaPem(caPem: String): JournalMark = journalMarkFromJid(jidFro
 /** The same mark `spl_core::mark::mark_from_jid` gives for [jid], derived in shared Rust. */
 fun journalMarkFromJid(jid: String): JournalMark {
     val req = toJson(mapOf("jid" to jid)).toByteArray(Charsets.UTF_8)
-    val raw = PhoneRust.splDeriveMark(req)
+    return decodeMark(PhoneRust.splDeriveMark(req), strict = false)
+}
+
+fun decodeComparison(raw: ByteArray): JournalMark = decodeMark(raw, strict = true)
+
+private fun decodeMark(raw: ByteArray, strict: Boolean): JournalMark {
     val root = parseJson(raw.toString(Charsets.UTF_8)) as? Map<*, *>
         ?: throw IllegalArgumentException("malformed mark derivation response")
     if (root["ok"] != true) {
@@ -24,11 +29,24 @@ fun journalMarkFromJid(jid: String): JournalMark {
     }
     val value = root["value"] as? Map<*, *>
         ?: throw IllegalArgumentException("missing journal mark value")
+    if (strict) {
+        for (key in listOf("icon1", "icon2")) {
+            val icon = requireNotNull(value[key] as? Map<*, *>)
+            require(exactJsonInteger(icon["rot"]) in setOf(0L, 45L))
+        }
+    }
     val icon1 = parseMarkIcon(value["icon1"] as? Map<*, *>)
     val icon2 = parseMarkIcon(value["icon2"] as? Map<*, *>)
     val words = (value["words"] as? List<*>)?.map { it as? String ?: throw IllegalArgumentException("invalid mark word") }
         ?: throw IllegalArgumentException("missing mark words")
     require(words.size == 2) { "expected two mark words" }
+    if (strict) {
+        require(words.none { it.isBlank() })
+        for (icon in listOf(icon1, icon2)) {
+            require(icon.name.isNotBlank() && icon.svg.isNotBlank() && icon.colorName.isNotBlank())
+            require(icon.colorHex.matches(Regex("#[a-fA-F0-9]{6}")))
+        }
+    }
     return JournalMark(icon1 = icon1, icon2 = icon2, words = words)
 }
 

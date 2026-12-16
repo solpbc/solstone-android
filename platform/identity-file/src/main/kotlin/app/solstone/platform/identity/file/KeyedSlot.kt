@@ -70,6 +70,12 @@ internal class KeyedSlot internal constructor(
         if (target.name !in files) lock.name !in files else current().phase == Phase.Vacant
     }
 
+    // Only setup may recover interrupted first creation, while it excludes the legacy graph.
+    internal fun existing(): KeyedSnapshot? = synchronized(monitor) {
+        val files = checkNotNull(root.list())
+        if (target.name !in files && lock.name !in files) null else current()
+    }
+
     fun current(): KeyedSnapshot = locked { snapshot, _ -> snapshot }
 
     // Takes ownership even on failure. Must complete before attempting COMMIT.

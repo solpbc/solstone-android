@@ -30,6 +30,29 @@ class JournalMarkDerivationTest {
     }
 
     @Test
+    fun comparisonKeepsTheCompleteReferenceMarkInOrder() {
+        for (case in cases) {
+            val envelope = toJson(mapOf("ok" to true, "value" to case["mark"]))
+            assertEquals(expectedMark(case), decodeComparison(envelope.encodeToByteArray()))
+        }
+    }
+
+    @Test
+    fun incompleteComparisonCannotBeAnswered() {
+        val mark = cases.first()["mark"] as Map<*, *>
+        val icon = mark["icon1"] as Map<*, *>
+        val color = icon["color"] as Map<*, *>
+        fun reject(field: String, value: Any?) {
+            val envelope = toJson(mapOf("ok" to true, "value" to mark + (field to value)))
+            assertFailsWith<IllegalArgumentException> { decodeComparison(envelope.encodeToByteArray()) }
+        }
+        for (key in listOf("rot", "svg", "name", "color")) reject("icon1", icon.filterKeys { it != key })
+        reject("icon1", icon + ("rot" to 44))
+        reject("icon1", icon + ("color" to color + ("hex" to "#zzz")))
+        reject("words", listOf("a", " "))
+    }
+
+    @Test
     fun theReferenceKeysGiveTheSameJidAsSplCore() {
         val withKeys = cases.filter { it["spki_der_hex"] != null }
         assertEquals(4, withKeys.size)

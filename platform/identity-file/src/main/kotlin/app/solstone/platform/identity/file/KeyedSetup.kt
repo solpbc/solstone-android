@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 sol pbc
+
+package app.solstone.platform.identity.file
+
+import app.solstone.core.identity.JournalMark
+import app.solstone.core.pl.decodeComparison
+import app.solstone.core.pl.parseJson
+import app.solstone.core.rust.PhoneRust
+import java.io.Closeable
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+// One controller per graph. All operations except dismiss run on a worker.
+// Only the latest presentation can be answered, even for identical marks.
+class KeyedSetup internal constructor(
+    private val slot: KeyedSlot,
+    private val reserve: () -> Closeable,
+    private val binding: SetupTransport = KeyedBinding(slot, reserve),
+) {
+    sealed interface Result
+    object Empty : Result
+    object Busy : Result
+    object Unavailable : Result
+    object Invalid : Result
+    object Interrupted : Result
+    object UnreadableMark : Result
+    object Mismatch : Result
+    object Revoked : Result
+    object Stale : Result
+
+    sealed class Presentation protected constructor(internal val revision: String) : Result
+    class Compare internal constructor(revision: String, val mark: JournalMark) : Presentation(revision)
+    class Pending internal constructor(revision: String) : Presentation(revision)
+    class Offline internal constructor(revision: String) : Presentation(revision)
+    class Connected internal constructor(internal val owner: Admitted) : Result, Closeable {
+        override fun close() = owner.close()
+    }
+
+    private val busy = AtomicBoolean()
+    private val shown = AtomicReference<Presentation?>()
+
+    private inline fun perform(action: () -> Result): Result {
+        if (!busy.compareAndSet(false, true)) return Busy
+        return try {
+            action()
+        } catch (_: Exception) {
+            Unavailable
+        } finally {
+            busy.set(false)
+        }
+    }
+
+    fun dismiss(view: Presentation) {
+        shown.compareAndSet(view, null)
+    }
+
+    fun resume(): Result = perform {
+        shown.set(null)
+        reserve().use { present(slot.existing() ?: return Empty) }
+    }
+
+    fun submit(link: ByteArray, label: String, cancelled: () -> Boolean): Result =
+        PhoneRust.withZeroedBytes(link) {
+            perform {
+                if (cancelled()) return Interrupted
+                if (link.size !in 1..1024 || !validInvite(link.copyOf())) return Invalid
+                shown.set(null)
+                val empty = reserve().use {
+                    val current = slot.current()
+                    if (current.phase != Phase.Vacant) return present(current)
+                    current
+                }
+                try {
+                    binding.enroll(empty, link, label, cancelled)
+                } catch (_: SlotUnavailable) {
+                    return storageFailure()
+                } catch (_: Exception) {
+                    // An interrupted COMMIT can leave a durable stage. Reopen it below.
+                }
+                reserve().use {
+                    val current = slot.current()
+                    if (current.phase == Phase.Vacant) Interrupted else present(current)
+                }
+            }
+        }
+
+    fun answer(view: Compare, matches: Boolean, cancelled: () -> Boolean): Result = perform {
+        val approved = reserve().use {
+            val held = consume(view, Phase.Unconfirmed, cancelled) ?: return Stale
+            if (!matches) {
+                slot.change(held, KeyedChange.Mismatch)
+                return Mismatch
+            }
+            slot.change(held, KeyedChange.Approve)
+        }
+        connect(approved, cancelled)
+    }
+
+    fun abandon(view: Pending, cancelled: () -> Boolean): Result = perform {
+        reserve().use {
+            val held = consume(view, Phase.Approved, cancelled) ?: return Stale
+            slot.change(held, KeyedChange.Abandon)
+            Empty
+        }
+    }
+
+    fun retry(view: Presentation, cancelled: () -> Boolean): Result = perform {
+        val phase = when (view) {
+            is Pending -> Phase.Approved
+            is Offline -> Phase.Confirmed
+            is Compare -> return Stale
+        }
+        val record = reserve().use { consume(view, phase, cancelled) ?: return Stale }
+        connect(record, cancelled)
+    }
+
+    private fun consume(view: Presentation, phase: Phase, cancelled: () -> Boolean): KeyedSnapshot? {
+        val record = slot.current()
+        return record.takeIf {
+            it.revision == view.revision && it.phase == phase && !cancelled() && shown.compareAndSet(view, null)
+        }
+    }
+
+    private fun present(record: KeyedSnapshot): Result {
+        val view = when (record.phase) {
+            Phase.Vacant -> return Empty
+            Phase.Unconfirmed -> {
+                val mark = try {
+                    PhoneRust.withZeroedBytes(binding.comparison(record)) { decodeComparison(it) }
+                } catch (_: IllegalArgumentException) {
+                    return UnreadableMark
+                }
+                Compare(record.revision, mark)
+            }
+            Phase.Approved -> Pending(record.revision)
+            Phase.Confirmed -> Offline(record.revision)
+        }
+        check(slot.current().revision == record.revision)
+        shown.set(view)
+        return view
+    }
+
+    private fun storageFailure(): Result {
+        reserve().use { slot.existing() }
+        return Unavailable
+    }
+
+    private fun connect(record: KeyedSnapshot, cancelled: () -> Boolean): Result {
+        val revoked = AtomicBoolean()
+        val owner = try {
+            binding.connect(record, { revoked.set(true) }, cancelled)
+        } catch (_: SlotUnavailable) {
+            return storageFailure()
+        }
+        if (owner != null) {
+            var delivered = false
+            try {
+                if (!cancelled() && owner.current() && !cancelled()) {
+                    return Connected(owner).also { delivered = true }
+                }
+            } finally {
+                if (!delivered) owner.close()
+            }
+        }
+        return reserve().use {
+            val current = slot.current()
+            when {
+                current.phase != Phase.Vacant -> present(current)
+                revoked.get() -> Revoked
+                else -> Unavailable
+            }
+        }
+    }
+
+    private fun validInvite(link: ByteArray): Boolean =
+        PhoneRust.withZeroedBytes(PhoneRust.spl2Invite(link)) { bytes ->
+            val result = parseJson(bytes.decodeToString()) as? Map<*, *>
+            result?.get("ok") == true && result["value"] in listOf("direct", "relay")
+        }
+}

@@ -226,6 +226,171 @@ class KeyedSlotTest {
         }
     }
 
+    // The default hosted route, with a synthetic all-zero window and secret.
+    private fun invite() = ("1" + "0".repeat(79)).encodeToByteArray()
+
+    private inner class Transport : SetupTransport {
+        var issues = 0
+        var opens = 0
+        var closes = 0
+        var afterIssue = {}
+        var afterHandoff = {}
+        var admit = false
+        var revoke = false
+        var broken = false
+
+        override fun comparison(expected: KeyedSnapshot): ByteArray {
+            check(expected.phase == Phase.Unconfirmed)
+            if (broken) return """{"ok":true,"value":{}}""".encodeToByteArray()
+            val jid = checkNotNull(expected.identity).jid
+            return PhoneRust.splDeriveMark("""{"jid":"$jid"}""".encodeToByteArray())
+        }
+
+        override fun enroll(
+            vacancy: KeyedSnapshot, link: ByteArray, label: String, cancelled: () -> Boolean,
+        ): KeyedSnapshot? {
+            assertContentEquals(invite(), link)
+            issues++
+            enrollOnce(slot, vacancy, cancelled) { save ->
+                if (runCatching { save.save(stageBytes()) }.getOrDefault(false)) 1 else 0
+            }
+            afterIssue()
+            return null
+        }
+
+        override fun connect(expected: KeyedSnapshot, revoked: () -> Unit, cancelled: () -> Boolean): Admitted? {
+            opens++
+            val guard = RevisionGuard(slot, expected, cancelled, revoked)
+            if (revoke) {
+                check(guard.guard(2))
+                return null
+            }
+            if (!admit) return null
+            val success = runCatching { guard.guard(1) }.getOrDefault(false)
+            guard.checkStorage()
+            check(success && guard.handoff())
+            afterHandoff()
+            return object : Admitted {
+                override val handle = 1L
+                override fun current() = guard.handoff()
+                override fun close() { closes++ }
+            }
+        }
+    }
+
+    @Test fun callbackStorageFailuresSurviveNativeRefusalAndReadablePrior() {
+        val transport = Transport()
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        val vacant = slot.current()
+        disk.fail = "file"
+        assertSame(KeyedSetup.Unavailable, setup.submit(invite(), "phone") { false })
+        assertEquals(vacant.revision, slot.current().revision)
+        disk.fail = ""
+        val approved = reach(Phase.Approved)
+        val pending = assertIs<KeyedSetup.Pending>(setup.resume())
+        transport.admit = true
+        disk.fail = "replace"
+        assertSame(KeyedSetup.Unavailable, setup.retry(pending) { false })
+        assertEquals(approved.revision, slot.current().revision)
+        assertSame(KeyedSetup.Stale, setup.abandon(pending) { false })
+    }
+
+    @Test fun lockOnlyFirstCreationRecoversExclusivelyAndCorruptSlotNeverResets() {
+        val graph = graph()
+        val setup = graph.keyedSetup
+        assertSame(KeyedSetup.Empty, setup.resume())
+        assertFalse(target.exists())
+        val invalid = "bad".encodeToByteArray()
+        assertSame(KeyedSetup.Invalid, setup.submit(invalid, "phone") { false })
+        assertTrue(invalid.all { it == 0.toByte() })
+        assertFalse(target.exists())
+        graph.reserveLegacy().use {
+            assertSame(KeyedSetup.Unavailable, setup.submit(invite(), "phone") { false })
+        }
+        assertTrue(File(root, "spl2.lock").createNewFile())
+        assertFailsWith<IOException> { graph.reserveLegacy() }
+        assertSame(KeyedSetup.Empty, setup.resume())
+        graph.reserveLegacy().close()
+        target.writeBytes(byteArrayOf(1))
+        assertSame(KeyedSetup.Unavailable, setup.resume())
+        assertContentEquals(byteArrayOf(1), target.readBytes())
+    }
+
+    @Test fun stagedAttemptResumesWithoutIssuanceOrApprovalAndRejectsStaleAnswers() {
+        val transport = Transport()
+        val graph = graph()
+        val setup = KeyedSetup(slot, graph::reserveKeyed, transport)
+        val concurrent = invite()
+        transport.afterIssue = {
+            assertSame(KeyedSetup.Busy, setup.submit(concurrent, "phone") { false })
+            throw IOException("lost response")
+        }
+        val original = invite()
+        val first = assertIs<KeyedSetup.Compare>(setup.submit(original, "phone") { false })
+        assertTrue(original.all { it.toInt() == 0 } && concurrent.all { it.toInt() == 0 })
+        assertEquals(1, transport.issues)
+        val second = assertIs<KeyedSetup.Compare>(setup.submit(invite(), "phone") { false })
+        assertEquals(1, transport.issues)
+        assertEquals(first.mark, second.mark)
+        assertSame(KeyedSetup.Stale, setup.answer(first, true) { false })
+        setup.dismiss(second)
+        assertSame(KeyedSetup.Stale, setup.answer(second, true) { false })
+        transport.broken = true
+        val held = slot.current()
+        assertSame(KeyedSetup.UnreadableMark, setup.resume())
+        assertEquals(held.revision, slot.current().revision)
+        assertEquals(Phase.Unconfirmed, slot.current().phase)
+        transport.broken = false
+        val resumed = KeyedSetup(open(), graph::reserveKeyed, transport)
+        val previous = assertIs<KeyedSetup.Compare>(resumed.resume())
+        slot.change(slot.current(), KeyedChange.Abandon)
+        reach(Phase.Unconfirmed)
+        assertSame(KeyedSetup.Stale, resumed.answer(previous, true) { false })
+        val current = assertIs<KeyedSetup.Compare>(resumed.resume())
+        assertSame(KeyedSetup.Mismatch, resumed.answer(current, false) { false })
+        assertEquals(0, transport.opens)
+        assertSame(KeyedSetup.Empty, resumed.resume())
+    }
+
+    @Test fun approvalIsNotAdmissionAndOnlyCurrentUnfinishedAttemptCanBeAbandoned() {
+        val transport = Transport()
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        reach(Phase.Unconfirmed)
+        val question = assertIs<KeyedSetup.Compare>(setup.resume())
+        val pending = assertIs<KeyedSetup.Pending>(setup.answer(question, true) { false })
+        assertSame(KeyedSetup.Stale, setup.answer(question, true) { false })
+        assertEquals(Phase.Approved, slot.current().phase)
+        val retry = assertIs<KeyedSetup.Pending>(setup.retry(pending) { false })
+        assertSame(KeyedSetup.Stale, setup.abandon(pending) { false })
+        assertSame(KeyedSetup.Stale, setup.abandon(retry) { true })
+        assertEquals(Phase.Approved, slot.current().phase)
+        assertSame(KeyedSetup.Empty, setup.abandon(retry) { false })
+        assertSame(KeyedSetup.Empty, setup.resume())
+        assertEquals(2, transport.opens)
+    }
+
+    @Test fun cancelAfterHandoffClosesOnceAndOnlyVerifiedRemovalReportsRevocation() {
+        val transport = Transport()
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        reach(Phase.Approved)
+        var cancelled = false
+        transport.admit = true
+        transport.afterHandoff = { cancelled = true }
+        val pending = assertIs<KeyedSetup.Pending>(setup.resume())
+        val offline = assertIs<KeyedSetup.Offline>(setup.retry(pending) { cancelled })
+        assertEquals(1, transport.closes)
+        assertSame(KeyedSetup.Stale, setup.abandon(pending) { false })
+        assertEquals(Phase.Confirmed, slot.current().phase)
+        transport.admit = false
+        val retained = assertIs<KeyedSetup.Offline>(setup.retry(offline) { false })
+        transport.admit = true
+        assertIs<KeyedSetup.Connected>(setup.retry(retained) { false }).close()
+        assertEquals(2, transport.closes)
+        transport.revoke = true
+        assertSame(KeyedSetup.Revoked, setup.retry(assertIs<KeyedSetup.Offline>(setup.resume())) { false })
+        assertSame(KeyedSetup.Empty, setup.resume())
+    }
+
     private fun stageBytes() = generation().use { KeyedRecord.encode(Phase.Unconfirmed, it) }
 
     @Test fun lostCommitResponsePreservesOnlyTheGuardedUnconfirmedStage() {
@@ -256,12 +421,14 @@ class KeyedSlotTest {
 
     @Test fun failedSyncAfterRenameAbandonsOnlyTheAttemptedRevision() {
         val vacant = slot.current()
-        assertNull(enrollOnce(slot, vacant, { false }) {
-            disk.fail = "directory"
-            assertFailsWith<SlotUnavailable> { it.save(stageBytes()) }
-            disk.fail = ""
-            0
-        })
+        assertFailsWith<SlotUnavailable> {
+            enrollOnce(slot, vacant, { false }) {
+                disk.fail = "directory"
+                assertFailsWith<SlotUnavailable> { it.save(stageBytes()) }
+                disk.fail = ""
+                0
+            }
+        }
         assertEquals(Phase.Vacant, open().current().phase)
         val attempt = StageAttempt()
         val previous = slot.stage(slot.current(), generation(), attempt)

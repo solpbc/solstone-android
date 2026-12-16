@@ -143,7 +143,7 @@ class FilePairingGraph(
         }
     }
 
-    internal fun binding(): KeyedBinding = KeyedBinding(checkNotNull(boundary).slot, ::reserveKeyed)
+    val keyedSetup: KeyedSetup by lazy { KeyedSetup(checkNotNull(boundary).slot, ::reserveKeyed) }
 
     internal fun <T> legacyRead(read: () -> T): T? = synchronized(lock) {
         if (legacyAllowed()) read() else null
