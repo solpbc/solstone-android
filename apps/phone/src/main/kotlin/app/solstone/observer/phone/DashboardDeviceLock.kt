@@ -281,6 +281,12 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     private var tileUnlockAwaitingResume: Long? = null
     private val tileUnlockBound = android.os.Handler(android.os.Looper.getMainLooper())
 
+    fun confirmRemoval(valid: () -> Boolean, remove: () -> Unit) {
+        confirmPhoneRemoval(enabled, valid, { check, accepted ->
+            challenge(mayPrompt = check, success = accepted)
+        }, remove)
+    }
+
     /**
      * Ask for the device lock before a tile opens. On a cold link launch the shell isn't resumed yet: the
      * prompt waits for [onResume], at most [TILE_UNLOCK_WAIT_MS]. A prompt already showing, a pending
@@ -390,4 +396,16 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     companion object {
         const val TILE_UNLOCK_WAIT_MS = 30_000L
     }
+}
+
+// Forget is a separate decision outside the journal sheet. This challenge
+// authorizes only its captured confirmation and never unlocks the sheet.
+internal fun confirmPhoneRemoval(
+    enabled: Boolean,
+    valid: () -> Boolean,
+    challenge: (() -> Boolean, () -> Unit) -> Unit,
+    remove: () -> Unit,
+) {
+    if (!valid()) return
+    if (!enabled) remove() else challenge(valid) { if (valid()) remove() }
 }

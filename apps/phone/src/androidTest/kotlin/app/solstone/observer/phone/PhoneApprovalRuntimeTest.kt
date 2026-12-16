@@ -30,6 +30,24 @@ class PhoneApprovalRuntimeTest {
         awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false,
     )
 
+    @Test fun lockedRemovalRequiresAChallengeForTheStillCurrentAnswer() {
+        var valid = true
+        var removals = 0
+        var accept: (() -> Unit)? = null
+        fun ask() = confirmPhoneRemoval(true, { valid }, { _, success -> accept = success }) { removals++ }
+        ask()
+        accept = null // cancelled
+        assertEquals(0, removals)
+        ask()
+        valid = false
+        checkNotNull(accept).invoke()
+        assertEquals(0, removals)
+        valid = true
+        ask()
+        checkNotNull(accept).invoke()
+        assertEquals(1, removals)
+    }
+
     @Test fun aCompletedBusyAttemptOffersRetry() {
         val panel = PhoneApproval.Panel(approvalResult(KeyedSetup.Busy))
         val answers = mutableListOf<Action>()

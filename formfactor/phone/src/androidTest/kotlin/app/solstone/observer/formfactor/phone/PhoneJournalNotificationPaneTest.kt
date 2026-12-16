@@ -5,6 +5,7 @@ package app.solstone.observer.formfactor.phone
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -58,6 +59,37 @@ class PhoneJournalNotificationPaneTest {
                 assertTrue(shown.paired && shown.online)
             } else assertEquals(PhoneDefaultDetailStatus.Unpaired, status)
         }
+    }
+
+    @Test fun forgetNeverRetargetsAnOpenDialog() = checkRemovalDialog(false)
+
+    @Test fun unpairNeverRetargetsAnOpenDialog() = checkRemovalDialog(true)
+
+    private fun checkRemovalDialog(device: Boolean) {
+        val first = Any()
+        val removal = androidx.compose.runtime.mutableStateOf(PhoneRemoval(first, enabled = false))
+        val title = phoneText(if (device) "android.shelf.unpair.device" else "android.shelf.forget.journal.n2")
+        val label = phoneText(if (device) "android.shelf.unpair" else "android.shelf.forget")
+        val row = if (device) composeTestRule.onNodeWithText(label) else composeTestRule.onNodeWithTag("yourJournalForget")
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalPhoneRemoval provides removal.value) {
+                if (device) {
+                    PhoneThisDevicePane(
+                        version = "1", hapticsEnabled = false, onHapticsChanged = {},
+                        onOpenTechnicalDetails = {}, onOpenEventLog = {}, onOpenProblemReports = {},
+                        paired = true, onUnpair = { error("unexpected unpair") },
+                    )
+                } else PhoneYourJournalPane(
+                    paired = true, onConnectJournal = {}, onForgetJournal = { error("unexpected forget") },
+                )
+            }
+        }
+        row.performClick()
+        composeTestRule.onNodeWithText(title).assertExists()
+        composeTestRule.onNodeWithTag("phoneRemovalConfirm").assertIsNotEnabled()
+        composeTestRule.runOnIdle { removal.value = PhoneRemoval(Any(), enabled = true) }
+        composeTestRule.onNodeWithText(title).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("phoneRemovalConfirm").assertDoesNotExist()
     }
 
     private fun show(

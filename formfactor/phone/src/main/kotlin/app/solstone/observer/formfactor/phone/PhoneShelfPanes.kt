@@ -67,7 +67,8 @@ fun PhoneYourJournalPane(
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     modifier: Modifier = Modifier,
 ) {
-    var confirmingForget by remember { mutableStateOf(false) }
+    val removal = LocalPhoneRemoval.current
+    var confirmingForget by remember(removal.target) { mutableStateOf(false) }
     PhonePaneScaffold(
         modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.YourJournal) },
     ) {
@@ -128,7 +129,7 @@ fun PhoneYourJournalPane(
             title = { Text(phoneText("android.shelf.forget.journal.n2")) },
             text = { Text(FORGET_JOURNAL_BODY) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.testTag("phoneRemovalConfirm"), enabled = removal.enabled, onClick = {
                     confirmingForget = false
                     onForgetJournal()
                 }) { Text(phoneText("android.shelf.forget")) }
@@ -158,7 +159,8 @@ fun PhoneThisDevicePane(
     onDashboardLock: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    var confirmingUnpair by remember { mutableStateOf(false) }
+    val removal = LocalPhoneRemoval.current
+    var confirmingUnpair by remember(removal.target) { mutableStateOf(false) }
     PhonePaneScaffold(
         modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.ThisDevice) },
     ) {
@@ -219,7 +221,7 @@ fun PhoneThisDevicePane(
             title = { Text(phoneText("android.shelf.unpair.device")) },
             text = { Text(FORGET_JOURNAL_BODY) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.testTag("phoneRemovalConfirm"), enabled = removal.enabled, onClick = {
                     confirmingUnpair = false
                     onUnpair()
                 }) { Text(phoneText("android.shelf.unpair")) }
@@ -473,7 +475,10 @@ private fun checkConnectionAnswer(probed: HarnessPlStatus?): String = when (prob
 // whichever journal this phone pairs to next. The confirm
 // names that third population — anything still waiting — and says it goes to the journal you
 // pair next.
-internal val FORGET_JOURNAL_BODY get() = phoneText("android.shelf.nothing.more.from.device.goes")
+data class PhoneRemoval(val target: Any? = null, val enabled: Boolean = true)
+val LocalPhoneRemoval = compositionLocalOf { PhoneRemoval() }
+
+val FORGET_JOURNAL_BODY get() = phoneText("android.shelf.nothing.more.from.device.goes")
 
 // ⛔ Deliberately does NOT enumerate the events. Four review rounds each found a different
 // writer missing from the list — the widget's own switch, a sync that threw before its emit

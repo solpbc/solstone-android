@@ -106,7 +106,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
             panel = Panel(KeyedSetup.Revoked, removal = live)
         } else if (shown?.admission != null && shown.admission !== live) {
             panel = Panel(KeyedSetup.Unavailable)
-        } else if (live is KeyedJournal.Admission && shown?.outcome === KeyedSetup.Unavailable) {
+        } else if (live is KeyedJournal.Admission && (shown?.outcome === KeyedSetup.Unavailable || shown?.outcome is KeyedSetup.Offline)) {
             panel = Panel(KeyedSetup.Busy, admission = live)
         }
     }
@@ -172,7 +172,34 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         }
     }
 
-    enum class Action { Yes, No, Retry, Abandon, NewLink }
+    // Called only from the explicit removal confirmations. Keep the operation
+    // in the view model through rotation and never retarget a stale button.
+    fun forget(stores: SyncStores, entry: KeyedJournal.Admission) {
+        if (panel != null || job?.isActive == true || AgeSignalGate.closed()) return
+        val journal = stores.keyedJournal()
+        if (journal.observed.value !== entry) return
+        panel = Panel(KeyedSetup.Busy)
+        job = scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                if (!SyncDrainGate.tryAcquire()) return@withContext KeyedSetup.Unavailable
+                try {
+                    if (AgeSignalGate.closed()) KeyedSetup.Unavailable else journal.forget(entry)
+                } catch (_: Exception) {
+                    KeyedSetup.Unavailable
+                } finally {
+                    SyncDrainGate.release()
+                }
+            }
+            val live = journal.observed.value
+            panel = when {
+                live is KeyedJournal.Removed -> Panel(KeyedSetup.Revoked, removal = live)
+                result === KeyedSetup.Empty && live === KeyedJournal.Empty -> null
+                else -> Panel(approvalResult(result))
+            }
+        }
+    }
+
+    enum class Action { Yes, No, Retry, Abandon, Forget, NewLink }
 
     fun act(stores: SyncStores, shown: Panel, choice: Action, newLink: () -> Unit) {
         if (panel !== shown || job?.isActive == true) return
@@ -192,6 +219,8 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
             when {
                 view is KeyedSetup.Compare && (choice == Action.Yes || choice == Action.No) ->
                     controller.answer(view, choice == Action.Yes, cancelled)
+                view is KeyedSetup.Offline && choice == Action.Forget && !cancelled() -> controller.forget(view)
+                view === KeyedSetup.ForgetPending && choice == Action.Retry && !cancelled() -> controller.retryForget()
                 view is KeyedSetup.Pending && choice == Action.Abandon -> controller.abandon(view, cancelled)
                 choice == Action.Retry && view is KeyedSetup.Presentation -> controller.retry(view, cancelled)
                 else -> {
@@ -202,7 +231,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         }) {
             if (it === KeyedSetup.Empty) {
                 panel = null
-                newLink()
+                if (choice != Action.Forget && view !== KeyedSetup.ForgetPending) newLink()
             } else panel = Panel(it)
         }
     }

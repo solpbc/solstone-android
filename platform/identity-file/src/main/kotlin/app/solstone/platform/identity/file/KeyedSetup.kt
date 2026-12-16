@@ -26,6 +26,7 @@ class KeyedSetup internal constructor(
     sealed interface Result
     object Empty : Result
     object Busy : Result
+    object ForgetPending : Result
     object Unavailable : Result
     object Invalid : Result
     object Interrupted : Result
@@ -50,6 +51,7 @@ class KeyedSetup internal constructor(
     ) : Result, Closeable {
         val removed: Boolean get() = removal.get()
 
+        internal val retirement = owner
         private val pending = AtomicReference<Admitted?>(owner)
 
         fun <T> handoff(build: (Streams) -> T): T {
@@ -146,7 +148,54 @@ class KeyedSetup internal constructor(
         shown.compareAndSet(view, null)
     }
 
+    private var retryRemoval: KeyedSnapshot? = null
+
+    private fun clearConfirmed(record: KeyedSnapshot): Result {
+        retryRemoval = record
+        return try {
+            slot.change(record, KeyedChange.Forget)
+            retryRemoval = null
+            Empty
+        } catch (_: SlotUnavailable) {
+            // A failed rename can leave either revision. Only retry this one.
+            ForgetPending
+        }
+    }
+
+    fun retryForget(): Result = perform {
+        val record = retryRemoval ?: return Stale
+        reserve().use {
+            if (clearConfirmed(record) === Empty) return Empty
+            val saved = try { slot.stored() } catch (_: SlotUnavailable) { return ForgetPending }
+            if (saved == null || saved.revision == record.revision) return ForgetPending
+            retryRemoval = null
+            if (saved.phase == Phase.Vacant) Empty else Stale
+        }
+    }
+
+    fun forget(view: Offline): Result = perform {
+        reserve().use {
+            val record = consume(view, Phase.Confirmed) { false } ?: return Stale
+            clearConfirmed(record)
+        }
+    }
+
+    fun forget(connected: Connected, retire: () -> Unit): Result = perform {
+        if (!issued(connected)) return Stale
+        var result: Result = Unavailable
+        try {
+            connected.retirement.forget(retire) { record ->
+                result = if (connected.removed) Revoked else clearConfirmed(record)
+            }
+        } catch (failure: ForgetInterrupted) {
+            retryRemoval = failure.confirmed
+            return ForgetPending
+        }
+        result
+    }
+
     fun resume(): Result = perform {
+        if (retryRemoval != null) return ForgetPending
         shown.set(null)
         reserve().use { present(slot.existing() ?: return Empty) }
     }
@@ -255,6 +304,8 @@ class KeyedSetup internal constructor(
             var delivered = false
             try {
                 if (!cancelled() && owner.current() && !cancelled()) {
+                    // A worker joining the same cid invalidates an offline dialog too.
+                    shown.set(null)
                     val identity = checkNotNull(record.identity)
                     return Connected(
                         owner, source, identity.generation(), "sha256:" + sha256Hex(identity.ca), revoked,

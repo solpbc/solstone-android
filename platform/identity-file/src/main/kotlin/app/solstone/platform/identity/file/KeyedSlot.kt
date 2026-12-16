@@ -24,7 +24,7 @@ internal class StageAttempt {
     var revision: String? = null
 }
 
-internal enum class KeyedChange { Approve, Mismatch, Abandon, TrafficOk, Revoked }
+internal enum class KeyedChange { Approve, Mismatch, Abandon, TrafficOk, Revoked, Forget }
 
 internal class SlotUnavailable : Exception()
 
@@ -85,6 +85,10 @@ internal class KeyedSlot internal constructor(
         if (target.name !in files && lock.name !in files) null else current()
     }
 
+    internal fun fence(record: KeyedSnapshot) {
+        synchronized(monitor) { fenced.add(record.revision) }
+    }
+
     fun current(): KeyedSnapshot = locked { snapshot, _ -> snapshot }
 
     // Takes ownership even on failure. Must complete before attempting COMMIT.
@@ -111,8 +115,11 @@ internal class KeyedSlot internal constructor(
 
     // Only a verified verdict for this revision can supply TrafficOk or Revoked.
     fun change(expected: KeyedSnapshot, action: KeyedChange): KeyedSnapshot {
-        val removal = action == KeyedChange.Revoked &&
-            expected.phase in listOf(Phase.Approved, Phase.Confirmed)
+        val removal = when (action) {
+            KeyedChange.Revoked -> expected.phase in listOf(Phase.Approved, Phase.Confirmed)
+            KeyedChange.Forget -> expected.phase == Phase.Confirmed
+            else -> false
+        }
         return locked(if (removal) expected.revision else null) { snapshot, value ->
             check(expected.revision == snapshot.revision)
             val next = when (action) {
@@ -132,7 +139,7 @@ internal class KeyedSlot internal constructor(
                     check(snapshot.phase == Phase.Approved || snapshot.phase == Phase.Unconfirmed)
                     Phase.Vacant
                 }
-                KeyedChange.Revoked -> {
+                KeyedChange.Forget, KeyedChange.Revoked -> {
                     check(removal && snapshot.phase == expected.phase)
                     Phase.Vacant
                 }

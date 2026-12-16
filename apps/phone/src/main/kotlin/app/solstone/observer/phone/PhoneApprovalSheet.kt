@@ -92,10 +92,22 @@ internal fun PhoneApprovalSheet(
                 } else when (val view = panel.outcome) {
                     is KeyedSetup.Compare -> ApprovalQuestion(view.mark, choose)
                     is KeyedSetup.Pending -> PendingApproval(abandoning, waiting, { abandoning = it }, choose)
-                    is KeyedSetup.Offline -> {
+                    is KeyedSetup.Offline -> if (abandoning) {
+                        val keep = remember { FocusRequester() }
+                        Text(phoneText("android.shelf.forget.journal.n2"))
+                        Text(app.solstone.observer.formfactor.phone.FORGET_JOURNAL_BODY)
+                        ApprovalButton("keep", Modifier.focusRequester(keep)) { abandoning = false }
+                        OutlinedButton(onClick = { choose(Action.Forget) }, enabled = waiting != null) {
+                            Text(phoneText("android.shelf.forget"))
+                        }
+                        LaunchedEffect(keep) { keep.requestFocus() }
+                    } else {
                         Text(approvalText("unknown"))
                         Text(approvalText("retained"))
                         ApprovalButton("retry") { choose(Action.Retry) }
+                        OutlinedButton(onClick = { abandoning = true }) {
+                            Text(phoneText("android.shelf.forget.journal"))
+                        }
                     }
                     KeyedSetup.Revoked -> {
                         Text(approvalText("ended"), Modifier.testTag("approval-ended"))

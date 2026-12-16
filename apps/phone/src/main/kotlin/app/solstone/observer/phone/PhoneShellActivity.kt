@@ -233,6 +233,8 @@ import app.solstone.core.push.noticeSelectionConsumes
 import app.solstone.core.push.noticeTurn
 import app.solstone.core.push.rememberNoticeTap
 import app.solstone.observer.formfactor.phone.LocalPhoneNoticeDoor
+import app.solstone.observer.formfactor.phone.LocalPhoneRemoval
+import app.solstone.observer.formfactor.phone.PhoneRemoval
 import app.solstone.observer.formfactor.phone.PhoneNoticeDoor
 import app.solstone.core.push.journalPushRepair
 import app.solstone.core.push.journalPushPickerResult
@@ -1859,7 +1861,18 @@ class PhoneShellActivity : ComponentActivity() {
             }
             // One routine, two entry points. The pane that was pressed is what decides which
             // pane's failure note the owner is shown.
+            val mayForget = snapshot?.status?.waitingForApproval() != null &&
+                (!dashboardLock.enabled || dashboardLock.available) && !AgeSignalGate.closed()
+            fun removalAllowed() = !AgeSignalGate.closed() &&
+                (statusViewModel.statusState as? LoadState.Loaded)?.value?.status?.waitingForApproval() != null
             val unpairFrom: (Boolean) -> Unit = unpair@{ fromThisDevice ->
+                if (admitted != null) {
+                    if (mayForget) dashboardLock.confirmRemoval(
+                        { removalAllowed() && journal.observed.value === admitted && approval?.panel == null },
+                        { approval?.forget(stores, admitted) },
+                    )
+                    return@unpair
+                }
                 if (journal != null && (journal.observed.value !== KeyedJournal.Empty ||
                     stores.publisher.currentSnapshot() !is PairingGraphSnapshot.Committed)) {
                     journalMutationFromThisDevice = fromThisDevice
@@ -2343,6 +2356,10 @@ class PhoneShellActivity : ComponentActivity() {
             )
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalPhoneNoticeDoor provides noticeDoor,
+                LocalPhoneRemoval provides PhoneRemoval(
+                    target = if (journal == null) null else admitted ?: currentPairing ?: live,
+                    enabled = admitted == null || mayForget,
+                ),
                 LocalPhoneGlow provides
                     if (BuildConfig.GLOW) glowBinding(this@PhoneShellActivity) else null,
                 LocalPhoneImport provides importBinding,
@@ -2749,12 +2766,17 @@ class PhoneShellActivity : ComponentActivity() {
                 if (panel != null) {
                     PhoneApprovalSheet(
                         panel = panel,
-                        waiting = snapshot?.status?.waitingForApproval(),
+                        waiting = snapshot?.status?.waitingForApproval()?.takeUnless {
+                            panel.outcome is app.solstone.platform.identity.file.KeyedSetup.Offline && !mayForget
+                        },
                         dismiss = { pairingViewModel.dispatch(PhonePairingEvent.Dismiss, container.controller, stores) },
                         choose = { choice ->
-                            approval.act(
-                                stores,
-                                panel, choice, pairingViewModel::newLinkEntry,
+                            val act = { approval.act(stores, panel, choice, pairingViewModel::newLinkEntry) }
+                            if (choice != PhoneApproval.Action.Forget) act()
+                            else if (mayForget) dashboardLock.confirmRemoval(
+                                { removalAllowed() && approval.panel === panel &&
+                                    journal?.observed?.value === KeyedJournal.Empty },
+                                act,
                             )
                         },
                     )

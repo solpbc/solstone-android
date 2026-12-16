@@ -595,11 +595,126 @@ class KeyedSlotTest {
         assertTrue(PhoneRust.splDeriveMark(request).decodeToString().contains("\"ok\":true"))
     }
 
+    @Test fun forgetRequiresTheSameDisplayedConfirmationAndNeverDials() {
+        reach(Phase.Confirmed)
+        val transport = Transport()
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        val old = assertIs<KeyedSetup.Offline>(setup.resume())
+        val view = assertIs<KeyedSetup.Offline>(setup.resume())
+        assertSame(KeyedSetup.Stale, setup.forget(old))
+        assertSame(KeyedSetup.Empty, setup.forget(view))
+        assertEquals(Phase.Vacant, slot.current().phase)
+        assertNull(slot.current().identity)
+        assertTrue(protector.lastPlain.all { it.toInt() == 0 })
+        assertEquals(0, transport.opens)
+        val replacement = reach(Phase.Confirmed)
+        assertSame(KeyedSetup.Stale, setup.forget(view))
+        assertEquals(replacement.revision, slot.current().revision)
+    }
+
+    @Test fun successfulWorkerRejoinInvalidatesTheUnansweredOfflineDialog() {
+        val target = reach(Phase.Confirmed)
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, Transport().apply { admit = true })
+        val shown = assertIs<KeyedSetup.Offline>(setup.resume())
+        assertIs<KeyedSetup.Connected>(setup.rejoin(null) { false }).close()
+        assertSame(KeyedSetup.Stale, setup.forget(shown))
+        assertEquals(target.revision, slot.current().revision)
+    }
+
+    @Test fun failedForgetMustReconcileBeforeReopeningAndCannotEraseAReplacement() {
+        for (fault in listOf("file", "replace", "directory")) {
+            val saved = reach(Phase.Confirmed)
+            val setup = KeyedSetup(slot, graph()::reserveKeyed, Transport())
+            val shown = assertIs<KeyedSetup.Offline>(setup.resume())
+            disk.replaced = false
+            disk.fail = fault
+            assertSame(KeyedSetup.ForgetPending, setup.forget(shown))
+            assertFailsWith<SlotUnavailable> { open().withProof(saved) { fail() } }
+            disk.fail = ""
+            assertSame(KeyedSetup.ForgetPending, setup.resume())
+            if (fault == "directory") {
+                assertEquals(Phase.Vacant, slot.current().phase)
+                val newer = reach(Phase.Confirmed)
+                assertSame(KeyedSetup.Stale, setup.retryForget())
+                assertEquals(newer.revision, slot.current().revision)
+            } else {
+                assertSame(KeyedSetup.Empty, setup.retryForget())
+                assertEquals(Phase.Vacant, slot.current().phase)
+            }
+        }
+    }
+
+    @Test fun liveForgetRequiresPositiveDestroyEvenWhenDeleteReturned() {
+        val record = reach(Phase.Confirmed)
+        val graph = graph()
+        val lease = AdmissionReservation(graph.reserveKeyed())
+        val guard = RevisionGuard(slot, record, null)
+        var attempted = false
+        assertFailsWith<IllegalStateException> {
+            guard.forget(lease, { attempted = true }) { fail("cleared without destroy") }
+        }
+        assertTrue(attempted)
+        assertEquals(record.revision, slot.current().revision)
+        assertFails { graph.reserveKeyed() }
+    }
+
+    @Test fun interruptedSlotReadDuringDeleteFencesLiveForgetAfterPositiveDestroy() {
+        val record = reach(Phase.Confirmed)
+        val graph = graph()
+        val lease = AdmissionReservation(graph.reserveKeyed())
+        val guard = RevisionGuard(slot, record, null)
+        val failed = assertFailsWith<ForgetInterrupted> {
+            guard.forget(lease, {
+                disk.onSync = { error("transient") }
+                assertFailsWith<SlotUnavailable> { guard.handoff() }
+                disk.onSync = null
+                lease.close()
+                assertFails { graph.reserveKeyed() }
+            }) { fail("storage failure must not clear") }
+        }
+        assertEquals(record.revision, failed.confirmed.revision)
+        assertFailsWith<SlotUnavailable> { open().current() }
+        graph.reserveKeyed().use { slot.change(failed.confirmed, KeyedChange.Forget) }
+        assertEquals(Phase.Vacant, slot.current().phase)
+    }
+
+    @Test fun concurrentVerifiedRemovalWinsAtLiveRetirement() {
+        val record = reach(Phase.Confirmed)
+        val graph = graph()
+        val lease = AdmissionReservation(graph.reserveKeyed())
+        var revoked = false
+        val guard = RevisionGuard(slot, record, null) { revoked = true }
+        guard.forget(lease, {
+            assertTrue(guard.guard(2))
+            lease.close()
+        }) {
+            assertFails { graph.reserveKeyed() }
+            assertTrue(revoked)
+            assertEquals(Phase.Vacant, slot.current().phase)
+        }
+        graph.reserveKeyed().close()
+    }
+
+    @Test fun reservationExtendsBeyondPositiveDestroyButNeverAReportedFailure() {
+        val graph = graph()
+        val active = AdmissionReservation(graph.reserveKeyed())
+        active.retain().use {
+            active.close()
+            assertTrue(active.destroyed())
+            assertFails { graph.reserveLegacy(null) }
+            assertFails { graph.reserveKeyed() }
+        }
+        val failed = AdmissionReservation(graph.reserveKeyed())
+        failed.retain().use { assertFalse(failed.destroyed()) }
+        assertFails { graph.reserveLegacy(null) }
+        assertFails { graph.reserveKeyed() }
+    }
+
     @Test fun everyTransitionRequiresTheRightStateAndRevision() {
         val allowed = mapOf(
             Phase.Unconfirmed to mapOf(KeyedChange.Approve to Phase.Approved, KeyedChange.Mismatch to Phase.Vacant, KeyedChange.Abandon to Phase.Vacant),
             Phase.Approved to mapOf(KeyedChange.TrafficOk to Phase.Confirmed, KeyedChange.Abandon to Phase.Vacant, KeyedChange.Revoked to Phase.Vacant),
-            Phase.Confirmed to mapOf(KeyedChange.Revoked to Phase.Vacant),
+            Phase.Confirmed to mapOf(KeyedChange.Revoked to Phase.Vacant, KeyedChange.Forget to Phase.Vacant),
         )
         for (phase in Phase.entries) for (action in KeyedChange.entries) {
             target.delete()

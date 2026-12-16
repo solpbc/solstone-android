@@ -13,6 +13,34 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal interface Admitted : Closeable {
     val handle: Long
     fun current(): Boolean
+    fun forget(retire: () -> Unit, clear: (KeyedSnapshot) -> Unit) {
+        throw SlotUnavailable()
+    }
+}
+
+// A live Forget extends the original reservation through local publication.
+// A failed destroy never releases the connection's reference.
+internal class AdmissionReservation(private val release: Closeable) : Closeable {
+    private var closed = false
+    private var held = false
+
+    @Synchronized fun retain(): Closeable {
+        check(!closed && !held)
+        held = true
+        return Closeable {
+            synchronized(this) {
+                held = false
+                if (closed) release.close()
+            }
+        }
+    }
+
+    @Synchronized override fun close() {
+        closed = true
+        if (!held) release.close()
+    }
+
+    @Synchronized fun destroyed() = closed
 }
 
 internal interface SetupTransport {
@@ -102,10 +130,16 @@ internal class KeyedBinding(
         private val reservation: Closeable,
         private val guard: RevisionGuard,
     ) : Admitted {
+        private val lease = AdmissionReservation(reservation)
         override fun current() = !closed.get() && guard.handoff()
+
+        override fun forget(retire: () -> Unit, clear: (KeyedSnapshot) -> Unit) {
+            guard.forget(lease, retire, clear)
+        }
+
         private val closed = AtomicBoolean()
         override fun close() {
-            if (closed.compareAndSet(false, true)) dispose(handle, reservation)
+            if (closed.compareAndSet(false, true)) dispose(handle, lease)
         }
     }
 }
@@ -166,6 +200,8 @@ internal fun enrollOnce(
     }
 }
 
+internal class ForgetInterrupted(val confirmed: KeyedSnapshot) : Exception()
+
 internal class RevisionGuard(
     private val slot: KeyedSlot,
     private var expected: KeyedSnapshot,
@@ -182,12 +218,34 @@ internal class RevisionGuard(
         expected.phase in listOf(Phase.Approved, Phase.Confirmed) && cancelled?.invoke() != true &&
             slot.current().revision == expected.revision && cancelled?.invoke() != true
 
+    fun forget(lease: AdmissionReservation, retire: () -> Unit, clear: (KeyedSnapshot) -> Unit) {
+        lease.retain().use {
+            val record = confirmed()
+            retire()
+            check(lease.destroyed())
+            try {
+                checkStorage()
+            } catch (_: SlotUnavailable) {
+                // A stream may have translated a failed slot read to a network
+                // failure. Withhold this exact revision until explicit retry.
+                slot.fence(record)
+                throw ForgetInterrupted(record)
+            }
+            clear(record)
+        }
+    }
+
+    @Synchronized private fun confirmed(): KeyedSnapshot {
+        check(handoff())
+        return expected
+    }
+
     @Synchronized
-    fun handoff(): Boolean {
+    fun handoff(): Boolean = storage.observe {
         checkStorage()
-        if (expected.phase != Phase.Confirmed || !current()) return false
+        if (expected.phase != Phase.Confirmed || !current()) return@observe false
         cancelled = null
-        return true
+        true
     }
 
     @Synchronized

@@ -5,6 +5,7 @@ package app.solstone.platform.work
 
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.revokeClient
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.SESSION_UNUSABLE
 import app.solstone.core.pl.StreamingBody
@@ -35,6 +36,13 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
 
     fun acknowledge(receipt: Removed) = state.acknowledge(receipt)
 
+    // The caller holds SyncDrainGate. Never reconnect or consult a legacy client.
+    fun forget(entry: Admission): KeyedSetup.Result {
+        if (observed.value !== entry || !entry.current()) return KeyedSetup.Stale
+        val connected = entry.connection ?: return KeyedSetup.Stale
+        return setup.forget(connected, entry::deleteAndRetire)
+    }
+
     internal fun acquire(expected: PairingGeneration?, cancelled: () -> Boolean): Result =
         state.acquire(expected, cancelled) {
             when (val result = setup.rejoin(expected, cancelled)) {
@@ -57,7 +65,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
         state.adopt(
             connected.pairing, connected.caFingerprint, client,
             JournalBrowserUpstreamAdapter.ConscryptJournalBrowserUpstream(client),
-            { connected.removed }, cancelled,
+            { connected.removed }, cancelled, connected,
         )
     }
 
@@ -93,9 +101,10 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
         fun adopt(
             pairing: PairingGeneration, ca: String, http: PlHttpClient, browser: JournalBrowserUpstream,
             removed: () -> Boolean, cancelled: () -> Boolean,
+            connected: KeyedSetup.Connected? = null,
         ): Result {
             val previous = current.value
-            val entry = Admission(pairing, ca, http, browser, removed, current)
+            val entry = Admission(pairing, ca, http, browser, removed, current, connected)
             if ((previous !== Empty && previous !is Removed) || !current.compareAndSet(previous, Unavailable)) {
                 browser.close()
                 return Unavailable
@@ -113,6 +122,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
         private val upstream: JournalBrowserUpstream,
         private val removed: () -> Boolean,
         private val active: MutableStateFlow<Result>,
+        internal val connection: KeyedSetup.Connected?,
     ) : Result, Closeable {
         private val retiring = AtomicBoolean()
         private val receipt = Removed(pairing)
@@ -149,9 +159,25 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
 
         fun current(): Boolean = result() === this
 
+        internal fun deleteAndRetire() {
+            check(retiring.compareAndSet(false, true))
+            check(active.compareAndSet(this, Unavailable))
+            try {
+                // Only this admitted client and its own public id. The local decision
+                // stands even when the journal closes the leg without a response.
+                revokeClient(http, pairing.clientCertFingerprint)
+            } finally {
+                retire()
+            }
+        }
+
         override fun close() {
             if (!retiring.compareAndSet(false, true)) return
             active.compareAndSet(this, Unavailable)
+            retire()
+        }
+
+        private fun retire() {
             origins.retire()
             // Destroy joins any removal callback. Failure retains the fence and reservation.
             upstream.close()
