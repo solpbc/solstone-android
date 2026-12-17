@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- in a glow, each stretch of speech now stays together, with a new recording after you type.
+
 ## [2.1.74] - 2026-12-16
 
 ### Changed
