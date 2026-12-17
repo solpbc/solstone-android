@@ -687,7 +687,7 @@ dependencies = [
 [[package]]
 name = "spl-core"
 version = "0.1.0"
-source = "git+https://github.com/solpbc/spl-rust.git?rev=6048b3b2e3a7fccb75ebd8f6b7823205ee9dd88d#6048b3b2e3a7fccb75ebd8f6b7823205ee9dd88d"
+source = "git+https://github.com/solpbc/spl-rust.git?rev=1094ffc4ffff8acd91e31f8f1ed1ec7529fe0017#1094ffc4ffff8acd91e31f8f1ed1ec7529fe0017"
 dependencies = [
  "argon2",
  "base64",
