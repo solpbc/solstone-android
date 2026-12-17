@@ -92,6 +92,36 @@ class GlowCaptureTest {
         assertEquals(1, GlowDelivery(root).pending())
     }
 
+    @Test fun continuousVoiceCheckpointsAndRestart() {
+        val capture = open()
+        repeat(120) { i -> capture.samples(i * 500L, ByteArray(16_000) { i.toByte() }) }
+        capture.samples(60_000, byteArrayOf(-2, -1))
+        capture.samples(60_000, byteArrayOf(1, 2), restart = true)
+        val dir = root.resolve("active/${capture.id}")
+        val recordings = dir.listFiles()!!.filter { it.extension == "pcm" }
+        assertEquals(2, recordings.size)
+        recordings.forEach { it.appendBytes(byteArrayOf(77)) }
+        assertTrue(GlowCapture.recover(root))
+        val items = (sealed(capture.id).resolve("0").json()["items"] as List<*>)
+            .map { it as Map<*, *> }
+        assertEquals(listOf("0", "60000", "60000"), items.map { it["at_ms"].toString() })
+        assertEquals("UklGRkIAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAD+/0xJU1QUAAAAZ2x3MXNhbXAIAAAAAKYOAAAAAAA=", items[1]["data"])
+        val bytes = Base64.getDecoder().decode(items.first()["data"] as String)
+        assertEquals(1_920_072, bytes.size)
+        repeat(120) { i -> assertEquals(i.toByte(), bytes[44 + 16_000 * i]) }
+        assertTrue(Base64.getDecoder().decode(items.last()["data"] as String).takeLast(8).all { it == 0.toByte() })
+    }
+
+    @Test fun truncatedCommittedVoiceDoesNotSeal() {
+        val capture = open()
+        capture.samples(0, ByteArray(96000))
+        val dir = root.resolve("active/${capture.id}")
+        dir.listFiles()!!.single { it.extension == "pcm" }.writeBytes(byteArrayOf(1))
+        assertFalse(GlowCapture.recover(root))
+        assertTrue(dir.isDirectory)
+        assertFalse(sealed(capture.id).exists())
+    }
+
     @Test fun modesAndBins() {
         val capture = open()
         capture.samples(0, ByteArray(33 * 2))

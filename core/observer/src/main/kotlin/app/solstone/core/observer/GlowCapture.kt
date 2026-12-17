@@ -61,6 +61,7 @@ class GlowCapture private constructor(
 
     @Synchronized fun typing(ms: Long) {
         check(!closed && typingStart == null && ms >= voiceEnd)
+        clip = null
         typingStart = ms
         writeText(text, ms, active = true)
     }
@@ -118,15 +119,25 @@ class GlowCapture private constructor(
         voiceEnd = ms
     }
 
-    @Synchronized fun samples(atMs: Long, pcm: ByteArray) {
+    private var clip: File? = null
+    private var committed = 0L
+
+    @Synchronized fun samples(atMs: Long, pcm: ByteArray, restart: Boolean = false) {
         check(!closed && typingStart == null && atMs >= voiceEnd)
         require(pcm.size in 2..1_920_000 && pcm.size % 2 == 0)
-        val wav = ByteBuffer.allocate(44 + pcm.size).order(ByteOrder.LITTLE_ENDIAN)
-            .put("RIFF".toByteArray()).putInt(36 + pcm.size).put("WAVEfmt ".toByteArray())
-            .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2).putShort(16)
-            .put("data".toByteArray()).putInt(pcm.size).put(pcm).array()
-        voiceEnd = atMs + pcm.size / 32
-        media("voice", atMs, voiceEnd, wav)
+        if (clip == null || restart || atMs != voiceEnd) {
+            clip = dir.resolve("${serial++}-voice-$atMs.clip")
+            committed = 0
+        }
+        val marker = checkNotNull(clip)
+        val recording = dir.resolve(marker.nameWithoutExtension + ".pcm")
+        check(recording.length() == committed)
+        FileOutputStream(recording, true).use { it.write(pcm); it.fd.sync() }
+        val length = committed + pcm.size
+        marker.commitJson(length)
+        committed = length
+        voiceEnd = marker.nameWithoutExtension.substringAfterLast('-').toLong() + length / 32
+        elapsed = maxOf(elapsed, voiceEnd)
     }
 
     @Synchronized fun frame(front: Boolean, ms: Long, jpeg: ByteArray): Boolean {
@@ -182,14 +193,28 @@ class GlowCapture private constructor(
             return ok
         }
 
+        private fun wav(pcm: ByteArray, offset: Long): ByteArray =
+            ByteBuffer.allocate(72 + pcm.size).order(ByteOrder.LITTLE_ENDIAN)
+                .put("RIFF".toByteArray()).putInt(64 + pcm.size).put("WAVEfmt ".toByteArray())
+                .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2).putShort(16)
+                .put("data".toByteArray()).putInt(pcm.size).put(pcm)
+                .put("LIST".toByteArray()).putInt(20).put("glw1samp".toByteArray()).putInt(8)
+                .putLong(offset).array()
+
         private fun freeze(dir: File, failedEdit: Boolean = false) {
             val root = dir.parentFile!!.parentFile!!
             val queue = root.resolve("sealed").apply { mkdirs() }
             val id = dir.name
             val sealed = queue.resolve(id)
             if (sealed.exists()) return
-            val media = checkNotNull(dir.listFiles()).filter { it.extension == "media" }
+            val media = checkNotNull(dir.listFiles()).filter { it.extension == "media" || it.extension == "clip" }
                 .sortedBy { it.name.substringBefore('-').toInt() }
+            val clips = media.filter { it.extension == "clip" }.associateWith { marker ->
+                val length = marker.readText().toLong()
+                val file = dir.resolve(marker.nameWithoutExtension + ".pcm")
+                check(length > 0 && length % 2 == 0L && file.length() >= length)
+                file to length
+            }
             val writing = dir.resolve("writing")
             val validText = !failedEdit && !dir.resolve("editing").exists() && writing.isFile &&
                 writing.inputStream().use { it.read() == '{'.code }
@@ -199,7 +224,7 @@ class GlowCapture private constructor(
             val lastTyping = ((record?.get("typing_ms") as? List<*>)?.lastOrNull() as? List<*>)?.lastOrNull()
             val duration = maxOf(
                 if (elapsed.exists()) elapsed.readText().toLong() else 0L,
-                media.maxOfOrNull { it.nameWithoutExtension.substringAfterLast('-').toLong() } ?: 0L,
+                media.maxOfOrNull { it.nameWithoutExtension.substringAfterLast('-').toLong() + (clips[it]?.second ?: 0L) / 32 } ?: 0L,
                 (lastTyping as? Number)?.toLong() ?: 0L,
             )
             if (!hasText && (duration < 3000 || media.isEmpty())) {
@@ -236,7 +261,22 @@ class GlowCapture private constructor(
             }
             for (file in media) {
                 val fields = file.nameWithoutExtension.split('-')
-                add(fields[1], fields[2].toLong(), file.readBytes())
+                val start = fields[2].toLong()
+                val clip = clips[file]
+                if (clip == null) {
+                    add(fields[1], start, file.readBytes())
+                    continue
+                }
+                val (recording, length) = clip
+                java.io.DataInputStream(recording.inputStream()).use { input ->
+                    var offset = 0L
+                    while (offset < length) {
+                        val pcm = ByteArray(minOf(1_920_000L, length - offset).toInt())
+                        input.readFully(pcm)
+                        add("voice", start + offset / 32, wav(pcm, offset / 2))
+                        offset += pcm.size
+                    }
+                }
             }
             if (record != null) {
                 val intervals = record["typing_ms"] as List<*>

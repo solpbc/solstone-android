@@ -86,7 +86,7 @@ internal class GlowMicrophone(
             val available = (boundary - start) / 62_500L * 2L - position
             val valid = available.coerceIn(0L, used.toLong()).toInt()
             if (valid > 0) try {
-                capture.samples(at, chunk.copyOf(valid))
+                capture.samples(at, chunk.copyOf(valid), restart = position == 0L)
             } catch (error: Exception) {
                 saveFailed = true
                 throw error
