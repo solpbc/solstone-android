@@ -94,22 +94,51 @@ class GlowCaptureTest {
 
     @Test fun continuousVoiceCheckpointsAndRestart() {
         val capture = open()
-        repeat(120) { i -> capture.samples(i * 500L, ByteArray(16_000) { i.toByte() }) }
-        capture.samples(60_000, byteArrayOf(-2, -1))
-        capture.samples(60_000, byteArrayOf(1, 2), restart = true)
+        repeat(240) { i ->
+            capture.samples(i * 500L, ByteArray(16_000) { i.toByte() })
+            if (i == 70) capture.frame(true, 35000, byteArrayOf(1, 2, 3))
+        }
+        capture.samples(120_000, byteArrayOf(-2, -1))
+        capture.samples(120_000, byteArrayOf(1, 2), restart = true)
+        capture.typing(120_001)
+        capture.voice(120_003)
+        capture.samples(120_003, byteArrayOf(3, 4))
+        capture.samples(120_100, byteArrayOf(5, 6))
         val dir = root.resolve("active/${capture.id}")
         val recordings = dir.listFiles()!!.filter { it.extension == "pcm" }
-        assertEquals(2, recordings.size)
+        assertEquals(4, recordings.size)
         recordings.forEach { it.appendBytes(byteArrayOf(77)) }
         assertTrue(GlowCapture.recover(root))
-        val items = (sealed(capture.id).resolve("0").json()["items"] as List<*>)
-            .map { it as Map<*, *> }
-        assertEquals(listOf("0", "60000", "60000"), items.map { it["at_ms"].toString() })
-        assertEquals("UklGRkIAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAD+/0xJU1QUAAAAZ2x3MXNhbXAIAAAAAKYOAAAAAAA=", items[1]["data"])
-        val bytes = Base64.getDecoder().decode(items.first()["data"] as String)
-        assertEquals(1_920_072, bytes.size)
-        repeat(120) { i -> assertEquals(i.toByte(), bytes[44 + 16_000 * i]) }
-        assertTrue(Base64.getDecoder().decode(items.last()["data"] as String).takeLast(8).all { it == 0.toByte() })
+        val items = (0..1).flatMap { sealed(capture.id).resolve(it.toString()).json()["items"] as List<*> }
+            .map { it as Map<*, *> }.filter { it["kind"] == "voice" }
+        assertEquals(listOf("0", "60000", "120000", "120000", "120003", "120100"), items.map { it["at_ms"].toString() })
+        val waves = items.map { Base64.getDecoder().decode(it["data"] as String) }
+        repeat(2) { minute ->
+            val bytes = waves[minute]
+            assertEquals(1_920_072, bytes.size)
+            val expected = ByteArray(1_920_000) { (it / 16_000 + minute * 120).toByte() }
+            assertContentEquals(expected, bytes.copyOfRange(44, 44 + expected.size))
+        }
+        val marker = Base64.getDecoder().decode("UklGRkIAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAD+/0xJU1QUAAAAZ2x3MXNhbXAIAAAAAKYOAAAAAAA=")
+        assertContentEquals(marker.takeLast(28).toByteArray(), waves[1].takeLast(28).toByteArray())
+        assertEquals(listOf(0L,960000L,1920000L,0L,0L,0L), waves.map {
+            java.nio.ByteBuffer.wrap(it).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong(it.size - 8)
+        })
+        assertContentEquals(byteArrayOf(-2,-1), waves[2].copyOfRange(44,46))
+    }
+
+    @Test fun recoveryCountsOnlyCommittedPcmAndKeepsOlderWavs() {
+        val early = open().apply { samples(0, ByteArray(95998)) }
+        val late = open().apply { samples(0, ByteArray(96000)) }
+        val old = open()
+        val wav = Base64.getDecoder().decode("UklGRkIAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAD+/0xJU1QUAAAAZ2x3MXNhbXAIAAAAAKYOAAAAAAA=").copyOf(46)
+        wav[4] = 38
+        root.resolve("active/${old.id}/0-voice-3000-3000.media").writeBytes(wav)
+        assertTrue(GlowCapture.recover(root))
+        assertFalse(sealed(early.id).exists())
+        assertEquals("3000", sealed(late.id).resolve("finish").json()["duration_ms"].toString())
+        val items = sealed(old.id).resolve("0").json()["items"] as List<*>
+        assertEquals(Base64.getEncoder().encodeToString(wav), (items.single() as Map<*, *>)["data"])
     }
 
     @Test fun truncatedCommittedVoiceDoesNotSeal() {
