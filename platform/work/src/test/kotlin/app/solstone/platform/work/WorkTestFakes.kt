@@ -183,7 +183,9 @@ internal fun dummyFinisher(
     dao: SegmentDao = dummyDao(),
 ): ConfirmedCopyFinisher = ConfirmedCopyFinisher(root, dao)
 
-internal fun dummyDao(): SegmentDao = object : SegmentDaoWithoutIntake() {
+internal fun dummyDao(): SegmentDao = DummySegmentDao()
+
+internal open class DummySegmentDao : SegmentDaoWithoutIntake() {
     override fun insertReceipt(receipt: app.solstone.platform.persistence.room.WatchBundleReceiptRow) = Unit
     override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
     override fun insertSegment(segment: SegmentRow) = Unit

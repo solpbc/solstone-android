@@ -16,7 +16,7 @@ fun segmentDestination(snapshot: PairingGraphSnapshot, keyed: KeyedJournal.Resul
     when {
         snapshot is PairingGraphSnapshot.Committed -> SegmentDestination(snapshot.home.instanceId, true)
         snapshot !is PairingGraphSnapshot.Absent -> SegmentDestination(null, false)
-        keyed is KeyedJournal.Admission -> SegmentDestination(keyed.pairing.instanceId, true)
+        keyed is KeyedJournal.Admission && keyed.isAlive() -> SegmentDestination(keyed.pairing.instanceId, true)
         else -> SegmentDestination(null, keyed == null)
     }
 
