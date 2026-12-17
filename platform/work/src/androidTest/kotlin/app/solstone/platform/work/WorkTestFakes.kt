@@ -76,12 +76,13 @@ internal class FakeDrainStore(
         return 1
     }
 
-    override fun pendingCount(stream: String): Int =
+    override fun pendingCount(stream: String, homeInstanceId: String?): Int =
         rows.values.count {
             it.stream == stream &&
                 app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment(
                     row = it,
                     hasFiles = mutableFiles[it.id].orEmpty().isNotEmpty(),
+                    homeInstanceId = homeInstanceId,
                 )
         }
 

@@ -75,7 +75,7 @@ class RealFlavorOpportunisticSyncRuntimeTest {
         val store = ImportCustodyStore(importRoot, db.importDao())
         var createdId: String? = null
         try {
-            assertEquals(0, DELIVERY_STREAMS.sumOf(db.segmentDao()::pendingCount))
+            assertEquals(0, DELIVERY_STREAMS.sumOf { db.segmentDao().pendingCount(it) })
             val id = requireNotNull(store.begin("file"))
             createdId = id
             val bytes = "synthetic-import".toByteArray()

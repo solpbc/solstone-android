@@ -524,8 +524,8 @@ class SyncWithTransportTest {
             override fun recordFailure(id: String, code: Int?, error: String?): Int = store.recordFailure(id, code, error)
             override fun upsertSyncState(row: SyncStateRow) = store.upsertSyncState(row)
             override fun syncState(): SyncStateRow? = store.syncState()
-            override fun pendingCount(stream: String): Int = store.pendingCount(stream)
-            override fun pendingSourceIds(stream: String): List<String> = emptyList()
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int = store.pendingCount(stream, homeInstanceId)
+            override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
             override fun segmentState(id: String): QueueState? = store.rowOrNull(id)?.state
             override fun updateState(id: String, state: QueueState): Int {
                 val event = when (state) {
@@ -621,8 +621,8 @@ class SyncWithTransportTest {
             override fun recordFailure(id: String, code: Int?, error: String?): Int = store.recordFailure(id, code, error)
             override fun upsertSyncState(row: SyncStateRow) = store.upsertSyncState(row)
             override fun syncState(): SyncStateRow? = store.syncState()
-            override fun pendingCount(stream: String): Int = store.pendingCount(stream)
-            override fun pendingSourceIds(stream: String): List<String> = emptyList()
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int = store.pendingCount(stream, homeInstanceId)
+            override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
             override fun segmentState(id: String): QueueState? = store.rowOrNull(id)?.state
             override fun updateState(id: String, state: QueueState): Int {
                 val event = when (state) {

@@ -44,11 +44,11 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
         return 1
     }
 
-    override fun pendingSegmentSourcePairs(stream: String): List<PendingSegmentSourcePair> =
+    override fun pendingSegmentSourcePairs(stream: String, homeInstanceId: String?): List<PendingSegmentSourcePair> =
         segmentsForDrain(stream)
             .filter { row ->
                 val files = filesBySegmentId(row.id)
-                isSealedQueuedWaitingSegment(row, hasFiles = files.isNotEmpty())
+                isSealedQueuedWaitingSegment(row, hasFiles = files.isNotEmpty(), homeInstanceId = homeInstanceId)
             }
             .flatMap { row ->
                 filesBySegmentId(row.id).map { file ->
@@ -56,11 +56,11 @@ abstract class SegmentDaoWithoutIntake : SegmentDao() {
                 }
             }
 
-    override fun unfixableFailedSegments(): List<UnfixableFailedSegmentRow> =
+    override fun unfixableFailedSegments(homeInstanceId: String?): List<UnfixableFailedSegmentRow> =
         segmentsByState(QueueState.FAILED)
             .filter { row ->
                 val files = filesBySegmentId(row.id)
-                files.isNotEmpty() && isUnfixableFailedSegment(row)
+                files.isNotEmpty() && isUnfixableFailedSegment(row, homeInstanceId)
             }
             .sortedWith(compareByDescending<SegmentRow> { it.sealedAt }.thenByDescending { it.id })
             .map { row ->

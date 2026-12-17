@@ -102,13 +102,13 @@ class ConfirmedSegmentIdentityTest {
                 syncStateRow = row
             }
             override fun syncState(): SyncStateRow? = syncStateRow
-            override fun pendingCount(stream: String): Int =
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int =
                 rows.count {
                     it.stream == stream &&
                         (it.state == QueueState.SEALED || it.state == QueueState.UPLOADING || it.state == QueueState.FAILED) &&
                         it.lastError != "removed_in_journal"
                 }
-            override fun pendingSourceIds(stream: String): List<String> = emptyList()
+            override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
             override fun segmentState(id: String): QueueState? =
                 rows.firstOrNull { it.id == id }?.state
             override fun updateState(id: String, state: QueueState): Int {

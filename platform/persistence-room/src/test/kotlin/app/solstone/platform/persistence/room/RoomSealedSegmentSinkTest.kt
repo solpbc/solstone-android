@@ -443,9 +443,9 @@ class RoomSealedSegmentSinkTest {
 
         override fun syncState(): SyncStateRow? = null
 
-        override fun pendingCount(stream: String): Int = 0
+        override fun pendingCount(stream: String, homeInstanceId: String?): Int = 0
 
-        override fun pendingSourceIds(stream: String): List<String> {
+        override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> {
             val pendingIds = segments
                 .filter {
                     it.stream == stream &&

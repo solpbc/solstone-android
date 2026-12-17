@@ -192,6 +192,9 @@ import app.solstone.core.pl.journalMarkFromJid
 import app.solstone.observer.formfactor.phone.CHECK_CONNECTION_REACHED
 import app.solstone.observer.formfactor.phone.CHECK_CONNECTION_UNREACHED
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.work.SegmentDestination
+import app.solstone.platform.work.retireFailedSegment
+import app.solstone.platform.work.segmentDestination
 import app.solstone.platform.work.syncStores
 import app.solstone.core.pl.PairingMigrationListing
 import app.solstone.core.pl.PairingMigrationOwner
@@ -380,7 +383,8 @@ class PhoneShellActivity : ComponentActivity() {
     private var repairMemory = JournalPushRepairMemory()
     private var importBinding by mutableStateOf(PhoneImportBinding())
     private var intakeSnapshot by mutableStateOf(PhoneIntakeSnapshot())
-    private var heldFailedSegments by mutableStateOf<List<HeldFailedSegmentUi>>(emptyList())
+    private var heldSegmentsRequested = false
+    private var heldFailedSegments by mutableStateOf<Pair<SegmentDestination, List<HeldFailedSegmentUi>>?>(null)
     private var calendarPaneState by mutableStateOf(PhoneCalendarPaneState())
     private var obsidianPaneState by mutableStateOf(PhoneObsidianState())
     private var screenshotsPaneState by mutableStateOf(PhoneScreenshotsState())
@@ -762,10 +766,12 @@ class PhoneShellActivity : ComponentActivity() {
 
     private fun refreshHeldFailedSegments() {
         if (!::container.isInitialized) return
+        heldSegmentsRequested = true
         submitImportWork {
+            val destination = stores.segmentDestination(applicationContext)
             val items = runCatching {
                 val dao = container.persistenceDatabase().segmentDao()
-                dao.unfixableFailedSegments().map { row ->
+                dao.unfixableFailedSegments(destination.instanceId).map { row ->
                     val fileSources = dao.filesBySegmentId(row.id).map { it.sourceId }
                     val primary = app.solstone.core.model.PrimarySegmentSource.resolve(fileSources)
                         ?: row.stream
@@ -781,13 +787,17 @@ class PhoneShellActivity : ComponentActivity() {
                         capturedEpochMs = row.displayEpochMs,
                         reasonCode = row.lastError ?: row.lastStatusCode?.let { "HTTP $it" },
                         attemptCount = row.attemptCount,
-                        removable = row.removable,
+                        removable = destination.canRemove && row.removable,
                     )
                 }
             }.onFailure { error ->
                 android.util.Log.w("PhoneShellActivity", "failed to load held segments: ${error.javaClass.simpleName}")
             }.getOrDefault(emptyList())
-            runOnUiThread { heldFailedSegments = items }
+            runOnUiThread {
+                if (destination == stores.segmentDestination(applicationContext)) {
+                    heldFailedSegments = destination to items
+                }
+            }
         }
     }
 
@@ -801,7 +811,9 @@ class PhoneShellActivity : ComponentActivity() {
                 spoolRoot = container.spoolDirectory(),
                 dao = container.persistenceDatabase().segmentDao(),
             )
-            val result = runCatching { retirer.retire(segmentId) }
+            val result = runCatching {
+                stores.retireFailedSegment(segmentId, retirer) { stores.segmentDestination(applicationContext) }
+            }
                 .onFailure { error ->
                     android.util.Log.w("PhoneShellActivity", "failed to retire held segment: ${error.javaClass.simpleName}")
                 }
@@ -1541,7 +1553,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 contact = contact,
                                 firstReceiptEpochMs = first,
                                 storageLow = { filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES },
-                                heldOnPhone = { dao.heldOnPhone() },
+                                heldOnPhone = { dao.heldOnPhone(stores.segmentDestination(applicationContext).instanceId) },
                                 playServicesAvailable = {
                                     com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance()
                                         .isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS
@@ -1582,6 +1594,10 @@ class PhoneShellActivity : ComponentActivity() {
             val statusNow = statusViewModel.nowEpochMs
             LaunchedEffect(statusState) { armMidnight() }
             var pairingSnapshot by remember { mutableStateOf(displayedSnapshot()) }
+            val destination = segmentDestination(pairingSnapshot, live)
+            LaunchedEffect(destination) {
+                if (heldSegmentsRequested) refreshHeldFailedSegments()
+            }
             var journalConfirmed by remember {
                 val snapshot = displayedSnapshot()
                 mutableStateOf(
@@ -2091,6 +2107,7 @@ class PhoneShellActivity : ComponentActivity() {
                         keyedViewer = null
                     }
                     if (live == null || live !== journal.observed.value) return@LaunchedEffect
+                    statusViewModel.refresh()
                     approval.observe(live)
                     if (admitted != null) {
                         clearPendingNotice()
@@ -2445,7 +2462,7 @@ class PhoneShellActivity : ComponentActivity() {
                 LocalPhoneStatusNow provides PhoneStatusNow { statusNow },
                 LocalPhoneIntake provides intakeSnapshot,
                 LocalPhoneHeldSegments provides PhoneHeldSegmentsBinding(
-                    items = heldFailedSegments,
+                    items = heldFailedSegments?.takeIf { it.first == destination }?.second.orEmpty(),
                     onRefresh = { refreshHeldFailedSegments() },
                     onRemove = { segmentId, onDone -> retireHeldFailedSegment(segmentId, onDone) },
                 ),

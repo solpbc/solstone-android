@@ -266,7 +266,7 @@ fun PhoneTechnicalDetailsPane(
     val localHeld = LocalPhoneHeldSegments.current
     val effectiveHeld = heldSegments ?: localHeld.items
     val effectiveRemove = onRemoveHeldSegment ?: localHeld.onRemove
-    var pendingConfirm by remember { mutableStateOf<HeldFailedSegmentUi?>(null) }
+    var pendingConfirm by remember(effectiveHeld) { mutableStateOf<HeldFailedSegmentUi?>(null) }
     var removeFailedId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (heldSegments == null) localHeld.onRefresh()

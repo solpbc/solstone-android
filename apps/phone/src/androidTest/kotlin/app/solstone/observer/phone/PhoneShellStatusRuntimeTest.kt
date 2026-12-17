@@ -88,6 +88,37 @@ class PhoneShellStatusRuntimeTest {
     }
 
     @Test
+    fun refusedAudioReturnsToWaitingBeforeAnotherJournalAttemptsIt() {
+        val container = preparedSeededContainer {
+            seedEvidence(context, "refused", listOf("audio"), MAIN_STREAM, QueueState.FAILED)
+        }
+        pair(container)
+        val dao = container.persistenceDatabase().segmentDao()
+        dao.recordAttempt("refused", 1, 100L, "A")
+        dao.recordFailure("refused", 422, "hard failure")
+        var journal = "A"
+        val reader = app.solstone.observer.harness.RealBacklogStatusReader(
+            dao = dao,
+            plStatus = { app.solstone.observer.harness.HarnessPlStatus.Reachable(200) },
+            currentJournalId = { journal },
+        )
+        assertEquals(0, reader.read().pendingCount)
+        journal = "B"
+        val backlog = reader.read()
+        assertEquals(1, backlog.pendingCount)
+        assertEquals(listOf("audio"), backlog.pendingSourceIds)
+        val snapshot = app.solstone.observer.formfactor.phone.phoneStatusSnapshotOf(
+            backlog, emptyList(), false, true, false,
+        )
+        assertEquals(true, snapshot.status.waitingForApproval())
+
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            openStatusPane()
+            composeRule.onNodeWithTag("waitingRow-audio").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun multiSourceSingleSegmentRendersPrimaryOriginRowOnly() {
         val container = preparedSeededContainer {
             seedEvidence(

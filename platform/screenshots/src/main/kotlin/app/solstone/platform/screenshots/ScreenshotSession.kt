@@ -121,6 +121,7 @@ class ScreenshotSession internal constructor(
     private val onSealed: () -> Unit,
     private val onChanged: () -> Unit,
     private val folder: SafFolder,
+    private val currentJournalId: () -> String? = { null },
 ) {
     constructor(
         context: Context,
@@ -131,9 +132,10 @@ class ScreenshotSession internal constructor(
         ownerStopped: () -> Boolean,
         onSealed: () -> Unit,
         onChanged: () -> Unit,
+        currentJournalId: () -> String? = { null },
     ) : this(
         context, database, spoolDir, wishOn, setEnabled, ownerStopped, onSealed, onChanged,
-        SafFolder(context.applicationContext.contentResolver),
+        SafFolder(context.applicationContext.contentResolver), currentJournalId,
     )
 
     private val appContext = context.applicationContext
@@ -699,6 +701,7 @@ class ScreenshotSession internal constructor(
 
     private fun refresh() {
         val progress = backfillProgress(book)
+        val instance = currentJournalId()
         val waiting = book.staged.count { staged ->
             val row = delivery.receipt(staged.segmentId)
             row == null || (
@@ -706,7 +709,7 @@ class ScreenshotSession internal constructor(
                     row.state != app.solstone.core.model.QueueState.EVICTED &&
                     row.lastError != DISCARDED_LOCALLY &&
                     row.lastError != "removed_in_journal" &&
-                    !isUnfixableFailedSegment(row)
+                    !isUnfixableFailedSegment(row, instance)
                 )
         }
         ui = ScreenshotUi(

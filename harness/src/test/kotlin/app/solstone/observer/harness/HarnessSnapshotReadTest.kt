@@ -347,8 +347,8 @@ class HarnessSnapshotReadTest {
             override fun recordFailure(id: String, code: Int?, error: String?): Int = 0
             override fun upsertSyncState(row: SyncStateRow) = Unit
             override fun syncState(): SyncStateRow? = null
-            override fun pendingCount(stream: String): Int = if (stream == CALENDAR_STREAM) 2 else 0
-            override fun pendingSourceIds(stream: String): List<String> = emptyList()
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int = if (stream == CALENDAR_STREAM) 2 else 0
+            override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
             override fun segmentState(id: String): QueueState? = null
             override fun updateState(id: String, state: QueueState): Int = 0
             override fun deleteFilesBySegmentId(segmentId: String): Int = 0

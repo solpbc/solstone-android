@@ -324,6 +324,25 @@ class SyncWorkerGateTest {
         }
 
     @Test
+    fun retirementWaitsForTheDrainAndRechecksAuthority() {
+        val stores = createStores(enablePush = false).first
+        val retirer = app.solstone.platform.persistence.room.FailedSegmentRetirer(temp.newFolder().toPath(), dummyDao())
+        val busy = app.solstone.platform.persistence.room.FailedSegmentRetirementResult.InFlight
+        assertTrue(SyncDrainGate.tryAcquire())
+        try {
+            assertEquals(busy, stores.retireFailedSegment("id", retirer) { error("gate busy") })
+        } finally {
+            SyncDrainGate.release()
+        }
+        assertEquals(busy, stores.retireFailedSegment("id", retirer) { SegmentDestination(null, false) })
+        assertEquals(
+            app.solstone.platform.persistence.room.FailedSegmentRetirementResult.Retired,
+            stores.retireFailedSegment("id", retirer) { SegmentDestination("B", true) },
+        )
+        assertFalse(SyncDrainGate.inUse())
+    }
+
+    @Test
     fun gateBusyReturnsRetryWithoutSendClaim() {
         val (stores, graph, _) = createStores(enablePush = false)
         graph.installOrReplace(testHome("sha256:cert-1"), testCred(), DirectEndpoint("10.0.0.1", 7657), true)

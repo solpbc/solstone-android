@@ -167,8 +167,8 @@ class RealSeamsTest {
             app.solstone.core.sources.SCREENSHOTS_STREAM to 4,
         )
         val dao = object : TestSegmentDao() {
-            override fun pendingCount(stream: String): Int = countsByStream[stream] ?: 0
-            override fun pendingSourceIds(stream: String): List<String> = when (stream) {
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int = countsByStream[stream] ?: 0
+            override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = when (stream) {
                 app.solstone.core.sources.MAIN_STREAM -> listOf("audio")
                 else -> listOf(stream)
             }
@@ -666,6 +666,21 @@ class RealSeamsTest {
     }
 
     @Test
+    fun liveJournalBacklogOverridesCachedZeroWithoutLosingTimestamps() {
+        val dao = object : TestSegmentDao() {
+            override fun syncState() = SyncStateRow(pendingCount = 0, lastSuccessAt = 42L, lastFailureAt = null)
+            override fun pendingCount(stream: String, homeInstanceId: String?): Int =
+                if (stream == app.solstone.core.sources.MAIN_STREAM && homeInstanceId == "B") 1 else 0
+        }
+        var journal = "A"
+        val reader = RealEvidenceReader(dao, currentJournalId = { journal })
+        assertEquals(0, reader.syncState().pendingCount)
+        journal = "B"
+        assertEquals(1, reader.syncState().pendingCount)
+        assertEquals(42L, reader.syncState().lastSuccessAt)
+    }
+
+    @Test
     fun realEvidenceReaderPendingCountIncludesWaitingImports() {
         val reader = RealEvidenceReader(
             dao = TestSegmentDao(),
@@ -715,8 +730,8 @@ class RealSeamsTest {
         override fun recordFailure(id: String, code: Int?, error: String?): Int = 0
         override fun upsertSyncState(row: SyncStateRow) = Unit
         override fun syncState(): SyncStateRow? = null
-        override fun pendingCount(stream: String): Int = 0
-        override fun pendingSourceIds(stream: String): List<String> = emptyList()
+        override fun pendingCount(stream: String, homeInstanceId: String?): Int = 0
+        override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
         override fun segmentState(id: String): QueueState? = null
         override fun updateState(id: String, state: QueueState): Int = 0
         override fun deleteFilesBySegmentId(segmentId: String): Int = 0

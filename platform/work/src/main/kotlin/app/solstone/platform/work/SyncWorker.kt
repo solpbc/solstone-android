@@ -518,11 +518,12 @@ private fun sync(
                 override fun recordFailure(id: String, code: Int?, error: String?): Int = drainStore.recordFailure(id, code, error)
                 override fun upsertSyncState(row: SyncStateRow) = drainStore.upsertSyncState(row)
                 override fun syncState(): SyncStateRow? = drainStore.syncState()
-                override fun pendingCount(stream: String): Int = drainStore.pendingCount(stream)
-                override fun pendingSourceIds(stream: String): List<String> =
+                override fun pendingCount(stream: String, homeInstanceId: String?): Int = drainStore.pendingCount(stream, homeInstanceId)
+                override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> =
                     drainablePendingSourceIds(
                         drainStore.segmentsForDrain(),
                         stream,
+                        homeInstanceId,
                     ) { id -> drainStore.filesBySegmentId(id) }
                 override fun segmentState(id: String): QueueState? = drainStore.segmentRow(id)?.state
                 override fun updateState(id: String, state: QueueState): Int {

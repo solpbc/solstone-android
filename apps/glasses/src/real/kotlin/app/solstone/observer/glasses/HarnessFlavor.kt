@@ -25,6 +25,7 @@ import app.solstone.platform.fgs.captureForegroundTypesFromTokens
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 import app.solstone.platform.power.AndroidDeviceFingerprintProvider
 import app.solstone.platform.power.OemGuidanceCatalog
+import app.solstone.platform.work.segmentDestination
 import app.solstone.platform.work.syncStores
 import java.nio.file.Path
 
@@ -40,7 +41,7 @@ fun createGlassesHarnessFlavor(
     val stores = syncStores(context)
     val external = (context.getExternalFilesDir(null) ?: context.filesDir.resolve("exports-external")).toPath()
     val guidance = OemGuidanceCatalog.select(AndroidDeviceFingerprintProvider().fingerprint())
-    val evidenceReader = RealEvidenceReader(database.segmentDao())
+    val evidenceReader = RealEvidenceReader(database.segmentDao(), currentJournalId = { stores.segmentDestination(context).instanceId })
     val syncEnqueue = RealSyncEnqueue(context, GLASSES_STREAM)
     val packaged = RealAudioFeedback(context)
     val networkAvailability = AndroidNetworkAvailability(context)
