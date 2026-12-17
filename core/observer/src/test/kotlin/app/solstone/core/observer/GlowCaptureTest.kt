@@ -92,6 +92,16 @@ class GlowCaptureTest {
         assertEquals(1, GlowDelivery(root).pending())
     }
 
+    @Test fun longWritingKeepsItsID() {
+        val draft = open()
+        draft.typing(0)
+        draft.edit("last", 325000)
+        draft.finish(325000)
+        draft.seal()
+        assertEquals("25000", sealed(draft.id).resolve("finish").json()["duration_ms"].toString())
+        assertFalse(sealed(draft.id).resolve("session").exists())
+    }
+
     @Test fun windowsSurviveRecoveryAndSendWithSession() {
         val capture = open()
         capture.samples(299000, ByteArray(64000) { (it / 32000).toByte() })
@@ -118,6 +128,17 @@ class GlowCaptureTest {
         })
         val queue = GlowDelivery(root).apply { pair("a") }
         val journal = Journal()
+        val packed = root.resolve("active").resolve(capture.id).resolve("packed")
+        assertTrue(packed.mkdirs())
+        packed.parentFile!!.resolve("opened").writeText(at.toString())
+        val last = windows.last().parentFile!!
+        val bytes = last.resolve("parts/finish").readBytes()
+        assertTrue(last.renameTo(packed.resolve(last.name)))
+        queue.sync(journal, "a") { true }
+        assertEquals(2, journal.sessions.size)
+        assertTrue(GlowCapture.recover(root))
+        assertEquals(1, queue.pending())
+        assertContentEquals(bytes, last.resolve("parts/finish").readBytes())
         queue.sync(journal, "a") { true }
         assertEquals(listOf(capture.id, capture.id, capture.id), journal.sessions.toList())
         assertTrue(GlowCapture.recover(root))

@@ -243,15 +243,13 @@ class GlowCapture private constructor(
             val staging = dir.resolve("packing")
             if (staging.exists()) check(staging.deleteRecursively())
             check(staging.mkdir())
+            data class Window(val start: Long, val end: Long, val times: List<List<Long>>, val text: String)
+            val windows = mutableListOf<Window>()
             var from = 0L
             do {
                 var until = minOf(duration, from + window)
                 if (duration - until in 1..2999L) until -= 3000
                 val last = until == duration
-                val id = if (duration > window) UUID.randomUUID().toString() else dir.name
-                val folder = staging.resolve(id)
-                val out = folder.resolve("parts")
-                check(out.mkdirs())
                 var text = ""
                 val times = intervals.mapIndexedNotNull { i, (a, b) ->
                     val lo = maxOf(a, from)
@@ -260,15 +258,28 @@ class GlowCapture private constructor(
                     if (i == intervals.lastIndex && hi == b) text = record?.get("text") as? String ?: ""
                     listOf(lo - from, hi - from)
                 }
+                if (text.isNotEmpty() || media.any { file ->
+                        val fields = file.nameWithoutExtension.split('-')
+                        val start = fields[2].toLong()
+                        val bytes = clips[file]?.second ?: if (fields[1] == "voice") file.length() - 44 else 1L
+                        start * 32 + bytes > from * 32 && (start < until || last)
+                    }) windows.add(Window(from, until, times, text))
+                from = until
+            } while (from < duration)
+            for ((from, until, times, text) in windows) {
+                val last = until == duration
+                val id = if (windows.size > 1) UUID.randomUUID().toString() else dir.name
+                val folder = staging.resolve(id)
+                val out = folder.resolve("parts")
+                check(out.mkdirs())
                 val exists = pack(out, id, opened.plusNanos(from * 1_000_000).format(format), from, until, last,
                     media, clips, times, text)
                 if (exists) {
-                    if (duration > window) out.resolve("session").commitBytes(dir.name.toByteArray())
+                    if (windows.size > 1) out.resolve("session").commitBytes(dir.name.toByteArray())
                     out.forceDirectory()
                     folder.forceDirectory()
                 } else check(folder.deleteRecursively())
-                from = until
-            } while (from < duration)
+            }
             staging.forceDirectory()
             Files.move(staging.toPath(), packed.toPath(), StandardCopyOption.ATOMIC_MOVE)
             dir.forceDirectory()
