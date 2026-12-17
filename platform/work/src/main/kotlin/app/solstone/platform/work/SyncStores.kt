@@ -194,6 +194,8 @@ fun forgetPushAfterCleared(stores: SyncStores) {
     stores.journalBrowserOrigins?.clear()
 }
 
+internal fun resetSyncStoresForTest() = SyncStoresHolder.resetForTest()
+
 private object SyncStoresHolder {
     private var keyed: KeyedJournal? = null
 
@@ -358,6 +360,23 @@ private object SyncStoresHolder {
                 }
             }
         }
+
+    fun resetForTest() = synchronized(this) {
+        keyed = null
+        publisher = null
+        mutator = null
+        jvCoordinator = null
+        raCoordinator = null
+        jiCoordinator = null
+        journalConfirmationStore = null
+        pairingRefusalStore = null
+        handshakeGuard = null
+        pairingMigrationOwner = null
+        pushCoordinator = null
+        pushAttempted = false
+        pushInstall = null
+        journalBrowserOrigins = null
+    }
 }
 
 /**

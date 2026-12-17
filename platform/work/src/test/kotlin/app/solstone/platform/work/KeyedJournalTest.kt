@@ -319,7 +319,7 @@ class KeyedJournalTest {
         val browser = admission.browser()
         assertEquals(2, fake.poisonReads)
         var chunks = 0
-        var trailers = false
+        var hasTrailers = false
         var completed = false
         var callbackStartReads = -1
         val sink = object : BrowserResponseSink {
@@ -331,8 +331,8 @@ class KeyedJournalTest {
                 chunks++
                 assertEquals(callbackStartReads, fake.poisonReads)
             }
-            override fun onTrailers(t: List<Pair<String, String>>) {
-                trailers = t == listOf("X-Trailer" to "1")
+            override fun onTrailers(trailers: List<Pair<String, String>>) {
+                hasTrailers = trailers == listOf("X-Trailer" to "1")
                 assertEquals(callbackStartReads, fake.poisonReads)
             }
             override fun onComplete() {
@@ -342,7 +342,7 @@ class KeyedJournalTest {
         }
         browser.requestStreaming("GET", "/stream", emptyList(), null, sink)
         assertEquals(100, chunks)
-        assertTrue(trailers)
+        assertTrue(hasTrailers)
         assertTrue(completed)
         assertEquals(3, fake.poisonReads)
         browser.close()

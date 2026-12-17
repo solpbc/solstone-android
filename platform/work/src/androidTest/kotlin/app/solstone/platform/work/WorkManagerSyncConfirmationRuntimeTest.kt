@@ -103,6 +103,7 @@ class WorkManagerSyncConfirmationRuntimeTest {
 
     @Test
     fun productionStoreReadersRefuseMixedRecordsWithoutChangingThem() {
+        resetSyncStoresForTest()
         val live = syncStores(context)
         val sealed = File(context.noBackupFilesDir, "spl2.sealed")
         val lock = File(context.noBackupFilesDir, "spl2.lock")
@@ -116,20 +117,30 @@ class WorkManagerSyncConfirmationRuntimeTest {
             check(live.endpointStore.load() == endpoint)
             check(sealed.createNewFile())
             try {
+                resetSyncStoresForTest()
                 val reopened = syncStores(context)
                 check(reopened.identityStore.load() == null)
                 check(reopened.credentialStore.load() == null)
                 check(reopened.endpointStore.loadAll().isEmpty())
                 check(sealed.length() == 0L)
             } finally {
-                check(sealed.delete())
-                check(lock.delete())
+                try {
+                    check(sealed.delete())
+                    check(lock.delete())
+                } finally {
+                    resetSyncStoresForTest()
+                }
             }
-            check(live.identityStore.load() == home)
-            check(live.credentialStore.load() == testCred)
-            check(live.endpointStore.load() == endpoint)
+            val recovered = syncStores(context)
+            check(recovered.identityStore.load() == home)
+            check(recovered.credentialStore.load() == testCred)
+            check(recovered.endpointStore.load() == endpoint)
         } finally {
-            check(live.publisher.forget() is GraphMutationResult.Cleared)
+            try {
+                check(syncStores(context).publisher.forget() is GraphMutationResult.Cleared)
+            } finally {
+                resetSyncStoresForTest()
+            }
         }
     }
 
