@@ -92,6 +92,38 @@ class GlowCaptureTest {
         assertEquals(1, GlowDelivery(root).pending())
     }
 
+    @Test fun windowsSurviveRecoveryAndSendWithSession() {
+        val capture = open()
+        capture.samples(299000, ByteArray(64000) { (it / 32000).toByte() })
+        capture.frame(true, 299999, byteArrayOf(1))
+        capture.frame(true, 300000, byteArrayOf(2))
+        capture.typing(500000)
+        capture.edit("kept", 598000)
+        capture.finish(601000)
+        assertTrue(GlowCapture.recover(root))
+        val windows = root.resolve("sealed").listFiles()!!.map { it.resolve("parts") }
+            .sortedBy { OffsetDateTime.parse(it.resolve("finish").json()["opened_at"].toString()) }
+        assertEquals(listOf("300000", "297000", "4000"), windows.map { it.resolve("finish").json()["duration_ms"].toString() })
+        assertEquals("2026-04-04T00:04:58.123-07:00", windows[1].resolve("finish").json()["opened_at"])
+        val groups = windows.map { w -> (w.resolve("0").json()["items"] as List<*>).map { it as Map<*, *> } }
+        assertEquals(listOf("299000", "299999"), groups[0].map { it["at_ms"].toString() })
+        assertEquals(listOf("0", "0"), groups[1].take(2).map { it["at_ms"].toString() })
+        repeat(2) { i ->
+            val wave = Base64.getDecoder().decode(groups[i][0]["data"] as String)
+            assertContentEquals(ByteArray(32000) { i.toByte() }, wave.copyOfRange(44, wave.size - 28))
+            assertContentEquals(ByteArray(8), wave.takeLast(8).toByteArray())
+        }
+        assertEquals(listOf("", "kept"), groups.flatten().filter { it["kind"] == "writing" }.map {
+            (parseJson(Base64.getDecoder().decode(it["data"] as String).decodeToString()) as Map<*, *>)["text"] as String
+        })
+        val queue = GlowDelivery(root).apply { pair("a") }
+        val journal = Journal()
+        queue.sync(journal, "a") { true }
+        assertEquals(listOf(capture.id, capture.id, capture.id), journal.sessions.toList())
+        assertTrue(GlowCapture.recover(root))
+        assertEquals(0, queue.pending())
+    }
+
     @Test fun continuousVoiceCheckpointsAndRestart() {
         val capture = open()
         repeat(240) { i ->
@@ -205,11 +237,13 @@ class GlowCaptureTest {
         var reply: (String, MutableMap<String, Any>) -> Int = { _, _ -> 201 }
         var status = """{"capabilities":["glow"]}"""
         var statusBytes: ByteArray? = null
+        val sessions = mutableListOf<String?>()
         val sent = mutableListOf<Pair<String, ByteArray>>()
         var bundles = 0
         var rejectBundle = false
         var bundle = bundle(emptyList())
         override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
+            if (path.endsWith("/finish")) sessions.add(headers["X-Solstone-Glow-Session"])
             fun answer(code: Int, bytes: ByteArray) = HttpResponse(code, emptyMap(), bytes)
             if (path == "/api/system/status") return answer(200, statusBytes ?: status.toByteArray())
             if (path.endsWith("/bundle")) { bundles++; check(!rejectBundle); return answer(200, bundle) }

@@ -5,6 +5,7 @@ package app.solstone.core.observer
 
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
+import app.solstone.core.segment.MAX_SEGMENT_LEN_SECONDS
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -193,20 +194,19 @@ class GlowCapture private constructor(
             return ok
         }
 
-        private fun wav(pcm: ByteArray, offset: Long): ByteArray =
-            ByteBuffer.allocate(72 + pcm.size).order(ByteOrder.LITTLE_ENDIAN)
-                .put("RIFF".toByteArray()).putInt(64 + pcm.size).put("WAVEfmt ".toByteArray())
+        private fun wav(pcm: ByteArray, offset: Long, marked: Boolean): ByteArray =
+            ByteBuffer.allocate((if (marked) 72 else 44) + pcm.size).order(ByteOrder.LITTLE_ENDIAN)
+                .put("RIFF".toByteArray()).putInt((if (marked) 64 else 36) + pcm.size).put("WAVEfmt ".toByteArray())
                 .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000).putShort(2).putShort(16)
                 .put("data".toByteArray()).putInt(pcm.size).put(pcm)
-                .put("LIST".toByteArray()).putInt(20).put("glw1samp".toByteArray()).putInt(8)
-                .putLong(offset).array()
+                .apply { if (marked) put("LIST".toByteArray()).putInt(20).put("glw1samp".toByteArray()).putInt(8).putLong(offset) }
+                .array()
 
         private fun freeze(dir: File, failedEdit: Boolean = false) {
             val root = dir.parentFile!!.parentFile!!
             val queue = root.resolve("sealed").apply { mkdirs() }
-            val id = dir.name
-            val sealed = queue.resolve(id)
-            if (sealed.exists()) return
+            val packed = dir.resolve("packed")
+            if (packed.exists()) return publish(dir, packed, queue)
             val media = checkNotNull(dir.listFiles()).filter { it.extension == "media" || it.extension == "clip" }
                 .sortedBy { it.name.substringBefore('-').toInt() }
             val clips = media.filter { it.extension == "clip" }.associateWith { marker ->
@@ -231,10 +231,62 @@ class GlowCapture private constructor(
                 retire(dir)
                 return
             }
-            // Build under the active directory. One rename publishes both the
-            // frozen bytes and their source without a second recoverable copy.
-            val out = dir.resolve("parts")
-            if (out.exists()) check(out.deleteRecursively())
+            val raw = (record?.get("typing_ms") as? List<*>).orEmpty()
+            val intervals = raw.mapIndexed { i, entry ->
+                val pair = entry as List<*>
+                val active = record?.get("active") == true && i == raw.lastIndex
+                (pair[0] as Number).toLong() to if (active) duration else (pair[1] as Number).toLong()
+            }
+            val opened = OffsetDateTime.parse(dir.resolve("opened").readText())
+            val format = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSxxx", java.util.Locale.ROOT)
+            val window = MAX_SEGMENT_LEN_SECONDS * 1000
+            val staging = dir.resolve("packing")
+            if (staging.exists()) check(staging.deleteRecursively())
+            check(staging.mkdir())
+            var from = 0L
+            do {
+                var until = minOf(duration, from + window)
+                if (duration - until in 1..2999L) until -= 3000
+                val last = until == duration
+                val id = if (duration > window) UUID.randomUUID().toString() else dir.name
+                val folder = staging.resolve(id)
+                val out = folder.resolve("parts")
+                check(out.mkdirs())
+                var text = ""
+                val times = intervals.mapIndexedNotNull { i, (a, b) ->
+                    val lo = maxOf(a, from)
+                    val hi = minOf(b, until)
+                    if (lo > hi || lo == hi && (a != b || lo == until && !last)) return@mapIndexedNotNull null
+                    if (i == intervals.lastIndex && hi == b) text = record?.get("text") as? String ?: ""
+                    listOf(lo - from, hi - from)
+                }
+                val exists = pack(out, id, opened.plusNanos(from * 1_000_000).format(format), from, until, last,
+                    media, clips, times, text)
+                if (exists) {
+                    if (duration > window) out.resolve("session").commitBytes(dir.name.toByteArray())
+                    out.forceDirectory()
+                    folder.forceDirectory()
+                } else check(folder.deleteRecursively())
+                from = until
+            } while (from < duration)
+            staging.forceDirectory()
+            Files.move(staging.toPath(), packed.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            dir.forceDirectory()
+            publish(dir, packed, queue)
+        }
+
+        // Only drain complete sends. On recovery, a moved or acknowledged window stays gone.
+        private fun publish(dir: File, packed: File, queue: File) {
+            for (child in checkNotNull(packed.listFiles())) {
+                Files.move(child.toPath(), queue.resolve(child.name).toPath(), StandardCopyOption.ATOMIC_MOVE)
+                queue.forceDirectory()
+                packed.forceDirectory()
+            }
+            retire(dir)
+        }
+
+        private fun pack(out: File, id: String, opened: String, from: Long, until: Long, last: Boolean,
+                         media: List<File>, clips: Map<File, Pair<File, Long>>, times: List<List<Long>>, text: String): Boolean {
             val hash = MessageDigest.getInstance("SHA-256")
             var index = 0
             val items = ArrayList<String>()
@@ -263,28 +315,30 @@ class GlowCapture private constructor(
                 val fields = file.nameWithoutExtension.split('-')
                 val start = fields[2].toLong()
                 val clip = clips[file]
-                if (clip == null) {
-                    add(fields[1], start, file.readBytes())
+                if (clip == null && fields[1] != "voice") {
+                    if (start >= from && (start < until || last)) add(fields[1], start - from, file.readBytes())
                     continue
                 }
-                val (recording, length) = clip
-                java.io.DataInputStream(recording.inputStream()).use { input ->
+                val header = if (clip == null) 44L else 0L
+                val length = clip?.second ?: (file.length() - header)
+                check(length > 0 && length % 2 == 0L)
+                val begin = maxOf(0L, (from - start) * 32)
+                val end = minOf(length, (until - start) * 32 + if (last) 30 else 0)
+                if (begin >= end) continue
+                java.io.RandomAccessFile(clip?.first ?: file, "r").use { input ->
+                    input.seek(header + begin)
                     var offset = 0L
-                    while (offset < length) {
-                        val pcm = ByteArray(minOf(1_920_000L, length - offset).toInt())
+                    while (offset < end - begin) {
+                        val pcm = ByteArray(minOf(1_920_000L, end - begin - offset).toInt())
                         input.readFully(pcm)
-                        add("voice", start + offset / 32, wav(pcm, offset / 2))
+                        add("voice", start + (begin + offset) / 32 - from, wav(pcm, offset / 2, clip != null))
                         offset += pcm.size
                     }
                 }
             }
-            if (record != null) {
-                val intervals = record["typing_ms"] as List<*>
-                val times = if (record["active"] == true) {
-                    val last = intervals.last() as List<*>
-                    intervals.dropLast(1) + listOf(listOf(last.first(), duration))
-                } else intervals
-                val data = toJson(mapOf("typing_ms" to times, "text" to record["text"]))
+            if (items.isEmpty() && index == 0 && text.isEmpty()) return false
+            if (times.isNotEmpty()) {
+                val data = toJson(mapOf("typing_ms" to times, "text" to text))
                     .encodeToByteArray(throwOnInvalidSequence = true)
                 var offset = 0
                 while (offset < data.size) {
@@ -296,14 +350,10 @@ class GlowCapture private constructor(
             flush()
             out.resolve("finish").commitJson(mapOf(
                 "v" to 1, "source" to "glow", "id" to id, "owner" to true,
-                "opened_at" to dir.resolve("opened").readText(), "duration_ms" to duration,
+                "opened_at" to opened, "duration_ms" to until - from,
                 "parts" to index, "parts_sha256" to hash.digest().hexDigest(),
             ))
-            dir.forceDirectory()
-            Files.move(dir.toPath(), sealed.toPath(), StandardCopyOption.ATOMIC_MOVE)
-            queue.forceDirectory()
-            dir.parentFile!!.forceDirectory()
-            sealed.listFiles()?.filter { it.isFile }?.forEach { it.delete() }
+            return true
         }
 
         internal fun retire(dir: File) {

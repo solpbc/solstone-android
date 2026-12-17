@@ -242,7 +242,8 @@ class GlowDelivery(
             val file = if (final) finish else parts.resolve(index.toString())
             require(file.length() in 1..GLOW_PART_LIMIT.toLong())
             val data = file.readBytes()
-            val response = post(client, if (final) "finish" else "part", data, current)
+            val session = parts.resolve("session").takeIf { final && it.exists() }?.readText()
+            val response = post(client, if (final) "finish" else "part", data, current, session)
             if (!current()) return GlowResult.CHANGED
             if (response.status == 401 || response.status == 403) return GlowResult.REFUSED
             if (response.status in listOf(404, 405)) return refreshAfterMissing(client, current)
@@ -281,7 +282,7 @@ class GlowDelivery(
         return GlowResult.CHANGED
     }
 
-    private fun post(client: PlHttpClient, path: String, bytes: ByteArray, current: () -> Boolean): HttpResponse {
+    private fun post(client: PlHttpClient, path: String, bytes: ByteArray, current: () -> Boolean, session: String?): HttpResponse {
         val stream = bytes.inputStream()
         val body = object : StreamingBody {
             override val contentLength = bytes.size.toLong()
@@ -291,6 +292,7 @@ class GlowDelivery(
             }
             override fun close() = stream.close()
         }
-        return body.use { client.requestStreaming("POST", "$BASE/$path", headers, it, 65536) }
+        val fields = if (session == null) headers else headers + ("X-Solstone-Glow-Session" to session)
+        return body.use { client.requestStreaming("POST", "$BASE/$path", fields, it, 65536) }
     }
 }
