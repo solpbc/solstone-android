@@ -45,6 +45,9 @@ class KeyedSlotTest {
     private class TestProtector : SecretProtector {
         val key = KeyGenerator.getInstance("AES").generateKey()
         var lastPlain = byteArrayOf()
+        var unprotects = 0
+        var failUnprotect = false
+        var onUnprotect: (() -> Unit)? = null
         override fun protect(plaintext: ByteArray): ByteArray {
             lastPlain = plaintext
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -53,6 +56,9 @@ class KeyedSlotTest {
         }
 
         override fun unprotect(wrapped: ByteArray): ByteArray {
+            unprotects++
+            onUnprotect?.invoke()
+            check(!failUnprotect)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, wrapped, 0, 12))
             return cipher.doFinal(wrapped, 12, wrapped.size - 12).also { lastPlain = it }
@@ -62,6 +68,7 @@ class KeyedSlotTest {
     private class TestPublication : Publication {
         var fail = ""
         var replaced = false
+        var dirSyncs = 0
         var onSync: (() -> Unit)? = null
         override fun sync(output: FileOutputStream) {
             check(fail != "file")
@@ -73,6 +80,7 @@ class KeyedSlotTest {
             replaced = true
         }
         override fun syncDirectory(dir: File) {
+            dirSyncs++
             onSync?.invoke()
             check(fail != "directory" || !replaced)
             FileChannel.open(dir.toPath(), READ).use { it.force(true) }
@@ -92,14 +100,14 @@ class KeyedSlotTest {
         )
     }
 
-    private fun reach(phase: Phase): KeyedSnapshot {
-        val empty = slot.current()
+    private fun reach(phase: Phase, targetSlot: KeyedSlot = slot): KeyedSnapshot {
+        val empty = targetSlot.current()
         if (phase == Phase.Vacant) return empty
-        val stored = slot.stage(empty, generation())
+        val stored = targetSlot.stage(empty, generation())
         if (phase == Phase.Unconfirmed) return stored
-        val approved = slot.change(stored, KeyedChange.Approve)
+        val approved = targetSlot.change(stored, KeyedChange.Approve)
         if (phase == Phase.Approved) return approved
-        return slot.change(approved, KeyedChange.TrafficOk)
+        return targetSlot.change(approved, KeyedChange.TrafficOk)
     }
 
     private val legacy = File(root, "pl")
@@ -274,6 +282,7 @@ class KeyedSlotTest {
             return object : Admitted {
                 override val handle = 1L
                 override fun current() = guard.handoff()
+                override fun isIntact() = guard.isIntact()
                 override fun close() {
                     closes++
                     if (revokeOnClose) check(guard.guard(2))
@@ -288,16 +297,17 @@ class KeyedSlotTest {
         assertSame(KeyedSetup.Empty, setup.rejoin(null) { false })
         assertFalse(target.exists())
         File(root, "spl2.lock").createNewFile()
-        assertSame(KeyedSetup.Unavailable, setup.rejoin(null) { false })
+        val reopened = KeyedSetup(open(), graph()::reserveKeyed, transport)
+        assertSame(KeyedSetup.Unavailable, reopened.rejoin(null) { false })
         assertFalse(target.exists())
         reach(Phase.Unconfirmed)
-        val compare = assertIs<KeyedSetup.Compare>(setup.resume())
-        assertSame(KeyedSetup.Stale, setup.rejoin(null) { false })
+        val compare = assertIs<KeyedSetup.Compare>(reopened.resume())
+        assertSame(KeyedSetup.Stale, reopened.rejoin(null) { false })
         assertEquals(0, transport.opens)
-        val pending = assertIs<KeyedSetup.Pending>(setup.answer(compare, true) { false })
-        assertSame(KeyedSetup.Stale, setup.rejoin(null) { false })
+        val pending = assertIs<KeyedSetup.Pending>(reopened.answer(compare, true) { false })
+        assertSame(KeyedSetup.Stale, reopened.rejoin(null) { false })
         assertEquals(1, transport.opens)
-        assertSame(KeyedSetup.Empty, setup.abandon(pending) { false })
+        assertSame(KeyedSetup.Empty, reopened.abandon(pending) { false })
     }
 
     @Test fun workerCannotRejoinUntilPreparationSucceedsForTheConfirmedPairing() {
@@ -387,11 +397,12 @@ class KeyedSlotTest {
             assertSame(KeyedSetup.Unavailable, setup.submit(invite(), "phone") { false })
         }
         assertTrue(File(root, "spl2.lock").createNewFile())
-        assertFailsWith<IOException> { graph.reserveLegacy() }
-        assertSame(KeyedSetup.Empty, setup.resume())
-        graph.reserveLegacy().close()
+        val afterLock = graph()
+        assertFailsWith<IOException> { afterLock.reserveLegacy() }
+        assertSame(KeyedSetup.Empty, afterLock.keyedSetup.resume())
+        afterLock.reserveLegacy().close()
         target.writeBytes(byteArrayOf(1))
-        assertSame(KeyedSetup.Unavailable, setup.resume())
+        assertSame(KeyedSetup.Unavailable, graph().keyedSetup.resume())
         assertContentEquals(byteArrayOf(1), target.readBytes())
     }
 
@@ -548,13 +559,24 @@ class KeyedSlotTest {
 
     @Test fun cancellationDuringLastDiskReadPreventsHandoff() {
         val confirmed = reach(Phase.Confirmed)
+        val warm = RevisionGuard(slot, confirmed, null)
+        val syncsBefore = disk.dirSyncs
+        val unprotectsBefore = protector.unprotects
+        assertTrue(warm.handoff())
+        assertEquals(syncsBefore, disk.dirSyncs)
+        assertEquals(unprotectsBefore, protector.unprotects)
+
         var cancelled = false
-        val owner = RevisionGuard(slot, confirmed) { cancelled }
-        disk.onSync = { cancelled = true }
-        assertFalse(owner.handoff())
+        val owner = RevisionGuard(open(), confirmed) { cancelled }
+        protector.onUnprotect = { cancelled = true }
+        try {
+            assertFalse(owner.handoff())
+        } finally {
+            protector.onUnprotect = null
+        }
         assertTrue(cancelled)
         assertFalse(owner.guard(0))
-        assertTrue(slot.isConfirmed(confirmed))
+        assertTrue(slot.current().let { it.phase == Phase.Confirmed && it.revision == confirmed.revision })
     }
 
     @Test fun failedOrMissingDestroyReceiptNeverReleasesTheLease() {
@@ -665,9 +687,13 @@ class KeyedSlotTest {
         val guard = RevisionGuard(slot, record, null)
         val failed = assertFailsWith<ForgetInterrupted> {
             guard.forget(lease, {
-                disk.onSync = { error("transient") }
-                assertFailsWith<SlotUnavailable> { guard.handoff() }
-                disk.onSync = null
+                protector.failUnprotect = true
+                try {
+                    assertFailsWith<SlotUnavailable> { guard.proof(ByteArray(256)) }
+                } finally {
+                    protector.failUnprotect = false
+                }
+                assertFalse(slot.isFenced(record))
                 lease.close()
                 assertFails { graph.reserveKeyed() }
             }) { fail("storage failure must not clear") }
@@ -718,13 +744,14 @@ class KeyedSlotTest {
         )
         for (phase in Phase.entries) for (action in KeyedChange.entries) {
             target.delete()
-            val original = reach(phase)
+            val currentSlot = open()
+            val original = reach(phase, currentSlot)
             val next = allowed[phase]?.get(action)
             if (next == null) {
-                assertFailsWith<SlotUnavailable> { slot.change(original, action) }
+                assertFailsWith<SlotUnavailable> { currentSlot.change(original, action) }
                 assertEquals(original.revision, open().current().revision)
             } else {
-                val changed = slot.change(original, action)
+                val changed = currentSlot.change(original, action)
                 assertEquals(next, changed.phase)
                 assertNotEquals(original.revision, changed.revision)
                 assertFailsWith<SlotUnavailable> { open().change(original, action) }
@@ -737,7 +764,7 @@ class KeyedSlotTest {
         val staged = reach(Phase.Unconfirmed)
         assertFailsWith<SlotUnavailable> { slot.withProof(staged) { fail() } }
         val approved = slot.change(staged, KeyedChange.Approve)
-        assertFalse(open().isConfirmed(approved))
+        assertFalse(open().current().let { it.phase == Phase.Confirmed && it.revision == approved.revision })
         var borrowed: KeyedMaterial? = null
         slot.withProof(approved) {
             borrowed = it
@@ -748,7 +775,7 @@ class KeyedSlotTest {
         assertTrue(checkNotNull(borrowed).device.all { it == 0.toByte() })
         assertTrue(protector.lastPlain.all { it == 0.toByte() })
         val confirmed = open().change(approved, KeyedChange.TrafficOk)
-        assertTrue(slot.isConfirmed(confirmed))
+        assertTrue(slot.current().let { it.phase == Phase.Confirmed && it.revision == confirmed.revision })
         assertFailsWith<SlotUnavailable> { slot.withProof(approved) { fail() } }
         assertFalse(target.readBytes().toString(Charsets.ISO_8859_1).contains("M".repeat(64)))
     }
@@ -815,8 +842,8 @@ class KeyedSlotTest {
             protector.protect(plain.copyOf().apply { this[3] = 2 }),
         )) {
             target.writeBytes(bad)
-            assertFailsWith<SlotUnavailable> { slot.current() }
-            assertFailsWith<SlotUnavailable> { slot.change(expected, KeyedChange.Revoked) }
+            assertFailsWith<SlotUnavailable> { open().current() }
+            assertFailsWith<SlotUnavailable> { open().change(expected, KeyedChange.Revoked) }
             assertContentEquals(bad, target.readBytes())
         }
     }
@@ -845,5 +872,191 @@ class KeyedSlotTest {
             assertEquals(Phase.Vacant, vacant.phase)
             assertEquals(vacant.revision, slot.current().revision)
         }
+    }
+
+    @Test fun warmReadsSkipSyncAndDecryptWhileColdAndInvalidationReload() {
+        val vacant = reach(Phase.Vacant)
+        var syncs = disk.dirSyncs
+        var unprotects = protector.unprotects
+        repeat(10) {
+            assertEquals(vacant.revision, slot.current().revision)
+            assertEquals(vacant.revision, slot.stored()?.revision)
+            assertEquals(vacant.revision, slot.existing()?.revision)
+            assertTrue(slot.permitsLegacy())
+        }
+        assertEquals(syncs, disk.dirSyncs)
+        assertEquals(unprotects, protector.unprotects)
+
+        val confirmed = reach(Phase.Confirmed)
+        val guard = RevisionGuard(slot, confirmed, null)
+        syncs = disk.dirSyncs
+        unprotects = protector.unprotects
+        repeat(10) {
+            assertEquals(confirmed.revision, slot.current().revision)
+            assertEquals(confirmed.revision, slot.stored()?.revision)
+            assertEquals(confirmed.revision, slot.existing()?.revision)
+            assertFalse(slot.permitsLegacy())
+            assertTrue(guard.handoff())
+            assertTrue(guard.guard(0))
+        }
+        assertEquals(syncs, disk.dirSyncs)
+        assertEquals(unprotects, protector.unprotects)
+
+        // Negative twin: cold instance decrypts once on a synced root without extra dir sync.
+        assertEquals(confirmed.revision, open().current().revision)
+        assertEquals(syncs, disk.dirSyncs)
+        assertEquals(unprotects + 1, protector.unprotects)
+
+        // Wrong protector cannot hit a warm sibling cache.
+        assertFailsWith<SlotUnavailable> { KeyedSlot(root, TestProtector(), disk).current() }
+
+        // withProof never caches secrets and skips dir sync once synced again.
+        assertEquals(confirmed.revision, open().current().revision)
+        syncs = disk.dirSyncs
+        unprotects = protector.unprotects
+        var borrowed: KeyedMaterial? = null
+        slot.withProof(confirmed) {
+            borrowed = it
+            assertEquals(confirmed.identity?.jid, it.identity.jid)
+        }
+        assertEquals(syncs, disk.dirSyncs)
+        assertEquals(unprotects + 1, protector.unprotects)
+        assertTrue(checkNotNull(borrowed).device.all { it == 0.toByte() })
+        assertTrue(protector.lastPlain.all { it == 0.toByte() })
+
+        // Cross-instance write invalidates the first instance.
+        val cleared = open().change(confirmed, KeyedChange.Revoked)
+        assertEquals(cleared.revision, slot.current().revision)
+        assertTrue(slot.permitsLegacy())
+
+        // External fence invalidates a warm sibling immediately.
+        val fenced = reach(Phase.Confirmed)
+        assertEquals(fenced.revision, slot.current().revision)
+        open().fence(fenced)
+        assertFailsWith<SlotUnavailable> { slot.current() }
+        open().change(fenced, KeyedChange.Revoked)
+
+        // Stale removal must not leak the superseded revision into fenced.
+        val old = reach(Phase.Confirmed)
+        slot.change(old, KeyedChange.Revoked)
+        val newer = reach(Phase.Confirmed)
+        assertFailsWith<SlotUnavailable> { slot.change(old, KeyedChange.Revoked) }
+        assertFalse(slot.isFenced(old))
+        assertEquals(newer.revision, slot.current().revision)
+    }
+
+    @Test fun absentCacheSkipsListAndLockOnlyFailureInvalidatesSibling() {
+        val lockFile = File(root, "spl2.lock")
+        val warm = open()
+        repeat(10) { assertTrue(warm.permitsLegacy()) }
+        assertFalse(target.exists())
+        assertFalse(lockFile.exists())
+        assertEquals(0, disk.dirSyncs)
+        assertEquals(0, protector.unprotects)
+
+        // Direct on-disk lock proves warm Absent skipped root.list(), while cold reads see it
+        // and never cache the lock-only state.
+        assertTrue(lockFile.createNewFile())
+        assertTrue(warm.permitsLegacy())
+        val cold = open()
+        assertFalse(cold.permitsLegacy())
+        assertFailsWith<SlotUnavailable> { cold.stored() }
+        assertTrue(lockFile.delete())
+        assertTrue(cold.permitsLegacy())
+
+        // Failed cold creation after spl2.lock exists invalidates a sibling's Absent cache.
+        val sibling = open()
+        assertTrue(sibling.permitsLegacy())
+        val creator = open()
+        disk.onSync = { error("sync-fail") }
+        try {
+            assertFailsWith<SlotUnavailable> { creator.current() }
+        } finally {
+            disk.onSync = null
+        }
+        assertTrue(lockFile.exists())
+        assertFalse(target.exists())
+        assertFalse(sibling.permitsLegacy())
+        assertFailsWith<SlotUnavailable> { sibling.stored() }
+    }
+
+    @Test fun changeFailureFaultMatrixAndSyncRecovery() {
+        for (fault in listOf("file", "replace")) {
+            val staged = reach(Phase.Unconfirmed)
+            disk.fail = fault
+            assertFailsWith<SlotUnavailable> { slot.change(staged, KeyedChange.Approve) }
+            val syncs = disk.dirSyncs
+            assertEquals(staged.revision, slot.current().revision)
+            assertEquals(syncs + 1, disk.dirSyncs)
+            assertEquals(staged.revision, open().current().revision)
+            assertEquals(syncs + 1, disk.dirSyncs)
+            disk.fail = ""
+            assertEquals(Phase.Vacant, slot.change(staged, KeyedChange.Abandon).phase)
+        }
+
+        for (fault in listOf("file", "replace")) {
+            val confirmed = reach(Phase.Confirmed)
+            disk.fail = fault
+            assertFailsWith<SlotUnavailable> { slot.change(confirmed, KeyedChange.Revoked) }
+            assertFailsWith<SlotUnavailable> { slot.current() }
+            disk.fail = ""
+            assertFailsWith<SlotUnavailable> { slot.current() }
+            assertEquals(Phase.Vacant, slot.change(confirmed, KeyedChange.Revoked).phase)
+        }
+
+        val ready = reach(Phase.Approved)
+        disk.replaced = false
+        disk.fail = "directory"
+        assertFailsWith<SlotUnavailable> { slot.change(ready, KeyedChange.TrafficOk) }
+        assertFailsWith<SlotUnavailable> { slot.current() }
+        assertFailsWith<SlotUnavailable> { open().current() }
+        disk.fail = ""
+        val syncs = disk.dirSyncs
+        val survivor = open().current()
+        assertEquals(Phase.Confirmed, survivor.phase)
+        assertEquals(syncs + 1, disk.dirSyncs)
+    }
+
+    @Test fun revisionGuardIsIntactFailsClosedWithoutTouchingDisk() {
+        val first = reach(Phase.Confirmed)
+        val storageGuard = RevisionGuard(slot, first, null)
+        assertTrue(storageGuard.isIntact())
+        protector.failUnprotect = true
+        try {
+            assertFailsWith<SlotUnavailable> { storageGuard.proof(ByteArray(256)) }
+        } finally {
+            protector.failUnprotect = false
+        }
+        assertFalse(slot.isFenced(first))
+        var syncs = disk.dirSyncs
+        var unprotects = protector.unprotects
+        assertFalse(storageGuard.isIntact())
+        assertEquals(syncs, disk.dirSyncs)
+        assertEquals(unprotects, protector.unprotects)
+
+        val fenceGuard = RevisionGuard(slot, first, null)
+        assertTrue(fenceGuard.isIntact())
+        slot.fence(first)
+        assertFalse(fenceGuard.isIntact())
+        slot.change(first, KeyedChange.Revoked)
+
+        val second = reach(Phase.Confirmed)
+        val failedRevoke = RevisionGuard(slot, second, null)
+        assertTrue(failedRevoke.isIntact())
+        disk.fail = "file"
+        assertFailsWith<SlotUnavailable> { failedRevoke.guard(2) }
+        disk.fail = ""
+        syncs = disk.dirSyncs
+        unprotects = protector.unprotects
+        assertFalse(failedRevoke.isIntact())
+        assertEquals(syncs, disk.dirSyncs)
+        assertEquals(unprotects, protector.unprotects)
+        slot.change(second, KeyedChange.Revoked)
+
+        val third = reach(Phase.Confirmed)
+        val okRevoke = RevisionGuard(slot, third, null)
+        assertTrue(okRevoke.isIntact())
+        assertTrue(okRevoke.guard(2))
+        assertFalse(okRevoke.isIntact())
     }
 }

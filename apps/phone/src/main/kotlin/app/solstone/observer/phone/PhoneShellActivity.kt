@@ -2828,7 +2828,7 @@ class PhoneShellActivity : ComponentActivity() {
                                     LiveJournalSheetSession(
                                         JournalBrowserSession(
                                             pairing = { viewer.pairing.takeIf { journal?.observed?.value === viewer } },
-                                            accessStillCurrent = { !AgeSignalGate.closed() && viewer.current() },
+                                            accessStillCurrent = { !AgeSignalGate.closed() && viewer.isAlive() },
                                             upstreamFactory = { viewer.browser() },
                                             diag = { PhoneDiagLog.emit(it) },
                                             originKeeper = viewer.origins,

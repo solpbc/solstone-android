@@ -50,6 +50,7 @@ class KeyedSetup internal constructor(
         private val removal: AtomicBoolean,
     ) : Result, Closeable {
         val removed: Boolean get() = removal.get()
+        val intact: Boolean get() = retirement.isIntact()
 
         internal val retirement = owner
         private val pending = AtomicReference<Admitted?>(owner)

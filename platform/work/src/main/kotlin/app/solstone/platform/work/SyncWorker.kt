@@ -489,6 +489,7 @@ private fun sync(
     } else {
         { !cancelled() && admission.current() }
     }
+    val alive: (() -> Boolean)? = admission?.let { { !cancelled() && it.isAlive() } }
     val runStartedAtMs = now()
     setPhase("opening delivery stores")
     val spoolDir = customSpoolDir ?: (context?.let { File(it.filesDir, "spool") } ?: File("spool"))
@@ -562,7 +563,7 @@ private fun sync(
         } else {
             null
         }
-    val importStore = if (admission == null) custody else custody?.forDelivery(current)
+    val importStore = if (alive == null) custody else custody?.forDelivery(alive)
     val importRun = ImportRun()
     val poster = defaultHttpsPoster()
     val guard = if (admission == null) stores.handshakeGuard else null
@@ -599,7 +600,7 @@ private fun sync(
                 log = { message, throwable -> workerLog("w", message, throwable) },
                 allowsOwnerMaterial = allowsOwnerMaterial,
                 pairingCurrent = current,
-                receiptCurrent = { admission == null || current() },
+                receiptCurrent = { alive == null || alive() },
                 statusKey = statusKey,
                 homeInstanceId = instanceId,
                 importStage = importStore?.let { importCustody ->

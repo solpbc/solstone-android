@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal interface Admitted : Closeable {
     val handle: Long
     fun current(): Boolean
+    fun isIntact(): Boolean
     fun forget(retire: () -> Unit, clear: (KeyedSnapshot) -> Unit) {
         throw SlotUnavailable()
     }
@@ -132,6 +133,7 @@ internal class KeyedBinding(
     ) : Admitted {
         private val lease = AdmissionReservation(reservation)
         override fun current() = !closed.get() && guard.handoff()
+        override fun isIntact() = !closed.get() && guard.isIntact()
 
         override fun forget(retire: () -> Unit, clear: (KeyedSnapshot) -> Unit) {
             guard.forget(lease, retire, clear)
@@ -155,6 +157,8 @@ private class StorageFailure {
         failed.set(true)
         throw failure
     }
+
+    fun hasFailed(): Boolean = failed.get()
 
     fun checkStorage() {
         if (failed.get()) throw SlotUnavailable()
@@ -204,7 +208,7 @@ internal class ForgetInterrupted(val confirmed: KeyedSnapshot) : Exception()
 
 internal class RevisionGuard(
     private val slot: KeyedSlot,
-    private var expected: KeyedSnapshot,
+    @Volatile private var expected: KeyedSnapshot,
     private var cancelled: (() -> Boolean)?,
     private val revoked: () -> Unit,
 ) : KeyedGuard {
@@ -212,7 +216,18 @@ internal class RevisionGuard(
         this(slot, expected, cancelled, {})
 
     private val storage = StorageFailure()
+    private val revoking = AtomicBoolean()
     fun checkStorage() = storage.checkStorage()
+
+    // Wait-free local check for active streams and receipts. Relies on
+    // KeyedBinding.occupied and reserveKeyed() preventing a sibling instance from
+    // replacing this revision without retiring the guard; handoff() still verifies
+    // slot.current() at request boundaries.
+    fun isIntact(): Boolean {
+        val snapshot = expected
+        return !storage.hasFailed() && !revoking.get() &&
+            snapshot.phase == Phase.Confirmed && !slot.isFenced(snapshot)
+    }
 
     private fun current(): Boolean =
         expected.phase in listOf(Phase.Approved, Phase.Confirmed) && cancelled?.invoke() != true &&
@@ -264,6 +279,7 @@ internal class RevisionGuard(
         }
         2 -> {
             // Never suppress a verified revoke because the caller is leaving.
+            revoking.set(true)
             expected = slot.change(expected, KeyedChange.Revoked)
             revoked()
             true

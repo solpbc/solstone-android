@@ -65,7 +65,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
         state.adopt(
             connected.pairing, connected.caFingerprint, client,
             JournalBrowserUpstreamAdapter.ConscryptJournalBrowserUpstream(client),
-            { connected.removed }, cancelled, connected,
+            { connected.removed }, cancelled, connected, { connected.intact },
         )
     }
 
@@ -102,9 +102,10 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
             pairing: PairingGeneration, ca: String, http: PlHttpClient, browser: JournalBrowserUpstream,
             removed: () -> Boolean, cancelled: () -> Boolean,
             connected: KeyedSetup.Connected? = null,
+            intact: () -> Boolean = { true },
         ): Result {
             val previous = current.value
-            val entry = Admission(pairing, ca, http, browser, removed, current, connected)
+            val entry = Admission(pairing, ca, http, browser, removed, current, connected, intact)
             if ((previous !== Empty && previous !is Removed) || !current.compareAndSet(previous, Unavailable)) {
                 browser.close()
                 return Unavailable
@@ -123,6 +124,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
         private val removed: () -> Boolean,
         private val active: MutableStateFlow<Result>,
         internal val connection: KeyedSetup.Connected?,
+        private val intact: () -> Boolean = { true },
     ) : Result, Closeable {
         private val retiring = AtomicBoolean()
         private val receipt = Removed(pairing)
@@ -139,7 +141,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
             try {
                 if (!cancelled() && !upstream.isPoisoned && !cancelled()) {
                     check(active.compareAndSet(Unavailable, this))
-                    return result()
+                    return if (isAlive()) this else result()
                 }
             } finally {
                 if (active.value !== this) close()
@@ -149,7 +151,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
 
         fun result(): Result {
             if (active.value === this && !retiring.get()) {
-                if (!removed() && !upstream.isPoisoned && active.value === this && !retiring.get()) {
+                if (!removed() && intact() && !upstream.isPoisoned && active.value === this && !retiring.get()) {
                     return this
                 }
                 close()
@@ -158,6 +160,15 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
         }
 
         fun current(): Boolean = result() === this
+
+        fun isAlive(): Boolean = isAlive(loanClosed = false, cancelled = false)
+
+        internal fun isAlive(loanClosed: Boolean, cancelled: Boolean): Boolean =
+            !loanClosed && !cancelled && !retiring.get() && !removed() && intact() && active.value === this
+
+        private fun checkAlive(loanClosed: Boolean = false, cancelled: Boolean = false) {
+            if (!isAlive(loanClosed, cancelled)) throw IOException(SESSION_UNUSABLE)
+        }
 
         internal fun deleteAndRetire() {
             check(retiring.compareAndSet(false, true))
@@ -198,7 +209,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
                     method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int,
                 ): HttpResponse {
                     checkLoan(closed.get() || cancelled())
-                    return http.request(method, path, headers, body, maxResponseBytes).also { checkLoan(closed.get() || cancelled()) }
+                    return http.request(method, path, headers, body, maxResponseBytes).also { checkAlive(closed.get(), cancelled()) }
                 }
 
                 override fun requestStreaming(
@@ -213,19 +224,13 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
                     // Do not destroy the shared session from inside its writer.
                     // Throwing here cancels just this stream. The transport closes the body.
                     val guarded = object : StreamingBody by body {
-                        private fun checkWriter() {
-                            if (closed.get() || cancelled() || retiring.get() || removed() ||
-                                active.value !== this@Admission
-                            ) throw IOException(SESSION_UNUSABLE)
-                        }
-
                         override fun readChunk(target: ByteArray, offset: Int, length: Int): Int {
-                            checkWriter()
-                            return body.readChunk(target, offset, length).also { checkWriter() }
+                            checkAlive(closed.get(), cancelled())
+                            return body.readChunk(target, offset, length).also { checkAlive(closed.get(), cancelled()) }
                         }
                     }
                     return http.requestStreaming(method, path, headers, guarded, maxResponseBytes)
-                        .also { checkLoan(closed.get() || cancelled()) }
+                        .also { checkAlive(closed.get(), cancelled()) }
                 }
             }
         }
@@ -245,7 +250,7 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
                     method: String, path: String, headers: Map<String, String>, body: ByteArray?,
                 ): BrowserHttpResponse {
                     checkLoan(closed.get())
-                    return upstream.request(method, path, headers, body).also { checkLoan(closed.get()) }
+                    return upstream.request(method, path, headers, body).also { checkAlive(closed.get()) }
                 }
 
                 override fun requestStreaming(
@@ -253,24 +258,27 @@ class KeyedJournal internal constructor(private val setup: KeyedSetup) {
                     bodySource: BrowserRequestBodySource?, responseSink: BrowserResponseSink,
                 ) {
                     checkLoan(closed.get())
+                    // Do not destroy the shared session from inside its reader callbacks.
+                    // Transport poisoning without retirement is caught at the next current()
+                    // or pool release check.
                     upstream.requestStreaming(method, path, headers, bodySource, object : BrowserResponseSink by responseSink {
                         override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) {
-                            checkLoan(closed.get())
+                            checkAlive(closed.get())
                             responseSink.onStatusAndHeaders(status, reason, headers)
                         }
 
                         override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) {
-                            checkLoan(closed.get())
+                            checkAlive(closed.get())
                             responseSink.onBodyChunk(chunk, offset, length)
                         }
 
                         override fun onTrailers(trailers: List<Pair<String, String>>) {
-                            checkLoan(closed.get())
+                            checkAlive(closed.get())
                             responseSink.onTrailers(trailers)
                         }
 
                         override fun onComplete() {
-                            checkLoan(closed.get())
+                            checkAlive(closed.get())
                             responseSink.onComplete()
                         }
                     })

@@ -28,22 +28,34 @@ class KeyedJournalTest {
     private inner class Fake : PlHttpClient, JournalBrowserUpstream {
         var closes = 0
         var requests = 0
-        override var isPoisoned = false
+        var poisoned = false
+        var poisonReads = 0
+        var onPoisonRead: () -> Unit = {}
+        override val isPoisoned: Boolean
+            get() {
+                poisonReads++
+                onPoisonRead()
+                return poisoned
+            }
         var removed = false
+        var intact = true
+        var chunkCount = 1
+        var emitTrailers = false
         var beforeReply: () -> Unit = {}
         var destroy: () -> Unit = {}
 
         fun adopt(): KeyedJournal.Admission =
-            assertIs<KeyedJournal.Admission>(state.adopt(pairing, "ca", this, this, { removed }, { false }))
+            assertIs<KeyedJournal.Admission>(state.adopt(pairing, "ca", this, this, { removed }, { false }, intact = { intact }))
 
         override fun requestStreaming(
             method: String, path: String, headers: List<Pair<String, String>>,
             bodySource: BrowserRequestBodySource?, responseSink: BrowserResponseSink,
         ) {
             requests++
-            responseSink.onStatusAndHeaders(200, "OK", listOf("Content-Length" to "1"))
+            responseSink.onStatusAndHeaders(200, "OK", listOf("Content-Length" to chunkCount.toString()))
             beforeReply()
-            responseSink.onBodyChunk(byteArrayOf(1), 0, 1)
+            repeat(chunkCount) { responseSink.onBodyChunk(byteArrayOf(1), 0, 1) }
+            if (emitTrailers) responseSink.onTrailers(listOf("X-Trailer" to "1"))
             responseSink.onComplete()
         }
 
@@ -93,7 +105,7 @@ class KeyedJournalTest {
     @Test fun sameDeviceRejoinRetiresThePriorViewerAndCannotReopenItsListener() {
         fun viewer(entry: KeyedJournal.Admission) = JournalBrowserSession(
             pairing = { entry.pairing.takeIf { state.observed.value === entry } },
-            accessStillCurrent = entry::current, upstreamFactory = { entry.browser() },
+            accessStillCurrent = entry::isAlive, upstreamFactory = { entry.browser() },
             diag = {}, originKeeper = entry.origins,
         )
         fun read(uri: URI) = Socket("127.0.0.1", uri.port).use { client ->
@@ -191,7 +203,7 @@ class KeyedJournalTest {
             override fun readChunk(target: ByteArray, offset: Int, length: Int): Int = error("read")
             override fun close() { released++ }
         }
-        transport.isPoisoned = true
+        transport.poisoned = true
         assertFailsWith<IOException> { loan.requestStreaming("POST", "/", emptyMap(), upload) }
         assertTrue(browser.isPoisoned)
         assertEquals(1, released)
@@ -294,5 +306,166 @@ class KeyedJournalTest {
         assertSame(KeyedJournal.Unavailable, fenced.result())
         assertSame(KeyedJournal.Unavailable, live())
         assertFailsWith<IOException> { fenced.browser() }
+    }
+
+    @Test fun streamingAndUploadSkipPerChunkAndPostReplyPoisonChecks() {
+        val fake = Fake().apply {
+            chunkCount = 100
+            emitTrailers = true
+        }
+        val admission = fake.adopt()
+        assertEquals(1, fake.poisonReads)
+
+        val browser = admission.browser()
+        assertEquals(2, fake.poisonReads)
+        var chunks = 0
+        var trailers = false
+        var completed = false
+        var callbackStartReads = -1
+        val sink = object : BrowserResponseSink {
+            override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) {
+                callbackStartReads = fake.poisonReads
+                assertEquals(3, callbackStartReads)
+            }
+            override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) {
+                chunks++
+                assertEquals(callbackStartReads, fake.poisonReads)
+            }
+            override fun onTrailers(t: List<Pair<String, String>>) {
+                trailers = t == listOf("X-Trailer" to "1")
+                assertEquals(callbackStartReads, fake.poisonReads)
+            }
+            override fun onComplete() {
+                completed = true
+                assertEquals(callbackStartReads, fake.poisonReads)
+            }
+        }
+        browser.requestStreaming("GET", "/stream", emptyList(), null, sink)
+        assertEquals(100, chunks)
+        assertTrue(trailers)
+        assertTrue(completed)
+        assertEquals(3, fake.poisonReads)
+        browser.close()
+
+        val upload = admission.upload()
+        assertEquals(4, fake.poisonReads)
+        assertEquals(403, upload.request("GET", "/unary", emptyMap(), null).status)
+        assertEquals(5, fake.poisonReads)
+
+        var reads = 0
+        val body = object : StreamingBody {
+            override val contentLength = 3L
+            override fun readChunk(target: ByteArray, offset: Int, length: Int): Int {
+                assertEquals(6, fake.poisonReads)
+                if (++reads > 3) return -1
+                target[offset] = reads.toByte()
+                return 1
+            }
+            override fun close() {}
+        }
+        assertEquals(403, upload.requestStreaming("POST", "/upload", emptyMap(), body).status)
+        assertEquals(4, reads)
+        assertEquals(6, fake.poisonReads)
+        upload.close()
+        admission.close()
+    }
+
+    @Test fun midStreamRemovalAndIntactLossAbortWithoutClosingUpstream() {
+        for (mode in listOf("removed", "intact")) {
+            val fake = Fake().apply {
+                chunkCount = 3
+                emitTrailers = true
+            }
+            val admission = fake.adopt()
+            val viewer = admission.browser()
+            var delivered = 0
+            var readsAtHeaders = 0
+            fake.beforeReply = {
+                if (mode == "removed") fake.removed = true else fake.intact = false
+            }
+            val sink = object : BrowserResponseSink {
+                override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) {
+                    readsAtHeaders = fake.poisonReads
+                }
+                override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) { delivered += length }
+                override fun onTrailers(trailers: List<Pair<String, String>>) = error("unexpected trailers")
+                override fun onComplete() = error("unexpected complete")
+            }
+            assertFailsWith<IOException> { viewer.requestStreaming("GET", "/", emptyList(), null, sink) }
+            assertEquals(0, delivered)
+            assertEquals(0, fake.closes)
+            assertEquals(readsAtHeaders, fake.poisonReads)
+            if (mode == "removed") {
+                val receipt = assertIs<KeyedJournal.Removed>(admission.result())
+                assertTrue(state.acknowledge(receipt))
+            } else {
+                assertSame(KeyedJournal.Unavailable, admission.result())
+            }
+            assertEquals(1, fake.closes)
+        }
+    }
+
+    @Test fun browserRejectsPrePoisonedHandlesBeforeForwarding() {
+        val unary = Fake()
+        val a1 = unary.adopt()
+        val b1 = a1.browser()
+        unary.poisoned = true
+        assertFailsWith<IOException> { b1.request("GET", "/", emptyMap(), null) }
+        assertEquals(0, unary.requests)
+
+        val stream = Fake()
+        val a2 = stream.adopt()
+        val b2 = a2.browser()
+        stream.poisoned = true
+        val sink = object : BrowserResponseSink {
+            override fun onStatusAndHeaders(status: Int, reason: String, headers: List<Pair<String, String>>) = error("headers")
+            override fun onBodyChunk(chunk: ByteArray, offset: Int, length: Int) = error("chunk")
+            override fun onComplete() = error("complete")
+        }
+        assertFailsWith<IOException> { b2.requestStreaming("GET", "/", emptyList(), null, sink) }
+        assertEquals(0, stream.requests)
+    }
+
+    @Test fun isAliveResultAndPublishRespectIntactFlag() {
+        val fake = Fake()
+        val admission = fake.adopt()
+        val before = fake.poisonReads
+        assertTrue(admission.isAlive())
+        assertEquals(before, fake.poisonReads)
+
+        fake.intact = false
+        assertFalse(admission.isAlive())
+        assertEquals(before, fake.poisonReads)
+        assertSame(KeyedJournal.Unavailable, admission.result())
+        assertEquals(1, fake.closes)
+
+        val removedFake = Fake()
+        val removedAdmission = removedFake.adopt()
+        assertTrue(removedAdmission.isAlive())
+        val rBefore = removedFake.poisonReads
+        removedFake.removed = true
+        assertFalse(removedAdmission.isAlive())
+        assertEquals(rBefore, removedFake.poisonReads)
+        removedAdmission.close()
+        val receipt = assertIs<KeyedJournal.Removed>(state.observed.value)
+        assertTrue(state.acknowledge(receipt))
+
+        val retiredFake = Fake()
+        val retired = retiredFake.adopt()
+        assertTrue(retired.isAlive())
+        val cBefore = retiredFake.poisonReads
+        retired.close()
+        assertFalse(retired.isAlive())
+        val replacement = Fake().adopt()
+        assertTrue(replacement.isAlive())
+        assertFalse(retired.isAlive())
+        assertEquals(cBefore, retiredFake.poisonReads)
+        replacement.close()
+
+        val racing = Fake()
+        racing.onPoisonRead = { racing.intact = false }
+        val result = state.adopt(pairing, "ca", racing, racing, { racing.removed }, { false }, intact = { racing.intact })
+        assertSame(KeyedJournal.Unavailable, result)
+        assertEquals(1, racing.closes)
     }
 }

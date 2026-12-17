@@ -93,15 +93,7 @@ class PhoneApplication : ObserverApplication(
 
     override fun resetKeyedSources(): Boolean {
         if (!keyedSyncEnabled || AgeSignalGate.closed()) return false
-        val sources = runtime.container().sources
-        return calendarSessionForWork()?.restartFirstSetup() == true &&
-            obsidianSessionForWork()?.restartFirstSetup() == true &&
-            screenshotsSessionForWork()?.restartFirstSetup() == true &&
-            foldersSessionForWork()?.restartFirstSetup() == true &&
-            sources.clearExpressedWish(CALENDAR_STREAM) &&
-            sources.clearExpressedWish(app.solstone.core.sources.SCREENSHOTS_STREAM) &&
-            sources.clearExpressedWish(app.solstone.core.sources.FOLDERS_SOURCE_ID) &&
-            !AgeSignalGate.closed()
+        return restartSourcesForNewJournal(stopOnFailure = true) && !AgeSignalGate.closed()
     }
 
     internal val glow by lazy { PhoneGlow(this) }
@@ -544,23 +536,29 @@ class PhoneApplication : ObserverApplication(
      * tree once more; calendar and screenshots go back to `ready to set up` and ask how far back.
      * Blocks until each source has saved its restart, and runs before the pairing is confirmed.
      */
-    internal fun restartSourcesForNewJournal() {
-        val container = runtime.container()
-        calendarSessionForWork()?.let { session ->
-            if (!session.restartFirstSetup()) PhoneDiagLog.appendRaw("kind=source reason=restart_not_saved source=calendar")
+    internal fun restartSourcesForNewJournal(stopOnFailure: Boolean = false): Boolean {
+        val sources = runtime.container().sources
+        fun restart(name: String, saved: Boolean?): Boolean {
+            if (saved == false) PhoneDiagLog.appendRaw("kind=source reason=restart_not_saved source=$name")
+            return saved == true
         }
-        obsidianSessionForWork()?.let { session ->
-            if (!session.restartFirstSetup()) PhoneDiagLog.appendRaw("kind=source reason=restart_not_saved source=obsidian")
+        val steps = listOf<() -> Boolean>(
+            { restart("calendar", calendarSessionForWork()?.restartFirstSetup()) },
+            { restart("obsidian", obsidianSessionForWork()?.restartFirstSetup()) },
+            { restart("screenshots", screenshotsSessionForWork()?.restartFirstSetup()) },
+            { restart("folders", foldersSessionForWork()?.restartFirstSetup()) },
+            { sources.clearExpressedWish(CALENDAR_STREAM) },
+            { sources.clearExpressedWish(app.solstone.core.sources.SCREENSHOTS_STREAM) },
+            { sources.clearExpressedWish(app.solstone.core.sources.FOLDERS_SOURCE_ID) },
+        )
+        var allOk = true
+        for (step in steps) {
+            if (!step()) {
+                allOk = false
+                if (stopOnFailure) return false
+            }
         }
-        screenshotsSessionForWork()?.let { session ->
-            if (!session.restartFirstSetup()) PhoneDiagLog.appendRaw("kind=source reason=restart_not_saved source=screenshots")
-        }
-        foldersSessionForWork()?.let { session ->
-            if (!session.restartFirstSetup()) PhoneDiagLog.appendRaw("kind=source reason=restart_not_saved source=folders")
-        }
-        container.sources.clearExpressedWish(CALENDAR_STREAM)
-        container.sources.clearExpressedWish(app.solstone.core.sources.SCREENSHOTS_STREAM)
-        container.sources.clearExpressedWish(app.solstone.core.sources.FOLDERS_SOURCE_ID)
+        return allOk
     }
 
     private var obsidianStopObservation: AutoCloseable? = null

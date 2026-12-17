@@ -24,6 +24,7 @@ class AdmittedStreamsTest {
         var unreadable = false
         override val handle: Long get() = error("unexpected native call")
         override fun current(): Boolean = if (unreadable) throw SlotUnavailable() else valid
+        override fun isIntact(): Boolean = valid && !unreadable
         override fun close() { closes.incrementAndGet() }
     }
 
