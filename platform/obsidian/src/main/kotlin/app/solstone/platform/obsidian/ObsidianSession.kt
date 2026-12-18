@@ -91,6 +91,24 @@ internal fun resolveObsidianEffectiveFault(
     return if (persistedStreak >= OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD) "read_failed" else null
 }
 
+internal fun runObsidianCheckStep(
+    stageExisting: () -> Unit,
+    scan: () -> Unit,
+    allowsDelivery: () -> Boolean,
+    closeDue: () -> Unit,
+    stageAfter: () -> Unit,
+) {
+    stageExisting()
+    scan()
+    if (allowsDelivery()) {
+        closeDue()
+        stageAfter()
+    }
+}
+
+internal fun shouldTriggerObsidianCheckOnPauseChange(wasAllowed: Boolean, nowAllowed: Boolean): Boolean =
+    !wasAllowed && nowAllowed
+
 object ObsidianRuntimes : FolderRuntime<ObsidianSession>()
 interface ObsidianWorkerHost { fun obsidianSessionForWork(): ObsidianSession? }
 
@@ -151,9 +169,13 @@ class ObsidianSession(
     fun allowsDelivery(): Boolean = !pauseRequested && !offRequested && !stopRequested && !ui.paused && !ownerStopHolds() && wishOn()
     fun onProcessStart() = checks.submit { applyCounters(); schedule(); refresh() }
     fun onForeground(value: Boolean) = checks.onForeground(value)
-    fun onPauseChanged() {
+    fun onPauseChanged() = checks.submit {
+        val wasAllowed = allowsDelivery()
         if (ownerStopWitness() == null) stopRequested = false
-        checks.submit { refresh() }
+        refresh()
+        if (shouldTriggerObsidianCheckOnPauseChange(wasAllowed, allowsDelivery())) {
+            checks.checkNow()
+        }
     }
     fun onOwnerStopRequested(saved: Boolean) {
         stopRequested = true
@@ -331,25 +353,29 @@ class ObsidianSession(
                 return signal.isCanceled
             }
             applyCounters(::cancelled)
-            engine.closeDueWindows(System.currentTimeMillis(), ::cancelled)
-            stageBatches()
-            val vault = reader.validate(Uri.parse(uri), signal = signal)
-            val entries = reader.walk(vault, signal)
-            val stage = ObsidianReadStage(ledger, root)
-            val needed = engine.entriesNeedingRead(root, entries)
-            stage.fill(needed, { reader.read(vault, it, signal) }, System::currentTimeMillis,
-                cancelled = ::cancelled,
-                progress = { done, total -> if (done % 100 == 0) { ui = ui.copy(settingUp = ui.lastChecked == null, initialTotal = total); changed() } })
-            signal.throwIfCanceled()
-            val now = System.currentTimeMillis()
-            engine.scan(root, vault.name, entries, now, stage::read,
-                cancelled = ::cancelled,
-                readStageToken = stage.token)
-            applyCounters(::cancelled)
-            stage.clearApplied()
-            signal.throwIfCanceled()
-            engine.closeDueWindows(System.currentTimeMillis(), ::cancelled)
-            stageBatches()
+            runObsidianCheckStep(
+                stageExisting = ::stageBatches,
+                scan = {
+                    val vault = reader.validate(Uri.parse(uri), signal = signal)
+                    val entries = reader.walk(vault, signal)
+                    val stage = ObsidianReadStage(ledger, root)
+                    val needed = engine.entriesNeedingRead(root, entries)
+                    stage.fill(needed, { reader.read(vault, it, signal) }, System::currentTimeMillis,
+                        cancelled = ::cancelled,
+                        progress = { done, total -> if (done % 100 == 0) { ui = ui.copy(settingUp = ui.lastChecked == null, initialTotal = total); changed() } })
+                    signal.throwIfCanceled()
+                    val now = System.currentTimeMillis()
+                    engine.scan(root, vault.name, entries, now, stage::read,
+                        cancelled = ::cancelled,
+                        readStageToken = stage.token)
+                    applyCounters(::cancelled)
+                    stage.clearApplied()
+                    signal.throwIfCanceled()
+                },
+                allowsDelivery = ::allowsDelivery,
+                closeDue = { engine.closeDueWindows(System.currentTimeMillis(), ::cancelled) },
+                stageAfter = ::stageBatches,
+            )
             clearObsidianReadFailureStreak(ledger, global)
             fault = null
             turnOffFirst = false

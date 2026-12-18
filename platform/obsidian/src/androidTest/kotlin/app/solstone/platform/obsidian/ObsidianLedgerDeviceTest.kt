@@ -159,4 +159,109 @@ class ObsidianLedgerDeviceTest {
         }
     }
 
+    @Test fun crossWindowMetadataSurvivesSqliteReopenAndFailedFlushRollsBack() {
+        val baseContext = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val tempRoot = java.nio.file.Files.createTempDirectory(baseContext.cacheDir.toPath(), "obsidian-xwin-").toFile()
+        val isolatedContext = object : android.content.ContextWrapper(baseContext) {
+            override fun getApplicationContext(): android.content.Context = this
+            override fun getNoBackupFilesDir(): java.io.File = tempRoot.resolve("no-backup").apply { mkdirs() }
+        }
+        val root = "xwin-${java.util.UUID.randomUUID()}"
+        val zone = ZoneId.of("UTC")
+        val w0 = java.time.OffsetDateTime.parse("2026-11-08T09:41:00Z").toInstant().toEpochMilli()
+        val w1 = java.time.OffsetDateTime.parse("2026-11-08T09:47:00Z").toInstant().toEpochMilli()
+        fun entry(path: String, at: Long, text: String) =
+            ObsidianEntry(path, at, text.toByteArray(Charsets.UTF_8).size.toLong(), path)
+
+        class FaultingLedger(private val delegate: ObsidianLedger, var failBucket: String? = null) : ObsidianLedger by delegate {
+            override fun put(root: String, bucket: String, key: String, value: String) {
+                if (failBucket == bucket) {
+                    failBucket = null
+                    error("injected failure on $bucket")
+                }
+                delegate.put(root, bucket, key, value)
+            }
+        }
+
+        try {
+            var expectedRowJson: String? = null
+            val expectedRemovedKey = "20261108/094500_300/r.md"
+            SqliteObsidianLedger(isolatedContext).use { ledger ->
+                assertEquals(1, ledger.readableDatabase.version)
+                val engine = ObsidianEngine(ledger, zone)
+                engine.scan(root, "Notes",
+                    listOf(entry("a.md", w0, "A"), entry("c.md", w0, "C"), entry("r.md", w0, "R")), w0,
+                    { ObsidianRead.Stable(it.path.substring(0, 1).uppercase(java.util.Locale.ROOT), "id-${it.path}") })
+                engine.closeDueWindows(w1)
+                // Create double-sealed displacement so row a.md carries inc, sp, dsp, and pk; delete r.md for sw.
+                engine.scan(root, "Notes",
+                    listOf(entry("b.md", w1 + 10_000, "A"), entry("c.md", w0, "C"), entry("r.md", w0, "R")),
+                    w1 + 10_000, { ObsidianRead.Stable("A", "id-a.md") })
+                engine.scan(root, "Notes",
+                    listOf(entry("b.md", w1 + 10_000, "A"), entry("a.md", w1 + 20_000, "C")),
+                    w1 + 20_000, { ObsidianRead.Stable("C", "id-c.md") })
+                engine.scan(root, "Notes", listOf(entry("a.md", w1 + 20_000, "C")), w1 + 30_000, { error("no read") })
+                engine.scan(root, "Notes", listOf(entry("a.md", w1 + 20_000, "C")), w1 + 40_000, { error("no read") })
+                expectedRowJson = ledger.get(root, "rows", "a.md")
+            }
+
+            // Reopen SQLite and verify inc, sp, dsp, pk, and sw survived round-trip.
+            SqliteObsidianLedger(isolatedContext).use { ledger ->
+                assertEquals(1, ledger.readableDatabase.version)
+                val reopenedRow = ledger.get(root, "rows", "a.md")
+                assertEquals(expectedRowJson, reopenedRow)
+                val rowMap = app.solstone.core.pl.parseJson(requireNotNull(reopenedRow)) as Map<*, *>
+                assertNotNull(rowMap["inc"])
+                assertEquals("c.md", rowMap["sp"])
+                assertEquals(listOf("a.md"), rowMap["dsp"])
+                assertEquals(listOf("20261108/094500_300/a.md"), rowMap["pk"])
+
+                val removedRaw = ledger.get(root, "pending", expectedRemovedKey)
+                assertNotNull(removedRaw)
+                val removedMap = app.solstone.core.pl.parseJson(requireNotNull(removedRaw)) as Map<*, *>
+                assertEquals("20261108/094000_300", removedMap["sw"])
+
+                fun bucket(b: String) = ledger.keys(root, b).sorted().associateWith { ledger.get(root, b, it) }
+                val batchesBefore = ledger.batches().filter { it.root == root }
+                val pendingBefore = bucket("pending")
+                val sentBefore = bucket("sent")
+                val rowsBefore = bucket("rows")
+
+                // Failed closeDueWindows on sent and on rows rolls back cleanly.
+                for (target in listOf("sent", "rows")) {
+                    val faulting = FaultingLedger(ledger, target)
+                    try {
+                        ObsidianEngine(faulting, zone).closeDueWindows(w1 + 600_000)
+                        fail("expected failure on $target")
+                    } catch (_: IllegalStateException) { }
+                    assertEquals(batchesBefore, ledger.batches().filter { it.root == root })
+                    assertEquals(pendingBefore, bucket("pending"))
+                    assertEquals(sentBefore, bucket("sent"))
+                    assertEquals(rowsBefore, bucket("rows"))
+                }
+
+                // Failed scan deletion on rows rolls back cleanly.
+                val engine = ObsidianEngine(ledger, zone)
+                engine.scan(root, "Notes", emptyList(), w1 + 50_000, { error("no read") })
+                val pendingPreDel = bucket("pending")
+                val rowsPreDel = bucket("rows")
+                val faulting = FaultingLedger(ledger, "rows")
+                try {
+                    ObsidianEngine(faulting, zone).scan(root, "Notes", emptyList(), w1 + 60_000, { error("no read") })
+                    fail("expected scan failure")
+                } catch (_: IllegalStateException) { }
+                assertEquals(pendingPreDel, bucket("pending"))
+                assertEquals(rowsPreDel, bucket("rows"))
+            }
+
+            // Reopen a final time to confirm rolled-back state persisted on disk.
+            SqliteObsidianLedger(isolatedContext).use { ledger ->
+                assertNotNull(ledger.get(root, "pending", "20261108/094500_300/a.md"))
+                assertNotNull(ledger.get(root, "pending", expectedRemovedKey))
+            }
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
 }
