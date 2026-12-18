@@ -22,16 +22,20 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +51,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,8 +93,8 @@ internal const val GLOW_GUIDE_CTA_KEY = "guide.mobile.cta"
 internal const val GLOW_GUIDE_PAUSE_A11Y_KEY = "guide.motion.pause.a11y"
 internal const val GLOW_GUIDE_PLAY_A11Y_KEY = "guide.motion.play.a11y"
 internal const val GLOW_GUIDE_WIDE_BREAKPOINT_DP = 560
-internal const val GLOW_GUIDE_INITIAL_OFFSET_FRACTION = 0.12f
-internal const val GLOW_GUIDE_MAX_FRAME_DT_MS = 80f
+private const val GLOW_GUIDE_INITIAL_OFFSET_FRACTION = 0.12f
+private const val GLOW_GUIDE_MAX_FRAME_DT_MS = 80f
 
 internal enum class GlowGuideCamera {
     FRONT,
@@ -220,6 +225,26 @@ internal fun shouldClearGlowGuide(
 
 internal fun isGlowAnimatorScaleReduced(scale: Float): Boolean = scale == 0f
 
+internal fun advanceGlowGuideElapsed(
+    elapsedMs: Float,
+    deltaMs: Float,
+    durationMs: Float,
+): Float {
+    if (durationMs <= 0f || !deltaMs.isFinite()) return elapsedMs
+    val dt = deltaMs.coerceIn(0f, GLOW_GUIDE_MAX_FRAME_DT_MS)
+    val base = if (elapsedMs.isFinite() && elapsedMs >= 0f) elapsedMs else 0f
+    return (base + dt) % durationMs
+}
+
+internal fun normalizeGlowGuideT(
+    elapsedMs: Float,
+    isStatic: Boolean,
+    durationMs: Float,
+): Float {
+    if (isStatic || durationMs <= 0f) return 0f
+    return (elapsedMs / durationMs).coerceIn(0f, 1f)
+}
+
 internal data class GlowGuidePlayback(
     val activeIndex: Int,
     val userPaused: Boolean,
@@ -234,10 +259,8 @@ internal data class GlowGuidePlayback(
 
     fun isTileStatic(index: Int): Boolean = reducedMotion || index != activeIndex
 
-    fun normalizedT(index: Int, durationMs: Float): Float {
-        if (isTileStatic(index) || durationMs <= 0f) return 0f
-        return (elapsedMs / durationMs).coerceIn(0f, 1f)
-    }
+    fun normalizedT(index: Int, durationMs: Float): Float =
+        normalizeGlowGuideT(elapsedMs, isTileStatic(index), durationMs)
 
     fun toggleA11yKey(): String = if (userPaused) GLOW_GUIDE_PLAY_A11Y_KEY else GLOW_GUIDE_PAUSE_A11Y_KEY
 
@@ -261,10 +284,9 @@ internal data class GlowGuidePlayback(
         if (enabled == reducedMotion) this else copy(reducedMotion = enabled)
 
     fun advance(deltaMs: Float, durationMs: Float): GlowGuidePlayback {
-        if (!shouldTick || durationMs <= 0f || !deltaMs.isFinite()) return this
-        val dt = deltaMs.coerceIn(0f, GLOW_GUIDE_MAX_FRAME_DT_MS)
-        val base = if (elapsedMs.isFinite() && elapsedMs >= 0f) elapsedMs else 0f
-        return copy(elapsedMs = (base + dt) % durationMs)
+        if (!shouldTick) return this
+        val next = advanceGlowGuideElapsed(elapsedMs, deltaMs, durationMs)
+        return if (next == elapsedMs) this else copy(elapsedMs = next)
     }
 
     companion object {
@@ -376,6 +398,9 @@ internal fun GlowGuideHost(
     var playback by remember(mode, tiles) {
         mutableStateOf(GlowGuidePlayback.initial(mode, tiles, reducedMotion))
     }
+    // Keep the per-frame clock in a separate state read only inside the active Canvas draw block
+    // so ticking does not recompose the guide or re-resolve localized strings every frame.
+    val elapsedState = remember(mode, tiles) { mutableFloatStateOf(playback.elapsedMs) }
     LaunchedEffect(reducedMotion) {
         playback = playback.withReducedMotion(reducedMotion)
     }
@@ -388,10 +413,24 @@ internal fun GlowGuideHost(
             withFrameNanos { frameNanos ->
                 if (lastNanos != 0L) {
                     val deltaMs = (frameNanos - lastNanos) / 1_000_000f
-                    playback = playback.advance(deltaMs, durationMs)
+                    elapsedState.floatValue = advanceGlowGuideElapsed(
+                        elapsedMs = elapsedState.floatValue,
+                        deltaMs = deltaMs,
+                        durationMs = durationMs,
+                    )
                 }
                 lastNanos = frameNanos
             }
+        }
+    }
+
+    val elapsedMsProvider: () -> Float = { elapsedState.floatValue }
+    val onTogglePause: () -> Unit = { playback = playback.togglePause() }
+    val onSelectTile: (Int) -> Unit = { index ->
+        val next = playback.select(index, tiles.size)
+        if (next !== playback) {
+            elapsedState.floatValue = next.elapsedMs
+            playback = next
         }
     }
 
@@ -402,6 +441,7 @@ internal fun GlowGuideHost(
         val sheetRadius = 24.dp
         ModalBottomSheet(
             onDismissRequest = onDismiss,
+            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
             sheetState = sheetState,
             sheetMaxWidth = Dp.Unspecified,
             shape = RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius),
@@ -433,10 +473,11 @@ internal fun GlowGuideHost(
                     columns = columns,
                     stageHeight = stageHeight,
                     playback = playback,
+                    elapsedMsProvider = elapsedMsProvider,
                     colors = colors,
                     scenePalette = scenePalette,
-                    onTogglePause = { playback = playback.togglePause() },
-                    onSelectTile = { index -> playback = playback.select(index, tiles.size) },
+                    onTogglePause = onTogglePause,
+                    onSelectTile = onSelectTile,
                     onAccept = onAccept,
                 )
             }
@@ -485,10 +526,11 @@ internal fun GlowGuideHost(
                         columns = columns,
                         stageHeight = stageHeight,
                         playback = playback,
+                        elapsedMsProvider = elapsedMsProvider,
                         colors = colors,
                         scenePalette = scenePalette,
-                        onTogglePause = { playback = playback.togglePause() },
-                        onSelectTile = { index -> playback = playback.select(index, tiles.size) },
+                        onTogglePause = onTogglePause,
+                        onSelectTile = onSelectTile,
                         onAccept = onAccept,
                     )
                 }
@@ -528,6 +570,7 @@ private fun GlowGuideContent(
     columns: Int,
     stageHeight: Dp,
     playback: GlowGuidePlayback,
+    elapsedMsProvider: () -> Float,
     colors: GlowGuideColors,
     scenePalette: GlowGuideScenePalette,
     onTogglePause: () -> Unit,
@@ -648,11 +691,15 @@ private fun GlowGuideContent(
                             val tileIndex = rowIndex * columns + colIndex
                             val active = playback.isTileActive(tileIndex)
                             val isStatic = playback.isTileStatic(tileIndex)
-                            val t = playback.normalizedT(tileIndex, tile.scene.durationMs)
+                            val tProvider: () -> Float = if (isStatic) {
+                                { 0f }
+                            } else {
+                                { normalizeGlowGuideT(elapsedMsProvider(), isStatic = false, durationMs = tile.scene.durationMs) }
+                            }
                             GlowGuideTileButton(
                                 tile = tile,
                                 camera = camera,
-                                t = t,
+                                tProvider = tProvider,
                                 isStatic = isStatic,
                                 active = active,
                                 stageHeight = stageHeight,
@@ -726,7 +773,7 @@ private fun GlowGuideContent(
 private fun GlowGuideTileButton(
     tile: GlowGuideTile,
     camera: GlowGuideCamera,
-    t: Float,
+    tProvider: () -> Float,
     isStatic: Boolean,
     active: Boolean,
     stageHeight: Dp,
@@ -781,7 +828,7 @@ private fun GlowGuideTileButton(
         ) {
             drawGlowGuideScene(
                 scene = tile.scene,
-                t = t,
+                t = tProvider(),
                 isStatic = isStatic,
                 camera = camera,
                 palette = scenePalette,

@@ -148,7 +148,7 @@ class GlowGuideTest {
         val firstUse = GlowGuidePlayback.initial(GlowGuide.FirstUse, tiles, reducedMotion = false)
         assertEquals(1, firstUse.activeIndex)
         assertTrue(firstUse.shouldTick)
-        assertEquals(tiles[1].scene.durationMs * GLOW_GUIDE_INITIAL_OFFSET_FRACTION, firstUse.elapsedMs, 0.01f)
+        assertEquals(tiles[1].scene.durationMs * 0.12f, firstUse.elapsedMs, 0.01f)
         assertTrue(firstUse.isTileActive(1))
         assertFalse(firstUse.isTileStatic(1))
         assertFalse(firstUse.isTileActive(0))
@@ -157,7 +157,7 @@ class GlowGuideTest {
 
         val preview = GlowGuidePlayback.initial(GlowGuide.Preview, tiles, reducedMotion = false)
         assertEquals(0, preview.activeIndex)
-        assertEquals(tiles[0].scene.durationMs * GLOW_GUIDE_INITIAL_OFFSET_FRACTION, preview.elapsedMs, 0.01f)
+        assertEquals(tiles[0].scene.durationMs * 0.12f, preview.elapsedMs, 0.01f)
 
         val single = GlowGuidePlayback.initial(GlowGuide.FirstUse, tiles.take(1), reducedMotion = false)
         assertEquals(0, single.activeIndex)
@@ -182,7 +182,7 @@ class GlowGuideTest {
         // Advance clamps dt to 80 ms, ignores non-positive/non-finite deltas and non-positive duration, and wraps.
         val dur = tiles[3].scene.durationMs
         val clamped = selected.advance(500f, dur)
-        assertEquals(GLOW_GUIDE_MAX_FRAME_DT_MS, clamped.elapsedMs, 0.01f)
+        assertEquals(80f, clamped.elapsedMs, 0.01f)
         assertEquals(clamped, clamped.advance(-10f, dur))
         assertEquals(clamped, clamped.advance(0f, dur))
         assertEquals(clamped, clamped.advance(Float.NaN, dur))
