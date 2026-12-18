@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.75] - 2026-12-18
+
 ### Added
 
 - the solstone app now includes android app shortcuts to "start or stop audio" and "open your journal", plus "open a glow" (voice) and "type a glow" (typing) on android 11 and newer with a supported Android System WebView. press and hold the solstone icon to use them or pin them to your home screen.
@@ -14,8 +16,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- longer glows now reach your journal in five-minute sections. within each section, your speech stays together until you stop the microphone or type.
-- when you open the app, it reconnects to your journal in the background.
+- longer glows now reach your journal in five-minute sections.
 - after you paired with a different journal, the solstone app could leave an item out of the waiting count and offer to remove it while it was still waiting to sync.
 - sync and imports now try the next address for your journal sooner if the first one doesn't respond.
 
