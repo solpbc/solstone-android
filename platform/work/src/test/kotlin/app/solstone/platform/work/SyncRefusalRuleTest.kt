@@ -294,9 +294,12 @@ class SyncRefusalRuleTest {
         val seen = CountDownLatch(1)
         val release = CountDownLatch(1)
         sightings.addListener { seen.countDown() }
+        val now = java.util.concurrent.atomic.AtomicLong()
+        val dial = DirectSyncDial(attempt, log, sightings, now::get)
         try {
-            val (winner, client) = DirectSyncDial(attempt, log, sightings).connect(routes, { true }) { route, listener ->
+            val (winner, client) = dial.connect(routes, { true }) { route, listener ->
                 if (route == routes.first()) {
+                    now.set(TimeUnit.SECONDS.toNanos(1))
                     check(release.await(5, TimeUnit.SECONDS))
                     throw UnknownJournalException("10.0.0.1:7657", CLAIM)
                 }
@@ -313,6 +316,25 @@ class SyncRefusalRuleTest {
         assertEquals(LAN_2.host to LAN_2.port, log.lastConnectedAddress())
         assertTrue(attempt.decided)
         assertNull(attempt.refusal)
+    }
+
+    @Test
+    fun pairingChangeDuringAccessCheckInvalidatesEveryLegsSighting() {
+        val routes = listOf(LAN_1, LAN_2).map { SyncTransport.Direct(direct(it)) }
+        val attempt = JournalAttempt.untracked(PairingGeneration(HOME_A, "sha256:cert-a"))
+        val sightings = UnknownJournalSightings()
+        val log = app.solstone.core.pl.DialEventLog(sightings) {}
+        val dial = DirectSyncDial(attempt, log, sightings)
+        var checked = false
+        kotlin.test.assertFailsWith<UnknownJournalException> {
+            dial.connect(routes, current = {
+                // The snapshot was valid when read, but the pairing changed before return.
+                if (!checked) sightings.clear()
+                checked = true
+                true
+            }) { _, _ -> throw UnknownJournalException(null, CLAIM) }
+        }
+        assertTrue(sightings.current().isEmpty())
     }
 
     @Test

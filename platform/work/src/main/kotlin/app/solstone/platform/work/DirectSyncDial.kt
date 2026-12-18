@@ -74,6 +74,8 @@ internal class DirectSyncDial(
         return client
     }
 
+    // Sample once before checking access. A re-pair during any check must invalidate all legs.
+    private val epoch = sightings.epoch
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
     private var active = 0
@@ -84,8 +86,6 @@ internal class DirectSyncDial(
     private var lastFailure: IOException? = null
 
     private inner class Leg(val route: SyncTransport.Direct) : JournalVerdictListener {
-        val epoch = sightings.epoch
-
         override fun onAccepted() = claim { attempt.onAccepted() }
         override fun onRefused(refusal: JournalRefusalException) = claim { attempt.onRefused(refusal) }
 
