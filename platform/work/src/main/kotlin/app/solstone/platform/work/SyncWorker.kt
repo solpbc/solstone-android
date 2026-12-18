@@ -575,6 +575,7 @@ private fun sync(
     }
     // One attempt across every leg of this run: each saved address, then the relay.
     val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
+    val dial = DirectSyncDial(attempt, DialDiagnostics.events)
     var importOnlyRetry = false
     try {
         fun <T> deliver(
@@ -699,41 +700,38 @@ private fun sync(
                 if (!pairingMatches || !relayMatches || !accessStillCurrent) {
                     return@transportAttempt if (allowsOwnerMaterial) SyncOutcome.RETRY else SyncOutcome.SUCCESS
                 }
+                var connectedRoute = selectedTransport
                 deliver(
                     transport = selectedTransport,
                     onRefused = { stores.pairingRefusalStore?.markRefused(attemptPairing) },
                     onAuthorized = { stores.pairingRefusalStore?.markAuthorized(attemptPairing) },
                     openClient = {
-                        toCloseableClient(
-                            recordDial(DialDiagnostics.events, selectedTransport) {
-                                if (customOpenClient != null) {
-                                    customOpenClient(selectedTransport, credentials.credential)
-                                } else {
-                                    openSyncClient(selectedTransport, credentials.credential, attempt)
-                                }
-                            },
-                        )
+                        dial.openWorkerClient(
+                            selectedTransport, credentials, stores.identityMutator,
+                            customOpenClient, cancelled,
+                        ) { connectedRoute = it }
                     },
                     onUsableConnection = { connectedClient ->
+                        val route = connectedRoute
                         credentials.pairingSnapshot?.let { expected ->
                             app.solstone.core.pl.refreshDirectEndpoints(
                                 connectedClient, stores.publisher, expected,
-                                (selectedTransport as? SyncTransport.Direct)?.endpoint,
+                                (route as? SyncTransport.Direct)?.endpoint,
                                 log = { workerLog("w", it, null) },
                             )
                         }
-                        if (selectedTransport is SyncTransport.Direct) {
+                        if (route is SyncTransport.Direct) {
                             setPhase("updating direct pairing address")
                             stores.publisher.withMutationBoundary {
                                 val current = stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed
                                 val expected = credentials.pairingSnapshot
                                 if (current != null && expected != null && current.pairing == expected.pairing && current.revisions.pairingRevision == expected.revisions.pairingRevision && !current.directAssociated) {
-                                    stores.publisher.associateDirectIfProven(current.pairing, selectedTransport.endpoint) { true }
+                                    stores.publisher.associateDirectIfProven(current.pairing, route.endpoint) { true }
                                 }
                             }
                             setPhase("syncing directly")
                         }
-                        val currentTransport = currentOptionalTransport(selectedTransport, credentials.identity, stores.identityMutator)
+                        val currentTransport = currentOptionalTransport(route, credentials.identity, stores.identityMutator)
                         if (currentTransport == null) {
                             if (allowsOwnerMaterial) {
                                 throw IOException("missing identity")
@@ -765,15 +763,7 @@ private fun sync(
             }
 
             var outcome = when (val transport = credentials.transport) {
-                is SyncTransport.Direct -> {
-                    var attempted = SyncOutcome.RETRY
-                    for (endpoint in credentials.directCandidates) {
-                        attempted = syncTransport(SyncTransport.Direct(endpoint))
-                        // The first verdict on any leg decides the attempt; no further leg is dialled.
-                        if (attempted != SyncOutcome.RETRY || attempt.decided) break
-                    }
-                    attempted
-                }
+                is SyncTransport.Direct -> syncTransport(transport)
                 is SyncTransport.Relay -> {
                     setPhase("checking relay access")
                     val maintained = maintainRelayToken(
@@ -805,7 +795,7 @@ private fun sync(
 
             // Every direct leg ended without a verdict (unreachable, or a peer that is not the paired
             // journal): the relay is still tried in this run.
-            if (outcome == SyncOutcome.RETRY && credentials.transport is SyncTransport.Direct && !attempt.decided) {
+            if (!cancelled() && outcome == SyncOutcome.RETRY && credentials.transport is SyncTransport.Direct && dial.canFallBack(credentials, stores.identityMutator)) {
                 val relayTransport = relayFallbackTransport(
                     identity = credentials.identity,
                     relayLiveEligible = stores.identityMutator.accessSnapshot()?.let { it.pairing == PairingGeneration(credentials.identity.instanceId, credentials.identity.clientCertFingerprint) && it.relayLiveEligible } ?: false,
@@ -976,6 +966,7 @@ fun reconcileReviewImportsForPairing(
     val pairingCurrent = { stores.identityMutator.currentPairingGeneration() == attemptPairing }
     val poster = defaultHttpsPoster()
     val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
+    val dial = DirectSyncDial(attempt, null)
     var changed = resetCount > 0
     try {
         val tryTransport: (SyncTransport) -> ImportReconcileOutcome = transportAttempt@{ selectedTransport ->
@@ -985,12 +976,8 @@ fun reconcileReviewImportsForPairing(
                 return@transportAttempt ImportReconcileOutcome.PAIRING_LEFT
             }
             try {
-                toCloseableClient(
-                    if (openClient != null) {
-                        openClient(selectedTransport, credentials.credential)
-                    } else {
-                        openSyncClient(selectedTransport, credentials.credential, attempt)
-                    },
+                dial.openWorkerClient(
+                    selectedTransport, credentials, stores.identityMutator, openClient,
                 ).use { client ->
                     val beforeReviews = importStore.reviewCandidates(credentials.identity.instanceId)
                     val reviewOutcome = reconcileReadyToReviewImports(
@@ -1046,14 +1033,7 @@ fun reconcileReviewImportsForPairing(
         }
 
         var outcome = when (val transport = credentials.transport) {
-            is SyncTransport.Direct -> {
-                var result = ImportReconcileOutcome.TRANSIENT
-                for (endpoint in credentials.directCandidates) {
-                    result = tryTransport(SyncTransport.Direct(endpoint))
-                    if (result != ImportReconcileOutcome.TRANSIENT || attempt.decided) break
-                }
-                result
-            }
+            is SyncTransport.Direct -> tryTransport(transport)
             is SyncTransport.Relay -> {
                 val maintained = maintainRelayToken(
                     identity = credentials.identity,
@@ -1069,7 +1049,7 @@ fun reconcileReviewImportsForPairing(
             }
         }
 
-        if (outcome == ImportReconcileOutcome.TRANSIENT && credentials.transport is SyncTransport.Direct && !attempt.decided) {
+        if (outcome == ImportReconcileOutcome.TRANSIENT && credentials.transport is SyncTransport.Direct && dial.canFallBack(credentials, stores.identityMutator)) {
             val relayTransport = relayFallbackTransport(
                 identity = credentials.identity,
                 relayLiveEligible = stores.identityMutator.accessSnapshot()?.let {
@@ -1129,6 +1109,7 @@ fun abortRemoteUploadForPairing(
 
     val poster = defaultHttpsPoster()
     val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
+    val dial = DirectSyncDial(attempt, null)
     try {
         val tryTransport: (SyncTransport) -> ResumableAbortOutcome = transportAttempt@{ selectedTransport ->
             val access = stores.identityMutator.accessSnapshot() ?: return@transportAttempt ResumableAbortOutcome.Retry("no-access")
@@ -1137,12 +1118,8 @@ fun abortRemoteUploadForPairing(
                 return@transportAttempt ResumableAbortOutcome.Retry("access-stale")
             }
             try {
-                toCloseableClient(
-                    if (openClient != null) {
-                        openClient(selectedTransport, credentials.credential)
-                    } else {
-                        openSyncClient(selectedTransport, credentials.credential, attempt)
-                    },
+                dial.openWorkerClient(
+                    selectedTransport, credentials, stores.identityMutator, openClient,
                 ).use { client ->
                     val wire = MobileImportClient(client)
                     val outcome = when (wire.uploadStatus(uploadId, itemId, size, 0)) {
@@ -1169,14 +1146,7 @@ fun abortRemoteUploadForPairing(
         }
 
         var outcome = when (val transport = credentials.transport) {
-            is SyncTransport.Direct -> {
-                var result: ResumableAbortOutcome = ResumableAbortOutcome.Retry("no-candidates")
-                for (endpoint in credentials.directCandidates) {
-                    result = tryTransport(SyncTransport.Direct(endpoint))
-                    if (result !is ResumableAbortOutcome.Retry || attempt.decided) break
-                }
-                result
-            }
+            is SyncTransport.Direct -> tryTransport(transport)
             is SyncTransport.Relay -> {
                 val maintained = maintainRelayToken(
                     identity = credentials.identity,
@@ -1192,7 +1162,7 @@ fun abortRemoteUploadForPairing(
             }
         }
 
-        if (outcome is ResumableAbortOutcome.Retry && credentials.transport is SyncTransport.Direct && !attempt.decided) {
+        if (outcome is ResumableAbortOutcome.Retry && credentials.transport is SyncTransport.Direct && dial.canFallBack(credentials, stores.identityMutator)) {
             val relayTransport = relayFallbackTransport(
                 identity = credentials.identity,
                 relayLiveEligible = stores.identityMutator.accessSnapshot()?.let {

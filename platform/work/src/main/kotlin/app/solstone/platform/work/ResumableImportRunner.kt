@@ -266,6 +266,7 @@ private fun executeSingleImportPass(
     val poster = defaultHttpsPoster()
     val guard = stores.handshakeGuard
     val attempt = guard?.begin(attemptPairing) ?: JournalAttempt.untracked(attemptPairing)
+    val dial = DirectSyncDial(attempt, DialDiagnostics.events)
     val importRun = ImportRun(cap = Int.MAX_VALUE, retried = retriedItems)
 
     try {
@@ -277,14 +278,9 @@ private fun executeSingleImportPass(
                 return@transportAttempt ImportStageResult.PAIRING_LEFT
             }
             val closeable = try {
-                toCloseableClient(
-                    recordDial(DialDiagnostics.events, selectedTransport) {
-                        if (openClient != null) {
-                            openClient(selectedTransport, credentials.credential)
-                        } else {
-                            openSyncClient(selectedTransport, credentials.credential, attempt)
-                        }
-                    },
+                dial.openWorkerClient(
+                    selectedTransport, credentials, stores.identityMutator,
+                    openClient, cancelled = { control.isStopped },
                 )
             } catch (e: RelayDialWaitingException) {
                 attempt.legFailed(e)
@@ -376,19 +372,11 @@ private fun executeSingleImportPass(
         }
 
         var outcome = when (val transport = credentials.transport) {
-            is SyncTransport.Direct -> {
-                var result = ImportStageResult.RETRY
-                for (endpoint in credentials.directCandidates) {
-                    if (control.isStopped) break
-                    result = tryTransport(SyncTransport.Direct(endpoint), false)
-                    if (result != ImportStageResult.RETRY || attempt.decided) break
-                }
-                result
-            }
+            is SyncTransport.Direct -> tryTransport(transport, false)
             is SyncTransport.Relay -> tryRelay(transport)
         }
 
-        if (!control.isStopped && outcome == ImportStageResult.RETRY && credentials.transport is SyncTransport.Direct && !attempt.decided) {
+        if (!control.isStopped && outcome == ImportStageResult.RETRY && credentials.transport is SyncTransport.Direct && dial.canFallBack(credentials, stores.identityMutator)) {
             val relayTransport = relayFallbackTransport(
                 identity = credentials.identity,
                 relayLiveEligible = stores.identityMutator.accessSnapshot()?.let {

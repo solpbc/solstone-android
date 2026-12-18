@@ -73,7 +73,7 @@ class ResumableImportRunnerTest {
         override fun unprotect(wrapped: ByteArray) = wrapped
     }
 
-    private fun testStores(baseDir: Path): SyncStores {
+    private fun testStores(baseDir: Path, endpoints: List<DirectEndpoint> = listOf(DirectEndpoint("10.0.0.1", 7657))): SyncStores {
         val dir = baseDir.resolve("stores").toFile().apply { mkdirs() }
         val identFile = File(dir, "identity.tsv")
         val credFile = File(dir, "credential.pem")
@@ -109,7 +109,7 @@ class ResumableImportRunnerTest {
             clientCertPem = "-----BEGIN CERTIFICATE-----\ncert-1\n-----END CERTIFICATE-----\n",
             caChainPem = listOf("-----BEGIN CERTIFICATE-----\nca-1\n-----END CERTIFICATE-----\n"),
         )
-        graph.installOrReplace(home, cred, DirectEndpoint("10.0.0.1", 7657), true)
+        graph.installOrReplace(home, cred, endpoints.first(), true, directEndpoints = endpoints)
 
         val mutator = PublisherIdentityMutatorAdapter(graph)
         val jvStore = FileJournalVersionStore(jvFile).apply {
@@ -135,6 +135,90 @@ class ResumableImportRunnerTest {
             journalConfirmationStore = confirmStore,
             pushRegistration = null,
         )
+    }
+
+    @Test
+    fun reviewAndAbortEachUseOneWorkingRouteAndAbortChecksStatusFirst() {
+        val root = Files.createTempDirectory("import-control-dials")
+        try {
+            val endpoints = (1..2).map { DirectEndpoint("10.0.0.$it", 7657) }
+            val stores = testStores(root, endpoints)
+            val importRoot = Files.createDirectories(root.resolve("imports"))
+            val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { 10_000L })
+            val id = store.begin("file")!!
+            Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(700))
+            assertTrue(store.publish(id, "file.bin", "application/octet-stream", 700L))
+            val stamp = "20261125_120001"
+            store.recordReviewRequired(id, stamp, "review", "file", null, "home-1")
+            val requests = mutableListOf<String>()
+            val open: (SyncTransport, ClientCredential) -> PlHttpClient = { route, _ ->
+                if ((route as SyncTransport.Direct).endpoint == endpoints.first()) throw IOException("offline")
+                object : CloseablePlHttpClient {
+                    override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
+                        requests += "$method $path"
+                        return when {
+                            path.endsWith(stamp) -> HttpResponse(404, emptyMap(), ByteArray(0))
+                            method == "GET" -> HttpResponse(200, emptyMap(),
+                                """{"status":"open","client_item_id":"$id","upload_id":"upl_run","next_offset":0,"total_bytes":700,"chunk_bytes":524288,"phase":"sending"}""".toByteArray(),
+                            )
+                            else -> HttpResponse(200, emptyMap(), ByteArray(0))
+                        }
+                    }
+                    override fun close() = Unit
+                }
+            }
+            assertTrue(reconcileReviewImportsForPairing(stores, store, open))
+            assertTrue(abortRemoteUploadForPairing(id, 700L, stores, "upl_run", "home-1", open))
+            assertEquals(listOf(
+                "GET /app/import/api/$stamp",
+                "GET /app/import/api/uploads/upl_run",
+                "DELETE /app/import/api/uploads/upl_run",
+            ), requests)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun resumablePassReachesLaterAddressBeforeEarlierOpensReturn() {
+        val root = Files.createTempDirectory("import-dials")
+        val release = CountDownLatch(1)
+        val blocked = CountDownLatch(2)
+        val closed = CountDownLatch(2)
+        val requests = AtomicInteger()
+        try {
+            val endpoints = (1..3).map { DirectEndpoint("10.0.0.$it", 7657) }
+            val stores = testStores(root, endpoints)
+            val importRoot = Files.createDirectories(root.resolve("imports"))
+            val store = ImportCustodyStore(root = importRoot, dao = MemoryDao(), clock = { 10_000L })
+            val id = store.begin("file")!!
+            Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), ByteArray(700))
+            assertTrue(store.publish(id, "file.bin", "application/octet-stream", 700L))
+            runResumableImportUploadLoop(
+                stores = stores, importStore = store, control = ResumableImportSessionControl(),
+                waitRetry = { error("unexpected retry") },
+                openClient = { route, _ ->
+                    val last = (route as SyncTransport.Direct).endpoint == endpoints.last()
+                    if (!last) {
+                        blocked.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                    }
+                    object : CloseablePlHttpClient {
+                        override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
+                            check(last && blocked.count == 0L && path == "/app/network/api/status")
+                            requests.incrementAndGet()
+                            return HttpResponse(403, emptyMap(), ByteArray(0))
+                        }
+                        override fun close() { if (!last) closed.countDown() }
+                    }
+                },
+            )
+            assertEquals(1, requests.get())
+        } finally {
+            release.countDown()
+            root.toFile().deleteRecursively()
+        }
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
     }
 
     @Test
