@@ -64,6 +64,8 @@ internal object AgeSignalGate {
 
     fun closed(): Boolean = ageGateClosed(BuildConfig.AGE_SIGNAL_CHECK, marker)
 
+    fun canBypassLaunchHold(): Boolean = !BuildConfig.AGE_SIGNAL_CHECK || clearedThisProcess
+
     /**
      * Whether [activity] must hold at the age screen instead of starting. When it holds, the screen
      * is already set and the check is running; once it clears, [onCleared] restarts the activity.
@@ -92,7 +94,20 @@ internal object AgeSignalGate {
                 ObserverForegroundService.stop(app)
                 Process.killProcess(Process.myPid())
             },
+            onClosed = {
+                runCatching {
+                    (app.applicationContext as? PhoneApplication)?.onAgeGateClosed()
+                }.onFailure { e ->
+                    PhoneDiagLog.appendRaw("kind=age_gate action=on_closed_failed error=${e.javaClass.simpleName}")
+                }
+            },
         )
+        if (outcome == AgeGateOutcome.RUN) {
+            (app.applicationContext as? PhoneApplication)?.let { phoneApp ->
+                PhoneShortcuts.refresh(phoneApp)
+                phoneApp.notifyTileStateChanged()
+            }
+        }
     }
 
     private class LaunchCheck(

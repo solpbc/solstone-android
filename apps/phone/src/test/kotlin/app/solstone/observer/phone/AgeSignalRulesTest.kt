@@ -125,10 +125,42 @@ class AgeSignalRulesTest {
         listOf(AgeGateOutcome.STOP, AgeGateOutcome.HOLD, AgeGateOutcome.VERIFY).forEach { outcome ->
             val events = mutableListOf<String>()
             val marker = RecordingMarker(events)
-            assertTrue(applyAgeGateOutcome(outcome, marker, workAlreadyRunning = { true }, stopRunningWork = { events += "stop" }))
-            assertEquals(listOf("write=true", "stop"), events, outcome.name)
+            assertTrue(
+                applyAgeGateOutcome(
+                    outcome = outcome,
+                    marker = marker,
+                    workAlreadyRunning = { true },
+                    stopRunningWork = { events += "stop" },
+                    onClosed = {
+                        assertTrue(marker.closed(), "${outcome.name} onClosed saw open marker")
+                        events += "onClosed"
+                    },
+                ),
+            )
+            assertEquals(listOf("write=true", "onClosed", "stop"), events, outcome.name)
             assertTrue(marker.closed())
         }
+    }
+
+    @Test
+    fun aThrowingOnClosedStillStopsRunningWork() {
+        val events = mutableListOf<String>()
+        val marker = RecordingMarker(events)
+        val thrown = runCatching {
+            applyAgeGateOutcome(
+                outcome = AgeGateOutcome.STOP,
+                marker = marker,
+                workAlreadyRunning = { true },
+                stopRunningWork = { events += "stop" },
+                onClosed = {
+                    events += "onClosed"
+                    error("tile refresh failed")
+                },
+            )
+        }.exceptionOrNull()
+        assertEquals("tile refresh failed", thrown?.message)
+        assertEquals(listOf("write=true", "onClosed", "stop"), events)
+        assertTrue(marker.closed())
     }
 
     @Test
@@ -143,7 +175,13 @@ class AgeSignalRulesTest {
         val events = mutableListOf<String>()
         val marker = RecordingMarker(events, closed = true)
         assertTrue(ageGateClosed(enabled = true, marker = marker))
-        applyAgeGateOutcome(AgeGateOutcome.RUN, marker, workAlreadyRunning = { true }, stopRunningWork = { events += "stop" })
+        applyAgeGateOutcome(
+            AgeGateOutcome.RUN,
+            marker,
+            workAlreadyRunning = { true },
+            stopRunningWork = { events += "stop" },
+            onClosed = { events += "onClosed" },
+        )
         assertEquals(listOf("write=false"), events)
         assertFalse(ageGateClosed(enabled = true, marker = marker))
     }

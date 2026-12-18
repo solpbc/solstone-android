@@ -94,6 +94,13 @@
             android:name=".WebTileSessionService"
             android:exported="false" />
         <activity
+            android:name=".ShortcutDispatchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/ShortcutRelayTheme" />
+        <activity
             android:name="app.solstone.observer.scaffold.ObserverActivity"
             android:exported="false" />
         <activity
@@ -158,6 +165,9 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="app.solstone" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/phone_shortcuts" />
         </activity>
         <!-- A share to solstone. It runs in the sharing app's task, and nothing is copied until
              the owner taps to add it, because any app can address it without the chooser. Any
@@ -181,6 +191,31 @@
             </intent-filter>
         </activity>
         <service android:name=".ShareCopyService" android:exported="false" />
+        <service
+            android:name=".AudioQuickSettingsTileService"
+            android:exported="true"
+            android:icon="@drawable/qs_tile_audio"
+            android:label="@string/m616e64726f69642e74696c652e617564696f2e6c6162656c"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".GlowQuickSettingsTileService"
+            android:enabled="@bool/glow_renderer_supported"
+            android:exported="true"
+            android:icon="@drawable/qs_tile_glow"
+            android:label="@string/m616e64726f69642e74696c652e676c6f772e6c6162656c"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            tools:targetApi="30">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <service
             android:name="app.solstone.platform.fgs.ObserverForegroundService"
             android:exported="false"

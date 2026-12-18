@@ -15,7 +15,9 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
@@ -66,22 +68,33 @@ internal enum class GlowGuide {
 }
 
 @Composable
-internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
+internal fun glowBinding(
+    activity: Activity,
+    pendingGlow: PendingShortcutGlow? = null,
+    keyedAdmissionPending: Boolean = false,
+    blockedByPairingOrMark: Boolean = false,
+    onConsumePendingGlow: (Long) -> Unit = {},
+    onDismissJournalForGlow: () -> Unit = {},
+): PhoneGlowBinding? {
     val glow = (activity.application as PhoneApplication).glow
     val supported by glow.supported.collectAsState()
-    if (!supported) return null
+    val settled by glow.settled.collectAsState()
     val ready by glow.ready.collectAsState()
     val peer = glow.peer.collectAsState().value
     val failed by glow.failed.collectAsState()
     val unavailable by glow.openFailed.collectAsState()
-    var settings by remember { mutableStateOf(false) }
+    var settings by remember(peer) { mutableStateOf(false) }
     var guide by remember(peer) { mutableStateOf<GlowGuide?>(null) }
+    var pendingGuideTyping by remember(peer) { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var provider by remember(activity) {
         mutableStateOf(runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull())
     }
     DisposableEffect(lifecycleOwner, activity) {
+        resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         val observer = LifecycleEventObserver { _, event ->
+            resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             if (event == Lifecycle.Event.ON_RESUME) {
                 provider = runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull()
             }
@@ -90,14 +103,83 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val modern = SolstoneTileHost.platformAdmits(Build.VERSION.SDK_INT, provider?.versionName)
-    val canOpen = modern && ready && peer != null
-    fun start(disclosed: String? = null) {
-        if (canOpen) activity.startActivity(Intent(activity, GlowActivity::class.java).apply {
+    val canOpen = supported && modern && ready && peer != null
+    val canShowSettings = peer != null && (supported || !modern)
+    LaunchedEffect(canShowSettings) {
+        if (!canShowSettings && settings) settings = false
+    }
+    fun start(disclosed: String? = null, typing: Boolean = false) {
+        if (canOpen && Build.VERSION.SDK_INT >= 30) activity.startActivity(Intent(activity, GlowActivity::class.java).apply {
             if (disclosed != null) putExtra("disclosedCamera", disclosed)
+            if (typing) putExtra(GLOW_EXTRA_START_TYPING, true)
         })
     }
-    if (settings || guide != null) app.solstone.observer.formfactor.phone.PhoneTheme {
-        if (settings) {
+    var keyedWaitTimedOut by remember(pendingGlow?.id) { mutableStateOf(false) }
+    LaunchedEffect(pendingGlow?.id, keyedAdmissionPending) {
+        if (pendingGlow != null && keyedAdmissionPending && !keyedWaitTimedOut) {
+            delay(KEYED_ADMISSION_WAIT_MS)
+            keyedWaitTimedOut = true
+        }
+    }
+    LaunchedEffect(
+        pendingGlow?.id,
+        pendingGlow?.armedAtElapsedMs,
+        resumed,
+        settled,
+        supported,
+        ready,
+        peer,
+        modern,
+        blockedByPairingOrMark,
+        keyedAdmissionPending,
+        keyedWaitTimedOut,
+    ) {
+        val request = pendingGlow ?: return@LaunchedEffect
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = now - request.armedAtElapsedMs
+        val expired = elapsed >= PENDING_SHORTCUT_GLOW_TIMEOUT_MS
+        val waitingForKeyed = keyedAdmissionPending && !keyedWaitTimedOut
+        val action = decideGlowPendingResolution(
+            settled = settled && !waitingForKeyed,
+            ageClosed = AgeSignalGate.closed(),
+            platformAdmits = modern,
+            supported = supported,
+            ready = ready,
+            paired = peer != null,
+            guided = glow.guided(peer),
+            typing = request.typing,
+            blockedByPairingOrMark = blockedByPairingOrMark || !resumed,
+            expired = expired,
+        )
+        when (action) {
+            PendingGlowAction.Clear -> onConsumePendingGlow(request.id)
+            PendingGlowAction.Wait -> {
+                val remaining = (PENDING_SHORTCUT_GLOW_TIMEOUT_MS - elapsed).coerceAtLeast(1L)
+                delay(remaining)
+                onConsumePendingGlow(request.id)
+            }
+            PendingGlowAction.OpenGlowSettings -> {
+                onDismissJournalForGlow()
+                onConsumePendingGlow(request.id)
+                settings = true
+            }
+            is PendingGlowAction.ShowFirstUseGuide -> {
+                onDismissJournalForGlow()
+                onConsumePendingGlow(request.id)
+                pendingGuideTyping = action.typing
+                guide = GlowGuide.FirstUse
+            }
+            is PendingGlowAction.LaunchGlow -> {
+                onDismissJournalForGlow()
+                onConsumePendingGlow(request.id)
+                glow.openFailed.value = false
+                start(typing = action.typing)
+            }
+        }
+    }
+    val showSettings = settings && canShowSettings
+    if (showSettings || guide != null) app.solstone.observer.formfactor.phone.PhoneTheme {
+        if (showSettings) {
             AlertDialog(
                 onDismissRequest = { settings = false },
                 title = { Text(glowText("settings.title")) },
@@ -142,7 +224,10 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
                 containerColor = Color(if (night) 0xff2b231c else 0xfffefcf8),
                 titleContentColor = Color(if (night) 0xfffcf3e4 else 0xff1a1a1a),
                 textContentColor = Color(if (night) 0xffd0c6b8 else 0xff5b5246),
-                onDismissRequest = { guide = null },
+                onDismissRequest = {
+                    guide = null
+                    pendingGuideTyping = false
+                },
                 title = { Text(glowText("guide.mobile.title")) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -158,17 +243,21 @@ internal fun glowBinding(activity: Activity): PhoneGlowBinding? {
                     Button(colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xffe8913a), contentColor = Color(0xff1a1a1a),
                     ), onClick = {
+                        val openTyping = pendingGuideTyping
                         guide = null
-                        shown.accept({ glow.acknowledge(peer) }) { start(layout) }
+                        pendingGuideTyping = false
+                        shown.accept({ glow.acknowledge(peer) }) { start(layout, typing = openTyping) }
                     }) { Text(glowText("guide.mobile.cta")) }
                 },
             )
         }
     }
+    if (!supported) return null
     return PhoneGlowBinding(
         settings = { settings = true },
         open = if (canOpen) ({
             glow.openFailed.value = false
+            pendingGuideTyping = false
             if (glow.guided(peer)) start() else guide = GlowGuide.FirstUse
         }) else null,
         notice = when {

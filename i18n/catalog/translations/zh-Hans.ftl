@@ -2176,3 +2176,21 @@ android.pairing.approval.unreadable = 无法显示你的 journal 标记。配对
 android.pairing.approval.yes = 是的，这是我的 journal
 
 android.pairing.approval.keeppaired = 保持配对
+
+android.shortcut.audio.short = audio
+
+android.shortcut.audio.long = start or stop audio
+
+android.shortcut.glow.open = open a glow
+
+android.shortcut.glow.type = type a glow
+
+android.shortcut.glow.unavailable = glow isn't available right now.
+
+android.shortcut.journal.short = your journal
+
+android.shortcut.journal.long = open your journal
+
+android.tile.audio.label = audio
+
+android.tile.glow.label = glow

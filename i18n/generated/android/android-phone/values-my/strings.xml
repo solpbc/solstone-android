@@ -1022,6 +1022,13 @@
   <string name="m616e64726f69642e7368656c6c61637469766974792e6f70656e6a6f75726e616c">"ဂျာနယ် ဖွင့်"</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e6570686f6e65636f6e74696e7565">"ဆက်ပို့နိုင်ရန် ဤဖုန်းတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ။"</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e657761746368636f6e74696e7565">"ဆက်ပို့နိုင်ရန် လက်ပတ်နာရီတွင် solstone ကို အပ်ဒိတ်လုပ်ပါ။"</string>
+  <string name="m616e64726f69642e73686f72746375742e617564696f2e6c6f6e67">"start or stop audio"</string>
+  <string name="m616e64726f69642e73686f72746375742e617564696f2e73686f7274">"audio"</string>
+  <string name="m616e64726f69642e73686f72746375742e676c6f772e6f70656e">"open a glow"</string>
+  <string name="m616e64726f69642e73686f72746375742e676c6f772e74797065">"type a glow"</string>
+  <string name="m616e64726f69642e73686f72746375742e676c6f772e756e617661696c61626c65">"glow isn't available right now."</string>
+  <string name="m616e64726f69642e73686f72746375742e6a6f75726e616c2e6c6f6e67">"open your journal"</string>
+  <string name="m616e64726f69642e73686f72746375742e6a6f75726e616c2e73686f7274">"your journal"</string>
   <string name="m616e64726f69642e736f757263652e61626f75742e736f6c73746f6e65">"solstone အကြောင်း"</string>
   <string name="m616e64726f69642e736f757263652e6163636573732e6a6f75726e616c2e7761732e7265766f6b6564">"ဂျာနယ်ကို ဝင်သုံးခွင့် ပြန်ရုပ်သိမ်းခဲ့သည်"</string>
   <string name="m616e64726f69642e736f757263652e616e64726f69642e61736b732e656163682e74696d652e7475726e">"ယင်းကို ဖွင့်တိုင်း android က မေးသည်။ အသံနှင့် ကင်မရာတွင် သီးခြားခလုတ်များ ရှိသည်။"</string>
@@ -1167,6 +1174,8 @@
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"remove from this device?"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held here. ones that can recover retry on their own, and items with a remove button can be cleared."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"no longer needs to go to your journal; this copy couldn't be verified for removal."</string>
+  <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"audio"</string>
+  <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373">"⁨%1$s⁩ တွင် ဤစက်ကို တစ်ခုခုက တုံ့ပြန်ခဲ့သည်။ ဤစက်နှင့် တွဲချိတ်ထားသည့် ဂျာနယ် မဟုတ်ပါ။ ထိုလိပ်စာကို ယခုသုံးနေသည့် အခြားစက်တစ်ခု ဖြစ်နိုင်သလို အထောက်အထား ပြန်သတ်မှတ်ထားလျှင် သင့်ဂျာနယ်လည်း ဖြစ်နိုင်သည်။ \"what answered\" အောက်ရှိ အမှတ်အသားက ဂျာနယ်တွင် ယခုပြထားသည့် အမှတ်အသားနှင့် ကိုက်ညီလျှင် ဤစက်ကို ပြန်တွဲချိတ်ပါ။"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179">"ရီလေးမှတစ်ဆင့် ဤစက်ကို တစ်ခုခုက တုံ့ပြန်ခဲ့သည်။ ဤစက်နှင့် တွဲချိတ်ထားသည့် ဂျာနယ် မဟုတ်ပါ။ ယင်းသည် တိုက်ရိုက်ချိတ်ဆက်မှုလောက် မသေချာပါ။"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564">"ပြောထားချက်သာ၊ အတည်မပြုရသေးပါ"</string>

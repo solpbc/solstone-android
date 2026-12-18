@@ -936,6 +936,13 @@ public final class Select {
             case "android.shellactivity.openjournal": return "m616e64726f69642e7368656c6c61637469766974792e6f70656e6a6f75726e616c";
             case "android.shellactivity.updatesolstonephonecontinue": return "m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e6570686f6e65636f6e74696e7565";
             case "android.shellactivity.updatesolstonewatchcontinue": return "m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e657761746368636f6e74696e7565";
+            case "android.shortcut.audio.long": return "m616e64726f69642e73686f72746375742e617564696f2e6c6f6e67";
+            case "android.shortcut.audio.short": return "m616e64726f69642e73686f72746375742e617564696f2e73686f7274";
+            case "android.shortcut.glow.open": return "m616e64726f69642e73686f72746375742e676c6f772e6f70656e";
+            case "android.shortcut.glow.type": return "m616e64726f69642e73686f72746375742e676c6f772e74797065";
+            case "android.shortcut.glow.unavailable": return "m616e64726f69642e73686f72746375742e676c6f772e756e617661696c61626c65";
+            case "android.shortcut.journal.long": return "m616e64726f69642e73686f72746375742e6a6f75726e616c2e6c6f6e67";
+            case "android.shortcut.journal.short": return "m616e64726f69642e73686f72746375742e6a6f75726e616c2e73686f7274";
             case "android.source.about.solstone": return "m616e64726f69642e736f757263652e61626f75742e736f6c73746f6e65";
             case "android.source.access.journal.was.revoked": return "m616e64726f69642e736f757263652e6163636573732e6a6f75726e616c2e7761732e7265766f6b6564";
             case "android.source.android.asks.each.time.turn": return "m616e64726f69642e736f757263652e616e64726f69642e61736b732e656163682e74696d652e7475726e";
@@ -1065,6 +1072,8 @@ public final class Select {
             case "android.technical.held.remove.title": return "m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65";
             case "android.technical.held.section.note": return "m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465";
             case "android.technical.held.unproven.note": return "m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465";
+            case "android.tile.audio.label": return "m616e64726f69642e74696c652e617564696f2e6c6162656c";
+            case "android.tile.glow.label": return "m616e64726f69642e74696c652e676c6f772e6c6162656c";
             case "android.unknownjournal.bodyaddress": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373";
             case "android.unknownjournal.bodyrelay": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179";
             case "android.unknownjournal.claimednotverified": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564";

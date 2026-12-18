@@ -343,6 +343,7 @@ class PhoneShellActivity : ComponentActivity() {
     }
     private var activityStarted = false
     private var ageHeld = false
+    private var recreatingForAgeClear = false
     private val midnightTick = Runnable {
         if (!activityStarted || !::statusViewModel.isInitialized) return@Runnable
         statusViewModel.onNow(System.currentTimeMillis())
@@ -1436,7 +1437,12 @@ class PhoneShellActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // ⚠ Before anything below can start capture, pairing or a send. A held instance does nothing
         // else in its whole life, and every lifecycle callback below returns early for it.
-        if (AgeSignalGate.holdsLaunch(this, ::recreate)) {
+        if (AgeSignalGate.holdsLaunch(this) {
+                recreatingForAgeClear = true
+                (application as? PhoneApplication)?.refreshPendingShortcutGlowClock()
+                recreate()
+            }
+        ) {
             ageHeld = true
             return
         }
@@ -2485,14 +2491,33 @@ class PhoneShellActivity : ComponentActivity() {
                 onOpenSettings = { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.parse("package:$packageName"))) },
             )
+            val glowBindingValue = if (BuildConfig.GLOW) {
+                val phoneApp = application as PhoneApplication
+                val pendingGlow by phoneApp.pendingShortcutGlow.collectAsState()
+                val glowPeer by phoneApp.glow.peer.collectAsState()
+                val keyedAdmissionPending = (approval != null && !keyedProbeDone && admitted == null &&
+                    pairingSnapshot !is PairingGraphSnapshot.Committed) ||
+                    (confirmedKeyed != null && admitted == null && !AgeSignalGate.closed()) ||
+                    (admitted != null && admitted.isAlive() && glowPeer != admitted.pairing.clientCertFingerprint && !AgeSignalGate.closed())
+                glowBinding(
+                    activity = this@PhoneShellActivity,
+                    pendingGlow = pendingGlow,
+                    keyedAdmissionPending = keyedAdmissionPending,
+                    blockedByPairingOrMark = pairingOpen || isAwaitingMarkConfirmation(),
+                    onConsumePendingGlow = phoneApp::clearPendingShortcutGlow,
+                    onDismissJournalForGlow = {
+                        journalOpen = false
+                        keyedViewer = null
+                    },
+                )
+            } else null
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalPhoneNoticeDoor provides noticeDoor,
                 LocalPhoneRemoval provides PhoneRemoval(
                     target = if (journal == null) null else admitted ?: confirmedKeyed ?: currentPairing ?: live,
                     enabled = (admitted == null && confirmedKeyed == null) || mayForget,
                 ),
-                LocalPhoneGlow provides
-                    if (BuildConfig.GLOW) glowBinding(this@PhoneShellActivity) else null,
+                LocalPhoneGlow provides glowBindingValue,
                 LocalPhoneImport provides importBinding,
                 LocalPhoneCalendar provides calendarBinding,
                 LocalPhoneSharedSources provides PhoneSharedSourceInfo(visibleSources) { shared.refresh(detail = true) },
@@ -3455,6 +3480,7 @@ class PhoneShellActivity : ComponentActivity() {
         NoticeLiveBridge.onResume?.invoke()
         if (::dashboardLock.isInitialized) dashboardLock.onResume()
         if (ageHeld) return
+        PhoneShortcuts.refresh(this)
         if (::pairingViewModel.isInitialized && ::stores.isInitialized) {
             pairingViewModel.approval?.reconnectIfConfirmed(stores)
         }
@@ -3770,8 +3796,16 @@ class PhoneShellActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (ageHeld) return
-        if (!isChangingConfigurations) webTiles().onShellStopped()
+        if (ageHeld) {
+            if (!isChangingConfigurations && !recreatingForAgeClear) {
+                (application as? PhoneApplication)?.clearPendingShortcutGlow()
+            }
+            return
+        }
+        if (!isChangingConfigurations) {
+            (application as? PhoneApplication)?.clearPendingShortcutGlow()
+            webTiles().onShellStopped()
+        }
         activityStarted = false
         mainHandler.removeCallbacks(midnightTick)
         (application as? PhoneApplication)?.tilePins?.setForeground(false)

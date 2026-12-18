@@ -2,6 +2,13 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
+    "android.source.camera.capture.failed" to PhoneMessage("m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "camera couldn't take a photo."))),
+    "android.source.checked" to PhoneMessage("m616e64726f69642e736f757263652e636865636b6564", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "checked in %1\$s"))),
+    "android.source.connected" to PhoneMessage("m616e64726f69642e736f757263652e636f6e6e6563746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connected"))),
+    "android.source.couldn.t.confirm.stop.was" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't confirm the stop was saved"))),
+    "android.source.couldn.t.save.journal.access" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save journal access on this phone"))),
+    "android.source.details" to PhoneMessage("m616e64726f69642e736f757263652e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "details"))),
+    "android.source.device" to PhoneMessage("m616e64726f69642e736f757263652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device"))),
     "android.source.device.low.storage.free.up" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device is low on storage. free up space before turning this on again."))),
     "android.source.device.not.processed.until.connect" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device and not processed until you connect a journal."))),
     "android.source.device.restarted.intake.didn.t" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e7265737461727465642e696e74616b652e6469646e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device restarted and intake didn't resume on its own"))),
@@ -55,11 +62,4 @@ internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
     "android.source.reason.couldn.t.reach.journal" to PhoneMessage("m616e64726f69642e736f757263652e726561736f6e2e636f756c646e2e742e72656163682e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the reason isn't clear."))),
     "android.source.recording.couldn.t.be.saved" to PhoneMessage("m616e64726f69642e736f757263652e7265636f7264696e672e636f756c646e2e742e62652e7361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the recording couldn't be saved"))),
     "android.source.resume.intake" to PhoneMessage("m616e64726f69642e736f757263652e726573756d652e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "resume intake"))),
-    "android.source.right.now" to PhoneMessage("m616e64726f69642e736f757263652e72696768742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "right now"))),
-    "android.source.session.ended.turn.again.choose" to PhoneMessage("m616e64726f69642e736f757263652e73657373696f6e2e656e6465642e7475726e2e616761696e2e63686f6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this session ended. turn this on again to choose what to share."))),
-    "android.source.sessioncontrolswatchphone" to PhoneMessage("m616e64726f69642e736f757263652e73657373696f6e636f6e74726f6c73776174636870686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "session controls are on your watch. this phone cannot tell whether your watch's microphone is receiving audio."))),
-    "android.source.setting" to PhoneMessage("m616e64726f69642e736f757263652e73657474696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your setting"))),
-    "android.source.shared.also" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e616c736f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "also on"))),
-    "android.source.shared.devices" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e64657669636573", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "from another device", "other" to "from %1\$s other devices"))),
-    "android.source.shared.pair" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e70616972", listOf(PhoneArgument("first", "string", ""), PhoneArgument("second", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),
 )

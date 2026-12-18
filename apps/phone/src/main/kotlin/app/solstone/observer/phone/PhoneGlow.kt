@@ -18,6 +18,7 @@ import app.solstone.core.screenshots.PrivateScreens
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.authorizedPairing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal fun guidedFor(pair: String?, acknowledged: String?): Boolean =
     !pair.isNullOrEmpty() && pair == acknowledged
 
+internal fun shouldInvalidateKeyedGlowOnStart(
+    readOk: Boolean,
+    wasInitialized: Boolean,
+    isEmpty: Boolean,
+    peekedPairingPresent: Boolean,
+    hadLegacyPairing: Boolean,
+): Boolean = readOk && !wasInitialized && isEmpty && !peekedPairingPresent && !hadLegacyPairing
+
 internal class PhoneGlow(private val app: PhoneApplication) {
     val root = app.noBackupFilesDir.resolve("glow")
     val screens = PrivateScreens(root.resolve("visibility"))
@@ -37,6 +46,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     private val stores by lazy { syncStores(app) }
     val ready = MutableStateFlow(false)
     val supported = MutableStateFlow(false)
+    val settled = MutableStateFlow(false)
     val preferences = app.getSharedPreferences("glow", 0)
     val peer = MutableStateFlow<String?>(null)
 
@@ -52,8 +62,8 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     private val main = Handler(Looper.getMainLooper())
     var revoke: (() -> Unit)? = null
     val delivery: GlowDelivery = GlowDelivery(root) {
-        supported.value = deliverySupported()
         ready.value = deliveryReady()
+        supported.value = deliverySupported()
         main.post { revoke?.invoke() }
     }
 
@@ -102,9 +112,10 @@ internal class PhoneGlow(private val app: PhoneApplication) {
             peer.value = null
             delivery.pair(null)
         }
-        authorized().also {
-            peer.value = it
-            delivery.pair(it)
+        authorized().also { next ->
+            if (peer.value != next) peer.value = null
+            delivery.pair(next)
+            peer.value = next
         }
     }
 
@@ -133,16 +144,34 @@ internal class PhoneGlow(private val app: PhoneApplication) {
             val keyed = stores.keyedJournal()
             var lastCleared = keyed.cleared.value
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                keyed.confirmedPairing()
+                val readOk = try {
+                    keyed.confirmedPairing()
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    PhoneDiagLog.appendRaw("kind=glow action=confirmed_pairing_read_failed error=${e.javaClass.simpleName}")
+                    false
+                }
                 var initialized = false
-                keyed.observed.combine(keyed.cleared) { state, cleared -> state to cleared }.collect { (state, cleared) ->
-                    val wasInit = initialized
-                    initialized = true
-                    val invalidated = state is KeyedJournal.Removed || cleared != lastCleared ||
-                        (!wasInit && state === KeyedJournal.Empty && keyed.peekConfirmedPairing() == null &&
-                            synchronized(links) { !hadLegacyPairing })
-                    lastCleared = cleared
-                    update(keyedInvalidated = invalidated)
+                try {
+                    keyed.observed.combine(keyed.cleared) { state, cleared -> state to cleared }.collect { (state, cleared) ->
+                        val wasInit = initialized
+                        initialized = true
+                        val invalidated = state is KeyedJournal.Removed || cleared != lastCleared ||
+                            shouldInvalidateKeyedGlowOnStart(
+                                readOk = readOk,
+                                wasInitialized = wasInit,
+                                isEmpty = state === KeyedJournal.Empty,
+                                peekedPairingPresent = keyed.peekConfirmedPairing() != null,
+                                hadLegacyPairing = synchronized(links) { hadLegacyPairing },
+                            )
+                        lastCleared = cleared
+                        update(keyedInvalidated = invalidated)
+                        settled.value = true
+                    }
+                } finally {
+                    settled.value = true
                 }
             }
         }
@@ -150,6 +179,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         stores.journalConfirmationStore.addListener { update() }
         stores.pairingRefusalStore?.addListener { update() }
         update()
+        if (!app.keyedSyncEnabled) settled.value = true
     }
 
     fun reconnected() {

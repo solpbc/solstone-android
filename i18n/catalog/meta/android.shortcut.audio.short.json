@@ -1,0 +1,16 @@
+{
+  "description": "Short label for the audio app shortcut, shown when pinned to the home screen.",
+  "context": "Short label for the audio app shortcut, shown when pinned to the home screen.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 18,
+  "source_revision": "929cb175f5d80d0063f1a0bdd273a7c58de76cd63ced85efe22565b9c6b1938f",
+  "risk": "routine",
+  "auto_merge": true
+}

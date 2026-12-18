@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/shortcut_audio"
+        android:shortcutId="start_or_stop_audio"
+        android:shortcutLongLabel="@string/m616e64726f69642e73686f72746375742e617564696f2e6c6f6e67"
+        android:shortcutShortLabel="@string/m616e64726f69642e73686f72746375742e617564696f2e73686f7274">
+        <intent
+            android:action="app.solstone.observer.phone.action.SHORTCUT_TOGGLE_AUDIO"
+            android:targetClass="app.solstone.observer.phone.ShortcutDispatchActivity"
+            android:targetPackage="app.solstone.observer.phone">
+            <extra
+                android:name="app.solstone.observer.phone.extra.TRIGGER_SOURCE"
+                android:value="shortcut" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/shortcut_journal"
+        android:shortcutId="open_journal"
+        android:shortcutLongLabel="@string/m616e64726f69642e73686f72746375742e6a6f75726e616c2e6c6f6e67"
+        android:shortcutShortLabel="@string/m616e64726f69642e73686f72746375742e6a6f75726e616c2e73686f7274">
+        <intent
+            android:action="app.solstone.observer.phone.action.SHORTCUT_OPEN_JOURNAL"
+            android:targetClass="app.solstone.observer.phone.ShortcutDispatchActivity"
+            android:targetPackage="app.solstone.observer.phone">
+            <extra
+                android:name="app.solstone.observer.phone.extra.TRIGGER_SOURCE"
+                android:value="shortcut" />
+        </intent>
+    </shortcut>
+</shortcuts>

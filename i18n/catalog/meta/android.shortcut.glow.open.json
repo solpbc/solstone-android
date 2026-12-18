@@ -1,0 +1,16 @@
+{
+  "description": "Label for the app shortcut that opens a glow in voice mode.",
+  "context": "Label for the app shortcut that opens a glow in voice mode.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 25,
+  "source_revision": "10df801ad300ae8ccc6289731aaf330a38c7963bbfdfa751764fc554f221dea0",
+  "risk": "routine",
+  "auto_merge": true
+}

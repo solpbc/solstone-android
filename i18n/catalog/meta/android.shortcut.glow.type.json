@@ -1,0 +1,16 @@
+{
+  "description": "Label for the app shortcut that opens a glow directly in typing mode.",
+  "context": "Label for the app shortcut that opens a glow directly in typing mode.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 25,
+  "source_revision": "0a6e82afa254f580032ea97bacabacecc138908a2601e8e7effa2ec9a37f75ec",
+  "risk": "routine",
+  "auto_merge": true
+}

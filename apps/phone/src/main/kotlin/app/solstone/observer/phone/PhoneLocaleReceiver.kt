@@ -14,5 +14,7 @@ class PhoneLocaleReceiver : BroadcastReceiver() {
         ObserverNotification.ensureChannel(context.applicationContext)
         JournalPushPoster(context.applicationContext).renameChannelIfPresent()
         ImportUploadNotification.renameChannelIfPresent(context.applicationContext)
+        PhoneShortcuts.refresh(context.applicationContext)
+        (context.applicationContext as? PhoneApplication)?.notifyTileStateChanged()
     }
 }

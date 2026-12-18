@@ -50,8 +50,14 @@ import app.solstone.platform.work.openAuthorizedClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import android.os.SystemClock
+import java.util.concurrent.atomic.AtomicLong
 import app.solstone.platform.fgs.captureForegroundTypeForSourceId
 import app.solstone.platform.fgs.effectiveCapturePlan
 import app.solstone.platform.fgs.ObserverForegroundService
@@ -163,6 +169,99 @@ class PhoneApplication : ObserverApplication(
     @Volatile private var suppressInactiveReplacement = false
     @Volatile internal var sourceReadOverride: ((ObserverRuntimeContainer?) -> SourcesReadModel?)? = null
 
+    private val nextPendingGlowId = AtomicLong(0L)
+    private val pendingShortcutGlowState = MutableStateFlow<PendingShortcutGlow?>(null)
+    internal val pendingShortcutGlow: StateFlow<PendingShortcutGlow?> = pendingShortcutGlowState.asStateFlow()
+
+    @Volatile private var pendingExternalAudioStartSource: String? = null
+    @Volatile private var pendingExternalAudioStartAtMs: Long = 0L
+
+    internal fun armPendingShortcutGlow(typing: Boolean): PendingShortcutGlow {
+        val armed = PendingShortcutGlow(
+            id = nextPendingGlowId.incrementAndGet(),
+            typing = typing,
+            armedAtElapsedMs = SystemClock.elapsedRealtime(),
+        )
+        pendingShortcutGlowState.value = armed
+        return armed
+    }
+
+    internal fun refreshPendingShortcutGlowClock() {
+        val now = SystemClock.elapsedRealtime()
+        pendingShortcutGlowState.update { current -> current?.copy(armedAtElapsedMs = now) }
+    }
+
+    internal fun clearPendingShortcutGlow(matchingId: Long? = null) {
+        pendingShortcutGlowState.update { current -> clearPendingGlow(current, matchingId) }
+    }
+
+    internal fun noteExternalAudioStart(source: String) {
+        pendingExternalAudioStartAtMs = SystemClock.elapsedRealtime()
+        pendingExternalAudioStartSource = source
+    }
+
+    private fun takeExternalAudioStartSource(): String {
+        val source = pendingExternalAudioStartSource
+        val atMs = pendingExternalAudioStartAtMs
+        pendingExternalAudioStartSource = null
+        return resolveExternalAudioTriggerSource(source, atMs, SystemClock.elapsedRealtime())
+    }
+
+    internal fun audioStateForExternal(): ExternalAudioState {
+        val held = ObserverForegroundService.heldCaptureForegroundTypes
+        return ExternalAudioState(
+            fgsLive = held != null,
+            micHeld = held?.contains(CaptureForegroundType.MICROPHONE) == true,
+            audioWishOn = widgetModel().audioWishOn,
+        )
+    }
+
+    internal fun hasStoredWidgetStartRefusal(): Boolean =
+        ::widgetStartOutcomes.isInitialized && widgetStartOutcomes.read() is PhoneWidgetStartOutcome.Refused
+
+    internal fun hasAudioOffNotice(): Boolean =
+        ::audioOffNotices.isInitialized && audioOffNotices.read() != ReasonCode.NONE
+
+    internal fun canLaunchGlowDirectly(): Boolean {
+        if (!BuildConfig.GLOW || !platformAdmitsGlow(this)) return false
+        val peer = glow.peer.value ?: return false
+        return glow.ready.value && glow.guided(peer)
+    }
+
+    internal fun onAgeGateClosed() {
+        clearPendingShortcutGlow()
+        PhoneShortcuts.refresh(this)
+        notifyTileStateChanged(immediate = true)
+    }
+
+    // Active (shade-open) passive Quick Settings tiles register while listening so state,
+    // age-gate, and locale/config updates reach them without switching to ACTIVE_TILE mode.
+    private val tileStateListeners = CopyOnWriteArraySet<() -> Unit>()
+
+    internal fun addTileStateListener(listener: () -> Unit) {
+        tileStateListeners += listener
+    }
+
+    internal fun removeTileStateListener(listener: () -> Unit) {
+        tileStateListeners -= listener
+    }
+
+    internal fun notifyTileStateChanged(immediate: Boolean = false) {
+        if (tileStateListeners.isEmpty()) return
+        val dispatch = {
+            tileStateListeners.forEach { listener ->
+                runCatching { listener() }.onFailure { e ->
+                    PhoneDiagLog.appendRaw("kind=tile action=listener_failed error=${e.javaClass.simpleName}")
+                }
+            }
+        }
+        if (immediate && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            dispatch()
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).post(dispatch)
+        }
+    }
+
     // The in-app status reads through the same background poll the widget does, so an open screen
     // follows the backlog as it drains instead of holding the count it read when it last resumed.
     private val statusListeners = CopyOnWriteArraySet<(HarnessBacklogStatus) -> Unit>()
@@ -194,6 +293,8 @@ class PhoneApplication : ObserverApplication(
         // re-fits it; the host would otherwise redraw the old line set at the new size.
         if (::widgetCoordinator.isInitialized) refreshWidgetAndUpdate()
         if (runtime.containerIfInitialized != null) sourcesCatalog.refresh(force = false)
+        PhoneShortcuts.refresh(this)
+        notifyTileStateChanged()
     }
 
     override fun attachBaseContext(base: Context) {
@@ -247,6 +348,7 @@ class PhoneApplication : ObserverApplication(
         )
         super.onCreate()
         app.solstone.observer.phone.garmin.GarminCourierRuntime.ensureStartedIfActivated(this)
+        PhoneShortcuts.refresh(this)
         ObserverNotification.ensureChannel(this)
         JournalPushPoster(this).renameChannelIfPresent()
         startNoticeLive(this)
@@ -314,7 +416,8 @@ class PhoneApplication : ObserverApplication(
                 // the service back and the widget would look broken. ⛔ And it is the same event
                 // for the event log: a toggle that only the shell records leaves the widget's own
                 // switches invisible to an owner reading back what happened.
-                PhoneDiagLog.appendRaw("kind=source id=$sourceId wish=on from=widget")
+                val triggerSource = takeExternalAudioStartSource()
+                PhoneDiagLog.appendRaw("kind=source id=$sourceId wish=on from=$triggerSource")
                 OwnerStoppedStore(this@PhoneApplication).clear()
                 when (val activation = runtime.container().activateSourceWhenAlreadyForeground(sourceId)) {
                     is ForegroundSourceActivation.Actuated -> if (activation.result == SourceToggleResult.Applied) {
@@ -333,6 +436,7 @@ class PhoneApplication : ObserverApplication(
 
             override fun onForegroundServiceStartRefused(sourceId: String, reason: ReasonCode) {
                 // A PendingIntent denial before service entry cannot reach this handler to retain its reason.
+                takeExternalAudioStartSource()
                 runtime.containerIfInitialized?.controller?.recordStartRefusal()
                 widgetStartOutcomes.recordRefusal(reason)
                 refreshWidgetAndUpdate()
@@ -388,9 +492,35 @@ class PhoneApplication : ObserverApplication(
     internal fun intakeModel(): PhoneIntakeNotificationModel = cachedIntakeModel
 
     internal fun turnAudioOffFromWidget() {
-        PhoneDiagLog.appendRaw("kind=source id=$PHONE_WIDGET_AUDIO_SOURCE_ID wish=off from=widget")
+        turnAudioOffFromExternal(TRIGGER_SOURCE_WIDGET)
+    }
+
+    internal fun turnAudioOffFromExternal(source: String) {
+        val safeSource = when (source) {
+            TRIGGER_SOURCE_SHORTCUT, TRIGGER_SOURCE_TILE, TRIGGER_SOURCE_WIDGET -> source
+            else -> TRIGGER_SOURCE_WIDGET
+        }
+        PhoneDiagLog.appendRaw("kind=source id=$PHONE_WIDGET_AUDIO_SOURCE_ID wish=off from=$safeSource")
         performAudioOffInternal()
         refreshWidgetAndUpdate()
+    }
+
+    internal fun recordExternalAudioStartRefusal(
+        reason: ReasonCode,
+        error: String? = null,
+        source: String? = null,
+    ) {
+        val pendingSource = takeExternalAudioStartSource()
+        val resolvedSource = when (source ?: pendingSource) {
+            TRIGGER_SOURCE_SHORTCUT, TRIGGER_SOURCE_TILE, TRIGGER_SOURCE_WIDGET -> source ?: pendingSource
+            else -> TRIGGER_SOURCE_WIDGET
+        }
+        PhoneDiagLog.appendRaw(
+            "kind=source id=$PHONE_WIDGET_AUDIO_SOURCE_ID action=start_refused reason=${reason.name} error=${error ?: "unknown"} from=$resolvedSource",
+        )
+        ObserverForegroundService.widgetStartHandler?.onForegroundServiceStartRefused(PHONE_WIDGET_AUDIO_SOURCE_ID, reason)
+        ObserverForegroundService.postAttentionNotification(applicationContext)
+        notifyTileStateChanged()
     }
 
     internal fun turnAudioOffFromApp() {
@@ -933,6 +1063,7 @@ class PhoneApplication : ObserverApplication(
             notice = notice,
             keptCurrent = fgsLive,
         )
+        notifyTileStateChanged()
     }
 
     private fun startCaptureAction(

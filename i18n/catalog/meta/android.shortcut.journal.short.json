@@ -1,0 +1,16 @@
+{
+  "description": "Short label for the open-your-journal app shortcut, shown when pinned to the home screen.",
+  "context": "Short label for the open-your-journal app shortcut, shown when pinned to the home screen.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 18,
+  "source_revision": "f190cff975cfb762322a318d36eb1568178fe94bcd17fdfc8777816d4470dfbf",
+  "risk": "routine",
+  "auto_merge": true
+}

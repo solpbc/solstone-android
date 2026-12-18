@@ -1077,6 +1077,13 @@
   <string name="m616e64726f69642e7368656c6c61637469766974792e6f70656e6a6f75726e616c">"open journal"</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e6570686f6e65636f6e74696e7565">"update solstone on this phone to continue delivery."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e657761746368636f6e74696e7565">"update solstone on your watch to continue delivery."</string>
+  <string name="m616e64726f69642e73686f72746375742e617564696f2e6c6f6e67">"start or stop audio"</string>
+  <string name="m616e64726f69642e73686f72746375742e617564696f2e73686f7274">"audio"</string>
+  <string name="m616e64726f69642e73686f72746375742e676c6f772e6f70656e">"open a glow"</string>
+  <string name="m616e64726f69642e73686f72746375742e676c6f772e74797065">"type a glow"</string>
+  <string name="m616e64726f69642e73686f72746375742e676c6f772e756e617661696c61626c65">"glow isn't available right now."</string>
+  <string name="m616e64726f69642e73686f72746375742e6a6f75726e616c2e6c6f6e67">"open your journal"</string>
+  <string name="m616e64726f69642e73686f72746375742e6a6f75726e616c2e73686f7274">"your journal"</string>
   <string name="m616e64726f69642e736f757263652e61626f75742e736f6c73746f6e65">"about solstone"</string>
   <string name="m616e64726f69642e736f757263652e6163636573732e6a6f75726e616c2e7761732e7265766f6b6564">"access to your journal was revoked"</string>
   <string name="m616e64726f69642e736f757263652e616e64726f69642e61736b732e656163682e74696d652e7475726e">"android asks each time you turn this on. audio and camera have their own switches."</string>
@@ -1231,6 +1238,8 @@
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"remove from this device?"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held here. ones that can recover retry on their own, and items with a remove button can be cleared."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"no longer needs to go to your journal; this copy couldn't be verified for removal."</string>
+  <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"audio"</string>
+  <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373">"something answered this device at %1$s, and it isn't the journal this device is paired with. this could be another device now using that address, or your journal, if its identity was reset. if the mark under \"what answered\" matches the one your journal shows now, pair this device again."</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179">"something answered this device through the relay, and it isn't the journal this device is paired with. this is less certain than a direct connection."</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564">"claimed, not verified"</string>

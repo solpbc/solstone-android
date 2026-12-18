@@ -1,0 +1,16 @@
+{
+  "description": "Disabled message shown when an owner taps a pinned glow shortcut while glow is unavailable.",
+  "context": "Disabled message shown when an owner taps a pinned glow shortcut while glow is unavailable.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "f656d3b61c337f20ea3a30aabd8972796be53173f96e9ba59ef65daee5d5b1ad",
+  "risk": "routine",
+  "auto_merge": true
+}

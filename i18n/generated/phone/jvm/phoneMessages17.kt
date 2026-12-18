@@ -2,6 +2,15 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
+    "android.unknownjournal.bodyrelay" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "something answered this device through the relay, and it isn't the journal this device is paired with. this is less certain than a direct connection."))),
+    "android.unknownjournal.claimednotverified" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "claimed, not verified"))),
+    "android.unknownjournal.seenat" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e7365656e6174", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "unknown journal seen at %1\$s"))),
+    "android.unknownjournal.somethingansweredinsteadjournal" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e736f6d657468696e67616e737765726564696e73746561646a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "something answered instead of your journal"))),
+    "android.unknownjournal.unknownjournalseenthrough" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e756e6b6e6f776e6a6f75726e616c7365656e7468726f756768", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unknown journal seen through the relay"))),
+    "android.unknownjournal.viewdetails" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e7669657764657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "view details"))),
+    "android.unknownjournal.whatanswered" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e77686174616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what answered"))),
+    "android.wear.not.yet" to PhoneMessage("m616e64726f69642e776561722e6e6f742e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not yet"))),
+    "android.wear.relay.notice.full" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch → your phone → your journal. Google documents end-to-end encryption for its relay."))),
     "android.wear.relay.notice.short" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e73686f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "watch-to-phone delivery may use Google's encrypted relay when Bluetooth is unavailable."))),
     "android.webtile.bar.back" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6261636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "back"))),
     "android.webtile.bar.more" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more options"))),

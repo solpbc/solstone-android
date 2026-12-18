@@ -1,0 +1,16 @@
+{
+  "description": "Label for the Android Quick Settings tile that opens a glow.",
+  "context": "Label for the Android Quick Settings tile that opens a glow.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 18,
+  "source_revision": "df38a9ae7ba79c867fdeca87e056b8c61c041e896b064ab230a5a79a85d52655",
+  "risk": "routine",
+  "auto_merge": true
+}

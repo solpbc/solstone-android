@@ -2122,3 +2122,21 @@ android.pairing.approval.unreadable = แสดงเครื่องหมา
 android.pairing.approval.yes = ใช่ นี่คือ journal ของฉัน
 
 android.pairing.approval.keeppaired = คงการจับคู่ไว้
+
+android.shortcut.audio.short = audio
+
+android.shortcut.audio.long = start or stop audio
+
+android.shortcut.glow.open = open a glow
+
+android.shortcut.glow.type = type a glow
+
+android.shortcut.glow.unavailable = glow isn't available right now.
+
+android.shortcut.journal.short = your journal
+
+android.shortcut.journal.long = open your journal
+
+android.tile.audio.label = audio
+
+android.tile.glow.label = glow

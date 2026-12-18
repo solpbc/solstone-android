@@ -143,10 +143,15 @@ internal fun applyAgeGateOutcome(
     marker: AgeGateMarker,
     workAlreadyRunning: () -> Boolean,
     stopRunningWork: () -> Unit,
+    onClosed: () -> Unit = {},
 ): Boolean {
     if (!outcome.closesApp) return marker.write(false)
     val written = marker.write(true)
-    if (workAlreadyRunning()) stopRunningWork()
+    try {
+        onClosed()
+    } finally {
+        if (workAlreadyRunning()) stopRunningWork()
+    }
     return written
 }
 

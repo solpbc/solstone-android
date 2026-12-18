@@ -2207,3 +2207,21 @@ android.pairing.approval.unreadable = die mark deines Journals konnte nicht ange
 android.pairing.approval.yes = ja, das ist mein Journal
 
 android.pairing.approval.keeppaired = gekoppelt lassen
+
+android.shortcut.audio.short = audio
+
+android.shortcut.audio.long = start or stop audio
+
+android.shortcut.glow.open = open a glow
+
+android.shortcut.glow.type = type a glow
+
+android.shortcut.glow.unavailable = glow isn't available right now.
+
+android.shortcut.journal.short = your journal
+
+android.shortcut.journal.long = open your journal
+
+android.tile.audio.label = audio
+
+android.tile.glow.label = glow

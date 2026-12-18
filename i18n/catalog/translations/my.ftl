@@ -2180,3 +2180,21 @@ android.pairing.approval.unreadable = သင့်ဂျာနယ်အမှတ
 android.pairing.approval.yes = ဟုတ်ပါသည်၊ ဤသည်မှာ မိမိ၏ဂျာနယ် ဖြစ်သည်
 
 android.pairing.approval.keeppaired = ဆက်တွဲချိတ်ထား
+
+android.shortcut.audio.short = audio
+
+android.shortcut.audio.long = start or stop audio
+
+android.shortcut.glow.open = open a glow
+
+android.shortcut.glow.type = type a glow
+
+android.shortcut.glow.unavailable = glow isn't available right now.
+
+android.shortcut.journal.short = your journal
+
+android.shortcut.journal.long = open your journal
+
+android.tile.audio.label = audio
+
+android.tile.glow.label = glow

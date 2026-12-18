@@ -52,6 +52,10 @@ class GlowActivity : Activity(), ServiceConnection {
     private var released = true
     private var closing: GlowCapture? = null
     private var requesting = false
+    private var pausedWhileRequesting = false
+    private var awaitingFocusUntilElapsedMs = 0L
+    private var pendingVoiceAfterPermission = false
+    private var initialTyping = false
     private var permitted = false
     private var top = false
     private var remote: Messenger? = null
@@ -99,6 +103,7 @@ class GlowActivity : Activity(), ServiceConnection {
             finish()
             return
         }
+        initialTyping = intent?.getBooleanExtra(GLOW_EXTRA_START_TYPING, false) == true
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setDecorFitsSystemWindows(false)
         root = FrameLayout(this)
@@ -119,31 +124,86 @@ class GlowActivity : Activity(), ServiceConnection {
             }
             override fun surfaceDestroyed(holder: SurfaceHolder) { if (mounted) end() }
         })
-        val permissions = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
-            .filterNot { granted(it) }
-        if (permissions.isNotEmpty() && !runtime.preferences.getBoolean("requested", false)) {
+        val prefs = runtime.preferences
+        val legacyRequested = prefs.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false)
+        val permissions = decideInitialGlowPermissions(
+            initialTyping = initialTyping,
+            micGranted = granted(Manifest.permission.RECORD_AUDIO),
+            micRequested = legacyRequested || prefs.getBoolean(GLOW_PREF_REQUESTED_MIC, false),
+            cameraGranted = granted(Manifest.permission.CAMERA),
+            cameraRequested = legacyRequested || prefs.getBoolean(GLOW_PREF_REQUESTED_CAMERA, false),
+        )
+        if (permissions.isNotEmpty()) {
             requesting = true
-            runtime.preferences.edit().putBoolean("requested", true).apply()
-            requestPermissions(permissions.toTypedArray(), 101)
+            pausedWhileRequesting = false
+            val flags = glowPermissionFlagsToWrite(permissions)
+            prefs.edit().apply {
+                if (flags.writeMicRequested) putBoolean(GLOW_PREF_REQUESTED_MIC, true)
+                if (flags.writeCameraRequested) putBoolean(GLOW_PREF_REQUESTED_CAMERA, true)
+            }.apply()
+            requestPermissions(permissions.toTypedArray(), REQ_INITIAL_PERMISSIONS)
         } else permitted = true
     }
+
+    private fun permissionDialogInFlight(): Boolean =
+        requesting || isPermissionFocusWaitActive(awaitingFocusUntilElapsedMs, SystemClock.elapsedRealtime())
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         requesting = false
-        permitted = true
-        prepare()
+        pausedWhileRequesting = false
+        when (requestCode) {
+            REQ_INITIAL_PERMISSIONS -> {
+                permitted = true
+                prepare()
+            }
+            REQ_VOICE_PERMISSION -> {
+                awaitingFocusUntilElapsedMs = SystemClock.elapsedRealtime() + AWAITING_PERMISSION_FOCUS_TIMEOUT_MS
+                resumePendingVoiceIfReady()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Android finishes onCreate -> onStart -> onResume before the initial permission dialog
+        // pauses this activity. Only treat a still-active request as abandoned after onPause ran.
+        if (shouldClearAbandonedPermissionRequest(requesting, pausedWhileRequesting)) {
+            requesting = false
+            pausedWhileRequesting = false
+            awaitingFocusUntilElapsedMs = 0L
+            pendingVoiceAfterPermission = false
+            if (!permitted) {
+                permitted = true
+                prepare()
+            }
+        }
+    }
+
+    private fun resumePendingVoiceIfReady() {
+        if (!live()) return
+        awaitingFocusUntilElapsedMs = 0L
+        if (pendingVoiceAfterPermission) {
+            pendingVoiceAfterPermission = false
+            voice()
+        }
     }
 
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         top = isTopResumedActivity
-        if (top) prepare() else if (!requesting && binding) end()
+        if (top) {
+            prepare()
+            resumePendingVoiceIfReady()
+        } else if (!permissionDialogInFlight() && binding) end()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) prepare() else if (!requesting && capture != null) end()
+        if (hasFocus) {
+            prepare()
+            resumePendingVoiceIfReady()
+        } else if (!permissionDialogInFlight() && capture != null) end()
     }
 
     private fun prepare() {
@@ -224,7 +284,7 @@ class GlowActivity : Activity(), ServiceConnection {
                         root.addView(it)
                         it.start()
                     }
-                    voice()
+                    if (initialTyping) type() else voice()
                     main.postDelayed(tick, 250)
                 }
             }
@@ -236,7 +296,17 @@ class GlowActivity : Activity(), ServiceConnection {
     private val tick = object : Runnable {
         override fun run() {
             if (ended) return
-            if (!live() || interrupted()) { end(); return }
+            val keepAlive = shouldTickKeepGlowAlive(
+                visible = visible,
+                hasCapture = capture != null,
+                ended = ended,
+                top = top,
+                authorized = authorized(),
+                keyguardLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked,
+                interrupted = interrupted(),
+                permissionDialogInFlight = permissionDialogInFlight(),
+            )
+            if (!keepAlive) { end(); return }
             val current = capture ?: return
             val at = elapsed()
             runtime.io.execute {
@@ -379,6 +449,7 @@ class GlowActivity : Activity(), ServiceConnection {
 
     private fun type(y: Float = root.height * .3f) {
         if (!live() || changing) return
+        pendingVoiceAfterPermission = false
         val old = mic
         if (old != null) {
             changing = true
@@ -406,7 +477,22 @@ class GlowActivity : Activity(), ServiceConnection {
     }
 
     private fun voice() {
-        if (!live() || changing || mic != null) return
+        if (!live() || changing || mic != null || permissionDialogInFlight()) return
+        if (!granted(Manifest.permission.RECORD_AUDIO)) {
+            val prefs = runtime.preferences
+            val micRequested = prefs.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false) ||
+                prefs.getBoolean(GLOW_PREF_REQUESTED_MIC, false)
+            if (!micRequested) {
+                requesting = true
+                pausedWhileRequesting = false
+                pendingVoiceAfterPermission = true
+                prefs.edit().putBoolean(GLOW_PREF_REQUESTED_MIC, true).apply()
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_VOICE_PERMISSION)
+                return
+            }
+            lostMic("denied")
+            return
+        }
         if (typing) {
             try { capture?.voice(elapsed()) } catch (_: Exception) { failSave(); return }
             typing = false
@@ -498,11 +584,15 @@ class GlowActivity : Activity(), ServiceConnection {
     }
 
     override fun onPause() {
-        if (!requesting && binding) end()
+        if (requesting) pausedWhileRequesting = true
+        if (!permissionDialogInFlight() && binding) end()
         super.onPause()
     }
     override fun onStop() {
-        if (::root.isInitialized && !requesting) end()
+        awaitingFocusUntilElapsedMs = 0L
+        // A runtime permission dialog is translucent and only fires onPause; onStop means the
+        // owner left the app or locked the screen, so never leave an active capture running.
+        if (::root.isInitialized && (capture != null || !requesting)) end()
         super.onStop()
         if (ended) { stopped = true; resumeOrdinary() }
     }
@@ -512,5 +602,10 @@ class GlowActivity : Activity(), ServiceConnection {
         stopped = true
         resumeOrdinary()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val REQ_INITIAL_PERMISSIONS = 101
+        private const val REQ_VOICE_PERMISSION = 102
     }
 }
