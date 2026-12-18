@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
+    "android.wear.relay.notice.short" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e73686f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "watch-to-phone delivery may use Google's encrypted relay when Bluetooth is unavailable."))),
+    "android.webtile.bar.back" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6261636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "back"))),
     "android.webtile.bar.more" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more options"))),
     "android.webtile.menu.manage" to PhoneMessage("m616e64726f69642e77656274696c652e6d656e752e6d616e616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage in tiles"))),
     "android.webtile.menu.reload" to PhoneMessage("m616e64726f69642e77656274696c652e6d656e752e72656c6f6164", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reload tile"))),

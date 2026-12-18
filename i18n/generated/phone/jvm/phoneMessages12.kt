@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.notice.local.phone" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications on this phone"))),
+    "android.phone.notice.local.tablet" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications on this tablet"))),
     "android.phone.notice.local.toggle" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "alerts from your journal"))),
     "android.phone.notice.perm.cta" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open android settings"))),
     "android.phone.notice.perm.denied" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "android notifications are turned off for solstone."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.screenshots.foldername2" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e666f6c6465726e616d6532", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Screenshots"))),
     "android.screenshots.last30days" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c617374333064617973", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the last 30 days"))),
     "android.screenshots.last6months" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c617374366d6f6e746873", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the last 6 months"))),
-    "android.screenshots.lastyear" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c61737479656172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the last year"))),
-    "android.screenshots.llseehowmany" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c6c736565686f776d616e79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you'll see how many screenshots there are before any come in."))),
 )

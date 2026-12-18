@@ -2224,3 +2224,67 @@ android.import.recent.failed = no se pudo importar · { $relative }
 android.import.recent.failed.open.a11y = { $name }, no se pudo importar, { $relative }. abrir en tu diario.
 
 android.import.recent.failed.a11y = { $name }, no se pudo importar, { $relative }.
+
+android.pairing.approval.abandon = ¿empezar la vinculación de nuevo?
+
+android.pairing.approval.abandonbody = si empiezas de nuevo, se borrará de aquí esta vinculación sin terminar. necesitarás un nuevo enlace de tu diario.
+
+android.pairing.approval.again = vincular de nuevo
+
+android.pairing.approval.checking = revisando la conexión…
+
+android.pairing.approval.compare = compara ambas imágenes, sus colores y ángulos, y ambas palabras con la marca en la app de red de tu diario.
+
+android.pairing.approval.confirm = confirmar la marca
+
+android.pairing.approval.connected = conectado a tu diario
+
+android.pairing.approval.details = marca completa
+
+android.pairing.approval.ended = esta vinculación terminó
+
+android.pairing.approval.endedbody = este dispositivo necesita una nueva vinculación para conectarse con tu diario.
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = en espera de que confirmes la marca de tu diario
+
+android.pairing.approval.insecure = este enlace usa una dirección de servidor de retransmisión sin HTTPS. obtén un nuevo enlace de vinculación en tu diario.
+
+android.pairing.approval.intact = tu vinculación actual no cambió.
+
+android.pairing.approval.interrupted = la vinculación se detuvo antes de que pudieras revisar la marca. abre un nuevo enlace de tu diario.
+
+android.pairing.approval.invalid = este enlace de vinculación no funcionará. obtén uno nuevo en tu diario.
+
+android.pairing.approval.keep = mantener este intento
+
+android.pairing.approval.link = usar un nuevo enlace
+
+android.pairing.approval.mark = ¿esto coincide con tu diario?
+
+android.pairing.approval.mismatch = las marcas no coinciden. obtén un nuevo enlace de vinculación en tu diario.
+
+android.pairing.approval.no = eso no coincide
+
+android.pairing.approval.pending = tu avance está en este dispositivo. vuelve a intentarlo para terminar la vinculación.
+
+android.pairing.approval.queue = todo lo que siga en espera va al próximo diario que vincules.
+
+android.pairing.approval.replace = este dispositivo ya está vinculado. primero olvida tu diario actual para vincular uno nuevo. tu vinculación actual no cambió.
+
+android.pairing.approval.restart = empezar la vinculación de nuevo
+
+android.pairing.approval.retained = tu vinculación sigue en este dispositivo. revisa que tu diario esté en ejecución y vuelve a intentarlo.
+
+android.pairing.approval.retry = reintentar
+
+android.pairing.approval.unfinished = la vinculación no está confirmada
+
+android.pairing.approval.unknown = no se pudo verificar la conexión
+
+android.pairing.approval.unreadable = no se pudo mostrar la marca de tu diario. vuelve a intentarlo antes de vincular.
+
+android.pairing.approval.yes = sí, este es mi diario
+
+android.pairing.approval.keeppaired = mantener la vinculación

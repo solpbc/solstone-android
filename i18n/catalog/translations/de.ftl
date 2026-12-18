@@ -2143,3 +2143,67 @@ android.import.recent.failed = Import fehlgeschlagen · { $relative }
 android.import.recent.failed.open.a11y = { $name }, Import fehlgeschlagen, { $relative }. in deinem Journal öffnen.
 
 android.import.recent.failed.a11y = { $name }, Import fehlgeschlagen, { $relative }.
+
+android.pairing.approval.abandon = Kopplung von vorn beginnen?
+
+android.pairing.approval.abandonbody = wenn du von vorn beginnst, wird diese nicht abgeschlossene Kopplung hier entfernt. du brauchst einen neuen Link aus deinem Journal.
+
+android.pairing.approval.again = erneut koppeln
+
+android.pairing.approval.checking = Verbindung wird geprüft…
+
+android.pairing.approval.compare = vergleiche beide Bilder, ihre Farben und Winkel sowie beide Wörter mit der mark in der Netzwerk-App deines Journals.
+
+android.pairing.approval.confirm = die mark bestätigen
+
+android.pairing.approval.connected = verbunden mit deinem Journal
+
+android.pairing.approval.details = vollständige mark
+
+android.pairing.approval.ended = diese Kopplung ist beendet
+
+android.pairing.approval.endedbody = dieses Gerät braucht eine neue Kopplung, um sich mit deinem Journal zu verbinden.
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = wartet darauf, dass du die mark deines Journals bestätigst
+
+android.pairing.approval.insecure = dieser Link verwendet eine Relay-Adresse ohne HTTPS. rufe in deinem Journal einen neuen Kopplungslink ab.
+
+android.pairing.approval.intact = deine aktuelle Kopplung hat sich nicht geändert.
+
+android.pairing.approval.interrupted = die Kopplung wurde gestoppt, bevor du die mark prüfen konntest. öffne einen neuen Link aus deinem Journal.
+
+android.pairing.approval.invalid = dieser Kopplungslink funktioniert nicht. hol dir einen neuen aus deinem Journal.
+
+android.pairing.approval.keep = diesen Versuch behalten
+
+android.pairing.approval.link = neuen Link verwenden
+
+android.pairing.approval.mark = stimmt das mit deinem Journal überein?
+
+android.pairing.approval.mismatch = die marks stimmen nicht überein. hol dir einen neuen Kopplungslink aus deinem Journal.
+
+android.pairing.approval.no = das stimmt nicht überein
+
+android.pairing.approval.pending = dein Fortschritt ist auf diesem Gerät. versuch es noch einmal, um die Kopplung abzuschließen.
+
+android.pairing.approval.queue = alles, was noch wartet, geht an das Journal, das du als Nächstes koppelst.
+
+android.pairing.approval.replace = dieses Gerät ist schon gekoppelt. vergiss zuerst dein aktuelles Journal, um ein neues zu koppeln. deine aktuelle Kopplung hat sich nicht geändert.
+
+android.pairing.approval.restart = Kopplung von vorn beginnen
+
+android.pairing.approval.retained = deine Kopplung ist noch auf diesem Gerät. prüfe, ob dein Journal läuft, und versuch es noch einmal.
+
+android.pairing.approval.retry = erneut versuchen
+
+android.pairing.approval.unfinished = die Kopplung ist nicht bestätigt
+
+android.pairing.approval.unknown = die Verbindung konnte nicht überprüft werden
+
+android.pairing.approval.unreadable = die mark deines Journals konnte nicht angezeigt werden. versuch es noch einmal, bevor du koppelst.
+
+android.pairing.approval.yes = ja, das ist mein Journal
+
+android.pairing.approval.keeppaired = gekoppelt lassen

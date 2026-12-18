@@ -2201,3 +2201,67 @@ android.import.recent.failed = importazione non riuscita · { $relative }
 android.import.recent.failed.open.a11y = { $name }, importazione non riuscita, { $relative }. apri nel tuo diario.
 
 android.import.recent.failed.a11y = { $name }, importazione non riuscita, { $relative }.
+
+android.pairing.approval.abandon = ricominciare l'abbinamento?
+
+android.pairing.approval.abandonbody = se ricominci, questo abbinamento incompleto verrà cancellato in locale. ti servirà un nuovo link dal tuo diario.
+
+android.pairing.approval.again = abbina di nuovo
+
+android.pairing.approval.checking = controllo della connessione in corso…
+
+android.pairing.approval.compare = confronta entrambe le immagini, i loro colori e angoli, ed entrambe le parole con la marca nell'app di rete del tuo diario.
+
+android.pairing.approval.confirm = conferma la marca
+
+android.pairing.approval.connected = connesso al tuo diario
+
+android.pairing.approval.details = marca completa
+
+android.pairing.approval.ended = questo abbinamento è terminato
+
+android.pairing.approval.endedbody = questo dispositivo ha bisogno di un nuovo abbinamento per connettersi al tuo diario.
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = in attesa che tu confermi la marca del tuo diario
+
+android.pairing.approval.insecure = questo link usa un indirizzo relay senza HTTPS. ottieni un nuovo link di abbinamento dal tuo diario.
+
+android.pairing.approval.intact = il tuo abbinamento attuale non è cambiato.
+
+android.pairing.approval.interrupted = l'abbinamento si è interrotto prima che tu potessi controllare la marca. apri un nuovo link dal tuo diario.
+
+android.pairing.approval.invalid = questo link di abbinamento non funzionerà. ottienine uno nuovo dal tuo diario.
+
+android.pairing.approval.keep = mantieni questo tentativo
+
+android.pairing.approval.link = usa un nuovo link
+
+android.pairing.approval.mark = corrisponde al tuo diario?
+
+android.pairing.approval.mismatch = le marche non corrispondono. ottieni un nuovo link di abbinamento dal tuo diario.
+
+android.pairing.approval.no = non corrisponde
+
+android.pairing.approval.pending = i tuoi progressi sono su questo dispositivo. riprova per completare l'abbinamento.
+
+android.pairing.approval.queue = ciò che è ancora in attesa va al prossimo diario che abbini.
+
+android.pairing.approval.replace = questo dispositivo è già abbinato. dimentica prima il tuo diario attuale per abbinarne uno nuovo. il tuo abbinamento attuale non è cambiato.
+
+android.pairing.approval.restart = ricomincia l'abbinamento
+
+android.pairing.approval.retained = il tuo abbinamento è ancora su questo dispositivo. controlla che il tuo diario sia in esecuzione e riprova.
+
+android.pairing.approval.retry = riprova
+
+android.pairing.approval.unfinished = l'abbinamento non è confermato
+
+android.pairing.approval.unknown = non è stato possibile verificare la connessione
+
+android.pairing.approval.unreadable = non è stato possibile mostrare la marca del tuo diario. riprova prima dell'abbinamento.
+
+android.pairing.approval.yes = sì, questo è il mio diario
+
+android.pairing.approval.keeppaired = mantieni l'abbinamento

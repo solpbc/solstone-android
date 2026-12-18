@@ -6,6 +6,7 @@ package app.solstone.core.pl
 import app.solstone.core.identity.JournalVersionRecord
 import app.solstone.core.identity.JournalVersionStore
 import java.io.Closeable
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -66,6 +67,44 @@ class JournalVersionRefreshCoordinator(
     @Volatile private var freshForLatestGeneration = false
     private var acceptedMetadataGeneration: Long? = null
     private var pendingAbout: PendingAbout? = null
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    fun addListener(listener: () -> Unit): () -> Unit {
+        listeners.add(listener)
+        return { listeners.remove(listener) }
+    }
+
+    private fun notifyListeners() {
+        for (listener in listeners) {
+            runCatching { listener() }
+        }
+    }
+
+    /** Record a version fetched directly on a usable connection under the coordinator's lock. */
+    fun recordObservedVersion(instanceId: String, caChainFingerprint: String, version: String) {
+        val changed: JournalVersionRecord?
+        synchronized(this) {
+            val existing = store.load()?.takeIf {
+                it.instanceId == instanceId && it.caChainFingerprint == caChainFingerprint
+            }
+            val sameVersion = existing != null && stripVersion(existing.version) == stripVersion(version)
+            val record = if (sameVersion) {
+                existing.copy(version = version, versionSeenAt = clock())
+            } else {
+                JournalVersionRecord(
+                    instanceId = instanceId,
+                    caChainFingerprint = caChainFingerprint,
+                    version = version,
+                    name = existing?.name,
+                    versionSeenAt = clock(),
+                )
+            }
+            store.save(record)
+            changed = if (sameVersion) null else record
+        }
+        if (changed != null) runCatching { onVersionChanged(changed) }
+        notifyListeners()
+    }
 
     fun onUsableConnection(
         instanceId: String,
@@ -206,6 +245,7 @@ class JournalVersionRefreshCoordinator(
         freshForLatestGeneration = true
         acceptedMetadataGeneration = gen
         applyPendingAbout(gen)
+        notifyListeners()
     }
 
     private fun executeAboutJob(snap: MetadataSnapshot, aboutGen: Long) {
@@ -269,6 +309,7 @@ class JournalVersionRefreshCoordinator(
                 hostFactsAt = clock(),
             ),
         )
+        notifyListeners()
     }
 
     private fun stripVersion(version: String): String = version.trimStart { it == 'v' }
@@ -288,6 +329,7 @@ class JournalVersionRefreshCoordinator(
             pendingAbout = null
             freshForLatestGeneration = false
         }
+        notifyListeners()
     }
 
     fun onIdentityChanged() {
@@ -299,6 +341,7 @@ class JournalVersionRefreshCoordinator(
             freshForLatestGeneration = false
             store.clear()
         }
+        notifyListeners()
     }
 
     fun onPairingChanged() {
@@ -309,6 +352,7 @@ class JournalVersionRefreshCoordinator(
             pendingAbout = null
             freshForLatestGeneration = false
         }
+        notifyListeners()
     }
 
     fun currentReading(instanceId: String, caChainFingerprint: String): JournalVersionReading {

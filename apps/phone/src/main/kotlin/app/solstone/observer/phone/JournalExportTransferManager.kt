@@ -18,9 +18,17 @@ import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
 import app.solstone.core.rust.ExportDownload
 import app.solstone.core.rust.ExportDownload.Decision
+import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.platform.work.JournalBrowserUpstreamAdapter
+import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.SyncDrainGate
 import app.solstone.platform.work.syncStores
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -1229,6 +1237,23 @@ internal class JournalExportTransferManager(
             val created = JournalExportTransferManager(
                 upstreamOpener = ExportUpstreamOpener {
                     val stores = syncStores(app)
+                    if (stores.keyedEnabled) {
+                        when (val state = stores.keyedJournal().observed.value) {
+                            is KeyedJournal.Admission -> {
+                                if (AgeSignalGate.closed() || !state.isAlive()) {
+                                    throw IOException("pairing unavailable")
+                                }
+                                return@ExportUpstreamOpener OpenedExportUpstream(
+                                    upstream = state.browser(),
+                                    transport = if (state.isRelay) "relay" else "local",
+                                )
+                            }
+                            KeyedJournal.Empty -> Unit
+                            KeyedJournal.Unavailable, is KeyedJournal.Removed -> {
+                                throw IOException("pairing unavailable")
+                            }
+                        }
+                    }
                     val lastIsRelay = AtomicBoolean(false)
                     val adapter = JournalBrowserUpstreamAdapter(
                         publisher = stores.publisher,
@@ -1257,22 +1282,67 @@ internal class JournalExportTransferManager(
             )
             if (singleton.compareAndSet(null, created)) {
                 runCatching {
-                    val publisher = syncStores(app).publisher
-                    var lastPairing = (publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.pairing
+                    val stores = syncStores(app)
+                    val publisher = stores.publisher
+                    val keyed = if (stores.keyedEnabled) stores.keyedJournal() else null
+                    val lock = Any()
+                    var lastPairing = (publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
+                    var hadLegacy = lastPairing != null
+                    var lastKeyedPairing: PairingGeneration? = null
+                    var lastCleared = keyed?.cleared?.value ?: 0L
+                    var initializedKeyed = false
                     publisher.subscribe { snap ->
-                        when (snap) {
-                            is app.solstone.core.identity.PairingGraphSnapshot.Absent,
-                            is app.solstone.core.identity.PairingGraphSnapshot.Uncertain,
-                            -> {
-                                lastPairing = null
-                                created.cancelForUnpair()
-                            }
-                            is app.solstone.core.identity.PairingGraphSnapshot.Committed -> {
-                                if (lastPairing != null && snap.pairing != lastPairing) {
-                                    created.cancelForUnpair()
+                        val cancel = synchronized(lock) {
+                            when (snap) {
+                                is PairingGraphSnapshot.Absent,
+                                is PairingGraphSnapshot.Uncertain,
+                                -> {
+                                    val shouldCancel = keyed == null || hadLegacy
+                                    lastPairing = null
+                                    hadLegacy = false
+                                    shouldCancel
                                 }
-                                lastPairing = snap.pairing
+                                is PairingGraphSnapshot.Committed -> {
+                                    val shouldCancel = lastPairing != null && snap.pairing != lastPairing
+                                    lastPairing = snap.pairing
+                                    hadLegacy = true
+                                    shouldCancel
+                                }
                             }
+                        }
+                        if (cancel) created.cancelForUnpair()
+                    }
+                    if (keyed != null) {
+                        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                            keyed.confirmedPairing()
+                            keyed.observed.combine(keyed.cleared) { state, cleared -> state to cleared }
+                                .collect { (state, cleared) ->
+                                    val cancel = synchronized(lock) {
+                                        val wasInit = initializedKeyed
+                                        initializedKeyed = true
+                                        when {
+                                            cleared != lastCleared -> {
+                                                lastCleared = cleared
+                                                lastKeyedPairing = null
+                                                true
+                                            }
+                                            state is KeyedJournal.Removed -> {
+                                                lastKeyedPairing = null
+                                                true
+                                            }
+                                            state is KeyedJournal.Admission -> {
+                                                val changed = lastKeyedPairing != null && state.pairing != lastKeyedPairing
+                                                lastKeyedPairing = state.pairing
+                                                changed
+                                            }
+                                            state === KeyedJournal.Empty -> {
+                                                !wasInit && keyed.peekConfirmedPairing() == null && !hadLegacy
+                                            }
+                                            else -> false
+                                        }
+                                    }
+                                    if (cancel) created.cancelForUnpair()
+                                }
                         }
                     }
                 }

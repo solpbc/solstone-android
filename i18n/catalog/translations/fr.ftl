@@ -2201,3 +2201,67 @@ android.import.recent.failed = échec de l’importation · { $relative }
 android.import.recent.failed.open.a11y = { $name }, échec de l’importation, { $relative }. ouvrir dans ton journal.
 
 android.import.recent.failed.a11y = { $name }, échec de l’importation, { $relative }.
+
+android.pairing.approval.abandon = recommencer l’association ?
+
+android.pairing.approval.abandonbody = si tu recommences, cette association inachevée sera effacée ici. il te faudra un nouveau lien de ton journal.
+
+android.pairing.approval.again = associer de nouveau
+
+android.pairing.approval.checking = vérification de la connexion en cours…
+
+android.pairing.approval.compare = compare les deux images, leurs couleurs et leurs angles, ainsi que les deux mots avec la marque dans l’app réseau de ton journal.
+
+android.pairing.approval.confirm = confirmer la marque
+
+android.pairing.approval.connected = connexion à ton journal établie
+
+android.pairing.approval.details = marque complète
+
+android.pairing.approval.ended = cette association a pris fin
+
+android.pairing.approval.endedbody = cet appareil a besoin d’une nouvelle association pour se connecter à ton journal.
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = en attente de ta confirmation de la marque de ton journal
+
+android.pairing.approval.insecure = ce lien utilise une adresse de relais sans HTTPS. obtiens un nouveau lien d’association dans ton journal.
+
+android.pairing.approval.intact = ton association actuelle n’a pas changé.
+
+android.pairing.approval.interrupted = l’association s’est arrêtée avant que tu puisses vérifier la marque. ouvre un nouveau lien fourni par ton journal.
+
+android.pairing.approval.invalid = ce lien d’association ne fonctionnera pas. obtiens-en un nouveau dans ton journal.
+
+android.pairing.approval.keep = garder cette tentative
+
+android.pairing.approval.link = utiliser un nouveau lien
+
+android.pairing.approval.mark = est-ce que ça correspond à ton journal ?
+
+android.pairing.approval.mismatch = les marques ne correspondent pas. obtiens un nouveau lien d’association dans ton journal.
+
+android.pairing.approval.no = ça ne correspond pas
+
+android.pairing.approval.pending = ta progression est sur cet appareil. réessaie pour terminer l’association.
+
+android.pairing.approval.queue = ce qui reste en attente ira dans le prochain journal que tu associeras.
+
+android.pairing.approval.replace = cet appareil est déjà associé. dissocie d’abord ton journal actuel pour en associer un nouveau. ton association actuelle n’a pas changé.
+
+android.pairing.approval.restart = recommencer l’association
+
+android.pairing.approval.retained = ton association est toujours sur cet appareil. vérifie que ton journal est en cours d’exécution et réessaie.
+
+android.pairing.approval.retry = réessayer
+
+android.pairing.approval.unfinished = l’association n’est pas confirmée
+
+android.pairing.approval.unknown = impossible de vérifier la connexion
+
+android.pairing.approval.unreadable = impossible d’afficher la marque de ton journal. réessaie avant l’association.
+
+android.pairing.approval.yes = oui, c’est mon journal
+
+android.pairing.approval.keeppaired = garder l’association

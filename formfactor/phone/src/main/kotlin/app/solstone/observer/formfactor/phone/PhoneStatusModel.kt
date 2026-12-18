@@ -15,11 +15,23 @@ import app.solstone.core.spool.gapFoundInWindow
 import app.solstone.core.spool.gapWindowEndMillis
 import java.time.ZoneId
 
-fun PhoneStatusModel.withAdmission(active: Boolean): PhoneStatusModel =
-    if (!active) this else copy(
+fun PhoneStatusModel.withAdmission(
+    active: Boolean,
+    journalVersion: JournalVersionReading? = null,
+    pairedOffline: Boolean = false,
+): PhoneStatusModel = when {
+    active -> copy(
         paired = true, online = true, refused = false, awaitingMarkConfirmation = false,
-        connecting = false, journalVersion = null, unknownJournals = emptyList(),
+        connecting = false, connectivityKnown = true, journalAnswered = true,
+        journalVersion = journalVersion, unknownJournals = emptyList(),
     )
+    pairedOffline -> copy(
+        paired = true, online = false, refused = false, awaitingMarkConfirmation = false,
+        connecting = false, connectivityKnown = true, journalAnswered = true,
+        journalVersion = journalVersion, unknownJournals = emptyList(),
+    )
+    else -> this
+}
 
 enum class StatusPillKind {
     CONNECTED,

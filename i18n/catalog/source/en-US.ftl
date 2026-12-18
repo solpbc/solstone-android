@@ -2325,3 +2325,7 @@ android.pairing.approval.endedbody = this device needs a new pairing to connect 
 android.pairing.approval.queue = anything still waiting goes to the journal you pair next.
 
 android.pairing.approval.again = pair again
+
+android.pairing.approval.replace = this device is already paired. forget your current journal first to pair a new one. your current pairing hasn't changed.
+
+android.pairing.approval.keeppaired = keep paired

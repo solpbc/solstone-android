@@ -925,6 +925,75 @@ class JournalVersionRefreshCoordinatorTest {
         }
     }
 
+    @Test
+    fun recordObservedVersionDeduplicatesOnVersionChangedAndNotifiesListeners() {
+        val store = FakeStore()
+        val executor = Executors.newCachedThreadPool()
+        val versionChanges = mutableListOf<String>()
+        val notifications = AtomicInteger(0)
+        val coordinator = JournalVersionRefreshCoordinator(
+            store = store,
+            executor = executor,
+            onVersionChanged = { versionChanges += it.version },
+        )
+        val remove = coordinator.addListener { notifications.incrementAndGet() }
+        try {
+            coordinator.recordObservedVersion("jid-1", "sha256:ca1", "2.0.112")
+            assertEquals(listOf("2.0.112"), versionChanges)
+            assertEquals("2.0.112", coordinator.currentReading("jid-1", "sha256:ca1").version)
+            assertEquals(JournalVersionFreshness.LAST_KNOWN, coordinator.currentReading("jid-1", "sha256:ca1").freshness)
+            assertTrue(notifications.get() >= 1)
+
+            val doneSame = CountDownLatch(2)
+            coordinator.onUsableConnection("jid-1", "sha256:ca1", localDescriptionProvider = null) {
+                RoutingFakeClient(
+                    handler = { _, path, _ ->
+                        when (path) {
+                            "/app/network/api/clients/self" -> HttpResponse(200, emptyMap(), clientsSelfJson("2.0.112").toByteArray())
+                            else -> HttpResponse(404, emptyMap(), ByteArray(0))
+                        }
+                    },
+                    onClose = { doneSame.countDown() },
+                )
+            }
+            assertTrue(doneSame.await(3, TimeUnit.SECONDS))
+            assertEquals(listOf("2.0.112"), versionChanges)
+            assertEquals(JournalVersionFreshness.CURRENT, coordinator.currentReading("jid-1", "sha256:ca1").freshness)
+
+            val doneNext = CountDownLatch(2)
+            coordinator.onUsableConnection("jid-1", "sha256:ca1", localDescriptionProvider = null) {
+                RoutingFakeClient(
+                    handler = { _, path, _ ->
+                        when (path) {
+                            "/app/network/api/clients/self" -> HttpResponse(200, emptyMap(), clientsSelfJson("2.0.113").toByteArray())
+                            else -> HttpResponse(404, emptyMap(), ByteArray(0))
+                        }
+                    },
+                    onClose = { doneNext.countDown() },
+                )
+            }
+            assertTrue(doneNext.await(3, TimeUnit.SECONDS))
+            assertEquals(listOf("2.0.112", "2.0.113"), versionChanges)
+
+            val beforeLost = notifications.get()
+            coordinator.onConnectionLost()
+            assertEquals(JournalVersionFreshness.LAST_KNOWN, coordinator.currentReading("jid-1", "sha256:ca1").freshness)
+            assertTrue(notifications.get() > beforeLost)
+
+            val beforePairing = notifications.get()
+            coordinator.onPairingChanged()
+            assertTrue(notifications.get() > beforePairing)
+
+            remove()
+            val afterRemove = notifications.get()
+            coordinator.onConnectionLost()
+            assertEquals(afterRemove, notifications.get())
+        } finally {
+            coordinator.close()
+            executor.shutdownNow()
+        }
+    }
+
     private fun clientsSelfJson(version: String, updatedAt: String? = null): String =
         """{"protocol_version":1,"revision":1,"journal":{"name":"Home Journal","version":"$version"},"reported":null,"owner_label":null,"display_label":"Phone","updated_at":${updatedAt?.let { "\"$it\"" } ?: "null"}}"""
 

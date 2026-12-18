@@ -437,7 +437,6 @@ private fun JournalMarkWordsWrapping(
         },
         style = style,
         onTextLayout = { if (it.lineCount > 1) wrapped = true },
-        modifier = Modifier.clearAndSetSemantics { },
     )
 }
 
@@ -478,10 +477,9 @@ internal fun JournalMarkNotPresentedCard(
 
 @Composable
 private fun JournalMarkCardWords(first: String, second: String, size: JournalMarkCardSize) {
-    if (size == JournalMarkCardSize.Compact) {
+    // Speak the card once while keeping the rendered words in the unmerged tree.
+    Box(Modifier.clearAndSetSemantics { }) {
         JournalMarkWordsWrapping(first, second, size.wordSize)
-    } else {
-        JournalMarkWords(first = first, second = second, fontSize = size.wordSize)
     }
 }
 

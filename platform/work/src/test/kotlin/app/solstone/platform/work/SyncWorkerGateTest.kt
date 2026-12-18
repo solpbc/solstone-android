@@ -1041,11 +1041,12 @@ class SyncWorkerGateTest {
             state = app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW,
             reviewImportId = "20260510_101500", reviewInstanceId = "prior",
         )
-        var version = "2.0.85"
+        val version = java.util.concurrent.atomic.AtomicReference("2.0.85")
         fun json(text: String) = HttpResponse(200, mapOf("content-type" to "application/json"), text.toByteArray())
         val http = MockPlHttpClient { method, path, body ->
             when (path) {
-                "/api/system/status" -> json("""{"version":{"current":"$version"}}""")
+                "/api/system/status" -> json("""{"version":{"current":"${version.get()}"}}""")
+                "/app/network/api/clients/self" -> json("""{"protocol_version":1,"revision":1,"reported":null,"owner_label":null,"display_label":"Phone","updated_at":null,"journal":{"name":"Home Journal","version":"${version.get()}"}}""")
                 "/app/import/api/save" -> json("""{"status":"staged","client_item_id":"prior","recommended_action":"start","path":"/imports/20261019_101500/doc.pdf","timestamp":"20261019_101500","replay":false}""")
                 "/app/import/api/start" -> json("""{"status":"ok","task_id":"t1","import_id":"20261019_101500"}""")
                 else -> standardMockResponses(method, path, body)
@@ -1069,8 +1070,8 @@ class SyncWorkerGateTest {
         assertEquals(null, dao.rows.getValue(id).uploadId)
         assertTrue(http.requests.none { it.path.startsWith("/app/import") })
         assertEquals("2.0.85", stores.journalVersionStore.load()?.version)
-        stores.journalVersionStore.clear()
-        version = "2.0.111"
+        stores.journalVersionCoordinator.onIdentityChanged()
+        version.set("2.0.111")
         assertEquals(SyncOutcome.SUCCESS, run())
         assertEquals(2, http.requests.count { it.path == "/app/import/api/start" })
         val writes = http.requests.filter { it.path == "/app/import/api/save" }
@@ -1103,6 +1104,162 @@ class SyncWorkerGateTest {
         assertEquals(null, dao.rows.getValue(id).uploadId)
         assertEquals(0L, dao.rows.getValue(id).uploadOffset)
         assertContentEquals(byteArrayOf(1, 2, 3), Files.readAllBytes(root.resolve(id).resolve("payload")))
+    }
+
+    @Test
+    fun keyedAbortAndReconcileHandleUploadNotFoundIoErrorsBlankAndResetCount() {
+        val (stores, _, _) = createStores()
+        stores.publisher.forget()
+        val dao = InMemoryImportDao()
+        val root = temp.newFolder().toPath()
+        val imports = ImportCustodyStore(root, dao)
+
+        // Blank uploadId/expectedInstanceId never dial.
+        assertFalse(abortRemoteUploadForPairing("i", 1L, stores, "", "keyed", acquireKeyed = { error("no dial") }))
+        assertFalse(abortRemoteUploadForPairing("i", 1L, stores, "u", "", acquireKeyed = { error("no dial") }))
+
+        // Cross-instance reset with no review candidates returns true without dialing.
+        val reviewId = imports.begin("file")!!
+        Files.write(root.resolve(".staging").resolve(reviewId).resolve("payload"), byteArrayOf(1))
+        assertTrue(imports.publish(reviewId, "r.pdf", "application/pdf", 1L))
+        dao.rows[reviewId] = dao.rows.getValue(reviewId).copy(
+            state = app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW,
+            reviewImportId = "20260510_101500",
+            reviewInstanceId = "other-journal",
+        )
+        val keyed = KeyedJournal.forTest(
+            confirmed = {
+                app.solstone.platform.identity.file.KeyedSetup.StoredPairing(
+                    app.solstone.core.identity.PairingGeneration("keyed", "sha256:device"),
+                    "sha256:ca",
+                    isRelay = false,
+                )
+            },
+        )
+        val keyedStores = stores.copy(keyedEnabled = true, keyedJournalOverride = keyed)
+        assertTrue(reconcileReviewImportsForPairing(keyedStores, imports))
+        assertEquals(null, dao.rows.getValue(reviewId).reviewImportId)
+
+        // UploadNotFound -> true, IOException -> false, mismatch -> false.
+        val notFound = admission(MockPlHttpClient { _, _, _ -> HttpResponse(404, emptyMap(), ByteArray(0)) })
+        assertTrue(abortRemoteUploadForPairing("i", 1L, stores, "u1", "keyed", acquireKeyed = { notFound }))
+        assertFalse(abortRemoteUploadForPairing("i", 1L, stores, "u1", "wrong-home", acquireKeyed = { notFound }))
+        notFound.close()
+
+        val throwing = admission(MockPlHttpClient { _, _, _ -> throw java.io.IOException("dropped") })
+        assertFalse(abortRemoteUploadForPairing("i", 1L, stores, "u1", "keyed", acquireKeyed = { throwing }))
+        throwing.close()
+
+        // Open -> DELETE -> true, AuthStop -> false without writing pairingRefusalStore, gate closed -> false.
+        val openAndDelete = admission(MockPlHttpClient { method, _, _ ->
+            when (method) {
+                "GET" -> HttpResponse(200, mapOf("content-type" to "application/json"), """{"status":"open","client_item_id":"i","upload_id":"u1","next_offset":0,"total_bytes":1,"chunk_bytes":1}""".toByteArray())
+                "DELETE" -> HttpResponse(200, mapOf("content-type" to "application/json"), """{"status":"deleted"}""".toByteArray())
+                else -> error("unexpected $method")
+            }
+        })
+        assertTrue(abortRemoteUploadForPairing("i", 1L, stores, "u1", "keyed", acquireKeyed = { openAndDelete }))
+
+        val prevClosed = SyncDrainGate.closed
+        SyncDrainGate.closed = { true }
+        try {
+            assertFalse(abortRemoteUploadForPairing("i", 1L, stores, "u1", "keyed", acquireKeyed = { error("no dial") }))
+            assertFalse(reconcileReviewImportsForPairing(stores, imports, acquireKeyed = { error("no dial") }))
+        } finally {
+            SyncDrainGate.closed = prevClosed
+        }
+        openAndDelete.close()
+
+        val refusalStore = app.solstone.platform.identity.file.FilePairingRefusalStore(temp.newFile())
+        val refStores = stores.copy(pairingRefusalStore = refusalStore)
+        val authStop = admission(MockPlHttpClient { _, _, _ -> HttpResponse(401, emptyMap(), ByteArray(0)) })
+        assertFalse(abortRemoteUploadForPairing("i", 1L, refStores, "u1", "keyed", acquireKeyed = { authStop }))
+        assertFalse(refusalStore.refusedFor(authStop.pairing))
+        authStop.close()
+
+        // reconcileReviewImportsForPairing returns false on Removed without poisoning pairingRefusalStore.
+        val reviewId2 = imports.begin("file")!!
+        Files.write(root.resolve(".staging").resolve(reviewId2).resolve("payload"), byteArrayOf(2))
+        assertTrue(imports.publish(reviewId2, "r2.pdf", "application/pdf", 1L))
+        dao.rows[reviewId2] = dao.rows.getValue(reviewId2).copy(
+            state = app.solstone.platform.persistence.room.IMPORT_STATE_READY_TO_REVIEW,
+            reviewImportId = "20260510_101501",
+            reviewInstanceId = "keyed",
+        )
+        assertFalse(
+            reconcileReviewImportsForPairing(
+                refStores,
+                imports,
+                acquireKeyed = { KeyedJournal.Removed(app.solstone.core.identity.PairingGeneration("keyed", "sha256:device")) },
+            ),
+        )
+        assertFalse(refusalStore.refusedFor(app.solstone.core.identity.PairingGeneration("keyed", "sha256:device")))
+    }
+
+    @Test
+    fun keyedVersionRefreshOutlivesWorkerCancellationAndTracksTransfer() {
+        val (baseStores, _, _) = createStores()
+        baseStores.publisher.forget()
+        val spool = temp.newFolder()
+        val (drainStore, _) = setupSpoolAndDrainStore(spool)
+        val metaEntered = java.util.concurrent.CountDownLatch(1)
+        val metaRelease = java.util.concurrent.CountDownLatch(1)
+        val sawTransfer = java.util.concurrent.atomic.AtomicBoolean(false)
+        val baseHttp = MockPlHttpClient { method, path, body ->
+            when (path) {
+                "/api/system/status" -> HttpResponse(200, mapOf("content-type" to "application/json"), """{"version":{"current":"2.0.112"}}""".toByteArray())
+                "/app/network/api/clients/self" -> {
+                    metaEntered.countDown()
+                    metaRelease.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    HttpResponse(200, mapOf("content-type" to "application/json"), """{"protocol_version":1,"revision":1,"reported":null,"owner_label":null,"display_label":"Phone","updated_at":null,"journal":{"name":"Home","version":"2.0.112"}}""".toByteArray())
+                }
+                else -> standardMockResponses(method, path, body)
+            }
+        }
+        val http = object : PlHttpClient by baseHttp {
+            override fun requestStreaming(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: app.solstone.core.pl.StreamingBody,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                if (SyncTransferActivity.tracker.isActivelyTransferring()) sawTransfer.set(true)
+                return baseHttp.requestStreaming(method, path, headers, body, maxResponseBytes)
+            }
+        }
+        var workerCancelled = false
+        val active = admission(http)
+        try {
+            assertEquals(
+                SyncOutcome.SUCCESS,
+                executeSyncRun(
+                    baseStores,
+                    spoolDir = spool,
+                    drainStore = drainStore,
+                    acquireKeyed = { active },
+                    cancelled = { workerCancelled },
+                ).outcome,
+            )
+            // Simulate SyncWorker.doWork() exiting before async metadata refresh finishes.
+            workerCancelled = true
+            assertTrue(metaEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            val updated = java.util.concurrent.CountDownLatch(1)
+            val remove = baseStores.journalVersionCoordinator.addListener { updated.countDown() }
+            try {
+                metaRelease.countDown()
+                assertTrue(updated.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            } finally {
+                remove()
+            }
+            val reading = baseStores.journalVersionCoordinator.currentReading("keyed", "sha256:ca")
+            assertEquals(app.solstone.core.pl.JournalVersionFreshness.CURRENT, reading.freshness)
+            assertEquals("Home", baseStores.journalVersionStore.load()?.name)
+            assertTrue(sawTransfer.get())
+        } finally {
+            metaRelease.countDown()
+            active.close()
+        }
     }
 
     private class InMemoryImportDao : ImportDao {

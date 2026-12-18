@@ -8,9 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.core.identity.confirmedFor
 import app.solstone.core.model.IdentityState
 import app.solstone.core.observer.GlowCapture
 import app.solstone.core.observer.GlowDelivery
@@ -19,8 +17,11 @@ import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.screenshots.PrivateScreens
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.KeyedJournal
+import app.solstone.platform.work.authorizedPairing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import app.solstone.platform.work.syncStores
 import java.util.concurrent.Executors
@@ -83,30 +84,20 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         }
     }
 
-    private fun authorized(): String? {
-        if (app.keyedSyncEnabled) {
-            when (val state = stores.keyedJournal().observed.value) {
-                is KeyedJournal.Admission -> return state.pairing.clientCertFingerprint.takeUnless { AgeSignalGate.closed() }
-                KeyedJournal.Empty -> Unit
-                else -> return null
-            }
-        }
-        val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null
-        val pairing = snapshot.pairing
-        return pairing.clientCertFingerprint.takeIf {
-            snapshot.home.state == IdentityState.PAIRED &&
-                confirmedFor(JournalConfirmationPolicy.consults, stores.journalConfirmationStore, it) &&
-                stores.pairingRefusalStore?.refusedFor(pairing) != true
-        }
-    }
+    private fun authorized(): String? =
+        stores.authorizedPairing { !AgeSignalGate.closed() }?.pairing?.clientCertFingerprint
 
     private val links = Any()
+    private var hadLegacyPairing = false
 
-    private fun reconcile(snapshot: PairingGraphSnapshot? = null): String? = synchronized(links) {
+    private fun reconcile(snapshot: PairingGraphSnapshot? = null, keyedInvalidated: Boolean = false): String? = synchronized(links) {
         // An unlink may have been followed by another confirmation before its
         // observer runs. Honor the invalidation, then use the latest authority.
-        if (snapshot != null && (snapshot !is PairingGraphSnapshot.Committed ||
-                snapshot.home.state != IdentityState.PAIRED)) {
+        val isLegacyPaired = snapshot is PairingGraphSnapshot.Committed && snapshot.home.state == IdentityState.PAIRED
+        if (isLegacyPaired) hadLegacyPairing = true
+        val legacyLost = snapshot != null && !isLegacyPaired && (!app.keyedSyncEnabled || hadLegacyPairing)
+        if (legacyLost) hadLegacyPairing = false
+        if (legacyLost || keyedInvalidated) {
             preferences.edit().remove("guidedPeer").apply()
             peer.value = null
             delivery.pair(null)
@@ -119,9 +110,14 @@ internal class PhoneGlow(private val app: PhoneApplication) {
 
     fun follow() {
         var previous: String? = null
-        fun update(snapshot: PairingGraphSnapshot? = null) {
+        synchronized(links) {
+            hadLegacyPairing = (stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)
+                ?.home?.state == IdentityState.PAIRED
+        }
+        fun update(snapshot: PairingGraphSnapshot? = null, keyedInvalidated: Boolean = false) {
             val enqueue = synchronized(links) {
-                val peer = runCatching { reconcile(snapshot) }.getOrElse {
+                val hadLegacyBefore = hadLegacyPairing
+                val peer = runCatching { reconcile(snapshot, keyedInvalidated) }.getOrElse {
                     ready.value = false
                     main.post { revoke?.invoke() }
                     failed.value = true
@@ -129,13 +125,25 @@ internal class PhoneGlow(private val app: PhoneApplication) {
                 }
                 val old = previous
                 previous = peer
-                peer != null && (peer != old || snapshot != null && snapshot !is PairingGraphSnapshot.Committed)
+                peer != null && (peer != old || keyedInvalidated || (snapshot != null && snapshot !is PairingGraphSnapshot.Committed && (!app.keyedSyncEnabled || hadLegacyBefore)))
             }
             if (enqueue) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)
         }
         if (app.keyedSyncEnabled) {
-            CoroutineScope(Dispatchers.IO).launch {
-                stores.keyedJournal().observed.collect { update() }
+            val keyed = stores.keyedJournal()
+            var lastCleared = keyed.cleared.value
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                keyed.confirmedPairing()
+                var initialized = false
+                keyed.observed.combine(keyed.cleared) { state, cleared -> state to cleared }.collect { (state, cleared) ->
+                    val wasInit = initialized
+                    initialized = true
+                    val invalidated = state is KeyedJournal.Removed || cleared != lastCleared ||
+                        (!wasInit && state === KeyedJournal.Empty && keyed.peekConfirmedPairing() == null &&
+                            synchronized(links) { !hadLegacyPairing })
+                    lastCleared = cleared
+                    update(keyedInvalidated = invalidated)
+                }
             }
         }
         stores.publisher.subscribe { update(it) }

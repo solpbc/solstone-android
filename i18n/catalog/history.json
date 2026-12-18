@@ -10796,6 +10796,18 @@
       "selector": null
     },
     {
+      "id": "android.pairing.approval.keeppaired",
+      "resource": "m616e64726f69642e70616972696e672e617070726f76616c2e6b656570706169726564",
+      "namespace": "android.pairing.approval",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.pairing.approval.link",
       "resource": "m616e64726f69642e70616972696e672e617070726f76616c2e6c696e6b",
       "namespace": "android.pairing.approval",
@@ -10858,6 +10870,18 @@
     {
       "id": "android.pairing.approval.queue",
       "resource": "m616e64726f69642e70616972696e672e617070726f76616c2e7175657565",
+      "namespace": "android.pairing.approval",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.pairing.approval.replace",
+      "resource": "m616e64726f69642e70616972696e672e617070726f76616c2e7265706c616365",
       "namespace": "android.pairing.approval",
       "owner": "solstone-android",
       "tombstone": false,

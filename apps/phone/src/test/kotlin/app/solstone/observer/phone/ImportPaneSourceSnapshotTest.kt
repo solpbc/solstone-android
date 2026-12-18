@@ -52,6 +52,7 @@ import kotlin.test.assertTrue
 class ImportPaneSourceSnapshotTest {
     private class InMemoryImportDao : ImportDao {
         val rows = ConcurrentHashMap<String, ImportItemRow>()
+        val receipts = mutableListOf<ImportRecentReceiptRow>()
         var deliveryRow: ImportDeliveryRow? = null
         override fun insert(row: ImportItemRow) { rows[row.id] = row }
         override fun update(row: ImportItemRow): Int = if (rows.containsKey(row.id)) { rows[row.id] = row; 1 } else 0
@@ -60,8 +61,9 @@ class ImportPaneSourceSnapshotTest {
         override fun all(): List<ImportItemRow> = rows.values.sortedBy { it.createdAt }
         override fun putDelivery(row: ImportDeliveryRow) { deliveryRow = row }
         override fun delivery(): ImportDeliveryRow? = deliveryRow
-        override fun putRecentReceipt(row: ImportRecentReceiptRow) = Unit
-        override fun recentReceipts(instanceId: String, cutoff: Long, limit: Int): List<ImportRecentReceiptRow> = emptyList()
+        override fun putRecentReceipt(row: ImportRecentReceiptRow) { receipts += row }
+        override fun recentReceipts(instanceId: String, cutoff: Long, limit: Int): List<ImportRecentReceiptRow> =
+            receipts.filter { it.instanceId == instanceId }.take(limit)
         override fun pruneExpiredReceipts(cutoff: Long): Int = 0
         override fun trimRecentReceipts(instanceId: String, keep: Int): Int = 0
         override fun intakeBySource(sourceId: String): SourceIntakeRow? = null
@@ -223,5 +225,42 @@ class ImportPaneSourceSnapshotTest {
         )
         assertFalse(absentState.journalOpenable)
         assertEquals(app.solstone.observer.formfactor.phone.ImportRecentState.NOTHING_YET, absentState.recent)
+
+        val keyed = app.solstone.platform.work.ActivePairing(
+            pairing = app.solstone.core.identity.PairingGeneration("inst-1", "sha256:keyed-dev"),
+            caChainFingerprint = "sha256:ca-1",
+            keyed = true,
+        )
+        dao.putRecentReceipt(
+            ImportRecentReceiptRow("rec-1", "note.txt", "imp-1", "inst-1", System.currentTimeMillis()),
+        )
+        val refusalStore = app.solstone.platform.identity.file.FilePairingRefusalStore(root.resolve("refusal.json").toFile()).apply {
+            markRefused(keyed.pairing)
+        }
+        val keyedStores = stores.copy(pairingRefusalStore = refusalStore)
+        val keyedOnline = readImportPane(
+            intake = intake,
+            stores = keyedStores,
+            pairingFact = PairingFact.REVOKED,
+            awaitingConfirmation = true,
+            online = true,
+            activePairing = keyed,
+        )
+        assertTrue(keyedOnline.journalOpenable)
+        assertEquals(app.solstone.observer.formfactor.phone.ImportRecentState.DELIVERED, keyedOnline.recent)
+        assertEquals(1, keyedOnline.recentReceipts.size)
+        assertEquals("note.txt", keyedOnline.recentReceipts.single().filename)
+
+        val keyedOffline = readImportPane(
+            intake = intake,
+            stores = keyedStores,
+            pairingFact = PairingFact.UNPAIRED,
+            awaitingConfirmation = false,
+            online = false,
+            activePairing = keyed,
+        )
+        assertTrue(keyedOffline.journalOpenable)
+        assertEquals(app.solstone.observer.formfactor.phone.ImportRecentState.DELIVERED, keyedOffline.recent)
+        assertEquals(1, keyedOffline.recentReceipts.size)
     }
 }

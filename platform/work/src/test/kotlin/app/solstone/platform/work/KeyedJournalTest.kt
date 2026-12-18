@@ -29,6 +29,8 @@ class KeyedJournalTest {
     fun segmentStatusReadsAdmissionWithoutReconnectingAndRejectsColdRemoval() {
         val absent = app.solstone.core.identity.PairingGraphSnapshot.Absent(0L)
         assertEquals(SegmentDestination(null, true), segmentDestination(absent, null))
+        assertEquals(SegmentDestination("saved", false), segmentDestination(absent, KeyedJournal.Empty, "saved"))
+        assertEquals(SegmentDestination("saved", false), segmentDestination(absent, KeyedJournal.Unavailable, "saved"))
         assertFalse(segmentDestination(absent, state.observed.value).canRemove)
         val client = Fake()
         client.adopt().use {
@@ -494,5 +496,96 @@ class KeyedJournalTest {
         val result = state.adopt(pairing, "ca", racing, racing, { racing.removed }, { false }, intact = { racing.intact })
         assertSame(KeyedJournal.Unavailable, result)
         assertEquals(1, racing.closes)
+    }
+
+    @Test fun clearedAdvancesOnRemovalAndAcknowledgeNotOnTransientClose() {
+        var stored: app.solstone.platform.identity.file.KeyedSetup.StoredPairing? =
+            app.solstone.platform.identity.file.KeyedSetup.StoredPairing(pairing, "ca", isRelay = true)
+        val journal = KeyedJournal.forTest(confirmed = { stored })
+        assertEquals(0L, journal.cleared.value)
+        assertEquals(stored, journal.confirmedPairing())
+        assertEquals(stored, journal.peekConfirmedPairing())
+
+        val fake = Fake()
+        val admission = assertIs<KeyedJournal.Admission>(
+            journal.state.adopt(pairing, "ca", fake, fake, { fake.removed }, { false }, isRelay = true, onRemoved = journal::noteCleared),
+        )
+        assertTrue(admission.isRelay)
+        admission.close()
+        assertSame(KeyedJournal.Empty, journal.observed.value)
+        assertEquals(0L, journal.cleared.value)
+        assertEquals(stored, journal.peekConfirmedPairing())
+
+        val revokedFake = Fake()
+        val revoked = assertIs<KeyedJournal.Admission>(
+            journal.state.adopt(pairing, "ca", revokedFake, revokedFake, { revokedFake.removed }, { false }, onRemoved = journal::noteCleared),
+        )
+        revokedFake.removed = true
+        revoked.close()
+        val receipt = assertIs<KeyedJournal.Removed>(journal.observed.value)
+        val afterRemove = journal.cleared.value
+        assertTrue(afterRemove >= 1L)
+        assertNull(journal.peekConfirmedPairing())
+
+        assertTrue(journal.acknowledge(receipt))
+        assertTrue(journal.cleared.value > afterRemove)
+        assertSame(KeyedJournal.Empty, journal.observed.value)
+
+        // Confirmed pairing reflects updated backing slot after explicit clear.
+        stored = null
+        assertNull(journal.confirmedPairing())
+    }
+
+    @Test fun confirmedPairingDoesNotResurrectEntryClearedMidLoad() {
+        val entry = app.solstone.platform.identity.file.KeyedSetup.StoredPairing(pairing, "ca", isRelay = false)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val journal = KeyedJournal.forTest(
+            confirmed = {
+                entered.countDown()
+                assertTrue(release.await(5, TimeUnit.SECONDS))
+                entry
+            },
+        )
+        val loaded = java.util.concurrent.atomic.AtomicReference<Any?>("unset")
+        val reader = Thread { loaded.set(journal.confirmedPairing()) }.apply { start() }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        journal.noteCleared()
+        release.countDown()
+        reader.join(5_000)
+        assertNull(loaded.get())
+        assertNull(journal.peekConfirmedPairing())
+    }
+
+    @Test fun staleNullConfirmedPairingDoesNotOverwriteNewerPublishedPairingAndNoteRevokedClears() {
+        val entry = app.solstone.platform.identity.file.KeyedSetup.StoredPairing(pairing, "ca", isRelay = false)
+        val staleEntered = CountDownLatch(1)
+        val staleRelease = CountDownLatch(1)
+        val firstCall = java.util.concurrent.atomic.AtomicBoolean(true)
+        val journal = KeyedJournal.forTest(
+            confirmed = {
+                if (firstCall.compareAndSet(true, false)) {
+                    staleEntered.countDown()
+                    assertTrue(staleRelease.await(5, TimeUnit.SECONDS))
+                    null
+                } else {
+                    entry
+                }
+            },
+        )
+        val staleResult = java.util.concurrent.atomic.AtomicReference<Any?>("unset")
+        val staleReader = Thread { staleResult.set(journal.confirmedPairing()) }.apply { start() }
+        assertTrue(staleEntered.await(5, TimeUnit.SECONDS))
+        // A newer read/adopt publishes entry while the earlier empty read is still in flight.
+        assertEquals(entry, journal.confirmedPairing())
+        staleRelease.countDown()
+        staleReader.join(5_000)
+        assertEquals(entry, staleResult.get())
+        assertEquals(entry, journal.peekConfirmedPairing())
+
+        val beforeCleared = journal.cleared.value
+        journal.noteRevoked()
+        assertEquals(beforeCleared + 1L, journal.cleared.value)
+        assertNull(journal.peekConfirmedPairing())
     }
 }

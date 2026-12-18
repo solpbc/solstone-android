@@ -538,11 +538,17 @@ class KeyedSlotTest {
             assertContentEquals(ByteArray(16) { 42 }, copy.sliceArray(0..15))
             assertContentEquals(ByteArray(32) { 11 }, copy.sliceArray(16..47))
             if (hosted) {
+                assertEquals(0, copy[48].toInt())
                 assertEquals(0, copy[49].toInt())
-                assertEquals("https://link.solstone.app", copy.decodeToString(87, size - 20))
+                val originLen = ((copy[86].toInt() and 0xff) shl 8) or (copy[87].toInt() and 0xff)
+                assertEquals("https://link.solstone.app".length, originLen)
+                assertEquals("https://link.solstone.app", copy.decodeToString(88, 88 + originLen))
+                assertEquals(88 + originLen + 20, size)
             } else {
-                assertContentEquals(byteArrayOf(29, -23, -64, -88, 0, 1, 10, 1, 1, 1), copy.sliceArray(48 until size))
+                assertEquals(7657, ((copy[48].toInt() and 0xff) shl 8) or (copy[49].toInt() and 0xff))
+                assertEquals("192.168.0.1,10.1.1.1", copy.decodeToString(50, size))
             }
+            assertEquals(0, owner.proof(ByteArray(size - 1)))
             assertTrue(owner.guard(1))
             val confirmed = open().current()
             assertNotEquals(approved.revision, confirmed.revision)
@@ -617,6 +623,28 @@ class KeyedSlotTest {
         assertTrue(PhoneRust.splDeriveMark(request).decodeToString().contains("\"ok\":true"))
     }
 
+    @Test fun nativeOpenReadsProofOnceAndDecodesPackedDirectRoute() {
+        val accepted = java.util.concurrent.atomic.AtomicBoolean()
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5_000
+            val listener = Thread {
+                runCatching { server.accept().use { accepted.set(true) } }
+            }.apply { isDaemon = true; start() }
+            val leaf = byteArrayOf(4, 5, 6)
+            val material = KeyedMaterial(
+                PublicIdentity("ba0305ce-1729-8fe9-8f35-9129d3342be6", byteArrayOf(1), leaf, byteArrayOf(2), sha256(leaf)),
+                ByteArray(16) { 42 }, ByteArray(64) { 77 }, ByteArray(32) { 11 },
+                listOf("127.0.0.1"), server.localPort, "", byteArrayOf(),
+            )
+            val confirmed = slot.change(slot.change(slot.stage(slot.current(), material), KeyedChange.Approve), KeyedChange.TrafficOk)
+            val before = protector.unprotects
+            assertEquals(0L, PhoneRust.spl2Open(RevisionGuard(slot, confirmed, null)))
+            listener.join(5_000)
+            assertTrue(accepted.get())
+            assertEquals(before + 1, protector.unprotects)
+        }
+    }
+
     @Test fun forgetRequiresTheSameDisplayedConfirmationAndNeverDials() {
         reach(Phase.Confirmed)
         val transport = Transport()
@@ -632,6 +660,41 @@ class KeyedSlotTest {
         val replacement = reach(Phase.Confirmed)
         assertSame(KeyedSetup.Stale, setup.forget(view))
         assertEquals(replacement.revision, slot.current().revision)
+    }
+
+    @Test fun confirmedPairingReportsOnlyConfirmedAndNotForgetPending() {
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, Transport())
+        assertNull(setup.confirmedPairing())
+        reach(Phase.Unconfirmed)
+        assertNull(setup.confirmedPairing())
+        slot.change(slot.current(), KeyedChange.Approve)
+        assertNull(setup.confirmedPairing())
+        slot.change(slot.current(), KeyedChange.TrafficOk)
+        val direct = assertNotNull(setup.confirmedPairing())
+        assertFalse(direct.isRelay)
+        assertEquals("ba0305ce-1729-8fe9-8f35-9129d3342be6", direct.pairing.instanceId)
+
+        // ForgetPending hides confirmedPairing until retryForget completes.
+        val offline = assertIs<KeyedSetup.Offline>(setup.resume())
+        assertEquals(direct.pairing, offline.pairing)
+        disk.fail = "replace"
+        assertSame(KeyedSetup.ForgetPending, setup.forget(offline))
+        assertNull(setup.confirmedPairing())
+        disk.fail = ""
+        assertSame(KeyedSetup.Empty, setup.retryForget())
+        assertNull(setup.confirmedPairing())
+
+        // Relay confirmed pairing reports isRelay = true.
+        val staged = slot.stage(slot.current(), generation(hosted = true))
+        val approved = slot.change(staged, KeyedChange.Approve)
+        slot.change(approved, KeyedChange.TrafficOk)
+        val relay = assertNotNull(setup.confirmedPairing())
+        assertTrue(relay.isRelay)
+
+        // SlotUnavailable fails closed to null.
+        val broken = KeyedSetup(open(), graph()::reserveKeyed, Transport())
+        protector.failUnprotect = true
+        assertNull(broken.confirmedPairing())
     }
 
     @Test fun successfulWorkerRejoinInvalidatesTheUnansweredOfflineDialog() {
@@ -1058,5 +1121,68 @@ class KeyedSlotTest {
         assertTrue(okRevoke.isIntact())
         assertTrue(okRevoke.guard(2))
         assertFalse(okRevoke.isIntact())
+    }
+
+    @Test fun confirmedPairingReturnsNullAcrossConcurrentRevocationAndForget() {
+        // 1. Verified revocation callback bumps clearEpoch even while retryRemoval stays null.
+        val saved = reach(Phase.Confirmed)
+        val savedBytes = target.readBytes()
+        val connectReady = CountDownLatch(1)
+        val unprotectEntered = CountDownLatch(1)
+        val unprotectRelease = CountDownLatch(1)
+        val revokeDone = CountDownLatch(1)
+        val transport = object : SetupTransport {
+            override fun comparison(expected: KeyedSnapshot) = error("unused")
+            override fun enroll(vacancy: KeyedSnapshot, link: ByteArray, label: String, cancelled: () -> Boolean) = error("unused")
+            override fun connect(expected: KeyedSnapshot, revoked: () -> Unit, cancelled: () -> Boolean): Admitted? {
+                // Force the warm slot to reload through protector.unprotect on the concurrent reader.
+                open().change(saved, KeyedChange.Revoked)
+                Files.write(target.toPath(), savedBytes)
+                connectReady.countDown()
+                assertTrue(unprotectEntered.await(5, TimeUnit.SECONDS))
+                revoked()
+                unprotectRelease.countDown()
+                assertTrue(revokeDone.await(5, TimeUnit.SECONDS))
+                open().change(saved, KeyedChange.Revoked)
+                return null
+            }
+        }
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, transport)
+        val offline = assertIs<KeyedSetup.Offline>(setup.resume())
+        val retryOutcome = java.util.concurrent.atomic.AtomicReference<KeyedSetup.Result>()
+        val retryThread = Thread { retryOutcome.set(setup.retry(offline) { false }) }.apply { start() }
+        assertTrue(connectReady.await(5, TimeUnit.SECONDS))
+        protector.onUnprotect = {
+            if (Thread.currentThread().name == "confirmed-reader") {
+                unprotectEntered.countDown()
+                assertTrue(unprotectRelease.await(5, TimeUnit.SECONDS))
+            }
+        }
+        val loaded = java.util.concurrent.atomic.AtomicReference<Any?>("unset")
+        val readerThread = Thread {
+            try {
+                loaded.set(setup.confirmedPairing())
+            } finally {
+                protector.onUnprotect = null
+            }
+        }.apply { name = "confirmed-reader"; start() }
+        readerThread.join(5_000)
+        revokeDone.countDown()
+        retryThread.join(5_000)
+        assertNull(loaded.get())
+        assertSame(KeyedSetup.Revoked, retryOutcome.get())
+        assertNull(setup.confirmedPairing())
+
+        // 2. ForgetPending hides confirmedPairing() until retryForget() completes to Empty.
+        reach(Phase.Confirmed)
+        val setup2 = KeyedSetup(slot, graph()::reserveKeyed, Transport())
+        assertNotNull(setup2.confirmedPairing())
+        val offline2 = assertIs<KeyedSetup.Offline>(setup2.resume())
+        disk.fail = "file"
+        assertSame(KeyedSetup.ForgetPending, setup2.forget(offline2))
+        assertNull(setup2.confirmedPairing())
+        disk.fail = ""
+        assertSame(KeyedSetup.Empty, setup2.retryForget())
+        assertNull(setup2.confirmedPairing())
     }
 }

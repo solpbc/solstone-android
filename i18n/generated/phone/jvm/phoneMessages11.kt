@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.pairing.approval.unfinished" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e756e66696e6973686564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pairing isn't confirmed"))),
+    "android.pairing.approval.unknown" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e756e6b6e6f776e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't verify the connection"))),
     "android.pairing.approval.unreadable" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e756e7265616461626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't show your journal's mark. try again before you pair."))),
     "android.pairing.approval.yes" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e796573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "yes, this is my journal"))),
     "android.pairing.camera.couldn.t.start.try" to PhoneMessage("m616e64726f69642e70616972696e672e63616d6572612e636f756c646e2e742e73746172742e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the camera couldn't start. try again, and if another app is using the camera, close it first."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.phone.notice.history.unread" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e72656164", listOf(PhoneArgument("count", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s unread in your journal. works even when alerts are off."))),
     "android.phone.notice.local.off" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off. you can still read every notification in notification history."))),
     "android.phone.notice.local.on" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e", listOf(PhoneArgument("device", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "on. new notifications appear on %1\$s and clear on your next sync after you read them elsewhere."))),
-    "android.phone.notice.local.phone" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications on this phone"))),
-    "android.phone.notice.local.tablet" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications on this tablet"))),
 )

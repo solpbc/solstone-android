@@ -292,18 +292,23 @@ internal class RevisionGuard(
         checkStorage()
         if (!current()) return 0
         slot.withProof(expected) { material ->
-            val buf = ByteBuffer.wrap(output)
-            buf.put(material.handle).put(material.device).putShort(material.port.toShort())
             if (material.port == 0) {
+                val jid = material.identity.jid.encodeToByteArray()
                 val origin = material.origin.encodeToByteArray()
-                buf.put(material.identity.jid.encodeToByteArray()).put(origin.size.toByte())
-                    .put(origin).put(material.bundle)
+                val needed = 50 + jid.size + 2 + origin.size + material.bundle.size
+                if (output.size < needed) return@withProof 0
+                val buf = ByteBuffer.wrap(output)
+                buf.put(material.handle).put(material.device).putShort(0)
+                    .put(jid).putShort(origin.size.toShort()).put(origin).put(material.bundle)
+                buf.position()
             } else {
-                for (ip in material.addresses) {
-                    for (part in ip.split('.')) buf.put(part.toInt().toByte())
-                }
+                val csv = material.addresses.joinToString(",").encodeToByteArray()
+                val needed = 50 + csv.size
+                if (output.size < needed) return@withProof 0
+                val buf = ByteBuffer.wrap(output)
+                buf.put(material.handle).put(material.device).putShort(material.port.toShort()).put(csv)
+                buf.position()
             }
-            buf.position()
         }
     }
 }

@@ -7,17 +7,15 @@ import android.content.Context
 import android.util.Log
 import app.solstone.core.i18n.JOURNAL_LOCALE_HEADER
 import app.solstone.core.i18n.journalLocaleHeaderValue
-import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
-import app.solstone.core.identity.confirmedFor
-import app.solstone.core.model.IdentityState
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.SourcesCatalog
-import app.solstone.core.pl.openPairingClient
 import app.solstone.observer.formfactor.phone.PhoneCatalogStatus
 import app.solstone.observer.formfactor.phone.PhoneCatalogUiState
-import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
+import app.solstone.platform.work.observeAuthorizedPairing
+import app.solstone.platform.work.openAuthorizedClient
+import app.solstone.platform.work.pairingIdentity
 import app.solstone.platform.work.syncStores
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.IOException
@@ -270,27 +268,17 @@ internal class PhoneSourcesCatalog(
 
 internal fun phoneSourcesCatalog(context: Context): PhoneSourcesCatalog {
     val stores = syncStores(context)
-    fun authorized(): PairingGeneration? {
-        val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null
-        return snapshot.pairing.takeIf {
-            snapshot.home.state == IdentityState.PAIRED &&
-                confirmedFor(JournalConfirmationPolicy.consults, stores.journalConfirmationStore, it.clientCertFingerprint) &&
-                stores.pairingRefusalStore?.refusedFor(it) != true
-        }
-    }
+    val allowed = { !AgeSignalGate.closed() }
     val catalog = PhoneSourcesCatalog(
-        authorized = ::authorized,
-        open = { expected ->
-            openPairingClient(stores.publisher) { lease ->
-                if (lease.snapshot.pairing != expected || authorized() != expected) throw IOException("pairing changed")
-                openAuthenticatedLeaseClient(lease)
+        authorized = { stores.pairingIdentity(includeOfflineKeyed = true, allowBlocking = false)?.pairing },
+        open = { expected -> stores.openAuthorizedClient(expected, allowed = allowed) },
+        refused = { pairing ->
+            if ((stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.pairing == pairing) {
+                stores.pairingRefusalStore?.markRefused(pairing)
             }
         },
-        refused = { stores.pairingRefusalStore?.markRefused(it) },
     )
-    stores.publisher.subscribe { catalog.followPairing() }
-    stores.journalConfirmationStore.addListener(catalog::followPairing)
-    stores.pairingRefusalStore?.addListener(catalog::followPairing)
-    catalog.followPairing()
+    stores.observeAuthorizedPairing { catalog.followPairing() }
+    if (!stores.keyedEnabled) catalog.followPairing()
     return catalog
 }

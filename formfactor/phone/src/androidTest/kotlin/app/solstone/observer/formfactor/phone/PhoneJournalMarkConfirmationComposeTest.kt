@@ -225,8 +225,7 @@ class PhoneJournalMarkConfirmationComposeTest {
 
         composeRule.onNodeWithTag("journalMarkCard")
             .assertContentDescriptionEquals("blue, purple, liquefy, smock")
-        composeRule.onNodeWithText("liquefy", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("smock", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("liquefy", "smock"), useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("yes, this is my journal").assertIsEnabled()
         coordinator.close()
     }

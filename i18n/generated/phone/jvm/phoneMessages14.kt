@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.forget.journal.n2" to PhoneMessage("m616e64726f69642e7368656c662e666f726765742e6a6f75726e616c2e6e32", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "forget this journal?"))),
+    "android.shelf.forget" to PhoneMessage("m616e64726f69642e7368656c662e666f72676574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "forget"))),
     "android.shelf.free.open.source.from.f" to PhoneMessage("m616e64726f69642e7368656c662e667265652e6f70656e2e736f757263652e66726f6d2e66", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "free and open source, from F-Droid"))),
     "android.shelf.gap.record" to PhoneMessage("m616e64726f69642e7368656c662e6761702e7265636f7264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "gap record"))),
     "android.shelf.get.help" to PhoneMessage("m616e64726f69642e7368656c662e6765742e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get help"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.source.couldn.t.save.journal.access" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save journal access on this phone"))),
     "android.source.details" to PhoneMessage("m616e64726f69642e736f757263652e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "details"))),
     "android.source.device" to PhoneMessage("m616e64726f69642e736f757263652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device"))),
-    "android.source.device.low.storage.free.up" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device is low on storage. free up space before turning this on again."))),
-    "android.source.device.not.processed.until.connect" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device and not processed until you connect a journal."))),
 )

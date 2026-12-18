@@ -21,6 +21,7 @@ import app.solstone.core.spool.formatGapTechnicalDetails
 import app.solstone.observer.formfactor.phone.PhoneGapLoss
 import app.solstone.observer.formfactor.phone.PhoneGapStatus
 import app.solstone.observer.formfactor.phone.PhoneStatusModel
+import app.solstone.observer.formfactor.phone.withAdmission
 import app.solstone.observer.formfactor.phone.syncGapAlarm
 import app.solstone.observer.harness.ObserverStatus
 import app.solstone.observer.harness.SourcesReadModel
@@ -43,6 +44,14 @@ import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.observer.scaffold.ObserverRuntimeContainer
 import app.solstone.observer.scaffold.captureSourceIdentities
 import app.solstone.platform.fgs.CaptureForegroundType
+import app.solstone.platform.work.KeyedJournal
+import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.openAuthorizedClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import app.solstone.platform.fgs.captureForegroundTypeForSourceId
 import app.solstone.platform.fgs.effectiveCapturePlan
 import app.solstone.platform.fgs.ObserverForegroundService
@@ -90,7 +99,7 @@ class PhoneApplication : ObserverApplication(
     },
 ), app.solstone.platform.work.KeyedSyncHost, app.solstone.platform.work.GlowWorkerHost, app.solstone.platform.calendar.CalendarWorkerHost, app.solstone.platform.obsidian.ObsidianWorkerHost, app.solstone.platform.screenshots.ScreenshotsWorkerHost, app.solstone.platform.folders.FoldersWorkerHost {
     override val keyedSyncEnabled: Boolean
-        get() = BuildConfig.DEBUG && BuildConfig.SPL2 && BuildConfig.FLAVOR == "real"
+        get() = keyedPairingEnabled
 
     override fun resetKeyedSources(): Boolean {
         if (!keyedSyncEnabled || AgeSignalGate.closed()) return false
@@ -241,6 +250,15 @@ class PhoneApplication : ObserverApplication(
         ObserverNotification.ensureChannel(this)
         JournalPushPoster(this).renameChannelIfPresent()
         startNoticeLive(this)
+        if (keyedSyncEnabled) {
+            val keyed = syncStores(this).keyedJournal()
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                keyed.observed.combine(keyed.cleared) { o, c -> o to c }.collect {
+                    if (!AgeSignalGate.closed() && it.first === KeyedJournal.Empty) keyed.confirmedPairing()
+                    notifyKeyedConnectivityChanged()
+                }
+            }
+        }
         ImportUploadNotification.renameChannelIfPresent(this)
         ExportDownloadNotification.renameChannelIfPresent(this)
         ObserverForegroundService.captureWishTypes = {
@@ -326,6 +344,15 @@ class PhoneApplication : ObserverApplication(
         DeduplicatingGapWindowScheduler(PhoneGapWindowScheduler(this))
     }
 
+    private fun widgetPairing(status: PhoneStatusModel): PhoneStatusModel {
+        if (!keyedSyncEnabled || AgeSignalGate.closed() || status.paired) return status
+        val journal = syncStores(this).keyedJournal()
+        val live = journal.observed.value
+        val online = (live as? KeyedJournal.Admission)?.isAlive() == true
+        val saved = live === KeyedJournal.Empty && journal.peekConfirmedPairing() != null
+        return status.withAdmission(active = online, pairedOffline = saved)
+    }
+
     internal fun widgetModel(): PhoneObserverWidgetModel {
         if (runtime.containerIfInitialized != null) return cachedWidgetModel
         val now = System.currentTimeMillis()
@@ -340,7 +367,7 @@ class PhoneApplication : ObserverApplication(
                 observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE),
                 sources = emptyList(),
             ),
-            statusModel = status,
+            statusModel = widgetPairing(status),
             startOutcome = PhoneWidgetStartOutcome.None,
             notice = audioOffNotices.read(),
             keptCurrent = ObserverForegroundService.heldCaptureForegroundTypes != null,
@@ -576,7 +603,7 @@ class PhoneApplication : ObserverApplication(
         container.obsidianPaused = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.isPaused() == true }
         container.obsidianCapability = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.capability }
         app.solstone.platform.obsidian.ObsidianSession(
-            currentJournalId = { syncStores(this).segmentDestination(this).instanceId },
+            currentJournalId = { syncStores(this).segmentDestination(this, loadOffline = true).instanceId },
             context = this, database = container.persistenceDatabase(), spoolDir = container.spoolDirectory(),
             wishOn = { container.sources.snapshot().sources.any { it.sourceId == app.solstone.core.sources.OBSIDIAN_STREAM && it.wish == SourceWish.On } },
             setEnabled = { on ->
@@ -601,7 +628,7 @@ class PhoneApplication : ObserverApplication(
         container.screenshotsPaused = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.isPaused() == true }
         container.screenshotsCapability = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.ui?.capability }
         app.solstone.platform.screenshots.ScreenshotSession(
-            currentJournalId = { syncStores(this).segmentDestination(this).instanceId },
+            currentJournalId = { syncStores(this).segmentDestination(this, loadOffline = true).instanceId },
             context = this,
             database = container.persistenceDatabase(),
             spoolDir = container.spoolDirectory(),
@@ -665,22 +692,9 @@ class PhoneApplication : ObserverApplication(
                 refreshWidgetAndUpdate()
             },
             openLiveClient = {
-                val snapshot = stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed
-                    ?: return@FoldersSession null
-                val pairing = snapshot.pairing
-                val confirmed = app.solstone.core.identity.confirmedFor(
-                    app.solstone.core.identity.JournalConfirmationPolicy.consults,
-                    stores.journalConfirmationStore,
-                    pairing.clientCertFingerprint,
-                )
-                val refused = stores.pairingRefusalStore?.refusedFor(pairing) == true
-                if (snapshot.home.state != app.solstone.core.model.IdentityState.PAIRED || !confirmed || refused) {
-                    return@FoldersSession null
-                }
+                val active = stores.authorizedPairing { !AgeSignalGate.closed() } ?: return@FoldersSession null
                 runCatching {
-                    app.solstone.core.pl.openPairingClient(stores.publisher) { lease ->
-                        app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient(lease)
-                    }
+                    stores.openAuthorizedClient(active.pairing, allowed = { !AgeSignalGate.closed() })
                 }.getOrNull()
             },
             obsidianIdentity = {
@@ -817,6 +831,10 @@ class PhoneApplication : ObserverApplication(
         refreshWidgetAndUpdate()
     }
 
+    internal fun notifyKeyedConnectivityChanged() {
+        if (::widgetCoordinator.isInitialized) refreshWidgetAndUpdate()
+    }
+
     private fun refreshWidgetAndUpdate() {
         widgetCoordinator.refreshAndUpdateAll {
             refreshWidgetModel()
@@ -874,7 +892,7 @@ class PhoneApplication : ObserverApplication(
             }
         }
         // A status read that failed knows nothing about the link, which is not the same as not paired.
-        val statusModel = statusRead?.getOrNull() ?: coldPhoneStatus(filesDir, cacheDir, now, zone)
+        val statusModel = widgetPairing(statusRead?.getOrNull() ?: coldPhoneStatus(filesDir, cacheDir, now, zone))
         statusRead?.getOrNull()?.let { model ->
             val advertised = readModel?.let {
                 runCatching {
@@ -894,8 +912,10 @@ class PhoneApplication : ObserverApplication(
                     declaration(it, watchState)
                 }.getOrNull()
             }
-            sharedSources.update(model.online, advertised)
-            tilePins.onConnectivityChanged(model.online)
+            val online = model.online || (keyedSyncEnabled && !AgeSignalGate.closed() &&
+                (syncStores(this).keyedJournal().observed.value as? KeyedJournal.Admission)?.isAlive() == true)
+            sharedSources.update(online, advertised)
+            tilePins.onConnectivityChanged(online)
         }
         // The alarm follows the line the widget shows, which leaves the link out with no service running.
         syncGapAlarm(

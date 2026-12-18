@@ -2,7 +2,7 @@
 // Copyright (c) 2026 sol pbc
 
 use super::*;
-use spl_client::keyed::{self, Commit, NativeProof, NativeRoute, NativeSlot, Platform, Stage};
+use spl_client::keyed::{self, Commit, NativeProof, NativeSlot, Platform, Stage};
 use spl_core::pairlink::v2::Route;
 use std::sync::Arc;
 
@@ -11,35 +11,9 @@ unsafe extern "C" fn spl2_invite(p: *const u8, len: usize) -> SplBytes {
     unsafe { with_input_slice(p, len, spl_client::keyed::invitation) }
 }
 
-fn staged(input: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
-    let (jid, rest) = input.split_at_checked(36)?;
-    let (digest, rest) = rest.split_at_checked(32)?;
-    fn field(buf: &[u8]) -> Option<(&[u8], &[u8])> {
-        let (count, rest) = buf.split_at_checked(2)?;
-        rest.split_at_checked(usize::from(u16::from_be_bytes(count.try_into().ok()?)))
-    }
-    let (ca, rest) = field(rest)?;
-    let (leaf, rest) = field(rest)?;
-    let (spki, trailing) = field(rest)?;
-    if !trailing.is_empty() {
-        return None;
-    }
-    Some(spl_client::keyed::comparison(
-        ca,
-        leaf,
-        spki,
-        std::str::from_utf8(jid).ok()?,
-        digest.try_into().ok()?,
-    ))
-}
-
 #[unsafe(no_mangle)]
 unsafe extern "C" fn spl2_compare(p: *const u8, len: usize) -> SplBytes {
-    unsafe {
-        with_input_slice(p, len, |input| {
-            staged(input).unwrap_or_else(|| Zeroizing::new(INVALID_INPUT_JSON.to_vec()))
-        })
-    }
+    unsafe { with_input_slice(p, len, keyed::comparison_packed) }
 }
 
 fn stage(s: Stage<'_>) -> Option<Zeroizing<Vec<u8>>> {
@@ -142,49 +116,10 @@ impl NativeSlot for AndroidSlot {
         self.call(2);
     }
     fn proof(&self) -> Option<NativeProof> {
-        let mut bytes = Zeroizing::new(vec![0; 16 + 32 + 2 + 36 + 1 + 255 + 65535]);
+        let mut bytes = Zeroizing::new(vec![0; 16 + 32 + 2 + 36 + 2 + 255 + 65535]);
         let n = (self.invoke)(self.context, 4, bytes.as_mut_ptr(), bytes.len());
-        proof(bytes.get(..usize::try_from(n).ok()?)?)
+        keyed::decode_proof_packed(bytes.get(..usize::try_from(n).ok()?)?)
     }
-}
-
-fn proof(bytes: &[u8]) -> Option<NativeProof> {
-    let (id, rest) = bytes.split_at_checked(16)?;
-    let (key, rest) = rest.split_at_checked(32)?;
-    let (port, rest) = rest.split_at_checked(2)?;
-    let port = u16::from_be_bytes(port.try_into().ok()?);
-    let route = if port != 0 {
-        if !(4..=16).contains(&rest.len()) || !rest.len().is_multiple_of(4) {
-            return None;
-        }
-        let addresses = rest
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .copied()
-            .map(Into::into)
-            .collect();
-        NativeRoute::Direct(addresses, port)
-    } else {
-        let (jid, rest) = rest.split_at_checked(36)?;
-        let (&n, rest) = rest.split_first()?;
-        let (origin, bundle) = rest.split_at_checked(n.into())?;
-        if origin.is_empty() || !(1..=65535).contains(&bundle.len()) {
-            return None;
-        }
-        NativeRoute::Relay {
-            jid: std::str::from_utf8(jid).ok()?.to_owned(),
-            origin: std::str::from_utf8(origin).ok()?.to_owned(),
-            bundle: Zeroizing::new(bundle.to_vec()),
-        }
-    };
-    let mut device = Zeroizing::new([0u8; 32]);
-    device.copy_from_slice(key);
-    Some(NativeProof {
-        id: id.try_into().ok()?,
-        device,
-        route,
-    })
 }
 
 #[unsafe(no_mangle)]
@@ -194,8 +129,7 @@ extern "C" fn spl2_open(context: usize, invoke: Invoke) -> u64 {
     }
     let owner = AndroidSlot { context, invoke };
     catch_unwind(AssertUnwindSafe(move || {
-        let id = owner.proof()?.id;
-        keyed::connect(id, Arc::new(owner))
+        keyed::connect_slot(Arc::new(owner))
     }))
     .ok()
     .flatten()
@@ -243,11 +177,13 @@ mod tests {
 
     #[test]
     fn proof_retains_address_order_or_exact_origin_and_bundle() {
+        use spl_client::keyed::{NativeRoute, comparison_packed, decode_proof_packed};
+
         let mut bytes = vec![1; 16];
         bytes.extend([2; 32]);
         bytes.extend(7657u16.to_be_bytes());
-        bytes.extend([192, 168, 0, 1, 10, 1, 1, 1]);
-        let p = proof(&bytes).unwrap();
+        bytes.extend(b"192.168.0.1,10.1.1.1");
+        let p = decode_proof_packed(&bytes).unwrap();
         assert_eq!(p.id, [1; 16]);
         assert_eq!(*p.device, [2; 32]);
         let NativeRoute::Direct(ips, 7657) = p.route else {
@@ -255,19 +191,49 @@ mod tests {
         };
         assert_eq!(ips[0].octets(), [192, 168, 0, 1]);
         assert_eq!(ips[1].octets(), [10, 1, 1, 1]);
-        bytes.pop();
-        assert!(proof(&bytes).is_none());
+        bytes.push(b',');
+        assert!(decode_proof_packed(&bytes).is_none());
+        for bad_ips in [
+            "0.0.0.0",
+            "224.0.0.1",
+            "10.0.0.1,10.0.0.2,10.0.0.3,10.0.0.4,10.0.0.5",
+            "10.0.0.1,10.0.0.2,10.0.0.3,10.0.0.4,10.0.0.5,10.0.0.6,10.0.0.7,10.0.0.8",
+        ] {
+            bytes.truncate(50);
+            bytes.extend(bad_ips.as_bytes());
+            assert!(decode_proof_packed(&bytes).is_none(), "accepted {bad_ips}");
+        }
         bytes.truncate(48);
         bytes.extend([0, 0]);
-        bytes.extend(b"ba0305ce-1729-8fe9-8f35-9129d3342be6\x13https://example.org");
+        bytes.extend(b"ba0305ce-1729-8fe9-8f35-9129d3342be6\x00\x13https://example.org");
         for end in 0..=bytes.len() {
-            assert!(proof(&bytes[..end]).is_none());
+            assert!(decode_proof_packed(&bytes[..end]).is_none());
         }
         bytes.push(44);
-        let NativeRoute::Relay { origin, bundle, .. } = proof(&bytes).unwrap().route else {
+        let NativeRoute::Relay { origin, bundle, .. } = decode_proof_packed(&bytes).unwrap().route
+        else {
             panic!()
         };
         assert_eq!(origin, "https://example.org");
         assert_eq!(&**bundle, &[44]);
+        for bad_origin in [
+            "http://example.org",
+            "https://example.org/",
+            "https://Example.ORG",
+        ] {
+            bytes.truncate(50 + 36);
+            bytes.extend((bad_origin.len() as u16).to_be_bytes());
+            bytes.extend(bad_origin.as_bytes());
+            bytes.push(44);
+            assert!(
+                decode_proof_packed(&bytes).is_none(),
+                "accepted {bad_origin}"
+            );
+        }
+        assert!(
+            std::str::from_utf8(&comparison_packed(b"short"))
+                .unwrap()
+                .contains("\"ok\":false")
+        );
     }
 }

@@ -2058,3 +2058,67 @@ android.import.recent.failed = นำเข้าไม่สำเร็จ · 
 android.import.recent.failed.open.a11y = { $name } นำเข้าไม่สำเร็จ { $relative } เปิดใน journal ของคุณ
 
 android.import.recent.failed.a11y = { $name } นำเข้าไม่สำเร็จ { $relative }
+
+android.pairing.approval.abandon = เริ่มการจับคู่ใหม่ไหม?
+
+android.pairing.approval.abandonbody = การเริ่มใหม่จะล้างการจับคู่ที่ยังไม่เสร็จที่นี่ คุณจะต้องใช้ลิงก์ใหม่จาก journal ของคุณ
+
+android.pairing.approval.again = จับคู่อีกครั้ง
+
+android.pairing.approval.checking = กำลังตรวจสอบการเชื่อมต่อ…
+
+android.pairing.approval.compare = เปรียบเทียบรูปภาพทั้งสองรูป สีและมุมของรูป และคำทั้งสองคำ กับเครื่องหมายในแอปเครือข่ายของ journal ของคุณ
+
+android.pairing.approval.confirm = ยืนยันเครื่องหมาย
+
+android.pairing.approval.connected = เชื่อมต่อกับ journal ของคุณแล้ว
+
+android.pairing.approval.details = เครื่องหมายแบบเต็ม
+
+android.pairing.approval.ended = การจับคู่นี้สิ้นสุดแล้ว
+
+android.pairing.approval.endedbody = อุปกรณ์นี้ต้องจับคู่ใหม่เพื่อเชื่อมต่อกับ journal ของคุณ
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = รอให้คุณยืนยันเครื่องหมายของ journal ของคุณ
+
+android.pairing.approval.insecure = ลิงก์นี้ใช้ที่อยู่รีเลย์ที่ไม่มี HTTPS รับลิงก์จับคู่ใหม่จาก journal ของคุณ
+
+android.pairing.approval.intact = การจับคู่ปัจจุบันของคุณไม่เปลี่ยนแปลง
+
+android.pairing.approval.interrupted = การจับคู่หยุดลงก่อนที่คุณจะได้ตรวจสอบเครื่องหมาย เปิดลิงก์ใหม่จาก journal ของคุณ
+
+android.pairing.approval.invalid = ลิงก์จับคู่นี้ใช้ไม่ได้ รับลิงก์ใหม่จาก journal ของคุณ
+
+android.pairing.approval.keep = เก็บความพยายามนี้ไว้
+
+android.pairing.approval.link = ใช้ลิงก์ใหม่
+
+android.pairing.approval.mark = ตรงกับ journal ของคุณไหม?
+
+android.pairing.approval.mismatch = เครื่องหมายไม่ตรงกัน รับลิงก์จับคู่ใหม่จาก journal ของคุณ
+
+android.pairing.approval.no = ไม่ตรงกัน
+
+android.pairing.approval.pending = ความคืบหน้าของคุณอยู่บนอุปกรณ์นี้ ลองอีกครั้งเพื่อจับคู่ให้เสร็จ
+
+android.pairing.approval.queue = สิ่งที่ยังรอจะส่งไปยัง journal ถัดไปที่คุณจับคู่
+
+android.pairing.approval.replace = อุปกรณ์นี้จับคู่อยู่แล้ว เลิกจับคู่กับ journal ปัจจุบันของคุณก่อนเพื่อจับคู่กับ journal ใหม่ การจับคู่ปัจจุบันของคุณไม่เปลี่ยนแปลง
+
+android.pairing.approval.restart = เริ่มการจับคู่ใหม่
+
+android.pairing.approval.retained = การจับคู่ของคุณยังอยู่บนอุปกรณ์นี้ ตรวจสอบว่า journal ของคุณกำลังทำงานอยู่แล้วลองอีกครั้ง
+
+android.pairing.approval.retry = ลองอีกครั้ง
+
+android.pairing.approval.unfinished = ยังไม่ได้ยืนยันการจับคู่
+
+android.pairing.approval.unknown = ยืนยันการเชื่อมต่อไม่ได้
+
+android.pairing.approval.unreadable = แสดงเครื่องหมายของ journal ของคุณไม่ได้ ลองอีกครั้งก่อนจับคู่
+
+android.pairing.approval.yes = ใช่ นี่คือ journal ของฉัน
+
+android.pairing.approval.keeppaired = คงการจับคู่ไว้

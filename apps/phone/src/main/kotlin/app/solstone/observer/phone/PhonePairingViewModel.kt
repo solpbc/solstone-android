@@ -26,11 +26,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.solstone.observer.formfactor.phone.PairingMismatchResult
 
+internal val keyedPairingEnabled: Boolean
+    get() = BuildConfig.SPL2 && BuildConfig.FLAVOR == "real"
+
 internal fun PhonePairingSession.blocksIncomingLink() =
     this is PhonePairingSession.Attempting || (this is PhonePairingSession.Held && !disconnected)
 
 class PhonePairingViewModel : ViewModel() {
-    internal val approval = if (BuildConfig.DEBUG && BuildConfig.SPL2 && BuildConfig.FLAVOR == "real") {
+    internal val approval = if (keyedPairingEnabled) {
         PhoneApproval(viewModelScope)
     } else null
 
@@ -51,6 +54,7 @@ class PhonePairingViewModel : ViewModel() {
     ) {
         val route = approval ?: return
         viewModelScope.launch(Dispatchers.Main.immediate) {
+            route.awaitLaunch()
             val session = pairingState.session
             if (fromScan && session !is PhonePairingSession.Scanning) return@launch
             if (session.blocksIncomingLink()) return@launch
@@ -182,8 +186,15 @@ class PhonePairingViewModel : ViewModel() {
         if (event is PhonePairingEvent.OpenScan && pairingState.session !is PhonePairingSession.Scanning) {
             cameraAsk = CameraAsk.NotAsked
             if (approval != null) {
-                approval.resume(stores) {
-                    applyStep(reducePhonePairing(pairingState, event), controller, stores)
+                val initial = pairingState
+                viewModelScope.launch(Dispatchers.Main.immediate) {
+                    approval.awaitLaunch()
+                    if (pairingState !== initial) return@launch
+                    approval.resume(stores) {
+                        if (pairingState === initial) {
+                            applyStep(reducePhonePairing(pairingState, event), controller, stores)
+                        }
+                    }
                 }
                 return
             }

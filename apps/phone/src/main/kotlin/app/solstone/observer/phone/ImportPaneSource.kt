@@ -9,8 +9,6 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import app.solstone.core.diagnostics.PairingFact
-import app.solstone.core.identity.PairingGeneration
-import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.observer.formfactor.phone.ImportRecentOutcome
 import app.solstone.observer.formfactor.phone.ImportRowKind
 import app.solstone.observer.formfactor.phone.ImportWaiting
@@ -28,9 +26,11 @@ import app.solstone.platform.persistence.room.ImportAttentionScope
 import app.solstone.platform.persistence.room.ImportChange
 import app.solstone.platform.persistence.room.ImportRecentReceiptOutcome
 import app.solstone.platform.persistence.room.isImportRefusalRetryable
+import app.solstone.platform.work.ActivePairing
 import app.solstone.platform.work.ImportVersionGate
 import app.solstone.platform.work.ImportWaitingReason
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.work.displayPairing
 import app.solstone.platform.work.effectiveImportGate
 import app.solstone.platform.work.importVersionGate
 import app.solstone.platform.work.importWaitingReason
@@ -43,11 +43,12 @@ internal fun readImportPane(
     pairingFact: PairingFact,
     awaitingConfirmation: Boolean,
     online: Boolean = true,
+    activePairing: ActivePairing? = stores.displayPairing(includeOfflineKeyed = true),
 ): PhoneImportPaneState {
-    val identity = (stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.home
+    val active = activePairing
     val record = stores.journalVersionStore.load()
-    val gate = if (identity == null) ImportVersionGate.UNKNOWN else importVersionGate(record, identity.instanceId, identity.caChainFingerprint)
-    val items = intake.store.items(identity?.instanceId, record?.version)
+    val gate = if (active == null) ImportVersionGate.UNKNOWN else importVersionGate(record, active.pairing.instanceId, active.caChainFingerprint)
+    val items = intake.store.items(active?.pairing?.instanceId, record?.version)
     val journalVersion = record?.version.orEmpty()
     val waitingItems = items.filter { it.state == IMPORT_STATE_PENDING || it.scope == ImportAttentionScope.ELSEWHERE }
     val captionHeldCount = if (gate == ImportVersionGate.SUPPORTED && !journalSupportsImportCaptions(journalVersion)) {
@@ -57,12 +58,13 @@ internal fun readImportPane(
     }
     val effectiveGate = effectiveImportGate(gate, journalVersion, waitingItems.size, captionHeldCount)
     // A revoked pairing is a refusal too: only pairing again sends these.
-    val refused = pairingFact == PairingFact.REVOKED || (identity != null &&
-        (stores.pairingRefusalStore?.refusedFor(PairingGeneration(identity.instanceId, identity.clientCertFingerprint)) ?: false))
+    val refused = active?.keyed != true && (pairingFact == PairingFact.REVOKED || (active != null &&
+        (stores.pairingRefusalStore?.refusedFor(active.pairing) ?: false)))
+    val effectiveAwaitingConfirmation = active?.keyed != true && awaitingConfirmation
     val reason = importWaitingReason(
-        paired = pairingFact != PairingFact.UNPAIRED,
-        pairingIncomplete = pairingFact == PairingFact.INCOMPLETE,
-        awaitingConfirmation = awaitingConfirmation,
+        paired = active != null || pairingFact != PairingFact.UNPAIRED,
+        pairingIncomplete = active?.keyed != true && pairingFact == PairingFact.INCOMPLETE,
+        awaitingConfirmation = effectiveAwaitingConfirmation,
         refused = refused,
         gate = effectiveGate,
         sending = items.any { it.inFlight },
@@ -111,15 +113,15 @@ internal fun readImportPane(
     } else {
         reason.toPane()
     }
-    val delivered = intake.store.lastDelivery()?.instanceId?.let { it == identity?.instanceId } ?: false
+    val delivered = intake.store.lastDelivery()?.instanceId?.let { it == active?.pairing?.instanceId } ?: false
     val line = when (val state = intake.state.value) {
         is IntakeState.Copying -> PhoneIntakeLine.Copying(state.done, state.total)
         is IntakeState.Finished -> PhoneIntakeLine.Finished(state.outcome.accepted, state.outcome.refused.map { IntakeRefusalLine(it.label, it.reason.toLine()) }, state.submission)
         IntakeState.Idle -> null
     }
-    val journalOpenable = pairingFact == PairingFact.PAIRED && !awaitingConfirmation && !refused
-    val recentReceipts = if (journalOpenable && identity != null) {
-        intake.store.recentReceipts(identity.instanceId).map { receipt ->
+    val journalOpenable = active?.keyed == true || (pairingFact == PairingFact.PAIRED && !effectiveAwaitingConfirmation && !refused)
+    val recentReceipts = if (journalOpenable && active != null) {
+        intake.store.recentReceipts(active.pairing.instanceId).map { receipt ->
             PhoneImportRecentReceipt(
                 id = receipt.id,
                 filename = receipt.filename,

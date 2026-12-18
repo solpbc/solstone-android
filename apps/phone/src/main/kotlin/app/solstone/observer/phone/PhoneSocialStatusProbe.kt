@@ -23,7 +23,9 @@ import app.solstone.core.pl.unknownJournalIn
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedClient
 import app.solstone.platform.pl.transport.conscrypt.openRelaySyncClient
 import app.solstone.platform.work.DialDiagnostics
+import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.work.openAuthorizedClient
 import java.io.Closeable
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -205,8 +207,33 @@ private fun noteSocialProbeSighting(
  * Opens an authenticated mTLS client to the currently paired, confirmed, non-refused journal
  * and classifies `GET /app/experiences/api/social/status`.
  */
-internal fun probePairedSocialStatus(stores: SyncStores): SocialStatusProbeResult =
-    probePairedSocialStatusWithGate(
+internal fun probePairedSocialStatus(stores: SyncStores): SocialStatusProbeResult {
+    if (stores.keyedEnabled) {
+        val keyed = stores.keyedJournal()
+        when (val state = keyed.observed.value) {
+            is KeyedJournal.Admission -> {
+                if (AgeSignalGate.closed() || !state.isAlive()) return SocialStatusProbeResult.Unreachable
+                return try {
+                    val client = stores.openAuthorizedClient(state.pairing, allowed = { !AgeSignalGate.closed() })
+                    if (client is Closeable) client.use { probeSocialStatus(it) } else probeSocialStatus(client)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    SocialStatusProbeResult.Unreachable
+                }
+            }
+            is KeyedJournal.Removed -> return SocialStatusProbeResult.PairingStopped
+            KeyedJournal.Unavailable -> return SocialStatusProbeResult.Unreachable
+            KeyedJournal.Empty -> {
+                if (keyed.confirmedPairing() != null ||
+                    stores.publisher.currentSnapshot() !is PairingGraphSnapshot.Committed
+                ) {
+                    return SocialStatusProbeResult.Unreachable
+                }
+            }
+        }
+    }
+    return probePairedSocialStatusWithGate(
         publisher = stores.publisher,
         confirmed = { fingerprint ->
             confirmedFor(
@@ -235,3 +262,4 @@ internal fun probePairedSocialStatus(stores: SyncStores): SocialStatusProbeResul
             }
         },
     )
+}

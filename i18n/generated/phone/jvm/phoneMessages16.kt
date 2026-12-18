@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
+    "android.source.shared.triple" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e747269706c65", listOf(PhoneArgument("first", "string", ""), PhoneArgument("state", "string", ""), PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s · %3\$s"))),
+    "android.source.source.needs.intake.restart" to PhoneMessage("m616e64726f69642e736f757263652e736f757263652e6e656564732e696e74616b652e72657374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this source needs intake to restart"))),
     "android.source.start.intake.again" to PhoneMessage("m616e64726f69642e736f757263652e73746172742e696e74616b652e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start intake again"))),
     "android.source.state.label" to PhoneMessage("m616e64726f69642e736f757263652e73746174652e6c6162656c", listOf(PhoneArgument("label", "string", ""), PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s: %2\$s"))),
     "android.source.statecopysubline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465636f70797375626c696e65", listOf(PhoneArgument("statecopy", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
     "android.unknownjournal.whatanswered" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e77686174616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what answered"))),
     "android.wear.not.yet" to PhoneMessage("m616e64726f69642e776561722e6e6f742e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not yet"))),
     "android.wear.relay.notice.full" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch → your phone → your journal. Google documents end-to-end encryption for its relay."))),
-    "android.wear.relay.notice.short" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e73686f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "watch-to-phone delivery may use Google's encrypted relay when Bluetooth is unavailable."))),
-    "android.webtile.bar.back" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6261636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "back"))),
 )

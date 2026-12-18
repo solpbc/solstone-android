@@ -835,18 +835,24 @@ private fun sync(
                 setPhase("syncing with journal")
                 deliver(
                     transport = admission,
-                    openClient = { it.upload(cancelled) },
+                    openClient = { toCloseableClient(TransferTrackingPlHttpClient(it.upload(cancelled), SyncTransferActivity.tracker)) },
                     onUsableConnection = { client ->
                         val version = fetchJournalVersion(client)
                         if (!current()) throw IOException("admission changed")
                         if (version != null) {
-                            val saved = stores.journalVersionStore.load()
-                            val same = saved?.takeIf { it.instanceId == instanceId && it.caChainFingerprint == ca }
-                            stores.journalVersionStore.save(
-                                same?.copy(version = version, versionSeenAt = now())
-                                    ?: JournalVersionRecord(instanceId, ca, version, versionSeenAt = now()),
-                            )
+                            stores.journalVersionCoordinator.recordObservedVersion(instanceId, ca, version)
                         }
+                        if (!current()) throw IOException("admission changed")
+                        stores.journalVersionCoordinator.onUsableConnection(
+                            instanceId = instanceId,
+                            caChainFingerprint = ca,
+                            clientCertFingerprint = attemptPairing.clientCertFingerprint,
+                            localDescriptionProvider = localDescriptionProvider
+                                ?: context?.let { ctx -> { currentPhoneDeviceDescription(ctx) } },
+                            // Coordinator jobs outlive SyncWorker.doWork(); bind to admission and gate lifetime.
+                            pairingMatches = { !SyncDrainGate.closed() && admission.isAlive() },
+                            openClient = { admission.upload { SyncDrainGate.closed() } },
+                        )
                     },
                 )
             }
@@ -938,7 +944,13 @@ fun reconcileReviewImportsForPairing(
     stores: SyncStores,
     importStore: ImportCustodyStore,
     openClient: ((SyncTransport, ClientCredential) -> PlHttpClient)? = null,
+    acquireKeyed: ((() -> Boolean) -> KeyedJournal.Result)? = null,
 ): Boolean {
+    val isDefaultAcquire = acquireKeyed == null
+    val keyedAcquire = acquireKeyed ?: stores.defaultAcquireKeyed()
+    if (keyedAcquire != null && stores.publisher.currentSnapshot() is PairingGraphSnapshot.Absent) {
+        return reconcileReviewImportsForKeyed(stores, importStore, keyedAcquire, isDefaultAcquire)
+    }
     val (credentials, allowsOwnerMaterial) = stores.publisher.withMutationBoundary {
         val creds = recoverSyncCredentials(stores.publisher)
         val allows = when (creds) {
@@ -1087,8 +1099,13 @@ fun abortRemoteUploadForPairing(
     uploadId: String,
     expectedInstanceId: String,
     openClient: ((SyncTransport, ClientCredential) -> PlHttpClient)? = null,
+    acquireKeyed: ((() -> Boolean) -> KeyedJournal.Result)? = null,
 ): Boolean {
     if (uploadId.isBlank() || expectedInstanceId.isBlank()) return false
+    val keyedAcquire = acquireKeyed ?: stores.defaultAcquireKeyed()
+    if (keyedAcquire != null && stores.publisher.currentSnapshot() is PairingGraphSnapshot.Absent) {
+        return abortRemoteUploadForKeyed(itemId, size, uploadId, expectedInstanceId, keyedAcquire)
+    }
     val (credentials, allowsOwnerMaterial) = stores.publisher.withMutationBoundary {
         val creds = recoverSyncCredentials(stores.publisher)
         val allows = when (creds) {
@@ -1185,6 +1202,102 @@ fun abortRemoteUploadForPairing(
         return outcome == ResumableAbortOutcome.Deleted
     } finally {
         attempt.finish()
+    }
+}
+
+private fun reconcileReviewImportsForKeyed(
+    stores: SyncStores,
+    importStore: ImportCustodyStore,
+    acquireKeyed: (() -> Boolean) -> KeyedJournal.Result,
+    isDefaultAcquire: Boolean,
+): Boolean {
+    if (SyncDrainGate.closed()) return false
+    var changed = false
+    var prePairing: PairingGeneration? = null
+    if (isDefaultAcquire) {
+        val keyed = stores.activeKeyedJournal() ?: return false
+        prePairing = when (val live = keyed.observed.value) {
+            is KeyedJournal.Admission -> if (live.isAlive()) live.pairing else return false
+            KeyedJournal.Empty -> keyed.confirmedPairing()?.pairing ?: return false
+            KeyedJournal.Unavailable, is KeyedJournal.Removed -> return false
+        }
+        val resetCount = importStore.resetReviewItemsForInstanceChange(prePairing.instanceId)
+        changed = resetCount > 0
+        val hasReviews = importStore.reviewCandidates(prePairing.instanceId).isNotEmpty()
+        val hasRecent = importStore.recentReceiptCandidates(prePairing.instanceId).isNotEmpty()
+        if (!hasReviews && !hasRecent) return changed
+    }
+    val admission = acquireKeyed { SyncDrainGate.closed() } as? KeyedJournal.Admission ?: return changed
+    val alive = { !SyncDrainGate.closed() && admission.isAlive() }
+    if (!alive()) return changed
+    val instanceId = admission.pairing.instanceId
+    if (prePairing == null || prePairing != admission.pairing) {
+        val resetCount = importStore.resetReviewItemsForInstanceChange(instanceId)
+        if (resetCount > 0) changed = true
+        val hasReviews = importStore.reviewCandidates(instanceId).isNotEmpty()
+        val hasRecent = importStore.recentReceiptCandidates(instanceId).isNotEmpty()
+        if (!hasReviews && !hasRecent) return changed
+    }
+    val deliveryStore = importStore.forDelivery(alive)
+    try {
+        admission.upload { SyncDrainGate.closed() }.use { client ->
+            val beforeReviews = deliveryStore.reviewCandidates(instanceId)
+            val reviewOutcome = reconcileReadyToReviewImports(
+                http = client,
+                store = deliveryStore,
+                instanceId = instanceId,
+                pairingCurrent = alive,
+                log = { message, throwable -> workerLog("w", message, throwable) },
+            )
+            if (deliveryStore.reviewCandidates(instanceId) != beforeReviews) changed = true
+            if (reviewOutcome == ImportReconcileOutcome.AUTH_STOP) {
+                admission.result()
+                return changed
+            }
+            if (reviewOutcome == ImportReconcileOutcome.PAIRING_LEFT) return changed
+            val recentResult = reconcileRecentReceipts(
+                http = client,
+                store = deliveryStore,
+                instanceId = instanceId,
+                pairingCurrent = alive,
+                log = { message, throwable -> workerLog("w", message, throwable) },
+            )
+            if (recentResult.changed) changed = true
+            if (recentResult.outcome == ImportReconcileOutcome.AUTH_STOP) admission.result()
+        }
+    } catch (_: IOException) {
+        // Transient carrier drop; review reconciliation retries on next resume/sync.
+    }
+    return changed
+}
+
+private fun abortRemoteUploadForKeyed(
+    itemId: String,
+    size: Long,
+    uploadId: String,
+    expectedInstanceId: String,
+    acquireKeyed: (() -> Boolean) -> KeyedJournal.Result,
+): Boolean {
+    if (SyncDrainGate.closed()) return false
+    val admission = acquireKeyed { SyncDrainGate.closed() } as? KeyedJournal.Admission ?: return false
+    if (admission.pairing.instanceId != expectedInstanceId || !admission.isAlive()) return false
+    return try {
+        admission.upload { SyncDrainGate.closed() }.use { client ->
+            val wire = MobileImportClient(client)
+            when (wire.uploadStatus(uploadId, itemId, size, 0)) {
+                is ResumableStatusOutcome.Open ->
+                    !SyncDrainGate.closed() && admission.isAlive() &&
+                        wire.abortUpload(uploadId) == ResumableAbortOutcome.Deleted
+                ResumableStatusOutcome.UploadNotFound -> true
+                ResumableStatusOutcome.AuthStop -> {
+                    admission.result()
+                    false
+                }
+                is ResumableStatusOutcome.Retry -> false
+            }
+        }
+    } catch (_: IOException) {
+        false
     }
 }
 

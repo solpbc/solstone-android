@@ -689,12 +689,14 @@ public final class Select {
             case "android.pairing.approval.interrupted": return "m616e64726f69642e70616972696e672e617070726f76616c2e696e746572727570746564";
             case "android.pairing.approval.invalid": return "m616e64726f69642e70616972696e672e617070726f76616c2e696e76616c6964";
             case "android.pairing.approval.keep": return "m616e64726f69642e70616972696e672e617070726f76616c2e6b656570";
+            case "android.pairing.approval.keeppaired": return "m616e64726f69642e70616972696e672e617070726f76616c2e6b656570706169726564";
             case "android.pairing.approval.link": return "m616e64726f69642e70616972696e672e617070726f76616c2e6c696e6b";
             case "android.pairing.approval.mark": return "m616e64726f69642e70616972696e672e617070726f76616c2e6d61726b";
             case "android.pairing.approval.mismatch": return "m616e64726f69642e70616972696e672e617070726f76616c2e6d69736d61746368";
             case "android.pairing.approval.no": return "m616e64726f69642e70616972696e672e617070726f76616c2e6e6f";
             case "android.pairing.approval.pending": return "m616e64726f69642e70616972696e672e617070726f76616c2e70656e64696e67";
             case "android.pairing.approval.queue": return "m616e64726f69642e70616972696e672e617070726f76616c2e7175657565";
+            case "android.pairing.approval.replace": return "m616e64726f69642e70616972696e672e617070726f76616c2e7265706c616365";
             case "android.pairing.approval.restart": return "m616e64726f69642e70616972696e672e617070726f76616c2e72657374617274";
             case "android.pairing.approval.retained": return "m616e64726f69642e70616972696e672e617070726f76616c2e72657461696e6564";
             case "android.pairing.approval.retry": return "m616e64726f69642e70616972696e672e617070726f76616c2e7265747279";

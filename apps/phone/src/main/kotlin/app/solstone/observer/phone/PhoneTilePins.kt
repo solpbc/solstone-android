@@ -5,12 +5,8 @@ package app.solstone.observer.phone
 
 import android.content.Context
 import android.util.Log
-import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.PairingGeneration
-import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.atomicWriteOwnerOnly
-import app.solstone.core.identity.confirmedFor
-import app.solstone.core.model.IdentityState
 import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.TilePin
 import app.solstone.core.pl.TilePins
@@ -18,15 +14,17 @@ import app.solstone.core.pl.TilePinsSnapshot
 import app.solstone.core.pl.TilesApi
 import app.solstone.core.pl.TilesAvailability
 import app.solstone.core.pl.TilesStatus
-import app.solstone.core.pl.openPairingClient
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.parseTilesStatus
 import app.solstone.core.pl.readSystemStatus
 import app.solstone.core.pl.toJson
 import app.solstone.observer.formfactor.phone.PhoneTilesUiState
 import app.solstone.observer.formfactor.phone.TILE_CHIP_DP
-import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.observeAuthorizedPairing
+import app.solstone.platform.work.openAuthorizedClient
+import app.solstone.platform.work.pairingIdentity
 import app.solstone.platform.work.syncStores
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -508,42 +506,30 @@ internal class PhoneTilePins(
     }
 }
 
-/** A refused or unconfirmed credential neither opens a connection nor restores the stored list. */
-private fun tilesAuthorized(stores: SyncStores): PairingGeneration? {
-    val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null
-    return snapshot.pairing.takeIf {
-        snapshot.home.state == IdentityState.PAIRED &&
-            confirmedFor(JournalConfirmationPolicy.consults, stores.journalConfirmationStore, it.clientCertFingerprint) &&
-            stores.pairingRefusalStore?.refusedFor(it) != true
-    }
-}
-
 private fun tilesClient(stores: SyncStores, expected: PairingGeneration): PlHttpClient =
-    openPairingClient(stores.publisher) { lease ->
-        if (lease.snapshot.pairing != expected || tilesAuthorized(stores) != expected) throw IOException("pairing changed")
-        openAuthenticatedLeaseClient(lease)
-    }
+    stores.openAuthorizedClient(expected, allowed = { !AgeSignalGate.closed() })
 
 /** A new client per tile session, on the same rules as the pins client: an unauthorized pairing opens nothing. */
 internal fun phoneTilesConnect(context: Context): () -> PlHttpClient {
     val stores = syncStores(context)
-    return { tilesClient(stores, tilesAuthorized(stores) ?: throw IOException("not paired")) }
+    return {
+        val active = stores.authorizedPairing { !AgeSignalGate.closed() }?.pairing
+            ?: throw IOException("not paired")
+        tilesClient(stores, active)
+    }
 }
 
 internal fun phoneTilePins(context: Context): PhoneTilePins {
     val stores = syncStores(context)
-    fun authorized(): PairingGeneration? = tilesAuthorized(stores)
     val chipPx = Math.round(TILE_CHIP_DP * context.resources.displayMetrics.density)
     val pins = PhoneTilePins(
         dir = context.noBackupFilesDir.resolve("tiles"),
-        authorized = ::authorized,
+        authorized = { stores.pairingIdentity(includeOfflineKeyed = true, allowBlocking = false)?.pairing },
         open = { expected -> tilesClient(stores, expected) },
         chipPx = chipPx,
     )
-    stores.publisher.subscribe { pins.followPairing() }
-    stores.journalConfirmationStore.addListener(pins::followPairing)
-    stores.pairingRefusalStore?.addListener(pins::followPairing)
-    pins.followPairing()
+    stores.observeAuthorizedPairing { pins.followPairing() }
+    if (!stores.keyedEnabled) pins.followPairing()
     Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "solstone-tile-pins-tick").apply { isDaemon = true }
     }.scheduleWithFixedDelay({ pins.tick() }, PhoneTilePins.POLL_MS, PhoneTilePins.POLL_MS, TimeUnit.MILLISECONDS)

@@ -4,6 +4,8 @@
 package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.phoneText
+import app.solstone.core.pl.JournalVersionFreshness
+import app.solstone.core.pl.JournalVersionReading
 import app.solstone.core.spool.GAP_HEADLINE
 import app.solstone.core.spool.GAP_TODAY
 import app.solstone.core.spool.GAP_UNDATED
@@ -13,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class PhoneStatusModelTest {
@@ -616,4 +619,21 @@ class PhoneStatusModelTest {
 
     private fun supportOf(model: PhoneStatusModel): String =
         supportState(PhoneDefaultDetailStatus.Paired(PhoneStatusSnapshot(model, emptyList())))
+
+    @Test
+    fun withAdmissionCoversActiveOfflineAndInactiveWithVersion() {
+        val base = ready(paired = false, online = false).copy(connectivityKnown = false, journalAnswered = false, networkPresent = true)
+        assertSame(base, base.withAdmission(active = false, pairedOffline = false))
+
+        val reading = JournalVersionReading("2.0.112", JournalVersionFreshness.CURRENT)
+        val active = base.withAdmission(active = true, journalVersion = reading)
+        assertTrue(active.paired && active.online && active.connectivityKnown && active.journalAnswered)
+        assertEquals(reading, active.journalVersion)
+
+        val offline = base.withAdmission(active = false, journalVersion = reading.copy(freshness = JournalVersionFreshness.LAST_KNOWN), pairedOffline = true)
+        assertTrue(offline.paired && !offline.online && !offline.connecting && offline.connectivityKnown && offline.journalAnswered)
+        assertEquals(StatusPillKind.OFFLINE, statusPillKind(offline))
+        assertFalse(statusPaneCopy(offline)!!.pairAgain)
+        assertEquals("2.0.112", offline.journalVersion?.version)
+    }
 }

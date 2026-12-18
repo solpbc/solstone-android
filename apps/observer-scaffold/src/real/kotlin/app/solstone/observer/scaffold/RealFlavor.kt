@@ -4,6 +4,7 @@
 package app.solstone.observer.scaffold
 
 import android.content.Context
+import app.solstone.platform.work.displayPairing
 import app.solstone.observer.harness.AndroidNetworkAvailability
 import app.solstone.observer.harness.HarnessController
 import app.solstone.observer.harness.ObserverLifecycle
@@ -45,16 +46,16 @@ fun buildObserverFlavor(
     val stores = syncStores(context)
     val external = (context.getExternalFilesDir(null) ?: context.filesDir.resolve("exports-external")).toPath()
     val glowHost = context.applicationContext as? app.solstone.platform.work.GlowWorkerHost
-    val currentJournalId = { stores.segmentDestination(context).instanceId }
+    val currentJournalId = { stores.segmentDestination(context, loadOffline = true).instanceId }
     val evidenceReader = RealEvidenceReader(
         currentJournalId = currentJournalId,
         dao = database.segmentDao(),
         pendingImports = {
-            val identity = (stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.home
+            val active = stores.displayPairing(includeOfflineKeyed = true)
             val version = stores.journalVersionStore.load()?.version
             app.solstone.platform.persistence.room.countWaitingImports(
                 rows = database.importDao().all(),
-                instance = identity?.instanceId,
+                instance = active?.pairing?.instanceId,
                 journalVersion = version,
             ) + (glowHost?.pendingGlows() ?: 0)
         },
@@ -216,17 +217,15 @@ internal fun realImportBacklog(
         database.importDao(),
     )
     return {
-        val identity = (stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.home
+        val active = stores.displayPairing(includeOfflineKeyed = true)
         val record = stores.journalVersionStore.load()
-        val gate = if (identity == null) {
+        val gate = if (active == null) {
             app.solstone.platform.work.ImportVersionGate.UNKNOWN
         } else {
-            app.solstone.platform.work.importVersionGate(record, identity.instanceId, identity.caChainFingerprint)
+            app.solstone.platform.work.importVersionGate(record, active.pairing.instanceId, active.caChainFingerprint)
         }
-        val items = store.items(identity?.instanceId, record?.version)
-        val refused = identity != null && (stores.pairingRefusalStore?.refusedFor(
-            app.solstone.core.identity.PairingGeneration(identity.instanceId, identity.clientCertFingerprint),
-        ) ?: false)
+        val items = store.items(active?.pairing?.instanceId, record?.version)
+        val refused = active != null && !active.keyed && (stores.pairingRefusalStore?.refusedFor(active.pairing) ?: false)
         // An item another journal refused is going again here, so it counts as waiting and can
         // still shrink; only attention this journal gave, or a missing copy, needs the owner. A
         // journal too old to take imports holds every waiting one until the owner updates it, so
@@ -258,12 +257,12 @@ internal fun realImportBacklog(
         app.solstone.observer.harness.HarnessImportBacklog(
             pendingCount = movingItems.size - heldCount,
             attentionCount = needOwner,
-            pairingIncomplete = pairingFact() == app.solstone.core.diagnostics.PairingFact.INCOMPLETE,
+            pairingIncomplete = active?.keyed != true && pairingFact() == app.solstone.core.diagnostics.PairingFact.INCOMPLETE,
             refused = refused,
             gate = effectiveGate,
             sending = items.any { it.inFlight },
             lastDelivery = store.lastDelivery(),
-            currentInstanceId = identity?.instanceId,
+            currentInstanceId = active?.pairing?.instanceId,
             reviewCount = reviewCount,
             heldForJournal = heldCount > 0 || attachedNoteUpdateCount > 0,
         )

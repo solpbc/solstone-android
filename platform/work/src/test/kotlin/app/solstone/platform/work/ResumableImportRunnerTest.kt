@@ -45,6 +45,7 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -395,6 +396,206 @@ class ResumableImportRunnerTest {
             worker.join(5_000)
             assertFalse(worker.isAlive)
             assertEquals(ResumableImportRunOutcome.RESCHEDULE, outcome)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun keyedResumableRunnerRetriesUnavailableStopsOnRemovedClosedAndAuthStopAndTracksTransfer() {
+        val root = Files.createTempDirectory("runner-keyed-test")
+        try {
+            val refusalStore = app.solstone.platform.identity.file.FilePairingRefusalStore(root.resolve("stores/refusal.json").toFile())
+            val stores = testStores(root).copy(pairingRefusalStore = refusalStore)
+            stores.publisher.forget()
+            val dao = MemoryDao()
+            val importRoot = root.resolve("imports").also { Files.createDirectories(it) }
+            val store = ImportCustodyStore(root = importRoot, dao = dao, clock = { 10_000L })
+            val payload = ByteArray(1024) { it.toByte() }
+            val id = store.begin("file")!!
+            Files.write(importRoot.resolve(".staging").resolve(id).resolve("payload"), payload)
+            assertTrue(store.publish(id, "doc.pdf", "application/pdf", payload.size.toLong()))
+
+            val pairing = app.solstone.core.identity.PairingGeneration("home-1", "sha256:keyed-1")
+            fun keyedAdmission(client: PlHttpClient): KeyedJournal.Admission {
+                val browser = object : app.solstone.core.pl.browser.JournalBrowserUpstream {
+                    override val isPoisoned = false
+                    override fun close() = Unit
+                    override fun request(
+                        method: String,
+                        path: String,
+                        headers: Map<String, String>,
+                        body: ByteArray?,
+                    ): app.solstone.core.pl.browser.BrowserHttpResponse = error("unused")
+                }
+                return KeyedJournal.State().adopt(pairing, "sha256:ca-1", client, browser, { false }, { false }) as KeyedJournal.Admission
+            }
+
+            // 1. Removed returns FINISHED without touching legacy.
+            val removedOutcome = runResumableImportUploadLoop(
+                stores = stores,
+                importStore = store,
+                control = ResumableImportSessionControl(),
+                openClient = { _, _ -> error("legacy must not be called") },
+                acquireKeyed = { KeyedJournal.Removed(pairing) },
+            )
+            assertEquals(ResumableImportRunOutcome.FINISHED, removedOutcome)
+
+            // 2. HTTP 401 returns FINISHED (AUTH_STOP) without writing pairingRefusalStore.
+            val auth401 = keyedAdmission(object : PlHttpClient {
+                override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int) =
+                    HttpResponse(401, emptyMap(), ByteArray(0))
+            })
+            assertEquals(
+                ResumableImportRunOutcome.FINISHED,
+                runResumableImportUploadLoop(
+                    stores = stores,
+                    importStore = store,
+                    control = ResumableImportSessionControl(),
+                    openClient = { _, _ -> error("legacy") },
+                    acquireKeyed = { auth401 },
+                ),
+            )
+            auth401.close()
+            assertFalse(refusalStore.refusedFor(pairing))
+
+            // 2b. HTTP 403 also returns FINISHED without writing pairingRefusalStore.
+            val auth403 = keyedAdmission(object : PlHttpClient {
+                override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int) =
+                    HttpResponse(403, emptyMap(), ByteArray(0))
+            })
+            assertEquals(
+                ResumableImportRunOutcome.FINISHED,
+                runResumableImportUploadLoop(
+                    stores = stores,
+                    importStore = store,
+                    control = ResumableImportSessionControl(),
+                    openClient = { _, _ -> error("legacy") },
+                    acquireKeyed = { auth403 },
+                ),
+            )
+            auth403.close()
+            assertFalse(refusalStore.refusedFor(pairing))
+
+            // 2c. Revoking/closing admission mid-upload withholds receipt commit.
+            lateinit var midClose: KeyedJournal.Admission
+            val midClient = object : PlHttpClient {
+                override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse =
+                    when (path) {
+                        "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                        "/api/system/status" -> HttpResponse(200, mapOf("content-type" to "application/json"), """{"capabilities":[]}""".toByteArray())
+                        "/app/import/api/sources" -> HttpResponse(200, mapOf("content-type" to "application/json"), """{"sources":[]}""".toByteArray())
+                        "/app/import/api/save" -> {
+                            midClose.close()
+                            HttpResponse(
+                                200,
+                                mapOf("content-type" to "application/json"),
+                                """{"status":"staged","client_item_id":"$id","recommended_action":"start","path":"/imports/20261217_000000/doc.pdf","timestamp":"20261217_000000","replay":false}""".toByteArray(),
+                            )
+                        }
+                        else -> error("unexpected $method $path")
+                    }
+
+                override fun requestStreaming(
+                    method: String,
+                    path: String,
+                    headers: Map<String, String>,
+                    body: StreamingBody,
+                    maxResponseBytes: Int,
+                ): HttpResponse {
+                    body.close()
+                    return request(method, path, headers, null, maxResponseBytes)
+                }
+            }
+            midClose = keyedAdmission(midClient)
+            assertEquals(
+                ResumableImportRunOutcome.RESCHEDULE,
+                runResumableImportUploadLoop(
+                    stores = stores,
+                    importStore = store,
+                    control = ResumableImportSessionControl(),
+                    onRetryWaiting = { false },
+                    openClient = { _, _ -> error("legacy") },
+                    acquireKeyed = { midClose },
+                ),
+            )
+            assertNotNull(store.item(id))
+            assertNull(dao.rows[id]?.progressPath)
+            assertNull(dao.delivery)
+
+            // 3. Unavailable retries via ladder then delivers once admission becomes live.
+            val attempts = AtomicInteger(0)
+            val sawActiveTransfer = AtomicBoolean(false)
+            val okAdmission = keyedAdmission(object : PlHttpClient {
+                override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse =
+                    when (path) {
+                        "/app/network/api/status" -> HttpResponse(200, emptyMap(), ByteArray(0))
+                        "/api/system/status" -> HttpResponse(200, mapOf("content-type" to "application/json"), """{"capabilities":[]}""".toByteArray())
+                        "/app/import/api/sources" -> HttpResponse(200, mapOf("content-type" to "application/json"), """{"sources":[]}""".toByteArray())
+                        "/app/import/api/save" -> HttpResponse(
+                            200,
+                            mapOf("content-type" to "application/json"),
+                            """{"status":"staged","client_item_id":"$id","recommended_action":"start","path":"/imports/20261217_000000/doc.pdf","timestamp":"20261217_000000","replay":false}""".toByteArray(),
+                        )
+                        "/app/import/api/start" -> HttpResponse(
+                            200,
+                            mapOf("content-type" to "application/json"),
+                            """{"status":"ok","task_id":"t1","import_id":"20261217_000000"}""".toByteArray(),
+                        )
+                        else -> error("unexpected $method $path")
+                    }
+
+                override fun requestStreaming(
+                    method: String,
+                    path: String,
+                    headers: Map<String, String>,
+                    body: StreamingBody,
+                    maxResponseBytes: Int,
+                ): HttpResponse {
+                    if (SyncTransferActivity.tracker.isActivelyTransferring()) sawActiveTransfer.set(true)
+                    val buf = ByteArray(1024)
+                    body.use { while (it.readChunk(buf, 0, buf.size) > 0) Unit }
+                    return request(method, path, headers, null, maxResponseBytes)
+                }
+            })
+            val waits = mutableListOf<Long>()
+            val outcome = runResumableImportUploadLoop(
+                stores = stores,
+                importStore = store,
+                control = ResumableImportSessionControl(),
+                jitterUnit = { 0.5 },
+                waitRetry = {
+                    check(waits.size < 10) { "keyed retry loop did not finish" }
+                    waits += it
+                },
+                openClient = { _, _ -> error("legacy") },
+                acquireKeyed = {
+                    val n = attempts.incrementAndGet()
+                    check(n < 10) { "keyed acquire loop did not finish" }
+                    if (n == 1) KeyedJournal.Unavailable else okAdmission
+                },
+            )
+            assertEquals(ResumableImportRunOutcome.FINISHED, outcome)
+            assertEquals(1, waits.size)
+            assertTrue(sawActiveTransfer.get())
+
+            // 4. SyncDrainGate.closed() stops a live admission immediately without dialing.
+            val prevClosed = SyncDrainGate.closed
+            SyncDrainGate.closed = { true }
+            try {
+                assertEquals(
+                    ResumableImportRunOutcome.FINISHED,
+                    runResumableImportUploadLoop(
+                        stores = stores,
+                        importStore = store,
+                        control = ResumableImportSessionControl(),
+                        acquireKeyed = { error("must not acquire when gate closed") },
+                    ),
+                )
+            } finally {
+                SyncDrainGate.closed = prevClosed
+            }
+            okAdmission.close()
         } finally {
             root.toFile().deleteRecursively()
         }

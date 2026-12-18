@@ -2116,3 +2116,67 @@ android.import.recent.failed = ထည့်သွင်းမှု မအော
 android.import.recent.failed.open.a11y = { $name }၊ ထည့်သွင်းမှု မအောင်မြင်ပါ၊ { $relative }။ ဂျာနယ်ထဲတွင် ဖွင့်ပါ။
 
 android.import.recent.failed.a11y = { $name }၊ ထည့်သွင်းမှု မအောင်မြင်ပါ၊ { $relative }။
+
+android.pairing.approval.abandon = တွဲချိတ်မှု အစမှ ပြန်စမည်လား။
+
+android.pairing.approval.abandonbody = အစမှ ပြန်စပါက ဤနေရာရှိ မပြီးသေးသည့် တွဲချိတ်မှုကို ရှင်းလင်းမည်။ သင့်ဂျာနယ်မှ လင့်ခ်အသစ် လိုအပ်မည်။
+
+android.pairing.approval.again = ပြန်တွဲချိတ်
+
+android.pairing.approval.checking = ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်…
+
+android.pairing.approval.compare = ပုံနှစ်ပုံလုံး၊ ၎င်းတို့၏ အရောင်နှင့် ထောင့်များ၊ စကားလုံးနှစ်လုံးလုံးကို သင့်ဂျာနယ်၏ ကွန်ရက်အက်ပ်ရှိ အမှတ်အသားနှင့် နှိုင်းယှဉ်ပါ။
+
+android.pairing.approval.confirm = အမှတ်အသား အတည်ပြု
+
+android.pairing.approval.connected = ဂျာနယ်နှင့် ချိတ်ဆက်ထားသည်
+
+android.pairing.approval.details = အမှတ်အသား အပြည့်အစုံ
+
+android.pairing.approval.ended = ဤတွဲချိတ်မှု ပြီးဆုံးသွားပြီ
+
+android.pairing.approval.endedbody = သင့်ဂျာနယ်နှင့် ချိတ်ဆက်ရန် ဤစက်အတွက် တွဲချိတ်မှုအသစ် လိုအပ်သည်။
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = ဂျာနယ်အမှတ်အသား အတည်ပြုရန် စောင့်နေသည်
+
+android.pairing.approval.insecure = ဤလင့်ခ်သည် HTTPS မပါသည့် ရီလေးလိပ်စာကို အသုံးပြုထားသည်။ သင့်ဂျာနယ်မှ တွဲချိတ်လင့်ခ်အသစ် ရယူပါ။
+
+android.pairing.approval.intact = သင့်လက်ရှိ တွဲချိတ်မှု မပြောင်းလဲပါ။
+
+android.pairing.approval.interrupted = အမှတ်အသားကို မစစ်ဆေးနိုင်မီ တွဲချိတ်မှု ရပ်သွားသည်။ သင့်ဂျာနယ်မှ လင့်ခ်အသစ် ဖွင့်ပါ။
+
+android.pairing.approval.invalid = ဤတွဲချိတ်လင့်ခ် အလုပ်မလုပ်ပါ။ သင့်ဂျာနယ်မှ လင့်ခ်အသစ် ရယူပါ။
+
+android.pairing.approval.keep = ဤစမ်းသပ်မှုတစ်ကြိမ်ကို ဆက်ထား
+
+android.pairing.approval.link = လင့်ခ်အသစ် သုံး
+
+android.pairing.approval.mark = သင့်ဂျာနယ်နှင့် ကိုက်ညီပါသလား။
+
+android.pairing.approval.mismatch = အမှတ်အသားများ မကိုက်ညီပါ။ သင့်ဂျာနယ်မှ တွဲချိတ်လင့်ခ်အသစ် ရယူပါ။
+
+android.pairing.approval.no = မကိုက်ညီပါ။
+
+android.pairing.approval.pending = သင့်တိုးတက်မှုသည် ဤစက်တွင် ရှိသည်။ တွဲချိတ်မှု အပြီးသတ်ရန် ထပ်စမ်းပါ။
+
+android.pairing.approval.queue = စောင့်နေဆဲအရာမှန်သမျှ နောက်ထပ် တွဲချိတ်မည့် ဂျာနယ်ထဲ ဝင်မည်။
+
+android.pairing.approval.replace = ဤစက်သည် တွဲချိတ်ထားပြီးသား ဖြစ်သည်။ ဂျာနယ်အသစ် တွဲချိတ်ရန် သင့်လက်ရှိ ဂျာနယ်ကို ဦးစွာ တွဲဖြုတ်ပါ။ သင့်လက်ရှိ တွဲချိတ်မှု မပြောင်းလဲပါ။
+
+android.pairing.approval.restart = တွဲချိတ်မှု အစမှ ပြန်စ
+
+android.pairing.approval.retained = သင့်တွဲချိတ်မှုသည် ဤစက်တွင် ရှိနေဆဲ ဖြစ်သည်။ သင့်ဂျာနယ် လည်ပတ်နေကြောင်း စစ်ဆေးပြီး ထပ်စမ်းပါ။
+
+android.pairing.approval.retry = ထပ်စမ်းပါ
+
+android.pairing.approval.unfinished = တွဲချိတ်မှု အတည်မပြုရသေးပါ
+
+android.pairing.approval.unknown = ချိတ်ဆက်မှုကို အတည်ပြုမရပါ
+
+android.pairing.approval.unreadable = သင့်ဂျာနယ်အမှတ်အသားကို ပြသ၍မရပါ။ မတွဲချိတ်မီ ထပ်စမ်းပါ။
+
+android.pairing.approval.yes = ဟုတ်ပါသည်၊ ဤသည်မှာ မိမိ၏ဂျာနယ် ဖြစ်သည်
+
+android.pairing.approval.keeppaired = ဆက်တွဲချိတ်ထား

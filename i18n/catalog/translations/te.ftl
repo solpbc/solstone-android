@@ -2186,3 +2186,67 @@ android.import.recent.failed = దిగుమతి విఫలమైంది
 android.import.recent.failed.open.a11y = { $name }, దిగుమతి విఫలమైంది, { $relative }. మీ జర్నల్‌లో తెరవండి.
 
 android.import.recent.failed.a11y = { $name }, దిగుమతి విఫలమైంది, { $relative }.
+
+android.pairing.approval.abandon = పెయిరింగ్ మళ్ళీ మొదలుపెట్టాలా?
+
+android.pairing.approval.abandonbody = మళ్ళీ మొదలుపెడితే ఈ పూర్తి కాని పెయిరింగ్ ఇక్కడి నుండి తీసివేయబడుతుంది. మీ జర్నల్ నుండి మీకు కొత్త లింక్ అవసరం అవుతుంది.
+
+android.pairing.approval.again = మళ్ళీ పెయిరింగ్ చేయండి
+
+android.pairing.approval.checking = కనెక్షన్‌ను సరిచూస్తోంది…
+
+android.pairing.approval.compare = రెండు చిత్రాలను, వాటి రంగులు, కోణాలను, అలాగే రెండు పదాలను మీ జర్నల్ నెట్‌వర్క్ యాప్‌లోని మార్క్‌తో పోల్చండి.
+
+android.pairing.approval.confirm = మార్క్‌ను నిర్ధారించండి
+
+android.pairing.approval.connected = మీ జర్నల్‌తో కనెక్ట్ అయి ఉంది
+
+android.pairing.approval.details = పూర్తి మార్క్
+
+android.pairing.approval.ended = ఈ పెయిరింగ్ ముగిసింది
+
+android.pairing.approval.endedbody = మీ జర్నల్‌తో కనెక్ట్ అవ్వడానికి ఈ పరికరానికి కొత్త పెయిరింగ్ అవసరం.
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = మీ జర్నల్ మార్క్‌ను మీరు నిర్ధారించేందుకు వేచి ఉంది
+
+android.pairing.approval.insecure = ఈ లింక్‌లోని రిలే చిరునామా HTTPS వాడడం లేదు. మీ జర్నల్ నుండి కొత్త పెయిరింగ్ లింక్ పొందండి.
+
+android.pairing.approval.intact = మీ ప్రస్తుత పెయిరింగ్ మారలేదు.
+
+android.pairing.approval.interrupted = మీరు మార్క్‌ను సరిచూసే లోపే పెయిరింగ్ ఆగిపోయింది. మీ జర్నల్ నుండి కొత్త లింక్ తెరవండి.
+
+android.pairing.approval.invalid = ఈ పెయిరింగ్ లింక్ పని చేయదు. మీ జర్నల్ నుండి కొత్తది పొందండి.
+
+android.pairing.approval.keep = ఈ ప్రయత్నాన్ని ఉంచండి
+
+android.pairing.approval.link = కొత్త లింక్ వాడండి
+
+android.pairing.approval.mark = ఇది మీ జర్నల్‌తో సరిపోతుందా?
+
+android.pairing.approval.mismatch = మార్క్‌లు ఒకదానితో ఒకటి సరిపోవడం లేదు. మీ జర్నల్ నుండి కొత్త పెయిరింగ్ లింక్ పొందండి.
+
+android.pairing.approval.no = ఇది సరిపోలేదు
+
+android.pairing.approval.pending = మీ ప్రోగ్రెస్ ఈ పరికరంలో ఉంది. పెయిరింగ్ పూర్తి చేయడానికి మళ్ళీ ప్రయత్నించండి.
+
+android.pairing.approval.queue = ఇంకా వేచి ఉన్నది ఏదైనా మీరు తర్వాత పెయిరింగ్ చేసే జర్నల్‌కు వెళ్తుంది.
+
+android.pairing.approval.replace = ఈ పరికరం ఇప్పటికే పెయిర్ అయి ఉంది. కొత్త జర్నల్‌ను పెయిరింగ్ చేయడానికి ముందు మీ ప్రస్తుత జర్నల్‌ను మర్చిపోండి. మీ ప్రస్తుత పెయిరింగ్ మారలేదు.
+
+android.pairing.approval.restart = పెయిరింగ్ మళ్ళీ మొదలుపెట్టండి
+
+android.pairing.approval.retained = మీ పెయిరింగ్ ఇంకా ఈ పరికరంలో ఉంది. మీ జర్నల్ నడుస్తోందో లేదో సరిచూసి, మళ్ళీ ప్రయత్నించండి.
+
+android.pairing.approval.retry = మళ్ళీ ప్రయత్నించండి
+
+android.pairing.approval.unfinished = పెయిరింగ్ నిర్ధారణ కాలేదు
+
+android.pairing.approval.unknown = కనెక్షన్‌ను ధృవీకరించలేకపోయింది
+
+android.pairing.approval.unreadable = మీ జర్నల్ మార్క్‌ను చూపించలేకపోయింది. పెయిరింగ్ చేసే ముందు మళ్ళీ ప్రయత్నించండి.
+
+android.pairing.approval.yes = అవును, ఇది నా జర్నల్
+
+android.pairing.approval.keeppaired = పెయిరింగ్‌ను అలాగే ఉంచండి

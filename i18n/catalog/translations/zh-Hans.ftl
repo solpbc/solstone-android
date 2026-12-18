@@ -2112,3 +2112,67 @@ android.import.recent.failed = 导入失败 · { $relative }
 android.import.recent.failed.open.a11y = { $name }，导入失败，{ $relative }。在你的 journal 里打开。
 
 android.import.recent.failed.a11y = { $name }，导入失败，{ $relative }。
+
+android.pairing.approval.abandon = 重新开始配对？
+
+android.pairing.approval.abandonbody = 重新开始会清除这里这项未完成的配对。你需要从你的 journal 获取新链接。
+
+android.pairing.approval.again = 重新配对
+
+android.pairing.approval.checking = 正在检查连接…
+
+android.pairing.approval.compare = 将两张图片、它们的颜色和角度以及两个词，与你的 journal 网络应用中的标记比对。
+
+android.pairing.approval.confirm = 确认标记
+
+android.pairing.approval.connected = 已连接到你的 journal
+
+android.pairing.approval.details = 完整标记
+
+android.pairing.approval.ended = 此配对已结束
+
+android.pairing.approval.endedbody = 这台设备需要新的配对才能连接到你的 journal。
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = 正在等你确认你的 journal 标记
+
+android.pairing.approval.insecure = 此链接的中继地址未使用 HTTPS。从你的 journal 获取新的配对链接。
+
+android.pairing.approval.intact = 你当前的配对未更改。
+
+android.pairing.approval.interrupted = 在你来得及检查标记之前，配对已停止。打开来自你的 journal 的新链接。
+
+android.pairing.approval.invalid = 此配对链接无法使用。从你的 journal 获取新链接。
+
+android.pairing.approval.keep = 保留这次尝试
+
+android.pairing.approval.link = 使用新链接
+
+android.pairing.approval.mark = 这和你的 journal 一致吗？
+
+android.pairing.approval.mismatch = 标记不一致。从你的 journal 获取新的配对链接。
+
+android.pairing.approval.no = 不一致
+
+android.pairing.approval.pending = 你的进度在这台设备上。重试以完成配对。
+
+android.pairing.approval.queue = 仍在等待的内容会送到你下次配对的 journal。
+
+android.pairing.approval.replace = 这台设备已配对。先忘记你当前的 journal，再配对新的 journal。你当前的配对未更改。
+
+android.pairing.approval.restart = 重新开始配对
+
+android.pairing.approval.retained = 你的配对仍在这台设备上。检查你的 journal 是否正在运行，然后重试。
+
+android.pairing.approval.retry = 重试
+
+android.pairing.approval.unfinished = 配对未确认
+
+android.pairing.approval.unknown = 无法验证连接
+
+android.pairing.approval.unreadable = 无法显示你的 journal 标记。配对前重试。
+
+android.pairing.approval.yes = 是的，这是我的 journal
+
+android.pairing.approval.keeppaired = 保持配对

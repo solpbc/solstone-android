@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.screenshots.lastyear" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c61737479656172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the last year"))),
+    "android.screenshots.llseehowmany" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6c6c736565686f776d616e79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you'll see how many screenshots there are before any come in."))),
     "android.screenshots.nothingbeforetoday" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6e6f7468696e676265666f7265746f646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing from before today"))),
     "android.screenshots.onlywhatsolstoneapp" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6f6e6c7977686174736f6c73746f6e65617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "only what the solstone app can tell is a screenshot comes in."))),
     "android.screenshots.pause" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e7061757365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pause"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.event.log" to PhoneMessage("m616e64726f69642e7368656c662e6576656e742e6c6f67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "event log"))),
     "android.shelf.fingerprint" to PhoneMessage("m616e64726f69642e7368656c662e66696e6765727072696e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "fingerprint"))),
     "android.shelf.forget.journal" to PhoneMessage("m616e64726f69642e7368656c662e666f726765742e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "forget this journal"))),
-    "android.shelf.forget.journal.n2" to PhoneMessage("m616e64726f69642e7368656c662e666f726765742e6a6f75726e616c2e6e32", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "forget this journal?"))),
-    "android.shelf.forget" to PhoneMessage("m616e64726f69642e7368656c662e666f72676574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "forget"))),
 )

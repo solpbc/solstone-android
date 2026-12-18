@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -223,7 +222,7 @@ class PhoneHeldRevokeAndMarkTest {
                 composeRule.waitUntil(MARK_DERIVED_MILLIS) {
                     composeRule.onAllNodesWithTag("pairingNoMatch").fetchSemanticsNodes().isNotEmpty()
                 }
-                composeRule.onNodeWithText(expected.words[0], useUnmergedTree = true).assertExists()
+                composeRule.onNode(markWords(expected), useUnmergedTree = true).assertExists()
                 assertTrue(server.recordedRequests.none { it.path.startsWith(INGEST_PATH) || it.path.startsWith(SEGMENTS_PATH) })
 
                 composeRule.onNodeWithTag("pairingNoMatch").performClick()
@@ -251,14 +250,17 @@ class PhoneHeldRevokeAndMarkTest {
                 activity.setContentView(factory(activity) {})
             }
             composeRule.waitUntil(MARK_DERIVED_MILLIS) {
-                composeRule.onAllNodesWithText(expected.words[0], useUnmergedTree = true)
+                composeRule.onAllNodes(markWords(expected), useUnmergedTree = true)
                     .fetchSemanticsNodes()
                     .isNotEmpty()
             }
-            composeRule.onNodeWithText(expected.words[1], useUnmergedTree = true).assertExists()
+            composeRule.onNode(markWords(expected), useUnmergedTree = true).assertExists()
             assertTrue(server.recordedRequests.none { it.path == "/app/network/api/identity" })
         }
     }
+
+    private fun markWords(mark: JournalMark) =
+        hasText(mark.words.joinToString(" · ")) or hasText(mark.words.joinToString("\n"))
 
     // The app derives the mark itself as soon as a pairing is installed, and a derivation refuses
     // to start while another holds the heap it needs. On a small emulator heap the test's own

@@ -2128,3 +2128,67 @@ android.import.recent.failed = इंपोर्ट विफल · { $relative
 android.import.recent.failed.open.a11y = { $name }, इंपोर्ट विफल, { $relative }। अपने जर्नल में खोलें।
 
 android.import.recent.failed.a11y = { $name }, इंपोर्ट विफल, { $relative }।
+
+android.pairing.approval.abandon = जोड़ी बनाना शुरू से करें?
+
+android.pairing.approval.abandonbody = शुरू से करने पर यहाँ जोड़ी बनाने की यह अधूरी प्रक्रिया हट जाएगी। आपको अपने जर्नल से नया लिंक चाहिए होगा।
+
+android.pairing.approval.again = फिर जोड़ी बनाएँ
+
+android.pairing.approval.checking = कनेक्शन की जाँच जारी है…
+
+android.pairing.approval.compare = दोनों तस्वीरों, उनके रंगों और कोणों, और दोनों शब्दों की तुलना अपने जर्नल के नेटवर्क ऐप के निशान से करें।
+
+android.pairing.approval.confirm = निशान की पुष्टि करें
+
+android.pairing.approval.connected = आपके जर्नल से कनेक्शन है
+
+android.pairing.approval.details = पूरा निशान
+
+android.pairing.approval.ended = यह जोड़ी खत्म हो गई है
+
+android.pairing.approval.endedbody = आपके जर्नल से कनेक्ट होने के लिए इस डिवाइस को नई जोड़ी चाहिए।
+
+android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $color2 } { $picture2 } { $angle2 }° · { $word1 } · { $word2 }
+
+android.pairing.approval.held = आपके जर्नल के निशान की पुष्टि का इंतज़ार है
+
+android.pairing.approval.insecure = यह लिंक बिना HTTPS वाला रिले पता इस्तेमाल करता है। अपने जर्नल से जोड़ी बनाने का नया लिंक लें।
+
+android.pairing.approval.intact = आपकी मौजूदा जोड़ी में कोई बदलाव नहीं हुआ है।
+
+android.pairing.approval.interrupted = निशान जाँच पाने से पहले जोड़ी बनाना रुक गया। अपने जर्नल से नया लिंक खोलें।
+
+android.pairing.approval.invalid = जोड़ी बनाने का यह लिंक काम नहीं करेगा। अपने जर्नल से नया लिंक लें।
+
+android.pairing.approval.keep = यह कोशिश बनाए रखें
+
+android.pairing.approval.link = नया लिंक इस्तेमाल करें
+
+android.pairing.approval.mark = क्या यह आपके जर्नल से मेल खाता है?
+
+android.pairing.approval.mismatch = निशान मेल नहीं खाते। अपने जर्नल से जोड़ी बनाने का नया लिंक लें।
+
+android.pairing.approval.no = यह मेल नहीं खाता
+
+android.pairing.approval.pending = आपकी प्रगति इस डिवाइस पर है। जोड़ी बनाना पूरा करने के लिए फिर कोशिश करें।
+
+android.pairing.approval.queue = जो कुछ अभी प्रतीक्षा में है, वह उस जर्नल में जाएगा जिससे अगली बार जोड़ी बनेगी।
+
+android.pairing.approval.replace = इस डिवाइस की जोड़ी पहले से बनी है। नए जर्नल से जोड़ी बनाने के लिए पहले अपने मौजूदा जर्नल से जोड़ी हटाएँ। आपकी मौजूदा जोड़ी में कोई बदलाव नहीं हुआ है।
+
+android.pairing.approval.restart = जोड़ी बनाना शुरू से करें
+
+android.pairing.approval.retained = आपकी जोड़ी अब भी इस डिवाइस पर है। जाँचें कि आपका जर्नल चल रहा है और फिर कोशिश करें।
+
+android.pairing.approval.retry = फिर कोशिश करें
+
+android.pairing.approval.unfinished = जोड़ी की पुष्टि नहीं हुई है
+
+android.pairing.approval.unknown = कनेक्शन की पुष्टि नहीं हो सकी
+
+android.pairing.approval.unreadable = आपके जर्नल का निशान नहीं दिखाया जा सका। जोड़ी बनाने से पहले फिर कोशिश करें।
+
+android.pairing.approval.yes = हाँ, यह मेरा जर्नल है
+
+android.pairing.approval.keeppaired = जोड़ी बनाए रखें

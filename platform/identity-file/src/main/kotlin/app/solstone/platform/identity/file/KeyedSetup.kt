@@ -13,6 +13,7 @@ import app.solstone.core.rust.PhoneRust
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 // One controller per graph. All operations except dismiss run on a worker.
@@ -39,8 +40,14 @@ class KeyedSetup internal constructor(
     sealed class Presentation protected constructor(internal val revision: String) : Result
     class Compare internal constructor(revision: String, val mark: JournalMark) : Presentation(revision)
     class Pending internal constructor(revision: String) : Presentation(revision)
-    class Offline internal constructor(revision: String) : Presentation(revision)
+    class Offline internal constructor(revision: String, val pairing: PairingGeneration) : Presentation(revision)
     class RemovedDuringTransfer internal constructor() : IOException("Admission removed")
+
+    data class StoredPairing(
+        val pairing: PairingGeneration,
+        val caFingerprint: String,
+        val isRelay: Boolean,
+    )
 
     class Connected internal constructor(
         owner: Admitted,
@@ -48,6 +55,7 @@ class KeyedSetup internal constructor(
         val pairing: PairingGeneration,
         val caFingerprint: String,
         private val removal: AtomicBoolean,
+        val isRelay: Boolean = false,
     ) : Result, Closeable {
         val removed: Boolean get() = removal.get()
         val intact: Boolean get() = retirement.isIntact()
@@ -149,10 +157,26 @@ class KeyedSetup internal constructor(
         shown.compareAndSet(view, null)
     }
 
-    private var retryRemoval: KeyedSnapshot? = null
+    @Volatile private var retryRemoval: KeyedSnapshot? = null
+    private val clearEpoch = AtomicLong()
+
+    /**
+     * Non-secret summary of a confirmed pairing stored on disk, or null if vacant, unconfirmed,
+     * approved-pending, forget-pending, or unavailable. Safe to call off the main thread without
+     * acquiring [busy]; never creates files or mutates the legacy graph.
+     */
+    fun confirmedPairing(): StoredPairing? {
+        val epoch = clearEpoch.get()
+        if (retryRemoval != null) return null
+        val saved = try { slot.stored() } catch (_: SlotUnavailable) { return null } ?: return null
+        if (saved.phase != Phase.Confirmed || retryRemoval != null || clearEpoch.get() != epoch) return null
+        val id = saved.identity ?: return null
+        return StoredPairing(id.generation(), "sha256:" + sha256Hex(id.ca), saved.isRelay)
+    }
 
     private fun clearConfirmed(record: KeyedSnapshot): Result {
         retryRemoval = record
+        clearEpoch.incrementAndGet()
         return try {
             slot.change(record, KeyedChange.Forget)
             retryRemoval = null
@@ -275,7 +299,7 @@ class KeyedSetup internal constructor(
                 Compare(record.revision, mark)
             }
             Phase.Approved -> Pending(record.revision)
-            Phase.Confirmed -> Offline(record.revision)
+            Phase.Confirmed -> Offline(record.revision, record.identity?.generation() ?: return Unavailable)
         }
         check(slot.current().revision == record.revision)
         shown.set(view)
@@ -297,7 +321,10 @@ class KeyedSetup internal constructor(
         }
         val revoked = AtomicBoolean()
         val owner = try {
-            binding.connect(record, { revoked.set(true) }, cancelled)
+            binding.connect(record, {
+                clearEpoch.incrementAndGet()
+                revoked.set(true)
+            }, cancelled)
         } catch (_: SlotUnavailable) {
             return storageFailure()
         }
@@ -309,7 +336,7 @@ class KeyedSetup internal constructor(
                     shown.set(null)
                     val identity = checkNotNull(record.identity)
                     return Connected(
-                        owner, source, identity.generation(), "sha256:" + sha256Hex(identity.ca), revoked,
+                        owner, source, identity.generation(), "sha256:" + sha256Hex(identity.ca), revoked, record.isRelay,
                     ).also { delivered = true }
                 }
             } finally {

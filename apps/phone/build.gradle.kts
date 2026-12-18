@@ -140,7 +140,8 @@ android {
             buildConfigField("boolean", "PUSH_REGISTRATION", "true")
         }
         release {
-            buildConfigField("boolean", "SPL2", "false")
+            buildConfigField("boolean", "SPL2", providers.gradleProperty("solstone.spl2.release")
+                .getOrElse("false").toBooleanStrict().toString())
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

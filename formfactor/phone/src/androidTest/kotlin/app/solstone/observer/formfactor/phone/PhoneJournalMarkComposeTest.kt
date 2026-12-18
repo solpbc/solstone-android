@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,6 +44,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+// The two words share one text node. A narrow card replaces the separator with a line break.
+internal fun markWords(first: String, second: String) =
+    hasText("$first · $second") or hasText("$first\n$second")
 
 @RunWith(AndroidJUnit4::class)
 class PhoneJournalMarkComposeTest {
@@ -120,8 +124,7 @@ class PhoneJournalMarkComposeTest {
         }
         composeRule.onNodeWithTag("journalMarkCard")
             .assertContentDescriptionEquals("your journal, not set up yet")
-        composeRule.onNodeWithText("your", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("journal", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("your", "journal"), useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -133,8 +136,7 @@ class PhoneJournalMarkComposeTest {
         }
         composeRule.onNodeWithTag("journalMarkCard")
             .assertContentDescriptionEquals("your journal's mark, unavailable right now")
-        composeRule.onNodeWithText("mark", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("unavailable", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("mark", "unavailable"), useUnmergedTree = true).assertExists()
         assertNotEquals(
             "your journal's mark, unavailable right now",
             JournalMarkTokens.GENERIC_ACCESSIBLE_NAME,
@@ -150,8 +152,7 @@ class PhoneJournalMarkComposeTest {
         }
         composeRule.onNodeWithTag("journalMarkCard")
             .assertContentDescriptionEquals("blue, purple, liquefy, smock")
-        composeRule.onNodeWithText("liquefy", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("smock", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("liquefy", "smock"), useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -180,13 +181,13 @@ class PhoneJournalMarkComposeTest {
             }
         }
 
-        composeRule.onNodeWithText("liquefy", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("liquefy", "smock"), useUnmergedTree = true).assertExists()
         val image1 = composeRule.onNodeWithTag("journalMarkCard").captureToImage()
 
         currentPresentation = JournalMarkPresentation.Identified(fixture2Mark)
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("distrust", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("distrust", "chokehold"), useUnmergedTree = true).assertExists()
         val image2 = composeRule.onNodeWithTag("journalMarkCard").captureToImage()
 
         assertImagesDiffer(image1, image2)
@@ -274,7 +275,7 @@ class PhoneJournalMarkComposeTest {
         release.countDown()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("liquefy", useUnmergedTree = true)
+            composeRule.onAllNodes(markWords("liquefy", "smock"), useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
@@ -282,7 +283,7 @@ class PhoneJournalMarkComposeTest {
 
         composeRule.onNodeWithTag("journalMarkCard")
             .assertContentDescriptionEquals("blue, purple, liquefy, smock")
-        composeRule.onNodeWithText("liquefy", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("liquefy", "smock"), useUnmergedTree = true).assertExists()
 
         coordinator.close()
         executor.shutdown()
@@ -297,8 +298,7 @@ class PhoneJournalMarkComposeTest {
         }
         composeRule.onNodeWithTag("journalMarkCard")
             .assertContentDescriptionEquals("your journal, not set up yet")
-        composeRule.onNodeWithText("your", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("journal", useUnmergedTree = true).assertExists()
+        composeRule.onNode(markWords("your", "journal"), useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("does this match your journal?").assertDoesNotExist()
         composeRule.onNodeWithTag(PAIRING_CONTINUE_ANYWAY_TAG).assertExists()
     }

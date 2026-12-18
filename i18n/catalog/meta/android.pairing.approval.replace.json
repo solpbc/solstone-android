@@ -1,0 +1,16 @@
+{
+  "description": "Journal pairing on the phone",
+  "context": "Android phone pairing. Status or action while connecting this phone to the owner’s journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 256,
+  "source_revision": "6490465684f3f24a6ee1528e37bec0cfd96fba1e69af0c3774d0fe07fea0db43",
+  "risk": "routine",
+  "auto_merge": false
+}

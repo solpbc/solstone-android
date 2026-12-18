@@ -15,28 +15,46 @@ import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.SyncDrainGate
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.work.acquireKeyed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal fun approvalResult(result: KeyedSetup.Result): KeyedSetup.Result =
     if (result === KeyedSetup.Busy) KeyedSetup.Unavailable else result
 
+// Startup recovery can share the drain gate with a background sync. Only
+// actionable recovery (e.g. an unfinished comparison) needs a sheet.
+internal fun quietLaunch(result: KeyedSetup.Result): Boolean =
+    result === KeyedSetup.Empty || result === KeyedSetup.Busy ||
+        result is KeyedSetup.Offline
+
 internal class PhoneApproval(private val scope: CoroutineScope) {
     private var opened = false
+    private var launchJob: Job? = null
+
+    suspend fun awaitLaunch() {
+        launchJob?.join()
+    }
 
     fun onLaunch(stores: SyncStores, automatic: Boolean) {
         if (opened) return
         opened = true
-        if (automatic) resume(stores)
+        if (automatic) {
+            resume(stores, automatic = true)
+            launchJob = job
+        }
     }
 
     class Panel(
         val outcome: KeyedSetup.Result,
+        val replacing: Boolean = false,
         val insecure: Boolean = false,
         val intact: Boolean = false,
         val admission: KeyedJournal.Admission? = null,
@@ -45,24 +63,54 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
 
     var panel by mutableStateOf<Panel?>(null)
         private set
+    var waitingForMark by mutableStateOf(false)
+        private set
+    var approvalPending by mutableStateOf(false)
+        private set
     private var ticket = AtomicBoolean()
     private var job: Job? = null
+    private var reconnectJob: Job? = null
     private var setup: KeyedSetup? = null
+
+    /**
+     * Quiet foreground reconnect after [onLaunch] when the carrier dropped while backgrounded.
+     * Does not open a modal dialog; if admitted, [KeyedJournal.observed] updates silently, and if
+     * revoked, [observe] displays the ended notice.
+     */
+    fun reconnectIfConfirmed(stores: SyncStores) {
+        if (!opened || panel != null || job?.isActive == true || reconnectJob?.isActive == true) return
+        if (AgeSignalGate.closed()) return
+        if (stores.publisher.currentSnapshot() is PairingGraphSnapshot.Committed) return
+        if (!stores.keyedEnabled || stores.keyedJournal().observed.value !== KeyedJournal.Empty) return
+        reconnectJob = scope.launch(Dispatchers.IO) {
+            runCatching {
+                stores.acquireKeyed(stop = { !isActive || AgeSignalGate.closed() })
+            }
+        }
+    }
 
     private fun start(
         stores: SyncStores,
         work: (KeyedSetup, () -> Boolean) -> KeyedSetup.Result,
+        automatic: Boolean = false,
+        incomingLink: Boolean = false,
         done: (KeyedSetup.Result) -> Unit = { panel = Panel(it) },
     ) {
         if (job?.isActive == true) return
+        val priorReconnect = reconnectJob
+        reconnectJob = null
+        priorReconnect?.cancel()
         val current = AtomicBoolean()
         ticket = current
         val controller = (stores.publisher as FilePairingGraph).keyedSetup
         val journal = stores.keyedJournal()
         setup = controller
-        panel = Panel(KeyedSetup.Busy)
+        if (!automatic) panel = Panel(KeyedSetup.Busy)
         job = scope.launch {
             val result = withContext(Dispatchers.IO) {
+                if (priorReconnect != null) {
+                    withTimeoutOrNull(5_000L) { priorReconnect.cancelAndJoin() }
+                }
                 val cancelled = { current.get() || !isActive || AgeSignalGate.closed() }
                 if (cancelled()) return@withContext Panel(KeyedSetup.Unavailable)
                 fun present(live: KeyedJournal.Result): Panel = when (live) {
@@ -74,14 +122,22 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
                     val previous = journal.observed.value
                     if (previous is KeyedJournal.Admission) return@withContext present(previous.result())
                     if (previous !== KeyedJournal.Empty) return@withContext present(previous)
-                    if (!SyncDrainGate.tryAcquire()) return@withContext Panel(KeyedSetup.Unavailable)
+                    if (!SyncDrainGate.tryAcquire()) {
+                        return@withContext Panel(if (automatic) KeyedSetup.Busy else KeyedSetup.Unavailable)
+                    }
                     try {
                         val live = journal.observed.value
                         if (live !== KeyedJournal.Empty) return@withContext present(live)
                         val outcome = work(controller, cancelled)
                         if (outcome is KeyedSetup.Connected) {
                             present(journal.adopt(outcome, cancelled))
-                        } else Panel(approvalResult(outcome))
+                        } else {
+                            if (outcome === KeyedSetup.Revoked) {
+                                journal.noteRevoked()
+                                stores.journalVersionCoordinator.onIdentityChanged()
+                            }
+                            Panel(if (automatic) outcome else approvalResult(outcome))
+                        }
                     } finally {
                         SyncDrainGate.release()
                     }
@@ -91,8 +147,13 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
             }
             if (current.get() || ticket !== current) return@launch
             val now = journal.observed.value
+            approvalPending = result.outcome is KeyedSetup.Pending && now === KeyedJournal.Empty
+            waitingForMark = result.outcome is KeyedSetup.Compare && now === KeyedJournal.Empty
             when {
+                automatic && now !is KeyedJournal.Removed && (now is KeyedJournal.Admission || quietLaunch(result.outcome)) -> panel = null
                 now is KeyedJournal.Removed -> panel = Panel(KeyedSetup.Revoked, removal = now)
+                incomingLink && (now is KeyedJournal.Admission || result.outcome is KeyedSetup.Offline) ->
+                    panel = Panel(KeyedSetup.Invalid, replacing = true)
                 now is KeyedJournal.Admission && now === result.admission -> panel = result
                 result.admission != null || now !== KeyedJournal.Empty -> panel = Panel(KeyedSetup.Unavailable)
                 else -> done(result.outcome)
@@ -101,6 +162,10 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
     }
 
     fun observe(live: KeyedJournal.Result) {
+        if (live is KeyedJournal.Admission || live is KeyedJournal.Removed) {
+            waitingForMark = false
+            approvalPending = false
+        }
         val shown = panel
         if (live is KeyedJournal.Removed) {
             panel = Panel(KeyedSetup.Revoked, removal = live)
@@ -112,12 +177,14 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
     }
 
     fun dismiss() {
+        reconnectJob?.cancel()
         ticket.set(true)
         (panel?.outcome as? KeyedSetup.Presentation)?.let { setup?.dismiss(it) }
         panel = null
     }
 
-    fun resume(stores: SyncStores, ifEmpty: () -> Unit = {}) {
+    fun resume(stores: SyncStores, automatic: Boolean = false, ifEmpty: () -> Unit = {}) {
+        reconnectJob?.cancel()
         if (panel != null || job?.isActive == true) return
         if (stores.publisher.currentSnapshot() is PairingGraphSnapshot.Committed) {
             ifEmpty()
@@ -126,11 +193,28 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         start(stores, { controller, cancelled ->
             val stored = controller.resume()
             if (stored is KeyedSetup.Offline) controller.retry(stored, cancelled) else stored
-        }) {
+        }, automatic = automatic) {
             if (it === KeyedSetup.Empty) {
                 panel = null
                 ifEmpty()
             } else panel = Panel(it)
+        }
+    }
+
+    /** The shelf already asked for confirmation. Bind that choice to the same generation. */
+    fun forgetOffline(stores: SyncStores, expected: KeyedSetup.StoredPairing) {
+        reconnectJob?.cancel()
+        if (panel != null || job?.isActive == true || AgeSignalGate.closed()) return
+        start(stores, { controller, cancelled ->
+            val view = controller.resume()
+            if (view !is KeyedSetup.Offline || view.pairing != expected.pairing || cancelled()) {
+                if (view is KeyedSetup.Presentation) controller.dismiss(view)
+                KeyedSetup.Stale
+            } else stores.keyedJournal().forgetOffline(view).also {
+                if (it === KeyedSetup.Empty) stores.journalVersionCoordinator.onIdentityChanged()
+            }
+        }) {
+            panel = if (it === KeyedSetup.Empty) null else Panel(it)
         }
     }
 
@@ -141,6 +225,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         stage: (String) -> Unit,
         legacy: (PairLinkAcceptance.Accepted) -> Unit,
     ) {
+        reconnectJob?.cancel()
         if (panel != null || job?.isActive == true) return
         val accepted = acceptPairLink(raw)
         val paired = stores.publisher.currentSnapshot() is PairingGraphSnapshot.Committed
@@ -150,21 +235,20 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         }
         if (paired) {
             if (accepted is PairLinkAcceptance.Accepted) legacy(accepted)
-            else panel = Panel(KeyedSetup.Invalid, intact = true)
+            else panel = Panel(KeyedSetup.Invalid, replacing = true)
             return
         }
         val label = phoneSpec.currentDeviceLabel()
         start(stores, { controller, cancelled ->
             val prior = controller.resume()
             when {
-                prior is KeyedSetup.Offline -> controller.retry(prior, cancelled)
                 prior !== KeyedSetup.Empty -> prior
                 accepted is PairLinkAcceptance.Accepted -> KeyedSetup.Empty
                 raw.length !in 1..1024 -> KeyedSetup.Invalid
                 !connect -> if (KeyedSetup.accepts(raw.encodeToByteArray())) KeyedSetup.Empty else KeyedSetup.Invalid
                 else -> controller.submit(raw.encodeToByteArray(), label, cancelled)
             }
-        }) {
+        }, incomingLink = true) {
             if (it === KeyedSetup.Empty) {
                 panel = null
                 if (accepted is PairLinkAcceptance.Accepted) legacy(accepted) else stage(raw)
@@ -178,12 +262,23 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         if (panel != null || job?.isActive == true || AgeSignalGate.closed()) return
         val journal = stores.keyedJournal()
         if (journal.observed.value !== entry) return
+        val priorReconnect = reconnectJob
+        reconnectJob = null
+        priorReconnect?.cancel()
         panel = Panel(KeyedSetup.Busy)
         job = scope.launch {
             val result = withContext(Dispatchers.IO) {
+                if (priorReconnect != null) {
+                    withTimeoutOrNull(5_000L) { priorReconnect.cancelAndJoin() }
+                }
+                if (!isActive) return@withContext KeyedSetup.Unavailable
                 if (!SyncDrainGate.tryAcquire()) return@withContext KeyedSetup.Unavailable
                 try {
-                    if (AgeSignalGate.closed()) KeyedSetup.Unavailable else journal.forget(entry)
+                    val outcome = if (AgeSignalGate.closed()) KeyedSetup.Unavailable else journal.forget(entry)
+                    if (outcome === KeyedSetup.Empty || outcome === KeyedSetup.Revoked) {
+                        stores.journalVersionCoordinator.onIdentityChanged()
+                    }
+                    outcome
                 } catch (_: Exception) {
                     KeyedSetup.Unavailable
                 } finally {
@@ -202,11 +297,15 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
     enum class Action { Yes, No, Retry, Abandon, Forget, NewLink }
 
     fun act(stores: SyncStores, shown: Panel, choice: Action, newLink: () -> Unit) {
+        reconnectJob?.cancel()
         if (panel !== shown || job?.isActive == true) return
         val view = shown.outcome
         if (choice == Action.NewLink) {
             val journal = stores.keyedJournal()
-            if (shown.removal != null && !journal.acknowledge(shown.removal)) return
+            if (shown.removal != null) {
+                if (!journal.acknowledge(shown.removal)) return
+                scope.launch(Dispatchers.IO) { stores.journalVersionCoordinator.onIdentityChanged() }
+            }
             if (journal.observed.value !== KeyedJournal.Empty) return
             if (view === KeyedSetup.Invalid || view === KeyedSetup.Interrupted ||
                 view === KeyedSetup.Revoked || view === KeyedSetup.Mismatch) {
@@ -215,12 +314,13 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
             }
             return
         }
+        val journal = stores.keyedJournal()
         start(stores, { controller, cancelled ->
-            when {
+            val outcome = when {
                 view is KeyedSetup.Compare && (choice == Action.Yes || choice == Action.No) ->
                     controller.answer(view, choice == Action.Yes, cancelled)
-                view is KeyedSetup.Offline && choice == Action.Forget && !cancelled() -> controller.forget(view)
-                view === KeyedSetup.ForgetPending && choice == Action.Retry && !cancelled() -> controller.retryForget()
+                view is KeyedSetup.Offline && choice == Action.Forget && !cancelled() -> journal.forgetOffline(view)
+                view === KeyedSetup.ForgetPending && choice == Action.Retry && !cancelled() -> journal.retryForget()
                 view is KeyedSetup.Pending && choice == Action.Abandon -> controller.abandon(view, cancelled)
                 choice == Action.Retry && view is KeyedSetup.Presentation -> controller.retry(view, cancelled)
                 else -> {
@@ -228,6 +328,10 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
                     if (stored is KeyedSetup.Offline) controller.retry(stored, cancelled) else stored
                 }
             }
+            if (outcome === KeyedSetup.Empty && (choice == Action.Forget || view === KeyedSetup.ForgetPending)) {
+                stores.journalVersionCoordinator.onIdentityChanged()
+            }
+            outcome
         }) {
             if (it === KeyedSetup.Empty) {
                 panel = null

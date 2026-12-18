@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,10 +68,10 @@ private fun ApprovalButton(id: String, modifier: Modifier = Modifier, enabled: B
 
 @Composable
 internal fun ApprovalQuestion(mark: JournalMark, choose: (Action) -> Unit) {
-    Text(approvalText("mark"), style = MaterialTheme.typography.titleLarge)
+    Text(approvalText("mark"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     JournalMarkCard(JournalMarkPresentation.Identified(mark))
     Text(approvalText("details"), style = MaterialTheme.typography.titleSmall)
-    Text(fullMarkText(mark), Modifier.testTag("approval-details"))
+    SelectionContainer { Text(fullMarkText(mark), Modifier.testTag("approval-details")) }
     Text(approvalText("compare"))
     ApprovalButton("no") { choose(Action.No) }
     ApprovalButton("yes") { choose(Action.Yes) }
@@ -81,13 +87,18 @@ internal fun PhoneApprovalSheet(
     var abandoning by remember(panel) { mutableStateOf(false) }
     val leave = { if (abandoning) abandoning = false else dismiss() }
     Dialog(onDismissRequest = leave) {
-        Surface(shape = MaterialTheme.shapes.large) {
+        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp).semantics {
+                    paneTitle = phoneText("android.source.journal")
+                    liveRegion = LiveRegionMode.Polite
+                },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (panel.admission != null) {
+                if (panel.replacing) {
+                    Text(approvalText("replace"), Modifier.testTag("approval-replace"))
+                } else if (panel.admission != null) {
                     Text(approvalText("connected"), Modifier.testTag("approval-connected"))
                 } else when (val view = panel.outcome) {
                     is KeyedSetup.Compare -> ApprovalQuestion(view.mark, choose)
@@ -96,8 +107,8 @@ internal fun PhoneApprovalSheet(
                         val keep = remember { FocusRequester() }
                         Text(phoneText("android.shelf.forget.journal.n2"))
                         Text(app.solstone.observer.formfactor.phone.FORGET_JOURNAL_BODY)
-                        ApprovalButton("keep", Modifier.focusRequester(keep)) { abandoning = false }
-                        OutlinedButton(onClick = { choose(Action.Forget) }, enabled = waiting != null) {
+                        ApprovalButton("keeppaired", Modifier.focusRequester(keep)) { abandoning = false }
+                        OutlinedButton(onClick = { choose(Action.Forget) }, enabled = waiting != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(phoneText("android.shelf.forget"))
                         }
                         LaunchedEffect(keep) { keep.requestFocus() }
@@ -105,7 +116,7 @@ internal fun PhoneApprovalSheet(
                         Text(approvalText("unknown"))
                         Text(approvalText("retained"))
                         ApprovalButton("retry") { choose(Action.Retry) }
-                        OutlinedButton(onClick = { abandoning = true }) {
+                        OutlinedButton(onClick = { abandoning = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(phoneText("android.shelf.forget.journal"))
                         }
                     }
@@ -124,6 +135,10 @@ internal fun PhoneApprovalSheet(
                         }))
                         if (panel.intact) Text(approvalText("intact"))
                         ApprovalButton("link") { choose(Action.NewLink) }
+                    }
+                    KeyedSetup.ForgetPending -> {
+                        Text(phoneText("android.shelf.couldn.t.forget.journal.try"))
+                        ApprovalButton("retry") { choose(Action.Retry) }
                     }
                     KeyedSetup.Busy -> {
                         CircularProgressIndicator()

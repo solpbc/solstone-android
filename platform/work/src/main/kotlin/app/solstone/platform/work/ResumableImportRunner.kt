@@ -6,9 +6,11 @@ package app.solstone.platform.work
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.confirmedFor
 import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.TransferTrackingPlHttpClient
 import app.solstone.core.queue.resumableChunkRetryDelayMs
 import app.solstone.platform.persistence.room.ImportCustodyStore
 import app.solstone.platform.pl.transport.conscrypt.RelayDialWaitingException
@@ -128,68 +130,160 @@ fun runResumableImportUploadLoop(
         workerLog("w", line, null)
     },
     log: (String, Throwable?) -> Unit = { msg, t -> workerLog("w", msg, t) },
+    acquireKeyed: ((() -> Boolean) -> KeyedJournal.Result)? = null,
 ): ResumableImportRunOutcome {
+    val isDefaultAcquire = acquireKeyed == null
+    val keyedAcquire = acquireKeyed ?: stores.defaultAcquireKeyed()
     val retriedItems = linkedSetOf<String>()
     var retryAttempt = 0
     while (!control.isStopped) {
         if (SyncDrainGate.closed()) {
             return ResumableImportRunOutcome.FINISHED
         }
-        val (credentials, allowsOwnerMaterial) = stores.publisher.withMutationBoundary {
-            val creds = recoverSyncCredentials(stores.publisher)
-            val allows = when (creds) {
-                is SyncCredentials.Ready -> confirmedFor(
-                    JournalConfirmationPolicy.consults,
-                    stores.journalConfirmationStore,
-                    creds.identity.clientCertFingerprint,
-                )
-                else -> false
+        val legacySnapshot = if (keyedAcquire != null) stores.publisher.currentSnapshot() else null
+        val instanceId: String
+        val journalVersion: String
+        val stageOutcome: ImportStageResult
+        val progressBefore: Map<String, Long>
+        if (keyedAcquire != null && legacySnapshot !is PairingGraphSnapshot.Committed) {
+            if (legacySnapshot is PairingGraphSnapshot.Uncertain) {
+                retryAttempt++
+                if (onRetryWaiting != null && !onRetryWaiting(retryAttempt)) {
+                    importStore.clearRetrySchedule()
+                    return ResumableImportRunOutcome.RESCHEDULE
+                }
+                waitRetry(resumableChunkRetryDelayMs(retryAttempt, jitterUnit()))
+                if (control.consumeNetworkReset()) retryAttempt = 0
+                importStore.clearRetrySchedule()
+                continue
             }
-            creds to allows
-        }
-        if (credentials !is SyncCredentials.Ready || !allowsOwnerMaterial) {
-            return ResumableImportRunOutcome.FINISHED
-        }
+            if (isDefaultAcquire) {
+                val keyed = stores.activeKeyedJournal() ?: return ResumableImportRunOutcome.FINISHED
+                if (keyed.observed.value === KeyedJournal.Empty) {
+                    val stored = keyed.confirmedPairing() ?: return ResumableImportRunOutcome.FINISHED
+                    val rec = stores.journalVersionStore.load()
+                    val ver = rec?.version.orEmpty()
+                    val preGate = importVersionGate(rec, stored.pairing.instanceId, stored.caFingerprint)
+                    if (preGate != ImportVersionGate.SUPPORTED || !hasDeliverableImports(importStore, stored.pairing.instanceId, ver, now())) {
+                        return ResumableImportRunOutcome.FINISHED
+                    }
+                }
+            }
+            val result = keyedAcquire { control.isStopped || SyncDrainGate.closed() }
+            if (control.isStopped || SyncDrainGate.closed()) {
+                return if (control.isStopped && !SyncDrainGate.closed()) ResumableImportRunOutcome.RESCHEDULE else ResumableImportRunOutcome.FINISHED
+            }
+            when (result) {
+                KeyedJournal.Empty, is KeyedJournal.Removed -> return ResumableImportRunOutcome.FINISHED
+                KeyedJournal.Unavailable -> {
+                    retryAttempt++
+                    if (onRetryWaiting != null && !onRetryWaiting(retryAttempt)) {
+                        importStore.clearRetrySchedule()
+                        return ResumableImportRunOutcome.RESCHEDULE
+                    }
+                    waitRetry(resumableChunkRetryDelayMs(retryAttempt, jitterUnit()))
+                    if (control.consumeNetworkReset()) retryAttempt = 0
+                    importStore.clearRetrySchedule()
+                    continue
+                }
+                is KeyedJournal.Admission -> {
+                    val admission = result
+                    val alive = { !control.isStopped && !SyncDrainGate.closed() && admission.isAlive() }
+                    instanceId = admission.pairing.instanceId
+                    val deliveryStore = importStore.forDelivery(alive)
+                    if (!alive() || !deliveryStore.prepareForJournal(instanceId) || !alive()) {
+                        retryAttempt++
+                        if (onRetryWaiting != null && !onRetryWaiting(retryAttempt)) {
+                            importStore.clearRetrySchedule()
+                            return ResumableImportRunOutcome.RESCHEDULE
+                        }
+                        waitRetry(resumableChunkRetryDelayMs(retryAttempt, jitterUnit()))
+                        if (control.consumeNetworkReset()) retryAttempt = 0
+                        importStore.clearRetrySchedule()
+                        continue
+                    }
+                    val record = stores.journalVersionStore.load()
+                    journalVersion = record?.version.orEmpty()
+                    val gate = importVersionGate(record, instanceId, admission.caFingerprint)
+                    if (gate != ImportVersionGate.SUPPORTED) {
+                        return ResumableImportRunOutcome.FINISHED
+                    }
+                    if (!hasDeliverableImports(importStore, instanceId, journalVersion, now())) {
+                        return ResumableImportRunOutcome.FINISHED
+                    }
+                    progressBefore = snapshotConfirmedBytes(importStore, instanceId, journalVersion)
+                    stageOutcome = executeKeyedImportPass(
+                        admission = admission,
+                        alive = alive,
+                        retriedItems = retriedItems,
+                        deliveryStore = deliveryStore,
+                        journalVersion = journalVersion,
+                        gate = gate,
+                        control = control,
+                        onObservedThreshold = onObservedThreshold,
+                        now = now,
+                        diag = diag,
+                        log = log,
+                    )
+                }
+            }
+        } else {
+            val (credentials, allowsOwnerMaterial) = stores.publisher.withMutationBoundary {
+                val creds = recoverSyncCredentials(stores.publisher)
+                val allows = when (creds) {
+                    is SyncCredentials.Ready -> confirmedFor(
+                        JournalConfirmationPolicy.consults,
+                        stores.journalConfirmationStore,
+                        creds.identity.clientCertFingerprint,
+                    )
+                    else -> false
+                }
+                creds to allows
+            }
+            if (credentials !is SyncCredentials.Ready || !allowsOwnerMaterial) {
+                return ResumableImportRunOutcome.FINISHED
+            }
 
-        val instanceId = credentials.identity.instanceId
-        val attemptPairing = PairingGeneration(instanceId, credentials.identity.clientCertFingerprint)
-        if (stores.pairingRefusalStore?.refusedFor(attemptPairing) == true) {
-            return ResumableImportRunOutcome.FINISHED
-        }
-        val guard = stores.handshakeGuard
-        if (guard != null && guard.stopped(attemptPairing)) {
-            return ResumableImportRunOutcome.FINISHED
-        }
+            instanceId = credentials.identity.instanceId
+            val attemptPairing = PairingGeneration(instanceId, credentials.identity.clientCertFingerprint)
+            if (stores.pairingRefusalStore?.refusedFor(attemptPairing) == true) {
+                return ResumableImportRunOutcome.FINISHED
+            }
+            val guard = stores.handshakeGuard
+            if (guard != null && guard.stopped(attemptPairing)) {
+                return ResumableImportRunOutcome.FINISHED
+            }
 
-        importStore.resetReviewItemsForInstanceChange(instanceId)
-        importStore.resetUploadSessionsForInstanceChange(instanceId)
+            importStore.resetReviewItemsForInstanceChange(instanceId)
+            importStore.resetUploadSessionsForInstanceChange(instanceId)
 
-        val record = stores.journalVersionStore.load()
-        val journalVersion = record?.version.orEmpty()
-        val gate = importVersionGate(record, instanceId, credentials.identity.caChainFingerprint)
-        if (gate != ImportVersionGate.SUPPORTED) {
-            return ResumableImportRunOutcome.FINISHED
-        }
-        if (!hasDeliverableImports(importStore, instanceId, journalVersion, now())) {
-            return ResumableImportRunOutcome.FINISHED
-        }
+            val record = stores.journalVersionStore.load()
+            journalVersion = record?.version.orEmpty()
+            val gate = importVersionGate(record, instanceId, credentials.identity.caChainFingerprint)
+            if (gate != ImportVersionGate.SUPPORTED) {
+                return ResumableImportRunOutcome.FINISHED
+            }
+            if (!hasDeliverableImports(importStore, instanceId, journalVersion, now())) {
+                return ResumableImportRunOutcome.FINISHED
+            }
 
-        val progressBefore = snapshotConfirmedBytes(importStore, instanceId, journalVersion)
-        val stageOutcome = executeSingleImportPass(
-            stores = stores,
-            retriedItems = retriedItems,
-            credentials = credentials,
-            attemptPairing = attemptPairing,
-            importStore = importStore,
-            journalVersion = journalVersion,
-            gate = gate,
-            control = control,
-            onObservedThreshold = onObservedThreshold,
-            openClient = openClient,
-            now = now,
-            diag = diag,
-            log = log,
-        )
+            progressBefore = snapshotConfirmedBytes(importStore, instanceId, journalVersion)
+            stageOutcome = executeSingleImportPass(
+                stores = stores,
+                retriedItems = retriedItems,
+                credentials = credentials,
+                attemptPairing = attemptPairing,
+                importStore = importStore,
+                journalVersion = journalVersion,
+                gate = gate,
+                control = control,
+                onObservedThreshold = onObservedThreshold,
+                openClient = openClient,
+                now = now,
+                diag = diag,
+                log = log,
+            )
+        }
         val progressAfter = snapshotConfirmedBytes(importStore, instanceId, journalVersion)
         val madeProgress = progressAfter != progressBefore
 
@@ -238,6 +332,68 @@ fun runResumableImportUploadLoop(
         }
     }
     return ResumableImportRunOutcome.RESCHEDULE
+}
+
+private fun executeKeyedImportPass(
+    admission: KeyedJournal.Admission,
+    alive: () -> Boolean,
+    retriedItems: MutableSet<String>,
+    deliveryStore: ImportCustodyStore,
+    journalVersion: String,
+    gate: ImportVersionGate,
+    control: ResumableImportSessionControl,
+    onObservedThreshold: ((Long) -> Unit)?,
+    now: () -> Long,
+    diag: (String) -> Unit,
+    log: (String, Throwable?) -> Unit,
+): ImportStageResult {
+    if (!alive()) return ImportStageResult.RETRY
+    val closeable = try {
+        toCloseableClient(
+            TransferTrackingPlHttpClient(
+                admission.upload { control.isStopped || SyncDrainGate.closed() },
+                SyncTransferActivity.tracker,
+            ),
+        )
+    } catch (_: IOException) {
+        return ImportStageResult.RETRY
+    }
+    val importRun = ImportRun(cap = Int.MAX_VALUE, retried = retriedItems)
+    control.attachClient(closeable)
+    return try {
+        closeable.use { client ->
+            val status = client.request("GET", "/app/network/api/status", emptyMap(), ByteArray(0)).status
+            when (status) {
+                200 -> Unit
+                401, 403 -> {
+                    admission.result()
+                    return@use ImportStageResult.AUTH_STOP
+                }
+                else -> return@use ImportStageResult.RETRY
+            }
+            val stage = deliverImports(
+                http = client,
+                store = deliveryStore,
+                run = importRun,
+                instanceId = admission.pairing.instanceId,
+                journalVersion = journalVersion,
+                gate = gate,
+                pairingCurrent = alive,
+                now = now,
+                log = log,
+                diag = diag,
+                clientCertFingerprint = admission.pairing.clientCertFingerprint,
+                onObservedThreshold = onObservedThreshold,
+                shouldYield = { control.isStopped || SyncDrainGate.closed() },
+            )
+            if (stage == ImportStageResult.AUTH_STOP) admission.result()
+            stage
+        }
+    } catch (_: IOException) {
+        ImportStageResult.RETRY
+    } finally {
+        control.detachClient(closeable)
+    }
 }
 
 private fun snapshotConfirmedBytes(

@@ -17,7 +17,9 @@ import app.solstone.platform.folders.FoldersRuntimes
 import app.solstone.platform.folders.FoldersUi
 import app.solstone.platform.obsidian.ObsidianRuntimes
 import app.solstone.platform.screenshots.ScreenshotsRuntimes
-import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
+import app.solstone.platform.work.observeAuthorizedPairing
+import app.solstone.platform.work.openAuthorizedClient
+import app.solstone.platform.work.pairingIdentity
 import app.solstone.platform.work.syncStores
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.IOException
@@ -337,28 +339,18 @@ internal fun stripFolderDeclarations(body: String): String {
 /** A refused or unconfirmed credential cannot open a connection or restore a cached snapshot. */
 internal fun phoneSharedSources(context: Context): PhoneSharedSources {
     val stores = syncStores(context)
-    fun authorized(): PairingGeneration? {
-        val snapshot = stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null
-        return snapshot.pairing.takeIf {
-            snapshot.home.state == IdentityState.PAIRED &&
-                confirmedFor(JournalConfirmationPolicy.consults, stores.journalConfirmationStore, it.clientCertFingerprint) &&
-                stores.pairingRefusalStore?.refusedFor(it) != true
-        }
-    }
+    val allowed = { !AgeSignalGate.closed() }
     val registry = PhoneSharedSources(
         disk = context.noBackupFilesDir.resolve("shared-sources.json"),
-        authorized = ::authorized,
-        open = { expected ->
-            openPairingClient(stores.publisher) { lease ->
-                if (lease.snapshot.pairing != expected || authorized() != expected) throw IOException("pairing changed")
-                openAuthenticatedLeaseClient(lease)
+        authorized = { stores.pairingIdentity(includeOfflineKeyed = true, allowBlocking = false)?.pairing },
+        open = { expected -> stores.openAuthorizedClient(expected, allowed = allowed) },
+        refused = { pairing ->
+            if ((stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.pairing == pairing) {
+                stores.pairingRefusalStore?.markRefused(pairing)
             }
         },
-        refused = { stores.pairingRefusalStore?.markRefused(it) },
     )
-    stores.publisher.subscribe { registry.followPairing() }
-    stores.journalConfirmationStore.addListener(registry::followPairing)
-    stores.pairingRefusalStore?.addListener(registry::followPairing)
-    registry.followPairing()
+    stores.observeAuthorizedPairing { registry.followPairing() }
+    if (!stores.keyedEnabled) registry.followPairing()
     return registry
 }

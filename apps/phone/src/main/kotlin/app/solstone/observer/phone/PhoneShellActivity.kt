@@ -53,6 +53,10 @@ import app.solstone.observer.formfactor.phone.PhoneStatusNow
 import app.solstone.observer.formfactor.phone.distanceSystem
 import app.solstone.observer.formfactor.phone.measurementSystemNameBeforeApi28
 
+import app.solstone.core.pl.JournalVersionReading
+import app.solstone.observer.formfactor.phone.journalVersionDisplayText
+import app.solstone.platform.identity.file.KeyedSetup
+import app.solstone.platform.work.acquireKeyed
 import androidx.compose.runtime.collectAsState
 import app.solstone.observer.formfactor.phone.LocalPhoneSharedSources
 import app.solstone.observer.formfactor.phone.LocalPhoneSourcesCatalog
@@ -277,6 +281,9 @@ class PhoneShellActivity : ComponentActivity() {
     private lateinit var statusHost: PhoneStatusHost
     private lateinit var stores: SyncStores
     private lateinit var pairingViewModel: PhonePairingViewModel
+    private var keyedViewer by mutableStateOf<KeyedJournal.Admission?>(null)
+    private var confirmedKeyed by mutableStateOf<KeyedSetup.StoredPairing?>(null)
+    private var keyedProbeDone by mutableStateOf(false)
     private var hasCameraPermission by mutableStateOf(false)
     private var captureOwnerToken: Long = -1L
     private val notificationPrompt by lazy { NotificationPromptStore(this) }
@@ -511,13 +518,28 @@ class PhoneShellActivity : ComponentActivity() {
         committed.home.state == IdentityState.REVOKED ||
             stores.pairingRefusalStore?.refusedFor(committed.pairing) == true
 
+    private fun currentKeyedAdmitted(): KeyedJournal.Admission? {
+        if (!::pairingViewModel.isInitialized || pairingViewModel.approval == null || !::stores.isInitialized) return null
+        return (stores.keyedJournal().observed.value as? KeyedJournal.Admission)?.takeIf { it.isAlive() }
+    }
+
     private fun openPairingRepairFromJournalSheet() {
         journalOpen = false
+        keyedViewer = null
         clearPendingNotice()
         pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
     }
 
     private fun openJournalTarget(target: JournalSheetTarget): Boolean {
+        val currentAdmitted = currentKeyedAdmitted()
+        if (currentAdmitted != null && !AgeSignalGate.closed()) {
+            keyedViewer = currentAdmitted
+            journalTarget = target
+            journalVisitedPath = null
+            journalOpenSequence++
+            journalOpen = true
+            return true
+        }
         val committed = (PhoneJournalTestHooks.pairingSnapshotOverride ?: stores.publisher.currentSnapshot())
             as? PairingGraphSnapshot.Committed ?: return false
         val confirmed = confirmedFor(
@@ -751,7 +773,9 @@ class PhoneShellActivity : ComponentActivity() {
 
     private fun refreshImports() {
         if (!::container.isInitialized) return
-        lastKnownOnlineForImports = if (::statusViewModel.isInitialized) {
+        val keyedOnline = ::stores.isInitialized && stores.keyedEnabled &&
+            (stores.keyedJournal().observed.value as? KeyedJournal.Admission)?.isAlive() == true
+        lastKnownOnlineForImports = keyedOnline || if (::statusViewModel.isInitialized) {
             (statusViewModel.statusState as? LoadState.Loaded)?.value?.status?.online ?: true
         } else {
             true
@@ -768,7 +792,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (!::container.isInitialized) return
         heldSegmentsRequested = true
         submitImportWork {
-            val destination = stores.segmentDestination(applicationContext)
+            val destination = stores.segmentDestination(applicationContext, loadOffline = true)
             val items = runCatching {
                 val dao = container.persistenceDatabase().segmentDao()
                 dao.unfixableFailedSegments(destination.instanceId).map { row ->
@@ -1216,6 +1240,9 @@ class PhoneShellActivity : ComponentActivity() {
                     initialPairingTask = false
                     val committed = displayedSnapshot() as? PairingGraphSnapshot.Committed
                     val pairingRefused = committed != null && isPairingRefused(committed)
+                    val keyedPendingProbe = ::pairingViewModel.isInitialized &&
+                        pairingViewModel.approval != null && !keyedProbeDone &&
+                        ::stores.isInitialized && stores.publisher.currentSnapshot() is PairingGraphSnapshot.Absent
                     val transition = reducePhoneJournalLinkIntent(
                         current = PhoneJournalLinkPendingState(
                             pendingJournalLinkPath = pendingJournalLinkPath,
@@ -1224,7 +1251,7 @@ class PhoneShellActivity : ComponentActivity() {
                             invalidJournalLink = invalidJournalLink,
                         ),
                         link = link,
-                        pairingCommitted = committed != null,
+                        pairingCommitted = committed != null || currentKeyedAdmitted() != null || confirmedKeyed != null || keyedPendingProbe,
                         pairingRefused = pairingRefused,
                         awaitingMarkConfirmation = isAwaitingMarkConfirmation(),
                     )
@@ -1234,7 +1261,10 @@ class PhoneShellActivity : ComponentActivity() {
                         // A pending open reads the last durable invite. Never replay it for this link.
                         // A previous replacement may already have superseded an active probe.
                         // Disarming that replacement must not revive the old invite.
-                        if (pendingSocialJoinOpen && currentInvite() != null) journalOpen = false
+                        if (pendingSocialJoinOpen && currentInvite() != null) {
+                            journalOpen = false
+                            keyedViewer = null
+                        }
                         pendingSocialJoinOpen = false
                         invalidJournalLink = false
                         return
@@ -1287,6 +1317,7 @@ class PhoneShellActivity : ComponentActivity() {
         if (!cold) {
             intent.getStringExtra(EXTRA_PHONE_ROUTE)?.let(::decodePhoneRoute)?.let { route ->
                 journalOpen = false
+                keyedViewer = null
                 incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to route
                 return
             }
@@ -1553,7 +1584,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 contact = contact,
                                 firstReceiptEpochMs = first,
                                 storageLow = { filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES },
-                                heldOnPhone = { dao.heldOnPhone(stores.segmentDestination(applicationContext).instanceId) },
+                                heldOnPhone = { dao.heldOnPhone(stores.segmentDestination(applicationContext, loadOffline = true).instanceId) },
                                 playServicesAvailable = {
                                     com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance()
                                         .isGooglePlayServicesAvailable(this@PhoneShellActivity) == com.google.android.gms.common.ConnectionResult.SUCCESS
@@ -1585,8 +1616,8 @@ class PhoneShellActivity : ComponentActivity() {
             val approval = pairingViewModel.approval
             val journal = if (approval != null) stores.keyedJournal() else null
             val live = journal?.observed?.collectAsState()?.value
+            val keyedCleared = journal?.cleared?.collectAsState()?.value ?: 0L
             val admitted = live as? KeyedJournal.Admission
-            var keyedViewer by remember { mutableStateOf<KeyedJournal.Admission?>(null) }
             val statusState = statusViewModel.statusState
             val paneState = statusViewModel.paneState()
             val snapshot = (statusState as? LoadState.Loaded)?.value
@@ -1594,7 +1625,7 @@ class PhoneShellActivity : ComponentActivity() {
             val statusNow = statusViewModel.nowEpochMs
             LaunchedEffect(statusState) { armMidnight() }
             var pairingSnapshot by remember { mutableStateOf(displayedSnapshot()) }
-            val destination = segmentDestination(pairingSnapshot, live)
+            val destination = segmentDestination(pairingSnapshot, live, confirmedKeyed?.pairing?.instanceId)
             LaunchedEffect(destination) {
                 if (heldSegmentsRequested) refreshHeldFailedSegments()
             }
@@ -1889,6 +1920,15 @@ class PhoneShellActivity : ComponentActivity() {
                     )
                     return@unpair
                 }
+                val offline = confirmedKeyed
+                if (offline != null && approval != null) {
+                    if (mayForget) dashboardLock.confirmRemoval(
+                        { removalAllowed() && confirmedKeyed == offline && approval.panel == null &&
+                            journal?.observed?.value === KeyedJournal.Empty },
+                        { approval.forgetOffline(stores, offline) },
+                    )
+                    return@unpair
+                }
                 if (journal != null && (journal.observed.value !== KeyedJournal.Empty ||
                     stores.publisher.currentSnapshot() !is PairingGraphSnapshot.Committed)) {
                     journalMutationFromThisDevice = fromThisDevice
@@ -1977,9 +2017,9 @@ class PhoneShellActivity : ComponentActivity() {
                     stores.journalConfirmationStore,
                     snapshot.home.clientCertFingerprint,
                 )
-                if (snapshot !is PairingGraphSnapshot.Committed) {
+                if (snapshot !is PairingGraphSnapshot.Committed && keyedViewer == null) {
                     journalOpen = false
-                } else if (snapshot.home.state == IdentityState.REVOKED && journalOpen) {
+                } else if (snapshot is PairingGraphSnapshot.Committed && snapshot.home.state == IdentityState.REVOKED && journalOpen) {
                     if (pairingViewModel.pairingState.session !is PhonePairingSession.Closed) {
                         journalOpen = false
                         clearPendingNotice()
@@ -2063,10 +2103,36 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
+            val panel = approval?.panel
+            LaunchedEffect(live, panel, keyedCleared, pairingSnapshot.sequenceNumber) {
+                if (journal != null && admitted == null && pairingSnapshot !is PairingGraphSnapshot.Committed) {
+                    confirmedKeyed = withContext(Dispatchers.IO) { journal.confirmedPairing() }
+                } else {
+                    confirmedKeyed = null
+                }
+                keyedProbeDone = true
+            }
+            var versionUpdates by remember { mutableStateOf(0L) }
+            androidx.compose.runtime.DisposableEffect(stores.journalVersionCoordinator) {
+                val remove = stores.journalVersionCoordinator.addListener { mainHandler.post { versionUpdates++ } }
+                onDispose { remove() }
+            }
+            val keyedInfo = admitted?.let { it.pairing to it.caFingerprint }
+                ?: confirmedKeyed?.let { it.pairing to it.caFingerprint }
+            var keyedVersionReading by remember { mutableStateOf<JournalVersionReading?>(null) }
+            LaunchedEffect(keyedInfo, versionUpdates, live) {
+                keyedVersionReading = if (keyedInfo != null) {
+                    withContext(Dispatchers.IO) {
+                        stores.journalVersionCoordinator.currentReading(keyedInfo.first.instanceId, keyedInfo.second)
+                    }
+                } else {
+                    null
+                }
+            }
             val currentPairing = (pairingSnapshot as? PairingGraphSnapshot.Committed)?.pairing
-            val currentMarkPresentation = if (admitted != null) {
-                remember(admitted) {
-                    runCatching { JournalMarkPresentation.Identified(journalMarkFromJid(admitted.pairing.instanceId)) }
+            val currentMarkPresentation = if (keyedInfo != null) {
+                remember(keyedInfo.first) {
+                    runCatching { JournalMarkPresentation.Identified(journalMarkFromJid(keyedInfo.first.instanceId)) }
                         .getOrDefault(JournalMarkPresentation.Unavailable)
                 }
             } else shellMarkPresentation(
@@ -2081,11 +2147,21 @@ class PhoneShellActivity : ComponentActivity() {
                 intakeRunning = ObserverForegroundService.heldCaptureForegroundTypes != null,
                 check = connectionCheck,
             ).let { facts ->
-                if (admitted == null) facts else facts.copy(
-                    fingerprint = admitted.caFingerprint,
-                    connection = phoneText("android.source.connected"),
-                    version = phoneText("android.gap.unknown"),
-                )
+                when {
+                    admitted != null -> facts.copy(
+                        fingerprint = admitted.caFingerprint,
+                        location = phoneText("android.phone.source.route.fixed", "route" to if (admitted.isRelay) "relay-sol" else "direct"),
+                        connection = phoneText("android.source.connected"),
+                        version = journalVersionDisplayText(keyedVersionReading),
+                    )
+                    confirmedKeyed != null -> facts.copy(
+                        fingerprint = confirmedKeyed!!.caFingerprint,
+                        location = phoneText("android.phone.source.route.fixed", "route" to if (confirmedKeyed!!.isRelay) "relay-sol" else "direct"),
+                        connection = phoneText("android.source.offline"),
+                        version = journalVersionDisplayText(keyedVersionReading),
+                    )
+                    else -> facts
+                }
             }
             val loadEventLog: suspend () -> String = remember {
                 {
@@ -2099,20 +2175,32 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
-            val panel = approval?.panel
+            val wasAdmitted = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
             if (approval != null && journal != null) {
                 LaunchedEffect(live) {
                     if (keyedViewer != null && keyedViewer !== admitted) {
                         journalOpen = false
                         keyedViewer = null
                     }
+                    when (live) {
+                        is KeyedJournal.Admission -> wasAdmitted.set(true)
+                        KeyedJournal.Empty -> if (wasAdmitted.getAndSet(false)) {
+                            withContext(Dispatchers.IO) { stores.journalVersionCoordinator.onConnectionLost() }
+                        }
+                        is KeyedJournal.Removed -> {
+                            wasAdmitted.set(false)
+                            withContext(Dispatchers.IO) { stores.journalVersionCoordinator.onIdentityChanged() }
+                        }
+                        else -> Unit
+                    }
+                    refreshImports()
+                    if (::statusViewModel.isInitialized) statusViewModel.refresh()
+                    (application as PhoneApplication).notifyKeyedConnectivityChanged()
                     if (live == null || live !== journal.observed.value) return@LaunchedEffect
                     statusViewModel.refresh()
                     approval.observe(live)
                     if (admitted != null) {
                         clearPendingNotice()
-                        pendingJournalLinkPath = null
-                        pendingJournalRootOpen = false
                         if (withContext(Dispatchers.IO) { admitted.current() } &&
                             journal.observed.value === admitted && !AgeSignalGate.closed()) {
                             SyncScheduler.enqueueFollowUp(applicationContext, phoneSpec.stream)
@@ -2152,15 +2240,25 @@ class PhoneShellActivity : ComponentActivity() {
                 journalConfirmed,
                 pairingOpen,
                 journalRefused,
+                admitted,
+                confirmedKeyed,
+                keyedProbeDone,
             ) {
-                val pairingCommitted = pairingSnapshot is PairingGraphSnapshot.Committed
+                if (approval != null && !keyedProbeDone && admitted == null &&
+                    pairingSnapshot !is PairingGraphSnapshot.Committed
+                ) {
+                    return@LaunchedEffect
+                }
+                val hasKeyed = admitted != null || confirmedKeyed != null
+                val pairingCommitted = pairingSnapshot is PairingGraphSnapshot.Committed || hasKeyed
+                val confirmed = if (hasKeyed) admitted != null && !AgeSignalGate.closed() else journalConfirmed
                 when (
                     decidePhoneJournalRootEffect(
                         pendingJournalRootOpen = pendingJournalRootOpen,
                         pairingCommitted = pairingCommitted,
                         journalRefused = journalRefused,
                         pairingOpen = pairingOpen,
-                        journalConfirmed = journalConfirmed,
+                        journalConfirmed = confirmed,
                         journalOpen = journalOpen,
                         showingSocialJoin = journalTarget is JournalSheetTarget.SocialJoin,
                     )
@@ -2170,6 +2268,7 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                     PhoneJournalRootEffectAction.OPEN_NORMAL -> {
                         pendingJournalRootOpen = false
+                        keyedViewer = admitted
                         journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
                         journalVisitedPath = null
                         journalOpenSequence++
@@ -2178,12 +2277,13 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                     PhoneJournalRootEffectAction.NONE -> Unit
                 }
-                if (pairingOpen || !pairingCommitted || !journalConfirmed || journalRefused) {
+                if (pairingOpen || !pairingCommitted || !confirmed || journalRefused) {
                     return@LaunchedEffect
                 }
                 val path = pendingJournalLinkPath
                 if (path != null) {
                     pendingJournalLinkPath = null
+                    keyedViewer = admitted
                     journalTarget = JournalSheetTarget.Path(path)
                     journalVisitedPath = null
                     journalOpenSequence++
@@ -2194,6 +2294,7 @@ class PhoneShellActivity : ComponentActivity() {
                     pendingSocialJoinOpen = false
                     val spaceRef = heldSocialJoinStore.read()
                     if (spaceRef != null) {
+                        keyedViewer = admitted
                         journalTarget = JournalSheetTarget.SocialJoin(spaceRef)
                         journalVisitedPath = null
                         journalOpenSequence++
@@ -2306,26 +2407,31 @@ class PhoneShellActivity : ComponentActivity() {
             }
             val sourceOrder = (sourcesViewModel.sourcesState as? LoadState.Loaded)
                 ?.value?.sources?.map { it.sourceId }.orEmpty()
+            val effectiveJournalVersion = if (keyedInfo != null) keyedVersionReading else snapshot?.status?.journalVersion
             var aboutSnapshotEpoch by remember { mutableStateOf(0L) }
             val aboutBlock = rememberPhoneAboutBlock(
-                aboutFacts, snapshot?.status?.journalVersion, aboutSnapshotEpoch,
+                aboutFacts, effectiveJournalVersion, aboutSnapshotEpoch,
             )
             Box(Modifier.fillMaxSize()) {
             val calendarSession = CalendarRuntimes.current
             val shared = (application as PhoneApplication).sharedSources
             val known by shared.known.collectAsState()
-            val visibleSources = known?.takeIf { journalConfirmed && snapshot?.status?.refused != true &&
-                it.first == currentPairing?.clientCertFingerprint }?.second
+            val visiblePairing = keyedInfo?.first ?: currentPairing
+            val activeConfirmed = keyedInfo != null || (journalConfirmed && !journalRefused)
+            val activeOnline = admitted != null || snapshot?.status?.online == true
+            val visibleSources = known?.takeIf { activeConfirmed && (keyedInfo != null || snapshot?.status?.refused != true) &&
+                it.first == visiblePairing?.clientCertFingerprint }?.second
             val catalogClient = (application as PhoneApplication).sourcesCatalog
             val catalogEntry by catalogClient.state.collectAsState()
-            val journalOpenableNow = pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused
+            val journalOpenableNow = (admitted != null && !AgeSignalGate.closed()) ||
+                (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused)
             val visibleCatalogState = catalogEntry
-                .takeIf { journalOpenableNow && it.first == currentPairing?.clientCertFingerprint }
+                .takeIf { activeConfirmed && it.first == visiblePairing?.clientCertFingerprint }
                 ?.second
                 ?: PhoneCatalogUiState(status = PhoneCatalogStatus.UNPAIRED)
-            LaunchedEffect(snapshot?.status?.online, journalOpenableNow, currentPairing) {
-                if (journalOpenableNow) {
-                    catalogClient.onConnectivityChanged(snapshot?.status?.online == true)
+            LaunchedEffect(activeOnline, activeConfirmed, visiblePairing) {
+                if (activeConfirmed) {
+                    catalogClient.onConnectivityChanged(activeOnline)
                 }
             }
             val tilesClient = (application as PhoneApplication).tilePins
@@ -2333,21 +2439,29 @@ class PhoneShellActivity : ComponentActivity() {
             val tilesEntry by tilesClient.state.collectAsState()
             // Only the confirmed pairing's own list reaches `home`.
             val visibleTilesState = tilesEntry
-                .takeIf { journalOpenableNow && it.pairing == currentPairing?.clientCertFingerprint }
+                .takeIf { activeConfirmed && it.pairing == visiblePairing?.clientCertFingerprint }
                 ?: PhoneTilesUiState()
-            val orderPairing = currentPairing?.clientCertFingerprint
+            val orderPairing = visiblePairing?.clientCertFingerprint
             var homeOrderKeys by remember(orderPairing) { mutableStateOf(homeOrderStore.read(orderPairing)) }
-            LaunchedEffect(snapshot?.status?.online, journalOpenableNow, currentPairing) {
-                if (journalOpenableNow) tilesClient.onConnectivityChanged(snapshot?.status?.online == true)
+            LaunchedEffect(activeOnline, activeConfirmed, visiblePairing) {
+                if (activeConfirmed) tilesClient.onConnectivityChanged(activeOnline)
             }
             val selfClientIds = buildSet {
-                currentPairing?.clientCertFingerprint?.takeIf { it.isNotBlank() }?.let(::add)
+                visiblePairing?.clientCertFingerprint?.takeIf { it.isNotBlank() }?.let(::add)
                 visibleSources?.selfCid?.takeIf { it.isNotBlank() }?.let(::add)
             }
             val mergedReviewCount = mergedStagedReviews(importBinding.state, visibleCatalogState.stagedReviews).size
             fun PhoneStatusModel.withMergedCatalogReviews(): PhoneStatusModel =
-                withAdmission(admitted != null).let { visible ->
-                    if (visible.paired && !visible.refused && !visible.awaitingMarkConfirmation &&
+                withAdmission(
+                    active = admitted != null,
+                    journalVersion = keyedVersionReading,
+                    pairedOffline = admitted == null && confirmedKeyed != null,
+                ).let { visible ->
+                    if (approval?.approvalPending == true && keyedInfo == null && currentPairing == null) {
+                        visible.copy(paired = true, online = false, awaitingMarkConfirmation = false, connecting = false)
+                    } else if (approval?.waitingForMark == true && keyedInfo == null && currentPairing == null) {
+                        visible.copy(paired = true, online = false, awaitingMarkConfirmation = true, connecting = false)
+                    } else if (visible.paired && !visible.refused && !visible.awaitingMarkConfirmation &&
                         mergedReviewCount > visible.importReviewCount) {
                         visible.copy(importReviewCount = mergedReviewCount)
                     } else visible
@@ -2374,8 +2488,8 @@ class PhoneShellActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalPhoneNoticeDoor provides noticeDoor,
                 LocalPhoneRemoval provides PhoneRemoval(
-                    target = if (journal == null) null else admitted ?: currentPairing ?: live,
-                    enabled = admitted == null || mayForget,
+                    target = if (journal == null) null else admitted ?: confirmedKeyed ?: currentPairing ?: live,
+                    enabled = (admitted == null && confirmedKeyed == null) || mayForget,
                 ),
                 LocalPhoneGlow provides
                     if (BuildConfig.GLOW) glowBinding(this@PhoneShellActivity) else null,
@@ -2384,7 +2498,7 @@ class PhoneShellActivity : ComponentActivity() {
                 LocalPhoneSharedSources provides PhoneSharedSourceInfo(visibleSources) { shared.refresh(detail = true) },
                 LocalPhoneTiles provides PhoneTilesBinding(
                     state = visibleTilesState,
-                    journalOffline = snapshot?.status?.online == false,
+                    journalOffline = !activeOnline && (confirmedKeyed != null || snapshot?.status?.online == false),
                     savedOrder = homeOrderKeys,
                     onSaveOrder = { keys ->
                         homeOrderKeys = keys
@@ -2426,8 +2540,8 @@ class PhoneShellActivity : ComponentActivity() {
                 ),
                 LocalPhoneFolders provides PhoneFoldersBinding(
                     state = foldersPaneState.copy(
-                        paired = admitted != null || pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed,
-                        offline = admitted == null && snapshot?.status?.online == false,
+                        paired = admitted != null || confirmedKeyed != null || pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed,
+                        offline = admitted == null && (confirmedKeyed != null || snapshot?.status?.online == false),
                         backgroundCheckProven = true,
                         photoLocationState = photoLocationState,
                         photoLocationCopyTier = resolvePhotoLocationCopyTier(Build.VERSION.SDK_INT),
@@ -2554,7 +2668,9 @@ class PhoneShellActivity : ComponentActivity() {
                     pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
                 },
                 onConfirmMark = {
-                    if (isAwaitingMarkConfirmation()) {
+                    if (approval?.waitingForMark == true) {
+                        approval.resume(stores)
+                    } else if (isAwaitingMarkConfirmation()) {
                         pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
                     }
                 },
@@ -2562,11 +2678,13 @@ class PhoneShellActivity : ComponentActivity() {
                     if (admitted != null) {
                         if (admitted === journal.observed.value && !AgeSignalGate.closed()) {
                             keyedViewer = admitted
-                            journalTarget = JournalSheetTarget.Normal()
+                            journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
                             journalVisitedPath = null
                             journalOpenSequence++
                             journalOpen = true
                         }
+                    } else if (approval != null && (approval.waitingForMark || approval.approvalPending || confirmedKeyed != null)) {
+                        approval.resume(stores)
                     } else if (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused) {
                         journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
                         journalVisitedPath = null
@@ -2576,7 +2694,7 @@ class PhoneShellActivity : ComponentActivity() {
                         pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
                     }
                 },
-                journalPaired = admitted != null || pairingSnapshot is PairingGraphSnapshot.Committed,
+                journalPaired = admitted != null || confirmedKeyed != null || approval?.waitingForMark == true || approval?.approvalPending == true || pairingSnapshot is PairingGraphSnapshot.Committed,
                 journalMarkPresentation = currentMarkPresentation,
                 journalSheetOpen = journalSheetOpenState,
                 pairingOpen = pairingOpen,
@@ -2601,7 +2719,7 @@ class PhoneShellActivity : ComponentActivity() {
                 appNotificationsAllowed = appNotificationsAllowed,
                 journalChannelBlocked = journalChannelBlocked,
                 noticeTablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp),
-                showWelcome = admitted == null && shouldShowWelcome(
+                showWelcome = admitted == null && confirmedKeyed == null && (approval == null || keyedProbeDone) && shouldShowWelcome(
                     wishes = wishStoreState,
                     pairing = pairingSnapshot,
                 ),
@@ -2616,8 +2734,33 @@ class PhoneShellActivity : ComponentActivity() {
                             val ok = withContext(Dispatchers.IO) {
                                 runCatching { admitted.probe() }.getOrDefault(false)
                             }
-                            if (journal.observed.value === admitted) {
-                                connectionCheck = if (ok) CHECK_CONNECTION_REACHED else CHECK_CONNECTION_UNREACHED
+                            connectionCheck = if (journal.observed.value === admitted) {
+                                if (ok) CHECK_CONNECTION_REACHED else CHECK_CONNECTION_UNREACHED
+                            } else null
+                        }
+                        return@checkConnection
+                    }
+                    val offlineKeyed = confirmedKeyed
+                    if (offlineKeyed != null && journal != null) {
+                        if (AgeSignalGate.closed()) {
+                            connectionCheck = null
+                            return@checkConnection
+                        }
+                        val startCleared = journal.cleared.value
+                        connectionCheck = CHECK_CONNECTION_RUNNING
+                        shellScope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    stores.acquireKeyed(offlineKeyed.pairing, stop = { AgeSignalGate.closed() })
+                                }.getOrDefault(KeyedJournal.Unavailable)
+                            }
+                            connectionCheck = when {
+                                result is KeyedJournal.Admission ->
+                                    if (journal.observed.value === result) CHECK_CONNECTION_REACHED else null
+                                result === KeyedJournal.Unavailable &&
+                                    confirmedKeyed == offlineKeyed &&
+                                    journal.cleared.value == startCleared -> CHECK_CONNECTION_UNREACHED
+                                else -> null
                             }
                         }
                         return@checkConnection
@@ -2866,8 +3009,13 @@ class PhoneShellActivity : ComponentActivity() {
                             onClose = closeSheet@{
                                 if (viewer != null) {
                                     if (keyedViewer === viewer) {
+                                        val fromTile = journalTarget is JournalSheetTarget.TileRecord
+                                        val reveal = ::dashboardLock.isInitialized && !dashboardLock.covered && !dashboardLock.pageCovered
                                         journalOpen = false
                                         keyedViewer = null
+                                        if (fromTile) webTiles().onSheetClosed(reveal)
+                                        triggerImportReconciliation()
+                                        (application as PhoneApplication).sourcesCatalog.refresh(force = true)
                                         SyncScheduler.enqueueFollowUp(applicationContext, phoneSpec.stream)
                                     }
                                     return@closeSheet
@@ -2910,6 +3058,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 val result = clearCurrentInvite(spaceRef)
                                 if (result == HeldInviteClear.Cleared) {
                                     journalOpen = false
+                                    keyedViewer = null
                                     triggerImportReconciliation()
                                     (application as PhoneApplication).sourcesCatalog.refresh(force = true)
                                 }
@@ -3306,6 +3455,9 @@ class PhoneShellActivity : ComponentActivity() {
         NoticeLiveBridge.onResume?.invoke()
         if (::dashboardLock.isInitialized) dashboardLock.onResume()
         if (ageHeld) return
+        if (::pairingViewModel.isInitialized && ::stores.isInitialized) {
+            pairingViewModel.approval?.reconnectIfConfirmed(stores)
+        }
         (application as PhoneApplication).sharedSources.refresh(detail = false)
         (application as PhoneApplication).sourcesCatalog.refresh(force = false)
         hasCameraPermission = hasCamera()

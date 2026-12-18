@@ -66,9 +66,14 @@ data class SyncStores(
     val handshakeGuard: HandshakeGuard? = null,
     /** The in-app journal's origin for the current pairing, and the port it holds. One per process. */
     val journalBrowserOrigins: JournalBrowserOriginKeeper? = null,
+    /** True only when the host enables opt-in keyed pairing (debug + SPL2 + real flavor). */
+    val keyedEnabled: Boolean = false,
+    internal val keyedJournalOverride: KeyedJournal? = null,
 ) {
     fun keyedJournal(): KeyedJournal =
-        SyncStoresHolder.journalFor(publisher as FilePairingGraph)
+        keyedJournalOverride ?: SyncStoresHolder.journalFor(publisher as FilePairingGraph)
+
+    internal fun activeKeyedJournal(): KeyedJournal? = if (keyedEnabled) keyedJournal() else null
 
     val pushDeliveryState: PushDeliveryState
         get() = pushRegistration?.deliveryState ?: PushDeliveryState.Off
@@ -419,5 +424,6 @@ fun syncStores(context: Context): SyncStores {
         pairingRefusalStore = SyncStoresHolder.getPairingRefusalStore(dir),
         handshakeGuard = SyncStoresHolder.getHandshakeGuard(dir, graph, SyncStoresHolder.getPairingRefusalStore(dir)),
         journalBrowserOrigins = SyncStoresHolder.getJournalBrowserOrigins(dir),
+        keyedEnabled = (context.applicationContext as? KeyedSyncHost)?.keyedSyncEnabled == true,
     )
 }
