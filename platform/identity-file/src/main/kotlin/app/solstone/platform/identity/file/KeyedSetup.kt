@@ -174,6 +174,17 @@ class KeyedSetup internal constructor(
         return StoredPairing(id.generation(), "sha256:" + sha256Hex(id.ca), saved.isRelay)
     }
 
+    /**
+     * True only when storage was read and holds no pairing at any step. Unreadable storage and an
+     * unfinished forget are not vacant. Call off the main thread; like [confirmedPairing] it never
+     * takes [busy] or creates files.
+     */
+    fun vacant(): Boolean = retryRemoval == null && try {
+        slot.stored().let { it == null || it.phase == Phase.Vacant }
+    } catch (_: SlotUnavailable) {
+        false
+    }
+
     private fun clearConfirmed(record: KeyedSnapshot): Result {
         retryRemoval = record
         clearEpoch.incrementAndGet()

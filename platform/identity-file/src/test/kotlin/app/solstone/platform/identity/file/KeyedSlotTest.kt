@@ -697,6 +697,30 @@ class KeyedSlotTest {
         assertNull(broken.confirmedPairing())
     }
 
+    @Test fun vacantIsTrueOnlyWhenNothingIsStoredAtAnyStep() {
+        val setup = KeyedSetup(slot, graph()::reserveKeyed, Transport())
+        assertTrue(setup.vacant())
+        reach(Phase.Unconfirmed)
+        assertFalse(setup.vacant())
+        slot.change(slot.current(), KeyedChange.Approve)
+        assertFalse(setup.vacant())
+        slot.change(slot.current(), KeyedChange.TrafficOk)
+        assertFalse(setup.vacant())
+
+        val offline = assertIs<KeyedSetup.Offline>(setup.resume())
+        disk.fail = "replace"
+        assertSame(KeyedSetup.ForgetPending, setup.forget(offline))
+        assertFalse(setup.vacant())
+        disk.fail = ""
+        assertSame(KeyedSetup.Empty, setup.retryForget())
+        assertTrue(setup.vacant())
+
+        // Storage that cannot be read is not the same as holding nothing.
+        val broken = KeyedSetup(open(), graph()::reserveKeyed, Transport())
+        protector.failUnprotect = true
+        assertFalse(broken.vacant())
+    }
+
     @Test fun successfulWorkerRejoinInvalidatesTheUnansweredOfflineDialog() {
         val target = reach(Phase.Confirmed)
         val setup = KeyedSetup(slot, graph()::reserveKeyed, Transport().apply { admit = true })
