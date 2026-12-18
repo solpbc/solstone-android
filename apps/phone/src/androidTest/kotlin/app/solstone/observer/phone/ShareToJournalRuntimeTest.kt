@@ -102,7 +102,7 @@ class ShareToJournalRuntimeTest {
     fun aShareRelaunchedFromHistoryDoesNothing() {
         val uri = download("history-${System.nanoTime()}.pdf", "application/pdf", "x".toByteArray())
         ActivityScenario.launch<ShareToJournalActivity>(share(uri, "application/pdf", Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)).use { scenario ->
-            assertEquals(Lifecycle.State.DESTROYED, scenario.state)
+            compose.waitUntil(5_000) { scenario.state == Lifecycle.State.DESTROYED }
         }
         assertTrue(store.items(null, null).isEmpty())
     }

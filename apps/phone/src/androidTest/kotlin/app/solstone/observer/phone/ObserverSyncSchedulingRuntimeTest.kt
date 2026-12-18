@@ -62,11 +62,13 @@ class ObserverSyncSchedulingRuntimeTest {
 
         ActivityScenario.launch(ObserverActivity::class.java).use {
             val container = waitForObserverContainer()
-            waitForRecovery(container)
+            check(waitForRecovery(container))
+            // Startup work may still hold the drain gate and refuse a scan before pairing begins.
+            quiesceWorkAndSyncDrainGate(context)
             val sync = requireNotNull(container.flavor.syncControl)
 
             val initialEnqueueNowCalls = sync.enqueueNowCalls
-            container.controller.onScannedPairLink(validDirectPairLink())
+            checkNotNull(container.controller.onScannedPairLink(validDirectPairLink()))
             assertEquals(initialEnqueueNowCalls + 1, sync.enqueueNowCalls)
         }
     }
