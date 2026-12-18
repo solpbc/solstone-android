@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - longer glows now reach your journal in five-minute sections. within each section, your speech stays together until you stop the microphone or type.
+- after you paired with a different journal, the solstone app could leave an item out of the waiting count and offer to remove it while it was still waiting to sync.
 
 ## [2.1.74] - 2026-12-16
 

@@ -15,5 +15,5 @@ interface WatchSourceDao {
             "WHERE $SQL_IS_WAITING_SEGMENT " +
             "AND EXISTS (SELECT 1 FROM watch_bundle_receipt r WHERE r.segment_id = s.id)",
     )
-    fun heldOnPhone(): Int
+    fun heldOnPhone(homeInstanceId: String? = null): Int
 }

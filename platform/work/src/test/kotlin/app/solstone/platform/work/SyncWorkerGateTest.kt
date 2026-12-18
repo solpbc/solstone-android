@@ -50,6 +50,8 @@ import app.solstone.platform.identity.file.FilePairingGraph
 import app.solstone.platform.identity.file.SecretProtector
 import app.solstone.platform.persistence.room.ConfirmedCopyFinisher
 import app.solstone.platform.persistence.room.EventRow
+import app.solstone.platform.persistence.room.FailedSegmentRetirer
+import app.solstone.platform.persistence.room.FailedSegmentRetirementResult
 import app.solstone.platform.persistence.room.ImportChange
 import app.solstone.platform.persistence.room.ImportCustodyStore
 import app.solstone.platform.persistence.room.ImportDao
@@ -322,6 +324,44 @@ class SyncWorkerGateTest {
             else ->
                 HttpResponse(200, emptyMap(), ByteArray(0))
         }
+
+    @Test
+    fun retirementWaitsForTheDrainAndRechecksAuthority() {
+        val stores = createStores(enablePush = false).first
+        val root = temp.newFolder().toPath()
+        val id = "20261213/$MAIN_STREAM/seg-real"
+        val dir = Files.createDirectories(root.resolve(id))
+        val payload = Files.write(dir.resolve("audio.m4a"), "bytes".toByteArray())
+        val original = SegmentRow(
+            id = id, day = "20261213", stream = MAIN_STREAM, segment = "seg-real", dirSegment = "seg-real",
+            state = QueueState.FAILED, byteSize = 5, sealedAt = 100L, homeInstanceId = "A",
+            observerHandle = null, lastStatusCode = 422, lastError = "hard failure",
+        )
+        val dao = object : DummySegmentDao() {
+            var row = original
+            override fun segmentById(id: String) = row.takeIf { it.id == id }
+            override fun insertSegment(segment: SegmentRow) { row = segment }
+        }
+        val retirer = FailedSegmentRetirer(root, dao)
+        val busy = FailedSegmentRetirementResult.InFlight
+        assertTrue(SyncDrainGate.tryAcquire())
+        try {
+            assertEquals(busy, stores.retireFailedSegment(id, retirer) { error("gate busy") })
+        } finally {
+            SyncDrainGate.release()
+        }
+        assertEquals(busy, stores.retireFailedSegment(id, retirer) { SegmentDestination(null, false) })
+        assertEquals(busy, stores.retireFailedSegment(id, retirer) { SegmentDestination("B", true) })
+        assertEquals(original, dao.row)
+        assertEquals("bytes", Files.readAllBytes(payload).decodeToString())
+        assertEquals(
+            FailedSegmentRetirementResult.Retired,
+            stores.retireFailedSegment(id, retirer) { SegmentDestination("A", true) },
+        )
+        assertEquals(QueueState.EVICTED, dao.row.state)
+        assertFalse(Files.exists(dir))
+        assertFalse(SyncDrainGate.inUse())
+    }
 
     @Test
     fun gateBusyReturnsRetryWithoutSendClaim() {

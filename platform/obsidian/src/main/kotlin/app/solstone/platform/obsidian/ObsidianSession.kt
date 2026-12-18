@@ -118,6 +118,7 @@ class ObsidianSession(
     private val wishOn: () -> Boolean, private val setEnabled: (Boolean) -> Boolean,
     private val ownerStopWitness: () -> String?, private val onSealed: () -> Unit,
     private val onChanged: () -> Unit,
+    private val currentJournalId: () -> String? = { null },
 ) {
     private val appContext = context.applicationContext
     private val ledger = SqliteObsidianLedger(appContext)
@@ -384,7 +385,8 @@ class ObsidianSession(
                 }
                 continue
             }
-            if (row != null && isUnfixableFailedSegment(row)) continue
+            // Another journal can retry the existing spool. Do not seal a second copy.
+            if (row != null && isUnfixableFailedSegment(row, row.homeInstanceId)) continue
             if (row == null || !delivery.hasPayload(row, batch.name)) {
                 val bytes = ledger.batchBytes(batch.root, batch.name) ?: error("Obsidian bytes unavailable")
                 val segment = SealedSegment("obsidian", SegmentKey(batch.keys.day, batch.keys.segment), batch.keys,
@@ -415,10 +417,11 @@ class ObsidianSession(
         }.getOrDefault(0)
         val persistedReadFailure = enabled && persistedStreak >= OBSIDIAN_BACKGROUND_READ_FAILURE_THRESHOLD
         val effectiveFault = resolveObsidianEffectiveFault(ledger, global, fault, enabled)
+        val instance = currentJournalId()
         val activeBatches = batches.filter { batch ->
             if (!batch.spooled) return@filter true
             val row = delivery.receipt(batch.keys.day, "obsidian", batch.name)
-            row == null || !isUnfixableFailedSegment(row)
+            row == null || !isUnfixableFailedSegment(row, instance)
         }
         ui = ObsidianUi(configured = root != null, enabled = enabled, paused = globalPause || ledger.get(global, "settings", "paused") == "1",
             vault = meta("vault"), lastChecked = meta("last_scan")?.toLong(),

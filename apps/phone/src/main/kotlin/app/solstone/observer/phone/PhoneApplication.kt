@@ -66,6 +66,7 @@ import app.solstone.platform.tilehost.SolstoneTileHost
 import app.solstone.platform.tilehost.TileProcessSupport
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.installPushRegistration
+import app.solstone.platform.work.segmentDestination
 import app.solstone.platform.work.syncStores
 
 import android.content.pm.PackageManager
@@ -575,6 +576,7 @@ class PhoneApplication : ObserverApplication(
         container.obsidianPaused = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.isPaused() == true }
         container.obsidianCapability = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.capability }
         app.solstone.platform.obsidian.ObsidianSession(
+            currentJournalId = { syncStores(this).segmentDestination(this).instanceId },
             context = this, database = container.persistenceDatabase(), spoolDir = container.spoolDirectory(),
             wishOn = { container.sources.snapshot().sources.any { it.sourceId == app.solstone.core.sources.OBSIDIAN_STREAM && it.wish == SourceWish.On } },
             setEnabled = { on ->
@@ -599,6 +601,7 @@ class PhoneApplication : ObserverApplication(
         container.screenshotsPaused = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.isPaused() == true }
         container.screenshotsCapability = { app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.ui?.capability }
         app.solstone.platform.screenshots.ScreenshotSession(
+            currentJournalId = { syncStores(this).segmentDestination(this).instanceId },
             context = this,
             database = container.persistenceDatabase(),
             spoolDir = container.spoolDirectory(),

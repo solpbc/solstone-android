@@ -94,12 +94,13 @@ internal class FakeDrainStore(
         return 1
     }
 
-    override fun pendingCount(stream: String): Int =
+    override fun pendingCount(stream: String, homeInstanceId: String?): Int =
         rows.values.count {
             it.stream == stream &&
                 app.solstone.platform.persistence.room.isSealedQueuedWaitingSegment(
                     row = it,
                     hasFiles = mutableFiles[it.id].orEmpty().isNotEmpty(),
+                    homeInstanceId = homeInstanceId,
                 )
         }
 
@@ -182,7 +183,9 @@ internal fun dummyFinisher(
     dao: SegmentDao = dummyDao(),
 ): ConfirmedCopyFinisher = ConfirmedCopyFinisher(root, dao)
 
-internal fun dummyDao(): SegmentDao = object : SegmentDaoWithoutIntake() {
+internal fun dummyDao(): SegmentDao = DummySegmentDao()
+
+internal open class DummySegmentDao : SegmentDaoWithoutIntake() {
     override fun insertReceipt(receipt: app.solstone.platform.persistence.room.WatchBundleReceiptRow) = Unit
     override fun receiptByBundleId(bundleId: String): app.solstone.platform.persistence.room.WatchBundleReceiptRow? = null
     override fun insertSegment(segment: SegmentRow) = Unit
@@ -199,8 +202,8 @@ internal fun dummyDao(): SegmentDao = object : SegmentDaoWithoutIntake() {
     override fun recordFailure(id: String, code: Int?, error: String?): Int = 0
     override fun upsertSyncState(row: SyncStateRow) = Unit
     override fun syncState(): SyncStateRow? = null
-    override fun pendingCount(stream: String): Int = 0
-    override fun pendingSourceIds(stream: String): List<String> = emptyList()
+    override fun pendingCount(stream: String, homeInstanceId: String?): Int = 0
+    override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
     override fun segmentState(id: String): QueueState? = null
     override fun updateState(id: String, state: QueueState): Int = 0
     override fun deleteFilesBySegmentId(segmentId: String): Int = 0

@@ -30,14 +30,14 @@ class FailedSegmentRetirer(
     private val dao: SegmentDao,
     private val directoryRemover: SpoolDirectoryRemover = NioSpoolDirectoryRemover(),
 ) {
-    fun retire(segmentId: String): FailedSegmentRetirementResult {
+    fun retire(segmentId: String, homeInstanceId: String? = null): FailedSegmentRetirementResult {
         val row = dao.segmentById(segmentId) ?: return FailedSegmentRetirementResult.Retired
         if (row.state == QueueState.EVICTED) return FailedSegmentRetirementResult.Retired
         if (row.state != QueueState.FAILED) return FailedSegmentRetirementResult.InFlight
         if (row.lastError?.startsWith("local copy unproven:") == true) {
             return FailedSegmentRetirementResult.ReadOnly
         }
-        if (!isUnfixableFailedSegment(row)) {
+        if (!isUnfixableFailedSegment(row, homeInstanceId)) {
             return FailedSegmentRetirementResult.InFlight
         }
 

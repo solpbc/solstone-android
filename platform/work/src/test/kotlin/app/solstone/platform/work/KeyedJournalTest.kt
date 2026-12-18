@@ -25,6 +25,33 @@ class KeyedJournalTest {
     private fun live() = state.acquire(pairing, { false }) { KeyedJournal.Empty }
     private val pairing = PairingGeneration("journal", "device")
 
+    @Test
+    fun segmentStatusReadsAdmissionWithoutReconnectingAndRejectsColdRemoval() {
+        val absent = app.solstone.core.identity.PairingGraphSnapshot.Absent(0L)
+        assertEquals(SegmentDestination(null, true), segmentDestination(absent, null))
+        assertFalse(segmentDestination(absent, state.observed.value).canRemove)
+        val client = Fake()
+        client.adopt().use {
+            assertEquals(SegmentDestination("journal", true), segmentDestination(absent, state.observed.value))
+            assertEquals(0, client.requests)
+        }
+    }
+
+    @Test
+    fun staleObservedAdmissionsCannotAuthorizeRemoval() {
+        val absent = app.solstone.core.identity.PairingGraphSnapshot.Absent(0L)
+        for (removed in listOf(true, false)) {
+            val client = Fake()
+            client.adopt().use { admission ->
+                client.removed = removed
+                client.intact = removed
+                assertSame(admission, state.observed.value)
+                assertEquals(SegmentDestination(null, false), segmentDestination(absent, state.observed.value))
+                assertEquals(0, client.requests)
+            }
+        }
+    }
+
     private inner class Fake : PlHttpClient, JournalBrowserUpstream {
         var closes = 0
         var requests = 0

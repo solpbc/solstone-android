@@ -32,8 +32,8 @@ class FailedSegmentRetirerTest {
         override fun recordFailure(id: String, code: Int?, error: String?): Int = 0
         override fun upsertSyncState(row: SyncStateRow) = Unit
         override fun syncState(): SyncStateRow? = null
-        override fun pendingCount(stream: String): Int = 0
-        override fun pendingSourceIds(stream: String): List<String> = emptyList()
+        override fun pendingCount(stream: String, homeInstanceId: String?): Int = 0
+        override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
         override fun segmentState(id: String): QueueState? = rows[id]?.state
         override fun updateState(id: String, state: QueueState): Int = 0
         override fun deleteFilesBySegmentId(segmentId: String): Int = 0
@@ -127,6 +127,25 @@ class FailedSegmentRetirerTest {
             } finally {
                 outside.toFile().deleteRecursively()
             }
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun staleRemovalLeavesTheRetryAndBytesIntact() {
+        val root = createTempDirectory("retire-refusal")
+        try {
+            val dir = Files.createDirectories(root.resolve("20261213/$MAIN_STREAM/seg-real"))
+            val payload = Files.write(dir.resolve("audio.m4a"), "bytes".toByteArray())
+            val row = failedRow("seg-real").copy(homeInstanceId = "A")
+            val dao = InMemoryDao(listOf(row))
+            val retirer = FailedSegmentRetirer(root, dao)
+            assertEquals(FailedSegmentRetirementResult.InFlight, retirer.retire(row.id, "B"))
+            assertEquals(row, dao.rows[row.id])
+            assertEquals("bytes", Files.readAllBytes(payload).decodeToString())
+            assertEquals(FailedSegmentRetirementResult.Retired, retirer.retire(row.id, "A"))
+            assertFalse(Files.exists(dir))
         } finally {
             root.toFile().deleteRecursively()
         }

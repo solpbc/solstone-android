@@ -634,6 +634,7 @@ class AndroidNetworkAvailability(context: Context) : NetworkAvailability {
 
 class RealEvidenceReader(
     private val dao: SegmentDao,
+    private val currentJournalId: () -> String? = { null },
     private val pendingImports: () -> Int = { 0 },
 ) : EvidenceReader {
     override fun listEvidence(): List<HarnessEvidenceSegment> =
@@ -659,12 +660,15 @@ class RealEvidenceReader(
             )
         }
 
-    override fun pendingCount(): Int = DELIVERY_STREAMS.sumOf(dao::pendingCount) + pendingImports()
+    override fun pendingCount(): Int {
+        val instance = currentJournalId()
+        return DELIVERY_STREAMS.sumOf { dao.pendingCount(it, instance) } + pendingImports()
+    }
 
     override fun syncState(): HarnessSyncState {
         val row = dao.syncState()
         return HarnessSyncState(
-            pendingCount = row?.pendingCount ?: pendingCount(),
+            pendingCount = pendingCount(),
             lastSuccessAt = row?.lastSuccessAt,
             lastFailureAt = row?.lastFailureAt,
         )
@@ -685,6 +689,7 @@ class RealBacklogStatusReader(
     private val activelyTransferring: () -> Boolean = { false },
     private val present: ((Int, Boolean) -> PresentedStatus)? = null,
     private val publisher: PairingPublisher? = null,
+    private val currentJournalId: () -> String? = { null },
 ) : BacklogStatusReader {
     override fun read(): HarnessBacklogStatus {
         val status = plStatus()
@@ -699,26 +704,27 @@ class RealBacklogStatusReader(
             null
         }
         val importBacklog = imports?.let { runCatching(it).getOrNull() }
-        val rawCalendarPending = dao.pendingCount(CALENDAR_STREAM)
+        val instance = identity?.instanceId ?: currentJournalId()
+        val rawCalendarPending = dao.pendingCount(CALENDAR_STREAM, instance)
         val calendarHeldForJournal = identity != null &&
             calendarCapability(identity.instanceId, identity.caChainFingerprint) == 0 &&
             rawCalendarPending > 0
         val calendarPending = if (calendarHeldForJournal) 0 else rawCalendarPending
         val obsidianSupported = obsidianCapability() != false
         val screenshotsSupported = screenshotsCapability() != false
-        val obsidianPending = if (obsidianSupported) dao.pendingCount(OBSIDIAN_STREAM) else 0
-        val screenshotsPending = if (screenshotsSupported) dao.pendingCount(SCREENSHOTS_STREAM) else 0
+        val obsidianPending = if (obsidianSupported) dao.pendingCount(OBSIDIAN_STREAM, instance) else 0
+        val screenshotsPending = if (screenshotsSupported) dao.pendingCount(SCREENSHOTS_STREAM, instance) else 0
         val foldersPending = pendingFolders()
         val glowPending = pendingGlows()
-        val mainPending = dao.pendingCount(MAIN_STREAM)
-        val watchPending = dao.pendingCount(WATCH_STREAM)
+        val mainPending = dao.pendingCount(MAIN_STREAM, instance)
+        val watchPending = dao.pendingCount(WATCH_STREAM, instance)
         val importPending = importBacklog?.pendingCount ?: 0
         val pendingCount = mainPending + calendarPending + obsidianPending + screenshotsPending + foldersPending + glowPending + watchPending + importPending
         val transferring = activelyTransferring() || (importBacklog?.sending == true)
         val presented = present?.invoke(pendingCount, transferring)
         val pendingSourceIds = buildList {
-            if (mainPending > 0) addAll(dao.pendingSourceIds(MAIN_STREAM))
-            if (watchPending > 0) addAll(dao.pendingSourceIds(WATCH_STREAM))
+            if (mainPending > 0) addAll(dao.pendingSourceIds(MAIN_STREAM, instance))
+            if (watchPending > 0) addAll(dao.pendingSourceIds(WATCH_STREAM, instance))
             if (calendarPending > 0) add(CALENDAR_STREAM)
             if (obsidianPending > 0) add(OBSIDIAN_STREAM)
             if (screenshotsPending > 0) add(SCREENSHOTS_STREAM)

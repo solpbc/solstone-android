@@ -25,6 +25,7 @@ import app.solstone.platform.fgs.captureForegroundTypesFromTokens
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 import app.solstone.platform.work.DialDiagnostics
 import app.solstone.platform.work.currentPhoneDeviceDescription
+import app.solstone.platform.work.segmentDestination
 import app.solstone.platform.work.syncStores
 import java.nio.file.Path
 
@@ -44,7 +45,9 @@ fun buildObserverFlavor(
     val stores = syncStores(context)
     val external = (context.getExternalFilesDir(null) ?: context.filesDir.resolve("exports-external")).toPath()
     val glowHost = context.applicationContext as? app.solstone.platform.work.GlowWorkerHost
+    val currentJournalId = { stores.segmentDestination(context).instanceId }
     val evidenceReader = RealEvidenceReader(
+        currentJournalId = currentJournalId,
         dao = database.segmentDao(),
         pendingImports = {
             val identity = (stores.publisher.currentSnapshot() as? app.solstone.core.identity.PairingGraphSnapshot.Committed)?.home
@@ -176,6 +179,7 @@ fun buildObserverFlavor(
         screenOn = { context.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true },
     )
     val backlogStatus = RealBacklogStatusReader(
+        currentJournalId = currentJournalId,
         dao = database.segmentDao(),
         plStatus = controller::currentPlStatus,
         identityStore = stores.identityStore,

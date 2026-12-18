@@ -290,10 +290,11 @@ fun segmentsForStream(rows: List<SegmentRow>, stream: String): List<SegmentRow> 
 fun drainablePendingSourceIds(
     rows: List<SegmentRow>,
     stream: String,
+    homeInstanceId: String? = null,
     files: (String) -> List<SegmentFileRow>,
 ): List<String> =
     rows.filter { row ->
-        row.stream == stream && isSealedQueuedWaitingSegment(row, hasFiles = files(row.id).isNotEmpty())
+        row.stream == stream && isSealedQueuedWaitingSegment(row, hasFiles = files(row.id).isNotEmpty(), homeInstanceId = homeInstanceId)
     }.mapNotNull { row ->
         PrimarySegmentSource.resolve(files(row.id).map { it.sourceId })
     }.distinct()

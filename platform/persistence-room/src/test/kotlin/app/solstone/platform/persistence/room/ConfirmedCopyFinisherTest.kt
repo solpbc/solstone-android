@@ -304,10 +304,10 @@ class ConfirmedCopyFinisherTest {
         override fun upsertSyncState(row: SyncStateRow) = Unit
         override fun syncState(): SyncStateRow? = null
 
-        override fun pendingCount(stream: String): Int =
+        override fun pendingCount(stream: String, homeInstanceId: String?): Int =
             segments.values.count { it.stream == stream && it.state in setOf(QueueState.SEALED, QueueState.UPLOADING, QueueState.FAILED) && it.lastError != "removed_in_journal" }
 
-        override fun pendingSourceIds(stream: String): List<String> = emptyList()
+        override fun pendingSourceIds(stream: String, homeInstanceId: String?): List<String> = emptyList()
 
         override fun segmentState(id: String): QueueState? = segments[id]?.state
 

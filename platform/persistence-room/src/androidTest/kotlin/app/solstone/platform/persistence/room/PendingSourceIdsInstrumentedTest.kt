@@ -60,6 +60,57 @@ class PendingSourceIdsInstrumentedTest {
     }
 
     @Test
+    fun refusalsFollowTheAttemptButContentAndLocalFaultsStayHeld() {
+        val permanent = listOf(
+            "calendar_note_invalid", "obsidian_note_invalid", "screenshot_invalid",
+            "multipart_part_too_large", "payload missing", "payload unreadable", "local copy unproven: link",
+        )
+        val refusals = mapOf(
+            "plain" to (422 to null),
+            "hard" to (200 to "hard failure"),
+            "custody" to (200 to "custody_not_written"),
+        )
+        permanent.forEach { insertFailed(it, MAIN_STREAM, listOf("camera"), null, it) }
+        refusals.forEach { (id, failure) ->
+            insertFailed(id, MAIN_STREAM, listOf("audio", "location"), failure.first, failure.second)
+        }
+        insertFailed("legacy", MAIN_STREAM, listOf("camera"), 422, "hard failure")
+        insertFailed("removed", MAIN_STREAM, listOf("audio"), 422, "removed_in_journal")
+        insertFailed("empty", MAIN_STREAM, emptyList(), 422, "hard failure")
+        insertFailed("watch", app.solstone.core.sources.WATCH_STREAM, listOf("watch-audio"), 422, "hard failure")
+        dao.insertReceipt(WatchBundleReceiptRow("bundle", "sha", 1L, "watch", 100L))
+        val attempted = permanent + refusals.keys + listOf("watch", "removed", "empty")
+        attempted.forEach { dao.recordAttempt(it, 1, 100L, "A") }
+
+        for (instance in listOf("A", null, "B")) {
+            val held = permanent.toMutableSet()
+            if (instance == "A") held.addAll(refusals.keys + "watch")
+            if (instance == null) held.add("legacy")
+            assertEquals(held, dao.unfixableFailedSegments(instance).map { it.id }.toSet())
+            val waiting = (refusals.keys + "legacy") - held
+            assertEquals(waiting.size, dao.pendingCount(MAIN_STREAM, instance))
+            val sources = buildSet {
+                if (instance != "A") add("audio")
+                if (instance != null) add("camera")
+            }
+            assertEquals(sources, dao.pendingSourceIds(MAIN_STREAM, instance).toSet())
+            assertEquals(if (instance == "A") 0 else 1, database.watchSourceDao().heldOnPhone(instance))
+            for (id in attempted + "legacy") {
+                val row = requireNotNull(dao.segmentById(id))
+                val files = dao.filesBySegmentId(id).isNotEmpty()
+                assertEquals(id, id in held, files && isUnfixableFailedSegment(row, instance))
+                val pending = id in waiting || (id == "watch" && instance != "A")
+                assertEquals(id, pending, isSealedQueuedWaitingSegment(row, files, instance))
+            }
+        }
+
+        dao.recordAttempt("plain", 2, 200L, "B")
+        dao.recordFailure("plain", 422, "hard failure")
+        assertEquals(3, dao.pendingCount(MAIN_STREAM, "B"))
+        assertEquals(true, dao.unfixableFailedSegments("B").single { it.id == "plain" }.removable)
+    }
+
+    @Test
     fun nullSafePartitionSeparatesRetryableAndUnfixableFailedSegmentsExactly() {
         // Retryable / nullable FAILED rows MUST remain counted as waiting.
         insertFailed("f-null-retry", MAIN_STREAM, listOf("audio"), code = null, error = "retry")
