@@ -57,6 +57,7 @@ class UnknownJournalSightings(
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
     private var followed: PairingGeneration? = null
     private var following = false
+    private var savedAddresses: Set<String> = emptySet()
 
     @Volatile
     var epoch: Long = 0L
@@ -66,6 +67,8 @@ class UnknownJournalSightings(
         val claim = claimedJournalId?.takeIf(String::isNotBlank)
         synchronized(lock) {
             if (startedAt != epoch) return
+            // A winning session can refresh the address list before another dial finishes.
+            if (following && address != null && address !in savedAddresses) return
             val existing = rows[address]
             if (existing != null && existing.claimedJournalId == claim) return
             rows[address] = UnknownJournalSighting(
@@ -104,7 +107,9 @@ class UnknownJournalSightings(
         if (snapshot is PairingGraphSnapshot.Uncertain) return false
         val committed = snapshot as? PairingGraphSnapshot.Committed
         val pairing = committed?.pairing
+        val saved = committed?.directEndpoints.orEmpty().map { displayAddress(it.host, it.port) }.toSet()
         val changed = synchronized(lock) {
+            savedAddresses = saved
             val differs = following && followed != pairing
             following = true
             followed = pairing
@@ -113,7 +118,6 @@ class UnknownJournalSightings(
         if (changed) {
             clear()
         } else if (committed != null) {
-            val saved = committed.directEndpoints.map { displayAddress(it.host, it.port) }.toSet()
             val removed = synchronized(lock) { rows.keys.removeAll { it != null && it !in saved } }
             if (removed) notifyListeners()
         }

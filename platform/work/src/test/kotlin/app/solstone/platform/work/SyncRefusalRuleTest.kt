@@ -28,6 +28,7 @@ import app.solstone.core.pl.REFUSAL_LIMIT
 import app.solstone.core.pl.REFUSAL_SPACING_MILLIS
 import app.solstone.core.pl.RelayAccessRefreshCoordinator
 import app.solstone.core.pl.UnknownJournalException
+import app.solstone.core.pl.UnknownJournalSightings
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.platform.identity.file.FileClientCredentialStore
 import app.solstone.platform.identity.file.FileEndpointStore
@@ -260,33 +261,58 @@ class SyncRefusalRuleTest {
 
     @Test
     fun failedSecondAddressReleasesTheThirdWhileTheFirstIsSilent() {
-        val third = DirectEndpoint("10.0.0.3", 7657)
-        val (stores, _) = paired("sha256:cert-a", listOf(LAN_1, LAN_2, third))
+        val routes = listOf(LAN_1, LAN_2, DirectEndpoint("10.0.0.3", 7657)).map { SyncTransport.Direct(direct(it)) }
+        val attempt = JournalAttempt.untracked(PairingGeneration(HOME_A, "sha256:cert-a"))
         val release = CountDownLatch(1)
-        val gap = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
-        val failed = java.util.concurrent.atomic.AtomicLong()
+        val now = java.util.concurrent.atomic.AtomicLong()
+        val dial = DirectSyncDial(attempt, null, nanoTime = now::get)
         try {
-            run(stores) { route ->
+            val (winner, client) = dial.connect(routes, { true }) { route, _ ->
                 when (route) {
-                    SyncTransport.Direct(direct(LAN_1)) -> {
+                    routes[0] -> {
+                        // Advance past one stagger only. A second stagger never elapses.
+                        now.set(TimeUnit.SECONDS.toNanos(1))
                         check(release.await(5, TimeUnit.SECONDS))
                         throw ConnectException()
                     }
-                    SyncTransport.Direct(direct(LAN_2)) -> {
-                        failed.set(System.nanoTime())
-                        throw ConnectException()
-                    }
-                    SyncTransport.Direct(direct(third)) -> {
-                        gap.set(System.nanoTime() - failed.get())
-                        Journal(status = 503)
-                    }
-                    else -> error("unexpected fallback")
+                    routes[1] -> throw ConnectException()
+                    else -> toCloseableClient(Journal())
                 }
             }
-            assertTrue(gap.get() < TimeUnit.MILLISECONDS.toNanos(600))
+            client.use { assertEquals(routes[2], winner) }
         } finally {
             release.countDown()
         }
+    }
+
+    @Test
+    fun lateUnknownJournalKeepsItsNoticeWithoutReplacingTheWinner() {
+        val routes = listOf(LAN_1, LAN_2).map { SyncTransport.Direct(direct(it)) }
+        val attempt = JournalAttempt.untracked(PairingGeneration(HOME_A, "sha256:cert-a"))
+        val sightings = UnknownJournalSightings()
+        val log = app.solstone.core.pl.DialEventLog(sightings) {}
+        val seen = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        sightings.addListener { seen.countDown() }
+        try {
+            val (winner, client) = DirectSyncDial(attempt, log, sightings).connect(routes, { true }) { route, listener ->
+                if (route == routes.first()) {
+                    check(release.await(5, TimeUnit.SECONDS))
+                    throw UnknownJournalException("10.0.0.1:7657", CLAIM)
+                }
+                listener.onAccepted()
+                toCloseableClient(Journal())
+            }
+            client.use { assertEquals(routes.last(), winner) }
+        } finally {
+            release.countDown()
+        }
+        assertTrue(seen.await(5, TimeUnit.SECONDS))
+        assertEquals(CLAIM, sightings.current().single().claimedJournalId)
+        assertEquals("10.0.0.1:7657", sightings.current().single().address)
+        assertEquals(LAN_2.host to LAN_2.port, log.lastConnectedAddress())
+        assertTrue(attempt.decided)
+        assertNull(attempt.refusal)
     }
 
     @Test

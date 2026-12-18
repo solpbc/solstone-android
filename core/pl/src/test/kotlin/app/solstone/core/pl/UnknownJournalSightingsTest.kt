@@ -249,7 +249,9 @@ class UnknownJournalSightingsTest {
         var heard = 0
         store.addListener { heard++ }
 
+        val started = store.epoch
         assertFalse(store.followPairing(committed("a", "sha256:one", "10.0.0.2")))
+        store.seen("10.0.0.1:7657", null, started)
 
         assertEquals(listOf("10.0.0.2:7657", null), store.current().map { it.address })
         assertEquals(1, heard)

@@ -11,7 +11,10 @@ import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.JournalRefusalException
 import app.solstone.core.pl.JournalVerdictListener
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.UnknownJournalSightings
+import app.solstone.core.pl.displayAddress
 import app.solstone.core.pl.journalRefusalIn
+import app.solstone.core.pl.unknownJournalIn
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
@@ -31,6 +34,8 @@ private val STAGGER_NANOS = TimeUnit.MILLISECONDS.toNanos(750)
 internal class DirectSyncDial(
     private val attempt: JournalAttempt,
     private val log: DialEventLog?,
+    private val sightings: UnknownJournalSightings = DialDiagnostics.sightings,
+    private val nanoTime: () -> Long = System::nanoTime,
 ) {
     // The caller alone owns fallback. Abandoning a race never exhausts its addresses.
     private var exhausted = false
@@ -79,7 +84,7 @@ internal class DirectSyncDial(
     private var lastFailure: IOException? = null
 
     private inner class Leg(val route: SyncTransport.Direct) : JournalVerdictListener {
-        val epoch = log?.sightingEpoch()
+        val epoch = sightings.epoch
 
         override fun onAccepted() = claim { attempt.onAccepted() }
         override fun onRefused(refusal: JournalRefusalException) = claim { attempt.onRefused(refusal) }
@@ -96,15 +101,22 @@ internal class DirectSyncDial(
         fun complete(opened: Result<CloseablePlHttpClient>) {
             val keep = lock.withLock {
                 active--
-                if (finished || (winner != null && winner !== this)) return@withLock false
                 val error = opened.exceptionOrNull()
                 val endpoint = route.endpoint
+                if (finished || (winner != null && winner !== this)) {
+                    // A different peer still matters to the owner. Keep its notice without
+                    // changing the selected address, verdict, or a newer pairing's sightings.
+                    error?.let(::unknownJournalIn)?.let { unknown ->
+                        sightings.seen(displayAddress(endpoint.host, endpoint.port), unknown.claimedJournalId, epoch)
+                    }
+                    return@withLock false
+                }
                 if (error != null) {
                     log?.recordFailure(endpoint.host, endpoint.port, error, startedAt = epoch)
                     if (winner == null && error is IOException && journalRefusalIn(error) == null) {
                         lastFailure?.let { attempt.legFailed(it) }
                         lastFailure = error
-                        nextStart = System.nanoTime()
+                        nextStart = nanoTime()
                         changed.signal()
                         return@withLock false
                     }
@@ -128,7 +140,7 @@ internal class DirectSyncDial(
         try {
             return lock.withLock {
                 val pending = routes.iterator()
-                nextStart = System.nanoTime()
+                nextStart = nanoTime()
                 while (result == null) {
                     if (Thread.currentThread().isInterrupted || !current()) throw InterruptedIOException()
                     if (winner == null && active == 0 && !pending.hasNext()) {
@@ -136,11 +148,11 @@ internal class DirectSyncDial(
                         throw lastFailure ?: IOException("no direct address")
                     }
                     val canStart = winner == null && active < MAX_ACTIVE_DIALS && pending.hasNext()
-                    val remaining = nextStart - System.nanoTime()
+                    val remaining = nextStart - nanoTime()
                     if (canStart && (active == 0 || remaining <= 0)) {
                         val leg = Leg(pending.next())
                         active++
-                        nextStart = System.nanoTime() + STAGGER_NANOS
+                        nextStart = nanoTime() + STAGGER_NANOS
                         thread(name = "direct-sync", isDaemon = true) {
                             if (lock.withLock { finished || winner != null }) return@thread
                             leg.complete(runCatching { open(leg.route, leg) })
