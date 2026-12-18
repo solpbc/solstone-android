@@ -454,7 +454,8 @@ class SyncWorkerGateTest {
     @Test
     fun retryReconcilesAnUploadWhoseAcknowledgmentTimedOutAndDeliversTheRest() {
         val (stores, graph, _) = createStores(enablePush = false)
-        graph.installOrReplace(testHome(), testCred(), DirectEndpoint("10.0.0.1", 7657), true)
+        val endpoints = listOf(DirectEndpoint("10.0.0.1", 7657), DirectEndpoint("10.0.0.2", 7657))
+        graph.installOrReplace(testHome(), testCred(), endpoints.first(), true, directEndpoints = endpoints)
         confirmCurrentJournal(graph, stores.journalConfirmationStore, "sha256:cert-1")
 
         val spoolDir = temp.newFolder()
@@ -491,6 +492,7 @@ class SyncWorkerGateTest {
         }
         assertEquals(SyncOutcome.RETRY, run(stalled))
         assertTrue(journalHasFirst)
+        assertEquals(1, stalled.requests.count { it.method == "POST" && it.path == INGEST_PATH })
         assertEquals(QueueState.FAILED, drainStore.row(firstId).state)
         assertEquals(QueueState.SEALED, drainStore.row(secondId).state)
         assertContentEquals(firstBytes, File(spoolDir, "$firstId/a.bin").readBytes())

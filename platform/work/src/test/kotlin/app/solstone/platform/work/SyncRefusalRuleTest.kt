@@ -20,6 +20,7 @@ import app.solstone.core.pl.HandshakeRefusalTracker
 import app.solstone.core.pl.HandshakeStop
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.JournalIdentityRefreshCoordinator
+import app.solstone.core.pl.JournalAttempt
 import app.solstone.core.pl.JournalRefusalException
 import app.solstone.core.pl.JournalVersionRefreshCoordinator
 import app.solstone.core.pl.PlHttpClient
@@ -27,6 +28,7 @@ import app.solstone.core.pl.REFUSAL_LIMIT
 import app.solstone.core.pl.REFUSAL_SPACING_MILLIS
 import app.solstone.core.pl.RelayAccessRefreshCoordinator
 import app.solstone.core.pl.UnknownJournalException
+import app.solstone.core.pl.UnknownJournalSightings
 import app.solstone.core.sources.MAIN_STREAM
 import app.solstone.platform.identity.file.FileClientCredentialStore
 import app.solstone.platform.identity.file.FileEndpointStore
@@ -42,6 +44,9 @@ import java.io.Closeable
 import java.io.File
 import java.net.ConnectException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -84,6 +89,254 @@ class SyncRefusalRuleTest {
         DialDiagnostics.sink = null
         workerLog = { _, _, _ -> }
         JournalConfirmationGrandfather.resetForTest()
+    }
+
+    @Test
+    fun thirdAddressDeliversWhileTwoEarlierOpensAreStillBlocked() {
+        val third = DirectEndpoint("10.0.0.3", 7657)
+        val (stores, graph) = paired("sha256:cert-a", listOf(LAN_1, LAN_2, third))
+        confirmCurrentJournal(graph, stores.journalConfirmationStore, "sha256:cert-a")
+        val drain = queued()
+        val release = CountDownLatch(1)
+        val closed = CountDownLatch(2)
+        val started = CountDownLatch(2)
+        val ingests = AtomicInteger()
+        val loserRequests = AtomicInteger()
+        val relays = AtomicInteger()
+        try {
+            val result = run(stores, drain) { route ->
+                when {
+                    route is SyncTransport.Relay -> {
+                        relays.incrementAndGet()
+                        throw ConnectException()
+                    }
+                    route == SyncTransport.Direct(direct(third)) -> {
+                        check(started.await(5, TimeUnit.SECONDS))
+                        Journal(drains = true, onRequest = { if (it == INGEST_PATH) ingests.incrementAndGet() })
+                    }
+                    else -> {
+                        started.countDown()
+                        check(release.await(5, TimeUnit.SECONDS)) { "delivery waited for a silent address" }
+                        Journal(onRequest = { loserRequests.incrementAndGet() }, onClose = { closed.countDown() })
+                    }
+                }
+            }
+            assertEquals(SyncOutcome.SUCCESS, result)
+            assertEquals(1, ingests.get())
+            assertEquals(QueueState.EVICTED, drain.row(SEGMENT).state)
+        } finally {
+            release.countDown()
+        }
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
+        assertEquals(0, loserRequests.get())
+        assertEquals(0, relays.get())
+    }
+
+    @Test
+    fun bothSilentAddressesOverlapBeforeOneRelayFallback() {
+        val (stores, _) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
+        val started = CountDownLatch(2)
+        val failed = AtomicInteger()
+        val relayOpens = AtomicInteger()
+        val result = run(stores) { route ->
+            when (route) {
+                is SyncTransport.Direct -> {
+                    started.countDown()
+                    check(started.await(5, TimeUnit.SECONDS)) { "serial direct dials" }
+                    failed.incrementAndGet()
+                    throw ConnectException()
+                }
+                is SyncTransport.Relay -> {
+                    check(failed.get() == 2 && route.deviceToken == "token-1")
+                    relayOpens.incrementAndGet()
+                    Journal(status = 503)
+                }
+            }
+        }
+        assertEquals(SyncOutcome.RETRY, result)
+        assertEquals(1, relayOpens.get())
+    }
+
+    @Test
+    fun promptFirstAddressDoesNotStartAnAlternative() {
+        val (stores, _) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
+        val opened = CopyOnWriteArrayList<SyncTransport>()
+        run(stores) { route ->
+            opened += route
+            Journal(status = 503)
+        }
+        assertEquals(listOf<SyncTransport>(SyncTransport.Direct(direct(LAN_1))), opened)
+    }
+
+    @Test
+    fun firstNativeVerdictOwnsTheResultEvenWhenAnotherOpenReturnsFirst() {
+        val first = SyncTransport.Direct(direct(LAN_1))
+        val second = SyncTransport.Direct(direct(LAN_2))
+        for (refused in listOf(false, true)) {
+            val attempt = JournalAttempt.untracked(PairingGeneration(HOME_A, "sha256:cert-a"))
+            val otherStarted = CountDownLatch(1)
+            val decided = CountDownLatch(1)
+            val otherClosed = CountDownLatch(1)
+            val failure = JournalRefusalException(HandshakeFailure.TLS_ACCESS_DENIED, 49)
+            val result = runCatching {
+                DirectSyncDial(attempt, null).connect(listOf(first, second), { true }) { route, listener ->
+                    if (route == first) {
+                        check(otherStarted.await(5, TimeUnit.SECONDS))
+                        if (refused) listener.onRefused(failure) else listener.onAccepted()
+                        decided.countDown()
+                        check(otherClosed.await(5, TimeUnit.SECONDS))
+                        if (refused) throw failure
+                        toCloseableClient(Journal())
+                    } else {
+                        otherStarted.countDown()
+                        check(decided.await(5, TimeUnit.SECONDS))
+                        listener.onAccepted()
+                        toCloseableClient(Journal(onClose = { otherClosed.countDown() }))
+                    }
+                }
+            }
+            assertTrue(attempt.decided)
+            if (refused) {
+                assertEquals(failure, result.exceptionOrNull())
+                assertEquals(HandshakeFailure.TLS_ACCESS_DENIED, attempt.refusal)
+            } else {
+                val (route, client) = result.getOrThrow()
+                client.use { assertEquals(first, route) }
+                assertNull(attempt.refusal)
+            }
+        }
+    }
+
+    @Test
+    fun refusalSurvivesCancellationWhileTheNativeSessionIsClosing() {
+        val (stores, _) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
+        val pairing = PairingGeneration(HOME_A, "sha256:cert-a")
+        val attempt = stores.handshakeGuard!!.begin(pairing)
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean()
+        val release = CountDownLatch(1)
+        val routes = listOf(LAN_1, LAN_2).map { SyncTransport.Direct(direct(it)) }
+        try {
+            kotlin.test.assertFailsWith<java.io.InterruptedIOException> {
+                DirectSyncDial(attempt, null).connect(routes, { !cancelled.get() }) { _, listener ->
+                    val failure = JournalRefusalException(HandshakeFailure.TLS_ACCESS_DENIED, 49)
+                    listener.onRefused(failure)
+                    cancelled.set(true)
+                    check(release.await(5, TimeUnit.SECONDS))
+                    throw failure
+                }
+            }
+            assertTrue(stores(graph()).handshakeGuard!!.stopped(pairing))
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun revocationDuringOpenPreventsRequestsAndRelayFallback() {
+        val (stores, graph) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
+        val opened = CopyOnWriteArrayList<SyncTransport>()
+        val requests = AtomicInteger()
+        run(stores) { route ->
+            opened += route
+            graph.revokePairing(PairingGeneration(HOME_A, "sha256:cert-a"))
+            Journal(onRequest = { requests.incrementAndGet() })
+        }
+        assertEquals(IdentityState.REVOKED, state(stores))
+        assertEquals(listOf<SyncTransport>(SyncTransport.Direct(direct(LAN_1))), opened)
+        assertEquals(0, requests.get())
+    }
+
+    @Test
+    fun relayTokenRotationDuringOpenKeepsDirectAccess() {
+        val (stores, graph) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
+        val requests = AtomicInteger()
+        run(stores) { route ->
+            check(route is SyncTransport.Direct)
+            graph.updateRelayAccess(PairingGeneration(HOME_A, "sha256:cert-a"), "https://link.solstone.app", "new", null)
+            Journal(status = 503, onRequest = { requests.incrementAndGet() })
+        }
+        assertEquals("new", stores.identityMutator.accessSnapshot()?.home?.deviceToken)
+        assertTrue(requests.get() > 0)
+    }
+
+    @Test
+    fun failedSecondAddressReleasesTheThirdWhileTheFirstIsSilent() {
+        val routes = listOf(LAN_1, LAN_2, DirectEndpoint("10.0.0.3", 7657)).map { SyncTransport.Direct(direct(it)) }
+        val attempt = JournalAttempt.untracked(PairingGeneration(HOME_A, "sha256:cert-a"))
+        val release = CountDownLatch(1)
+        val now = java.util.concurrent.atomic.AtomicLong()
+        val dial = DirectSyncDial(attempt, null, nanoTime = now::get)
+        try {
+            val (winner, client) = dial.connect(routes, { true }) { route, _ ->
+                when (route) {
+                    routes[0] -> {
+                        // Advance past one stagger only. A second stagger never elapses.
+                        now.set(TimeUnit.SECONDS.toNanos(1))
+                        check(release.await(5, TimeUnit.SECONDS))
+                        throw ConnectException()
+                    }
+                    routes[1] -> throw ConnectException()
+                    else -> toCloseableClient(Journal())
+                }
+            }
+            client.use { assertEquals(routes[2], winner) }
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun lateUnknownJournalKeepsItsNoticeWithoutReplacingTheWinner() {
+        val routes = listOf(LAN_1, LAN_2).map { SyncTransport.Direct(direct(it)) }
+        val attempt = JournalAttempt.untracked(PairingGeneration(HOME_A, "sha256:cert-a"))
+        val sightings = UnknownJournalSightings()
+        val log = app.solstone.core.pl.DialEventLog(sightings) {}
+        val seen = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        sightings.addListener { seen.countDown() }
+        try {
+            val (winner, client) = DirectSyncDial(attempt, log, sightings).connect(routes, { true }) { route, listener ->
+                if (route == routes.first()) {
+                    check(release.await(5, TimeUnit.SECONDS))
+                    throw UnknownJournalException("10.0.0.1:7657", CLAIM)
+                }
+                listener.onAccepted()
+                toCloseableClient(Journal())
+            }
+            client.use { assertEquals(routes.last(), winner) }
+        } finally {
+            release.countDown()
+        }
+        assertTrue(seen.await(5, TimeUnit.SECONDS))
+        assertEquals(CLAIM, sightings.current().single().claimedJournalId)
+        assertEquals("10.0.0.1:7657", sightings.current().single().address)
+        assertEquals(LAN_2.host to LAN_2.port, log.lastConnectedAddress())
+        assertTrue(attempt.decided)
+        assertNull(attempt.refusal)
+    }
+
+    @Test
+    fun cancellationDuringOpenClosesTheClientAndSkipsFallback() {
+        val (stores, _) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean()
+        val closed = CountDownLatch(1)
+        val opens = AtomicInteger()
+        val requests = AtomicInteger()
+        val result = executeSyncRun(
+            stores = stores,
+            spoolDir = spool,
+            drainStore = queued(),
+            cancelled = cancelled::get,
+            openClient = { _, _ ->
+                opens.incrementAndGet()
+                cancelled.set(true)
+                Journal(onRequest = { requests.incrementAndGet() }, onClose = { closed.countDown() })
+            },
+        )
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
+        assertEquals(1, opens.get())
+        assertEquals(0, requests.get())
+        assertEquals(SyncOutcome.RETRY, result.outcome)
     }
 
     // Falsified by dialling on after a verdict: the relay would be tried for a LAN refusal (and the
@@ -321,9 +574,12 @@ class SyncRefusalRuleTest {
         private val statusBody: String = "",
         private val statusFailure: Exception? = null,
         private val drains: Boolean = false,
+        private val onRequest: (String) -> Unit = {},
+        private val onClose: () -> Unit = {},
     ) : PlHttpClient, Closeable {
-        override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse =
-            when {
+        override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
+            onRequest(path)
+            return when {
                 path == "/app/network/api/status" -> statusFailure?.let { throw it }
                     ?: HttpResponse(status, emptyMap(), statusBody.toByteArray())
                 drains && path.startsWith(SEGMENTS_PATH) -> HttpResponse(
@@ -338,8 +594,9 @@ class SyncRefusalRuleTest {
                 )
                 else -> HttpResponse(200, emptyMap(), ByteArray(0))
             }
+        }
 
-        override fun close() = Unit
+        override fun close() = onClose()
     }
 
     private companion object {
