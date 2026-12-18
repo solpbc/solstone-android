@@ -350,10 +350,14 @@ changelog-notes:
 # Build the signed phone APK on the remote host and pull it back to ./artifacts/, with the R8
 # mapping from the same build: published stack traces are obfuscated, and retrace needs it.
 # (The release/sign toolchain lives on the build host; gh + git live on the caller.)
+# Select the same connection modes for the direct APK and the Play bundle.
+ifeq ($(SOLSTONE_SPL2),1)
+pull-phone-apk pull-phone-aab: PHONE_PAIRING_FLAG := -Psolstone.spl2.release=true
+endif
 pull-phone-apk: override SURFACE = phone
 pull-wear-apk: override SURFACE = wear
 pull-phone-apk pull-wear-apk: sync-android-host
-	ssh $(ANDROID_REMOTE_HOST) 'cd $(ANDROID_REMOTE_PROJECT) && source ~/android-dev/env.sh && ./gradlew :apps:$(RELEASE_MODULE):assemble$(RELEASE_TASK_VARIANT)'
+	ssh $(ANDROID_REMOTE_HOST) 'cd $(ANDROID_REMOTE_PROJECT) && source ~/android-dev/env.sh && ./gradlew $(PHONE_PAIRING_FLAG) :apps:$(RELEASE_MODULE):assemble$(RELEASE_TASK_VARIANT)'
 	mkdir -p $(ARTIFACTS)
 	scp $(ANDROID_REMOTE_HOST):$(ANDROID_REMOTE_PROJECT)/apps/$(RELEASE_MODULE)/build/outputs/apk/$(RELEASE_APK_DIR)/$(RELEASE_MODULE)-$(RELEASE_VARIANT).apk $(RELEASE_APK_LOCAL)
 	scp $(ANDROID_REMOTE_HOST):$(ANDROID_REMOTE_PROJECT)/apps/$(RELEASE_MODULE)/build/outputs/mapping/$(RELEASE_VARIANT_DIR)/mapping.txt $(RELEASE_MAPPING_LOCAL)
@@ -423,7 +427,7 @@ PHONE_UNIVERSAL_APK_LOCAL := $(ARTIFACTS)/phone-real-release-universal.apk
 pull-phone-aab: override SURFACE = phone
 pull-wear-aab: override SURFACE = wear
 pull-phone-aab pull-wear-aab: sync-android-host
-	ssh $(ANDROID_REMOTE_HOST) 'cd $(ANDROID_REMOTE_PROJECT) && source ~/android-dev/env.sh && ./gradlew :apps:$(RELEASE_MODULE):bundle$(RELEASE_TASK_VARIANT) :apps:$(RELEASE_MODULE):package$(RELEASE_TASK_VARIANT)UniversalApk'
+	ssh $(ANDROID_REMOTE_HOST) 'cd $(ANDROID_REMOTE_PROJECT) && source ~/android-dev/env.sh && ./gradlew $(PHONE_PAIRING_FLAG) :apps:$(RELEASE_MODULE):bundle$(RELEASE_TASK_VARIANT) :apps:$(RELEASE_MODULE):package$(RELEASE_TASK_VARIANT)UniversalApk'
 	mkdir -p $(ARTIFACTS)
 	scp $(ANDROID_REMOTE_HOST):$(ANDROID_REMOTE_PROJECT)/apps/$(RELEASE_MODULE)/build/outputs/bundle/$(RELEASE_VARIANT_DIR)/$(RELEASE_MODULE)-$(RELEASE_VARIANT).aab $(RELEASE_AAB_LOCAL)
 	scp $(ANDROID_REMOTE_HOST):$(ANDROID_REMOTE_PROJECT)/apps/$(RELEASE_MODULE)/build/outputs/apk_from_bundle/$(RELEASE_VARIANT_DIR)/$(RELEASE_MODULE)-$(RELEASE_VARIANT)-universal.apk $(RELEASE_UNIVERSAL_LOCAL)
