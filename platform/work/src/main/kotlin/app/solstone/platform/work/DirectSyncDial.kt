@@ -60,7 +60,7 @@ internal class DirectSyncDial(
             )
 
         if (transport is SyncTransport.Relay || credentials.directCandidates.size <= 1) {
-            return recordDial(log, transport) { open(transport, attempt) }
+            return recordDial(log, transport, epoch) { open(transport, attempt) }
         }
         val (winner, client) = connect(
             credentials.directCandidates.map { SyncTransport.Direct(it) },
@@ -167,7 +167,7 @@ internal class DirectSyncDial(
                 val client = checkNotNull(result).getOrThrow()
                 if (Thread.currentThread().isInterrupted || !current()) throw InterruptedIOException()
                 val route = selected.route
-                log?.record(route.endpoint.host, route.endpoint.port, DialOutcome.CONNECTED)
+                log?.record(route.endpoint.host, route.endpoint.port, DialOutcome.CONNECTED, startedAt = epoch)
                 handedOff = true
                 route to client
             }

@@ -338,6 +338,29 @@ class SyncRefusalRuleTest {
     }
 
     @Test
+    fun anOldDirectSuccessOrRelayRefusalCannotClearTheNewPairingsNotice() {
+        val (stores, _) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
+        val credentials = recoverSyncCredentials(stores.publisher) as SyncCredentials.Ready
+        val attempt = JournalAttempt.untracked(PairingGeneration(HOME_A, "sha256:cert-a"))
+        val sightings = UnknownJournalSightings()
+        val log = app.solstone.core.pl.DialEventLog(sightings) {}
+        val dial = DirectSyncDial(attempt, log, sightings)
+        val address = "10.0.0.1:7657"
+        sightings.clear()
+        sightings.seen(address, null)
+        sightings.seen(null, null)
+        dial.openWorkerClient(credentials.transport, credentials, stores.identityMutator, { _, _ -> Journal() }).close()
+        val relay = SyncTransport.Relay("https://link.solstone.app", HOME_A, "token-1")
+        kotlin.test.assertFailsWith<JournalRefusalException> {
+            dial.openWorkerClient(relay, credentials, stores.identityMutator, { _, _ ->
+                throw JournalRefusalException(HandshakeFailure.TLS_ACCESS_DENIED, 49)
+            })
+        }
+        assertEquals(listOf(address, null), sightings.current().map { it.address })
+        assertNull(log.lastConnectedAddress())
+    }
+
+    @Test
     fun cancellationDuringOpenClosesTheClientAndSkipsFallback() {
         val (stores, _) = paired("sha256:cert-a", listOf(LAN_1, LAN_2))
         val cancelled = java.util.concurrent.atomic.AtomicBoolean()

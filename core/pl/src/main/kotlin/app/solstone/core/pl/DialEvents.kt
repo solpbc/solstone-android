@@ -88,8 +88,17 @@ class DialEventLog(
     fun sightingEpoch(): Long? = sightings?.epoch
 
     /** [throughRelay] says [host]:[port] is the relay's own address, not one the journal answers at. */
-    fun record(host: String, port: Int, outcome: DialOutcome, throughRelay: Boolean = false) {
-        if (outcome == DialOutcome.CONNECTED) sightings?.reached(sightingAddress(host, port, throughRelay))
+    fun record(
+        host: String,
+        port: Int,
+        outcome: DialOutcome,
+        throughRelay: Boolean = false,
+        startedAt: Long? = sightingEpoch(),
+    ) {
+        if (sightings != null && startedAt != null && startedAt != sightings.epoch) return
+        if (outcome == DialOutcome.CONNECTED) {
+            sightings?.let { it.reached(sightingAddress(host, port, throughRelay), startedAt ?: it.epoch) }
+        }
         recordDial(host, port, outcome)
     }
 
@@ -120,13 +129,16 @@ class DialEventLog(
         throughRelay: Boolean = false,
         startedAt: Long? = sightingEpoch(),
     ) {
+        if (sightings != null && startedAt != null && startedAt != sightings.epoch) return
         val unknown = unknownJournalIn(failure)
         if (unknown != null) {
             recordUnknownJournal(host, port, unknown.claimedJournalId, throughRelay, startedAt)
         } else {
             // A refusal comes from the paired journal itself, proven against the pinned CA.
-            if (journalRefusalIn(failure) != null) sightings?.reached(sightingAddress(host, port, throughRelay))
-            record(host, port, classifyDialFailure(failure))
+            if (journalRefusalIn(failure) != null) {
+                sightings?.let { it.reached(sightingAddress(host, port, throughRelay), startedAt ?: it.epoch) }
+            }
+            record(host, port, classifyDialFailure(failure), throughRelay, startedAt)
         }
     }
 

@@ -39,16 +39,20 @@ fun SyncTransport.dialAddress(): DirectEndpoint? =
     }
 
 /** Runs [open] for [transport], recording the dial's outcome in [log]. Rethrows any failure. */
-fun <T> recordDial(log: DialEventLog?, transport: SyncTransport, open: () -> T): T {
+fun <T> recordDial(
+    log: DialEventLog?,
+    transport: SyncTransport,
+    startedAt: Long? = log?.sightingEpoch(),
+    open: () -> T,
+): T {
     val address = if (log == null) null else transport.dialAddress()
     val throughRelay = transport is SyncTransport.Relay
-    val startedAt = log?.sightingEpoch()
     val opened = try {
         open()
     } catch (e: Throwable) {
         if (address != null) log?.recordFailure(address.host, address.port, e, throughRelay, startedAt)
         throw e
     }
-    if (address != null) log?.record(address.host, address.port, DialOutcome.CONNECTED, throughRelay)
+    if (address != null) log?.record(address.host, address.port, DialOutcome.CONNECTED, throughRelay, startedAt)
     return opened
 }

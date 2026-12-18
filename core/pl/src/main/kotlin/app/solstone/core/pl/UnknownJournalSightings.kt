@@ -82,8 +82,8 @@ class UnknownJournalSightings(
     }
 
     /** A dial to [address], or through the relay when null, reached the paired journal. */
-    fun reached(address: String?) {
-        val removed = synchronized(lock) { rows.remove(address) != null }
+    fun reached(address: String?, startedAt: Long = epoch) {
+        val removed = synchronized(lock) { startedAt == epoch && rows.remove(address) != null }
         if (removed) notifyListeners()
     }
 
