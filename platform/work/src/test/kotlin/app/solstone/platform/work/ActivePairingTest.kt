@@ -20,6 +20,7 @@ import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.PairingLease
 import app.solstone.core.identity.PairingProvenance
 import app.solstone.core.identity.PairingPublisher
+import app.solstone.core.identity.PersistenceIssue
 import app.solstone.core.identity.PushKeyAccess
 import app.solstone.core.identity.StoreInspectResult
 import app.solstone.core.identity.SubscriptionHandle
@@ -266,6 +267,111 @@ class ActivePairingTest {
         assertFailsWith<IOException> { s.openAuthorizedClient(legacyPairing) }
         unavailableRelease.countDown()
         worker.join(5_000)
+    }
+
+    private fun otherLegacySnapshot() =
+        legacySnapshot().let { it.copy(home = it.home.copy(instanceId = "other-home", clientCertFingerprint = "sha256:other")) }
+
+    @Test fun pushControlsApplyToAPhoneWithNoPairing() {
+        val pub = StaticPublisher(PairingGraphSnapshot.Absent(0L))
+        val s = stores(publisher = pub, keyedEnabled = true, keyedOverride = KeyedJournal.forTest())
+        val guard = s.journalPushControls(pub.snap) { true }
+        assertTrue(guard())
+        // A later snapshot of the same unpaired phone is still unpaired.
+        pub.snap = PairingGraphSnapshot.Absent(4L)
+        assertTrue(guard())
+    }
+
+    @Test fun pushControlsWaitUntilNoKeyedPairingIsStoredOrUnderWay() {
+        val absent = PairingGraphSnapshot.Absent(0L)
+        var keyedEmpty = false
+        val s = stores(keyedEnabled = true, keyedOverride = KeyedJournal.forTest())
+        val guard = s.journalPushControls(absent) { keyedEmpty }
+        assertFalse(guard())
+        keyedEmpty = true
+        assertTrue(guard())
+        keyedEmpty = false
+        assertFalse(guard())
+    }
+
+    @Test fun pushControlsAreWithheldWhileTheLegacyPairingIsUncertain() {
+        val absent = PairingGraphSnapshot.Absent(0L)
+        val uncertain = PairingGraphSnapshot.Uncertain(1L, PersistenceIssue.PERSISTENCE_FAILED)
+        val s = stores(StaticPublisher(uncertain), keyedEnabled = true, keyedOverride = KeyedJournal.forTest())
+        for (shown in listOf(absent, uncertain, legacySnapshot())) assertFalse(s.journalPushControls(shown) { true }())
+    }
+
+    @Test fun pushControlsFollowTheLegacyPairingWhateverTheKeyedSlotReads() {
+        val pub = StaticPublisher(legacySnapshot())
+        val s = stores(publisher = pub, keyedEnabled = true, keyedOverride = KeyedJournal.forTest())
+        for (empty in listOf(true, false)) assertTrue(s.journalPushControls(pub.snap) { empty }())
+    }
+
+    @Test fun aDelayedPushActionStopsAfterTheOwnerChangesPairing() {
+        val none = PairingGraphSnapshot.Absent(0L)
+        val states = listOf(none, legacySnapshot(), otherLegacySnapshot())
+        for (before in states) for (after in states - before) {
+            val pub = StaticPublisher(before)
+            val s = stores(publisher = pub, keyedEnabled = true, keyedOverride = KeyedJournal.forTest())
+            // The screen's own snapshot moves with the publisher. The guard must not.
+            var onScreen: PairingGraphSnapshot = pub.snap
+            val guard = s.journalPushControls(onScreen) { true }
+            assertTrue(guard())
+            pub.snap = after
+            onScreen = after
+            assertFalse(guard())
+            assertTrue(s.journalPushControls(onScreen) { true }())
+        }
+    }
+
+    @Test fun pushControlsAreWithheldForEveryLiveKeyedState() {
+        var removed = false
+        val keyed = KeyedJournal.forTest()
+        val pub = StaticPublisher(PairingGraphSnapshot.Absent(0L))
+        val s = stores(publisher = pub, keyedEnabled = true, keyedOverride = keyed)
+        fun withheld() {
+            for (shown in listOf(PairingGraphSnapshot.Absent(0L), legacySnapshot())) {
+                pub.snap = shown
+                assertFalse(s.journalPushControls(shown) { true }())
+            }
+        }
+        val admission = keyed.state.adopt(
+            keyedPairing, "sha256:keyed-ca", fakeClient(), fakeBrowser(), { removed }, { false },
+        ) as KeyedJournal.Admission
+        withheld()
+        removed = true
+        admission.close()
+        assertTrue(keyed.observed.value is KeyedJournal.Removed)
+        withheld()
+
+        // The moment between an admission starting and settling.
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val racing = object : JournalBrowserUpstream by fakeBrowser() {
+            override val isPoisoned: Boolean
+                get() {
+                    entered.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    return true
+                }
+        }
+        assertTrue(keyed.acknowledge(keyed.observed.value as KeyedJournal.Removed))
+        val worker = Thread {
+            keyed.state.adopt(keyedPairing, "sha256:keyed-ca", fakeClient(), racing, { false }, { false })
+        }.apply { start() }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertSame(KeyedJournal.Unavailable, keyed.observed.value)
+            withheld()
+        } finally {
+            release.countDown()
+            worker.join(5_000)
+        }
+    }
+
+    @Test fun pushControlsAreUnconditionalWithoutKeyedPairing() {
+        val s = stores(publisher = StaticPublisher(legacySnapshot()), keyedEnabled = false)
+        assertTrue(s.journalPushControls(PairingGraphSnapshot.Absent(0L)) { false }())
     }
 
     @Test fun defaultAcquireKeyedHonorsStopOnFastPath() {

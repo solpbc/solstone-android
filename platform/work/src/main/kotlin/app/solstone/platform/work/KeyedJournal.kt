@@ -84,6 +84,9 @@ class KeyedJournal private constructor(
         return publish(start, loaded)
     }
 
+    /** See [KeyedSetup.vacant]. Call off the main thread. */
+    fun vacant(): Boolean = setup?.vacant() == true
+
     sealed interface Result
     object Empty : Result
     object Unavailable : Result

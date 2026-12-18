@@ -129,6 +129,25 @@ fun SyncStores.displayPairing(includeOfflineKeyed: Boolean = false): ActivePairi
     )
 }
 
+/**
+ * A guard for the journal notification controls of the pairing [shown] to the owner. A keyed pairing
+ * has no push registration, so the controls apply only with no keyed state: for the legacy pairing
+ * still in place, or for a phone with no pairing at all once [keyedEmpty] confirms that none is
+ * stored or under way. The guard keeps [shown] as it was, so a delayed action that asks again stops
+ * after the owner has changed pairings.
+ */
+fun SyncStores.journalPushControls(shown: PairingGraphSnapshot, keyedEmpty: () -> Boolean): () -> Boolean = guard@{
+    val keyed = activeKeyedJournal() ?: return@guard true
+    if (keyed.observed.value !== KeyedJournal.Empty) return@guard false
+    val current = publisher.currentSnapshot()
+    when (shown) {
+        is PairingGraphSnapshot.Committed ->
+            (current as? PairingGraphSnapshot.Committed)?.pairing == shown.pairing
+        is PairingGraphSnapshot.Absent -> current is PairingGraphSnapshot.Absent && keyedEmpty()
+        is PairingGraphSnapshot.Uncertain -> false
+    }
+}
+
 /** Open an authenticated HTTP client for [expected] using the live keyed admission or legacy graph. */
 fun SyncStores.openAuthorizedClient(
     expected: PairingGeneration,

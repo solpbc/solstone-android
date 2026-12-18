@@ -162,6 +162,7 @@ import app.solstone.observer.formfactor.phone.manualMarkConfirmationRoute
 import app.solstone.core.diagnostics.DiagnosticLogRead
 import app.solstone.platform.work.DialDiagnostics
 import app.solstone.platform.work.forgetPushAfterCleared
+import app.solstone.platform.work.journalPushControls
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.PairingProvenance
 import app.solstone.platform.fgs.ObserverForegroundService
@@ -284,6 +285,7 @@ class PhoneShellActivity : ComponentActivity() {
     private var keyedViewer by mutableStateOf<KeyedJournal.Admission?>(null)
     private var confirmedKeyed by mutableStateOf<KeyedSetup.StoredPairing?>(null)
     private var keyedProbeDone by mutableStateOf(false)
+    private var keyedVacant by mutableStateOf(false)
     private var hasCameraPermission by mutableStateOf(false)
     private var captureOwnerToken: Long = -1L
     private val notificationPrompt by lazy { NotificationPromptStore(this) }
@@ -2117,6 +2119,7 @@ class PhoneShellActivity : ComponentActivity() {
                     confirmedKeyed = null
                 }
                 keyedProbeDone = true
+                keyedVacant = journal != null && withContext(Dispatchers.IO) { journal.vacant() }
             }
             var versionUpdates by remember { mutableStateOf(0L) }
             androidx.compose.runtime.DisposableEffect(stores.journalVersionCoordinator) {
@@ -2325,12 +2328,10 @@ class PhoneShellActivity : ComponentActivity() {
             val openEarlier = remember { { openEarlierNotices() } }
             val retryNotice = remember { { retryHeldNotice() } }
             val onNoticePaneOpened = remember { { ensureNoticeSupportProbed() } }
-            // This generation has no legacy push registration. Also reject a
-            // delayed action after the owner has changed pairings.
-            fun canUsePush(): Boolean = journal == null || (
-                currentPairing != null && journal.observed.value === KeyedJournal.Empty &&
-                    (stores.publisher.currentSnapshot() as? PairingGraphSnapshot.Committed)?.pairing == currentPairing
-                )
+            // Holds the pairing on screen now: a delayed action is rejected after the owner changes it.
+            val canUsePush = stores.journalPushControls(pairingSnapshot) {
+                keyedVacant && approval?.waitingForMark != true && approval?.approvalPending != true
+            }
             val noticeDoor = PhoneNoticeDoor(
                 controlsAvailable = canUsePush(),
                 stateId = noticeDoorState,
@@ -2729,9 +2730,9 @@ class PhoneShellActivity : ComponentActivity() {
                 modifier = if (pairingOpen) Modifier.clearAndSetSemantics {} else Modifier,
                 journalFacts = journalFacts,
                 journalNotificationRow = journalNotificationRow,
-                onChooseJournalDeliveryApp = { if (canUsePush()) pickJournalDistributor(::canUsePush) },
+                onChooseJournalDeliveryApp = { if (canUsePush()) pickJournalDistributor(canUsePush) },
                 journalPushOn = journalPushOn,
-                onJournalPushChange = { on -> if (canUsePush()) setJournalPush(on, ::canUsePush) },
+                onJournalPushChange = { on -> if (canUsePush()) setJournalPush(on, canUsePush) },
                 journalDeliveredBy = journalDeliveredBy,
                 hapticsEnabled = hapticsEnabled,
                 notificationsEnabled = notificationsEnabled,
