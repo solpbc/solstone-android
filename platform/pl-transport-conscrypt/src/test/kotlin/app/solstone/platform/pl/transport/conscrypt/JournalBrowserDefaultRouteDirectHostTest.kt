@@ -43,6 +43,7 @@ import java.net.URI
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -98,11 +99,16 @@ class JournalBrowserDefaultRouteDirectHostTest {
     }
 
     /** Read all frames belonging to one request stream until FLAG_CLOSE, answering stream-0 PING. */
-    private fun readFullRequest(input: InputStream, output: OutputStream, expectedStreamId: Int? = null): Pair<Int, ByteArray> {
+    private fun readFullRequest(
+        input: InputStream,
+        output: OutputStream,
+        expectedStreamId: Int? = null,
+        early: ArrayDeque<Frame> = ArrayDeque(),
+    ): Pair<Int, ByteArray> {
         val out = ByteArrayOutputStream()
         var sid = expectedStreamId ?: -1
         while (true) {
-            val frame = readStreamFrame(input, output)
+            val frame = early.removeFirstOrNull() ?: readStreamFrame(input, output)
             if (sid < 0) sid = frame.streamId
             assertEquals(sid, frame.streamId)
             if ((frame.flags and (FLAG_OPEN or FLAG_DATA)) != 0 && frame.payload.isNotEmpty()) {
@@ -750,6 +756,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 15000 }
         val serverDone = CountDownLatch(1)
         val peerError = AtomicReference<Throwable?>(null)
+        val resets = Semaphore(0)
         val declaredLength = INITIAL_SEND_WINDOW + 2 * 1024 * 1024L
 
         Thread {
@@ -774,8 +781,14 @@ class JournalBrowserDefaultRouteDirectHostTest {
                         output.flush()
 
                         var closeSeen = false
+                        // Streams are independent: the next request can open before this one's RESET is written.
+                        val early = ArrayDeque<Frame>()
                         while (true) {
                             val frame = readStreamFrame(input, output)
+                            if (frame.streamId == streamId + 2) {
+                                early.add(frame)
+                                continue
+                            }
                             assertEquals(streamId, frame.streamId)
                             if ((frame.flags and FLAG_CLOSE) != 0) closeSeen = true
                             if (frame.flags == FLAG_RESET) {
@@ -784,9 +797,11 @@ class JournalBrowserDefaultRouteDirectHostTest {
                             }
                         }
                         assertFalse(closeSeen, "Peer should never see CLOSE on bad source (fault $faultIndex)")
+                        resets.release()
 
                         streamId += 2
-                        val (followSid, _) = readFullRequest(input, output, expectedStreamId = streamId)
+                        val (followSid, _) = readFullRequest(input, output, expectedStreamId = streamId, early = early)
+                        assertTrue(early.isEmpty(), "Frames after CLOSE on stream $followSid")
                         val ok = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK".toByteArray(Charsets.US_ASCII)
                         output.write(encodeFrame(followSid, FLAG_DATA or FLAG_CLOSE, ok))
                         output.flush()
@@ -808,6 +823,12 @@ class JournalBrowserDefaultRouteDirectHostTest {
         )
 
         val executor = Executors.newSingleThreadExecutor()
+        // Session pings keep the peer's read alive, so a RESET that never comes has to be bounded here.
+        fun awaitReset() {
+            if (resets.tryAcquire(15, TimeUnit.SECONDS)) return
+            throw peerError.get() ?: AssertionError("No RESET for the cancelled stream within 15 seconds")
+        }
+        fun followUp(path: String) = executor.submit<HttpResponse> { client.request("GET", path, emptyMap(), null) }
         try {
             // Fault 1: short by 1 byte
             val shortBodyClose = AtomicInteger(0)
@@ -835,7 +856,9 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
             assertEquals(1, shortBodyClose.get())
             assertFalse(client.isPoisoned)
-            assertEquals(200, client.request("GET", "/ok1", emptyMap(), null).status)
+            // After faults 1 and 3 the RESET must come on its own; after fault 2 the next request races it.
+            awaitReset()
+            assertEquals(200, followUp("/ok1").get(15, TimeUnit.SECONDS).status)
 
             // Fault 2: long by 1 byte
             val longBodyClose = AtomicInteger(0)
@@ -865,7 +888,9 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
             assertEquals(1, longBodyClose.get())
             assertFalse(client.isPoisoned)
-            assertEquals(200, client.request("GET", "/ok2", emptyMap(), null).status)
+            val ok2 = followUp("/ok2")
+            awaitReset()
+            assertEquals(200, ok2.get(15, TimeUnit.SECONDS).status)
 
             // Fault 3: throws after grant
             val throwingBodyClose = AtomicInteger(0)
@@ -894,8 +919,10 @@ class JournalBrowserDefaultRouteDirectHostTest {
             }
             assertEquals(1, throwingBodyClose.get())
             assertFalse(client.isPoisoned)
-            assertEquals(200, client.request("GET", "/ok3", emptyMap(), null).status)
+            awaitReset()
+            assertEquals(200, followUp("/ok3").get(15, TimeUnit.SECONDS).status)
         } finally {
+            client.close()
             executor.shutdownNow()
         }
 
@@ -988,6 +1015,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
         val serverSocket = fixture.createServerSslServerSocket(0, needClientAuth = true).apply { soTimeout = 15000 }
         val serverDone = CountDownLatch(1)
         val peerError = AtomicReference<Throwable?>(null)
+        val resetSeen = CountDownLatch(1)
 
         Thread {
             try {
@@ -1015,6 +1043,7 @@ class JournalBrowserDefaultRouteDirectHostTest {
                     assertEquals(3, reset3.streamId)
                     assertEquals(FLAG_RESET, reset3.flags)
                     assertEquals(byteArrayOf(0x05).toList(), reset3.payload.toList())
+                    resetSeen.countDown()
 
                     // 3. Poison the session: on stream 5, send FLAG_RESERVED
                     val (sid5, _) = readFullRequest(input, output, expectedStreamId = 5)
@@ -1072,6 +1101,12 @@ class JournalBrowserDefaultRouteDirectHostTest {
         assertEquals(1, bigBodyCloseCount.get())
         assertFalse(client.isPoisoned)
 
+        // The next request could otherwise open before stream 3's RESET is written.
+        if (!resetSeen.await(15, TimeUnit.SECONDS)) {
+            val error = peerError.get() ?: AssertionError("No RESET for the cancelled stream within 15 seconds")
+            client.close()
+            throw error
+        }
         assertFailsWith<IOException> {
             client.request("GET", "/trigger-poison", emptyMap(), null)
         }
