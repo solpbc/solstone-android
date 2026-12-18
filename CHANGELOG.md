@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- if a Garmin watch re-sent audio from the start after missing a reply, only the earlier part could stay on your phone while the solstone app still told the watch the rest arrived. it now checks each re-sent piece first, and both recordings stay on your phone waiting for your journal if two different ones have the same ID.
+
 ## [2.1.75] - 2026-12-18
 
 ### Added

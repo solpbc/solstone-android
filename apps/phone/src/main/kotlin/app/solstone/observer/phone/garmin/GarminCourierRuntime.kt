@@ -21,7 +21,6 @@ import com.garmin.android.connectiq.ConnectIQ
 import com.garmin.android.connectiq.IQApp
 import com.garmin.android.connectiq.IQDevice
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -71,8 +70,7 @@ object GarminCourierRuntime {
 
     private val sdkInitialized = AtomicBoolean(false)
     private val sdkInitRequested = AtomicBoolean(false)
-    private val pendingDoorbells = ConcurrentHashMap<Long, PendingDoorbell>()
-    private val pendingColdAcks = ConcurrentHashMap<Long, PendingAck>()
+    private val ackGate = GarminAckGate<PendingDoorbell, PendingAck>()
     private val lastAppInfoProbeMs = AtomicLong(0L)
 
     @Volatile
@@ -292,6 +290,14 @@ object GarminCourierRuntime {
             commitToWatchCustody(appCtx, bundle)
         }
         val action = spool.onSlab(device.deviceIdentifier, rawBytes)
+        if (GarminAckGate.isAckCeilingAction(action)) {
+            val cancelled = ackGate.applyAckCeiling(device.deviceIdentifier, action.ackSeq)
+            cancelled.doorbell?.let { prev ->
+                prev.future.cancel(false)
+                prev.completion?.complete()
+            }
+            cancelled.coldAck?.completion?.complete()
+        }
         if (action.rejectedReason == "version_mismatch" && action.watchProtoVer >= 0) {
             contactStore.recordGarminContact(
                 epochMs = nowMs,
@@ -325,17 +331,13 @@ object GarminCourierRuntime {
         val database = openSolstonePersistenceDatabase(appCtx)
         return try {
             val publisher = WatchCustodyPublisher(spoolPath, stagingPath, database.segmentDao())
-            when (val res = publisher.publishDecoded(bundle) {
+            val res = publisher.publishDecoded(bundle) {
                 SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
-            }) {
-                is PublishBundleResult.Ack -> {
-                    SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
-                    GarminSlabSpool.CommitOutcome.Committed
-                }
-                is PublishBundleResult.Conflict -> GarminSlabSpool.CommitOutcome.Duplicate
-                is PublishBundleResult.VersionMismatch -> GarminSlabSpool.CommitOutcome.Failed("version_mismatch")
-                is PublishBundleResult.Rejected -> GarminSlabSpool.CommitOutcome.Failed(res.reason)
             }
+            if (res is PublishBundleResult.Ack) {
+                SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
+            }
+            mapWatchPublishResult(res)
         } catch (t: Throwable) {
             GarminSlabSpool.CommitOutcome.Failed(t.javaClass.simpleName)
         } finally {
@@ -352,11 +354,12 @@ object GarminCourierRuntime {
         completion: OnceCompletion?,
     ) {
         if (!sdkInitialized.get() || connectIQ == null) {
-            val prev = pendingColdAcks.put(
+            val released = ackGate.putColdAck(
                 device.deviceIdentifier,
+                ackSeq,
                 PendingAck(device, app, ackSeq, isBgOrigin, completion),
             )
-            prev?.completion?.complete()
+            released?.completion?.complete()
             startSdkOnMain(appCtx)
             return
         }
@@ -373,14 +376,18 @@ object GarminCourierRuntime {
         ackSeq: Long,
         completion: OnceCompletion?,
     ) {
-        pendingDoorbells.remove(device.deviceIdentifier)?.let { prev ->
+        if (!ackGate.shouldSendAck(device.deviceIdentifier, ackSeq)) {
+            completion?.complete()
+            return
+        }
+        ackGate.removeDoorbell(device.deviceIdentifier)?.let { prev ->
             prev.future.cancel(false)
             prev.completion?.complete()
         }
         val entryRef = java.util.concurrent.atomic.AtomicReference<PendingDoorbell?>(null)
         val future = ioExecutor.schedule(
             {
-                entryRef.get()?.let { pendingDoorbells.remove(device.deviceIdentifier, it) }
+                entryRef.get()?.let { ackGate.removeDoorbellIfSame(device.deviceIdentifier, it) }
                 sendAckNow(device, app, ackSeq, completion)
             },
             GarminSlv3Protocol.BG_DOORBELL_DELAY_MS,
@@ -388,7 +395,7 @@ object GarminCourierRuntime {
         )
         val entry = PendingDoorbell(future, completion)
         entryRef.set(entry)
-        val displaced = pendingDoorbells.put(device.deviceIdentifier, entry)
+        val displaced = ackGate.putDoorbell(device.deviceIdentifier, ackSeq, entry)
         if (displaced != null) {
             displaced.future.cancel(false)
             displaced.completion?.complete()
@@ -401,6 +408,10 @@ object GarminCourierRuntime {
         ackSeq: Long,
         completion: OnceCompletion?,
     ) {
+        if (!ackGate.shouldSendAck(device.deviceIdentifier, ackSeq)) {
+            completion?.complete()
+            return
+        }
         val ciq = connectIQ
         if (ciq == null || !sdkInitialized.get()) {
             completion?.complete()
@@ -409,6 +420,10 @@ object GarminCourierRuntime {
         val tzPoint = SunZonePointLookup.systemDefaultLatLon100()
         val payload = GarminSlv3Protocol.buildAckPayload(ackSeq, tzPoint)
         val posted = mainHandler.post {
+            if (!ackGate.shouldSendAck(device.deviceIdentifier, ackSeq)) {
+                completion?.complete()
+                return@post
+            }
             try {
                 ciq.sendMessage(device, app, payload) { _, _, _ ->
                     completion?.complete()
@@ -536,21 +551,23 @@ object GarminCourierRuntime {
     }
 
     private fun flushPendingColdAcks() {
-        val keys = pendingColdAcks.keys.toList()
-        for (key in keys) {
-            val pending = pendingColdAcks.remove(key) ?: continue
-            if (pending.isBgOrigin) {
-                scheduleDoorbellAck(pending.device, pending.app, pending.ackSeq, pending.completion)
-            } else {
-                sendAckNow(pending.device, pending.app, pending.ackSeq, pending.completion)
+        ioExecutor.execute {
+            for ((_, tracked) in ackGate.takeAllColdAcks()) {
+                val pending = tracked.payload
+                if (pending.isBgOrigin) {
+                    scheduleDoorbellAck(pending.device, pending.app, pending.ackSeq, pending.completion)
+                } else {
+                    sendAckNow(pending.device, pending.app, pending.ackSeq, pending.completion)
+                }
             }
         }
     }
 
     private fun failPendingColdAcks() {
-        val keys = pendingColdAcks.keys.toList()
-        for (key in keys) {
-            pendingColdAcks.remove(key)?.completion?.complete()
+        ioExecutor.execute {
+            for ((_, tracked) in ackGate.takeAllColdAcks()) {
+                tracked.payload.completion?.complete()
+            }
         }
     }
 }

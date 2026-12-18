@@ -5,6 +5,7 @@ package app.solstone.core.watch.courier
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -32,6 +33,9 @@ object GarminSlv3Protocol {
     const val FLAG_MORE_PENDING = 8
     const val FLAG_BG_ORIGIN = 16
     const val FLAG_SEG_PARTIAL = 32
+    const val VOLATILE_FLAGS_MASK = FLAG_ACK_REQ or FLAG_MORE_PENDING or FLAG_BG_ORIGIN
+    const val CANONICAL_FLAGS_KEEP_MASK = 0xFF xor VOLATILE_FLAGS_MASK
+    const val RING_CAPACITY_SLABS = 960
 
     const val END_NONE = 0
     const val END_USER_STOP = 1
@@ -264,6 +268,67 @@ object GarminSlv3Protocol {
             statusFlags = statusFlags,
             lastEndReason = lastEndReason,
         )
+    }
+
+    /**
+     * Compares two raw SLV3 slabs canonically, ignoring only the volatile header flag bits (`0x1C`)
+     * that the watch may OR in memory on retransmission (`FLAG_ACK_REQ`, `FLAG_MORE_PENDING`, `FLAG_BG_ORIGIN`).
+     */
+    fun slabsCanonicallyEqual(a: ByteArray, b: ByteArray): Boolean {
+        if (a.size != b.size || a.size < HDR_SIZE) return false
+        for (i in 0 until 5) {
+            if (a[i] != b[i]) return false
+        }
+        val fa = a[5].toInt() and CANONICAL_FLAGS_KEEP_MASK
+        val fb = b[5].toInt() and CANONICAL_FLAGS_KEEP_MASK
+        if (fa != fb) return false
+        for (i in 6 until a.size) {
+            if (a[i] != b[i]) return false
+        }
+        return true
+    }
+
+    /** Computes a lowercase 64-hex SHA-256 over canonical SLV3 slab bytes (header byte 5 masked with `0xE3`). */
+    fun canonicalSlabSha256(raw: ByteArray): String {
+        if (raw.size < HDR_SIZE) return sha256Hex(raw)
+        val md = MessageDigest.getInstance("SHA-256")
+        md.update(raw, 0, 5)
+        md.update((raw[5].toInt() and CANONICAL_FLAGS_KEEP_MASK).toByte())
+        md.update(raw, 6, raw.size - 6)
+        return toHexLower(md.digest())
+    }
+
+    /** Computes a lowercase 64-hex SHA-256 over raw bytes. */
+    fun sha256Hex(bytes: ByteArray): String =
+        toHexLower(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    /**
+     * Deterministic bundle identifier for a Garmin watch segment. Pass [audioSha256] only when
+     * disambiguating a reused-ID payload conflict.
+     */
+    fun deterministicBundleId(
+        deviceId: Long,
+        segEpochSec: Long,
+        segId: Int,
+        audioSha256: String? = null,
+    ): String {
+        val base = "garmin-$deviceId-$segEpochSec-$segId"
+        return if (audioSha256 != null) {
+            "$base-sha-${audioSha256.lowercase()}"
+        } else {
+            base
+        }
+    }
+
+    private fun toHexLower(bytes: ByteArray): String {
+        val chars = CharArray(bytes.size * 2)
+        val digits = "0123456789abcdef"
+        for (i in bytes.indices) {
+            val v = bytes[i].toInt() and 0xFF
+            chars[i * 2] = digits[v ushr 4]
+            chars[i * 2 + 1] = digits[v and 0x0F]
+        }
+        return String(chars)
     }
 
     fun buildAckPayload(ackSeq: Long, tzPointLatLon100: IntArray? = null): Map<String, Any> {

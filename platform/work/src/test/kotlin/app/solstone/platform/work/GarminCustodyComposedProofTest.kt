@@ -112,7 +112,7 @@ class GarminCustodyComposedProofTest {
             val spool = GarminSlabSpool(slabDir) { bundle ->
                 when (publisher.publishDecoded(bundle) { followUpCount++ }) {
                     is PublishBundleResult.Ack -> GarminSlabSpool.CommitOutcome.Committed
-                    is PublishBundleResult.Conflict -> GarminSlabSpool.CommitOutcome.Duplicate
+                    is PublishBundleResult.Conflict -> GarminSlabSpool.CommitOutcome.Conflict
                     is PublishBundleResult.VersionMismatch,
                     is PublishBundleResult.Rejected,
                     -> GarminSlabSpool.CommitOutcome.Failed("rejected")
@@ -259,6 +259,168 @@ class GarminCustodyComposedProofTest {
             assertTrue(publisher.publishDecoded(badBundle) is PublishBundleResult.Rejected)
         } finally {
             root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun garminSlv3LostReplyReplayAndReusedIdConflictsPreserveAllAudioInCustody() {
+        fun syntheticPayload(seq: Int, size: Int): ByteArray =
+            ByteArray(size) { i -> ((i * 23 + seq) and 0xFF).toByte() }
+        fun makeSlab(seq: Int, flags: Int, size: Int = 8192, payload: ByteArray = syntheticPayload(seq, size)): ByteArray =
+            GarminSlv3Protocol.encodeSlv3(
+                flags = flags,
+                segId = 1,
+                seq = seq.toLong(),
+                segEpochSec = 1_797_000_000L,
+                tzOffsetMin = -420,
+                relMs = (seq * 2400).toLong(),
+                payload = payload,
+            )
+        fun flipUnsampledByte(data: ByteArray): ByteArray {
+            val copy = data.copyOf()
+            val idx = 7 // fastTag16 samples index 0 and 546 for 8192 bytes, leaving index 7 unsampled
+            copy[idx] = (copy[idx].toInt() xor 0x5A).toByte()
+            assertEquals(
+                GarminSlv3Protocol.fastTag16(data, 0, data.size),
+                GarminSlv3Protocol.fastTag16(copy, 0, copy.size),
+            )
+            return copy
+        }
+
+        // 1. freshRetry through real WatchCustodyPublisher + FileSpoolWriter
+        val freshRoot = Files.createTempDirectory("garmin-custody-fresh-retry")
+        try {
+            val slabDir = freshRoot.resolve("garmin_slabs").toFile()
+            val spoolDir = freshRoot.resolve("spool")
+            val stagingDir = freshRoot.resolve("staging")
+            val dao = InMemorySegmentDao()
+            val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao)
+            fun newSpool() = GarminSlabSpool(slabDir) { bundle ->
+                when (publisher.publishDecoded(bundle)) {
+                    is PublishBundleResult.Ack -> GarminSlabSpool.CommitOutcome.Committed
+                    is PublishBundleResult.Conflict -> GarminSlabSpool.CommitOutcome.Conflict
+                    is PublishBundleResult.VersionMismatch, is PublishBundleResult.Rejected -> GarminSlabSpool.CommitOutcome.Failed("rejected")
+                }
+            }
+            val first = (0 until 8).map { i ->
+                val f = if (i == 0) GarminSlv3Protocol.FLAG_SEG_START else if (i == 7) GarminSlv3Protocol.FLAG_ACK_REQ else 0
+                makeSlab(i, f)
+            }
+            val s1 = newSpool()
+            first.forEach { s1.onSlab(1L, it) }
+            assertEquals(0, dao.segments.size)
+
+            val s2 = newSpool()
+            val replay = first.take(7) + makeSlab(7, GarminSlv3Protocol.FLAG_ACK_REQ or GarminSlv3Protocol.FLAG_MORE_PENDING)
+            replay.forEachIndexed { i, slab ->
+                val r = s2.onSlab(1L, slab)
+                assertTrue(r.ackSeq <= i.toLong())
+                assertEquals(0, r.segmentsCommitted)
+            }
+            val tail = makeSlab(8, GarminSlv3Protocol.FLAG_SEG_END or GarminSlv3Protocol.FLAG_SEG_PARTIAL or GarminSlv3Protocol.FLAG_ACK_REQ, size = 431)
+            val end = s2.onSlab(1L, tail)
+            assertEquals(8L, end.ackSeq)
+            assertEquals(1, dao.segments.size)
+            val row = dao.segments.values.single()
+            val diskBytes = Files.readAllBytes(spoolDir.resolve(row.day).resolve(WATCH_STREAM).resolve(row.dirSegment).resolve("audio.ogg"))
+            val expectedBytes = (0 until 8).fold(ByteArray(0)) { acc, i -> acc + syntheticPayload(i, 8192) } + syntheticPayload(8, 431)
+            assertEquals(65_967, diskBytes.size)
+            assertContentEquals(expectedBytes, diskBytes)
+        } finally {
+            freshRoot.toFile().deleteRecursively()
+        }
+
+        // 2. changed, changedBG, and split across wakes with restart — both payloads retained with distinct dirSegment leaves
+        for (mode in listOf("changed", "changedBG", "splitRestart")) {
+            val root = Files.createTempDirectory("garmin-custody-$mode")
+            try {
+                val slabDir = root.resolve("garmin_slabs").toFile()
+                val spoolDir = root.resolve("spool")
+                val stagingDir = root.resolve("staging")
+                val dao = InMemorySegmentDao()
+                val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao)
+                fun newSpool() = GarminSlabSpool(slabDir) { bundle ->
+                    when (publisher.publishDecoded(bundle)) {
+                        is PublishBundleResult.Ack -> GarminSlabSpool.CommitOutcome.Committed
+                        is PublishBundleResult.Conflict -> GarminSlabSpool.CommitOutcome.Conflict
+                        is PublishBundleResult.VersionMismatch, is PublishBundleResult.Rejected -> GarminSlabSpool.CommitOutcome.Failed("rejected")
+                    }
+                }
+                val origPayloads = (0 until 8).map { syntheticPayload(it, 8192) }
+                val alt1Payload = flipUnsampledByte(origPayloads[1])
+                val tailPayload = syntheticPayload(8, 431)
+
+                val s1 = newSpool()
+                for (i in 0 until 8) {
+                    val f = if (i == 0) GarminSlv3Protocol.FLAG_SEG_START else if (i == 7) GarminSlv3Protocol.FLAG_ACK_REQ else 0
+                    s1.onSlab(1L, makeSlab(i, f, payload = origPayloads[i]))
+                }
+                val bgBit = if (mode == "changedBG") GarminSlv3Protocol.FLAG_BG_ORIGIN else 0
+                val s2 = newSpool()
+                val r0 = s2.onSlab(1L, makeSlab(0, GarminSlv3Protocol.FLAG_SEG_START or bgBit, payload = origPayloads[0]))
+                assertEquals(0L, r0.ackSeq)
+
+                val s3 = if (mode == "splitRestart") newSpool() else s2
+                val r1 = s3.onSlab(1L, makeSlab(1, bgBit, payload = alt1Payload))
+                assertEquals(1L, r1.ackSeq)
+                for (i in 2 until 8) {
+                    val f = (if (i == 7) GarminSlv3Protocol.FLAG_ACK_REQ else 0) or bgBit
+                    s3.onSlab(1L, makeSlab(i, f, payload = origPayloads[i]))
+                }
+                val tail = makeSlab(8, GarminSlv3Protocol.FLAG_SEG_END or GarminSlv3Protocol.FLAG_SEG_PARTIAL or GarminSlv3Protocol.FLAG_ACK_REQ or bgBit, payload = tailPayload)
+                val end = s3.onSlab(1L, tail)
+                assertEquals(8L, end.ackSeq)
+                // Repeated ending deduplicates
+                val dup = s3.onSlab(1L, tail)
+                assertEquals(8L, dup.ackSeq)
+                assertEquals(0, dup.segmentsCommitted)
+
+                assertEquals(2, dao.segments.size, "mode=$mode should preserve both recordings")
+                val rows = dao.segments.values.sortedBy { it.dirSegment }
+                assertTrue(rows[0].dirSegment != rows[1].dirSegment, "mode=$mode distinct dirSegment leaves")
+                val stored = rows.map { r ->
+                    Files.readAllBytes(spoolDir.resolve(r.day).resolve(WATCH_STREAM).resolve(r.dirSegment).resolve("audio.ogg"))
+                }
+                val expectedOrig = origPayloads.fold(ByteArray(0)) { a, b -> a + b }
+                val expectedAlt = origPayloads[0] + alt1Payload + origPayloads.drop(2).fold(ByteArray(0)) { a, b -> a + b } + tailPayload
+                assertTrue(stored.any { it.contentEquals(expectedOrig) }, "mode=$mode kept original partial")
+                assertTrue(stored.any { it.contentEquals(expectedAlt) }, "mode=$mode kept diverging full recording")
+            } finally {
+                root.toFile().deleteRecursively()
+            }
+        }
+
+        // 3. Double conflict fails closed, withholds ACK, retains staged files
+        val dblRoot = Files.createTempDirectory("garmin-custody-dbl-conflict")
+        try {
+            val slabDir = dblRoot.resolve("garmin_slabs").toFile()
+            val spoolDir = dblRoot.resolve("spool")
+            val stagingDir = dblRoot.resolve("staging")
+            val dao = InMemorySegmentDao()
+            val publisher = WatchCustodyPublisher(spoolDir, stagingDir, dao)
+            val payloadB = ByteArray(100) { 0x22 }
+            val shaB = GarminSlv3Protocol.sha256Hex(payloadB)
+            val baseId = GarminSlv3Protocol.deterministicBundleId(1L, 1_797_000_000L, 1)
+            val altId = GarminSlv3Protocol.deterministicBundleId(1L, 1_797_000_000L, 1, shaB)
+            // Pre-insert conflicting receipts for both baseId and altId (simulating double conflict)
+            dao.insertReceipt(WatchBundleReceiptRow(baseId, "0".repeat(64), 1L, "20261211/watch-audio/120000_2", 1_000L))
+            dao.insertReceipt(WatchBundleReceiptRow(altId, "f".repeat(64), 1L, "20261211/watch-audio/120000_2__2", 1_000L))
+
+            val spool = GarminSlabSpool(slabDir) { bundle ->
+                when (publisher.publishDecoded(bundle)) {
+                    is PublishBundleResult.Ack -> GarminSlabSpool.CommitOutcome.Committed
+                    is PublishBundleResult.Conflict -> GarminSlabSpool.CommitOutcome.Conflict
+                    is PublishBundleResult.VersionMismatch, is PublishBundleResult.Rejected -> GarminSlabSpool.CommitOutcome.Failed("rejected")
+                }
+            }
+            val slabB = makeSlab(0, GarminSlv3Protocol.FLAG_SEG_START or GarminSlv3Protocol.FLAG_SEG_END or GarminSlv3Protocol.FLAG_ACK_REQ, payload = payloadB)
+            val res = spool.onSlab(1L, slabB)
+            assertEquals(-1L, res.ackSeq)
+            assertTrue(!res.shouldAck)
+            val staged = slabDir.resolve("dev_1").listFiles()!!.first { it.name.startsWith("seg_") }.resolve("slab_0000000000.bin")
+            assertTrue(staged.isFile)
+        } finally {
+            dblRoot.toFile().deleteRecursively()
         }
     }
 }

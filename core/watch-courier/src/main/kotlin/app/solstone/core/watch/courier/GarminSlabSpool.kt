@@ -6,9 +6,10 @@ package app.solstone.core.watch.courier
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
-import java.security.MessageDigest
+import java.util.Locale
 import java.util.Properties
 
 /**
@@ -17,6 +18,11 @@ import java.util.Properties
  * Durability invariants:
  * - Every valid slab is written atomically (`tmp` + `fsync` + rename) before any cumulative ACK advances.
  * - A segment's closing slab is never acknowledged until `commitBundle` confirms durable phone custody.
+ * - When the watch rewinds to sequence 0 after a lost reply, each replayed slab is verified canonically
+ *   against held open slabs or committed prefix digests (ignoring only volatile header flags `0x1C`)
+ *   before advancing the ACK past it or sealing prior open segments.
+ * - Conflicting payloads under a reused `(deviceId, segEpochSec, segId)` are preserved under a
+ *   deterministic SHA-256-disambiguated `bundleId` rather than silently dropped or spliced.
  * - Duplicate retransmissions are idempotent; out-of-order slabs are held without skipping gaps.
  * - Unsealed segments superseded by a newer `segId` (watch reboot/crash) are recovered as partial
  *   segments stamped with their actual elapsed duration rather than dropped or marked full 300s.
@@ -28,6 +34,7 @@ class GarminSlabSpool(
     sealed interface CommitOutcome {
         data object Committed : CommitOutcome
         data object Duplicate : CommitOutcome
+        data object Conflict : CommitOutcome
         data class Failed(val reason: String) : CommitOutcome
     }
 
@@ -42,182 +49,898 @@ class GarminSlabSpool(
         val queueDrained: Boolean = false,
     )
 
-    private val lock = Any()
+    private data class PrefixDigest(
+        val seq: Long,
+        val sha256: String,
+        val isSegEnd: Boolean,
+    )
 
-    fun onSlab(deviceId: Long, rawSlab: ByteArray): SlabAction = synchronized(lock) {
-        val parsed = GarminSlv3Protocol.parseSlv3(rawSlab)
-            ?: return@synchronized SlabAction(-1L, false, false, false, -1, 0, "not_slv3")
-        if (!parsed.tagOk) {
-            return@synchronized SlabAction(-1L, false, parsed.isBgOrigin, parsed.isMorePending, parsed.protoVer, 0, "tag_mismatch")
-        }
-        if (parsed.protoVer != GarminSlv3Protocol.PROTO_VERSION) {
-            return@synchronized SlabAction(-1L, false, parsed.isBgOrigin, parsed.isMorePending, parsed.protoVer, 0, "version_mismatch")
-        }
+    private data class DeviceState(
+        val contiguousAckSeq: Long = -1L,
+        val replayVerifiedSeq: Long? = null,
+        val replayBaseSeq: Long = -1L,
+        val replayPhase: Int = 0,
+        val replayGen: Long = 0L,
+        val prefixDigests: List<PrefixDigest> = emptyList(),
+    )
 
-        val devDir = File(rootDir, "dev_$deviceId")
-        ensureDir(devDir)
-        val state = readState(devDir)
+    private class StateBox(
+        var current: DeviceState,
+        var persisted: DeviceState,
+    )
 
-        // First slab ever seen from this device (or watch Storage reset back to seq 0)
-        var committed = 0
-        if (state.contiguousAckSeq < 0L) {
-            state.contiguousAckSeq = parsed.seq - 1L
-        } else if (parsed.seq == 0L && state.contiguousAckSeq > 0L) {
-            // Watch Storage was wiped cleanly after a prior session; seal any leftover open segment first
-            val (resetCommitted, allSealed) = sealAllOpenSegments(devDir, deviceId, state)
-            committed += resetCommitted
-            if (!allSealed) {
-                return@synchronized SlabAction(
-                    ackSeq = state.contiguousAckSeq,
-                    shouldAck = false,
-                    isBgOrigin = parsed.isBgOrigin,
-                    isMorePending = parsed.isMorePending,
-                    watchProtoVer = parsed.protoVer,
-                    segmentsCommitted = committed,
-                    rejectedReason = "prior_segment_commit_failed",
-                )
-            }
-            state.contiguousAckSeq = -1L
-        }
+    private class LoadedSlab(
+        val file: File,
+        val segDir: File,
+        val parsed: GarminSlv3Protocol.Slv3Slab,
+        val raw: ByteArray,
+    )
 
-        // Duplicate of already-acknowledged slab: return existing cumulative ACK idempotently
-        if (parsed.seq <= state.contiguousAckSeq) {
-            return@synchronized SlabAction(
-                ackSeq = state.contiguousAckSeq,
-                shouldAck = (parsed.isAckReq || parsed.isBgOrigin) && state.contiguousAckSeq >= 0L,
-                isBgOrigin = parsed.isBgOrigin,
-                isMorePending = parsed.isMorePending,
-                watchProtoVer = parsed.protoVer,
-                segmentsCommitted = 0,
-                queueDrained = parsed.isAckReq && !parsed.isMorePending && state.contiguousAckSeq >= parsed.seq,
-            )
-        }
-
-        // Persist raw slab atomically to disk BEFORE advancing any cursor or ACK
-        val segKey = segmentKey(parsed.segId, parsed.segEpochSec)
-        val segDir = File(devDir, segKey)
-        ensureDir(segDir)
-        val slabFile = File(segDir, slabFileName(parsed.seq))
-        if (!slabFile.isFile) {
-            writeAtomic(slabFile, rawSlab)
-        }
-
-        // Advance contiguous watermark strictly in seq order, recovering orphaned pre-crash segments
-        // only once the contiguous cursor reaches a newer segment without gaps.
-        val (newAck, newlyCommitted) = advanceContiguousAndSeal(devDir, deviceId, state)
-        committed += newlyCommitted
-        state.contiguousAckSeq = newAck
-        writeState(devDir, state)
-
-        SlabAction(
-            ackSeq = state.contiguousAckSeq,
-            shouldAck = (parsed.isAckReq || parsed.isBgOrigin) && state.contiguousAckSeq >= 0L,
-            isBgOrigin = parsed.isBgOrigin,
-            isMorePending = parsed.isMorePending,
-            watchProtoVer = parsed.protoVer,
-            segmentsCommitted = committed,
-            queueDrained = parsed.isAckReq && !parsed.isMorePending && state.contiguousAckSeq >= parsed.seq,
-        )
+    private sealed interface OpenSlabLookup {
+        data class Found(val loaded: LoadedSlab) : OpenSlabLookup
+        data object Missing : OpenSlabLookup
+        data object ReadError : OpenSlabLookup
     }
 
-    fun currentAckSeq(deviceId: Long): Long = synchronized(lock) {
-        val devDir = File(rootDir, "dev_$deviceId")
-        if (!devDir.isDirectory) return@synchronized -1L
-        readState(devDir).contiguousAckSeq
+    private sealed interface HeldSlabLookup {
+        data class Open(val loaded: LoadedSlab) : HeldSlabLookup
+        data class Committed(val sha256: String, val isSegEnd: Boolean) : HeldSlabLookup
+        data object Missing : HeldSlabLookup
+        data object ReadError : HeldSlabLookup
     }
 
     private enum class SegmentCommitStatus {
         COMMITTED,
         SKIPPED,
         FAILED,
+        READ_FAILED,
+        STATE_WRITE_FAILED,
+        STORAGE_UNAVAILABLE,
     }
 
-    private fun advanceContiguousAndSeal(devDir: File, deviceId: Long, state: DeviceState): Pair<Long, Int> {
-        // Index all currently staged slabs on disk by seq
-        val slabIndex = HashMap<Long, Pair<File, GarminSlv3Protocol.Slv3Slab>>()
-        val segDirs = devDir.listFiles { f -> f.isDirectory && f.name.startsWith("seg_") }.orEmpty()
-        for (segDir in segDirs) {
-            val files = segDir.listFiles { f -> f.isFile && f.name.startsWith("slab_") && f.name.endsWith(".bin") }.orEmpty()
-            for (f in files) {
-                val parsed = runCatching { GarminSlv3Protocol.parseSlv3(f.readBytes()) }.getOrNull() ?: continue
-                if (parsed.tagOk) {
-                    slabIndex[parsed.seq] = segDir to parsed
+    private data class AdvanceResult(
+        val cursor: Long,
+        val committed: Int,
+        val errorReason: String?,
+    )
+
+    private data class TransitionResult(
+        val committed: Int,
+        val errorReason: String?,
+    )
+
+    private class SpoolIOException(val reason: String) : Exception(reason)
+
+    private val lock = Any()
+
+    fun onSlab(deviceId: Long, rawSlab: ByteArray): SlabAction = synchronized(lock) {
+        val parsed = GarminSlv3Protocol.parseSlv3(rawSlab)
+            ?: return@synchronized SlabAction(-1L, false, false, false, -1, 0, "not_slv3")
+        if (!parsed.tagOk) {
+            return@synchronized rejectedAction("tag_mismatch", -1L, parsed, 0)
+        }
+        if (parsed.protoVer != GarminSlv3Protocol.PROTO_VERSION) {
+            return@synchronized rejectedAction("version_mismatch", -1L, parsed, 0)
+        }
+
+        val devDir = File(rootDir, "dev_$deviceId")
+        try {
+            ensureDir(devDir, "storage_unavailable")
+        } catch (e: SpoolIOException) {
+            return@synchronized rejectedAction(e.reason, -1L, parsed, 0)
+        }
+
+        val initialState = try {
+            readState(devDir)
+        } catch (e: SpoolIOException) {
+            return@synchronized rejectedAction(e.reason, -1L, parsed, 0)
+        }
+        val box = StateBox(initialState, initialState)
+        var committed = 0
+
+        // Complete any interrupted two-phase replay transition before handling the incoming slab.
+        if (box.current.replayPhase == 1 || box.current.replayPhase == 2) {
+            val res = completeReplayTransition(devDir, deviceId, box)
+            committed += res.committed
+            if (res.errorReason != null) {
+                val ack = if (parsed.seq == 0L) -1L else effectiveAckSeq(box.persisted)
+                return@synchronized rejectedAction(res.errorReason, ack, parsed, committed)
+            }
+        }
+
+        // Sweep any leftover replay staging entries while idle.
+        if (box.current.replayPhase == 0 && box.current.replayVerifiedSeq == null) {
+            try {
+                removeInactiveReplayEntries(devDir, keeping = null)
+            } catch (e: SpoolIOException) {
+                val ack = if (parsed.seq == 0L) -1L else effectiveAckSeq(box.persisted)
+                return@synchronized rejectedAction(e.reason, ack, parsed, committed)
+            }
+        }
+
+        // Sequence 0 when the spool already holds state (including contiguousAckSeq == 0 or mid-replay).
+        if (box.current.contiguousAckSeq >= 0L && parsed.seq == 0L) {
+            return@synchronized handleSeqZero(devDir, deviceId, parsed, rawSlab, box, committed)
+        }
+
+        // Active replay verification for seq > 0.
+        if (box.current.replayVerifiedSeq != null && parsed.seq > 0L) {
+            return@synchronized handleActiveReplay(devDir, deviceId, parsed, rawSlab, box, committed)
+        }
+
+        // Fresh device bootstrap (contiguousAckSeq < 0).
+        if (box.current.contiguousAckSeq < 0L) {
+            val hasPrior = try {
+                hasStagedSlabBefore(devDir, parsed.seq)
+            } catch (e: SpoolIOException) {
+                return@synchronized rejectedAction(e.reason, -1L, parsed, committed)
+            }
+            if (!hasPrior) {
+                box.current = box.current.copy(contiguousAckSeq = parsed.seq - 1L)
+            }
+        }
+
+        // Duplicate of already-acknowledged slab during normal operation.
+        if (parsed.seq <= box.current.contiguousAckSeq) {
+            when (val held = lookupHeldSlab(devDir, parsed.seq, box.current)) {
+                is HeldSlabLookup.Open -> {
+                    if (!GarminSlv3Protocol.slabsCanonicallyEqual(held.loaded.raw, rawSlab)) {
+                        return@synchronized rejectedAction("slab_conflict", -1L, parsed, committed)
+                    }
+                }
+                is HeldSlabLookup.Committed -> {
+                    if (GarminSlv3Protocol.canonicalSlabSha256(rawSlab) != held.sha256) {
+                        return@synchronized rejectedAction("slab_conflict", -1L, parsed, committed)
+                    }
+                }
+                HeldSlabLookup.ReadError -> {
+                    return@synchronized rejectedAction("storage_read_failed", effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                HeldSlabLookup.Missing -> Unit
+            }
+            return@synchronized okAction(parsed, box.persisted, committed)
+        }
+
+        // Normal operation (or fresh-device fallthrough): parsed.seq > contiguousAckSeq.
+        val expectedSegKey = segmentKey(parsed.segId, parsed.segEpochSec)
+        val failAck = if (parsed.seq == 0L) -1L else effectiveAckSeq(box.persisted)
+        when (val existing = lookupOpenSlab(devDir, parsed.seq)) {
+            OpenSlabLookup.ReadError -> {
+                return@synchronized rejectedAction("storage_read_failed", failAck, parsed, committed)
+            }
+            is OpenSlabLookup.Found -> {
+                if (existing.loaded.segDir.name != expectedSegKey ||
+                    !GarminSlv3Protocol.slabsCanonicallyEqual(existing.loaded.raw, rawSlab)
+                ) {
+                    return@synchronized rejectedAction("slab_conflict", failAck, parsed, committed)
+                }
+                // Canonically equal staged slab already exists; still advance/seal.
+            }
+            OpenSlabLookup.Missing -> {
+                val segDir = File(devDir, expectedSegKey)
+                val slabFile = File(segDir, slabFileName(parsed.seq))
+                try {
+                    ensureDir(segDir, "slab_write_failed")
+                    writeAtomic(slabFile, rawSlab, "slab_write_failed")
+                } catch (e: SpoolIOException) {
+                    return@synchronized rejectedAction(e.reason, failAck, parsed, committed)
                 }
             }
         }
 
-        var cursor = state.contiguousAckSeq
+        val adv = advanceContiguousAndSeal(devDir, deviceId, box)
+        committed += adv.committed
+        if (adv.errorReason != null) {
+            val errAck = if (parsed.seq == 0L && box.persisted.contiguousAckSeq < 0L) -1L else effectiveAckSeq(box.persisted)
+            return@synchronized rejectedAction(adv.errorReason, errAck, parsed, committed)
+        }
+        val nextState = prunePrefixDigestsIfEligible(box.current.copy(contiguousAckSeq = adv.cursor))
+        box.current = nextState
+        if (nextState != box.persisted) {
+            try {
+                writeState(devDir, nextState)
+                box.persisted = nextState
+            } catch (e: SpoolIOException) {
+                val errAck = if (parsed.seq == 0L && box.persisted.contiguousAckSeq < 0L) -1L else effectiveAckSeq(box.persisted)
+                return@synchronized rejectedAction(e.reason, errAck, parsed, committed)
+            }
+        }
+        okAction(parsed, box.persisted, committed)
+    }
+
+    fun currentAckSeq(deviceId: Long): Long = synchronized(lock) {
+        val devDir = File(rootDir, "dev_$deviceId")
+        try {
+            if (!devDir.exists()) return@synchronized -1L
+            if (!devDir.isDirectory) return@synchronized -1L
+            effectiveAckSeq(readState(devDir))
+        } catch (_: SpoolIOException) {
+            -1L
+        } catch (_: SecurityException) {
+            -1L
+        }
+    }
+
+    private fun handleSeqZero(
+        devDir: File,
+        deviceId: Long,
+        parsed: GarminSlv3Protocol.Slv3Slab,
+        rawSlab: ByteArray,
+        box: StateBox,
+        committedSoFar: Int,
+    ): SlabAction {
+        var committed = committedSoFar
+        val held = lookupHeldSlab(devDir, 0L, box.current)
+        val isMatch = when (held) {
+            HeldSlabLookup.ReadError -> return rejectedAction("storage_read_failed", -1L, parsed, committed)
+            HeldSlabLookup.Missing -> false
+            is HeldSlabLookup.Open -> GarminSlv3Protocol.slabsCanonicallyEqual(held.loaded.raw, rawSlab)
+            is HeldSlabLookup.Committed -> GarminSlv3Protocol.canonicalSlabSha256(rawSlab) == held.sha256
+        }
+
+        if (!isMatch) {
+            // Genuine reset or divergence at seq 0: stage into a new replay generation before persisting state.
+            val newGen = box.current.replayGen + 1L
+            val newReplayDir = replayDir(devDir, newGen)
+            try {
+                removeItemIfPresent(newReplayDir)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, -1L, parsed, committed)
+            }
+            try {
+                ensureDir(newReplayDir, "slab_write_failed")
+                writeAtomic(File(newReplayDir, slabFileName(0L)), rawSlab, "slab_write_failed")
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, -1L, parsed, committed)
+            }
+            val nextState = box.current.copy(
+                replayBaseSeq = -1L,
+                replayVerifiedSeq = null,
+                replayPhase = 1,
+                replayGen = newGen,
+            )
+            try {
+                writeState(devDir, nextState)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, -1L, parsed, committed)
+            }
+            box.current = nextState
+            box.persisted = nextState
+            try {
+                removeInactiveReplayEntries(devDir, keeping = newReplayDir.name)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, -1L, parsed, committed)
+            }
+            val res = completeReplayTransition(devDir, deviceId, box)
+            committed += res.committed
+            if (res.errorReason != null) {
+                return rejectedAction(res.errorReason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            return okAction(parsed, box.persisted, committed)
+        }
+
+        // Canonical match at seq 0.
+        if (box.current.contiguousAckSeq == 0L) {
+            val nextState = box.current.copy(
+                replayVerifiedSeq = null,
+                replayBaseSeq = -1L,
+                replayPhase = 0,
+                replayGen = 0L,
+            )
+            if (nextState != box.persisted) {
+                try {
+                    writeState(devDir, nextState)
+                } catch (e: SpoolIOException) {
+                    return rejectedAction(e.reason, -1L, parsed, committed)
+                }
+                box.current = nextState
+                box.persisted = nextState
+            }
+            try {
+                removeInactiveReplayEntries(devDir, keeping = null)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            return okAction(parsed, box.persisted, committed)
+        }
+
+        // contiguousAckSeq > 0: enter (or restart) replay verification in a fresh generation.
+        val newGen = box.current.replayGen + 1L
+        val newReplayDir = replayDir(devDir, newGen)
+        try {
+            removeItemIfPresent(newReplayDir)
+        } catch (e: SpoolIOException) {
+            return rejectedAction(e.reason, -1L, parsed, committed)
+        }
+        val newBaseSeq = when (held) {
+            is HeldSlabLookup.Committed -> {
+                if (held.isSegEnd) {
+                    0L
+                } else {
+                    try {
+                        ensureDir(newReplayDir, "slab_write_failed")
+                        writeAtomic(File(newReplayDir, slabFileName(0L)), rawSlab, "slab_write_failed")
+                    } catch (e: SpoolIOException) {
+                        return rejectedAction(e.reason, -1L, parsed, committed)
+                    }
+                    -1L
+                }
+            }
+            is HeldSlabLookup.Open -> -1L
+            HeldSlabLookup.Missing, HeldSlabLookup.ReadError -> {
+                return rejectedAction("storage_read_failed", -1L, parsed, committed)
+            }
+        }
+        val nextState = box.current.copy(
+            replayVerifiedSeq = 0L,
+            replayBaseSeq = newBaseSeq,
+            replayPhase = 0,
+            replayGen = newGen,
+        )
+        try {
+            writeState(devDir, nextState)
+        } catch (e: SpoolIOException) {
+            return rejectedAction(e.reason, -1L, parsed, committed)
+        }
+        box.current = nextState
+        box.persisted = nextState
+        try {
+            removeInactiveReplayEntries(devDir, keeping = newReplayDir.name)
+        } catch (e: SpoolIOException) {
+            return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+        }
+        return okAction(parsed, box.persisted, committed)
+    }
+
+    private fun handleActiveReplay(
+        devDir: File,
+        deviceId: Long,
+        parsed: GarminSlv3Protocol.Slv3Slab,
+        rawSlab: ByteArray,
+        box: StateBox,
+        committedSoFar: Int,
+    ): SlabAction {
+        var committed = committedSoFar
+        val verifiedSeq = box.current.replayVerifiedSeq
+            ?: return rejectedAction("storage_read_failed", -1L, parsed, committed)
+        val activeReplayDir = replayDir(devDir, box.current.replayGen)
+
+        if (parsed.seq <= verifiedSeq) {
+            return when (val held = lookupHeldSlab(devDir, parsed.seq, box.current)) {
+                is HeldSlabLookup.Open -> {
+                    if (GarminSlv3Protocol.slabsCanonicallyEqual(held.loaded.raw, rawSlab)) {
+                        okAction(parsed, box.persisted, committed)
+                    } else {
+                        rejectedAction("replay_slab_mismatch", -1L, parsed, committed)
+                    }
+                }
+                is HeldSlabLookup.Committed -> {
+                    if (GarminSlv3Protocol.canonicalSlabSha256(rawSlab) == held.sha256) {
+                        okAction(parsed, box.persisted, committed)
+                    } else {
+                        rejectedAction("replay_slab_mismatch", -1L, parsed, committed)
+                    }
+                }
+                HeldSlabLookup.Missing -> rejectedAction("replay_slab_mismatch", -1L, parsed, committed)
+                HeldSlabLookup.ReadError -> rejectedAction("storage_read_failed", effectiveAckSeq(box.persisted), parsed, committed)
+            }
+        }
+
+        if (parsed.seq > verifiedSeq + 1L) {
+            val replayFile = File(activeReplayDir, slabFileName(parsed.seq))
+            val existing = try {
+                readOptionalValidatedSlabInOptionalDir(activeReplayDir, replayFile, parsed.seq)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            if (existing != null) {
+                if (!GarminSlv3Protocol.slabsCanonicallyEqual(existing.raw, rawSlab)) {
+                    return rejectedAction("replay_slab_mismatch", effectiveAckSeq(box.persisted), parsed, committed)
+                }
+            } else {
+                try {
+                    ensureDir(activeReplayDir, "slab_write_failed")
+                    writeAtomic(replayFile, rawSlab, "slab_write_failed")
+                } catch (e: SpoolIOException) {
+                    return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                }
+            }
+            return SlabAction(
+                ackSeq = verifiedSeq,
+                shouldAck = (parsed.isAckReq || parsed.isBgOrigin) && verifiedSeq >= 0L,
+                isBgOrigin = parsed.isBgOrigin,
+                isMorePending = parsed.isMorePending,
+                watchProtoVer = parsed.protoVer,
+                segmentsCommitted = committed,
+                rejectedReason = null,
+                queueDrained = false,
+            )
+        }
+
+        // parsed.seq == verifiedSeq + 1: verify contiguously while nextSeq <= contiguousAckSeq.
+        var workState = box.current
+        var nextSeq = verifiedSeq + 1L
+        while (nextSeq <= workState.contiguousAckSeq) {
+            val candidateRaw = if (nextSeq == parsed.seq) {
+                rawSlab
+            } else {
+                val stagedFile = File(activeReplayDir, slabFileName(nextSeq))
+                val staged = try {
+                    readOptionalValidatedSlabInOptionalDir(activeReplayDir, stagedFile, nextSeq)
+                } catch (e: SpoolIOException) {
+                    return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                staged?.raw ?: break
+            }
+
+            val held = lookupHeldSlab(devDir, nextSeq, workState)
+            var matched = false
+            when (held) {
+                HeldSlabLookup.ReadError -> {
+                    return rejectedAction("storage_read_failed", effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                is HeldSlabLookup.Open -> {
+                    if (GarminSlv3Protocol.slabsCanonicallyEqual(held.loaded.raw, candidateRaw)) {
+                        workState = workState.copy(replayVerifiedSeq = nextSeq)
+                        matched = true
+                    }
+                }
+                is HeldSlabLookup.Committed -> {
+                    if (GarminSlv3Protocol.canonicalSlabSha256(candidateRaw) == held.sha256) {
+                        if (!held.isSegEnd && nextSeq == parsed.seq) {
+                            try {
+                                ensureDir(activeReplayDir, "slab_write_failed")
+                                writeAtomic(File(activeReplayDir, slabFileName(nextSeq)), candidateRaw, "slab_write_failed")
+                            } catch (e: SpoolIOException) {
+                                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                            }
+                        }
+                        workState = workState.copy(
+                            replayVerifiedSeq = nextSeq,
+                            replayBaseSeq = if (held.isSegEnd) nextSeq else workState.replayBaseSeq,
+                        )
+                        matched = true
+                    }
+                }
+                HeldSlabLookup.Missing -> Unit
+            }
+            if (!matched) {
+                // Divergence at nextSeq: materialize open prefix slabs and verify committed prefix slabs.
+                var k = workState.replayBaseSeq + 1L
+                while (k < nextSeq) {
+                    when (val prefixHeld = lookupHeldSlab(devDir, k, workState)) {
+                        is HeldSlabLookup.Open -> {
+                            try {
+                                ensureDir(activeReplayDir, "slab_write_failed")
+                                writeAtomic(
+                                    File(activeReplayDir, slabFileName(k)),
+                                    prefixHeld.loaded.raw,
+                                    "slab_write_failed",
+                                )
+                            } catch (e: SpoolIOException) {
+                                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                            }
+                        }
+                        is HeldSlabLookup.Committed -> {
+                            val prefixFile = File(activeReplayDir, slabFileName(k))
+                            val staged = try {
+                                readOptionalValidatedSlabInOptionalDir(activeReplayDir, prefixFile, k)
+                            } catch (_: SpoolIOException) {
+                                return rejectedAction("storage_read_failed", effectiveAckSeq(box.persisted), parsed, committed)
+                            }
+                            if (staged == null || GarminSlv3Protocol.canonicalSlabSha256(staged.raw) != prefixHeld.sha256) {
+                                return rejectedAction("storage_read_failed", effectiveAckSeq(box.persisted), parsed, committed)
+                            }
+                        }
+                        HeldSlabLookup.Missing, HeldSlabLookup.ReadError -> {
+                            return rejectedAction("storage_read_failed", effectiveAckSeq(box.persisted), parsed, committed)
+                        }
+                    }
+                    k += 1L
+                }
+                try {
+                    ensureDir(activeReplayDir, "slab_write_failed")
+                    writeAtomic(File(activeReplayDir, slabFileName(nextSeq)), candidateRaw, "slab_write_failed")
+                } catch (e: SpoolIOException) {
+                    return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                val phase1State = workState.copy(replayPhase = 1)
+                try {
+                    writeState(devDir, phase1State)
+                } catch (e: SpoolIOException) {
+                    return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                box.current = phase1State
+                box.persisted = phase1State
+                val res = completeReplayTransition(devDir, deviceId, box)
+                committed += res.committed
+                if (res.errorReason != null) {
+                    return rejectedAction(res.errorReason, effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                return okAction(parsed, box.persisted, committed)
+            }
+            nextSeq += 1L
+        }
+
+        // Loop finished without divergence.
+        if (workState.replayVerifiedSeq == workState.contiguousAckSeq) {
+            val replaySlabs = try {
+                listReplaySlabs(activeReplayDir)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            val hasHigher = replaySlabs.any { it.parsed.seq > workState.contiguousAckSeq }
+            if (hasHigher) {
+                val phase2State = workState.copy(
+                    replayBaseSeq = workState.contiguousAckSeq,
+                    replayVerifiedSeq = null,
+                    replayPhase = 2,
+                )
+                try {
+                    writeState(devDir, phase2State)
+                } catch (e: SpoolIOException) {
+                    return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                box.current = phase2State
+                box.persisted = phase2State
+                val res = completeReplayTransition(devDir, deviceId, box)
+                committed += res.committed
+                if (res.errorReason != null) {
+                    return rejectedAction(res.errorReason, effectiveAckSeq(box.persisted), parsed, committed)
+                }
+                return okAction(parsed, box.persisted, committed)
+            }
+
+            val doneState = prunePrefixDigestsIfEligible(
+                workState.copy(
+                    replayVerifiedSeq = null,
+                    replayBaseSeq = -1L,
+                    replayPhase = 0,
+                    replayGen = 0L,
+                ),
+            )
+            try {
+                writeState(devDir, doneState)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            box.current = doneState
+            box.persisted = doneState
+            try {
+                removeInactiveReplayEntries(devDir, keeping = null)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            return okAction(parsed, box.persisted, committed)
+        }
+
+        // Still mid-replay (replayVerifiedSeq < contiguousAckSeq).
+        try {
+            writeState(devDir, workState)
+        } catch (e: SpoolIOException) {
+            return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+        }
+        box.current = workState
+        box.persisted = workState
+
+        val currentVerified = workState.replayVerifiedSeq
+        if (currentVerified != null) {
+            val replayEntries = try {
+                listReplaySlabEntries(activeReplayDir)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            val openSeqs = try {
+                openSlabSequences(devDir)
+            } catch (e: SpoolIOException) {
+                return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+            }
+            for ((seq, file) in replayEntries) {
+                if (seq <= currentVerified && (seq <= workState.replayBaseSeq || seq in openSeqs)) {
+                    try {
+                        removeItemIfPresent(file)
+                    } catch (e: SpoolIOException) {
+                        return rejectedAction(e.reason, effectiveAckSeq(box.persisted), parsed, committed)
+                    }
+                }
+            }
+        }
+        return okAction(parsed, box.persisted, committed)
+    }
+
+    private fun completeReplayTransition(devDir: File, deviceId: Long, box: StateBox): TransitionResult {
+        var committed = 0
+
+        if (box.current.replayPhase == 1) {
+            val sealed = sealAllOpenSegments(devDir, deviceId, box)
+            committed += sealed.committed
+            if (sealed.errorReason != null) {
+                return TransitionResult(committed, sealed.errorReason)
+            }
+            val phase2State = box.current.copy(replayPhase = 2, replayVerifiedSeq = null)
+            try {
+                writeState(devDir, phase2State)
+            } catch (e: SpoolIOException) {
+                return TransitionResult(committed, e.reason)
+            }
+            box.current = phase2State
+            box.persisted = phase2State
+        }
+
+        if (box.current.replayPhase == 2) {
+            val activeReplayDir = replayDir(devDir, box.current.replayGen)
+            val replaySlabs = try {
+                listReplaySlabs(activeReplayDir)
+            } catch (e: SpoolIOException) {
+                return TransitionResult(committed, e.reason)
+            }
+
+            // Pre-scan pass before moving or writing any file so conflicts unwind cleanly without deadlocking.
+            for (loaded in replaySlabs) {
+                if (loaded.parsed.seq <= box.current.replayBaseSeq) continue
+                val expectedSegKey = segmentKey(loaded.parsed.segId, loaded.parsed.segEpochSec)
+                when (val existing = lookupOpenSlab(devDir, loaded.parsed.seq)) {
+                    OpenSlabLookup.ReadError -> return TransitionResult(committed, "storage_read_failed")
+                    is OpenSlabLookup.Found -> {
+                        if (existing.loaded.segDir.name != expectedSegKey ||
+                            !GarminSlv3Protocol.slabsCanonicallyEqual(existing.loaded.raw, loaded.raw)
+                        ) {
+                            val newAck = box.current.replayBaseSeq
+                            val unwound = prunePrefixDigestsIfEligible(
+                                box.current.copy(
+                                    contiguousAckSeq = newAck,
+                                    prefixDigests = box.current.prefixDigests.filter { it.seq <= newAck },
+                                    replayPhase = 0,
+                                    replayVerifiedSeq = null,
+                                    replayBaseSeq = -1L,
+                                    replayGen = 0L,
+                                ),
+                            )
+                            try {
+                                writeState(devDir, unwound)
+                            } catch (e: SpoolIOException) {
+                                return TransitionResult(committed, e.reason)
+                            }
+                            box.current = unwound
+                            box.persisted = unwound
+                            try {
+                                removeInactiveReplayEntries(devDir, keeping = null)
+                            } catch (e: SpoolIOException) {
+                                return TransitionResult(committed, e.reason)
+                            }
+                            return TransitionResult(committed, "slab_conflict")
+                        }
+                    }
+                    OpenSlabLookup.Missing -> Unit
+                }
+            }
+
+            // Apply pass.
+            for (loaded in replaySlabs) {
+                if (loaded.parsed.seq <= box.current.replayBaseSeq) {
+                    try {
+                        removeItemIfPresent(loaded.file)
+                    } catch (e: SpoolIOException) {
+                        return TransitionResult(committed, e.reason)
+                    }
+                    continue
+                }
+                val segDir = File(devDir, segmentKey(loaded.parsed.segId, loaded.parsed.segEpochSec))
+                val destFile = File(segDir, slabFileName(loaded.parsed.seq))
+                val existingDest = try {
+                    readOptionalValidatedSlabInOptionalDir(segDir, destFile, loaded.parsed.seq)
+                } catch (e: SpoolIOException) {
+                    return TransitionResult(committed, e.reason)
+                }
+                if (existingDest == null) {
+                    try {
+                        ensureDir(segDir, "slab_write_failed")
+                        writeAtomic(destFile, loaded.raw, "slab_write_failed")
+                    } catch (e: SpoolIOException) {
+                        return TransitionResult(committed, e.reason)
+                    }
+                }
+                try {
+                    removeItemIfPresent(loaded.file)
+                } catch (e: SpoolIOException) {
+                    return TransitionResult(committed, e.reason)
+                }
+            }
+
+            try {
+                removeItemIfPresent(activeReplayDir)
+            } catch (e: SpoolIOException) {
+                return TransitionResult(committed, e.reason)
+            }
+
+            val newAck = box.current.replayBaseSeq
+            val doneState = prunePrefixDigestsIfEligible(
+                box.current.copy(
+                    contiguousAckSeq = newAck,
+                    prefixDigests = box.current.prefixDigests.filter { it.seq <= newAck },
+                    replayPhase = 0,
+                    replayVerifiedSeq = null,
+                    replayBaseSeq = -1L,
+                    replayGen = 0L,
+                ),
+            )
+            try {
+                writeState(devDir, doneState)
+            } catch (e: SpoolIOException) {
+                return TransitionResult(committed, e.reason)
+            }
+            box.current = doneState
+            box.persisted = doneState
+
+            val adv = advanceContiguousAndSeal(devDir, deviceId, box)
+            committed += adv.committed
+            if (adv.errorReason != null) {
+                return TransitionResult(committed, adv.errorReason)
+            }
+            val finalState = prunePrefixDigestsIfEligible(box.current.copy(contiguousAckSeq = adv.cursor))
+            box.current = finalState
+            if (finalState != box.persisted) {
+                try {
+                    writeState(devDir, finalState)
+                } catch (e: SpoolIOException) {
+                    return TransitionResult(committed, e.reason)
+                }
+                box.persisted = finalState
+            }
+        }
+
+        return TransitionResult(committed, null)
+    }
+
+    private fun advanceContiguousAndSeal(devDir: File, deviceId: Long, box: StateBox): AdvanceResult {
+        val segDirs = try {
+            segmentDirectories(devDir)
+        } catch (e: SpoolIOException) {
+            return AdvanceResult(box.current.contiguousAckSeq, 0, e.reason)
+        }
+        val slabIndex = HashMap<Long, Pair<File, LoadedSlab>>()
+        for (segDir in segDirs) {
+            val slabs = try {
+                loadSortedSlabs(segDir)
+            } catch (e: SpoolIOException) {
+                return AdvanceResult(box.current.contiguousAckSeq, 0, e.reason)
+            }
+            for (loaded in slabs) {
+                if (slabIndex.containsKey(loaded.parsed.seq)) {
+                    return AdvanceResult(box.current.contiguousAckSeq, 0, "storage_read_failed")
+                }
+                slabIndex[loaded.parsed.seq] = segDir to loaded
+            }
+        }
+
+        var cursor = box.current.contiguousAckSeq
         var committed = 0
         while (true) {
             val nextSeq = cursor + 1L
             val entry = slabIndex[nextSeq] ?: break
-            val (segDir, slab) = entry
+            val (segDir, loaded) = entry
+            val slab = loaded.parsed
 
-            // If nextSeq begins or continues a newer segment while older unsealed segment directories
-            // contain only slabs <= cursor (proving zero gaps before nextSeq — e.g. watch rebooted
-            // mid-segment before FLAG_SEG_END), recover and commit those older segments oldest-first
-            // BEFORE advancing cursor into the newer segment.
-            val orphanDirs = devDir.listFiles { f -> f.isDirectory && f.name.startsWith("seg_") && f.name != segDir.name }
-                .orEmpty()
-                .sortedBy { it.name }
+            val currentSegDirs = try {
+                segmentDirectories(devDir)
+            } catch (e: SpoolIOException) {
+                return AdvanceResult(cursor, committed, e.reason)
+            }
+            val orphanDirs = currentSegDirs.filter { it.name != segDir.name }
             var orphanCommitFailed = false
             for (oldDir in orphanDirs) {
-                val oldSlabs = loadSortedSlabs(oldDir)
+                val oldSlabs = try {
+                    loadSortedSlabs(oldDir)
+                } catch (e: SpoolIOException) {
+                    return AdvanceResult(cursor, committed, e.reason)
+                }
                 if (oldSlabs.isEmpty()) {
-                    oldDir.deleteRecursively()
+                    try {
+                        removeItemIfPresent(oldDir)
+                    } catch (e: SpoolIOException) {
+                        return AdvanceResult(cursor, committed, e.reason)
+                    }
                     continue
                 }
-                if (oldSlabs.all { it.seq <= cursor }) {
-                    when (commitSegmentDir(devDir, oldDir, deviceId, maxSeq = cursor, forcedPartial = true)) {
+                if (oldSlabs.all { it.parsed.seq <= cursor }) {
+                    when (
+                        commitSegmentDir(
+                            devDir = devDir,
+                            segDir = oldDir,
+                            deviceId = deviceId,
+                            maxSeq = cursor,
+                            forcedPartial = true,
+                            recordPrefixDigests = true,
+                            committedCursor = cursor,
+                            box = box,
+                        )
+                    ) {
                         SegmentCommitStatus.COMMITTED -> committed++
                         SegmentCommitStatus.SKIPPED -> Unit
                         SegmentCommitStatus.FAILED -> {
                             orphanCommitFailed = true
                             break
                         }
+                        SegmentCommitStatus.READ_FAILED -> return AdvanceResult(cursor, committed, "storage_read_failed")
+                        SegmentCommitStatus.STATE_WRITE_FAILED -> return AdvanceResult(cursor, committed, "state_write_failed")
+                        SegmentCommitStatus.STORAGE_UNAVAILABLE -> return AdvanceResult(cursor, committed, "storage_unavailable")
                     }
                 }
             }
             if (orphanCommitFailed) break
 
             if (slab.isSegEnd) {
-                // Segment closes on nextSeq: commit complete segment BEFORE advancing ACK past nextSeq!
-                when (commitSegmentDir(devDir, segDir, deviceId, maxSeq = nextSeq, forcedPartial = slab.isSegPartial)) {
+                when (
+                    commitSegmentDir(
+                        devDir = devDir,
+                        segDir = segDir,
+                        deviceId = deviceId,
+                        maxSeq = nextSeq,
+                        forcedPartial = slab.isSegPartial,
+                        recordPrefixDigests = true,
+                        committedCursor = nextSeq,
+                        box = box,
+                    )
+                ) {
                     SegmentCommitStatus.COMMITTED -> committed++
                     SegmentCommitStatus.SKIPPED -> Unit
                     SegmentCommitStatus.FAILED -> {
-                        // Custody commit failed (e.g., transient storage error): do NOT ACK nextSeq so watch retries
+                        // Custody commit failed; do not advance ACK past nextSeq so the watch retries.
                         break
                     }
+                    SegmentCommitStatus.READ_FAILED -> return AdvanceResult(cursor, committed, "storage_read_failed")
+                    SegmentCommitStatus.STATE_WRITE_FAILED -> return AdvanceResult(cursor, committed, "state_write_failed")
+                    SegmentCommitStatus.STORAGE_UNAVAILABLE -> return AdvanceResult(cursor, committed, "storage_unavailable")
                 }
             }
             cursor = nextSeq
         }
-        return cursor to committed
+        return AdvanceResult(cursor, committed, null)
     }
 
-    private fun sealAllOpenSegments(devDir: File, deviceId: Long, state: DeviceState): Pair<Int, Boolean> {
+    private fun sealAllOpenSegments(devDir: File, deviceId: Long, box: StateBox): TransitionResult {
+        val segDirs = try {
+            segmentDirectories(devDir)
+        } catch (e: SpoolIOException) {
+            return TransitionResult(0, e.reason)
+        }
         var committed = 0
-        val segDirs = devDir.listFiles { f -> f.isDirectory && f.name.startsWith("seg_") }
-            .orEmpty()
-            .sortedBy { it.name }
         for (segDir in segDirs) {
-            val slabs = loadSortedSlabs(segDir)
+            val slabs = try {
+                loadSortedSlabs(segDir)
+            } catch (e: SpoolIOException) {
+                return TransitionResult(committed, e.reason)
+            }
             if (slabs.isEmpty()) {
-                segDir.deleteRecursively()
+                try {
+                    removeItemIfPresent(segDir)
+                } catch (e: SpoolIOException) {
+                    return TransitionResult(committed, e.reason)
+                }
                 continue
             }
-            val highestInSeg = slabs.last().seq
-            when (commitSegmentDir(devDir, segDir, deviceId, maxSeq = highestInSeg, forcedPartial = true)) {
+            val highestInSeg = slabs.last().parsed.seq
+            when (
+                commitSegmentDir(
+                    devDir = devDir,
+                    segDir = segDir,
+                    deviceId = deviceId,
+                    maxSeq = highestInSeg,
+                    forcedPartial = true,
+                    recordPrefixDigests = false,
+                    committedCursor = null,
+                    box = box,
+                )
+            ) {
                 SegmentCommitStatus.COMMITTED -> committed++
                 SegmentCommitStatus.SKIPPED -> Unit
-                SegmentCommitStatus.FAILED -> return committed to false
-            }
-            if (highestInSeg > state.contiguousAckSeq) {
-                state.contiguousAckSeq = highestInSeg
+                SegmentCommitStatus.FAILED -> return TransitionResult(committed, "prior_segment_commit_failed")
+                SegmentCommitStatus.READ_FAILED -> return TransitionResult(committed, "storage_read_failed")
+                SegmentCommitStatus.STATE_WRITE_FAILED -> return TransitionResult(committed, "state_write_failed")
+                SegmentCommitStatus.STORAGE_UNAVAILABLE -> return TransitionResult(committed, "storage_unavailable")
             }
         }
-        return committed to true
+        return TransitionResult(committed, null)
     }
 
     private fun commitSegmentDir(
@@ -226,38 +949,71 @@ class GarminSlabSpool(
         deviceId: Long,
         maxSeq: Long,
         forcedPartial: Boolean,
+        recordPrefixDigests: Boolean,
+        committedCursor: Long?,
+        box: StateBox,
     ): SegmentCommitStatus {
-        val slabs = loadSortedSlabs(segDir).filter { it.seq <= maxSeq }
-        if (slabs.isEmpty()) {
-            segDir.deleteRecursively()
-            return SegmentCommitStatus.SKIPPED
+        val allSlabs = try {
+            loadSortedSlabs(segDir)
+        } catch (_: SpoolIOException) {
+            return SegmentCommitStatus.READ_FAILED
         }
-        // Verify contiguous seq run within this segment; if a gap exists, seal only contiguous prefix or mark partial
+        val slabs = allSlabs.filter { it.parsed.seq <= maxSeq }
+        if (slabs.isEmpty()) {
+            return try {
+                removeItemIfPresent(segDir)
+                SegmentCommitStatus.SKIPPED
+            } catch (_: SpoolIOException) {
+                SegmentCommitStatus.STORAGE_UNAVAILABLE
+            }
+        }
         var hasGap = false
         for (i in 1 until slabs.size) {
-            if (slabs[i].seq != slabs[i - 1].seq + 1L) {
+            if (slabs[i].parsed.seq != slabs[i - 1].parsed.seq + 1L) {
                 hasGap = true
                 break
             }
         }
 
-        val first = slabs.first()
-        val last = slabs.last()
-        if (!first.isSegStart) {
-            // Mid-segment tail received after a fresh phone install or data clear lacks the opening
-            // OggS OpusHead/OpusTags pages and is undecodable; acknowledge and drop cleanly so the
-            // next FLAG_SEG_START segment lands cleanly without a corrupt_input failure.
-            segDir.deleteRecursively()
-            return SegmentCommitStatus.SKIPPED
+        fun persistAndRemove(result: SegmentCommitStatus): SegmentCommitStatus {
+            var nextState = box.current
+            if (recordPrefixDigests) {
+                nextState = appendPrefixDigestsIfEligible(nextState, slabs, hasGap)
+                if (committedCursor != null && committedCursor > nextState.contiguousAckSeq) {
+                    nextState = nextState.copy(contiguousAckSeq = committedCursor)
+                }
+                nextState = prunePrefixDigestsIfEligible(nextState)
+            }
+            if (nextState != box.persisted) {
+                try {
+                    writeState(devDir, nextState)
+                } catch (_: SpoolIOException) {
+                    return SegmentCommitStatus.STATE_WRITE_FAILED
+                }
+                box.current = nextState
+                box.persisted = nextState
+            }
+            return try {
+                removeItemIfPresent(segDir)
+                result
+            } catch (_: SpoolIOException) {
+                SegmentCommitStatus.STORAGE_UNAVAILABLE
+            }
         }
-        val out = ByteArrayOutputStream(slabs.sumOf { it.payload.size })
+
+        val first = slabs.first().parsed
+        val last = slabs.last().parsed
+        if (!first.isSegStart) {
+            // Mid-segment tail received after a fresh phone install lacks the opening OggS pages.
+            return persistAndRemove(SegmentCommitStatus.SKIPPED)
+        }
+        val out = ByteArrayOutputStream(slabs.sumOf { it.parsed.payload.size })
         for (s in slabs) {
-            out.write(s.payload)
+            out.write(s.parsed.payload)
         }
         val audioBytes = out.toByteArray()
         if (audioBytes.isEmpty()) {
-            segDir.deleteRecursively()
-            return SegmentCommitStatus.SKIPPED
+            return persistAndRemove(SegmentCommitStatus.SKIPPED)
         }
 
         val isPartial = forcedPartial || hasGap || last.isSegPartial || !last.isSegEnd
@@ -272,8 +1028,7 @@ class GarminSlabSpool(
             tzOffsetMin = first.tzOffsetMin,
             durationSec = durationSec,
         )
-        val audioSha = sha256Hex(audioBytes)
-        val bundleId = "garmin-$deviceId-${first.segEpochSec}-${first.segId}"
+        val audioSha = GarminSlv3Protocol.sha256Hex(audioBytes)
         val filePayload = CourierFilePayload(
             name = GarminSlv3Protocol.FILE_NAME_GARMIN_AUDIO,
             mediaType = GarminSlv3Protocol.MEDIA_TYPE_GARMIN_AUDIO,
@@ -281,87 +1036,542 @@ class GarminSlabSpool(
             byteSize = audioBytes.size.toLong(),
             bytes = audioBytes,
         )
-        val header = CourierBundleHeader(
-            protocolVersion = WatchCourierProtocol.PROTOCOL_VERSION,
-            bundleId = bundleId,
-            day = clock.day,
-            segment = clock.segment,
-            startEpochMs = clock.startEpochMs,
-            endEpochMs = clock.endEpochMs,
-            zoneId = clock.zoneId,
-            utcOffsetSeconds = clock.utcOffsetSeconds,
-            sealGeneration = first.segId.toLong(),
-        )
-        val bundleSha = sha256Hex("$bundleId:$audioSha".toByteArray(Charsets.UTF_8))
-        val decoded = DecodedBundle(
-            header = header,
-            bundleSha256 = bundleSha,
-            files = listOf(filePayload),
-        )
+        fun makeDecoded(bundleId: String): DecodedBundle {
+            val header = CourierBundleHeader(
+                protocolVersion = WatchCourierProtocol.PROTOCOL_VERSION,
+                bundleId = bundleId,
+                day = clock.day,
+                segment = clock.segment,
+                startEpochMs = clock.startEpochMs,
+                endEpochMs = clock.endEpochMs,
+                zoneId = clock.zoneId,
+                utcOffsetSeconds = clock.utcOffsetSeconds,
+                sealGeneration = first.segId.toLong(),
+            )
+            val bundleSha = GarminSlv3Protocol.sha256Hex("$bundleId:$audioSha".toByteArray(Charsets.UTF_8))
+            return DecodedBundle(
+                header = header,
+                bundleSha256 = bundleSha,
+                files = listOf(filePayload),
+            )
+        }
 
-        return when (commitBundle(decoded)) {
-            CommitOutcome.Committed, CommitOutcome.Duplicate -> {
-                segDir.deleteRecursively()
-                SegmentCommitStatus.COMMITTED
-            }
-            is CommitOutcome.Failed -> SegmentCommitStatus.FAILED
+        val baseBundleId = GarminSlv3Protocol.deterministicBundleId(deviceId, first.segEpochSec, first.segId)
+        var outcome = commitBundle(makeDecoded(baseBundleId))
+        if (outcome == CommitOutcome.Conflict) {
+            val altBundleId = GarminSlv3Protocol.deterministicBundleId(deviceId, first.segEpochSec, first.segId, audioSha)
+            outcome = commitBundle(makeDecoded(altBundleId))
+        }
+
+        return when (outcome) {
+            CommitOutcome.Committed, CommitOutcome.Duplicate -> persistAndRemove(SegmentCommitStatus.COMMITTED)
+            CommitOutcome.Conflict, is CommitOutcome.Failed -> SegmentCommitStatus.FAILED
         }
     }
 
-    private fun loadSortedSlabs(segDir: File): List<GarminSlv3Protocol.Slv3Slab> {
-        val files = segDir.listFiles { f -> f.isFile && f.name.startsWith("slab_") && f.name.endsWith(".bin") }.orEmpty()
-        return files.mapNotNull { f ->
-            runCatching { GarminSlv3Protocol.parseSlv3(f.readBytes()) }.getOrNull()?.takeIf { it.tagOk }
-        }.sortedBy { it.seq }
+    private fun appendPrefixDigestsIfEligible(
+        state: DeviceState,
+        slabs: List<LoadedSlab>,
+        hasGap: Boolean,
+    ): DeviceState {
+        if (state.replayPhase != 0 || hasGap || slabs.isEmpty()) return state
+        val first = slabs.first().parsed
+        val last = slabs.last().parsed
+        if (last.seq >= PREFIX_DIGEST_CAP) return state
+        val expectedStart = (state.prefixDigests.lastOrNull()?.seq ?: -1L) + 1L
+        if (first.seq != expectedStart) return state
+        val updated = ArrayList<PrefixDigest>(state.prefixDigests.size + slabs.size)
+        updated.addAll(state.prefixDigests)
+        for (loaded in slabs) {
+            updated.add(
+                PrefixDigest(
+                    seq = loaded.parsed.seq,
+                    sha256 = GarminSlv3Protocol.canonicalSlabSha256(loaded.raw),
+                    isSegEnd = loaded.parsed.isSegEnd,
+                ),
+            )
+        }
+        return state.copy(prefixDigests = updated)
     }
 
-    private data class DeviceState(
-        var contiguousAckSeq: Long = -1L,
+    private fun prunePrefixDigestsIfEligible(state: DeviceState): DeviceState =
+        if (state.replayPhase == 0 &&
+            state.replayVerifiedSeq == null &&
+            state.contiguousAckSeq >= PREFIX_DIGEST_CAP &&
+            state.prefixDigests.isNotEmpty()
+        ) {
+            state.copy(prefixDigests = emptyList())
+        } else {
+            state
+        }
+
+    private fun effectiveAckSeq(state: DeviceState): Long = when (state.replayPhase) {
+        1 -> state.replayVerifiedSeq ?: -1L
+        2 -> state.replayBaseSeq
+        else -> state.replayVerifiedSeq ?: state.contiguousAckSeq
+    }
+
+    private fun okAction(parsed: GarminSlv3Protocol.Slv3Slab, state: DeviceState, committed: Int): SlabAction {
+        val ack = effectiveAckSeq(state)
+        return SlabAction(
+            ackSeq = ack,
+            shouldAck = (parsed.isAckReq || parsed.isBgOrigin) && ack >= 0L,
+            isBgOrigin = parsed.isBgOrigin,
+            isMorePending = parsed.isMorePending,
+            watchProtoVer = parsed.protoVer,
+            segmentsCommitted = committed,
+            rejectedReason = null,
+            queueDrained = parsed.isAckReq && !parsed.isMorePending && ack >= parsed.seq,
+        )
+    }
+
+    private fun rejectedAction(
+        reason: String,
+        ackSeq: Long,
+        parsed: GarminSlv3Protocol.Slv3Slab,
+        committed: Int,
+    ): SlabAction = SlabAction(
+        ackSeq = ackSeq,
+        shouldAck = false,
+        isBgOrigin = parsed.isBgOrigin,
+        isMorePending = parsed.isMorePending,
+        watchProtoVer = parsed.protoVer,
+        segmentsCommitted = committed,
+        rejectedReason = reason,
+        queueDrained = false,
     )
 
+    private fun lookupHeldSlab(devDir: File, seq: Long, state: DeviceState): HeldSlabLookup {
+        when (val open = lookupOpenSlab(devDir, seq)) {
+            is OpenSlabLookup.Found -> return HeldSlabLookup.Open(open.loaded)
+            OpenSlabLookup.ReadError -> return HeldSlabLookup.ReadError
+            OpenSlabLookup.Missing -> Unit
+        }
+        if (seq >= 0L && seq < state.prefixDigests.size.toLong()) {
+            val entry = state.prefixDigests[seq.toInt()]
+            return if (entry.seq == seq) {
+                HeldSlabLookup.Committed(entry.sha256, entry.isSegEnd)
+            } else {
+                HeldSlabLookup.ReadError
+            }
+        }
+        return HeldSlabLookup.Missing
+    }
+
+    private fun lookupOpenSlab(devDir: File, seq: Long): OpenSlabLookup {
+        val segDirs = try {
+            segmentDirectories(devDir)
+        } catch (_: SpoolIOException) {
+            return OpenSlabLookup.ReadError
+        }
+        val fileName = slabFileName(seq)
+        var match: LoadedSlab? = null
+        for (segDir in segDirs) {
+            val file = File(segDir, fileName)
+            val loaded = try {
+                readOptionalValidatedSlab(segDir, file, seq)
+            } catch (_: SpoolIOException) {
+                return OpenSlabLookup.ReadError
+            }
+            if (loaded != null) {
+                if (match != null) {
+                    // Duplicate slab_<seq>.bin across two seg_* directories.
+                    return OpenSlabLookup.ReadError
+                }
+                match = loaded
+            }
+        }
+        return if (match != null) OpenSlabLookup.Found(match) else OpenSlabLookup.Missing
+    }
+
+    private fun hasStagedSlabBefore(devDir: File, seq: Long): Boolean {
+        for (segDir in segmentDirectories(devDir)) {
+            val slabs = loadSortedSlabs(segDir)
+            if (slabs.any { it.parsed.seq < seq }) return true
+        }
+        return false
+    }
+
+    private fun segmentDirectories(devDir: File): List<File> {
+        val entries = try {
+            devDir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        } ?: throw SpoolIOException("storage_read_failed")
+        val result = ArrayList<File>()
+        for (entry in entries) {
+            if (!entry.name.startsWith("seg_")) continue
+            if (!entry.isDirectory) {
+                throw SpoolIOException("storage_read_failed")
+            }
+            result.add(entry)
+        }
+        result.sortBy { it.name }
+        return result
+    }
+
+    private fun loadSortedSlabs(segDir: File): List<LoadedSlab> {
+        val files = try {
+            segDir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        } ?: throw SpoolIOException("storage_read_failed")
+        val loaded = ArrayList<LoadedSlab>()
+        for (f in files) {
+            val name = f.name
+            if (!name.startsWith("slab_") || !name.endsWith(".bin")) continue
+            val expectedSeq = parseSlabSeq(name) ?: throw SpoolIOException("storage_read_failed")
+            loaded.add(readValidatedSlab(f, expectedSeq, segDir))
+        }
+        loaded.sortBy { it.parsed.seq }
+        return loaded
+    }
+
+    private fun listReplaySlabEntries(replayDir: File): List<Pair<Long, File>> {
+        try {
+            if (!replayDir.exists()) return emptyList()
+            if (!replayDir.isDirectory) throw SpoolIOException("storage_read_failed")
+        } catch (e: SpoolIOException) {
+            throw e
+        } catch (_: SecurityException) {
+            throw SpoolIOException("storage_read_failed")
+        }
+        val files = try {
+            replayDir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        } ?: throw SpoolIOException("storage_read_failed")
+        val entries = ArrayList<Pair<Long, File>>()
+        for (f in files) {
+            val name = f.name
+            if (!name.startsWith("slab_") || !name.endsWith(".bin")) continue
+            val seq = parseSlabSeq(name) ?: throw SpoolIOException("storage_read_failed")
+            entries.add(seq to f)
+        }
+        entries.sortBy { it.first }
+        return entries
+    }
+
+    private fun openSlabSequences(devDir: File): Set<Long> {
+        val seqs = HashSet<Long>()
+        for (segDir in segmentDirectories(devDir)) {
+            val files = try {
+                segDir.listFiles()
+            } catch (_: SecurityException) {
+                null
+            } ?: throw SpoolIOException("storage_read_failed")
+            for (f in files) {
+                val name = f.name
+                if (!name.startsWith("slab_") || !name.endsWith(".bin")) continue
+                val seq = parseSlabSeq(name) ?: throw SpoolIOException("storage_read_failed")
+                if (!seqs.add(seq)) {
+                    throw SpoolIOException("storage_read_failed")
+                }
+            }
+        }
+        return seqs
+    }
+
+    private fun listReplaySlabs(replayDir: File): List<LoadedSlab> {
+        try {
+            if (!replayDir.exists()) return emptyList()
+            if (!replayDir.isDirectory) throw SpoolIOException("storage_read_failed")
+        } catch (e: SpoolIOException) {
+            throw e
+        } catch (_: SecurityException) {
+            throw SpoolIOException("storage_read_failed")
+        }
+        val files = try {
+            replayDir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        } ?: throw SpoolIOException("storage_read_failed")
+        val loaded = ArrayList<LoadedSlab>()
+        for (f in files) {
+            val name = f.name
+            if (!name.startsWith("slab_") || !name.endsWith(".bin")) continue
+            val expectedSeq = parseSlabSeq(name) ?: throw SpoolIOException("storage_read_failed")
+            loaded.add(readValidatedSlab(f, expectedSeq, replayDir))
+        }
+        loaded.sortBy { it.parsed.seq }
+        return loaded
+    }
+
+    private fun readOptionalValidatedSlabInOptionalDir(parentDir: File, file: File, expectedSeq: Long): LoadedSlab? {
+        try {
+            if (!parentDir.exists()) return null
+            if (!parentDir.isDirectory) throw SpoolIOException("storage_read_failed")
+        } catch (e: SpoolIOException) {
+            throw e
+        } catch (_: SecurityException) {
+            throw SpoolIOException("storage_read_failed")
+        }
+        return readOptionalValidatedSlab(parentDir, file, expectedSeq)
+    }
+
+    private fun readOptionalValidatedSlab(parentDir: File, file: File, expectedSeq: Long): LoadedSlab? {
+        val entries = try {
+            parentDir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        } ?: throw SpoolIOException("storage_read_failed")
+        val present = entries.any { it.name == file.name }
+        if (!present) return null
+        return readValidatedSlab(file, expectedSeq, parentDir)
+    }
+
+    private fun readValidatedSlab(file: File, expectedSeq: Long, segDir: File): LoadedSlab {
+        try {
+            if (!file.isFile) throw SpoolIOException("storage_read_failed")
+            val raw = file.readBytes()
+            val parsed = GarminSlv3Protocol.parseSlv3(raw)
+                ?: throw SpoolIOException("storage_read_failed")
+            if (!parsed.tagOk || parsed.protoVer != GarminSlv3Protocol.PROTO_VERSION || parsed.seq != expectedSeq) {
+                throw SpoolIOException("storage_read_failed")
+            }
+            return LoadedSlab(file, segDir, parsed, raw)
+        } catch (e: SpoolIOException) {
+            throw e
+        } catch (_: IOException) {
+            throw SpoolIOException("storage_read_failed")
+        } catch (_: SecurityException) {
+            throw SpoolIOException("storage_read_failed")
+        }
+    }
+
+    private fun parseSlabSeq(name: String): Long? {
+        if (!name.startsWith("slab_") || !name.endsWith(".bin")) return null
+        val digits = name.substring(5, name.length - 4)
+        if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return null
+        val seq = digits.toLongOrNull() ?: return null
+        return if (seq >= 0L) seq else null
+    }
+
+    private fun removeInactiveReplayEntries(devDir: File, keeping: String?) {
+        val entries = try {
+            devDir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        } ?: throw SpoolIOException("storage_unavailable")
+        for (entry in entries) {
+            val name = entry.name
+            if ((name == "replay" || name.startsWith("replay_")) && name != keeping) {
+                removeItemIfPresent(entry)
+            }
+        }
+    }
+
+    private fun removeItemIfPresent(target: File) {
+        try {
+            if (!target.exists()) return
+            if (!target.deleteRecursively() || target.exists()) {
+                throw SpoolIOException("storage_unavailable")
+            }
+        } catch (e: SpoolIOException) {
+            throw e
+        } catch (_: SecurityException) {
+            throw SpoolIOException("storage_unavailable")
+        }
+    }
+
     private fun readState(devDir: File): DeviceState {
+        val entries = try {
+            devDir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        } ?: throw SpoolIOException("storage_read_failed")
+        val hasState = entries.any { it.name == "state.properties" }
+        if (!hasState) return DeviceState()
+
         val f = File(devDir, "state.properties")
-        if (!f.isFile) return DeviceState()
         val p = Properties()
-        runCatching { f.inputStream().use { p.load(it) } }
-        return DeviceState(
-            contiguousAckSeq = p.getProperty("ackSeq")?.toLongOrNull() ?: -1L,
+        try {
+            if (!f.isFile) throw SpoolIOException("storage_read_failed")
+            f.inputStream().use { p.load(it) }
+        } catch (e: SpoolIOException) {
+            throw e
+        } catch (_: IOException) {
+            throw SpoolIOException("storage_read_failed")
+        } catch (_: IllegalArgumentException) {
+            throw SpoolIOException("storage_read_failed")
+        } catch (_: SecurityException) {
+            throw SpoolIOException("storage_read_failed")
+        }
+
+        val ackSeq = p.getProperty("ackSeq")?.trim()?.toLongOrNull()
+            ?: throw SpoolIOException("storage_read_failed")
+        val replayPhase = if (p.containsKey("replayPhase")) {
+            p.getProperty("replayPhase")?.trim()?.toIntOrNull()
+                ?: throw SpoolIOException("storage_read_failed")
+        } else {
+            0
+        }
+        val replayVerifiedSeq = if (p.containsKey("replayVerifiedSeq")) {
+            p.getProperty("replayVerifiedSeq")?.trim()?.toLongOrNull()
+                ?: throw SpoolIOException("storage_read_failed")
+        } else {
+            null
+        }
+        val replayBaseSeq = if (p.containsKey("replayBaseSeq")) {
+            p.getProperty("replayBaseSeq")?.trim()?.toLongOrNull()
+                ?: throw SpoolIOException("storage_read_failed")
+        } else {
+            -1L
+        }
+        val replayGen = if (p.containsKey("replayGen")) {
+            p.getProperty("replayGen")?.trim()?.toLongOrNull()
+                ?: throw SpoolIOException("storage_read_failed")
+        } else {
+            0L
+        }
+        val prefixDigests = ArrayList<PrefixDigest>()
+        if (p.containsKey("prefixDigests")) {
+            val raw = p.getProperty("prefixDigests").orEmpty().trim()
+            if (raw.isNotEmpty()) {
+                for (token in raw.split(',')) {
+                    val parts = token.split('|')
+                    if (parts.size != 3) throw SpoolIOException("storage_read_failed")
+                    val seq = parts[0].toLongOrNull() ?: throw SpoolIOException("storage_read_failed")
+                    val isSegEnd = when (parts[1]) {
+                        "0" -> false
+                        "1" -> true
+                        else -> throw SpoolIOException("storage_read_failed")
+                    }
+                    val hex = parts[2].lowercase(Locale.US)
+                    if (!isLowerHex64(hex)) throw SpoolIOException("storage_read_failed")
+                    prefixDigests.add(PrefixDigest(seq, hex, isSegEnd))
+                }
+            }
+        }
+
+        val state = DeviceState(
+            contiguousAckSeq = ackSeq,
+            replayVerifiedSeq = replayVerifiedSeq,
+            replayBaseSeq = replayBaseSeq,
+            replayPhase = replayPhase,
+            replayGen = replayGen,
+            prefixDigests = prefixDigests,
         )
+        if (!isValidState(state)) {
+            throw SpoolIOException("storage_read_failed")
+        }
+        return state
+    }
+
+    private fun isValidState(state: DeviceState): Boolean {
+        if (state.contiguousAckSeq < -1L) return false
+        if (state.replayPhase !in 0..2) return false
+        if (state.replayGen < 0L) return false
+        if (state.replayPhase == 2 && state.replayVerifiedSeq != null) return false
+        val verified = state.replayVerifiedSeq
+        if (verified != null) {
+            if (verified < 0L || verified >= state.contiguousAckSeq) return false
+            if (state.replayBaseSeq < -1L || state.replayBaseSeq > verified) return false
+        } else {
+            when (state.replayPhase) {
+                0, 1 -> if (state.replayBaseSeq != -1L) return false
+                2 -> {
+                    if (state.replayBaseSeq < -1L) return false
+                    if (state.contiguousAckSeq >= 0L) {
+                        if (state.replayBaseSeq > state.contiguousAckSeq) return false
+                    } else if (state.replayBaseSeq != -1L) {
+                        return false
+                    }
+                }
+                else -> return false
+            }
+        }
+        if (state.prefixDigests.size.toLong() > PREFIX_DIGEST_CAP) return false
+        if (state.contiguousAckSeq >= PREFIX_DIGEST_CAP && state.prefixDigests.isNotEmpty()) return false
+        for (i in state.prefixDigests.indices) {
+            val entry = state.prefixDigests[i]
+            if (entry.seq != i.toLong() || !isLowerHex64(entry.sha256)) return false
+        }
+        return true
+    }
+
+    private fun isLowerHex64(value: String): Boolean {
+        if (value.length != 64) return false
+        for (ch in value) {
+            val ok = (ch in '0'..'9') || (ch in 'a'..'f')
+            if (!ok) return false
+        }
+        return true
     }
 
     private fun writeState(devDir: File, state: DeviceState) {
         val p = Properties().apply {
             setProperty("ackSeq", state.contiguousAckSeq.toString())
+            if (state.replayPhase != 0) {
+                setProperty("replayPhase", state.replayPhase.toString())
+            }
+            state.replayVerifiedSeq?.let { setProperty("replayVerifiedSeq", it.toString()) }
+            if (state.replayBaseSeq != -1L) {
+                setProperty("replayBaseSeq", state.replayBaseSeq.toString())
+            }
+            if (state.replayGen != 0L) {
+                setProperty("replayGen", state.replayGen.toString())
+            }
+            if (state.prefixDigests.isNotEmpty()) {
+                val encoded = state.prefixDigests.joinToString(",") {
+                    "${it.seq}|${if (it.isSegEnd) "1" else "0"}|${it.sha256}"
+                }
+                setProperty("prefixDigests", encoded)
+            }
         }
         val buf = ByteArrayOutputStream()
-        p.store(buf, null)
-        writeAtomic(File(devDir, "state.properties"), buf.toByteArray())
+        try {
+            p.store(buf, null)
+        } catch (_: IOException) {
+            throw SpoolIOException("state_write_failed")
+        }
+        writeAtomic(File(devDir, "state.properties"), buf.toByteArray(), "state_write_failed")
     }
 
     private fun segmentKey(segId: Int, segEpochSec: Long): String =
-        "seg_%010d_%05d".format(segEpochSec, segId)
+        String.format(Locale.US, "seg_%010d_%05d", segEpochSec, segId)
+
+    private fun replayDir(devDir: File, gen: Long): File =
+        File(devDir, "replay_$gen")
 
     private fun slabFileName(seq: Long): String =
-        "slab_%010d.bin".format(seq)
+        String.format(Locale.US, "slab_%010d.bin", seq)
 
-    private fun ensureDir(dir: File) {
-        check(dir.isDirectory || dir.mkdirs()) { "Cannot create directory $dir" }
-    }
-
-    private fun writeAtomic(target: File, bytes: ByteArray) {
-        val parent = target.parentFile ?: error("Missing parent for $target")
-        ensureDir(parent)
-        val tmp = File(parent, "${target.name}.tmp")
-        FileOutputStream(tmp).use { fos ->
-            fos.write(bytes)
-            fos.fd.sync()
-        }
-        check(tmp.renameTo(target)) { "Failed atomic rename $tmp -> $target" }
-        runCatching {
-            FileChannel.open(parent.toPath(), StandardOpenOption.READ).use { it.force(true) }
+    private fun ensureDir(dir: File, errorReason: String) {
+        try {
+            check(dir.isDirectory || dir.mkdirs()) { "Cannot create directory $dir" }
+        } catch (_: IllegalStateException) {
+            throw SpoolIOException(errorReason)
+        } catch (_: SecurityException) {
+            throw SpoolIOException(errorReason)
         }
     }
 
-    private fun sha256Hex(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun writeAtomic(target: File, bytes: ByteArray, errorReason: String) {
+        try {
+            val parent = target.parentFile ?: error("Missing parent for $target")
+            ensureDir(parent, errorReason)
+            val tmp = File(parent, "${target.name}.tmp")
+            FileOutputStream(tmp).use { fos ->
+                fos.write(bytes)
+                fos.fd.sync()
+            }
+            check(tmp.renameTo(target)) { "Failed atomic rename $tmp -> $target" }
+            runCatching {
+                FileChannel.open(parent.toPath(), StandardOpenOption.READ).use { it.force(true) }
+            }
+        } catch (e: SpoolIOException) {
+            throw e
+        } catch (_: IOException) {
+            throw SpoolIOException(errorReason)
+        } catch (_: IllegalStateException) {
+            throw SpoolIOException(errorReason)
+        } catch (_: SecurityException) {
+            throw SpoolIOException(errorReason)
+        }
+    }
+
+    private companion object {
+        const val PREFIX_DIGEST_CAP = GarminSlv3Protocol.RING_CAPACITY_SLABS.toLong()
+    }
 }
