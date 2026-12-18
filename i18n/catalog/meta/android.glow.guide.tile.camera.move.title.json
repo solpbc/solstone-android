@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile title for dragging the floating camera preview.",
+  "context": "Short lowercase heading below the animated schematic tile in the glow guide grid.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 40,
+  "source_revision": "82c838e6244cd4de4d5557fc16b730578a887665db9d58f1fb208d3c0df7e583",
+  "risk": "routine",
+  "auto_merge": true
+}

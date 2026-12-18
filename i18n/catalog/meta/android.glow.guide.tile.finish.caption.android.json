@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile caption for closing a glow on Android.",
+  "context": "Single concise lowercase line under the finish tile title on Android.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "b4408d19dac88fc3387d587c96d5df9c96063b6aaf7f6be2eb9310b3f7c326f8",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide footer note listing Android shortcut and Quick Settings entry points.",
+  "context": "Shown below the tile grid in the Android glow guide. Keep Quick Settings capitalized as the Android system feature name and keep solstone lowercase.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 220,
+  "source_revision": "8f597456437c099d9b017ee4125d9d8009081e39c2982343d493cb053366ba96",
+  "risk": "routine",
+  "auto_merge": true
+}

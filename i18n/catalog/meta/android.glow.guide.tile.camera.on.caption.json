@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile caption when cameras start off.",
+  "context": "Single concise lowercase line under the turn camera on tile title.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "c9bc91f59082efe985bb8b51ec69ab1fbdec69d94d91c8894478e8acd86b9610",
+  "risk": "routine",
+  "auto_merge": true
+}

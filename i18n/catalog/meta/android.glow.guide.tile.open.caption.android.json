@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile caption explaining how to open a glow on Android.",
+  "context": "Single concise lowercase line under the open a glow tile title on Android.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "82cf4c2b9e26de03ac6f4e8dd1996ca5f6d0f1c505d9bb4de386c6edea6899fb",
+  "risk": "routine",
+  "auto_merge": true
+}

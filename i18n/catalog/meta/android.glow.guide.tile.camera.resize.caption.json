@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile caption for pinching the camera preview.",
+  "context": "Single concise lowercase line under the resize or turn off tile title.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "6b7d03d09e43197c6fa778eca8bd01a897fa0495d7a9cd1b1620ff66bbff0e60",
+  "risk": "routine",
+  "auto_merge": true
+}

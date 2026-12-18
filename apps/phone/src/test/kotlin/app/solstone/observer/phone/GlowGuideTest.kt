@@ -26,4 +26,307 @@ class GlowGuideTest {
         GlowGuide.FirstUse.accept({ false }) { starts++ }
         assertEquals(1, starts)
     }
+
+    @Test
+    fun visibilityGateAllowsReadOnlyPreviewWhenNotReady() {
+        assertFalse(canShowGlowGuide(null, canOpen = true, canShowPreview = true))
+        assertTrue(canShowGlowGuide(GlowGuide.FirstUse, canOpen = true, canShowPreview = true))
+        assertFalse(canShowGlowGuide(GlowGuide.FirstUse, canOpen = false, canShowPreview = true))
+        assertTrue(canShowGlowGuide(GlowGuide.Preview, canOpen = false, canShowPreview = true))
+        assertFalse(canShowGlowGuide(GlowGuide.Preview, canOpen = true, canShowPreview = false))
+
+        assertFalse(shouldClearGlowGuide(null, canOpen = false, canShowPreview = false))
+        assertTrue(shouldClearGlowGuide(GlowGuide.FirstUse, canOpen = false, canShowPreview = true))
+        assertFalse(shouldClearGlowGuide(GlowGuide.Preview, canOpen = false, canShowPreview = true))
+        assertTrue(shouldClearGlowGuide(GlowGuide.Preview, canOpen = true, canShowPreview = false))
+    }
+
+    @Test
+    fun tilesAndOrderMatchCameraModeAndDualCapability() {
+        val dualFront = glowGuideTiles(GlowGuideCamera.FRONT, dual = true)
+        assertEquals(
+            listOf(
+                GlowGuideScene.OPEN_ANDROID,
+                GlowGuideScene.MODE_MOBILE,
+                GlowGuideScene.CAM_SWITCH_DUAL,
+                GlowGuideScene.CAM_MOVE,
+                GlowGuideScene.CAM_PINCH,
+                GlowGuideScene.CLOSE_ANDROID,
+            ),
+            dualFront.map { it.scene },
+        )
+
+        val singleRear = glowGuideTiles(GlowGuideCamera.REAR, dual = false)
+        assertEquals(
+            listOf(
+                GlowGuideScene.OPEN_ANDROID,
+                GlowGuideScene.MODE_MOBILE,
+                GlowGuideScene.CAM_SWITCH_SINGLE,
+                GlowGuideScene.CAM_MOVE,
+                GlowGuideScene.CAM_PINCH,
+                GlowGuideScene.CLOSE_ANDROID,
+            ),
+            singleRear.map { it.scene },
+        )
+
+        val dualBoth = glowGuideTiles(GlowGuideCamera.BOTH, dual = true)
+        assertEquals(6, dualBoth.size)
+        assertEquals(GlowGuideScene.CAM_SWITCH_DUAL, dualBoth[2].scene)
+
+        val offDual = glowGuideTiles(GlowGuideCamera.OFF, dual = true)
+        val offSingle = glowGuideTiles(GlowGuideCamera.OFF, dual = false)
+        val expectedOff = listOf(
+            GlowGuideScene.OPEN_ANDROID,
+            GlowGuideScene.MODE_MOBILE,
+            GlowGuideScene.CAM_OPEN_OFF,
+            GlowGuideScene.CLOSE_ANDROID,
+        )
+        assertEquals(expectedOff, offDual.map { it.scene })
+        assertEquals(expectedOff, offSingle.map { it.scene })
+
+        assertEquals(GlowGuideCamera.FRONT, glowGuideCamera("front"))
+        assertEquals(GlowGuideCamera.REAR, glowGuideCamera("rear"))
+        assertEquals(GlowGuideCamera.BOTH, glowGuideCamera("both"))
+        assertEquals(GlowGuideCamera.OFF, glowGuideCamera("off"))
+        assertEquals(GlowGuideCamera.OFF, glowGuideCamera("unknown"))
+    }
+
+    @Test
+    fun footerKeysIncludeCamerasOffOnlyWhenOff() {
+        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.FRONT).size)
+        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.REAR).size)
+        assertEquals(2, glowGuideFooterKeys(GlowGuideCamera.BOTH).size)
+        val offKeys = glowGuideFooterKeys(GlowGuideCamera.OFF)
+        assertEquals(3, offKeys.size)
+        assertEquals("guide.footer.shortcuts.android", offKeys[0])
+        assertEquals("guide.footer.cameras.off", offKeys[1])
+        assertEquals("guide.footer.android", offKeys[2])
+    }
+
+    @Test
+    fun allReferencedGuideKeysResolveInCatalog() {
+        val keys = buildSet {
+            add(GLOW_GUIDE_TITLE_KEY)
+            add(GLOW_GUIDE_CTA_KEY)
+            add(GLOW_GUIDE_PAUSE_A11Y_KEY)
+            add(GLOW_GUIDE_PLAY_A11Y_KEY)
+            for (camera in GlowGuideCamera.entries) {
+                add(glowGuideLeadKey(camera))
+                addAll(glowGuideFooterKeys(camera))
+                for (dual in listOf(false, true)) {
+                    for (tile in glowGuideTiles(camera, dual)) {
+                        add(tile.titleKey)
+                        add(tile.captionKey)
+                    }
+                }
+            }
+        }
+        assertEquals(26, keys.size)
+        for (key in keys) {
+            assertTrue(glowText(key).isNotBlank(), "blank catalog entry for $key")
+        }
+    }
+
+    @Test
+    fun responsiveColumnsAndContainerSelection() {
+        assertEquals(2, glowGuideColumns(widthDp = 390, tileCount = 6))
+        assertEquals(2, glowGuideColumns(widthDp = 560, tileCount = 6))
+        assertEquals(3, glowGuideColumns(widthDp = 561, tileCount = 6))
+        assertEquals(3, glowGuideColumns(widthDp = 800, tileCount = 5))
+        assertEquals(2, glowGuideColumns(widthDp = 800, tileCount = 4))
+
+        assertTrue(glowGuideUseBottomSheet(GlowGuide.Preview, widthDp = 412))
+        assertTrue(glowGuideUseBottomSheet(GlowGuide.Preview, widthDp = 560))
+        assertFalse(glowGuideUseBottomSheet(GlowGuide.Preview, widthDp = 561))
+        assertFalse(glowGuideUseBottomSheet(GlowGuide.FirstUse, widthDp = 412))
+        assertFalse(glowGuideUseBottomSheet(GlowGuide.FirstUse, widthDp = 800))
+    }
+
+    @Test
+    fun playbackInitialFocusPauseSelectAndAdvance() {
+        val tiles = glowGuideTiles(GlowGuideCamera.FRONT, dual = true)
+        val firstUse = GlowGuidePlayback.initial(GlowGuide.FirstUse, tiles, reducedMotion = false)
+        assertEquals(1, firstUse.activeIndex)
+        assertTrue(firstUse.shouldTick)
+        assertEquals(tiles[1].scene.durationMs * GLOW_GUIDE_INITIAL_OFFSET_FRACTION, firstUse.elapsedMs, 0.01f)
+        assertTrue(firstUse.isTileActive(1))
+        assertFalse(firstUse.isTileStatic(1))
+        assertFalse(firstUse.isTileActive(0))
+        assertTrue(firstUse.isTileStatic(0))
+        assertEquals(GLOW_GUIDE_PAUSE_A11Y_KEY, firstUse.toggleA11yKey())
+
+        val preview = GlowGuidePlayback.initial(GlowGuide.Preview, tiles, reducedMotion = false)
+        assertEquals(0, preview.activeIndex)
+        assertEquals(tiles[0].scene.durationMs * GLOW_GUIDE_INITIAL_OFFSET_FRACTION, preview.elapsedMs, 0.01f)
+
+        val single = GlowGuidePlayback.initial(GlowGuide.FirstUse, tiles.take(1), reducedMotion = false)
+        assertEquals(0, single.activeIndex)
+        val empty = GlowGuidePlayback.initial(GlowGuide.FirstUse, emptyList(), reducedMotion = false)
+        assertEquals(0, empty.activeIndex)
+        assertEquals(0f, empty.elapsedMs)
+        assertEquals(empty, empty.select(0, 0))
+
+        // Pause freezes ticking and flips a11y label.
+        val paused = firstUse.togglePause()
+        assertFalse(paused.shouldTick)
+        assertEquals(GLOW_GUIDE_PLAY_A11Y_KEY, paused.toggleA11yKey())
+        assertEquals(paused, paused.advance(16f, tiles[1].scene.durationMs))
+
+        // Selecting another tile unpauses, resets elapsed to 0, increments restartToken.
+        val selected = paused.select(3, tiles.size)
+        assertEquals(3, selected.activeIndex)
+        assertTrue(selected.shouldTick)
+        assertEquals(0f, selected.elapsedMs)
+        assertEquals(paused.restartToken + 1, selected.restartToken)
+
+        // Advance clamps dt to 80 ms, ignores non-positive/non-finite deltas and non-positive duration, and wraps.
+        val dur = tiles[3].scene.durationMs
+        val clamped = selected.advance(500f, dur)
+        assertEquals(GLOW_GUIDE_MAX_FRAME_DT_MS, clamped.elapsedMs, 0.01f)
+        assertEquals(clamped, clamped.advance(-10f, dur))
+        assertEquals(clamped, clamped.advance(0f, dur))
+        assertEquals(clamped, clamped.advance(Float.NaN, dur))
+        assertEquals(clamped, clamped.advance(16f, 0f))
+        assertEquals(clamped, clamped.advance(16f, -100f))
+        val wrapped = clamped.copy(elapsedMs = dur - 10f).advance(25f, dur)
+        assertEquals(15f, wrapped.elapsedMs, 0.01f)
+
+        // Re-tapping the already-active tile resets elapsed to 0 and increments restartToken.
+        val replayed = wrapped.select(3, tiles.size)
+        assertEquals(3, replayed.activeIndex)
+        assertEquals(0f, replayed.elapsedMs)
+        assertEquals(wrapped.restartToken + 1, replayed.restartToken)
+
+        // Out-of-bounds selection is a no-op.
+        assertEquals(replayed, replayed.select(-1, tiles.size))
+        assertEquals(replayed, replayed.select(tiles.size, tiles.size))
+    }
+
+    @Test
+    fun reducedMotionForcesAllTilesStaticAndInactive() {
+        val tiles = glowGuideTiles(GlowGuideCamera.FRONT, dual = true)
+        val reduced = GlowGuidePlayback.initial(GlowGuide.FirstUse, tiles, reducedMotion = true)
+        assertFalse(reduced.shouldTick)
+        assertEquals(0f, reduced.elapsedMs)
+        for (i in tiles.indices) {
+            assertFalse(reduced.isTileActive(i))
+            assertTrue(reduced.isTileStatic(i))
+            assertEquals(0f, reduced.normalizedT(i, tiles[i].scene.durationMs))
+        }
+        assertEquals(reduced, reduced.togglePause())
+        assertEquals(reduced, reduced.select(2, tiles.size))
+        assertEquals(reduced, reduced.advance(16f, tiles[1].scene.durationMs))
+
+        // Toggling reduced motion preserves userPaused.
+        val paused = GlowGuidePlayback.initial(GlowGuide.FirstUse, tiles, reducedMotion = false).togglePause()
+        val restored = paused.withReducedMotion(true).withReducedMotion(false)
+        assertTrue(restored.userPaused)
+        assertFalse(restored.shouldTick)
+
+        assertTrue(isGlowAnimatorScaleReduced(0f))
+        assertFalse(isGlowAnimatorScaleReduced(0.5f))
+        assertFalse(isGlowAnimatorScaleReduced(1f))
+    }
+
+    @Test
+    fun edgeBandsCoverAllFourEdgesAndPreserveCenter() {
+        // 412 x 915 phone (density 1x for dp == px).
+        val w = 412f
+        val h = 915f
+        val bands = computeGlowEdgeBands(w, h, minEdgePx = 52f, maxEdgePx = 116f, minCenterPx = 120f)
+        val expected = 412f * 0.16f
+        assertEquals(expected, bands.left, 0.01f)
+        assertEquals(expected, bands.right, 0.01f)
+        assertEquals(expected, bands.top, 0.01f)
+        assertEquals(expected, bands.bottom, 0.01f)
+
+        // 1 px inside each of the four bands triggers voice.
+        assertTrue(isGlowEdgeTap(bands.left - 1f, h / 2f, w, h, bands))
+        assertTrue(isGlowEdgeTap(w - bands.right + 1f, h / 2f, w, h, bands))
+        assertTrue(isGlowEdgeTap(w / 2f, bands.top - 1f, w, h, bands))
+        assertTrue(isGlowEdgeTap(w / 2f, h - bands.bottom + 1f, w, h, bands))
+
+        // Exact boundaries and center stay typing.
+        assertFalse(isGlowEdgeTap(bands.left, h / 2f, w, h, bands))
+        assertFalse(isGlowEdgeTap(w - bands.right, h / 2f, w, h, bands))
+        assertFalse(isGlowEdgeTap(w / 2f, bands.top, w, h, bands))
+        assertFalse(isGlowEdgeTap(w / 2f, h - bands.bottom, w, h, bands))
+        assertFalse(isGlowEdgeTap(w / 2f, h / 2f, w, h, bands))
+    }
+
+    @Test
+    fun edgeBandsRespectInsetsImeAndClampForSmallAndLargeScreens() {
+        // Phone with status bar (36) and IME (320): full edge band sits above IME and below status bar.
+        val portrait = computeGlowEdgeBands(
+            width = 412f,
+            height = 915f,
+            minEdgePx = 52f,
+            maxEdgePx = 116f,
+            minCenterPx = 120f,
+            insetTop = 36f,
+            insetBottom = 320f,
+        )
+        val base = 412f * 0.16f
+        assertEquals(36f + base, portrait.top, 0.01f)
+        assertEquals(320f + base, portrait.bottom, 0.01f)
+        assertTrue(isGlowEdgeTap(206f, 915f - 320f - 10f, 412f, 915f, portrait))
+        assertFalse(isGlowEdgeTap(206f, 915f - portrait.bottom, 412f, 915f, portrait))
+
+        // Tight landscape phone with IME + asymmetric horizontal insets clamps symmetrically to keep 120 center.
+        val landscape = computeGlowEdgeBands(
+            width = 915f,
+            height = 412f,
+            minEdgePx = 52f,
+            maxEdgePx = 116f,
+            minCenterPx = 120f,
+            insetLeft = 32f,
+            insetTop = 24f,
+            insetRight = 64f,
+            insetBottom = 220f,
+        )
+        assertEquals(32f + base, landscape.left, 0.01f)
+        assertEquals(64f + base, landscape.right, 0.01f)
+        // Visible height = 412 - 24 - 220 = 168; (168 - 120) / 2 = 24 extra band on top and bottom.
+        assertEquals(48f, landscape.top, 0.01f)
+        assertEquals(244f, landscape.bottom, 0.01f)
+        assertEquals(120f, 412f - landscape.top - landscape.bottom, 0.01f)
+
+        // Ultra-tight visible height (< minCenter) drops extra vertical edge band to 0 so visible strip stays typing.
+        val ultraTight = computeGlowEdgeBands(
+            width = 412f,
+            height = 412f,
+            minEdgePx = 52f,
+            maxEdgePx = 116f,
+            minCenterPx = 120f,
+            insetTop = 30f,
+            insetBottom = 300f,
+        )
+        assertEquals(30f, ultraTight.top, 0.01f)
+        assertEquals(300f, ultraTight.bottom, 0.01f)
+        assertFalse(isGlowEdgeTap(206f, 70f, 412f, 412f, ultraTight))
+
+        // Degenerate insets >= height never invert or swallow the whole view into vertical edge hits.
+        val degenerate = computeGlowEdgeBands(
+            width = 412f,
+            height = 300f,
+            minEdgePx = 52f,
+            maxEdgePx = 116f,
+            minCenterPx = 120f,
+            insetTop = 150f,
+            insetBottom = 200f,
+        )
+        assertEquals(150f, degenerate.top, 0.01f)
+        assertEquals(200f, degenerate.bottom, 0.01f)
+        assertFalse(isGlowEdgeTap(206f, 150f, 412f, 300f, degenerate))
+        assertTrue(isGlowEdgeTap(10f, 150f, 412f, 300f, degenerate))
+
+        // Small phone clamps up to minEdge (52); large tablet clamps down to maxEdge (116).
+        val small = computeGlowEdgeBands(300f, 640f, minEdgePx = 52f, maxEdgePx = 116f, minCenterPx = 120f)
+        assertEquals(52f, small.left, 0.01f)
+        val tablet = computeGlowEdgeBands(900f, 1280f, minEdgePx = 52f, maxEdgePx = 116f, minCenterPx = 120f)
+        assertEquals(116f, tablet.left, 0.01f)
+
+        // Zero-sized view never matches.
+        assertFalse(isGlowEdgeTap(0f, 0f, 0f, 0f, small))
+    }
 }

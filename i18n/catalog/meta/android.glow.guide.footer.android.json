@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide footer note explaining microphone muting and automatic exit on Android.",
+  "context": "Final stacked footer note below the tile grid in the Android glow guide.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 240,
+  "source_revision": "7def9e4c7c9235cee73935eb2bd98690967a1c928fc743ceafab0beb769a8842",
+  "risk": "routine",
+  "auto_merge": true
+}

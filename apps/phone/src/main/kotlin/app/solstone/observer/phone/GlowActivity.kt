@@ -28,6 +28,54 @@ import java.time.ZoneId
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+internal data class GlowEdgeBands(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
+
+internal fun computeGlowEdgeBands(
+    width: Float,
+    height: Float,
+    minEdgePx: Float,
+    maxEdgePx: Float,
+    minCenterPx: Float,
+    insetLeft: Float = 0f,
+    insetTop: Float = 0f,
+    insetRight: Float = 0f,
+    insetBottom: Float = 0f,
+): GlowEdgeBands {
+    val safeW = width.coerceAtLeast(0f)
+    val safeH = height.coerceAtLeast(0f)
+    val il = insetLeft.coerceAtLeast(0f)
+    val it = insetTop.coerceAtLeast(0f)
+    val ir = insetRight.coerceAtLeast(0f)
+    val ib = insetBottom.coerceAtLeast(0f)
+    val baseEdge = (min(safeW, safeH) * 0.16f).coerceIn(minEdgePx, maxEdgePx)
+    val horizEdge = min(baseEdge, ((safeW - il - ir - minCenterPx) * 0.5f).coerceAtLeast(0f))
+    val vertEdge = min(baseEdge, ((safeH - it - ib - minCenterPx) * 0.5f).coerceAtLeast(0f))
+    return GlowEdgeBands(
+        left = il + horizEdge,
+        top = it + vertEdge,
+        right = ir + horizEdge,
+        bottom = ib + vertEdge,
+    )
+}
+
+internal fun isGlowEdgeTap(
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    bands: GlowEdgeBands,
+): Boolean {
+    if (width <= 0f || height <= 0f) return false
+    val horiz = bands.left + bands.right < width && (x < bands.left || x > width - bands.right)
+    val vert = bands.top + bands.bottom < height && (y < bands.top || y > height - bands.bottom)
+    return horiz || vert
+}
+
 @RequiresApi(30)
 class GlowActivity : Activity(), ServiceConnection {
     private val runtime by lazy { (application as PhoneApplication).glow }
@@ -354,8 +402,23 @@ class GlowActivity : Activity(), ServiceConnection {
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapUp(e: MotionEvent): Boolean {
-                val edge = (min(root.width, root.height) * .16f).coerceIn(dp(52).toFloat(), dp(116).toFloat())
-                if (e.x < edge || e.x > root.width - edge) voice() else type(e.y)
+                val insets = root.rootWindowInsets?.getInsets(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.ime(),
+                )
+                val w = root.width.toFloat()
+                val h = root.height.toFloat()
+                val bands = computeGlowEdgeBands(
+                    width = w,
+                    height = h,
+                    minEdgePx = dp(52).toFloat(),
+                    maxEdgePx = dp(116).toFloat(),
+                    minCenterPx = dp(120).toFloat(),
+                    insetLeft = (insets?.left ?: 0).toFloat(),
+                    insetTop = (insets?.top ?: 0).toFloat(),
+                    insetRight = (insets?.right ?: 0).toFloat(),
+                    insetBottom = (insets?.bottom ?: 0).toFloat(),
+                )
+                if (isGlowEdgeTap(e.x, e.y, w, h, bands)) voice() else type(e.y)
                 return true
             }
             override fun onScroll(start: MotionEvent?, e: MotionEvent, dx: Float, dy: Float): Boolean {

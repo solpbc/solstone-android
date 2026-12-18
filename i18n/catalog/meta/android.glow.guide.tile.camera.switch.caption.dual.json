@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile caption for dual-concurrent camera switching.",
+  "context": "Single concise lowercase line under the switch cameras tile title on devices supporting front and rear cameras together.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "d32109decb1234a38cc2cef4130a8e5026d38f9a3b4c542569c861c1542b19c1",
+  "risk": "routine",
+  "auto_merge": true
+}

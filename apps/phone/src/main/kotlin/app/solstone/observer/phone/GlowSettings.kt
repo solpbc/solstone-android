@@ -19,8 +19,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -86,14 +84,17 @@ internal fun glowBinding(
     var settings by remember(peer) { mutableStateOf(false) }
     var guide by remember(peer) { mutableStateOf<GlowGuide?>(null) }
     var pendingGuideTyping by remember(peer) { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var provider by remember(activity) {
         mutableStateOf(runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull())
     }
     DisposableEffect(lifecycleOwner, activity) {
+        started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         val observer = LifecycleEventObserver { _, event ->
+            started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             if (event == Lifecycle.Event.ON_RESUME) {
                 provider = runCatching { WebViewCompat.getCurrentWebViewPackage(activity) }.getOrNull()
@@ -105,8 +106,15 @@ internal fun glowBinding(
     val modern = SolstoneTileHost.platformAdmits(Build.VERSION.SDK_INT, provider?.versionName)
     val canOpen = supported && modern && ready && peer != null
     val canShowSettings = peer != null && (supported || !modern)
+    val canShowPreview = canShowSettings && supported && modern
     LaunchedEffect(canShowSettings) {
         if (!canShowSettings && settings) settings = false
+    }
+    LaunchedEffect(guide, canOpen, canShowPreview) {
+        if (shouldClearGlowGuide(guide, canOpen, canShowPreview)) {
+            guide = null
+            pendingGuideTyping = false
+        }
     }
     fun start(disclosed: String? = null, typing: Boolean = false) {
         if (canOpen && Build.VERSION.SDK_INT >= 30) activity.startActivity(Intent(activity, GlowActivity::class.java).apply {
@@ -203,6 +211,11 @@ internal fun glowBinding(
                                 TextButton(onClick = { SyncScheduler.enqueueFollowUp(activity, phoneSpec.stream) }) {
                                     Text(glowText("state.not.ready.retry"))
                                 }
+                                if (canShowPreview) {
+                                    TextButton(onClick = { guide = GlowGuide.Preview }) {
+                                        Text(glowText("settings.guide.button"))
+                                    }
+                                }
                             }
                             else -> GlowChoices(activity, glow) { guide = GlowGuide.Preview }
                         }
@@ -212,42 +225,26 @@ internal fun glowBinding(
             )
         }
         val shown = guide
-        if (shown != null && canOpen) {
+        if (shown != null && canShowGlowGuide(shown, canOpen, canShowPreview)) {
             val prefs = glow.preferences
-            val lenses = remember { GlowLenses(activity) }
+            val lenses = remember(shown, peer) { GlowLenses(activity) }
             val dual = lenses.dual
-            val layout = remember { glowCameraLayout(prefs.getString("camera", null), lenses.ids.keys, dual) }
-            val lead = if (layout == "off") "cameras.off" else layout
-            val night = androidx.compose.foundation.isSystemInDarkTheme()
-            AlertDialog(
-                modifier = Modifier.border(1.dp, Color(if (night) 0xff514840 else 0xffe2d7bf), AlertDialogDefaults.shape),
-                containerColor = Color(if (night) 0xff2b231c else 0xfffefcf8),
-                titleContentColor = Color(if (night) 0xfffcf3e4 else 0xff1a1a1a),
-                textContentColor = Color(if (night) 0xffd0c6b8 else 0xff5b5246),
-                onDismissRequest = {
+            val layout = remember(shown, peer) { glowCameraLayout(prefs.getString("camera", null), lenses.ids.keys, dual) }
+            GlowGuideHost(
+                mode = shown,
+                layout = layout,
+                dual = dual,
+                hostStarted = started,
+                hostResumed = resumed,
+                onDismiss = {
                     guide = null
                     pendingGuideTyping = false
                 },
-                title = { Text(glowText("guide.mobile.title")) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text(glowText("guide.mobile.body.$lead"))
-                        val action = if (lead == "cameras.off") "step2.cameras.off" else "step2"
-                        val lens = if (dual && lead != "cameras.off") "dual" else "single"
-                        for (line in listOf("step1", "$action.$lens", "step3.android")) {
-                            Text(glowText("guide.mobile.gestures.$line"), Modifier.padding(top = 12.dp))
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xffe8913a), contentColor = Color(0xff1a1a1a),
-                    ), onClick = {
-                        val openTyping = pendingGuideTyping
-                        guide = null
-                        pendingGuideTyping = false
-                        shown.accept({ glow.acknowledge(peer) }) { start(layout, typing = openTyping) }
-                    }) { Text(glowText("guide.mobile.cta")) }
+                onAccept = {
+                    val openTyping = pendingGuideTyping
+                    guide = null
+                    pendingGuideTyping = false
+                    shown.accept({ glow.acknowledge(peer) }) { start(layout, typing = openTyping) }
                 },
             )
         }

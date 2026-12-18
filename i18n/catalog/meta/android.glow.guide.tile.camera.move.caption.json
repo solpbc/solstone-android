@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile caption for dragging the floating camera preview.",
+  "context": "Single concise lowercase line under the move camera tile title.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "8d5b28667075ae7602fea578fddd90a4aebc6abac11213bdd67afd4d08e8c7c8",
+  "risk": "routine",
+  "auto_merge": true
+}

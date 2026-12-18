@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide footer note explaining camera preview gestures when cameras start off.",
+  "context": "Shown below the shortcuts note in the glow guide only when the owner's starting camera layout is off.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "57724fa34083eced94d11730a1c751779d2c2db9c17cf239853508cf456a30f1",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "Glow guide tile caption for single-camera lens switching.",
+  "context": "Single concise lowercase line under the switch cameras tile title on devices with one active camera at a time.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "6723aeb6f84b06eebed7a87b243cfff99aef2580d5f397595bf476740df09cf2",
+  "risk": "routine",
+  "auto_merge": true
+}
