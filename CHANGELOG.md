@@ -12,7 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - the solstone app now includes android app shortcuts to "start or stop audio" and "open your journal", plus "open a glow" (voice) and "type a glow" (typing) on android 11 and newer with a supported Android System WebView. press and hold the solstone icon to use them or pin them to your home screen.
 - you can now add Quick Settings tiles for "audio", and for "glow" on android 11 and newer. tapping "audio" starts audio without opening the app once microphone access is on, or stops it right away. starting from a locked phone asks you to unlock first.
-- once your journal is updated, you can pair with it on a newer connection, confirming your journal's mark before pairing finishes. existing pairings keep working without changes.
+- once your journal is updated, you can pair with it on a newer connection, confirming your journal's mark before pairing finishes. existing pairings keep working without changes. a phone paired on the newer connection doesn't get notifications from your journal.
 
 ### Fixed
 
