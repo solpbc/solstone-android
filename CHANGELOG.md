@@ -6,12 +6,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.76] - 2026-12-19
+
+### Added
+
+- if your phone is paired on the newer connection (where you confirm your journal's mark), you can now turn journal notifications on and off, send a test notification, and get notifications from your journal. before, the notifications screen showed only the link to android settings. turning notifications off, or unpairing, clears the notification setup your phone saved.
+
+### Changed
+
+- the glow guide now shows short animated steps in place of a block of text, with a button to pause them.
+- tapping near the top or bottom edge of a glow now returns you to voice, as the left and right edges already did.
+
 ### Fixed
 
-- removing or updating a tile while it is open now closes it on the next status check instead of waiting until the tile next reads your journal.
-- if your phone is paired on the newer connection, you can now turn journal notifications on and off, send a test notification, and get notifications from your journal. before, the notifications screen showed only the link to android settings. turning notifications off or unpairing clears the saved notification registration on your phone.
-- if a Garmin watch re-sent audio from the start after missing a reply, only the earlier part could stay on your phone while the solstone app still told the watch the rest arrived. it now checks each re-sent piece first, and both recordings stay on your phone waiting for your journal if two different ones have the same ID.
-- when a deleted Obsidian note is missing on two checks in a row before a five-minute segment closes, the solstone app now drops all waiting changes for it from any still-open segment (before, changes waiting in an earlier open one could still go into your journal). a note not yet in a closed segment stays out of your journal; for one already in a closed segment, only a removal notice for its last included name and folder goes into your journal instead, and earlier memories stay. segments already closed and waiting to sync are unchanged.
+- if a Garmin watch re-sent audio from the start after missing a reply, your phone could keep only the earlier part while the solstone app told the watch the rest had arrived. the app now checks each re-sent piece first, and if two different recordings share an ID both stay on your phone, waiting for your journal.
+- when a deleted Obsidian note is missing on two checks in a row before a five-minute segment closes, the solstone app now drops all waiting changes for it from any still-open segment (before, changes waiting in an earlier open one could still go into your journal). a note not yet in a closed segment stays out of your journal; for one already in a closed segment, only a removal notice for its last included name and folder goes into your journal instead. segments already closed and waiting to sync are unchanged.
+- when you remove or update a tile in your journal while it's open on your phone, your phone now closes it soon after.
 
 ## [2.1.75] - 2026-12-18
 
