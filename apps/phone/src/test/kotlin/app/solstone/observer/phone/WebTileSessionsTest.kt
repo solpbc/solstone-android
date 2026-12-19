@@ -1571,5 +1571,163 @@ class WebTileSessionsTest {
         assertEquals(WebTileNotice.OFFLINE, WebTileNotice.of(assertNotNull(card.closed)))
     }
 
+    @Test
+    fun onFreshVerifiesOpenTilePackageAndRespectsStatusCodesAndUnreadable() {
+        val otherCid = TilePackage.computeCidV1(0x71, "manifest-v2".encodeToByteArray())
+        val updatedJson = toJson(mapOf("tile_id" to tileId, "manifest_cid" to otherCid, "name" to "Weather", "resources" to emptyList<Any>()))
+
+        // Before s.ready is true, onFresh does not queue a /package verify.
+        val sPending = sessions.open(req().copy(statusSeq = 1L)) { results += it }
+        assertFalse(sPending.ready)
+        val queueBeforePending = queue.size
+        sessions.onFresh(TilesFresh(2L, TilesStatus(TilesAvailability.On("p1"), "off")))
+        assertEquals(queueBeforePending, queue.size)
+        sessions.closeFromView(sPending)
+        drain()
+
+        // Benign / non-closing responses leave the session open AND increment /package each time (verifying resets).
+        val sKeep = sessions.open(req().copy(statusSeq = 5L)) { results += it }
+        val keepRevokes = revokes(sKeep)
+        drain()
+        assertTrue(sKeep.ready)
+        var expectedPkgCalls = requests.count { it.endsWith("/package") }
+
+        // Stale seq (<= statusSeq) and Unreadable skip /package entirely.
+        sessions.onFresh(TilesFresh(5L, TilesStatus(TilesAvailability.On("p1"), "off")))
+        sessions.onFresh(TilesFresh(6L, TilesStatus(TilesAvailability.Unreadable, "off")))
+        drain()
+        assertEquals(expectedPkgCalls, requests.count { it.endsWith("/package") })
+        assertNull(sKeep.closed)
+
+        var seq = 7L
+        for (reply in listOf(
+            ok(descriptorJson()),
+            HttpResponse(503, emptyMap(), ByteArray(0)),
+            HttpResponse(429, emptyMap(), ByteArray(0)),
+            HttpResponse(404, emptyMap(), "not json".encodeToByteArray()),
+            HttpResponse(404, emptyMap(), "{}".encodeToByteArray()),
+            HttpResponse(404, emptyMap(), """{"reason_code":"invalid_state"}""".encodeToByteArray()),
+            HttpResponse(409, emptyMap(), """{"reason_code":"tile_not_found"}""".encodeToByteArray()),
+            ok("not json"),
+            ok("""{"tile_id":"$tileId","manifest_cid":""}"""),
+            ok("""{"tile_id":"tl_ffffffffffffffffffffffff","manifest_cid":"$otherCid"}"""),
+        )) {
+            packageReply = { reply }
+            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            drain()
+            expectedPkgCalls += 1
+            assertEquals(expectedPkgCalls, requests.count { it.endsWith("/package") })
+            assertNull(sKeep.closed, "expected open for status=${reply.status}")
+        }
+        // IOException leaves open and resets s.verifying (proved by clientSerial advance + subsequent 404 close).
+        val serialBeforeDown = clientSerial
+        down = true
+        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        drain()
+        assertEquals(serialBeforeDown + 1, clientSerial)
+        assertNull(sKeep.closed)
+        down = false
+
+        // Prove s.verifying reset on sKeep by closing it with 404 tile_not_found and asserting sink notification.
+        packageReply = { HttpResponse(404, emptyMap(), """{"reason_code":"tile_not_found"}""".encodeToByteArray()) }
+        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        drain()
+        assertEquals(WebTileClose.ENDED, sKeep.closed)
+        assertEquals(listOf(WebTileClose.ENDED), keepRevokes)
+
+        // 409 invalid_state and 200 mismatched manifest_cid close with ENDED and notify sink.
+        for (reply in listOf(
+            HttpResponse(409, emptyMap(), """{"reason_code":"invalid_state"}""".encodeToByteArray()),
+            ok(updatedJson),
+        )) {
+            packageReply = { ok(descriptorJson()) }
+            val s = sessions.open(req().copy(statusSeq = seq++)) { results += it }
+            val got = revokes(s)
+            drain()
+            packageReply = { reply }
+            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            drain()
+            assertEquals(WebTileClose.ENDED, s.closed, "expected ENDED for status=${reply.status}")
+            assertEquals(listOf(WebTileClose.ENDED), got)
+        }
+
+        // 403 closes SILENT (not collapsed into NOT_AVAILABLE/ENDED) and notifies sink.
+        packageReply = { ok(descriptorJson()) }
+        val sRefused = sessions.open(req().copy(statusSeq = seq++)) { results += it }
+        val refusedGot = revokes(sRefused)
+        drain()
+        packageReply = { HttpResponse(403, emptyMap(), ByteArray(0)) }
+        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        drain()
+        assertEquals(WebTileClose.SILENT, sRefused.closed)
+        assertEquals(listOf(WebTileClose.SILENT), refusedGot)
+
+        // In-flight dedup (second onFresh fired inside packageReply queues nothing),
+        // and onLock() cancels the active verifyClient.
+        packageReply = { ok(descriptorJson()) }
+        val sDedup = sessions.open(req().copy(statusSeq = seq++)) { results += it }
+        drain()
+        var verifyClientClosedOnLock = false
+        var queuedDuringFlight = -1
+        packageReply = {
+            val before = queue.size
+            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            queuedDuringFlight = queue.size - before
+            sessions.onLock()
+            verifyClientClosedOnLock = clientsClosed.contains(clientSerial)
+            throw IOException("closed")
+        }
+        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        drain()
+        assertEquals(0, queuedDuringFlight)
+        assertTrue(verifyClientClosedOnLock)
+        assertEquals(WebTileClose.SILENT, sDedup.closed)
+
+        // Stale non-throwing 403 after superseding with s2 does not close s2.
+        packageReply = { ok(descriptorJson()) }
+        val s1 = sessions.open(req().copy(statusSeq = seq++)) { results += it }
+        drain()
+        lateinit var s2: WebTileSession
+        var s1ClientClosed = false
+        packageReply = {
+            val c1 = clientSerial
+            packageReply = { ok(descriptorJson()) }
+            s2 = sessions.open(req().copy(statusSeq = seq++)) { results += it }
+            s1ClientClosed = clientsClosed.contains(c1)
+            HttpResponse(403, emptyMap(), ByteArray(0))
+        }
+        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        drain()
+        assertTrue(s1ClientClosed)
+        assertEquals(WebTileClose.SUPERSEDED, s1.closed)
+        assertNull(s2.closed)
+        assertTrue(s2.ready)
+
+        // Renewal-in-flight (idleCheck) suppresses verify and resets s.renewing after REOPEN.
+        var queuedDuringRenew = -1
+        var sawSessionGone = false
+        dataReply = { _, _ ->
+            if (!sawSessionGone) {
+                sawSessionGone = true
+                HttpResponse(404, emptyMap(), """{"reason_code":"session_not_found"}""".encodeToByteArray())
+            } else {
+                ok("""{"tile_reply":{"proto":"solstone.journal.tile","v":1,"id":"r1","ok":true,"result":{}}}""")
+            }
+        }
+        statusReply = {
+            val before = queue.size
+            sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+            queuedDuringRenew = queue.size - before
+            ok("""{"capabilities":["tiles"],"tiles_pins_rev":"p1","dashboard_lock_revision":"off"}""")
+        }
+        assertNotNull(sessions.relay(s2, """{"proto":"solstone.journal.tile","v":1,"id":"r1"}"""))
+        assertEquals(0, queuedDuringRenew)
+        // After REOPEN, verify is active again.
+        packageReply = { HttpResponse(404, emptyMap(), """{"reason_code":"tile_not_found"}""".encodeToByteArray()) }
+        sessions.onFresh(TilesFresh(seq++, TilesStatus(TilesAvailability.On("p1"), "off")))
+        drain()
+        assertEquals(WebTileClose.ENDED, s2.closed)
+    }
+
     private fun ok(body: String) = HttpResponse(200, emptyMap(), body.encodeToByteArray())
 }

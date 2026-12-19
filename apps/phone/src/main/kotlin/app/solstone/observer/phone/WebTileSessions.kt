@@ -93,6 +93,9 @@ internal data class WebTileOpenRequest(
     val protect: Boolean get() = deviceLock
 }
 
+/** What a periodic `/package` check decides for an open tile. */
+internal enum class PackageCheckVerdict { KEEP, CLOSED, REFUSED }
+
 /** What an attach answers: the session, or how it closed. */
 internal sealed interface WebTileAttach {
     data class Attached(val session: WebTileSession) : WebTileAttach
@@ -134,6 +137,9 @@ internal class WebTileSession(val token: String, val request: WebTileOpenRequest
     var idleMs: Long? = null
     /** The owner's last input in the tile view (or the open). */
     var lastInput = 0L
+    var verifying = false
+    var renewing = false
+    var verifyClient: PlHttpClient? = null
 }
 
 /**
@@ -147,6 +153,7 @@ internal class WebTileSessions(
     private val cacheDir: File,
     private val effects: WebTileEffects,
     private val worker: Executor,
+    private val verifyWorker: Executor = worker,
     private val clock: () -> Long = System::currentTimeMillis,
     private val newToken: () -> String = ::randomToken,
     private val log: (String) -> Unit = {},
@@ -632,9 +639,26 @@ internal class WebTileSessions(
                         return null
                     }
                     when (idleCheck(s, client)) {
-                        WebTileIdleVerdict.REOPEN -> retried = true
-                        WebTileIdleVerdict.CLOSE_SILENT -> { close(s, WebTileClose.SILENT, notify = true); return null }
-                        WebTileIdleVerdict.CLOSE_ENDED -> { close(s, WebTileClose.ENDED, notify = true); return null }
+                        WebTileIdleVerdict.REOPEN -> {
+                            synchronized(lock) { s.renewing = false }
+                            retried = true
+                        }
+                        WebTileIdleVerdict.CLOSE_SILENT -> {
+                            try {
+                                close(s, WebTileClose.SILENT, notify = true)
+                            } finally {
+                                synchronized(lock) { s.renewing = false }
+                            }
+                            return null
+                        }
+                        WebTileIdleVerdict.CLOSE_ENDED -> {
+                            try {
+                                close(s, WebTileClose.ENDED, notify = true)
+                            } finally {
+                                synchronized(lock) { s.renewing = false }
+                            }
+                            return null
+                        }
                     }
                 }
             }
@@ -645,6 +669,22 @@ internal class WebTileSessions(
 
     /** `session_not_found`: one fresh status read and one descriptor read; an unchanged tile reopens. */
     private fun idleCheck(s: WebTileSession, client: PlHttpClient): WebTileIdleVerdict {
+        val started = synchronized(lock) {
+            if (s.closed != null || current !== s) false else {
+                s.renewing = true
+                true
+            }
+        }
+        if (!started) return WebTileIdleVerdict.CLOSE_SILENT
+        return try {
+            runIdleCheck(s, client)
+        } catch (t: Throwable) {
+            synchronized(lock) { s.renewing = false }
+            throw t
+        }
+    }
+
+    private fun runIdleCheck(s: WebTileSession, client: PlHttpClient): WebTileIdleVerdict {
         val status = try {
             val r = readSystemStatus(client)
             if (r.status == 200) parseTilesStatus(r.status, r.bodyText()) else null
@@ -730,6 +770,59 @@ internal class WebTileSessions(
         }
         if (fresh.seq > s.request.statusSeq && WebTileLockRule.revokes(s.request.revisionAtOpen, fresh.status)) {
             close(s, WebTileClose.SILENT, notify = true)
+            return
+        }
+        val expectedCid = synchronized(lock) {
+            if (fresh.seq > s.request.statusSeq &&
+                fresh.status.availability is TilesAvailability.On &&
+                current === s &&
+                s.closed == null &&
+                s.ready &&
+                !s.verifying &&
+                !s.renewing
+            ) {
+                s.descriptor?.manifestCid?.also { s.verifying = true }
+            } else {
+                null
+            }
+        } ?: return
+        verifyWorker.execute { verifyOpen(s, expectedCid) }
+    }
+
+    private fun verifyOpen(s: WebTileSession, expectedCid: String) {
+        var client: PlHttpClient? = null
+        try {
+            val active = synchronized(lock) { current === s && s.closed == null && !s.renewing }
+            if (!active) return
+            client = connect()
+            val proceed = synchronized(lock) {
+                if (current === s && s.closed == null && !s.renewing) {
+                    s.verifyClient = client
+                    true
+                } else {
+                    false
+                }
+            }
+            if (!proceed) return
+            val reply = client.request(
+                "GET",
+                "/app/tiles/api/tiles/${s.request.tileId}/package",
+                NO_CACHE,
+                null,
+                WebTileDescriptor.MAX_DESCRIPTOR_BYTES,
+            )
+            when (packageCheckVerdict(reply.status, reply.bodyText(), s.request.tileId, expectedCid)) {
+                PackageCheckVerdict.KEEP -> {}
+                PackageCheckVerdict.CLOSED -> close(s, WebTileClose.ENDED, notify = true) { current === s && !s.renewing }
+                PackageCheckVerdict.REFUSED -> close(s, WebTileClose.SILENT, notify = true) { current === s && !s.renewing }
+            }
+        } catch (_: IOException) {
+        } finally {
+            synchronized(lock) {
+                if (s.verifyClient === client) s.verifyClient = null
+                s.verifying = false
+            }
+            client?.closeQuietly()
         }
     }
 
@@ -746,7 +839,7 @@ internal class WebTileSessions(
         result: WebTileOpenResult = WebTileOpenResult.Unavailable(failure.reason),
         onlyIf: () -> Boolean = { true },
     ) {
-        val (sink, wasCurrent, client, sid) = synchronized(lock) {
+        val (sink, wasCurrent, client, verifyClient, sid) = synchronized(lock) {
             if (s.closed != null || !onlyIf()) return
             s.closed = close
             byToken.remove(s.token)
@@ -754,12 +847,19 @@ internal class WebTileSessions(
             val was = current === s
             if (was) current = null
             lock.notifyAll()
-            Quad(s.sink.also { s.sink = null }, was, s.client, s.sessionId)
+            CloseState(
+                s.sink.also { s.sink = null },
+                was,
+                s.client,
+                s.verifyClient.also { s.verifyClient = null },
+                s.sessionId,
+            )
         }
         if (notify) runCatching { sink?.revoked(s.token, close) }
         s.cancelWatchdog?.invoke()
         deliver(s, result)
         client?.closeQuietly()
+        verifyClient?.closeQuietly()
         if (wasCurrent) effects.setTileVisible(false)
         if (sid != null) closeLater(sid)
     }
@@ -775,7 +875,13 @@ internal class WebTileSessions(
         }
     }
 
-    private data class Quad(val sink: WebTileViewSink?, val wasCurrent: Boolean, val client: PlHttpClient?, val sid: String?)
+    private data class CloseState(
+        val sink: WebTileViewSink?,
+        val wasCurrent: Boolean,
+        val client: PlHttpClient?,
+        val verifyClient: PlHttpClient?,
+        val sid: String?,
+    )
 
     private fun watchdog(s: WebTileSession) {
         val preMountClose = if (s.request.fromDashboard) WebTileClose.SILENT else WebTileClose.FAILED
@@ -832,6 +938,27 @@ internal class WebTileSessions(
             WebTileOpenFailure.NOT_AVAILABLE -> WebTileClose.ENDED
             WebTileOpenFailure.SESSION_LIMIT -> WebTileClose.BUSY
             WebTileOpenFailure.BUSY, WebTileOpenFailure.PLATFORM_GATE -> WebTileClose.FAILED
+        }
+
+        internal fun packageCheckVerdict(
+            status: Int,
+            body: String,
+            tileId: String,
+            manifestCid: String,
+        ): PackageCheckVerdict {
+            if (status == 403) return PackageCheckVerdict.REFUSED
+            if (status == 404 || status == 409) {
+                val reason = WebTileRelay.reasonCode(body)
+                if (status == 404 && reason == "tile_not_found") return PackageCheckVerdict.CLOSED
+                if (status == 409 && reason == "invalid_state") return PackageCheckVerdict.CLOSED
+                return PackageCheckVerdict.KEEP
+            }
+            if (status != 200) return PackageCheckVerdict.KEEP
+            val obj = runCatching { parseJson(body) }.getOrNull() as? Map<*, *> ?: return PackageCheckVerdict.KEEP
+            val foundId = obj["tile_id"] as? String ?: return PackageCheckVerdict.KEEP
+            val foundCid = obj["manifest_cid"] as? String ?: return PackageCheckVerdict.KEEP
+            if (foundId != tileId || foundCid.isEmpty()) return PackageCheckVerdict.KEEP
+            return if (foundCid == manifestCid) PackageCheckVerdict.KEEP else PackageCheckVerdict.CLOSED
         }
 
         private val rng = SecureRandom()

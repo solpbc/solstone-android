@@ -18,6 +18,9 @@ internal fun phoneWebTiles(app: PhoneApplication): WebTileSessions {
     val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "solstone-web-tiles").apply { isDaemon = true }
     }
+    val verifyWorker = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "solstone-web-tiles-verify").apply { isDaemon = true }
+    }
     fun start(intent: Intent) {
         app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -54,6 +57,7 @@ internal fun phoneWebTiles(app: PhoneApplication): WebTileSessions {
         cacheDir = app.cacheDir.resolve("web-tiles"),
         effects = effects,
         worker = worker,
+        verifyWorker = verifyWorker,
         // Monotonic, so setting the clock back can't stretch the idle close.
         clock = android.os.SystemClock::elapsedRealtime,
         log = { PhoneDiagLog.appendRaw("tiles: $it") },
