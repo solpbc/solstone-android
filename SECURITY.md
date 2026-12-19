@@ -1,6 +1,6 @@
 # Security
 
-Report security issues to `support@solstone.app`.
+Report security issues to `security@solpbc.org`.
 
 Please include:
 
