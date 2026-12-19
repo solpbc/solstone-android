@@ -480,4 +480,131 @@ class PhoneNoticeProbeTest {
         )
         assertEquals(1, active)
     }
+
+    @Test
+    fun withKeyedNoticeClientUsesActiveOrAcquiredAndClosesLoan() {
+        val gen = PairingGeneration("keyed-home", "sha256:keyed-dev")
+        var acquireCalls = 0
+        val client = RecordingCloseableClient { _, _ -> HttpResponse(200, emptyMap(), "ok".toByteArray()) }
+
+        // Active keyed pairing skips acquire and closes loan on success.
+        val result = withKeyedNoticeClient(
+            activeKeyed = { gen },
+            acquireKeyed = { acquireCalls++; null },
+            openClient = { client },
+            block = { it.request("GET", NOTICE_LIST_PATH, emptyMap(), null, NOTICE_PROBE_MAX_BYTES).status },
+        )
+        assertEquals(200, result)
+        assertEquals(0, acquireCalls)
+        assertTrue(client.closed)
+
+        // Falls back to acquire when active is null, and closes loan on exception.
+        val throwingClient = RecordingCloseableClient { _, _ -> throw IOException("boom") }
+        val failed = withKeyedNoticeClient(
+            activeKeyed = { null },
+            acquireKeyed = { acquireCalls++; gen },
+            openClient = { throwingClient },
+            block = { it.request("GET", NOTICE_LIST_PATH, emptyMap(), null, NOTICE_PROBE_MAX_BYTES) },
+        )
+        assertEquals(null, failed)
+        assertEquals(1, acquireCalls)
+        assertTrue(throwingClient.closed)
+
+        // Rethrows CancellationException while closing loan.
+        val cancelClient = RecordingCloseableClient { _, _ -> throw CancellationException("cancelled") }
+        assertFailsWith<CancellationException> {
+            withKeyedNoticeClient(
+                activeKeyed = { gen },
+                acquireKeyed = { null },
+                openClient = { cancelClient },
+                block = { it.request("GET", NOTICE_LIST_PATH, emptyMap(), null, NOTICE_PROBE_MAX_BYTES) },
+            )
+        }
+        assertTrue(cancelClient.closed)
+    }
+
+    @Test
+    fun handleNoticeScopeChangeSeedsColdStartWithoutWipingLinks() {
+        val seen = AtomicReference<String?>(null)
+        var changed = 0
+        var kicked = 0
+
+        // Initial cold-start warm seeds seen without firing pairingChanged.
+        handleNoticeScopeChange(seen, "home\nsha256:a", { changed++ }, { kicked++ })
+        assertEquals("home\nsha256:a", seen.get())
+        assertEquals(0, changed)
+        assertEquals(1, kicked)
+
+        // Same scope (e.g., Empty -> Admission) kicks without firing pairingChanged.
+        handleNoticeScopeChange(seen, "home\nsha256:a", { changed++ }, { kicked++ })
+        assertEquals(0, changed)
+        assertEquals(2, kicked)
+
+        // Real transition fires pairingChanged and kicks.
+        handleNoticeScopeChange(seen, "", { changed++ }, { kicked++ })
+        assertEquals(1, changed)
+        assertEquals(3, kicked)
+
+        handleNoticeScopeChange(seen, "home\nsha256:b", { changed++ }, { kicked++ })
+        assertEquals(2, changed)
+        assertEquals(4, kicked)
+    }
+
+    @Test
+    fun keyedOrLegacyNoticeTransportEnforcesMaxBytesClosesAndCancels() {
+        val gen = PairingGeneration("keyed-home", "sha256:keyed-dev")
+        var active: PairingGeneration? = gen
+        var keyedOnly = true
+        var legacyGets = 0
+        var legacyCancels = 0
+        val legacy = object : app.solstone.core.push.NoticeTransport {
+            override fun get(path: String): app.solstone.core.push.NoticeFetch {
+                legacyGets++
+                return app.solstone.core.push.NoticeFetch(204, "")
+            }
+            override fun cancel() { legacyCancels++ }
+        }
+        val opened = mutableListOf<RecordingCloseableClient>()
+        lateinit var transport: KeyedOrLegacyNoticeTransport
+        var cancelDuringRequest = false
+        transport = KeyedOrLegacyNoticeTransport(
+            activeKeyed = { active },
+            isKeyedOnly = { keyedOnly },
+            openClient = { _, _ ->
+                RecordingCloseableClient { _, _ ->
+                    if (cancelDuringRequest) transport.cancel()
+                    HttpResponse(200, emptyMap(), "{}".toByteArray())
+                }.also { opened += it }
+            },
+            legacy = legacy,
+        )
+
+        // Probe path uses 64 KB; feed path uses 512 KB; both close loan.
+        assertEquals(200, transport.get(NOTICE_LIST_PATH).status)
+        assertEquals(NOTICE_PROBE_MAX_BYTES, opened.last().calls.single().maxResponseBytes)
+        assertTrue(opened.last().closed)
+
+        assertEquals(200, transport.get("/api/notifications/changes?wait=20").status)
+        assertEquals(NOTICE_FEED_MAX_BYTES, opened.last().calls.single().maxResponseBytes)
+        assertTrue(opened.last().closed)
+
+        // Cancel mid-request discards response, closes loan, and forwards cancel to legacy.
+        cancelDuringRequest = true
+        assertEquals(null, transport.get("/api/notifications/changes?wait=20").status)
+        assertTrue(opened.last().closed)
+        assertEquals(1, legacyCancels)
+        assertEquals(0, legacyGets)
+
+        // Keyed-only offline returns empty without touching legacy.
+        cancelDuringRequest = false
+        active = null
+        keyedOnly = true
+        assertEquals(null, transport.get(NOTICE_LIST_PATH).status)
+        assertEquals(0, legacyGets)
+
+        // Legacy mode delegates to legacy transport.
+        keyedOnly = false
+        assertEquals(204, transport.get(NOTICE_LIST_PATH).status)
+        assertEquals(1, legacyGets)
+    }
 }

@@ -31,14 +31,17 @@ class KeyedJournal private constructor(
     private val setup: KeyedSetup?,
     internal val state: State,
     private val loadConfirmed: () -> KeyedSetup.StoredPairing?,
+    private val onCleared: () -> Unit = {},
 ) {
-    internal constructor(setup: KeyedSetup) : this(setup, State(), setup::confirmedPairing)
+    internal constructor(setup: KeyedSetup, onCleared: () -> Unit = {}) :
+        this(setup, State(), setup::confirmedPairing, onCleared)
 
     internal companion object {
         fun forTest(
             state: State = State(),
             confirmed: () -> KeyedSetup.StoredPairing? = { null },
-        ): KeyedJournal = KeyedJournal(null, state, confirmed)
+            onCleared: () -> Unit = {},
+        ): KeyedJournal = KeyedJournal(null, state, confirmed, onCleared)
     }
 
     val observed = state.observed
@@ -49,11 +52,12 @@ class KeyedJournal private constructor(
     private class CachedConfirmed(val clearEpoch: Long, val generation: Long, val value: KeyedSetup.StoredPairing?)
     private val cachedConfirmed = AtomicReference(CachedConfirmed(0L, 0L, null))
 
-    internal fun noteCleared() {
+    internal fun noteCleared(runCallback: Boolean = true) {
         while (true) {
             val cur = cachedConfirmed.get()
             if (cachedConfirmed.compareAndSet(cur, CachedConfirmed(cur.clearEpoch + 1L, cur.generation + 1L, null))) break
         }
+        if (runCallback) runCatching { onCleared() }.onFailure { workerLog("w", "keyed clear callback failed", it) }
         clearedEpoch.update { it + 1L }
     }
 
@@ -93,7 +97,8 @@ class KeyedJournal private constructor(
     class Removed internal constructor(val pairing: PairingGeneration) : Result
 
     fun acknowledge(receipt: Removed): Boolean = state.acknowledge(receipt).also {
-        if (it) noteCleared()
+        // Callers may acknowledge on the main thread; off-main-thread removal transitions already ran onCleared.
+        if (it) noteCleared(runCallback = false)
     }
 
     // The caller holds SyncDrainGate. Never reconnect or consult a legacy client.
@@ -126,11 +131,12 @@ class KeyedJournal private constructor(
                     publish(start, null)
                     Empty
                 }
-                is KeyedSetup.RemovedDuringRejoin -> state.removal(result.pairing).also { noteCleared() }
+                is KeyedSetup.RemovedDuringRejoin -> {
+                    noteCleared()
+                    state.removal(result.pairing)
+                }
                 else -> Unavailable
             }
-        }.also {
-            if (it is Removed) noteCleared()
         }
 
     fun adopt(connected: KeyedSetup.Connected, cancelled: () -> Boolean): Result =
@@ -141,7 +147,8 @@ class KeyedJournal private constructor(
         val client = try {
             ConscryptPlHttpClient.fromAdmission(connected)
         } catch (_: KeyedSetup.RemovedDuringTransfer) {
-            return state.removal(connected.pairing).also { noteCleared() }
+            noteCleared()
+            return state.removal(connected.pairing)
         } catch (_: Exception) {
             return Unavailable
         }
@@ -150,12 +157,10 @@ class KeyedJournal private constructor(
             JournalBrowserUpstreamAdapter.ConscryptJournalBrowserUpstream(client),
             { connected.removed }, cancelled, connected, { connected.intact },
             isRelay = connected.isRelay,
-            onRemoved = ::noteCleared,
+            onRemoved = { noteCleared() },
         ).also {
             if (it is Admission && it.isAlive()) {
                 publish(start, KeyedSetup.StoredPairing(it.pairing, it.caFingerprint, it.isRelay))
-            } else if (it is Removed) {
-                noteCleared()
             }
         }
     }
@@ -288,8 +293,16 @@ class KeyedJournal private constructor(
             // Destroy joins any removal callback. Failure retains the fence and reservation.
             upstream.close()
             val wasRemoved = removed()
-            active.compareAndSet(Unavailable, if (wasRemoved) receipt else Empty)
-            if (wasRemoved) onRemoved()
+            // Run onRemoved while active is still Unavailable so no observer or acknowledge/re-pair can race it.
+            if (wasRemoved) {
+                try {
+                    onRemoved()
+                } finally {
+                    active.compareAndSet(Unavailable, receipt)
+                }
+            } else {
+                active.compareAndSet(Unavailable, Empty)
+            }
         }
 
         private fun checkLoan(closed: Boolean) {

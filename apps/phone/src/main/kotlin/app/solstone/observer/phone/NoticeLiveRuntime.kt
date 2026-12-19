@@ -26,6 +26,10 @@ import app.solstone.core.push.NoticeTransport
 import app.solstone.core.push.noticeAwait
 import app.solstone.core.push.noticeScope
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
+import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.observeAuthorizedPairing
+import app.solstone.platform.work.openAuthorizedClient
+import app.solstone.platform.work.pushPairingGeneration
 import app.solstone.platform.work.syncStores
 import java.io.Closeable
 import java.io.File
@@ -34,6 +38,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 
 internal object NoticeLiveBridge {
@@ -78,12 +83,13 @@ internal fun startNoticeLive(context: Context) {
             }
         }
         val stores = syncStores(app)
-        val transport = PairingNoticeTransport(
+        val legacyTransport = PairingNoticeTransport(
             publisher = stores.publisher,
             eligiblePairing = { eligibleNoticePairing(syncStores(app)) },
             openLeaseClient = ::openAuthenticatedLeaseClient,
             closeExecutor = noticeCloseExecutor,
         )
+        val transport = KeyedOrLegacyNoticeTransport(app = app, legacy = legacyTransport)
         val lane = NoticeLane(
             scope = { currentNoticeScope(app) },
             transport = transport,
@@ -127,14 +133,20 @@ internal fun startNoticeLive(context: Context) {
             if (!noticeConsent(app)) lane.withdrawConsent()
             kick()
         }
-        var seen = currentNoticeScope(app)
-        val subscription = stores.publisher.subscribe {
-            val nowScope = currentNoticeScope(app)
-            if (nowScope != seen) {
-                seen = nowScope
-                lane.pairingChanged()
-                kick()
-            }
+        val seen = AtomicReference<String?>(
+            if (stores.keyedEnabled && stores.publisher.currentSnapshot() is PairingGraphSnapshot.Absent) {
+                null
+            } else {
+                currentNoticeScope(app, allowBlocking = false)
+            },
+        )
+        val subscription = stores.observeAuthorizedPairing {
+            handleNoticeScopeChange(
+                seen = seen,
+                nowScope = currentNoticeScope(app, allowBlocking = false),
+                onChanged = lane::pairingChanged,
+                onKick = ::kick,
+            )
         }
         Thread({
             while (true) {
@@ -175,8 +187,89 @@ internal fun stepNoticeLiveCycle(
     else -> onActiveStep()
 }
 
-private fun currentNoticeScope(context: Context): String {
-    val generation = syncStores(context).identityMutator.currentPairingGeneration()
+internal fun handleNoticeScopeChange(
+    seen: AtomicReference<String?>,
+    nowScope: String,
+    onChanged: () -> Unit,
+    onKick: () -> Unit,
+) {
+    val prev = seen.getAndSet(nowScope)
+    if (prev != null && prev != nowScope) {
+        onChanged()
+    }
+    onKick()
+}
+
+internal fun noticeMaxResponseBytes(path: String): Int =
+    if (path == NOTICE_LIST_PATH || path == NOTICE_READY_PATH) {
+        NOTICE_PROBE_MAX_BYTES
+    } else {
+        NOTICE_FEED_MAX_BYTES
+    }
+
+internal class KeyedOrLegacyNoticeTransport(
+    private val activeKeyed: () -> PairingGeneration?,
+    private val isKeyedOnly: () -> Boolean,
+    private val openClient: (PairingGeneration, () -> Boolean) -> PlHttpClient,
+    private val legacy: NoticeTransport,
+) : NoticeTransport {
+    constructor(app: Context, legacy: NoticeTransport) : this(
+        activeKeyed = {
+            syncStores(app).authorizedPairing { !AgeSignalGate.closed() }?.takeIf { it.keyed }?.pairing
+        },
+        isKeyedOnly = {
+            val stores = syncStores(app)
+            stores.keyedEnabled && stores.publisher.currentSnapshot() !is PairingGraphSnapshot.Committed
+        },
+        openClient = { pairing, cancelled ->
+            syncStores(app).openAuthorizedClient(
+                expected = pairing,
+                cancelled = { cancelled() || AgeSignalGate.closed() },
+                allowed = { !AgeSignalGate.closed() },
+            )
+        },
+        legacy = legacy,
+    )
+
+    private val cancelEpoch = AtomicLong(0L)
+
+    override fun get(path: String): NoticeFetch {
+        val myEpoch = cancelEpoch.get()
+        val pairing = activeKeyed()
+        if (pairing != null) {
+            val client = try {
+                openClient(pairing) { cancelEpoch.get() != myEpoch }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return NoticeFetch(null, null)
+            }
+            return try {
+                val fetch = requestNoticeDocument(client, path, noticeMaxResponseBytes(path))
+                if (cancelEpoch.get() != myEpoch) NoticeFetch(null, null) else fetch
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                NoticeFetch(null, null)
+            } finally {
+                try {
+                    (client as? Closeable)?.close()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        if (isKeyedOnly()) return NoticeFetch(null, null)
+        return legacy.get(path)
+    }
+
+    override fun cancel() {
+        cancelEpoch.incrementAndGet()
+        legacy.cancel()
+    }
+}
+
+private fun currentNoticeScope(context: Context, allowBlocking: Boolean = true): String {
+    val generation = syncStores(context).pushPairingGeneration(allowBlocking)
     return noticeScope(generation?.instanceId, generation?.clientCertFingerprint)
 }
 
@@ -234,11 +327,7 @@ internal class PairingNoticeTransport<T>(
             evictSession()
             return NoticeFetch(null, null)
         }
-        val maxBytes = if (path == NOTICE_LIST_PATH || path == NOTICE_READY_PATH) {
-            NOTICE_PROBE_MAX_BYTES
-        } else {
-            NOTICE_FEED_MAX_BYTES
-        }
+        val maxBytes = noticeMaxResponseBytes(path)
 
         val existing = takeMatchingOrEvict(pairing, snapshot.revisions)
         if (existing != null) {

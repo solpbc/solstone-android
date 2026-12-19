@@ -23,7 +23,11 @@ import app.solstone.core.push.noticePendingForSave
 import app.solstone.core.push.parsePairedNoticeTestResponse
 import app.solstone.core.push.probeNoticePair
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
+import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.SyncStores
+import app.solstone.platform.work.acquireKeyed
+import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.openAuthorizedClient
 import java.io.Closeable
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -109,18 +113,75 @@ internal fun eligibleNoticePairing(
     return pairing
 }
 
-internal fun eligibleNoticePairing(stores: SyncStores): PairingGeneration? = eligibleNoticePairing(
-    snapshot = stores.publisher.currentSnapshot(),
-    confirmed = { fingerprint ->
-        confirmedFor(
-            JournalConfirmationPolicy.consults,
-            stores.journalConfirmationStore,
-            fingerprint,
-        )
-    },
-    refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
-    handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
-)
+internal fun eligibleNoticePairing(stores: SyncStores): PairingGeneration? {
+    if (stores.keyedEnabled && stores.publisher.currentSnapshot() !is PairingGraphSnapshot.Committed) {
+        return stores.authorizedPairing { !AgeSignalGate.closed() }?.takeIf { it.keyed }?.pairing
+    }
+    return eligibleNoticePairing(
+        snapshot = stores.publisher.currentSnapshot(),
+        confirmed = { fingerprint ->
+            confirmedFor(
+                JournalConfirmationPolicy.consults,
+                stores.journalConfirmationStore,
+                fingerprint,
+            )
+        },
+        refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
+        handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
+    )
+}
+
+internal fun <T> withKeyedNoticeClient(
+    activeKeyed: () -> PairingGeneration?,
+    acquireKeyed: () -> PairingGeneration?,
+    openClient: (PairingGeneration) -> PlHttpClient,
+    block: (PlHttpClient) -> T,
+): T? {
+    val pairing = activeKeyed() ?: acquireKeyed() ?: return null
+    val client = try {
+        openClient(pairing)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return null
+    }
+    return try {
+        block(client)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } finally {
+        try {
+            (client as? Closeable)?.close()
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+private fun <T> withKeyedNoticeClient(stores: SyncStores, block: (PlHttpClient) -> T): T? {
+    if (AgeSignalGate.closed()) return null
+    return withKeyedNoticeClient(
+        activeKeyed = { stores.authorizedPairing { !AgeSignalGate.closed() }?.takeIf { it.keyed }?.pairing },
+        acquireKeyed = {
+            if (!AgeSignalGate.closed() && stores.publisher.currentSnapshot() is PairingGraphSnapshot.Absent) {
+                (stores.acquireKeyed(stop = { AgeSignalGate.closed() }) as? KeyedJournal.Admission)
+                    ?.takeIf { it.isAlive() }
+                    ?.pairing
+            } else {
+                null
+            }
+        },
+        openClient = { pairing ->
+            stores.openAuthorizedClient(
+                expected = pairing,
+                cancelled = { AgeSignalGate.closed() },
+                allowed = { !AgeSignalGate.closed() },
+            )
+        },
+        block = block,
+    )
+}
 
 internal fun <T> probePairedNoticeWithGate(
     publisher: PairingPublisher,
@@ -150,19 +211,26 @@ internal fun <T> probePairedNoticeWithGate(
     }
 }
 
-internal fun probePairedNotice(stores: SyncStores): NoticeProbe = probePairedNoticeWithGate(
-    publisher = stores.publisher,
-    confirmed = { fingerprint ->
-        confirmedFor(
-            JournalConfirmationPolicy.consults,
-            stores.journalConfirmationStore,
-            fingerprint,
-        )
-    },
-    refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
-    handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
-    openLeaseClient = ::openAuthenticatedLeaseClient,
-)
+internal fun probePairedNotice(stores: SyncStores): NoticeProbe {
+    if (stores.keyedEnabled && stores.publisher.currentSnapshot() !is PairingGraphSnapshot.Committed) {
+        return withKeyedNoticeClient(stores) { client ->
+            probeNoticeDocuments { path -> fetchNoticeDocument(client, path) }
+        } ?: NoticeProbe.Offline
+    }
+    return probePairedNoticeWithGate(
+        publisher = stores.publisher,
+        confirmed = { fingerprint ->
+            confirmedFor(
+                JournalConfirmationPolicy.consults,
+                stores.journalConfirmationStore,
+                fingerprint,
+            )
+        },
+        refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
+        handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
+        openLeaseClient = ::openAuthenticatedLeaseClient,
+    )
+}
 
 internal fun sendPairedNoticeTest(client: PlHttpClient): Boolean {
     return try {
@@ -214,19 +282,24 @@ internal fun <T> postPairedNoticeTestWithGate(
     }
 }
 
-internal fun postPairedNoticeTest(stores: SyncStores): Boolean = postPairedNoticeTestWithGate(
-    publisher = stores.publisher,
-    confirmed = { fingerprint ->
-        confirmedFor(
-            JournalConfirmationPolicy.consults,
-            stores.journalConfirmationStore,
-            fingerprint,
-        )
-    },
-    refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
-    handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
-    openLeaseClient = ::openAuthenticatedLeaseClient,
-)
+internal fun postPairedNoticeTest(stores: SyncStores): Boolean {
+    if (stores.keyedEnabled && stores.publisher.currentSnapshot() !is PairingGraphSnapshot.Committed) {
+        return withKeyedNoticeClient(stores, ::sendPairedNoticeTest) ?: false
+    }
+    return postPairedNoticeTestWithGate(
+        publisher = stores.publisher,
+        confirmed = { fingerprint ->
+            confirmedFor(
+                JournalConfirmationPolicy.consults,
+                stores.journalConfirmationStore,
+                fingerprint,
+            )
+        },
+        refused = { pairing -> stores.pairingRefusalStore?.refusedFor(pairing) == true },
+        handshakeStopped = { pairing -> stores.handshakeGuard?.stopped(pairing) == true },
+        openLeaseClient = ::openAuthenticatedLeaseClient,
+    )
+}
 
 internal fun writeNoticePending(outState: Bundle, changingConfigurations: Boolean, pending: NoticePending?) {
     val kept = noticePendingForSave(changingConfigurations, pending) ?: return

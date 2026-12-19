@@ -3,6 +3,7 @@
 
 package app.solstone.platform.work
 
+import app.solstone.core.identity.IdentityMutator
 import app.solstone.core.identity.JournalConfirmationPolicy
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
@@ -129,21 +130,55 @@ fun SyncStores.displayPairing(includeOfflineKeyed: Boolean = false): ActivePairi
     )
 }
 
+internal fun currentPushPairing(
+    mutator: IdentityMutator,
+    keyed: KeyedJournal?,
+    allowBlocking: Boolean = true,
+): PairingGeneration? {
+    if (keyed == null) return mutator.currentPairingGeneration()
+    return when (val state = keyed.observed.value) {
+        is KeyedJournal.Admission -> if (state.isAlive()) state.pairing else keyed.readStored(allowBlocking)?.pairing
+        KeyedJournal.Empty -> keyed.readStored(allowBlocking)?.pairing ?: mutator.currentPairingGeneration()
+        KeyedJournal.Unavailable -> keyed.readStored(allowBlocking)?.pairing
+        is KeyedJournal.Removed -> null
+    }
+}
+
 /**
- * A guard for the journal notification controls of the pairing [shown] to the owner. A keyed pairing
- * has no push registration, so the controls apply only with no keyed state: for the legacy pairing
- * still in place, or for a phone with no pairing at all once [keyedEmpty] confirms that none is
- * stored or under way. The guard keeps [shown] as it was, so a delayed action that asks again stops
- * after the owner has changed pairings.
+ * Current pairing generation for push registration, message decryption, and notice scoping across
+ * keyed (SPL/2) and legacy (SPL/1) graphs. Set [allowBlocking] to false on the main thread.
  */
-fun SyncStores.journalPushControls(shown: PairingGraphSnapshot, keyedEmpty: () -> Boolean): () -> Boolean = guard@{
+fun SyncStores.pushPairingGeneration(allowBlocking: Boolean = true): PairingGeneration? =
+    currentPushPairing(identityMutator, activeKeyedJournal(), allowBlocking)
+
+/**
+ * A guard for the journal notification controls of the pairing [shown] (or [shownKeyed]) to the
+ * owner. The guard keeps the pairing captured when built, so a delayed action stops after the owner
+ * changes or clears pairings.
+ */
+fun SyncStores.journalPushControls(
+    shown: PairingGraphSnapshot,
+    shownKeyed: PairingGeneration? = null,
+    keyedEmpty: () -> Boolean,
+): () -> Boolean = guard@{
     val keyed = activeKeyedJournal() ?: return@guard true
-    if (keyed.observed.value !== KeyedJournal.Empty) return@guard false
     val current = publisher.currentSnapshot()
     when (shown) {
         is PairingGraphSnapshot.Committed ->
-            (current as? PairingGraphSnapshot.Committed)?.pairing == shown.pairing
-        is PairingGraphSnapshot.Absent -> current is PairingGraphSnapshot.Absent && keyedEmpty()
+            keyed.observed.value === KeyedJournal.Empty &&
+                (current as? PairingGraphSnapshot.Committed)?.pairing == shown.pairing
+        is PairingGraphSnapshot.Absent -> {
+            if (current !is PairingGraphSnapshot.Absent) return@guard false
+            if (shownKeyed != null) {
+                when (val state = keyed.observed.value) {
+                    is KeyedJournal.Admission -> state.isAlive() && state.pairing == shownKeyed
+                    KeyedJournal.Empty -> keyed.peekConfirmedPairing()?.pairing == shownKeyed
+                    KeyedJournal.Unavailable, is KeyedJournal.Removed -> false
+                }
+            } else {
+                keyed.observed.value === KeyedJournal.Empty && keyedEmpty()
+            }
+        }
         is PairingGraphSnapshot.Uncertain -> false
     }
 }

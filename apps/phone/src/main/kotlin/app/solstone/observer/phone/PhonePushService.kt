@@ -7,6 +7,7 @@ import app.solstone.core.push.PushEventSerial
 import app.solstone.core.push.noticeScope
 import app.solstone.core.push.PushMessageHandler
 import app.solstone.core.push.parsePushCatalog
+import app.solstone.platform.work.pushPairingGeneration
 import app.solstone.platform.work.syncStores
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.INSTANCE_DEFAULT
@@ -32,9 +33,9 @@ class PhonePushService : PushService() {
         }
         val handler = PushMessageHandler(
             pushKeys = stores.pushKeys,
-            pairingNow = { stores.identityMutator.currentPairingGeneration() },
+            pairingNow = { stores.pushPairingGeneration(allowBlocking = true) },
             notifier = coordinator.guardNotifier(JournalPushPoster(applicationContext) {
-                val generation = stores.identityMutator.currentPairingGeneration()
+                val generation = stores.pushPairingGeneration(allowBlocking = true)
                 noticeScope(generation?.instanceId, generation?.clientCertFingerprint)
             }),
             log = { PhoneDiagLog.appendRaw(it) },

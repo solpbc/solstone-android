@@ -894,7 +894,11 @@ class SyncWorkerGateTest {
         }
     }
 
-    private fun admission(client: PlHttpClient): KeyedJournal.Admission {
+    private fun admission(
+        client: PlHttpClient,
+        removed: () -> Boolean = { false },
+        onRemoved: () -> Unit = {},
+    ): KeyedJournal.Admission {
         val browser = object : JournalBrowserUpstream {
             override val isPoisoned = false
             override fun close() {}
@@ -904,7 +908,7 @@ class SyncWorkerGateTest {
         }
         return KeyedJournal.State().adopt(
             app.solstone.core.identity.PairingGeneration("keyed", "sha256:device"), "sha256:ca",
-            client, browser, { false }, { false },
+            client, browser, removed, { false }, onRemoved = onRemoved,
         ) as KeyedJournal.Admission
     }
 
@@ -1018,6 +1022,122 @@ class SyncWorkerGateTest {
         assertTrue(port!!.registeredVapidKeys.isEmpty())
         assertEquals(0, legacyOpens)
         assertTrue(active.current())
+    }
+
+    @Test
+    fun keyedSyncRegistersAndDeregistersPushOverAdmission() {
+        val (baseStores, _, _) = createStores(enablePush = false)
+        val keyedGen = app.solstone.core.identity.PairingGeneration("keyed", "sha256:device")
+        val pushDir = temp.newFolder()
+        PushRegistrationFile.write(
+            File(pushDir, PushRegistrationFile.FILE_NAME),
+            PushRegistrationState(ownerOn = true),
+        ) {}
+        val port = TestDistributorPort()
+        val keyBytes = ByteArray(32) { (it + 7).toByte() }
+        val pushKeys = object : app.solstone.core.identity.PushKeyAccess {
+            override fun readPushKey(generation: app.solstone.core.identity.PairingGeneration) =
+                if (generation == keyedGen) keyBytes else null
+            override fun obtainPushKey(generation: app.solstone.core.identity.PairingGeneration) =
+                if (generation == keyedGen) app.solstone.core.identity.ObtainResult.Obtained(keyBytes)
+                else app.solstone.core.identity.ObtainResult.Refused
+        }
+        val passLatch = java.util.concurrent.atomic.AtomicReference(java.util.concurrent.CountDownLatch(1))
+        val pushCoord = PushRegistrationCoordinator(
+            directory = pushDir,
+            port = port,
+            enabled = true,
+            pushKeys = pushKeys,
+            pairingNow = { keyedGen },
+            log = {},
+            enqueue = {},
+            afterPass = { passLatch.get().countDown() },
+        )
+        val stores = baseStores.copy(pushKeys = pushKeys, pushRegistration = pushCoord)
+        val spool = temp.newFolder()
+        val (store, _) = setupSpoolAndDrainStore(spool)
+        var legacyOpens = 0
+        val http = MockPlHttpClient { method, path, body ->
+            if (method == "DELETE" && path == "/api/push/register") {
+                HttpResponse(204, emptyMap(), ByteArray(0))
+            } else {
+                standardMockResponses(method, path, body)
+            }
+        }
+        val active = admission(http)
+        fun runSync(): SyncOutcome {
+            val latch = java.util.concurrent.CountDownLatch(1)
+            passLatch.set(latch)
+            val outcome = executeSyncRun(
+                stores, spoolDir = spool, drainStore = store,
+                acquireKeyed = { active },
+                openClient = { _, _ -> legacyOpens++; http },
+            ).outcome
+            assertTrue(latch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            return outcome
+        }
+
+        // Pass 1: fetches VAPID key and registers with UnifiedPush distributor.
+        assertEquals(SyncOutcome.SUCCESS, runSync())
+        assertEquals(1, http.requests.count { it.method == "GET" && it.path == "/api/push/vapid-key" })
+        assertEquals(1, port.registeredVapidKeys.size)
+        assertFalse(http.requests.any { it.path.contains("relay") })
+        assertEquals(0, legacyOpens)
+
+        // Distributor delivers endpoint; Pass 2 posts registration with keyed push key.
+        pushCoord.onNewEndpoint("https://push.example/ep-1", "p256dh-val", "auth-val")
+        assertEquals(SyncOutcome.SUCCESS, runSync())
+        assertEquals(1, http.requests.count { it.method == "POST" && it.path == "/api/push/register" })
+        assertEquals(app.solstone.core.push.PushDeliveryState.Ready, pushCoord.deliveryState)
+        assertEquals(0, legacyOpens)
+
+        // Transiently closed admission makes zero /api/push/ requests and does not overwrite Ready with Off.
+        val beforeClosed = http.requests.count { it.path.startsWith("/api/push/") }
+        val transient = admission(http)
+        transient.close()
+        val closedLatch = java.util.concurrent.CountDownLatch(1)
+        passLatch.set(closedLatch)
+        pushCoord.onUsableConnection(
+            generation = keyedGen,
+            openClient = { transient.upload() },
+        )
+        assertTrue(closedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(beforeClosed, http.requests.count { it.path.startsWith("/api/push/") })
+        assertEquals(app.solstone.core.push.PushDeliveryState.Ready, pushCoord.deliveryState)
+
+        // Owner turns off push; Pass 3 deletes registration from the journal.
+        pushCoord.setOwnerOn(false)
+        assertEquals(SyncOutcome.SUCCESS, runSync())
+        assertEquals(1, http.requests.count { it.method == "DELETE" && it.path == "/api/push/register" })
+
+        // Pass 4 with ownerOn=false and no pending deletes makes no /api/push/ requests.
+        val pushCountBefore = http.requests.count { it.path.startsWith("/api/push/") }
+        assertEquals(SyncOutcome.SUCCESS, runSync())
+        assertEquals(pushCountBefore, http.requests.count { it.path.startsWith("/api/push/") })
+        active.close()
+
+        // Mid-sync revocation clears journalPushOn synchronously via onRemoved even when executeSyncRun returns RETRY.
+        var midRemoved = false
+        val revokingHttp = MockPlHttpClient { method, path, body ->
+            if (path == "/app/network/api/status") {
+                midRemoved = true
+                HttpResponse(500, emptyMap(), ByteArray(0))
+            } else standardMockResponses(method, path, body)
+        }
+        val revokingAdmission = admission(revokingHttp, removed = { midRemoved }, onRemoved = { forgetPushAfterCleared(stores) })
+        pushCoord.setOwnerOn(true)
+        assertTrue(stores.journalPushOn)
+        assertEquals(
+            SyncOutcome.RETRY,
+            executeSyncRun(
+                stores, spoolDir = spool, drainStore = store,
+                acquireKeyed = { revokingAdmission },
+                openClient = { _, _ -> legacyOpens++; revokingHttp },
+            ).outcome,
+        )
+        assertFalse(stores.journalPushOn)
+        assertEquals(0, legacyOpens)
+        pushCoord.close()
     }
 
     @Test

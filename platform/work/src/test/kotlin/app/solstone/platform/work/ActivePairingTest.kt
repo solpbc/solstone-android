@@ -324,27 +324,77 @@ class ActivePairingTest {
         }
     }
 
-    @Test fun pushControlsAreWithheldForEveryLiveKeyedState() {
+    @Test fun pushControlsFollowConfirmedKeyedPairingAndStopOnChangeOrClear() {
         var removed = false
-        val keyed = KeyedJournal.forTest()
-        val pub = StaticPublisher(PairingGraphSnapshot.Absent(0L))
+        var stored: KeyedSetup.StoredPairing? = KeyedSetup.StoredPairing(keyedPairing, "sha256:keyed-ca", isRelay = false)
+        var loadCalls = 0
+        val observedDuringClear = mutableListOf<KeyedJournal.Result>()
+        lateinit var keyed: KeyedJournal
+        keyed = KeyedJournal.forTest(
+            confirmed = { loadCalls++; stored },
+            onCleared = { observedDuringClear.add(keyed.observed.value) },
+        )
+        val absent = PairingGraphSnapshot.Absent(0L)
+        val legacy = legacySnapshot()
+        val pub = StaticPublisher(absent)
         val s = stores(publisher = pub, keyedEnabled = true, keyedOverride = keyed)
-        fun withheld() {
-            for (shown in listOf(PairingGraphSnapshot.Absent(0L), legacySnapshot())) {
-                pub.snap = shown
-                assertFalse(s.journalPushControls(shown) { true }())
+
+        fun assertLegacyAndUnshownWithheld() {
+            val saved = pub.snap
+            try {
+                pub.snap = absent
+                assertFalse(s.journalPushControls(absent, shownKeyed = null) { true }())
+                assertFalse(s.journalPushControls(legacy, shownKeyed = null) { true }())
+                pub.snap = legacy
+                assertFalse(s.journalPushControls(legacy, shownKeyed = null) { true }())
+            } finally {
+                pub.snap = saved
             }
         }
+
+        // Cold cache: allowBlocking=false returns null without calling confirmed(); allowBlocking=true warms it.
+        assertNull(s.pushPairingGeneration(allowBlocking = false))
+        assertEquals(0, loadCalls)
+        assertEquals(keyedPairing, s.pushPairingGeneration(allowBlocking = true))
+        assertEquals(1, loadCalls)
+
+        // Offline confirmed keyed pairing allows push controls once cached; noteCleared flips it false on Empty.
+        val offlineGuard = s.journalPushControls(absent, shownKeyed = keyedPairing) { false }
+        assertTrue(offlineGuard())
+        // While pairing-in-progress (shownKeyed=null, keyedEmpty=false), controls stay withheld.
+        assertFalse(s.journalPushControls(absent, shownKeyed = null) { false }())
+
+        // Live admission keeps the same pairing guard valid; legacy and unshown guards stay withheld.
         val admission = keyed.state.adopt(
             keyedPairing, "sha256:keyed-ca", fakeClient(), fakeBrowser(), { removed }, { false },
+            onRemoved = keyed::noteCleared,
         ) as KeyedJournal.Admission
-        withheld()
+        val liveGuard = s.journalPushControls(absent, shownKeyed = keyedPairing) { false }
+        assertTrue(liveGuard())
+        assertTrue(offlineGuard())
+        assertLegacyAndUnshownWithheld()
+        assertEquals(keyedPairing, s.pushPairingGeneration(allowBlocking = false))
+
+        // Different keyed pairing does not match a guard captured for keyedPairing.
+        val otherKeyed = PairingGeneration("keyed-other", "sha256:keyed-other")
+        assertFalse(s.journalPushControls(absent, shownKeyed = otherKeyed) { false }())
+
+        // Revocation runs onCleared while observed is still Unavailable, then publishes Removed and clears guards.
         removed = true
         admission.close()
         assertTrue(keyed.observed.value is KeyedJournal.Removed)
-        withheld()
+        assertEquals(listOf<KeyedJournal.Result>(KeyedJournal.Unavailable), observedDuringClear)
+        assertFalse(liveGuard())
+        assertFalse(offlineGuard())
+        assertLegacyAndUnshownWithheld()
+        assertNull(s.pushPairingGeneration(allowBlocking = true))
 
-        // The moment between an admission starting and settling.
+        // Acknowledging Removed does not re-invoke onCleared (may run on the main thread).
+        assertTrue(keyed.acknowledge(keyed.observed.value as KeyedJournal.Removed))
+        assertEquals(1, observedDuringClear.size)
+
+        // Re-warm cached confirmed pairing; Unavailable withholds controls while pushPairingGeneration still returns it.
+        assertEquals(keyedPairing, s.pushPairingGeneration(allowBlocking = true))
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val racing = object : JournalBrowserUpstream by fakeBrowser() {
@@ -355,18 +405,35 @@ class ActivePairingTest {
                     return true
                 }
         }
-        assertTrue(keyed.acknowledge(keyed.observed.value as KeyedJournal.Removed))
         val worker = Thread {
             keyed.state.adopt(keyedPairing, "sha256:keyed-ca", fakeClient(), racing, { false }, { false })
         }.apply { start() }
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             assertSame(KeyedJournal.Unavailable, keyed.observed.value)
-            withheld()
+            assertFalse(s.journalPushControls(absent, shownKeyed = keyedPairing) { false }())
+            assertLegacyAndUnshownWithheld()
+            assertEquals(keyedPairing, s.pushPairingGeneration(allowBlocking = false))
+            assertEquals(keyedPairing, s.pushPairingGeneration(allowBlocking = true))
         } finally {
             release.countDown()
             worker.join(5_000)
         }
+
+        // Back on Empty + absent: cached offline guard is true, then flips false immediately on noteCleared().
+        assertSame(KeyedJournal.Empty, keyed.observed.value)
+        val offlineAfterUnavailable = s.journalPushControls(absent, shownKeyed = keyedPairing) { false }
+        assertTrue(offlineAfterUnavailable())
+        stored = null
+        keyed.noteCleared()
+        assertFalse(offlineAfterUnavailable())
+        assertNull(s.pushPairingGeneration(allowBlocking = false))
+        assertEquals(2, observedDuringClear.size)
+
+        // Legacy fallback applies once Committed with Empty keyed state and no confirmed keyed pairing.
+        pub.snap = legacy
+        assertEquals(legacy.pairing, s.pushPairingGeneration(allowBlocking = true))
+        assertTrue(s.journalPushControls(legacy, shownKeyed = null) { true }())
     }
 
     @Test fun pushControlsAreUnconditionalWithoutKeyedPairing() {

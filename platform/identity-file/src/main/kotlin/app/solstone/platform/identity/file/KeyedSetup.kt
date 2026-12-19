@@ -22,6 +22,7 @@ class KeyedSetup internal constructor(
     private val slot: KeyedSlot,
     private val reserve: () -> Closeable,
     private val binding: SetupTransport = KeyedBinding(slot, reserve),
+    private val onCleared: () -> Unit = {},
     private val prepare: (PairingGeneration) -> Boolean = { true },
 ) {
     sealed interface Result
@@ -191,6 +192,7 @@ class KeyedSetup internal constructor(
         return try {
             slot.change(record, KeyedChange.Forget)
             retryRemoval = null
+            onCleared()
             Empty
         } catch (_: SlotUnavailable) {
             // A failed rename can leave either revision. Only retry this one.
@@ -205,7 +207,10 @@ class KeyedSetup internal constructor(
             val saved = try { slot.stored() } catch (_: SlotUnavailable) { return ForgetPending }
             if (saved == null || saved.revision == record.revision) return ForgetPending
             retryRemoval = null
-            if (saved.phase == Phase.Vacant) Empty else Stale
+            if (saved.phase == Phase.Vacant) {
+                onCleared()
+                Empty
+            } else Stale
         }
     }
 
@@ -221,7 +226,10 @@ class KeyedSetup internal constructor(
         var result: Result = Unavailable
         try {
             connected.retirement.forget(retire) { record ->
-                result = if (connected.removed) Revoked else clearConfirmed(record)
+                result = if (connected.removed) {
+                    onCleared()
+                    Revoked
+                } else clearConfirmed(record)
             }
         } catch (failure: ForgetInterrupted) {
             retryRemoval = failure.confirmed
@@ -335,6 +343,7 @@ class KeyedSetup internal constructor(
             binding.connect(record, {
                 clearEpoch.incrementAndGet()
                 revoked.set(true)
+                onCleared()
             }, cancelled)
         } catch (_: SlotUnavailable) {
             return storageFailure()
@@ -359,7 +368,10 @@ class KeyedSetup internal constructor(
             when {
                 background && current.phase != Phase.Vacant -> Unavailable
                 current.phase != Phase.Vacant -> present(current)
-                revoked.get() -> Revoked
+                revoked.get() -> {
+                    onCleared()
+                    Revoked
+                }
                 else -> Unavailable
             }
         }

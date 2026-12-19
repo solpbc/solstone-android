@@ -189,14 +189,34 @@ fun installPushRegistration(
     SyncStoresHolder.setPushInstall(PushInstallConfig(port, enabled, log, enqueue, pushPresentation))
 }
 
+private fun clearIdentityAndPush(
+    pushRegistration: PushRegistrationCoordinator?,
+    graph: FilePairingGraph?,
+    journalVersionCoordinator: JournalVersionRefreshCoordinator?,
+    relayAccessCoordinator: RelayAccessRefreshCoordinator?,
+    journalIdentityCoordinator: JournalIdentityRefreshCoordinator?,
+    journalBrowserOrigins: JournalBrowserOriginKeeper?,
+) {
+    // Clear push state and keyed push key first, and isolate each step so one failure cannot skip the rest.
+    runCatching { pushRegistration?.reset() }.onFailure { workerLog("w", "push reset failed on clear", it) }
+    runCatching { graph?.clearKeyedPushKey() }.onFailure { workerLog("w", "keyed push key delete failed on clear", it) }
+    runCatching { journalVersionCoordinator?.onIdentityChanged() }.onFailure { workerLog("w", "journal version clear failed", it) }
+    runCatching { relayAccessCoordinator?.onIdentityChanged() }.onFailure { workerLog("w", "relay access clear failed", it) }
+    runCatching { journalIdentityCoordinator?.onIdentityChanged() }.onFailure { workerLog("w", "journal identity clear failed", it) }
+    runCatching { journalBrowserOrigins?.clear() }.onFailure { workerLog("w", "journal browser origins clear failed", it) }
+}
+
 fun forgetPushAfterCleared(stores: SyncStores) {
-    stores.journalVersionCoordinator.onIdentityChanged()
-    stores.relayAccessCoordinator.onIdentityChanged()
-    stores.journalIdentityCoordinator.onIdentityChanged()
     // When the unpair revoke could not reach the journal, that journal's push rows stay until an unpair from the journal side. The local reset still clears this phone.
-    stores.pushRegistration?.reset()
     // The in-app journal's origin goes with the pairing it belonged to.
-    stores.journalBrowserOrigins?.clear()
+    clearIdentityAndPush(
+        pushRegistration = stores.pushRegistration,
+        graph = stores.publisher as? FilePairingGraph,
+        journalVersionCoordinator = stores.journalVersionCoordinator,
+        relayAccessCoordinator = stores.relayAccessCoordinator,
+        journalIdentityCoordinator = stores.journalIdentityCoordinator,
+        journalBrowserOrigins = stores.journalBrowserOrigins,
+    )
 }
 
 internal fun resetSyncStoresForTest() = SyncStoresHolder.resetForTest()
@@ -206,7 +226,16 @@ private object SyncStoresHolder {
 
     fun journalFor(graph: FilePairingGraph): KeyedJournal = synchronized(this) {
         check(graph === publisher)
-        keyed ?: KeyedJournal(graph.keyedSetup).also { keyed = it }
+        keyed ?: KeyedJournal(graph.keyedSetup) {
+            clearIdentityAndPush(
+                pushRegistration = pushCoordinator,
+                graph = graph,
+                journalVersionCoordinator = jvCoordinator,
+                relayAccessCoordinator = raCoordinator,
+                journalIdentityCoordinator = jiCoordinator,
+                journalBrowserOrigins = journalBrowserOrigins,
+            )
+        }.also { keyed = it }
     }
 
     @Volatile
@@ -293,7 +322,11 @@ private object SyncStoresHolder {
                 prepareKeyed = { pairing ->
                     val app = context.applicationContext as? KeyedSyncHost
                     app != null && app.keyedSyncEnabled &&
-                        preparePhoneSources(context.applicationContext, pairing, app::resetKeyedSources)
+                        preparePhoneSources(context.applicationContext, pairing) {
+                            pushCoordinator?.reset()
+                            publisher?.clearKeyedPushKey()
+                            app.resetKeyedSources()
+                        }
                 },
                 identityFile = File(dir, "identity.tsv"),
                 credentialFile = File(dir, "credential.pem"),
@@ -302,6 +335,7 @@ private object SyncStoresHolder {
                 protector = protector,
                 pushKeyFile = File(dir, "push-key.bin"),
                 pushKeyProtector = AndroidKeyStoreProtector("app.solstone.push.wrap.v1"),
+                keyedPushKeyFile = File(context.noBackupFilesDir, "push-key.bin"),
             ).also { publisher = it }
         }
 
@@ -338,6 +372,7 @@ private object SyncStoresHolder {
         dir: File,
         graph: FilePairingGraph,
         mutator: IdentityMutator,
+        keyedEnabled: Boolean,
     ): PushRegistrationCoordinator? =
         if (pushAttempted) {
             pushCoordinator
@@ -349,12 +384,13 @@ private object SyncStoresHolder {
                     val config = pushInstall
                     pushAttempted = true
                     if (config != null) {
+                        val keyed = if (keyedEnabled) journalFor(graph) else null
                         PushRegistrationCoordinator(
                             directory = dir,
                             port = config.port,
                             enabled = config.enabled,
                             pushKeys = graph,
-                            pairingNow = { mutator.currentPairingGeneration() },
+                            pairingNow = { currentPushPairing(mutator, keyed, allowBlocking = true) },
                             log = config.log,
                             enqueue = config.enqueue,
                             pushPresentation = config.pushPresentation,
@@ -401,7 +437,8 @@ fun syncStores(context: Context): SyncStores {
     val journalConfirmationStore = SyncStoresHolder.getJournalConfirmationStore(dir)
     val graph = SyncStoresHolder.getPublisher(context.applicationContext, dir, protector)
     val mutator = SyncStoresHolder.getMutator(graph)
-    val pushCoordinator = SyncStoresHolder.getPushCoordinator(dir, graph, mutator)
+    val keyedEnabled = (context.applicationContext as? KeyedSyncHost)?.keyedSyncEnabled == true
+    val pushCoordinator = SyncStoresHolder.getPushCoordinator(dir, graph, mutator, keyedEnabled)
     return SyncStores(
         publisher = graph,
         pushKeys = graph,
@@ -424,6 +461,6 @@ fun syncStores(context: Context): SyncStores {
         pairingRefusalStore = SyncStoresHolder.getPairingRefusalStore(dir),
         handshakeGuard = SyncStoresHolder.getHandshakeGuard(dir, graph, SyncStoresHolder.getPairingRefusalStore(dir)),
         journalBrowserOrigins = SyncStoresHolder.getJournalBrowserOrigins(dir),
-        keyedEnabled = (context.applicationContext as? KeyedSyncHost)?.keyedSyncEnabled == true,
+        keyedEnabled = keyedEnabled,
     )
 }

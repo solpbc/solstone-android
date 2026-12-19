@@ -46,6 +46,7 @@ class FilePairingGraph(
     private val pushKeyProtector: SecretProtector? = null,
     private val boundary: PairingBoundary? = null,
     private val prepareKeyed: (PairingGeneration) -> Boolean = { true },
+    private val keyedPushKeyFile: File? = null,
 ) : PairingPublisher, PushKeyAccess {
     private val lock = Any()
     private var legacyOperations = 0
@@ -80,6 +81,9 @@ class FilePairingGraph(
     init {
         require((pushKeyFile == null) == (pushKeyProtector == null)) {
             "pushKeyFile and pushKeyProtector must both be null or both non-null"
+        }
+        require(keyedPushKeyFile == null || pushKeyProtector != null) {
+            "keyedPushKeyFile requires pushKeyProtector"
         }
         currentSnapshotState = synchronized(lock) {
             try {
@@ -145,7 +149,7 @@ class FilePairingGraph(
     }
 
     val keyedSetup: KeyedSetup by lazy {
-        KeyedSetup(checkNotNull(boundary).slot, ::reserveKeyed, prepare = prepareKeyed)
+        KeyedSetup(checkNotNull(boundary).slot, ::reserveKeyed, prepare = prepareKeyed, onCleared = ::clearKeyedPushKey)
     }
 
     internal fun <T> legacyRead(read: () -> T): T? = synchronized(lock) {
@@ -899,25 +903,38 @@ class FilePairingGraph(
         }
     }
 
+    fun clearKeyedPushKey() {
+        synchronized(lock) {
+            keyedPushKeyFile?.delete()
+        }
+    }
+
+    private fun activePushKeyFileLocked(generation: PairingGeneration): File? {
+        val snap = currentSnapshotState as? PairingGraphSnapshot.Committed
+        if (snap != null) {
+            return if (snap.pairing == generation) pushKeyFile else null
+        }
+        if (currentSnapshotState is PairingGraphSnapshot.Absent && boundary != null && keyedPushKeyFile != null) {
+            val keyed = keyedSetup.confirmedPairing()
+            if (keyed != null && keyed.pairing == generation) return keyedPushKeyFile
+        }
+        return null
+    }
+
     override fun readPushKey(generation: PairingGeneration): ByteArray? = synchronized(lock) {
-        val snap = currentSnapshotState as? PairingGraphSnapshot.Committed ?: return null
-        if (snap.pairing != generation) return null
-        val parsed = readPushKeyFileLocked() ?: return null
+        val file = activePushKeyFileLocked(generation) ?: return null
+        val parsed = readPushKeyFileLocked(file) ?: return null
         if (parsed.generation != generation) return null
         parsed.keyBytes
     }
 
     override fun obtainPushKey(generation: PairingGeneration): ObtainResult = synchronized(lock) {
-        val file = pushKeyFile
         val prot = pushKeyProtector
-        if (file == null || prot == null) {
+        if (pushKeyFile == null || prot == null) {
             return ObtainResult.Failed(IllegalStateException("push key store is not configured"))
         }
-        val snap = currentSnapshotState as? PairingGraphSnapshot.Committed
-        if (snap == null || snap.pairing != generation) {
-            return ObtainResult.Refused
-        }
-        val existing = readPushKeyFileLocked()
+        val file = activePushKeyFileLocked(generation) ?: return ObtainResult.Refused
+        val existing = readPushKeyFileLocked(file)
         if (existing != null && existing.generation == generation) {
             return ObtainResult.Obtained(existing.keyBytes)
         }
@@ -939,8 +956,7 @@ class FilePairingGraph(
         val keyBytes: ByteArray,
     )
 
-    private fun readPushKeyFileLocked(): ParsedPushKeyPayload? {
-        val file = pushKeyFile ?: return null
+    private fun readPushKeyFileLocked(file: File): ParsedPushKeyPayload? {
         val prot = pushKeyProtector ?: return null
         if (!file.exists()) return null
         val bytes = try { file.readBytes() } catch (_: Exception) { return null }

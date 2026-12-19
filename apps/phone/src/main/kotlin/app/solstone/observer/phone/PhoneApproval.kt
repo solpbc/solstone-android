@@ -16,6 +16,7 @@ import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.SyncDrainGate
 import app.solstone.platform.work.SyncStores
 import app.solstone.platform.work.acquireKeyed
+import app.solstone.platform.work.forgetPushAfterCleared
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -130,11 +131,13 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
                         if (live !== KeyedJournal.Empty) return@withContext present(live)
                         val outcome = work(controller, cancelled)
                         if (outcome is KeyedSetup.Connected) {
-                            present(journal.adopt(outcome, cancelled))
+                            val adopted = journal.adopt(outcome, cancelled)
+                            if (adopted is KeyedJournal.Removed) forgetPushAfterCleared(stores)
+                            present(adopted)
                         } else {
                             if (outcome === KeyedSetup.Revoked) {
                                 journal.noteRevoked()
-                                stores.journalVersionCoordinator.onIdentityChanged()
+                                forgetPushAfterCleared(stores)
                             }
                             Panel(if (automatic) outcome else approvalResult(outcome))
                         }
@@ -211,7 +214,7 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
                 if (view is KeyedSetup.Presentation) controller.dismiss(view)
                 KeyedSetup.Stale
             } else stores.keyedJournal().forgetOffline(view).also {
-                if (it === KeyedSetup.Empty) stores.journalVersionCoordinator.onIdentityChanged()
+                if (it === KeyedSetup.Empty || it === KeyedSetup.ForgetPending) forgetPushAfterCleared(stores)
             }
         }) {
             panel = if (it === KeyedSetup.Empty) null else Panel(it)
@@ -275,8 +278,8 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
                 if (!SyncDrainGate.tryAcquire()) return@withContext KeyedSetup.Unavailable
                 try {
                     val outcome = if (AgeSignalGate.closed()) KeyedSetup.Unavailable else journal.forget(entry)
-                    if (outcome === KeyedSetup.Empty || outcome === KeyedSetup.Revoked) {
-                        stores.journalVersionCoordinator.onIdentityChanged()
+                    if (outcome === KeyedSetup.Empty || outcome === KeyedSetup.Revoked || outcome === KeyedSetup.ForgetPending) {
+                        forgetPushAfterCleared(stores)
                     }
                     outcome
                 } catch (_: Exception) {
@@ -303,8 +306,21 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
         if (choice == Action.NewLink) {
             val journal = stores.keyedJournal()
             if (shown.removal != null) {
-                if (!journal.acknowledge(shown.removal)) return
-                scope.launch(Dispatchers.IO) { stores.journalVersionCoordinator.onIdentityChanged() }
+                val removal = shown.removal
+                job = scope.launch {
+                    withContext(Dispatchers.IO) {
+                        if (journal.observed.value === removal) forgetPushAfterCleared(stores)
+                    }
+                    if (panel !== shown) return@launch
+                    if (!journal.acknowledge(removal)) return@launch
+                    if (journal.observed.value !== KeyedJournal.Empty) return@launch
+                    if (view === KeyedSetup.Invalid || view === KeyedSetup.Interrupted ||
+                        view === KeyedSetup.Revoked || view === KeyedSetup.Mismatch) {
+                        dismiss()
+                        newLink()
+                    }
+                }
+                return
             }
             if (journal.observed.value !== KeyedJournal.Empty) return
             if (view === KeyedSetup.Invalid || view === KeyedSetup.Interrupted ||
@@ -328,8 +344,10 @@ internal class PhoneApproval(private val scope: CoroutineScope) {
                     if (stored is KeyedSetup.Offline) controller.retry(stored, cancelled) else stored
                 }
             }
-            if (outcome === KeyedSetup.Empty && (choice == Action.Forget || view === KeyedSetup.ForgetPending)) {
-                stores.journalVersionCoordinator.onIdentityChanged()
+            if ((outcome === KeyedSetup.Empty || outcome === KeyedSetup.ForgetPending) &&
+                (choice == Action.Forget || view === KeyedSetup.ForgetPending)
+            ) {
+                forgetPushAfterCleared(stores)
             }
             outcome
         }) {

@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- if your phone is paired on the newer connection, you can now turn journal notifications on and off, send a test notification, and get notifications from your journal. before, the notifications screen showed only the link to android settings. turning notifications off or unpairing clears the saved notification registration on your phone.
 - if a Garmin watch re-sent audio from the start after missing a reply, only the earlier part could stay on your phone while the solstone app still told the watch the rest arrived. it now checks each re-sent piece first, and both recordings stay on your phone waiting for your journal if two different ones have the same ID.
 - when a deleted Obsidian note is missing on two checks in a row before a five-minute segment closes, the solstone app now drops all waiting changes for it from any still-open segment (before, changes waiting in an earlier open one could still go into your journal). a note not yet in a closed segment stays out of your journal; for one already in a closed segment, only a removal notice for its last included name and folder goes into your journal instead, and earlier memories stay. segments already closed and waiting to sync are unchanged.
 

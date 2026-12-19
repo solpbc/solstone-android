@@ -3,9 +3,12 @@
 
 package app.solstone.platform.identity.file
 
+import app.solstone.core.crypto.hex
 import app.solstone.core.crypto.sha256
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.GraphMutationResult
+import app.solstone.core.identity.ObtainResult
+import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.StoreInspectResult
 import app.solstone.core.model.DirectEndpoint
@@ -1208,5 +1211,90 @@ class KeyedSlotTest {
         disk.fail = ""
         assertSame(KeyedSetup.Empty, setup2.retryForget())
         assertNull(setup2.confirmedPairing())
+    }
+
+    @Test fun keyedPushKeyFollowsConfirmedLifecycleAndKeepsLegacyAbsenceClean() {
+        val keyedPushFile = File(root, "push-key.bin")
+        val legacyPushFile = File(legacy, "push-key.bin")
+        val pushProtector = TestProtector()
+        fun keyedGraph(b: PairingBoundary = PairingBoundary(open())) = FilePairingGraph(
+            File(legacy, "identity.tsv"), File(legacy, "credential.pem"), File(legacy, "endpoint.txt"),
+            File(legacy, "pairing.commit"), protector,
+            pushKeyFile = legacyPushFile,
+            pushKeyProtector = pushProtector,
+            boundary = b,
+            keyedPushKeyFile = keyedPushFile,
+        )
+
+        // Vacant, Unconfirmed, and Approved refuse obtain and return null on read.
+        val unconfirmed = reach(Phase.Unconfirmed)
+        val gen = unconfirmed.identity!!.let { PairingGeneration(it.jid, "sha256:" + hex(it.cid)) }
+        val otherGen = PairingGeneration(gen.instanceId, "sha256:" + "99".repeat(32))
+        assertIs<ObtainResult.Refused>(keyedGraph().obtainPushKey(gen))
+        assertNull(keyedGraph().readPushKey(gen))
+
+        val approved = slot.change(unconfirmed, KeyedChange.Approve)
+        assertIs<ObtainResult.Refused>(keyedGraph().obtainPushKey(gen))
+        assertNull(keyedGraph().readPushKey(gen))
+
+        // Confirmed obtains a wrapped 32-byte key in keyedPushFile without touching legacyPushFile.
+        slot.change(approved, KeyedChange.TrafficOk)
+        val g1 = keyedGraph()
+        val obtained = assertIs<ObtainResult.Obtained>(g1.obtainPushKey(gen))
+        assertEquals(32, obtained.bytes.size)
+        assertTrue(keyedPushFile.exists())
+        assertFalse(legacyPushFile.exists())
+        assertFalse(keyedPushFile.readBytes().decodeToString().contains("SOLPK1"))
+        assertIs<ObtainResult.Refused>(g1.obtainPushKey(otherGen))
+        assertNull(g1.readPushKey(otherGen))
+
+        // Fresh graph startup and reserveKeyed still succeed with keyedPushFile present.
+        val g2 = keyedGraph()
+        assertIs<PairingGraphSnapshot.Absent>(g2.currentSnapshot())
+        assertContentEquals(obtained.bytes, g2.readPushKey(gen))
+        g2.reserveKeyed().close()
+
+        // Stray legacy push-key.bin still blocks reserveKeyed and fails startup closed to Uncertain.
+        legacy.mkdirs()
+        legacyPushFile.writeBytes(byteArrayOf(1, 2, 3))
+        val mixed = keyedGraph()
+        assertIs<PairingGraphSnapshot.Uncertain>(mixed.currentSnapshot())
+        assertFailsWith<SlotUnavailable> { mixed.reserveKeyed() }
+        assertNull(mixed.readPushKey(gen))
+        assertIs<ObtainResult.Refused>(mixed.obtainPushKey(gen))
+        assertTrue(legacyPushFile.delete())
+
+        // ForgetPending hides confirmedPairing and refuses push key until retryForget reaches Vacant and deletes it.
+        val setupGraph = keyedGraph(PairingBoundary(slot))
+        val offline = assertIs<KeyedSetup.Offline>(setupGraph.keyedSetup.resume())
+        disk.fail = "file"
+        assertSame(KeyedSetup.ForgetPending, setupGraph.keyedSetup.forget(offline))
+        assertNull(setupGraph.readPushKey(gen))
+        assertIs<ObtainResult.Refused>(setupGraph.obtainPushKey(gen))
+        disk.fail = ""
+        assertSame(KeyedSetup.Empty, setupGraph.keyedSetup.retryForget())
+        assertFalse(keyedPushFile.exists())
+        assertNull(setupGraph.readPushKey(gen))
+
+        // Clean forget deletes keyedPushFile too, and onCleared runs on Revoked connect callback.
+        val confirmed2 = reach(Phase.Confirmed)
+        val gen2 = confirmed2.identity!!.let { PairingGeneration(it.jid, "sha256:" + hex(it.cid)) }
+        val g3 = keyedGraph(PairingBoundary(slot))
+        assertIs<ObtainResult.Obtained>(g3.obtainPushKey(gen2))
+        assertTrue(keyedPushFile.exists())
+        val offline2 = assertIs<KeyedSetup.Offline>(g3.keyedSetup.resume())
+        assertSame(KeyedSetup.Empty, g3.keyedSetup.forget(offline2))
+        assertFalse(keyedPushFile.exists())
+
+        val confirmed3 = reach(Phase.Confirmed)
+        val gen3 = confirmed3.identity!!.let { PairingGeneration(it.jid, "sha256:" + hex(it.cid)) }
+        val g4 = keyedGraph(PairingBoundary(slot))
+        assertIs<ObtainResult.Obtained>(g4.obtainPushKey(gen3))
+        assertTrue(keyedPushFile.exists())
+        val revokeTransport = Transport().apply { revoke = true }
+        val revokeSetup = KeyedSetup(slot, g4::reserveKeyed, revokeTransport, onCleared = g4::clearKeyedPushKey)
+        val offline3 = assertIs<KeyedSetup.Offline>(revokeSetup.resume())
+        assertSame(KeyedSetup.Revoked, revokeSetup.retry(offline3) { false })
+        assertFalse(keyedPushFile.exists())
     }
 }

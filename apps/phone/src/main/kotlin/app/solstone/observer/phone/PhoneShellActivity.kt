@@ -57,6 +57,7 @@ import app.solstone.core.pl.JournalVersionReading
 import app.solstone.observer.formfactor.phone.journalVersionDisplayText
 import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.work.acquireKeyed
+import app.solstone.platform.work.authorizedPairing
 import androidx.compose.runtime.collectAsState
 import app.solstone.observer.formfactor.phone.LocalPhoneSharedSources
 import app.solstone.observer.formfactor.phone.LocalPhoneSourcesCatalog
@@ -163,6 +164,7 @@ import app.solstone.core.diagnostics.DiagnosticLogRead
 import app.solstone.platform.work.DialDiagnostics
 import app.solstone.platform.work.forgetPushAfterCleared
 import app.solstone.platform.work.journalPushControls
+import app.solstone.platform.work.pushPairingGeneration
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.PairingProvenance
 import app.solstone.platform.fgs.ObserverForegroundService
@@ -214,6 +216,7 @@ import app.solstone.core.pl.TARGET_UNAVAILABLE_REASON
 import androidx.compose.ui.platform.LocalConfiguration
 import app.solstone.core.push.JournalNotificationRow
 import app.solstone.core.push.NOTICE_STATE_NOT_READY
+import app.solstone.core.push.NOTICE_STATE_OFFLINE
 import app.solstone.core.push.NoticeProbe
 import app.solstone.core.push.NoticeTestNote
 import app.solstone.core.push.PairedNoticeTestPlan
@@ -1009,7 +1012,12 @@ class PhoneShellActivity : ComponentActivity() {
     }
 
     private fun currentNoticeScope(): String {
-        val pairing = (displayedSnapshot() as? PairingGraphSnapshot.Committed)?.pairing
+        val override = PhoneJournalTestHooks.pairingSnapshotOverride
+        val pairing = if (override != null) {
+            (override as? PairingGraphSnapshot.Committed)?.pairing
+        } else {
+            stores.pushPairingGeneration(allowBlocking = false)
+        }
         return noticeScope(pairing?.instanceId, pairing?.clientCertFingerprint)
     }
 
@@ -1061,13 +1069,19 @@ class PhoneShellActivity : ComponentActivity() {
         val scope = currentNoticeScope()
         if (scope.isEmpty() || noticeSupportedScope == scope) return
         if (noticeSupportProbeJob?.isActive == true && noticeSupportProbeScope == scope) return
-        val committed = displayedSnapshot() as? PairingGraphSnapshot.Committed ?: return
-        val confirmed = confirmedFor(
-            JournalConfirmationPolicy.consults,
-            stores.journalConfirmationStore,
-            committed.home.clientCertFingerprint,
-        )
-        if (!confirmed || isPairingRefused(committed)) return
+        val committed = displayedSnapshot() as? PairingGraphSnapshot.Committed
+        if (committed != null) {
+            val confirmed = confirmedFor(
+                JournalConfirmationPolicy.consults,
+                stores.journalConfirmationStore,
+                committed.home.clientCertFingerprint,
+            )
+            if (!confirmed || isPairingRefused(committed)) return
+        } else if (PhoneJournalTestHooks.pairingSnapshotOverride != null ||
+            stores.authorizedPairing { !AgeSignalGate.closed() }?.keyed != true
+        ) {
+            return
+        }
         noticeSupportProbeJob?.cancel()
         noticeSupportProbeScope = scope
         noticeSupportProbeJob = lifecycleScope.launch {
@@ -2187,7 +2201,7 @@ class PhoneShellActivity : ComponentActivity() {
             val wasAdmitted = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
             if (approval != null && journal != null) {
                 LaunchedEffect(live) {
-                    if (keyedViewer != null && keyedViewer !== admitted) {
+                    if (keyedViewer != null && keyedViewer !== admitted && keyedViewer !== journal.observed.value) {
                         journalOpen = false
                         keyedViewer = null
                     }
@@ -2209,7 +2223,6 @@ class PhoneShellActivity : ComponentActivity() {
                     statusViewModel.refresh()
                     approval.observe(live)
                     if (admitted != null) {
-                        clearPendingNotice()
                         if (withContext(Dispatchers.IO) { admitted.current() } &&
                             journal.observed.value === admitted && !AgeSignalGate.closed()) {
                             SyncScheduler.enqueueFollowUp(applicationContext, phoneSpec.stream)
@@ -2311,9 +2324,32 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
+            val offlineKeyedPairing = confirmedKeyed?.pairing
+            val activeKeyedPairing = when {
+                admitted != null -> admitted.pairing
+                live is KeyedJournal.Removed -> null
+                offlineKeyedPairing != null -> offlineKeyedPairing
+                live === KeyedJournal.Empty || live === KeyedJournal.Unavailable -> journal?.peekConfirmedPairing()?.pairing
+                else -> null
+            }
+            val lastRefreshedKeyedPush = remember { mutableStateOf(activeKeyedPairing) }
+            LaunchedEffect(activeKeyedPairing) {
+                if (lastRefreshedKeyedPush.value != activeKeyedPairing) {
+                    lastRefreshedKeyedPush.value = activeKeyedPairing
+                    pushFactsExecutor?.execute { refreshJournalPush(stores.pushDeliveryState, repair = true) }
+                }
+            }
+            val lastKeyedCleared = remember { mutableStateOf(keyedCleared) }
+            LaunchedEffect(keyedCleared) {
+                if (keyedCleared > lastKeyedCleared.value) {
+                    lastKeyedCleared.value = keyedCleared
+                    resetNoticeTestState(clearSupportedScope = true)
+                    clearPendingNotice()
+                }
+            }
             val activeNoticeScope = noticeScope(
-                (pairingSnapshot as? PairingGraphSnapshot.Committed)?.pairing?.instanceId,
-                (pairingSnapshot as? PairingGraphSnapshot.Committed)?.pairing?.clientCertFingerprint,
+                (pairingSnapshot as? PairingGraphSnapshot.Committed)?.pairing?.instanceId ?: activeKeyedPairing?.instanceId,
+                (pairingSnapshot as? PairingGraphSnapshot.Committed)?.pairing?.clientCertFingerprint ?: activeKeyedPairing?.clientCertFingerprint,
             )
             val lastNoticeTestScope = remember { mutableStateOf(activeNoticeScope) }
             LaunchedEffect(activeNoticeScope) {
@@ -2329,15 +2365,20 @@ class PhoneShellActivity : ComponentActivity() {
             val retryNotice = remember { { retryHeldNotice() } }
             val onNoticePaneOpened = remember { { ensureNoticeSupportProbed() } }
             // Holds the pairing on screen now: a delayed action is rejected after the owner changes it.
-            val canUsePush = stores.journalPushControls(pairingSnapshot) {
+            val canUsePush = stores.journalPushControls(
+                shown = pairingSnapshot,
+                shownKeyed = activeKeyedPairing,
+            ) {
                 keyedVacant && approval?.waitingForMark != true && approval?.approvalPending != true
             }
+            val noticeConfirmed = if (activeKeyedPairing != null) !AgeSignalGate.closed() else journalConfirmed
+            val noticeProbeOnline = if (activeKeyedPairing != null) admitted != null else true
             val noticeDoor = PhoneNoticeDoor(
                 controlsAvailable = canUsePush(),
                 stateId = noticeDoorState,
                 openIsItem = noticeOpenIsItem,
                 historySupported = noticeHistorySupported,
-                probeKey = "$activeNoticeScope|$journalConfirmed",
+                probeKey = "$activeNoticeScope|$noticeConfirmed|$noticeProbeOnline",
                 onEarlier = openEarlier,
                 onRetry = retryNotice,
                 onOpened = onNoticePaneOpened,
@@ -2350,7 +2391,15 @@ class PhoneShellActivity : ComponentActivity() {
                 journalConfirmed,
                 pairingOpen,
                 pairingSnapshot.sequenceNumber,
+                admitted,
+                confirmedKeyed,
+                keyedProbeDone,
             ) {
+                if (approval != null && !keyedProbeDone && admitted == null &&
+                    pairingSnapshot !is PairingGraphSnapshot.Committed
+                ) {
+                    return@LaunchedEffect
+                }
                 val pending = pendingNotice ?: return@LaunchedEffect
                 val scope = currentNoticeScope()
                 when (noticeTurn(pending, scope, noticeHoldForRetry)) {
@@ -2361,7 +2410,11 @@ class PhoneShellActivity : ComponentActivity() {
                     NoticeTurn.Wait -> return@LaunchedEffect
                     NoticeTurn.Probe -> Unit
                 }
-                if (!noticeMayNavigate(pending, scope, journalConfirmed, !pairingOpen)) return@LaunchedEffect
+                if (!noticeMayNavigate(pending, scope, noticeConfirmed, !pairingOpen)) return@LaunchedEffect
+                if (approval != null && admitted == null && pairingSnapshot !is PairingGraphSnapshot.Committed) {
+                    approval.awaitLaunch()
+                    if (pendingNotice?.nonce != pending.nonce) return@LaunchedEffect
+                }
                 val nonce = pending.nonce
                 val probe = withContext(Dispatchers.IO) {
                     PhoneJournalTestHooks.noticeProbeOverride?.invoke() ?: probePairedNotice(stores)
@@ -2378,19 +2431,35 @@ class PhoneShellActivity : ComponentActivity() {
                     NoticeTurn.Probe -> Unit
                 }
                 val applied = applyNoticeProbe(current, probe)
-                pendingNotice = applied.pending
                 val path = applied.destination.path
                 val stateId = applied.destination.stateId
                 if (path != null) {
-                    noticeStateId = null
-                    journalTarget = JournalSheetTarget.Path(path)
-                    journalVisitedPath = null
-                    journalOpenSequence++
-                    journalOpen = true
-                } else if (stateId != null) {
-                    showNoticeState(stateId)
-                } else if (applied.pending == null) {
-                    noticeStateId = null
+                    val resolvedKeyedViewer = if (activeKeyedPairing != null) {
+                        (journal?.observed?.value as? KeyedJournal.Admission)?.takeIf {
+                            it.isAlive() && !AgeSignalGate.closed() &&
+                                noticeScope(it.pairing.instanceId, it.pairing.clientCertFingerprint) == scope
+                        }
+                    } else null
+                    if (activeKeyedPairing != null && resolvedKeyedViewer == null) {
+                        val offline = applyNoticeProbe(current, NoticeProbe.Offline)
+                        pendingNotice = offline.pending
+                        showNoticeState(offline.destination.stateId ?: NOTICE_STATE_OFFLINE)
+                    } else {
+                        pendingNotice = applied.pending
+                        noticeStateId = null
+                        keyedViewer = resolvedKeyedViewer
+                        journalTarget = JournalSheetTarget.Path(path)
+                        journalVisitedPath = null
+                        journalOpenSequence++
+                        journalOpen = true
+                    }
+                } else {
+                    pendingNotice = applied.pending
+                    if (stateId != null) {
+                        showNoticeState(stateId)
+                    } else if (applied.pending == null) {
+                        noticeStateId = null
+                    }
                 }
             }
             val viewer = keyedViewer?.takeIf { it === admitted && it === journal?.observed?.value }
@@ -3039,6 +3108,9 @@ class PhoneShellActivity : ComponentActivity() {
                                         val reveal = ::dashboardLock.isInitialized && !dashboardLock.covered && !dashboardLock.pageCovered
                                         journalOpen = false
                                         keyedViewer = null
+                                        if (!(noticeHoldForRetry && pendingNotice?.navigated == false)) {
+                                            clearPendingNotice()
+                                        }
                                         if (fromTile) webTiles().onSheetClosed(reveal)
                                         triggerImportReconciliation()
                                         (application as PhoneApplication).sourcesCatalog.refresh(force = true)
@@ -3574,7 +3646,8 @@ class PhoneShellActivity : ComponentActivity() {
             },
         )
 
-        val paired = displayedSnapshot() is PairingGraphSnapshot.Committed
+        val paired = displayedSnapshot() is PairingGraphSnapshot.Committed ||
+            (PhoneJournalTestHooks.pairingSnapshotOverride == null && stores.pushPairingGeneration(allowBlocking = true) != null)
         val distributorPackages: Set<String>? = if (paired) {
             runCatching { UnifiedPush.getDistributors(applicationContext).toSet() }.getOrNull()
         } else {

@@ -179,7 +179,8 @@ internal fun executeSyncRun(
             if (snapshot !is PairingGraphSnapshot.Absent) return SyncRunExecutionResult(SyncOutcome.RETRY, false)
             when (val result = acquireKeyed(cancelled)) {
                 is KeyedJournal.Admission -> result
-                KeyedJournal.Empty, is KeyedJournal.Removed -> return SyncRunExecutionResult(SyncOutcome.FAILURE, false)
+                KeyedJournal.Empty -> return SyncRunExecutionResult(SyncOutcome.FAILURE, false)
+                is KeyedJournal.Removed -> return SyncRunExecutionResult(SyncOutcome.FAILURE, false)
                 KeyedJournal.Unavailable -> return SyncRunExecutionResult(SyncOutcome.RETRY, false)
             }
         } else null
@@ -852,6 +853,14 @@ private fun sync(
                             // Coordinator jobs outlive SyncWorker.doWork(); bind to admission and gate lifetime.
                             pairingMatches = { !SyncDrainGate.closed() && admission.isAlive() },
                             openClient = { admission.upload { SyncDrainGate.closed() } },
+                        )
+                        if (!current()) throw IOException("admission changed")
+                        stores.pushRegistration?.onUsableConnection(
+                            generation = attemptPairing,
+                            openClient = {
+                                if (SyncDrainGate.closed()) throw IOException("gate closed")
+                                admission.upload { SyncDrainGate.closed() }
+                            },
                         )
                     },
                 )
