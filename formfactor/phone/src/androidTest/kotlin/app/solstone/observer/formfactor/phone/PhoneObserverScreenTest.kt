@@ -199,7 +199,7 @@ class PhoneObserverScreenTest {
         composeRule.setContent {
             PhoneStatusPill(model = PhoneStatusModel(false, true, 0, false, false, recoveryCompleted = true, audioAwaitingCustody = false), onClick = {})
         }
-        composeRule.onNodeWithText("not paired").assertIsDisplayed()
+        composeRule.onNodeWithText("on this device").assertIsDisplayed()
     }
 
     @Test
@@ -284,6 +284,7 @@ class PhoneObserverScreenTest {
             PhoneObserverScreen(
                 loadState = loaded(audioOn()),
                 status = connected(),
+                journalPaired = true,
                 onToggle = { _, _ -> },
                 onStartObserving = {},
                 onConfirmMark = {},
@@ -301,6 +302,7 @@ class PhoneObserverScreenTest {
             PhoneObserverScreen(
                 loadState = loaded(audioOn()),
                 status = connected(),
+                journalPaired = true,
                 onToggle = { _, _ -> },
                 onStartObserving = {},
                 onConfirmMark = {},
@@ -934,7 +936,8 @@ class PhoneObserverScreenTest {
     }
 
     @Test
-    fun unpairedPillClickShowsYourJournalPaneLocally() {
+    fun unpairedCompactHomeHidesFloatingPillAndUsesInlineFooterDirectly() {
+        var createCalls = 0
         var connectCalls = 0
         composeRule.setContent {
             PhoneObserverScreen(
@@ -942,13 +945,16 @@ class PhoneObserverScreenTest {
                 status = PhoneStatusModel(paired = false, online = false, pendingCount = 0, hasContentPending = false, awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false),
                 onToggle = { _, _ -> },
                 onStartObserving = {},
-                onConnectJournal = { connectCalls += 1 },
+                onSetOneUp = { createCalls += 1 },
+                onAlreadyHaveOne = { connectCalls += 1 },
                 onConfirmMark = {},
             )
         }
-        composeRule.onNodeWithTag("journalMarkPill").performClick()
-        assertEquals(0, connectCalls)
-        composeRule.onNodeWithTag("journalSetupAlreadyHave").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("journalMarkPill").assertDoesNotExist()
+        composeRule.onNodeWithTag("journalPill").assertDoesNotExist()
+        composeRule.onNodeWithTag("homeCreate").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("homeAlreadyHave").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, createCalls)
         assertEquals(1, connectCalls)
     }
 

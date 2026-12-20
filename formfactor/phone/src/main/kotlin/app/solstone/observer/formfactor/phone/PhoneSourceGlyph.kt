@@ -56,9 +56,16 @@ fun sourceGlyph(sourceId: String): Int = when (sourceId) {
  * platform. ⛔ Do not author one for either here: that is platform-local copy for a slot the
  * contract owns.
  */
+fun sourceOffSubLine(sourceId: String): String? = when (sourceId) {
+    "audio" -> phoneText("android.source.subline.audio")
+    "screen" -> phoneText("android.source.subline.screen")
+    "location" -> phoneText("android.source.subline.location")
+    else -> null
+}
+
 fun sourceSubLine(status: SourceStatus, paired: Boolean): String? = when (status.state) {
-    SourceState.OFF ->
-        if (paired) phoneText("android.source.intake.off.turn.any.time") else phoneText("android.source.turn.any.time")
+    SourceState.OFF,
+    SourceState.READY_TO_SET_UP -> sourceOffSubLine(status.sourceId)
     SourceState.PAUSED ->
         // The owner's pause and the system's are different facts; only the first is "you".
         if (status.reason == ReasonCode.MICROPHONE_SILENCED) sourceDetailRule(status.reason).diagnosis
@@ -71,9 +78,6 @@ fun sourceSubLine(status: SourceStatus, paired: Boolean): String? = when (status
             // `needs attention` with no diagnosis still owes the owner a sentence.
             ?: phoneText("android.source.reason.couldn.t.reach.journal")
     SourceState.ON -> sourceActiveLine(status.sourceId)
-    // § 5.1 gives this state the source's own setup line, and no Android source supplies one,
-    // so none renders. ⛔ Do not author one here.
-    SourceState.READY_TO_SET_UP -> null
 }
 
 fun sourceStateDescription(status: SourceStatus, paired: Boolean): String {

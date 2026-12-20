@@ -60,7 +60,7 @@ class PhoneShellStatusCaptureRuntimeTest {
 
         assertCapture("loading", expectedPillText = null)
         assertCapture("failed", expectedPillText = null)
-        assertCapture("unpaired", expectedPillText = "not paired")
+        assertCapture("unpaired", expectedPillText = "on this device")
         assertCapture("paired-offline", expectedPillText = "offline · 1 waiting")
         assertCapture("paired-caught-up", expectedPillText = "connected")
     }
@@ -108,13 +108,13 @@ class PhoneShellStatusCaptureRuntimeTest {
         }
 
         ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
-            awaitPill("not paired")
+            awaitPill("on this device")
             val readsAfterLaunch = reads.get()
             assertTrue(readsAfterLaunch >= 1)
 
             scenario.recreate()
             composeRule.waitUntil(10_000) { reads.get() > readsAfterLaunch }
-            awaitPill("not paired")
+            awaitPill("on this device")
             val readsAfterRecreate = reads.get()
 
             paired.set(true)

@@ -28,7 +28,7 @@ class PhoneStatusModelTest {
             unknownUnseen = true,
             gateOpen = true,
         )
-        assertEquals("not paired", statusPillText(gap.copy(paired = false), now, ny))
+        assertEquals("on this device", statusPillText(gap.copy(paired = false), now, ny))
         assertEquals(StatusPillKind.NOT_PAIRED, statusPillKind(gap.copy(paired = false), now, ny))
         assertEquals("offline · 0 waiting", statusPillText(gap.copy(online = false), now, ny))
         assertEquals(StatusPillKind.OFFLINE, statusPillKind(gap.copy(online = false), now, ny))
@@ -99,7 +99,7 @@ class PhoneStatusModelTest {
             statusPillText(PhoneStatusModel(paired = true, online = false, pendingCount = 2, hasContentPending = true, awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false)),
         )
         assertEquals(
-            "not paired",
+            "on this device",
             statusPillText(PhoneStatusModel(paired = false, online = true, pendingCount = 4, hasContentPending = true, awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false)),
         )
     }
@@ -150,7 +150,7 @@ class PhoneStatusModelTest {
             audioAwaitingCustody = false,
         )
         assertEquals(StatusPillKind.NOT_PAIRED, statusPillKind(notPairedModel))
-        assertEquals("not paired", statusPillText(notPairedModel))
+        assertEquals("on this device", statusPillText(notPairedModel))
     }
 
     @Test
@@ -299,7 +299,7 @@ class PhoneStatusModelTest {
             ),
         )
         assertEquals("offline · 2 waiting", supportOf(ready(online = false, pendingCount = 2).clearedForSupport()))
-        assertEquals("not paired", supportState(PhoneDefaultDetailStatus.Unpaired))
+        assertEquals("not paired", supportState(PhoneDefaultDetailStatus.Unpaired()))
         assertEquals("4 waiting", supportOf(ready(pendingCount = 4).clearedForSupport()))
         assertEquals("4 syncing", supportOf(ready(pendingCount = 4).copy(activelyTransferring = true).clearedForSupport()))
         assertEquals("confirm the mark", supportOf(ready(awaitingMarkConfirmation = true).clearedForSupport()))

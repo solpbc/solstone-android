@@ -9,6 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - on the "your journal" screen, the line under "i already have a journal" now says "paste a pairing link or scan a code" to match the "connect your journal" screen it opens.
+- before you connect a journal, the top status button now reads "on this device", sources appear first on home on phones, and turned-off sources describe what each source takes in for your journal.
+- "create your journal" now opens a two-step computer chooser with mac, windows, and linux icons, leading with "send yourself the link".
+- "show me where" now opens right on the connect screen instead of in a separate popup.
+
+### Fixed
+
+- buttons on the status, journal setup, and scan screens now use the right colors in light and dark mode.
+- bottom journal buttons no longer overlap sources on phones in landscape, and wide tablet layouts no longer show duplicate journal buttons.
+- the scan screen now matches the connect screen's instructions, and pressing back on the scan screen now returns to connect instead of jumping to welcome.
+- before you connect a journal, glow stays hidden and the screenshots screen now includes journal setup buttons.
 
 ## [2.1.77] - 2026-12-20
 

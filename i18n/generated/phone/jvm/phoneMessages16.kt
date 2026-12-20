@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
+    "android.source.garmin.norecent" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6e6f726563656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no recent contact. keep your watch near this phone with Garmin Connect running, and open solstone on your watch. held material stays on your devices."))),
+    "android.source.garmin.notpaired" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6e6f74706169726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sign in to Garmin Connect and pair your watch there to continue delivery."))),
     "android.source.garmin.openconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open Garmin Connect"))),
     "android.source.garmin.openconnectiq" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e6563746971", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open Connect IQ Store"))),
     "android.source.garmin.updateconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e757064617465636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect"))),
@@ -56,10 +58,8 @@ internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
     "android.source.statecopysubline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465636f70797375626c696e65", listOf(PhoneArgument("statecopy", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
     "android.source.stateword.subline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465776f72642e7375626c696e65", listOf(PhoneArgument("stateword", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
     "android.source.storage.full" to PhoneMessage("m616e64726f69642e736f757263652e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "storage is full"))),
+    "android.source.subline.audio" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e617564696f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sound from your microphone"))),
+    "android.source.subline.location" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "where you go"))),
+    "android.source.subline.screen" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e73637265656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what's on your screen"))),
     "android.source.taking" to PhoneMessage("m616e64726f69642e736f757263652e74616b696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "taking it in"))),
-    "android.source.taking.tile.off.home.does" to PhoneMessage("m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "taking a tile off home does not turn the source off. it just keeps home to the ones you actually look at."))),
-    "android.source.turn.again" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn this on again"))),
-    "android.source.turn.any.time" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616e792e74696d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn it on any time."))),
-    "android.source.unknownjournal" to PhoneMessage("m616e64726f69642e736f757263652e756e6b6e6f776e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unknown journal"))),
-    "android.source.waitingwatch" to PhoneMessage("m616e64726f69642e736f757263652e77616974696e677761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your watch"))),
 )

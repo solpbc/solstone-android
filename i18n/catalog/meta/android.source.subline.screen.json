@@ -1,0 +1,16 @@
+{
+  "description": "what's on your screen",
+  "context": "Short Home tile description for the screen source when off or ready to set up. Exact iPhone twin: ios.home.tile.subline.screen.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "a3abc9fa3d4928e36b5087d21f3ffd1d5e0057d7c519304bbf959e22852f9b34",
+  "risk": "routine",
+  "auto_merge": true
+}

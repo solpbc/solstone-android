@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.notice.channel.blocked" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the \"from your journal\" notification category is muted in android settings."))),
+    "android.phone.notice.device.phone" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this phone"))),
     "android.phone.notice.device.tablet" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e7461626c6574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this tablet"))),
     "android.phone.notice.history.caughtup" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6361756768747570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all caught up. works even when alerts are off."))),
     "android.phone.notice.history.connection" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e636f6e6e656374696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connection details"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.push.title" to PhoneMessage("m616e64726f69642e707573682e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone"))),
     "android.screenshots.addsscreenshotstakejournal" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "adds the screenshots you take to your journal while this is on."))),
     "android.screenshots.all" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e616c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all of it"))),
-    "android.screenshots.allowaccess" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on the next screen, use this folder and allow access."))),
-    "android.screenshots.backfillinyourjournal" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "done", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s in your journal", "other" to "%1\$s of %2\$s in your journal"))),
 )

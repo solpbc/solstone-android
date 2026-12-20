@@ -2482,6 +2482,13 @@
       ]
     },
     {
+      "id": "android.addmore.needsjournal",
+      "source": "4ee5a36bb9841c1ef63d2d52ffd149fb9bd6eed69e77a9340fa365f5a2f08a76",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.addmore.offline.note",
       "source": "a79f65deca3af79554f442d861af529548318b56502e431082fdc57fbd978ce3",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -43175,6 +43182,13 @@
       ]
     },
     {
+      "id": "android.pairing.scan.guidance",
+      "source": "8f2ad6845161394127649c8d56dc828a0f1626296b5126e57f43516b1bd466aa",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.pairing.solstone.app.using.camera.right",
       "source": "9cbd4f19e9aff00e0ac8c855de590fdd4869fed39498be14cb0e7e98081f9eb8",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -62703,6 +62717,27 @@
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
+    },
+    {
+      "id": "android.source.subline.audio",
+      "source": "52a6f6e6aaadec7de57ffcfc92dfbe1fadf09c58afc0a06470f20d6c17f9b5a1",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.source.subline.location",
+      "source": "ca889b047b96da373ee1cb3248e49dd67d6bd0653cdfd793736c77bf126fa5bc",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.source.subline.screen",
+      "source": "a3abc9fa3d4928e36b5087d21f3ffd1d5e0057d7c519304bbf959e22852f9b34",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
     },
     {
       "id": "android.source.taking",

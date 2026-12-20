@@ -48,6 +48,7 @@ public final class Select {
             case "android.addmore.import.from.phone": return "m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65";
             case "android.addmore.import.from.phone.sub": return "m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562";
             case "android.addmore.loading": return "m616e64726f69642e6164646d6f72652e6c6f6164696e67";
+            case "android.addmore.needsjournal": return "m616e64726f69642e6164646d6f72652e6e656564736a6f75726e616c";
             case "android.addmore.offline.note": return "m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465";
             case "android.addmore.search.clear": return "m616e64726f69642e6164646d6f72652e7365617263682e636c656172";
             case "android.addmore.search.empty": return "m616e64726f69642e6164646d6f72652e7365617263682e656d707479";
@@ -739,6 +740,7 @@ public final class Select {
             case "android.pairing.paste.link": return "m616e64726f69642e70616972696e672e70617374652e6c696e6b";
             case "android.pairing.phone.already.connected.working.journal": return "m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c";
             case "android.pairing.scan.code": return "m616e64726f69642e70616972696e672e7363616e2e636f6465";
+            case "android.pairing.scan.guidance": return "m616e64726f69642e70616972696e672e7363616e2e67756964616e6365";
             case "android.pairing.solstone.app.using.camera.right": return "m616e64726f69642e70616972696e672e736f6c73746f6e652e6170702e7573696e672e63616d6572612e7269676874";
             case "android.pairing.something.answered.at.value.but": return "m616e64726f69642e70616972696e672e736f6d657468696e672e616e7377657265642e61742e76616c75652e627574";
             case "android.pairing.that.pairing.link.isn.t": return "m616e64726f69642e70616972696e672e746861742e70616972696e672e6c696e6b2e69736e2e74";
@@ -1063,6 +1065,9 @@ public final class Select {
             case "android.source.statecopysubline": return "m616e64726f69642e736f757263652e7374617465636f70797375626c696e65";
             case "android.source.stateword.subline": return "m616e64726f69642e736f757263652e7374617465776f72642e7375626c696e65";
             case "android.source.storage.full": return "m616e64726f69642e736f757263652e73746f726167652e66756c6c";
+            case "android.source.subline.audio": return "m616e64726f69642e736f757263652e7375626c696e652e617564696f";
+            case "android.source.subline.location": return "m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e";
+            case "android.source.subline.screen": return "m616e64726f69642e736f757263652e7375626c696e652e73637265656e";
             case "android.source.taking": return "m616e64726f69642e736f757263652e74616b696e67";
             case "android.source.taking.tile.off.home.does": return "m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573";
             case "android.source.turn.again": return "m616e64726f69642e736f757263652e7475726e2e616761696e";

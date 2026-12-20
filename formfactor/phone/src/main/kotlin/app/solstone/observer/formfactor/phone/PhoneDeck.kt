@@ -91,6 +91,7 @@ fun PhoneDeck(
     onOpenAddMore: () -> Unit,
     localStart: Boolean = false,
     onCreate: (() -> Unit)? = null,
+    onAlreadyHaveOne: (() -> Unit)? = null,
     onWaiting: (() -> Unit)? = null,
     waitingCount: Int? = null,
     hour: Int,
@@ -156,9 +157,9 @@ fun PhoneDeck(
                     start = startInset,
                     end = endInset,
                     top = 0.dp,
-                    // The journal pill floats over the bottom of the deck; without
-                    // this the last row scrolls to rest underneath it.
-                    bottom = contentPadding.calculateBottomPadding() + 96.dp,
+                    // Paired home floats the journal pill over the bottom of the deck; unpaired
+                    // home hides the pill and ends directly after its inline footer.
+                    bottom = contentPadding.calculateBottomPadding() + if (localStart) ShellMetrics.sectionGap else 96.dp,
                 ),
                 gridState = gridState,
                 onOpenSource = onOpenSource,
@@ -167,6 +168,7 @@ fun PhoneDeck(
                 onOpenAddMore = onOpenAddMore,
                 localStart = localStart,
                 onCreate = onCreate,
+                onAlreadyHaveOne = onAlreadyHaveOne,
                 onWaiting = onWaiting,
                 waitingCount = waitingCount,
             )
@@ -205,6 +207,7 @@ internal fun PhoneSourceGrid(
     paired: Boolean = false,
     localStart: Boolean = false,
     onCreate: (() -> Unit)? = null,
+    onAlreadyHaveOne: (() -> Unit)? = null,
     onWaiting: (() -> Unit)? = null,
     waitingCount: Int? = null,
 ) {
@@ -288,13 +291,6 @@ internal fun PhoneSourceGrid(
                 item(key = "localWaiting", span = { GridItemSpan(maxLineSpan) }) {
                     androidx.compose.material3.TextButton(onWaiting, Modifier.fillMaxWidth().testTag("localWaiting")) {
                         Text(waitingLabel(waitingCount))
-                    }
-                }
-            }
-            if (localStart && onCreate != null) {
-                item(key = "createJournal", span = { GridItemSpan(maxLineSpan) }) {
-                    androidx.compose.material3.OutlinedButton(onCreate, Modifier.fillMaxWidth().testTag("homeCreate")) {
-                        Text(phoneText("android.setup.local.create"))
                     }
                 }
             }
@@ -412,6 +408,43 @@ internal fun PhoneSourceGrid(
                         onToggleExpanded = { quietExpanded = !quietExpanded },
                         onOpenSource = onOpenSource,
                     )
+                }
+            }
+            if (localStart && (onCreate != null || onAlreadyHaveOne != null)) {
+                item(key = "unpairedFooter", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = ShellMetrics.sectionSpacing)
+                            .testTag("homeUnpairedFooter"),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (onCreate != null) {
+                            androidx.compose.material3.Button(
+                                onClick = onCreate,
+                                colors = solstonePrimaryButtonColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("homeCreate"),
+                            ) {
+                                Text(phoneText("android.setup.local.create"))
+                            }
+                        }
+                        if (onAlreadyHaveOne != null) {
+                            androidx.compose.material3.TextButton(
+                                onClick = onAlreadyHaveOne,
+                                colors = solstoneWarmTextButtonColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("homeAlreadyHave"),
+                            ) {
+                                Text(phoneText("android.setup.local.have"))
+                            }
+                        }
+                    }
                 }
             }
         }

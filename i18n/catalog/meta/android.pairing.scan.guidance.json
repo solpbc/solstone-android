@@ -1,0 +1,16 @@
+{
+  "description": "Guidance on the scan pairing code screen explaining how to open the journal dashboard and find Pair a device before scanning.",
+  "context": "Pairing scanner screen instructions matching the Connect screen guidance.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 260,
+  "source_revision": "8f2ad6845161394127649c8d56dc828a0f1626296b5126e57f43516b1bd466aa",
+  "risk": "account",
+  "auto_merge": true
+}

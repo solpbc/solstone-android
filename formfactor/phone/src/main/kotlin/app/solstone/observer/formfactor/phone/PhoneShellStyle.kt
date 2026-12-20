@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -20,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -159,6 +162,25 @@ val shellSurface: Color
 val shellSecondaryInk: Color
     @Composable @ReadOnlyComposable
     get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
+
+/** True when the active theme draws on a dark ground (honors [PhoneTheme] variants, never raw system polarity). */
+val isDarkThemeGround: Boolean
+    @Composable @ReadOnlyComposable
+    get() = LocalThemeVariant.current?.let { !it.isLightGround }
+        ?: (MaterialTheme.colorScheme.background.luminance() < 0.5f)
+
+/** Primary CTA button colors: Sol Orange fill with dark ink in both Light and Dark. */
+@Composable
+fun solstonePrimaryButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+    containerColor = MaterialTheme.colorScheme.primaryContainer,
+    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+)
+
+/** Warm-amber tertiary text action: honors `LIGHT_HIGH` (`primary`), warm Sol Orange in Dark. */
+@Composable
+fun solstoneWarmTextButtonColors(): ButtonColors = ButtonDefaults.textButtonColors(
+    contentColor = if (isDarkThemeGround) SolstoneColors.solOrange else MaterialTheme.colorScheme.primary,
+)
 
 /** Puts a surface on the ground with its hairline, in one call so the two never drift. */
 fun Modifier.shellSurface(color: Color, hairline: Color, shape: Shape): Modifier =

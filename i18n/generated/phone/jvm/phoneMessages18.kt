@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages18(): Map<String, PhoneMessage> = mapOf(
+    "android.webtile.notice.android" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e616e64726f6964", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "tiles need a newer version of android to open."))),
+    "android.webtile.notice.busy" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e62757379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "too many tiles are open on your journal. close one you're not using, or try again later."))),
+    "android.webtile.notice.closed" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e636c6f736564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this tile closed. open it again from home if it's still there."))),
+    "android.webtile.notice.failed" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this tile didn't open. try again in a moment."))),
+    "android.webtile.notice.offline" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e6f66666c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal isn't reachable right now. reconnect to open this tile."))),
     "android.webtile.notice.webview" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e77656276696577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "tiles need a newer version of Android System WebView to open."))),
     "android.widget.label.model.stateword" to PhoneMessage("m616e64726f69642e7769646765742e6c6162656c2e6d6f64656c2e7374617465776f7264", listOf(PhoneArgument("label", "string", ""), PhoneArgument("stateword", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s, %2\$s"))),
     "android.widget.sourcelabel.model.stateword" to PhoneMessage("m616e64726f69642e7769646765742e736f757263656c6162656c2e6d6f64656c2e7374617465776f7264", listOf(PhoneArgument("sourcelabel", "string", ""), PhoneArgument("stateword", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),

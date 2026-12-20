@@ -50,7 +50,7 @@ class ColdGapStatusTest {
             assertEquals(GAP_HEADLINE, rendered.syncText)
             assertEquals(GAP_TODAY, rendered.syncDetail)
             assertFalse(rendered.needsAttention)
-            assertFalse(rendered.syncText == "not paired")
+            assertFalse(rendered.syncText == "on this device")
         } finally {
             root.deleteRecursively()
         }
@@ -66,7 +66,7 @@ class ColdGapStatusTest {
             val zone = ZoneId.systemDefault()
             val absent = coldPhoneStatus(files, cache, now, zone)
             assertFalse(absent.paired)
-            assertEquals("not paired", render(absent).syncText)
+            assertEquals("on this device", render(absent).syncText)
 
             commit(files, CommitMarkerStatus.ABSENT)
             File(files, "pl/identity.tsv").writeText("paired\n")

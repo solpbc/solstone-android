@@ -1,0 +1,16 @@
+{
+  "description": "sound from your microphone",
+  "context": "Short Home tile description for the audio source when off or ready to set up. Exact iPhone twin: ios.home.tile.subline.audio.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "52a6f6e6aaadec7de57ffcfc92dfbe1fadf09c58afc0a06470f20d6c17f9b5a1",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -10,9 +10,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+
+val LocalThemeVariant = staticCompositionLocalOf<ThemeVariant?> { null }
 
 @Composable
 fun PhoneTheme(content: @Composable () -> Unit) {
@@ -24,7 +27,10 @@ fun PhoneTheme(content: @Composable () -> Unit) {
 fun PhoneTheme(variant: ThemeVariant, content: @Composable () -> Unit) {
     val scheme = SolstoneColorSchemes.scheme(variant)
     ApplySystemBarPolarity(variant)
-    CompositionLocalProvider(LocalStatusOnGreen provides statusOnGreen(variant)) {
+    CompositionLocalProvider(
+        LocalThemeVariant provides variant,
+        LocalStatusOnGreen provides statusOnGreen(variant),
+    ) {
         // The type pairing is applied here, at the one theme every surface passes
         // through, for the same reason iOS applies its ground at the single shell
         // destination container: a pane added later cannot then quietly arrive in the

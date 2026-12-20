@@ -85,8 +85,11 @@ fun PhoneAddMorePane(
         catalogBinding.onRefresh()
     }
 
+    val journalConfirmed = LocalJournalConfirmed.current
     val byId = sources.associateBy { it.sourceId }
-    val orderedLocalIds = (phoneSourceLabels.keys + sources.map { it.sourceId } + extraSourceIds).distinct()
+    val orderedLocalIds = (phoneSourceLabels.keys + sources.map { it.sourceId } + extraSourceIds)
+        .distinct()
+        .filter { id -> journalConfirmed || id != "glow" }
 
     fun effectiveLocalState(id: String): SourceState? = when {
         id == "folders" && byId[id]?.reason == ReasonCode.STORAGE_FULL -> byId[id]?.state
@@ -451,19 +454,33 @@ private fun AddMoreSearchBar(
     }
 }
 
+private val JOURNAL_GATED_LOCAL_SOURCE_IDS: Set<String> = setOf("screenshots", "calendar", "folders")
+
+internal fun isJournalGatedUnpairedRow(
+    id: String,
+    state: SourceState?,
+    journalConfirmed: Boolean,
+): Boolean = !journalConfirmed &&
+    id in JOURNAL_GATED_LOCAL_SOURCE_IDS &&
+    (state == null || !isActiveLocalState(state))
+
 @Composable
 private fun AddMoreLocalSourceRow(
     id: String,
     state: SourceState?,
     onOpenSource: (String) -> Unit,
 ) {
+    val journalConfirmed = LocalJournalConfirmed.current
+    val gatedUnpaired = isJournalGatedUnpairedRow(id, state, journalConfirmed)
     val others = otherDevices(id, state)
     val subLine = when {
+        gatedUnpaired -> phoneText("android.addmore.needsjournal")
         others.isNotEmpty() -> sharedHeading(others.size)
         state != null -> sourceStateCopy(state)
         else -> null
     }
     val marker: (@Composable () -> Unit)? = when {
+        gatedUnpaired -> null
         others.isNotEmpty() -> { { SharedMarker() } }
         state != null && isActiveLocalState(state) -> { { PhoneTileDot(state) } }
         else -> null

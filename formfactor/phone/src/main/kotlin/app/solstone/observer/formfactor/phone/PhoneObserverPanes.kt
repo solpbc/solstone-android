@@ -369,7 +369,12 @@ private fun PhoneDetailContent(
             journalDeliveredBy = journalDeliveredBy,
             modifier = modifier,
         )
-        PhoneRoute.CalendarSetup -> PhoneCalendarPane(modifier = modifier, verdict = sourceStateIn(loadState, "calendar"))
+        PhoneRoute.CalendarSetup -> PhoneCalendarPane(
+            modifier = modifier,
+            verdict = sourceStateIn(loadState, "calendar"),
+            onCreateJournal = onSetOneUp,
+            onConnectJournal = onAlreadyHaveOne,
+        )
         PhoneRoute.Help -> PhoneHelpPane(
             reading = journalVersion,
             status = defaultDetailStatus,
@@ -392,6 +397,8 @@ private fun PhoneDetailContent(
             folderId = top.folderId,
             onBack = onPopDetail,
             modifier = modifier,
+            onCreateJournal = onSetOneUp,
+            onConnectJournal = onAlreadyHaveOne,
         )
         is PhoneRoute.SourceDetail -> if (top.sourceId == "glow") {
             PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(top) }) {
@@ -413,11 +420,26 @@ private fun PhoneDetailContent(
                     )
                 }
             }
-        } else if (top.sourceId == "calendar") PhoneCalendarPane(modifier, sourceStateIn(loadState, "calendar")) else if (top.sourceId == "obsidian") PhoneObsidianPane(modifier, sourceStateIn(loadState, "obsidian")) else if (top.sourceId == "screenshots") PhoneScreenshotsPane(modifier, sourceStateIn(loadState, "screenshots")) else if (top.sourceId == "folders") PhoneFoldersListPane(
+        } else if (top.sourceId == "calendar") PhoneCalendarPane(
+            modifier = modifier,
+            verdict = sourceStateIn(loadState, "calendar"),
+            onCreateJournal = onSetOneUp,
+            onConnectJournal = onAlreadyHaveOne,
+        ) else if (top.sourceId == "obsidian") PhoneObsidianPane(
+            modifier,
+            sourceStateIn(loadState, "obsidian"),
+        ) else if (top.sourceId == "screenshots") PhoneScreenshotsPane(
+            modifier = modifier,
+            verdict = sourceStateIn(loadState, "screenshots"),
+            onCreateJournal = onSetOneUp,
+            onConnectJournal = onAlreadyHaveOne,
+        ) else if (top.sourceId == "folders") PhoneFoldersListPane(
             onOpenFolder = onOpenFolder,
             modifier = modifier,
             storageFull = sourceReasonIn(loadState, "folders") == ReasonCode.STORAGE_FULL,
             onManageLocalStorage = onManageLocalStorage,
+            onCreateJournal = onSetOneUp,
+            onConnectJournal = onAlreadyHaveOne,
         ) else Box(
             modifier
                 .fillMaxSize()

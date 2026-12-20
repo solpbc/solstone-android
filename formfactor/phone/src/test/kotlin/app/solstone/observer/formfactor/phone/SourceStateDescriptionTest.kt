@@ -93,16 +93,21 @@ class SourceStateDescriptionTest {
     }
 
     @Test
-    fun readyToSetUpReturnsStateWordAlone() {
-        val paired = true
-        val status = status(
-            sourceId = "audio",
-            state = SourceState.READY_TO_SET_UP,
-            wish = SourceWish.Off,
-            reason = ReasonCode.NONE,
-            wishExpressed = false,
-        )
-        assertNull(sourceSubLine(status, paired))
-        assertEquals(sourceStateCopy(status.state), sourceStateDescription(status, paired))
+    fun readyToSetUpAndOffUseStarterSubLinesAndReturnStateWordAlone() {
+        for (paired in listOf(true, false)) {
+            for (state in listOf(SourceState.OFF, SourceState.READY_TO_SET_UP)) {
+                val audio = status("audio", state, SourceWish.Off, wishExpressed = state == SourceState.OFF)
+                val screen = status("screen", state, SourceWish.Off, wishExpressed = state == SourceState.OFF)
+                val location = status("location", state, SourceWish.Off, wishExpressed = state == SourceState.OFF)
+                val camera = status("camera", state, SourceWish.Off, wishExpressed = state == SourceState.OFF)
+
+                assertEquals("sound from your microphone", sourceSubLine(audio, paired))
+                assertEquals("what's on your screen", sourceSubLine(screen, paired))
+                assertEquals("where you go", sourceSubLine(location, paired))
+                assertNull(sourceSubLine(camera, paired))
+                assertEquals(sourceStateCopy(state), sourceStateDescription(audio, paired))
+                assertEquals(sourceStateCopy(state), sourceStateDescription(camera, paired))
+            }
+        }
     }
 }

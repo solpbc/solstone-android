@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.camera.rear.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e726561722e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "rear camera"))),
     "android.glow.camera.reopen.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera on"))),
     "android.glow.camera.single.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e73696e676c652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show one camera"))),
     "android.glow.camera.split.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show both cameras"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.state.android.os.floor" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e6f732e666c6f6f72", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow needs a newer version of android to open."))),
     "android.glow.state.android.os.floor.sub" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e6f732e666c6f6f722e737562", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your other sources keep working on this device."))),
     "android.glow.state.android.webview.floor.cta" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e776562766965772e666c6f6f722e637461", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update WebView"))),
-    "android.glow.state.android.webview.floor" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e776562766965772e666c6f6f72", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow needs a newer version of Android System WebView to open."))),
 )

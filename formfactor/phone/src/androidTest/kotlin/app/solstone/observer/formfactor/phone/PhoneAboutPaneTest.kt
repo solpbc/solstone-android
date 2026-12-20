@@ -110,7 +110,7 @@ class PhoneAboutPaneTest {
                     if (showHelp.value) {
                         PhoneHelpPane(
                             reading = lastKnown,
-                            status = PhoneDefaultDetailStatus.Unpaired,
+                            status = PhoneDefaultDetailStatus.Unpaired(),
                             aboutBlock = block,
                         )
                     } else {

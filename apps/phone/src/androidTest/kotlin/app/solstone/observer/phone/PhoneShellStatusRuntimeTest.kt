@@ -235,7 +235,7 @@ class PhoneShellStatusRuntimeTest {
             seedEvidence(context, "unpaired-three", listOf("camera"), MAIN_STREAM, QueueState.FAILED)
             seedEvidence(context, "unpaired-four", emptyList(), MAIN_STREAM, QueueState.SEALED)
         }
-        assertPillText("not paired")
+        assertPillText("on this device")
     }
 
     @Test
@@ -284,6 +284,7 @@ class PhoneShellStatusRuntimeTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("statusPill").assertDoesNotExist()
             composeRule.onNodeWithText("connected").assertDoesNotExist()
+            composeRule.onNodeWithText("on this device").assertDoesNotExist()
             composeRule.onNodeWithText("not paired").assertDoesNotExist()
             composeRule.onNodeWithTag("statusState", useUnmergedTree = true).assertDoesNotExist()
         }

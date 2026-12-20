@@ -1,0 +1,16 @@
+{
+  "description": "where you go",
+  "context": "Short Home tile description for the location source when off or ready to set up. Exact iPhone twin: ios.home.tile.subline.location.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "ca889b047b96da373ee1cb3248e49dd67d6bd0653cdfd793736c77bf126fa5bc",
+  "risk": "routine",
+  "auto_merge": true
+}

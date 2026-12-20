@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.native.default.popup.window.title" to PhoneMessage("m616e64726f69642e6e61746976652e64656661756c742e706f7075702e77696e646f772e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Pop-Up Window"))),
     "android.native.in.progress" to PhoneMessage("m616e64726f69642e6e61746976652e696e2e70726f6772657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "In progress"))),
     "android.native.m3c.dialog" to PhoneMessage("m616e64726f69642e6e61746976652e6d33632e6469616c6f67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Dialog"))),
     "android.native.navigation.menu" to PhoneMessage("m616e64726f69642e6e61746976652e6e617669676174696f6e2e6d656e75", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Navigation menu"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.pairing.approval.endedbody" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e656e646564626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device needs a new pairing to connect to your journal."))),
     "android.pairing.approval.full" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e66756c6c", listOf(PhoneArgument("color1", "string", ""), PhoneArgument("picture1", "string", ""), PhoneArgument("angle1", "string", ""), PhoneArgument("color2", "string", ""), PhoneArgument("picture2", "string", ""), PhoneArgument("angle2", "string", ""), PhoneArgument("word1", "string", ""), PhoneArgument("word2", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s %3\$s° · %4\$s %5\$s %6\$s° · %7\$s · %8\$s"))),
     "android.pairing.approval.held" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e68656c64", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for you to confirm your journal's mark"))),
-    "android.pairing.approval.insecure" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e736563757265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this link uses a relay address without HTTPS. get a new pairing link from your journal."))),
 )

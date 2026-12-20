@@ -31,44 +31,46 @@ appId: app.solstone.observer.phone
     commands:
       - tapOn: "let's start remembering"
 
-# --- The deck. Both destinations, the generic journal pill, the status pill. ---
+# --- The deck. Starter sources first, both destinations, the unpaired footer, the status pill. ---
 # The deck's sources load asynchronously, so the first assertion waits rather than racing the
 # first frame.
 - extendedWaitUntil:
     visible: "import"
     timeout: 15000
-# The folders tile (2.1.58) pushes import into the deck's last row beside `add more`, so on the A36
-# the tile opens under the navigation bar. Scroll to it the way an owner would, as for `add more` below.
+- assertVisible: "on this device"
+# Scroll to the lower half of the unpaired deck to verify import, add more, and the inline footer.
 - scrollUntilVisible:
     element:
       text: "photos and files"
     direction: DOWN
 - assertVisible: "photos and files"
-# The deck opens at its top, the owner's own sources first and `add more` last. With audio,
-# location and camera on, `add more` sits below the fold on this phone, so the gate scrolls to it
-# the way an owner would rather than asserting it on the first view. Asserting it unscrolled only
-# passed when a launch happened to open scrolled to the end, which was itself the defect.
 - scrollUntilVisible:
     element:
       text: "sources"
     direction: DOWN
 - assertVisible: "add more"
-# The unpaired journal mark pill now renders as the generic mark ("your journal, not set up yet")
-# rather than "connect a journal", matching the mark card.
-- assertVisible: "your journal, not set up yet"
-- assertVisible: "not paired"
+- scrollUntilVisible:
+    element:
+      text: "i already have a journal"
+    direction: DOWN
+- assertVisible: "create your journal"
+- assertVisible: "i already have a journal"
+- assertNotVisible: "your journal, not set up yet"
 - takeScreenshot: artifacts/hitl/home
 
-# --- The generic journal pill opens the journal pane when tapped unpaired. ---
-- tapOn: "your journal, not set up yet"
-- assertVisible: "i already have a journal"
-- pressKey: Back
+# --- The 2-step computer picker opens from "create your journal". ---
+- tapOn: "create your journal"
+- assertVisible: "which computer will your journal live on\\?"
+- tapOn: "mac"
+- assertVisible: "send yourself the link"
+- assertVisible: "open the setup page"
+- tapOn: "cancel"
 - assertVisible: "import"
 
 # --- The status pane opens from its pill and can be dismissed. ---
 # The pane is a popup anchored under the pill; it had been rendering off the top of the screen,
 # over the app bar, which is precisely the class of defect this gate exists to catch.
-- tapOn: "not paired"
+- tapOn: "on this device"
 - assertVisible: "status"
 - takeScreenshot: artifacts/hitl/status
 - tapOn:
@@ -144,7 +146,7 @@ appId: app.solstone.observer.phone
 - assertVisible: "privacy"
 - takeScreenshot: artifacts/hitl/shelf
 
-# The journal pane's doors, distinct from the generic home pill earlier.
+# The journal pane's doors, reached from the shelf.
 - tapOn: "your journal"
 - assertVisible: "i already have a journal"
 - takeScreenshot: artifacts/hitl/your-journal

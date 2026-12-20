@@ -598,6 +598,7 @@ android.pairing.pairing.window.closed.show.new = the pairing window closed. show
 android.pairing.paste.link = paste a link
 android.pairing.phone.already.connected.working.journal = this phone is already connected to a working journal. unpair this phone, then try again to connect a different journal.
 android.pairing.scan.code = scan a code
+android.pairing.scan.guidance = open your journal's dashboard on the computer where it runs or on any device already paired with it. in the network view, scroll to devices and choose pair a device, then scan the code it shows.
 android.pairing.solstone.app.using.camera.right = the solstone app is using the camera right now. try again, or turn the camera source off to scan.
 android.pairing.something.answered.at.value.but = something answered at { $endpointport } but couldn't prove it's your journal. make sure you're connected to your journal's network, directly or over your vpn, then try again.
 android.pairing.that.pairing.link.isn.t = that pairing link isn't one the solstone app can read. show a new pairing code on your journal and try again.
@@ -914,6 +915,9 @@ android.source.state.label = { $label }: { $it }
 android.source.statecopysubline = { $statecopy }. { $subline }
 android.source.stateword.subline = { $stateword }. { $subline }
 android.source.storage.full = storage is full
+android.source.subline.audio = sound from your microphone
+android.source.subline.location = where you go
+android.source.subline.screen = what's on your screen
 android.source.taking = taking it in
 android.source.taking.tile.off.home.does = taking a tile off home does not turn the source off. it just keeps home to the ones you actually look at.
 android.source.turn.again = turn this on again
@@ -2078,6 +2082,7 @@ android.addmore.unsupported.note = update your journal to browse syncs and impor
 android.addmore.unpaired.note = connect a journal to browse email, app syncs, and imports from other apps.
 android.addmore.fallback.sources = sources in your journal
 android.addmore.fallback.import = import in your journal
+android.addmore.needsjournal = needs a journal
 android.import.review.days =
     { $count ->
         [one] 1 day

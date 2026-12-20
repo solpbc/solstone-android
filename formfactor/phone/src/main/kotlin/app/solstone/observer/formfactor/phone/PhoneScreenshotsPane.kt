@@ -128,17 +128,45 @@ fun screenshotsSourceSubLine(state: PhoneScreenshotsState, paired: Boolean): Str
     }
 
 @Composable
-internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: SourceState? = null) {
+internal fun PhoneScreenshotsPane(
+    modifier: Modifier = Modifier,
+    verdict: SourceState? = null,
+    onCreateJournal: (() -> Unit)? = null,
+    onConnectJournal: (() -> Unit)? = null,
+) {
     val binding = LocalPhoneScreenshots.current
     val s = binding.state
     val canSetUp = LocalJournalConfirmed.current
     val now = LocalPhoneStatusNow.current.nowEpochMs()
+    val unpairedNeverEnabled = !canSetUp &&
+        !s.confirmed &&
+        !s.enabled &&
+        !s.accessGranted &&
+        !s.accessLost &&
+        s.waiting == 0 &&
+        s.lastChecked == null &&
+        s.refusedSize == 0 &&
+        s.refusedUnread == 0
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.SourceDetail("screenshots")) }) {
         // The verdict leads, as on every source page (mobile-shell § 3).
         verdict?.let { SourceVerdict(it, Modifier.padding(top = ShellMetrics.sectionGap)) }
         PaneNote(A1)
+        if (unpairedNeverEnabled) {
+            PhoneJournalPrerequisite(
+                history = true,
+                onCreateJournal = onCreateJournal,
+                onConnectJournal = onConnectJournal,
+            )
+            return@PhonePaneScaffold
+        }
         // A lost grant has its own reason and button (A8); the first-time setup lines would repeat it.
-        if (!canSetUp && (!s.confirmed || !s.enabled)) PhoneJournalPrerequisite(history = true)
+        if (!canSetUp && (!s.confirmed || !s.enabled)) {
+            PhoneJournalPrerequisite(
+                history = true,
+                onCreateJournal = onCreateJournal,
+                onConnectJournal = onConnectJournal,
+            )
+        }
         if (canSetUp && !s.accessGranted && !s.accessLost) {
             PaneNote(A2)
             TextButton(onClick = binding.onChoose) { Text(A3) }

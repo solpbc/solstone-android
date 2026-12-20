@@ -27,20 +27,35 @@ sealed interface PhoneDefaultDetailStatus {
 
     data object Failed : PhoneDefaultDetailStatus
 
-    data object Unpaired : PhoneDefaultDetailStatus
+    data class Unpaired(
+        val snapshot: PhoneStatusSnapshot? = null,
+        val hasPendingImports: Boolean = false,
+    ) : PhoneDefaultDetailStatus {
+        val waitingCount: Int
+            get() = snapshot?.status?.waitingCount ?: 0
+
+        val hasWaiting: Boolean
+            get() = waitingCount > 0 ||
+                snapshot?.waiting?.isNotEmpty() == true ||
+                hasPendingImports
+    }
 
     data class Paired(val snapshot: PhoneStatusSnapshot) : PhoneDefaultDetailStatus
 }
 
 fun phoneDefaultDetailStatusOf(
     statusState: LoadState<PhoneStatusSnapshot>,
+    hasPendingImports: Boolean = false,
 ): PhoneDefaultDetailStatus = when (statusState) {
     LoadState.Loading -> PhoneDefaultDetailStatus.Loading
     is LoadState.Failed -> PhoneDefaultDetailStatus.Failed
     is LoadState.Loaded -> if (statusState.value.status.paired) {
         PhoneDefaultDetailStatus.Paired(statusState.value)
     } else {
-        PhoneDefaultDetailStatus.Unpaired
+        PhoneDefaultDetailStatus.Unpaired(
+            snapshot = statusState.value,
+            hasPendingImports = hasPendingImports,
+        )
     }
 }
 
@@ -86,13 +101,39 @@ internal fun PhoneDefaultDetailPane(
                 onRefreshStatus = onRefreshStatus,
                 modifier = Modifier.fillMaxSize(),
             )
-            PhoneDefaultDetailStatus.Unpaired -> PhoneYourJournalPane(
-                onConnectJournal = onConnectJournal,
-                onSetOneUp = onSetOneUp,
-                onSendLink = onSendLink,
-                onAlreadyHaveOne = onAlreadyHaveOne,
-                modifier = Modifier.fillMaxSize(),
-            )
+            is PhoneDefaultDetailStatus.Unpaired -> {
+                val imports = LocalPhoneImport.current.state
+                val hasImportWaiting = imports.rows.isNotEmpty() || imports.interrupted
+                if (status.hasWaiting || hasImportWaiting) {
+                    val model = status.snapshot?.status ?: PhoneStatusModel(
+                        paired = false,
+                        online = false,
+                        pendingCount = 0,
+                        hasContentPending = true,
+                        awaitingMarkConfirmation = false,
+                        recoveryCompleted = true,
+                        audioAwaitingCustody = false,
+                    )
+                    PhoneDefaultStatusPane(modifier = Modifier.fillMaxSize()) {
+                        PhoneUnpairedStatusContent(
+                            model = model,
+                            waiting = status.snapshot?.waiting.orEmpty(),
+                            onOpenSource = onOpenSource,
+                            onConnectJournal = onAlreadyHaveOne,
+                            onOpenImport = onOpenImport,
+                            onCreateJournal = onSetOneUp,
+                        )
+                    }
+                } else {
+                    PhoneYourJournalPane(
+                        onConnectJournal = onConnectJournal,
+                        onSetOneUp = onSetOneUp,
+                        onSendLink = onSendLink,
+                        onAlreadyHaveOne = onAlreadyHaveOne,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
             is PhoneDefaultDetailStatus.Paired -> PhoneDefaultDetailPaired(
                 snapshot = status.snapshot,
                 journalFacts = journalFacts,

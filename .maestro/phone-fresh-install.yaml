@@ -39,31 +39,15 @@ appId: app.solstone.observer.phone
       text: "i already have a journal"
     timeout: 20000
 
-# 🔴 The A1 path. Connecting a journal you already have must reach the system camera prompt —
-# not a camera. Since the local welcome (2.1.77) the "i already have a journal" door opens the
-# connect screen, whose "scan a code" opens the explainer with nothing asked yet; the prompt comes
-# only from the explainer's own "scan a code". So this leg proves both: the explainer is up with no
-# system prompt over it, and the prompt follows the tap. (Before the welcome the door's "connect"
-# opened the explainer; "connect" on the connect screen is now the link button and stays off until
-# a link is entered.)
+# 🔴 The A1 path. Tapping "i already have a journal" opens Connect; tapping "scan a code"
+# immediately asks for camera permission once (with updated guidance behind the prompt) rather than
+# opening a camera without permission or requiring a redundant second "scan a code" tap.
 - tapOn:
     text: "i already have a journal"
 - extendedWaitUntil:
     visible:
       text: "connect your journal"
     timeout: 15000
-- tapOn:
-    text: "scan a code"
-
-- extendedWaitUntil:
-    visible:
-      text: ".*then scan the code it shows.*"
-    timeout: 15000
-- assertNotVisible:
-    text: ".*take pictures.*"
-- assertNotVisible:
-    text: ".*(Don.t allow|DENY|Deny).*"
-- takeScreenshot: artifacts/hitl/fresh-install-explainer-before-camera-ask
 - tapOn:
     text: "scan a code"
 
@@ -92,11 +76,12 @@ appId: app.solstone.observer.phone
       - assertNotVisible:
           text: ".*Camera error.*"
 
-# Back out to the shell and prove the deck is still the deck: a declined permission is not a
-# broken app, and no source may have been turned on by the asking. Since the local welcome (2.1.77)
-# Back lands on the welcome, the deck sits behind "let's start remembering", and camera stays out
-# of the unpaired home until it is active, so a camera tile on this home would mean the asking
-# turned it on.
+# Back from Scan returns to Connect first, then a second Back returns to Welcome.
+- back
+- extendedWaitUntil:
+    visible:
+      text: "connect your journal"
+    timeout: 15000
 - back
 - extendedWaitUntil:
     visible:
@@ -118,8 +103,6 @@ appId: app.solstone.observer.phone
 # semantics nodes: the card exposes `content-desc="camera"` with `text=""`, and the on/off
 # word rides `stateDescription`, which `uiautomator dump` does not emit at all — the same
 # blindness that produced two false accessibility rows in the 2026-09-19 device catalog.
-# Measured 2026-09-20 on the A36: the card visibly reads "off / turn it on any time." while
-# the only node in the hierarchy is `content-desc="camera"`.
 #
 # ✅ The camera tile's absence above covers camera; the screenshot below, retained per run in
 # artifacts/hitl/, covers the state word and the other sources. ⛔ Do not re-add a text

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.journalmark.journal.not.set.up.yet" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e6e6f742e7365742e75702e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal, not set up yet"))),
     "android.journalmark.journal.s.mark.unavailable.right" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e732e6d61726b2e756e617661696c61626c652e7269676874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal's mark, unavailable right now"))),
     "android.journalmark.journal.shows.same.mark.its" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e73686f77732e73616d652e6d61726b2e697473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal shows this same mark in its network app. it should match, exactly."))),
     "android.journalmark.noidentity" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6e6f6964656e74697479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no identity presented"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.migration.try.again" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7472792e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try again"))),
     "android.native.close.drawer" to PhoneMessage("m616e64726f69642e6e61746976652e636c6f73652e647261776572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Close navigation menu"))),
     "android.native.close.sheet" to PhoneMessage("m616e64726f69642e6e61746976652e636c6f73652e7368656574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Close sheet"))),
-    "android.native.default.popup.window.title" to PhoneMessage("m616e64726f69642e6e61746976652e64656661756c742e706f7075702e77696e646f772e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Pop-Up Window"))),
 )

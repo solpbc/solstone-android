@@ -81,13 +81,22 @@ private val historyChoices get() = listOf(
 )
 
 @Composable
-internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceState? = null) {
+internal fun PhoneCalendarPane(
+    modifier: Modifier = Modifier,
+    verdict: SourceState? = null,
+    onCreateJournal: (() -> Unit)? = null,
+    onConnectJournal: (() -> Unit)? = null,
+) {
     val binding = LocalPhoneCalendar.current
     val state = binding.state
     val canSetUp = LocalJournalConfirmed.current
     if (!canSetUp && !state.enabled && !state.resume) {
         PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.CalendarSetup) }) {
-            PhoneJournalPrerequisite(history = true)
+            PhoneJournalPrerequisite(
+                history = true,
+                onCreateJournal = onCreateJournal,
+                onConnectJournal = onConnectJournal,
+            )
             PhoneIntakeFactRows("calendar")
             if (binding.heldForJournal) {
                 PaneNote(phoneText("android.calendar.journal.needs.update.before.these"))
@@ -125,7 +134,11 @@ internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceSta
         PhoneIntakeFactRows("calendar")
         SharedSourceFacts("calendar", verdict)
         if (!canSetUp) {
-            PhoneJournalPrerequisite(history = true)
+            PhoneJournalPrerequisite(
+                history = true,
+                onCreateJournal = onCreateJournal,
+                onConnectJournal = onConnectJournal,
+            )
         } else {
             PaneNote(phoneText("android.calendar.history.with.one.year.ahead"))
             PaneCard {

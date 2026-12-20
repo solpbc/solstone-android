@@ -54,6 +54,7 @@ class PhoneShortWindowGeometryTest {
                     PhoneObserverScreen(
                         loadState = loaded(audioOn()),
                         status = connected(),
+                        journalPaired = true,
                         onToggle = { _, _ -> },
                         onStartObserving = {},
                         onConfirmMark = {},

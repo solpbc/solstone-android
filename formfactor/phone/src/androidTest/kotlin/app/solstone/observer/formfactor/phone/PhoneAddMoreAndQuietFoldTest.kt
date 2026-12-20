@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.core.pl.CatalogDevice
@@ -237,6 +239,44 @@ class PhoneAddMoreAndQuietFoldTest {
         composeRule.onAllNodesWithTag("importMarker-ready_to_review", useUnmergedTree = true).assertCountEquals(2)
         composeRule.onNodeWithTag("importTile").performClick()
         assertEquals(listOf("/app/import/20261204_120000"), openedPaths)
+    }
+
+    @Test
+    fun unpairedAddMoreHidesGlowAndLabelsGatedSourcesWhilePreservingActiveState() {
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalJournalConfirmed provides false,
+                LocalPhoneSourcesCatalog provides PhoneSourcesCatalogBinding(
+                    state = PhoneCatalogUiState(PhoneCatalogStatus.UNPAIRED, catalog = null),
+                ),
+            ) {
+                PhoneTheme(ThemeVariant.LIGHT_STANDARD) {
+                    PhoneAddMorePane(
+                        onOpenSource = {},
+                        sources = listOf(
+                            SourceStatus("audio", SourceWish.Off, SourceState.READY_TO_SET_UP, ReasonCode.NONE),
+                            SourceStatus("screenshots", SourceWish.Off, SourceState.READY_TO_SET_UP, ReasonCode.NONE),
+                            SourceStatus("folders", SourceWish.Off, SourceState.READY_TO_SET_UP, ReasonCode.NONE),
+                            SourceStatus("calendar", SourceWish.On, SourceState.ON, ReasonCode.NONE),
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("addMoreRow-glow").assertDoesNotExist()
+        composeRule.onNodeWithTag("addMoreRow-screenshots")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains(phoneText("android.addmore.needsjournal"), substring = true)
+        composeRule.onNodeWithTag("addMoreRow-folders")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains(phoneText("android.addmore.needsjournal"), substring = true)
+        composeRule.onNodeWithTag("addMoreRow-calendar")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains(sourceStateCopy(SourceState.ON), substring = true)
     }
 
     private fun connectedStatus() = PhoneStatusModel(

@@ -4,10 +4,16 @@
 package app.solstone.observer.phone
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.identity.ClientCredential
 import app.solstone.core.identity.ClientCredentialStore
 import app.solstone.core.identity.IdentityStore
@@ -67,15 +73,48 @@ class PhonePairingAskCameraComposeTest {
 
         composeRule.waitForIdle()
         assertEquals(0, askCount)
+        composeRule.onNodeWithText(phoneText("android.pairing.scan.guidance")).assertIsDisplayed()
 
         composeRule.onNodeWithTag("pairingScanCode").performClick()
         composeRule.waitForIdle()
         assertEquals(1, askCount)
 
+        composeRule.onNodeWithTag("pairingScanBack").performClick()
         composeRule.onNodeWithTag("pairingPaste").performClick()
         composeRule.waitForIdle()
-        assertEquals(listOf(PhonePairingEvent.CloseScan), dispatchedEvents)
+        assertEquals(listOf(PhonePairingEvent.CloseScan, PhonePairingEvent.CloseScan), dispatchedEvents)
         assertEquals(1, askCount)
+    }
+
+    @Test
+    fun autoAskCameraFromEntryRequestsOnceAndShowsGuidanceBehindPrompt() {
+        var askCount = 0
+        var cameraAsk by mutableStateOf(CameraAsk.NotAsked)
+        val dispatchedEvents = mutableListOf<PhonePairingEvent>()
+
+        composeRule.setContent {
+            MaterialTheme {
+                PhonePairingScanning(
+                    cameraAsk = cameraAsk,
+                    hasCamera = false,
+                    autoAskCamera = true,
+                    onAskForCamera = {
+                        askCount++
+                        cameraAsk = CameraAsk.Awaiting
+                    },
+                    onScannerNeedsCamera = {},
+                    dispatch = { dispatchedEvents.add(it) },
+                    controller = failingController(),
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(1, askCount)
+        composeRule.onNodeWithText(phoneText("android.pairing.scan.guidance")).assertIsDisplayed()
+        composeRule.onNodeWithTag("pairingScanBack").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(PhonePairingEvent.CloseScan), dispatchedEvents)
     }
 
     private fun failingController(): HarnessController =

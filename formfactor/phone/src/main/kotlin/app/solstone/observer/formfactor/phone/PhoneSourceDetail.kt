@@ -271,7 +271,11 @@ private fun WatchSourceDetailTemplate(
     if (!paired) {
         PaneNote(phoneText("android.source.materialstaysdevicesuntil"))
         Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-        Button(onClick = onConnectJournal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sourceDetailJournalSetup")) {
+        Button(
+            onClick = onConnectJournal,
+            colors = solstonePrimaryButtonColors(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sourceDetailJournalSetup"),
+        ) {
             Text(phoneText("android.shelf.connect.journal"))
         }
     }
@@ -397,6 +401,7 @@ private fun SourceDetailTemplate(
         Spacer(Modifier.height(ShellMetrics.sectionSpacing))
         Button(
             onClick = onConnectJournal,
+            colors = solstonePrimaryButtonColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)

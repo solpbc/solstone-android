@@ -57,7 +57,7 @@ class PhoneJournalNotificationPaneTest {
             if (active) {
                 val shown = (status as PhoneDefaultDetailStatus.Paired).snapshot.status
                 assertTrue(shown.paired && shown.online)
-            } else assertEquals(PhoneDefaultDetailStatus.Unpaired, status)
+            } else assertTrue(status is PhoneDefaultDetailStatus.Unpaired)
         }
     }
 

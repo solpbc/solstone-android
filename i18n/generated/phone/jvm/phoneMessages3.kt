@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
+    "android.folders.photos.attention.access" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app can't read photos in %1\$s right now. choose the folder again to resume."))),
     "android.folders.photos.attention.check" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't finish checking photos in %1\$s. check now to try again."))),
     "android.folders.photos.choose.in.journal" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e63686f6f73652e696e2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose what comes in"))),
     "android.folders.photos.export.generic" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e6578706f72742e67656e65726963", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this looks like a photo export. open your journal for details."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages3(): Map<String, PhoneMessage> = mapOf(
     "android.folders.photos.tile.receiving" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e74696c652e726563656976696e67", listOf(PhoneArgument("folder", "string", ""), PhoneArgument("received", "cardinal", "locale-formatted"), PhoneArgument("selected", "cardinal", "locale-formatted")), "selected", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s · %2\$s of %3\$s photo received", "other" to "%1\$s · %2\$s of %3\$s photos received"))),
     "android.folders.photos.use.selection" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose photos with your journal"))),
     "android.folders.photos.use.selection.off" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "existing photos stay as they are. turning this on applies only to new photos added going forward."))),
-    "android.folders.photos.use.selection.on" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal chooses which photos to bring in from their photo details before the solstone app reads full files."))),
 )

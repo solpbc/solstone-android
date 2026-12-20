@@ -258,4 +258,20 @@ class PhoneDeckPartitionAndCatalogLogicTest {
         assertTrue("folders" in promoted.gridSources.map { it.sourceId })
         assertFalse("folders" in promoted.quietSources.map { it.sourceId })
     }
+
+    @Test
+    fun journalGatedAddMoreRowLabelsOnlyInactiveGatedSourcesWhileUnpaired() {
+        for (gated in listOf("screenshots", "calendar", "folders")) {
+            assertTrue(isJournalGatedUnpairedRow(gated, null, journalConfirmed = false))
+            assertTrue(isJournalGatedUnpairedRow(gated, SourceState.OFF, journalConfirmed = false))
+            assertTrue(isJournalGatedUnpairedRow(gated, SourceState.READY_TO_SET_UP, journalConfirmed = false))
+            assertFalse(isJournalGatedUnpairedRow(gated, SourceState.ON, journalConfirmed = false))
+            assertFalse(isJournalGatedUnpairedRow(gated, SourceState.PAUSED, journalConfirmed = false))
+            assertFalse(isJournalGatedUnpairedRow(gated, SourceState.NEEDS_ATTENTION, journalConfirmed = false))
+            assertFalse(isJournalGatedUnpairedRow(gated, SourceState.READY_TO_SET_UP, journalConfirmed = true))
+        }
+        for (nonGated in listOf("audio", "screen", "location", "camera", "obsidian")) {
+            assertFalse(isJournalGatedUnpairedRow(nonGated, SourceState.READY_TO_SET_UP, journalConfirmed = false))
+        }
+    }
 }

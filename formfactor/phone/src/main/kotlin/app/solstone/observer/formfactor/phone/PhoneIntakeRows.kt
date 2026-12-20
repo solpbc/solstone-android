@@ -64,13 +64,65 @@ internal fun PhoneIntakeFactRows(sourceId: String) {
     }
 }
 
+private val STATUS_SOURCE_PRIORITY: Map<String, Int> = mapOf(
+    "audio" to 0,
+    "screen" to 1,
+    "location" to 2,
+    "calendar" to 3,
+    "camera" to 4,
+    "obsidian" to 5,
+    "screenshots" to 6,
+    "folders" to 7,
+    "import" to 99,
+)
+
+internal fun orderedIntakeStatusIds(sourceOrder: List<String>): List<String> {
+    val base = (sourceOrder.ifEmpty { phoneSourceLabels.keys.toList() } + "import").distinct()
+    return base.withIndex()
+        .sortedWith(compareBy<IndexedValue<String>>({ STATUS_SOURCE_PRIORITY[it.value] ?: 50 }, { it.index }))
+        .map { it.value }
+}
+
+internal fun visibleIntakeStatusIds(
+    sourceOrder: List<String>,
+    readings: Map<String, PhoneIntakeReading>,
+    paired: Boolean,
+    nowEpochMs: Long,
+    zone: ZoneId,
+    distanceSystem: DistanceSystem,
+    locale: Locale,
+): List<String> {
+    val ordered = orderedIntakeStatusIds(sourceOrder)
+    if (paired) return ordered
+    return ordered.filter { sourceId ->
+        val reading = readings[sourceId]
+        val total = formatStatusTotal(reading, intakeKind(sourceId), distanceSystem, locale)
+        val last = formatLastTakenIn(reading, nowEpochMs, zone)
+        total != null && last != null
+    }
+}
+
 @Composable
 internal fun PhoneIntakeStatusRows(
     onOpenSource: (String) -> Unit,
     onOpenImport: (() -> Unit)?,
+    paired: Boolean = true,
 ) {
-    val order = LocalPhoneSourceOrder.current.ifEmpty { phoneSourceLabels.keys.toList() }
-    val ids = (order + "import").distinct()
+    val readings = LocalPhoneIntake.current.bySource
+    val now = LocalPhoneStatusNow.current.nowEpochMs()
+    val zone = ZoneId.systemDefault()
+    val locale = app.solstone.core.i18n.phoneLocale()
+    val system = LocalPhoneDistanceSystem.current
+    val ids = visibleIntakeStatusIds(
+        sourceOrder = LocalPhoneSourceOrder.current,
+        readings = readings,
+        paired = paired,
+        nowEpochMs = now,
+        zone = zone,
+        distanceSystem = system,
+        locale = locale,
+    )
+    if (ids.isEmpty()) return
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
     Row(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(

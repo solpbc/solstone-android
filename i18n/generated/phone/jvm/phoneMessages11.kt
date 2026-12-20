@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.pairing.approval.insecure" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e736563757265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this link uses a relay address without HTTPS. get a new pairing link from your journal."))),
     "android.pairing.approval.intact" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e74616374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your current pairing hasn't changed."))),
     "android.pairing.approval.interrupted" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e746572727570746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pairing stopped before you could check the mark. open a new link from your journal."))),
     "android.pairing.approval.invalid" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e696e76616c6964", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this pairing link won't work. get a new one from your journal."))),
@@ -41,6 +42,7 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.pairing.paste.link" to PhoneMessage("m616e64726f69642e70616972696e672e70617374652e6c696e6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "paste a link"))),
     "android.pairing.phone.already.connected.working.journal" to PhoneMessage("m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this phone is already connected to a working journal. unpair this phone, then try again to connect a different journal."))),
     "android.pairing.scan.code" to PhoneMessage("m616e64726f69642e70616972696e672e7363616e2e636f6465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scan a code"))),
+    "android.pairing.scan.guidance" to PhoneMessage("m616e64726f69642e70616972696e672e7363616e2e67756964616e6365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open your journal's dashboard on the computer where it runs or on any device already paired with it. in the network view, scroll to devices and choose pair a device, then scan the code it shows."))),
     "android.pairing.solstone.app.using.camera.right" to PhoneMessage("m616e64726f69642e70616972696e672e736f6c73746f6e652e6170702e7573696e672e63616d6572612e7269676874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app is using the camera right now. try again, or turn the camera source off to scan."))),
     "android.pairing.something.answered.at.value.but" to PhoneMessage("m616e64726f69642e70616972696e672e736f6d657468696e672e616e7377657265642e61742e76616c75652e627574", listOf(PhoneArgument("endpointport", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "something answered at %1\$s but couldn't prove it's your journal. make sure you're connected to your journal's network, directly or over your vpn, then try again."))),
     "android.pairing.that.pairing.link.isn.t" to PhoneMessage("m616e64726f69642e70616972696e672e746861742e70616972696e672e6c696e6b2e69736e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "that pairing link isn't one the solstone app can read. show a new pairing code on your journal and try again."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.phone.keep.both" to PhoneMessage("m616e64726f69642e70686f6e652e6b6565702e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep both"))),
     "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
     "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
-    "android.phone.notice.channel.blocked" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the \"from your journal\" notification category is muted in android settings."))),
-    "android.phone.notice.device.phone" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this phone"))),
 )

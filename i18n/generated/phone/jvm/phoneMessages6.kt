@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.state.android.webview.floor" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e776562766965772e666c6f6f72", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow needs a newer version of Android System WebView to open."))),
     "android.glow.state.both.denied" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e626f74682e64656e696564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone and camera are off · typing only"))),
     "android.glow.state.camera.busy" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e63616d6572612e62757379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "camera unavailable · another app is using it"))),
     "android.glow.state.camera.denied.sheet" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e63616d6572612e64656e6965642e7368656574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "camera access is off for solstone. turn it on in settings to use cameras in a glow."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.import.notify.sending" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e73656e64696e67", listOf(PhoneArgument("filename", "string", ""), PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s of %3\$s"))),
     "android.import.notify.title" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending to your journal"))),
     "android.import.ok" to PhoneMessage("m616e64726f69642e696d706f72742e6f6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ok"))),
-    "android.import.openscreenshots" to PhoneMessage("m616e64726f69642e696d706f72742e6f70656e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open screenshots"))),
 )

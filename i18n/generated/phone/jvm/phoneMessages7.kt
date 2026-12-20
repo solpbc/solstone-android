@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
+    "android.import.openscreenshots" to PhoneMessage("m616e64726f69642e696d706f72742e6f70656e73637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open screenshots"))),
     "android.import.queue.offline" to PhoneMessage("m616e64726f69642e696d706f72742e71756575652e6f66666c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your journal to reconnect."))),
     "android.import.recent.all.history" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e616c6c2e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all import history in your journal"))),
     "android.import.recent.arrived.a11y" to PhoneMessage("m616e64726f69642e696d706f72742e726563656e742e617272697665642e61313179", listOf(PhoneArgument("name", "string", ""), PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s, reached your journal, %2\$s."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
     "android.import.tile.waiting.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e77616974696e672e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s waiting", "other" to "%1\$s waiting"))),
     "android.import.tile.waiting.journal" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e77616974696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your journal"))),
     "android.import.try.now.row.name" to PhoneMessage("m616e64726f69642e696d706f72742e7472792e6e6f772e726f772e6e616d65", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "try now, %1\$s"))),
-    "android.import.visuals" to PhoneMessage("m616e64726f69642e696d706f72742e76697375616c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "photos and videos"))),
 )

@@ -159,7 +159,7 @@ class PhoneObserverWidgetModelTest {
     @Test
     fun aWidgetNothingKeepsCurrentStillSaysWhatThePhoneItselfHolds() {
         val held = mapOf(
-            "not paired" to status().copy(paired = false),
+            "on this device" to status().copy(paired = false),
             "pair again" to status(pendingCount = 3).copy(refused = true),
             "confirm the mark" to status(awaitingMarkConfirmation = true, pendingCount = 3),
             "waiting to sync" to status(audioAwaitingCustody = true),

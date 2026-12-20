@@ -4,7 +4,7 @@
     <path android:strokeColor="#e5c89e" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round"
         android:pathData="M11 160H310" />
     <path android:strokeColor="#e5c89e" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M25 51v10m-5-5h10m151-22v10m-5-5h10m111 20v11m-5-5h10" />
+        android:pathData="M14 19v10m-5-5h10M181 34v10m-5-5h10m111 20v11m-5-5h10" />
     <path android:fillColor="#fffdf8" android:strokeColor="#594025" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"
         android:pathData="M30 39h59a13 13 0 0 1 13 13v93a13 13 0 0 1 -13 13h-59a13 13 0 0 1 -13 -13v-93a13 13 0 0 1 13 -13Z" />
     <path android:strokeColor="#594025" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"

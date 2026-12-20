@@ -37,7 +37,10 @@ class SourceActiveLineTest {
     @Test
     fun theActiveLineDoesNotReplaceAnotherStatesLine() {
         val off = SourceStatus("camera", SourceWish.Off, SourceState.OFF, ReasonCode.NONE)
-        assertNotNull(sourceSubLine(off, paired = true))
+        assertNull(sourceSubLine(off, paired = true))
         assertNotEquals(sourceActiveLine("camera"), sourceSubLine(off, paired = true))
+        val paused = SourceStatus("camera", SourceWish.On, SourceState.PAUSED, ReasonCode.NONE)
+        assertNotNull(sourceSubLine(paused, paired = true))
+        assertNotEquals(sourceActiveLine("camera"), sourceSubLine(paused, paired = true))
     }
 }

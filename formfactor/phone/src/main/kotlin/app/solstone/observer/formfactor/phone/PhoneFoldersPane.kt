@@ -180,6 +180,8 @@ internal fun PhoneFoldersListPane(
     modifier: Modifier = Modifier,
     storageFull: Boolean = false,
     onManageLocalStorage: () -> Unit = {},
+    onCreateJournal: (() -> Unit)? = null,
+    onConnectJournal: (() -> Unit)? = null,
 ) {
     val binding = LocalPhoneFolders.current
     val state = binding.state
@@ -308,7 +310,11 @@ internal fun PhoneFoldersListPane(
             }
             PaneNote(phoneText("android.folders.android.download.helper"))
         } else {
-            PhoneJournalPrerequisite(history = true)
+            PhoneJournalPrerequisite(
+                history = true,
+                onCreateJournal = onCreateJournal,
+                onConnectJournal = onConnectJournal,
+            )
         }
 
         val anyOn = state.folders.any {
@@ -588,6 +594,8 @@ internal fun PhoneFolderDetailPane(
     folderId: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onCreateJournal: (() -> Unit)? = null,
+    onConnectJournal: (() -> Unit)? = null,
 ) {
     val binding = LocalPhoneFolders.current
     val catalogBinding = LocalPhoneSourcesCatalog.current
@@ -645,7 +653,13 @@ internal fun PhoneFolderDetailPane(
             }
         }
 
-        if (!canSetUp) PhoneJournalPrerequisite(history = true)
+        if (!canSetUp) {
+            PhoneJournalPrerequisite(
+                history = true,
+                onCreateJournal = onCreateJournal,
+                onConnectJournal = onConnectJournal,
+            )
+        }
 
         // Overlap warning during setup (O1-O4)
         val overlap = folder.overlap

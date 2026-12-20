@@ -68,6 +68,7 @@ fun PhoneShell(
     navigationIcon: @Composable () -> Unit = {},
     drawerState: DrawerState = rememberDrawerState(DrawerValue.Closed),
     shelfOpen: Boolean = false,
+    showJournalPill: Boolean = true,
     drawerContent: @Composable ColumnScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit = { PhoneShellDefaultContent() },
 ) {
@@ -109,22 +110,28 @@ fun PhoneShell(
                 // large text the pill grows, and a fixed band let it cover the deck's last row.
                 val density = LocalDensity.current
                 var pillHeight by remember { mutableStateOf(0.dp) }
-                val contentPadding = remember(paddingValues) {
-                    JournalPillBandPadding(paddingValues) { journalPillBand(pillHeight, ShellMetrics.journalPillSlot) }
+                val contentPadding = remember(paddingValues, showJournalPill) {
+                    if (showJournalPill) {
+                        JournalPillBandPadding(paddingValues) { journalPillBand(pillHeight, ShellMetrics.journalPillSlot) }
+                    } else {
+                        paddingValues
+                    }
                 }
                 Box(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxSize()) {
                         shellAttachment()
                         Box(Modifier.weight(1f)) { content(contentPadding) }
                     }
-                    PhoneJournalPill(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .windowInsetsPadding(gestureInsets)
-                            .onSizeChanged { pillHeight = with(density) { it.height.toDp() } },
-                        hideSemantics = shelfOpen,
-                        mark = journalMark,
-                    )
+                    if (showJournalPill) {
+                        PhoneJournalPill(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .windowInsetsPadding(gestureInsets)
+                                .onSizeChanged { pillHeight = with(density) { it.height.toDp() } },
+                            hideSemantics = shelfOpen,
+                            mark = journalMark,
+                        )
+                    }
                 }
             }
         }

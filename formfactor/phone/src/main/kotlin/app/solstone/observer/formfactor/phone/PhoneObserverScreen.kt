@@ -363,7 +363,10 @@ internal fun PhoneObserverScreen(
         sheetOpen = statusOpen,
         pairingOpen = pairingOpen,
         splitDrawn = renderSplit,
-        statusDetailForeground = top == null && defaultDetailStatus is PhoneDefaultDetailStatus.Paired,
+        statusDetailForeground = top == null && (
+            defaultDetailStatus is PhoneDefaultDetailStatus.Paired ||
+                (defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired && defaultDetailStatus.hasWaiting)
+            ),
     )
     LaunchedEffect(statusContentVisible) {
         onStatusContentVisible(statusContentVisible)
@@ -416,8 +419,12 @@ internal fun PhoneObserverScreen(
         PhoneLocalStart(withHaptic(onStartLocal), withHaptic(onSetOneUp), withHaptic(onAlreadyHaveOne))
         return
     }
+    val marksOwnPane = top == PhoneRoute.YourJournal
+    val showsDeck = top == null || renderSplit
+    val showJournalPill = journalPaired && showsDeck && !marksOwnPane
     CompositionLocalProvider(LocalPhoneJournalSheetOpen provides journalSheetOpen) {
         PhoneShell(
+        showJournalPill = showJournalPill,
         title = {
             val text = when (val current = top) {
                 is PhoneRoute.FolderDetail -> LocalPhoneFolders.current.state.folders
@@ -466,7 +473,7 @@ internal fun PhoneObserverScreen(
                             },
                             onConnectJournal = {
                                 paneStates = paneStates.close(PhonePane.STATUS)
-                                navigateToJournalSetup()
+                                onAlreadyHaveOne()
                             },
                             journalFacts = journalFacts,
                             onOpenTechnicalDetails = {
@@ -496,18 +503,10 @@ internal fun PhoneObserverScreen(
         // the pill floated over every source detail and every shelf pane, and on
         // `your journal` it sat under the pane's own mark card.
         journalMark = {
-            val marksOwnPane = top == PhoneRoute.YourJournal
-            val showsDeck = top == null || renderSplit
-            if (showsDeck && !marksOwnPane) {
+            if (showJournalPill) {
                 PhoneJournalMarkPill(
-                    onClick = {
-                        if (journalPaired) {
-                            onOpenJournal()
-                        } else {
-                            detailStack = detailStack.showInDetail(PhoneRoute.YourJournal)
-                        }
-                    },
-                    paired = journalPaired,
+                    onClick = onOpenJournal,
+                    paired = true,
                     presentation = journalMarkPresentation,
                     modifier = Modifier.focusRequester(journalFocusRequester),
                 )
@@ -607,6 +606,7 @@ internal fun PhoneObserverScreen(
                     },
                     localStart = !journalPaired,
                     onCreate = if (renderSplit) null else withHaptic(onSetOneUp),
+                    onAlreadyHaveOne = if (renderSplit) null else withHaptic(onAlreadyHaveOne),
                     onWaiting = { paneStates = paneStates.open(PhonePane.STATUS) },
                     waitingCount = status?.waitingCount,
                     hour = hour,

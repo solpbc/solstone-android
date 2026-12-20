@@ -40,7 +40,7 @@ fun supportReportFields(
 fun supportState(status: PhoneDefaultDetailStatus): String = when (status) {
     PhoneDefaultDetailStatus.Loading -> "loading"
     PhoneDefaultDetailStatus.Failed -> "status unavailable"
-    PhoneDefaultDetailStatus.Unpaired -> "not paired"
+    is PhoneDefaultDetailStatus.Unpaired -> "not paired"
     is PhoneDefaultDetailStatus.Paired -> statusPillText(status.snapshot.status.clearedForSupport())
 }
 

@@ -35,16 +35,13 @@ class PhoneJournalSetupComposeTest {
         }
 
         val setOneUpNode = composeRule.onNodeWithTag("journalSetupSetOneUp")
-        val sendLinkNode = composeRule.onNodeWithTag("journalSetupSendLink")
         val alreadyHaveNode = composeRule.onNodeWithTag("journalSetupAlreadyHave")
+
+        composeRule.onNodeWithTag("journalSetupSendLink").assertDoesNotExist()
 
         assertEquals(
             JournalSetupButtonVariant.Filled,
             setOneUpNode.fetchSemanticsNode().config[JournalSetupButtonVariantKey],
-        )
-        assertEquals(
-            JournalSetupButtonVariant.Outlined,
-            sendLinkNode.fetchSemanticsNode().config[JournalSetupButtonVariantKey],
         )
         assertEquals(
             JournalSetupButtonVariant.Outlined,
@@ -56,14 +53,9 @@ class PhoneJournalSetupComposeTest {
         assertEquals(0, sendLinkClicks)
         assertEquals(0, alreadyHaveOneClicks)
 
-        sendLinkNode.performClick()
-        assertEquals(1, setOneUpClicks)
-        assertEquals(1, sendLinkClicks)
-        assertEquals(0, alreadyHaveOneClicks)
-
         alreadyHaveNode.performClick()
         assertEquals(1, setOneUpClicks)
-        assertEquals(1, sendLinkClicks)
+        assertEquals(0, sendLinkClicks)
         assertEquals(1, alreadyHaveOneClicks)
     }
 }

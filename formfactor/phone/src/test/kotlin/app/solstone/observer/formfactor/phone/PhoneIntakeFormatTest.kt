@@ -98,4 +98,50 @@ class PhoneIntakeFormatTest {
         val twoDays = LocalDate.of(2026, 11, 7).atStartOfDay(zone).plusHours(10).toInstant().toEpochMilli()
         assertEquals("november 7", formatRelative(twoDays, now, zone))
     }
+
+    @Test
+    fun intakeStatusOrderPlacesScreenAfterAudioAndHidesEmptyRowsWhenUnpaired() {
+        val registryOrder = listOf("audio", "location", "camera", "calendar", "obsidian", "screenshots", "folders", "screen")
+        assertEquals(
+            listOf("audio", "screen", "location", "calendar", "camera", "obsidian", "screenshots", "folders", "import"),
+            orderedIntakeStatusIds(registryOrder),
+        )
+        assertEquals(
+            emptyList(),
+            visibleIntakeStatusIds(
+                sourceOrder = registryOrder,
+                readings = emptyMap(),
+                paired = false,
+                nowEpochMs = now,
+                zone = zone,
+                distanceSystem = DistanceSystem.MILES,
+                locale = locale,
+            ),
+        )
+        val reading = PhoneIntakeReading(total = 120L, startedAt = now - 60_000L, lastAt = now)
+        assertEquals(
+            listOf("screen"),
+            visibleIntakeStatusIds(
+                sourceOrder = registryOrder,
+                readings = mapOf("screen" to reading),
+                paired = false,
+                nowEpochMs = now,
+                zone = zone,
+                distanceSystem = DistanceSystem.MILES,
+                locale = locale,
+            ),
+        )
+        assertEquals(
+            orderedIntakeStatusIds(registryOrder),
+            visibleIntakeStatusIds(
+                sourceOrder = registryOrder,
+                readings = emptyMap(),
+                paired = true,
+                nowEpochMs = now,
+                zone = zone,
+                distanceSystem = DistanceSystem.MILES,
+                locale = locale,
+            ),
+        )
+    }
 }

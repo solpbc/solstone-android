@@ -42,6 +42,7 @@ internal fun phoneMessages0(): Map<String, PhoneMessage> = mapOf(
     "android.addmore.import.from.phone" to PhoneMessage("m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "files, photos, or an export folder"))),
     "android.addmore.import.from.phone.sub" to PhoneMessage("m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pick from this phone"))),
     "android.addmore.loading" to PhoneMessage("m616e64726f69642e6164646d6f72652e6c6f6164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking your journal…"))),
+    "android.addmore.needsjournal" to PhoneMessage("m616e64726f69642e6164646d6f72652e6e656564736a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "needs a journal"))),
     "android.addmore.offline.note" to PhoneMessage("m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal isn't reachable right now. sources on this phone still work, and you can open your journal when it's back."))),
     "android.addmore.search.clear" to PhoneMessage("m616e64726f69642e6164646d6f72652e7365617263682e636c656172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "clear search"))),
     "android.addmore.search.empty" to PhoneMessage("m616e64726f69642e6164646d6f72652e7365617263682e656d707479", listOf(PhoneArgument("query", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing matched \"%1\$s\"."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages0(): Map<String, PhoneMessage> = mapOf(
     "android.calendar.add.these.journal" to PhoneMessage("m616e64726f69642e63616c656e6461722e6164642e74686573652e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add these to your journal"))),
     "android.calendar.all.only.history.phone.s" to PhoneMessage("m616e64726f69642e63616c656e6461722e616c6c2e6f6e6c792e686973746f72792e70686f6e652e73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all is only the history this phone's calendar has stored, not everything in the account."))),
     "android.calendar.all.phone" to PhoneMessage("m616e64726f69642e63616c656e6461722e616c6c2e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all on this phone"))),
-    "android.calendar.allow.calendar.access.preview.events" to PhoneMessage("m616e64726f69642e63616c656e6461722e616c6c6f772e63616c656e6461722e6163636573732e707265766965772e6576656e7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "allow calendar access to preview your events. nothing is added until you confirm."))),
 )

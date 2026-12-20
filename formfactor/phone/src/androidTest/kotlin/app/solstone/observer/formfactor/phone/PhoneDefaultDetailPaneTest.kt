@@ -149,13 +149,59 @@ class PhoneDefaultDetailPaneTest {
 
         setWideContent(
             status = PhoneStatusModel(false, false, 0, false, false, recoveryCompleted = true, audioAwaitingCustody = false),
-            detailStatus = PhoneDefaultDetailStatus.Unpaired,
+            detailStatus = PhoneDefaultDetailStatus.Unpaired(),
             onConnectJournal = { connections += 1 },
         )
 
         composeRule.onNodeWithTag("deck").assertIsDisplayed()
+        composeRule.onNodeWithTag("journalMarkPill").assertDoesNotExist()
         composeRule.onNodeWithTag("journalSetupAlreadyHave").assertIsDisplayed().performClick()
         assertEquals(1, connections)
+    }
+
+    @Test
+    fun unpairedWideDetailSwitchesToInlineStatusWhenWaitingAndHidesEmptyIntakeRows() {
+        val waitingAudio = source("audio")
+        val unpairedZero = PhoneStatusModel(false, false, 0, false, false, recoveryCompleted = true, audioAwaitingCustody = false)
+        val unpairedWaiting = PhoneStatusSnapshot(
+            status = unpairedZero.copy(pendingCount = 2, hasContentPending = true),
+            waiting = listOf(waitingAudio),
+        )
+        var detailStatus by mutableStateOf<PhoneDefaultDetailStatus>(
+            PhoneDefaultDetailStatus.Unpaired(PhoneStatusSnapshot(unpairedZero, emptyList())),
+        )
+        var connectCalls = 0
+        var createCalls = 0
+
+        composeRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(WIDE_SIZE)) {
+                PhoneObserverScreen(
+                    loadState = loadedSources(listOf(waitingAudio)),
+                    status = unpairedZero,
+                    defaultDetailStatus = detailStatus,
+                    onToggle = { _, _ -> },
+                    onStartObserving = {},
+                    onSetOneUp = { createCalls += 1 },
+                    onAlreadyHaveOne = { connectCalls += 1 },
+                    onConfirmMark = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("journalSetupAlreadyHave").assertIsDisplayed()
+        composeRule.onNodeWithTag("phoneDefaultStatusHeading").assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            detailStatus = PhoneDefaultDetailStatus.Unpaired(unpairedWaiting)
+        }
+        composeRule.onNodeWithTag("phoneDefaultStatusHeading").assertIsDisplayed()
+        composeRule.onNodeWithTag("statusPane").assertDoesNotExist()
+        composeRule.onNodeWithTag("waitingRow-audio").assertIsDisplayed()
+        composeRule.onNodeWithTag("intakeHeading-soFar").assertDoesNotExist()
+        composeRule.onNodeWithTag("statusPaneCreate").performClick()
+        composeRule.onNodeWithTag("statusPaneConnect").performClick()
+        assertEquals(1, createCalls)
+        assertEquals(1, connectCalls)
     }
 
     @Test
@@ -197,6 +243,7 @@ class PhoneDefaultDetailPaneTest {
         composeRule.onNodeWithTag("phoneDefaultDetailLoading").assertIsDisplayed()
         composeRule.onNodeWithTag("phoneDefaultStatusHeading").assertIsDisplayed()
         composeRule.onNodeWithText("connected").assertDoesNotExist()
+        composeRule.onNodeWithText("on this device").assertDoesNotExist()
         composeRule.onNodeWithText("not paired").assertDoesNotExist()
 
         composeRule.runOnIdle { detailStatus = PhoneDefaultDetailStatus.Failed }
@@ -231,7 +278,7 @@ class PhoneDefaultDetailPaneTest {
 
         composeRule.onNodeWithTag("importTile").performClick()
         composeRule.onNodeWithTag("addMoreTile").performClick()
-        composeRule.runOnIdle { detailStatus = PhoneDefaultDetailStatus.Unpaired }
+        composeRule.runOnIdle { detailStatus = PhoneDefaultDetailStatus.Unpaired() }
 
         Espresso.pressBack()
 

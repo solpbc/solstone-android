@@ -421,4 +421,31 @@ class PhonePairingSessionTest {
         assertFalse(acceptedSession.invalidSubmit)
         assertNull(acceptedStep.dial)
     }
+
+    @Test
+    fun openScanFromEntryMarksFromEntryAndBackFromScanClosesScanUnlessApprovalPanelIsOpen() {
+        val entry = PhonePairingState(
+            session = PhonePairingSession.Entry(canonical, invalidSubmit = false, outcome = null),
+        )
+        val scanning = reducePhonePairing(entry, PhonePairingEvent.OpenScan).state.session
+        assertTrue(scanning is PhonePairingSession.Scanning)
+        assertTrue(scanning.fromEntry)
+        assertEquals(canonical, scanning.stagedCanonical)
+
+        val closedScan = reducePhonePairing(PhonePairingState(), PhonePairingEvent.OpenScan).state.session
+        assertTrue(closedScan is PhonePairingSession.Scanning)
+        assertFalse(closedScan.fromEntry)
+
+        assertEquals(PhonePairingEvent.CloseScan, pairingBackEvent(panelOpen = false, session = scanning))
+        assertEquals(PhonePairingEvent.Dismiss, pairingBackEvent(panelOpen = true, session = scanning))
+        assertEquals(PhonePairingEvent.Dismiss, pairingBackEvent(panelOpen = false, session = entry.session))
+        assertEquals(
+            PhonePairingEvent.Dismiss,
+            pairingBackEvent(panelOpen = false, session = PhonePairingSession.Attempting(canonical, 1L)),
+        )
+        assertEquals(
+            PhonePairingEvent.Dismiss,
+            pairingBackEvent(panelOpen = false, session = PhonePairingSession.Held(canonical, 1L, false)),
+        )
+    }
 }

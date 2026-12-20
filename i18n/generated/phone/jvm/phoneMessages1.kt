@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages1(): Map<String, PhoneMessage> = mapOf(
+    "android.calendar.allow.calendar.access.preview.events" to PhoneMessage("m616e64726f69642e63616c656e6461722e616c6c6f772e63616c656e6461722e6163636573732e707265766965772e6576656e7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "allow calendar access to preview your events. nothing is added until you confirm."))),
     "android.calendar.allow.calendar" to PhoneMessage("m616e64726f69642e63616c656e6461722e616c6c6f772e63616c656e646172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "allow calendar"))),
     "android.calendar.bringing.state.importcompleted.state.importtotal" to PhoneMessage("m616e64726f69642e63616c656e6461722e6272696e67696e672e73746174652e696d706f7274636f6d706c657465642e73746174652e696d706f7274746f74616c", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "done", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "bringing in %1\$s of %2\$s", "other" to "bringing in %1\$s of %2\$s"))),
     "android.calendar.calendar.brings.events.phone.can" to PhoneMessage("m616e64726f69642e63616c656e6461722e63616c656e6461722e6272696e67732e6576656e74732e70686f6e652e63616e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar brings in events this phone can read, including notes, places, invitees, holidays, and birthdays. they go to your journal."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages1(): Map<String, PhoneMessage> = mapOf(
     "android.export.notify.starting" to PhoneMessage("m616e64726f69642e6578706f72742e6e6f746966792e7374617274696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "preparing to save…"))),
     "android.export.notify.title" to PhoneMessage("m616e64726f69642e6578706f72742e6e6f746966792e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saving journal copy"))),
     "android.folders.add" to PhoneMessage("m616e64726f69642e666f6c646572732e616464", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add a folder"))),
-    "android.folders.already.added" to PhoneMessage("m616e64726f69642e666f6c646572732e616c72656164792e6164646564", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s is already added."))),
 )

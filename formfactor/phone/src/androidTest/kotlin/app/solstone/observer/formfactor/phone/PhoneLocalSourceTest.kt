@@ -125,4 +125,28 @@ class PhoneLocalSourceTest {
         compose.onNodeWithText("Personal").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("resume", "ALL", "11"), calls) }
     }
+
+    @Test
+    fun unpairedNeverEnabledScreenshotsShowsJournalSetupActionsAndHidesEmptyFacts() {
+        var creates = 0
+        var connects = 0
+        compose.setContent {
+            CompositionLocalProvider(LocalJournalConfirmed provides false) {
+                PhoneTheme {
+                    PhoneScreenshotsPane(
+                        onCreateJournal = { creates++ },
+                        onConnectJournal = { connects++ },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("journalPrerequisite").assertIsDisplayed()
+        compose.onNodeWithTag("journalPrerequisiteCreate").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("journalPrerequisiteConnect").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("intakeSoFar-screenshots").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, creates)
+            assertEquals(1, connects)
+        }
+    }
 }

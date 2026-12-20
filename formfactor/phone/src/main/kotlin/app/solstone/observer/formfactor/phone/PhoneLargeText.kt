@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -59,9 +60,11 @@ internal fun WholeWordText(
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    preferSingleLineMinFactor: Float? = null,
 ) {
     val resolved = LocalTextStyle.current.merge(style)
-    var factor by remember(text, resolved) { mutableFloatStateOf(1f) }
+    val fontScale = LocalDensity.current.fontScale
+    var factor by remember(text, resolved, preferSingleLineMinFactor) { mutableFloatStateOf(1f) }
     val fitted = if (factor < 1f && resolved.fontSize.isSpecified) {
         resolved.copy(
             fontSize = resolved.fontSize * factor,
@@ -82,6 +85,14 @@ internal fun WholeWordText(
             val ends = (0 until layout.lineCount).map { layout.getLineEnd(it) }
             if (factor > 0.5f && resolved.fontSize.isSpecified && breaksInsideAWord(text, ends, layout.didOverflowWidth)) {
                 factor = (factor * 0.9f).coerceAtLeast(0.5f)
+            } else if (
+                preferSingleLineMinFactor != null &&
+                fontScale <= 1.25f &&
+                layout.lineCount > 1 &&
+                factor > preferSingleLineMinFactor &&
+                resolved.fontSize.isSpecified
+            ) {
+                factor = (factor * 0.9f).coerceAtLeast(preferSingleLineMinFactor)
             }
         },
     )

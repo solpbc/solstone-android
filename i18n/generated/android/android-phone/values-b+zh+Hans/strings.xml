@@ -46,6 +46,7 @@
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65">"文件、照片或导出文件夹"</string>
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562">"从这台手机选择"</string>
   <string name="m616e64726f69642e6164646d6f72652e6c6f6164696e67">"正在检查你的 journal…"</string>
+  <string name="m616e64726f69642e6164646d6f72652e6e656564736a6f75726e616c">"needs a journal"</string>
   <string name="m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465">"目前无法连上你的 journal。这台手机上的来源仍会继续工作，等它重新连接后即可打开你的 journal。"</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e636c656172">"清除搜索"</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e656d707479">"没有匹配“⁨%1$s⁩”的内容。"</string>
@@ -822,6 +823,7 @@
   <string name="m616e64726f69642e70616972696e672e70617374652e6c696e6b">"粘贴链接"</string>
   <string name="m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c">"这台手机已经连接到一个正常运行的 journal。解除这台手机的配对，然后再试着连接另一个 journal。"</string>
   <string name="m616e64726f69642e70616972696e672e7363616e2e636f6465">"扫描配对码"</string>
+  <string name="m616e64726f69642e70616972696e672e7363616e2e67756964616e6365">"open your journal's dashboard on the computer where it runs or on any device already paired with it. in the network view, scroll to devices and choose pair a device, then scan the code it shows."</string>
   <string name="m616e64726f69642e70616972696e672e736f6c73746f6e652e6170702e7573696e672e63616d6572612e7269676874">"solstone 应用正在使用相机。再试一次，或关闭相机来源后再扫描。"</string>
   <string name="m616e64726f69642e70616972696e672e736f6d657468696e672e616e7377657265642e61742e76616c75652e627574">"⁨%1$s⁩ 有响应，但对方无法证明自己是你的 journal。确认已直连你的 journal 所在网络，或已通过 vpn 连上该网络，然后重试。"</string>
   <string name="m616e64726f69642e70616972696e672e746861742e70616972696e672e6c696e6b2e69736e2e74">"这个配对链接不是 solstone 应用能读取的。在你的 journal 上显示一个新的配对码，然后再试一次。"</string>
@@ -1155,6 +1157,9 @@
   <string name="m616e64726f69642e736f757263652e7374617465636f70797375626c696e65">"⁨%1$s⁩。⁨%2$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e7374617465776f72642e7375626c696e65">"⁨%1$s⁩。⁨%2$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e73746f726167652e66756c6c">"存储空间已满"</string>
+  <string name="m616e64726f69642e736f757263652e7375626c696e652e617564696f">"sound from your microphone"</string>
+  <string name="m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e">"where you go"</string>
+  <string name="m616e64726f69642e736f757263652e7375626c696e652e73637265656e">"what's on your screen"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e67">"正在收下"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573">"从主页移除卡片不会关闭这个来源。这只是让主页只保留你真正会看的那些。"</string>
   <string name="m616e64726f69642e736f757263652e7475726e2e616761696e">"再次打开这项"</string>

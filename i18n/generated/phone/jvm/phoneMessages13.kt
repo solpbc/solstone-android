@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.screenshots.allowaccess" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on the next screen, use this folder and allow access."))),
+    "android.screenshots.backfillinyourjournal" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "done", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s in your journal", "other" to "%1\$s of %2\$s in your journal"))),
     "android.screenshots.backfillscreenshots" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6261636b66696c6c73637265656e73686f7473", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "done", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s screenshots in your journal", "other" to "%1\$s of %2\$s screenshots in your journal"))),
     "android.screenshots.beforetoday" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6265666f7265746f646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from before today"))),
     "android.screenshots.bringin" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6272696e67696e", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "bring in %1\$s screenshot", "other" to "bring in %1\$s screenshots"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.setup.local.dashboard" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64617368626f617264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open your journal's dashboard on the computer where it runs or on any device already paired with it."))),
     "android.setup.local.demodevices" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "devices"))),
     "android.setup.local.demonetwork" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f6e6574776f726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "network"))),
-    "android.setup.local.demopair" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f70616972", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair a device"))),
-    "android.setup.local.device" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device"))),
 )

@@ -20,7 +20,10 @@ sealed interface PhonePairingSession {
         val invalidSubmit: Boolean,
         val outcome: PairAttemptOutcome?,
     ) : PhonePairingSession
-    data class Scanning(val stagedCanonical: String?) : PhonePairingSession
+    data class Scanning(
+        val stagedCanonical: String?,
+        val fromEntry: Boolean = false,
+    ) : PhonePairingSession
     data class Attempting(val stagedCanonical: String, val generation: Long) : PhonePairingSession
     data class Held(
         val stagedCanonical: String,
@@ -149,7 +152,12 @@ fun reducePhonePairing(state: PhonePairingState, event: PhonePairingEvent): Phon
                 state = state.copy(session = PhonePairingSession.Scanning(stagedCanonical = null)),
             )
             is PhonePairingSession.Entry -> PhonePairingStep(
-                state = state.copy(session = PhonePairingSession.Scanning(stagedCanonical = session.stagedCanonical)),
+                state = state.copy(
+                    session = PhonePairingSession.Scanning(
+                        stagedCanonical = session.stagedCanonical,
+                        fromEntry = true,
+                    ),
+                ),
             )
             is PhonePairingSession.Held -> if (session.disconnected) {
                 PhonePairingStep(
@@ -317,6 +325,16 @@ fun reducePhonePairing(state: PhonePairingState, event: PhonePairingEvent): Phon
         }
     }
 }
+
+fun pairingBackEvent(
+    panelOpen: Boolean,
+    session: PhonePairingSession,
+): PhonePairingEvent =
+    if (!panelOpen && session is PhonePairingSession.Scanning) {
+        PhonePairingEvent.CloseScan
+    } else {
+        PhonePairingEvent.Dismiss
+    }
 
 fun routePhonePairIntent(
     state: PhonePairingState,

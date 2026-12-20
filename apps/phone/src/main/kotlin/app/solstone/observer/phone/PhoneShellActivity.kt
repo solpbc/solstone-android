@@ -138,6 +138,7 @@ import app.solstone.observer.formfactor.phone.PhoneStatusHost
 import app.solstone.observer.formfactor.phone.PhoneStatusViewModel
 import app.solstone.observer.formfactor.phone.SourcesViewModel
 import app.solstone.observer.formfactor.phone.decodePhoneRoute
+import app.solstone.observer.formfactor.phone.pairingBackEvent
 import app.solstone.observer.formfactor.phone.phoneDefaultDetailStatusOf
 import app.solstone.observer.formfactor.phone.resolvePhoneCaptureWidthDp
 import app.solstone.observer.formfactor.phone.resolvePhoneStatusCapture
@@ -1989,7 +1990,7 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
-            var installAction by remember { mutableStateOf<JournalInstallAction?>(null) }
+            var installPickerOpen by remember { mutableStateOf(false) }
             var hapticsEnabled by remember {
                 mutableStateOf(hapticsStore.getBoolean("haptics-enabled", true))
             }
@@ -2589,11 +2590,15 @@ class PhoneShellActivity : ComponentActivity() {
             LaunchedEffect(identityConfirmed) {
                 if (identityConfirmed && !startedLocally) enterHome()
             }
+            val hasPendingImports = importBinding.state.rows.isNotEmpty() || importBinding.state.interrupted
             val mergedStatus = snapshot?.status?.withMergedCatalogReviews()
             val mergedPaneStatus = paneSnapshot?.status?.withMergedCatalogReviews()
             val mergedDefaultDetailStatus = if (paneSnapshot != null && mergedPaneStatus != null) {
-                phoneDefaultDetailStatusOf(LoadState.Loaded(paneSnapshot.copy(status = mergedPaneStatus)))
-            } else phoneDefaultDetailStatusOf(paneState)
+                phoneDefaultDetailStatusOf(
+                    LoadState.Loaded(paneSnapshot.copy(status = mergedPaneStatus)),
+                    hasPendingImports = hasPendingImports,
+                )
+            } else phoneDefaultDetailStatusOf(paneState, hasPendingImports = hasPendingImports)
             val calendarBinding = PhoneCalendarBinding(
                 state = calendarPaneState,
                 heldForJournal = snapshot?.status?.calendarHeldForJournal == true,
@@ -2806,8 +2811,8 @@ class PhoneShellActivity : ComponentActivity() {
                     sourcesViewModel.refresh()
                 },
                 onGrantPermissions = { sourceId -> routePermissionRequest(sourceId, priorWishFor(sourceId)) },
-                onSetOneUp = { installAction = JournalInstallAction.Open },
-                onSendLink = { installAction = JournalInstallAction.Share },
+                onSetOneUp = { installPickerOpen = true },
+                onSendLink = { installPickerOpen = true },
                 onAlreadyHaveOne = {
                     pairingViewModel.dispatch(PhonePairingEvent.OpenEntry, container.controller, stores)
                 },
@@ -2843,7 +2848,14 @@ class PhoneShellActivity : ComponentActivity() {
                 journalSheetOpen = journalSheetOpenState,
                 pairingOpen = pairingOpen,
                 onDismissPairing = {
-                    pairingViewModel.dispatch(PhonePairingEvent.Dismiss, container.controller, stores)
+                    pairingViewModel.dispatch(
+                        pairingBackEvent(
+                            panelOpen = panel != null,
+                            session = pairingViewModel.pairingState.session,
+                        ),
+                        container.controller,
+                        stores,
+                    )
                 },
                 modifier = if (pairingOpen) Modifier.clearAndSetSemantics {} else Modifier,
                 journalFacts = journalFacts,
@@ -3066,7 +3078,7 @@ class PhoneShellActivity : ComponentActivity() {
             if (pairingOpen) {
                 PhoneTheme {
                 CompositionLocalProvider(
-                    LocalPairingCreate provides { installAction = JournalInstallAction.Open },
+                    LocalPairingCreate provides { installPickerOpen = true },
                     LocalWaitingCount provides mergedStatus?.waitingCount,
                 ) {
                 if (panel != null) {
@@ -3110,13 +3122,12 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             }
             }
-            installAction?.let { action ->
+            if (installPickerOpen) {
                 PhoneTheme {
                     JournalInstallPicker(
-                        action = action,
-                        dismiss = { installAction = null },
+                        dismiss = { installPickerOpen = false },
                         launch = { intent ->
-                            if (installAction == action) startActivity(intent)
+                            if (installPickerOpen) startActivity(intent)
                         },
                     )
                 }

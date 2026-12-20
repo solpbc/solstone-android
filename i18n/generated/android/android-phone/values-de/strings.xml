@@ -49,6 +49,7 @@
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65">"Dateien, Fotos oder ein Export-Ordner"</string>
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562">"von diesem Telefon auswählen"</string>
   <string name="m616e64726f69642e6164646d6f72652e6c6f6164696e67">"dein Journal wird geprüft…"</string>
+  <string name="m616e64726f69642e6164646d6f72652e6e656564736a6f75726e616c">"needs a journal"</string>
   <string name="m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465">"dein Journal ist gerade nicht erreichbar. Quellen auf diesem Telefon funktionieren weiterhin, und du kannst dein Journal öffnen, sobald es wieder da ist."</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e636c656172">"Suche leeren"</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e656d707479">"keine Treffer für \"⁨%1$s⁩\"."</string>
@@ -873,6 +874,7 @@
   <string name="m616e64726f69642e70616972696e672e70617374652e6c696e6b">"einen Link einfügen"</string>
   <string name="m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c">"dieses Telefon ist schon mit einem laufenden Journal verbunden. entkopple dieses Telefon und versuch es noch einmal, um ein anderes Journal zu verbinden."</string>
   <string name="m616e64726f69642e70616972696e672e7363616e2e636f6465">"einen Code scannen"</string>
+  <string name="m616e64726f69642e70616972696e672e7363616e2e67756964616e6365">"open your journal's dashboard on the computer where it runs or on any device already paired with it. in the network view, scroll to devices and choose pair a device, then scan the code it shows."</string>
   <string name="m616e64726f69642e70616972696e672e736f6c73746f6e652e6170702e7573696e672e63616d6572612e7269676874">"die solstone-App nutzt die Kamera gerade. versuch es noch einmal, oder schalte die Kamera-Quelle aus, um zu scannen."</string>
   <string name="m616e64726f69642e70616972696e672e736f6d657468696e672e616e7377657265642e61742e76616c75652e627574">"unter ⁨%1$s⁩ hat etwas geantwortet, konnte aber nicht nachweisen, dass es dein Journal ist. sieh nach, dass du mit dem Netzwerk deines Journals verbunden bist, direkt oder über dein VPN, und versuch es noch einmal."</string>
   <string name="m616e64726f69642e70616972696e672e746861742e70616972696e672e6c696e6b2e69736e2e74">"diesen Kopplungslink kann die solstone-App nicht lesen. zeige einen neuen Kopplungscode in deinem Journal und versuch es noch einmal."</string>
@@ -1213,6 +1215,9 @@
   <string name="m616e64726f69642e736f757263652e7374617465636f70797375626c696e65">"⁨%1$s⁩. ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e7374617465776f72642e7375626c696e65">"⁨%1$s⁩. ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e73746f726167652e66756c6c">"der Speicher ist voll"</string>
+  <string name="m616e64726f69642e736f757263652e7375626c696e652e617564696f">"sound from your microphone"</string>
+  <string name="m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e">"where you go"</string>
+  <string name="m616e64726f69642e736f757263652e7375626c696e652e73637265656e">"what's on your screen"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e67">"nimmt es entgegen"</string>
   <string name="m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573">"eine Kachel von der Startseite zu nehmen schaltet die Quelle nicht aus. so siehst du dort nur die Kacheln, die du nutzt."</string>
   <string name="m616e64726f69642e736f757263652e7475726e2e616761696e">"wieder einschalten"</string>

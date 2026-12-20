@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
+    "android.import.visuals" to PhoneMessage("m616e64726f69642e696d706f72742e76697375616c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "photos and videos"))),
     "android.import.waiting.for.review" to PhoneMessage("m616e64726f69642e696d706f72742e77616974696e672e666f722e726576696577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your review"))),
     "android.import.waiting.go.journal" to PhoneMessage("m616e64726f69642e696d706f72742e77616974696e672e676f2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting to go to your journal."))),
     "android.import.waiting" to PhoneMessage("m616e64726f69642e696d706f72742e77616974696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.journalmark.fallbackmark" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "mark"))),
     "android.journalmark.fallbackunavailable" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unavailable"))),
     "android.journalmark.fallbackyour" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b796f7572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your"))),
-    "android.journalmark.journal.not.set.up.yet" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e6e6f742e7365742e75702e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal, not set up yet"))),
 )

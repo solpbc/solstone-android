@@ -11,12 +11,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,21 +43,26 @@ fun PairingDashboard() {
         }
     }
     val shift by animateDpAsState(if (stage == 0) 0.dp else (-86).dp, tween(750), label = "scroll")
-    val ink = SolstoneColors.surfaceDark
-    val border = ink.copy(alpha = 0.14f)
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkThemeGround
+    val ink = scheme.onSurface
+    val border = ink.copy(alpha = if (dark) 0.18f else 0.14f)
+    val canvasBg = scheme.background
+    val sidebarBg = scheme.surfaceContainerHigh
+    val cardBg = if (dark) SolstoneColors.darkSurfaceRaised else SolstoneColors.surfaceWhite
     val frame = RoundedCornerShape(12.dp)
     Row(
         Modifier.widthIn(max = 352.dp).fillMaxWidth().height(156.dp).clip(frame)
-            .background(SolstoneColors.surfaceCream).border(1.dp, border, frame).clearAndSetSemantics {},
+            .background(canvasBg).border(1.dp, border, frame).clearAndSetSemantics {},
     ) {
         Column(
-            Modifier.fillMaxHeight().background(SolstoneColors.surfaceCreamBright).padding(9.dp),
+            Modifier.fillMaxHeight().background(sidebarBg).padding(9.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
             repeat(4) { index ->
                 Spacer(Modifier.size(if (index % 2 == 0) 58.dp else 48.dp, 6.dp).background(border, CircleShape))
             }
-            DemoTarget(phoneText("android.setup.local.demonetwork"), stage == 0, false)
+            DemoTarget(phoneText("android.setup.local.demonetwork"), stage == 0, false, dark, cardBg)
         }
         Column(
             Modifier.weight(1f).fillMaxHeight().clipToBounds().offset(y = shift)
@@ -64,7 +71,7 @@ fun PairingDashboard() {
         ) {
             repeat(3) {
                 Column(
-                    Modifier.fillMaxWidth().height(42.dp).background(SolstoneColors.surfaceWhite, RoundedCornerShape(8.dp))
+                    Modifier.fillMaxWidth().height(42.dp).background(cardBg, RoundedCornerShape(8.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -74,22 +81,30 @@ fun PairingDashboard() {
             }
             Text(phoneText("android.setup.local.demodevices"), color = ink, fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp, lineHeight = 17.sp)
-            DemoTarget(phoneText("android.setup.local.demopair"), stage == 2, true)
+            DemoTarget(phoneText("android.setup.local.demopair"), stage == 2, true, dark, cardBg)
         }
     }
 }
 
 @Composable
-private fun DemoTarget(label: String, active: Boolean, filled: Boolean) {
+private fun DemoTarget(label: String, active: Boolean, filled: Boolean, dark: Boolean, dotBorder: Color) {
+    val scheme = MaterialTheme.colorScheme
     Box {
         Text(
-            label, Modifier.background(SolstoneColors.solOrange.copy(alpha = if (filled) 1f else 0.28f),
-                RoundedCornerShape(8.dp)).padding(7.dp),
-            color = SolstoneColors.surfaceDark, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 17.sp,
+            label,
+            Modifier.background(
+                scheme.primaryContainer.copy(alpha = if (filled) 1f else if (dark) 0.24f else 0.28f),
+                RoundedCornerShape(8.dp),
+            ).padding(7.dp),
+            color = if (filled) scheme.onPrimaryContainer else scheme.onSurface,
+            fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 17.sp,
         )
         if (active) {
-            Spacer(Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp).size(18.dp)
-                .background(SolstoneColors.textOrangeAa, CircleShape).border(2.dp, SolstoneColors.surfaceWhite, CircleShape))
+            Spacer(
+                Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp).size(18.dp)
+                    .background(if (dark) SolstoneColors.solOrange else scheme.primary, CircleShape)
+                    .border(2.dp, dotBorder, CircleShape),
+            )
         }
     }
 }

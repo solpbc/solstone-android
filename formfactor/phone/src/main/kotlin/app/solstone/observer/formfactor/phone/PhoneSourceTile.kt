@@ -195,8 +195,9 @@ fun PhoneSourceTile(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (remote == null) PhoneTileDot(effectiveState) else SharedMarker()
-            Spacer(Modifier.width(8.dp))
-            // The state word wraps at its spaces (`ready to / set up`), never inside a word.
+            Spacer(Modifier.width(6.dp))
+            // Keep short state phrases like "ready to set up" on one line on narrow split tiles
+            // without crushing font size below legible bounds; longer strings still wrap whole words.
             WholeWordText(
                 text = stateCopy,
                 style = MaterialTheme.typography.bodyMedium,
@@ -205,6 +206,7 @@ fun PhoneSourceTile(
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
+                preferSingleLineMinFactor = 0.85f,
             )
         }
         if (remote != null) SharedTileLine(remote, now) else if (subLine != null) {

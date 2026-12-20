@@ -38,45 +38,75 @@ fun waitingLabel(count: Int): String = phoneText("android.setup.local.count", "c
 
 @Composable
 internal fun PhoneLocalStart(onStart: () -> Unit, onCreate: () -> Unit, onConnect: () -> Unit) {
-    // Welcome precedes PhoneShell, so it needs the same theme at its own root.
-    PhoneTheme {
+    // Welcome precedes PhoneShell, so apply the app theme when not already provided by a host or test.
+    val content: @Composable () -> Unit = {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints(Modifier.safeDrawingPadding().testTag("welcomeCard")) {
-                val wide = maxWidth >= 760.dp && LocalDensity.current.fontScale < 1.5f
+                val wide = maxWidth > maxHeight && maxWidth >= 540.dp && LocalDensity.current.fontScale < 1.5f
+                val shortLandscape = wide && maxHeight < 460.dp
                 val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                        .heightIn(min = maxHeight).padding(horizontal = 24.dp, vertical = 16.dp),
+                        .heightIn(min = maxHeight)
+                        .padding(horizontal = 24.dp, vertical = if (shortLandscape) 8.dp else 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     if (wide) {
-                        Row(
-                            Modifier.widthIn(max = 920.dp).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(44.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            WelcomeStory(tablet, Modifier.weight(1f))
-                            WelcomeActions(true, onStart, onCreate, onConnect, Modifier.weight(1f))
+                        Column(Modifier.widthIn(max = 920.dp).fillMaxWidth()) {
+                            Image(
+                                painterResource(R.drawable.welcome_lockup),
+                                null,
+                                Modifier.width(if (shortLandscape) 118.dp else 145.dp).testTag("welcomeLockup"),
+                            )
+                            Spacer(Modifier.height(if (shortLandscape) 8.dp else 20.dp))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(if (shortLandscape) 28.dp else 44.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                WelcomeStory(tablet, Modifier.weight(1f))
+                                WelcomeActions(
+                                    wide = true,
+                                    compactVertical = shortLandscape,
+                                    onStart = onStart,
+                                    onCreate = onCreate,
+                                    onConnect = onConnect,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     } else {
-                        Image(painterResource(R.drawable.welcome_lockup), null, Modifier.width(145.dp))
+                        Image(
+                            painterResource(R.drawable.welcome_lockup),
+                            null,
+                            Modifier.width(145.dp).testTag("welcomeLockup"),
+                        )
                         Spacer(Modifier.height(20.dp))
                         Spacer(Modifier.weight(1f))
                         WelcomeStory(tablet, Modifier.widthIn(max = 395.dp).fillMaxWidth())
                         Spacer(Modifier.height(28.dp))
-                        WelcomeActions(false, onStart, onCreate, onConnect, Modifier.widthIn(max = 420.dp))
+                        WelcomeActions(
+                            wide = false,
+                            compactVertical = false,
+                            onStart = onStart,
+                            onCreate = onCreate,
+                            onConnect = onConnect,
+                            modifier = Modifier.widthIn(max = 420.dp),
+                        )
                         Spacer(Modifier.weight(1f))
                     }
                 }
             }
         }
     }
+    if (LocalThemeVariant.current != null) content() else PhoneTheme(content = content)
 }
 
 @Composable
 private fun WelcomeActions(
     wide: Boolean,
+    compactVertical: Boolean,
     onStart: () -> Unit,
     onCreate: () -> Unit,
     onConnect: () -> Unit,
@@ -89,27 +119,30 @@ private fun WelcomeActions(
             phoneText("android.setup.welcome.solstone"),
             textAlign = align, fontFamily = ComfortaaBold,
             style = MaterialTheme.typography.headlineMedium,
-            fontSize = if (wide) 34.sp else 29.sp, letterSpacing = (-0.8).sp,
+            fontSize = if (compactVertical) 24.sp else if (wide) 34.sp else 29.sp,
+            letterSpacing = (-0.8).sp,
         )
         Text(
             phoneText("android.setup.local.intro"),
-            Modifier.widthIn(max = if (wide) 414.dp else 345.dp).padding(top = 14.dp, bottom = 28.dp),
+            Modifier.widthIn(max = if (wide) 414.dp else 345.dp)
+                .padding(top = if (compactVertical) 6.dp else 14.dp, bottom = if (compactVertical) 12.dp else 28.dp),
             color = palette.onSurface.copy(alpha = 0.78f), textAlign = align,
-            style = MaterialTheme.typography.bodyLarge, fontSize = 17.sp,
+            style = MaterialTheme.typography.bodyLarge,
+            fontSize = if (compactVertical) 15.sp else 17.sp,
         )
-        val action = Modifier.widthIn(max = 372.dp).fillMaxWidth().heightIn(min = 50.dp)
+        val action = Modifier.widthIn(max = 372.dp).fillMaxWidth().heightIn(min = if (compactVertical) 48.dp else 50.dp)
         val label = MaterialTheme.typography.bodyLarge.copy(
-            fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            fontSize = if (compactVertical) 16.sp else 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
         )
         Button(
             onStart, action.testTag("welcomeStart"),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.primaryContainer, contentColor = palette.onPrimaryContainer,
-            ),
+            colors = solstonePrimaryButtonColors(),
         ) {
             Text(phoneText("android.setup.local.start"), style = label)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (compactVertical) 8.dp else 14.dp))
         OutlinedButton(
             onCreate, action.testTag("journalSetupSetOneUp"),
             border = BorderStroke(1.dp, palette.onSurface.copy(alpha = 0.14f)),
@@ -119,8 +152,12 @@ private fun WelcomeActions(
         ) {
             Text(phoneText("android.setup.local.create"), style = label)
         }
-        Spacer(Modifier.height(6.dp))
-        TextButton(onConnect, action.testTag("journalSetupAlreadyHave")) {
+        Spacer(Modifier.height(if (compactVertical) 2.dp else 6.dp))
+        TextButton(
+            onConnect,
+            action.testTag("journalSetupAlreadyHave"),
+            colors = solstoneWarmTextButtonColors(),
+        ) {
             Text(phoneText("android.setup.local.have"), style = label)
         }
     }
@@ -197,10 +234,60 @@ private fun WelcomeStory(tablet: Boolean, modifier: Modifier) {
 }
 
 @Composable
-fun PhoneJournalPrerequisite(history: Boolean = false) {
-    Text(
-        phoneText(if (history) "android.setup.local.history" else "android.setup.local.ask"),
-        Modifier.padding(16.dp).testTag("journalPrerequisite"),
-        style = MaterialTheme.typography.bodyMedium,
-    )
+fun PhoneJournalPrerequisite(
+    history: Boolean = false,
+    onCreateJournal: (() -> Unit)? = null,
+    onConnectJournal: (() -> Unit)? = null,
+) {
+    val copy = phoneText(if (history) "android.setup.local.history" else "android.setup.local.ask")
+    if (onCreateJournal == null && onConnectJournal == null) {
+        Text(
+            copy,
+            Modifier.padding(16.dp).testTag("journalPrerequisite"),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        return
+    }
+    Spacer(Modifier.height(ShellMetrics.sectionSpacing))
+    PaneCard(Modifier.testTag("journalPrerequisite")) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(ShellMetrics.surfacePadding),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = copy,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (onCreateJournal != null) {
+                Button(
+                    onClick = onCreateJournal,
+                    colors = solstonePrimaryButtonColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("journalPrerequisiteCreate"),
+                ) {
+                    Text(phoneText("android.setup.local.create"))
+                }
+            }
+            if (onConnectJournal != null) {
+                OutlinedButton(
+                    onClick = onConnectJournal,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("journalPrerequisiteConnect"),
+                ) {
+                    Text(phoneText("android.setup.local.connecttitle"))
+                }
+            }
+        }
+    }
 }

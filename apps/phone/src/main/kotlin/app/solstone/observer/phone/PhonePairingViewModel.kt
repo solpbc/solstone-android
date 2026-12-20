@@ -71,6 +71,7 @@ class PhonePairingViewModel : ViewModel() {
         private set
 
     var cameraAsk by mutableStateOf(CameraAsk.NotAsked)
+    var autoAskedCameraInSession by mutableStateOf(false)
     var inFlightPairAttempts by mutableStateOf(0)
         private set
 
@@ -182,7 +183,13 @@ class PhonePairingViewModel : ViewModel() {
         controller: HarnessController,
         stores: SyncStores,
     ) {
-        if (event is PhonePairingEvent.Dismiss) approval?.dismiss()
+        if (event is PhonePairingEvent.Dismiss) {
+            approval?.dismiss()
+            autoAskedCameraInSession = false
+        }
+        if (event is PhonePairingEvent.Confirm) {
+            autoAskedCameraInSession = false
+        }
         if (event is PhonePairingEvent.OpenScan && pairingState.session !is PhonePairingSession.Scanning) {
             cameraAsk = CameraAsk.NotAsked
             if (approval != null) {

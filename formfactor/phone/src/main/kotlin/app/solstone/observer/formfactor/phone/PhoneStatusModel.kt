@@ -222,7 +222,7 @@ fun statusPillText(
 ): String {
     if (!model.connectivityKnown) return coldStatusLine(model, nowEpochMs, zone)
     return when {
-    !model.paired -> phoneText("android.source.not.paired")
+    !model.paired -> phoneText("android.setup.local.device")
     model.refused -> if (model.pendingCount > 0) phoneText("android.status.pairagainwaiting", "count" to (model.pendingCount)) else PAIR_AGAIN
     !model.online && model.connecting -> STATUS_CONNECTING
     !model.online -> phoneText("android.status.offline.model.pendingcount.waiting", "count" to (model.pendingCount))
@@ -260,7 +260,7 @@ fun linkFreeStatusLine(
     nowEpochMs: Long = statusWallNow(),
     zone: ZoneId = ZoneId.systemDefault(),
 ): String? = when {
-    !model.paired -> phoneText("android.source.not.paired")
+    !model.paired -> phoneText("android.setup.local.device")
     model.refused -> PAIR_AGAIN
     model.awaitingMarkConfirmation -> phoneText("android.status.confirm.mark")
     model.audioAwaitingCustody -> STATUS_WAITING_TO_SYNC_LEAD

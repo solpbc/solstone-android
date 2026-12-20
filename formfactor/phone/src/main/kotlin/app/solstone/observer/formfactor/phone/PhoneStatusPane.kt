@@ -153,26 +153,59 @@ fun PhoneStatusPane(
                         onDismiss = onDismiss,
                     )
                 } else {
-                    val count = model.waitingCount
-                    PaneLead(if (count != null && count > 0) waitingLabel(count) else phoneText("android.source.not.paired"))
-                    if (onCreateJournal != null) {
-                        androidx.compose.material3.Button(onClick = onCreateJournal) {
-                            Text(phoneText("android.setup.local.create"))
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    TextButton(
-                        onClick = onConnectJournal,
-                        modifier = Modifier.testTag("statusPaneConnect"),
-                    ) {
-                        Text(phoneText("android.setup.local.have"))
-                    }
-                    PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport, onDismiss)
-                    PhoneIntakeStatusRows(onOpenSource, onOpenImport)
+                    PhoneUnpairedStatusContent(
+                        model = model,
+                        waiting = waiting,
+                        onOpenSource = onOpenSource,
+                        onConnectJournal = onConnectJournal,
+                        onOpenImport = onOpenImport,
+                        onCreateJournal = onCreateJournal,
+                        onDismiss = onDismiss,
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun PhoneUnpairedStatusContent(
+    model: PhoneStatusModel,
+    waiting: List<SourceStatus>,
+    onOpenSource: (String) -> Unit,
+    onConnectJournal: () -> Unit,
+    onOpenImport: (() -> Unit)? = null,
+    onCreateJournal: (() -> Unit)? = null,
+    onDismiss: () -> Unit = {},
+) {
+    val count = model.waitingCount
+    PaneLead(if (count != null && count > 0) waitingLabel(count) else phoneText("android.setup.local.device"))
+    if (onCreateJournal != null) {
+        Spacer(Modifier.height(ShellMetrics.sectionSpacing))
+        androidx.compose.material3.Button(
+            onClick = onCreateJournal,
+            colors = solstonePrimaryButtonColors(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("statusPaneCreate"),
+        ) {
+            Text(phoneText("android.setup.local.create"))
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    TextButton(
+        onClick = onConnectJournal,
+        colors = solstoneWarmTextButtonColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag("statusPaneConnect"),
+    ) {
+        Text(phoneText("android.setup.local.have"))
+    }
+    PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport, onDismiss)
+    PhoneIntakeStatusRows(onOpenSource, onOpenImport, paired = false)
 }
 
 @Composable

@@ -75,7 +75,7 @@ fun PhoneJournalSetup(
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
-        NewJournalDoor(onSetOneUp, onSendLink, Modifier.fillMaxWidth())
+        NewJournalDoor(onSetOneUp, Modifier.fillMaxWidth())
         HaveOneDoor(onAlreadyHaveOne, Modifier.fillMaxWidth())
         if (showsDataLine) {
             Text(
@@ -91,7 +91,6 @@ fun PhoneJournalSetup(
 @Composable
 private fun NewJournalDoor(
     onSetOneUp: () -> Unit,
-    onSendLink: () -> Unit,
     modifier: Modifier,
 ) {
     JournalSetupDoor(
@@ -103,6 +102,7 @@ private fun NewJournalDoor(
     ) {
         Button(
             onClick = onSetOneUp,
+            colors = solstonePrimaryButtonColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -110,18 +110,6 @@ private fun NewJournalDoor(
                 .semantics { this[JournalSetupButtonVariantKey] = JournalSetupButtonVariant.Filled },
         ) {
             Text(phoneText("android.setup.local.create"))
-        }
-        OutlinedButton(
-            onClick = onSendLink,
-            colors = secondaryDoorButtonColors(),
-            border = secondaryDoorButtonBorder(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag("journalSetupSendLink")
-                .semantics { this[JournalSetupButtonVariantKey] = JournalSetupButtonVariant.Outlined },
-        ) {
-            Text(phoneText("android.setup.send.yourself.link"))
         }
     }
 }
