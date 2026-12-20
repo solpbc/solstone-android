@@ -30,6 +30,14 @@ class PhoneApprovalRuntimeTest {
         awaitingMarkConfirmation = false, recoveryCompleted = true, audioAwaitingCustody = false,
     )
 
+    @Test fun missingImportReadIsUnknownUnlessSomethingIsKnownToBeWaiting() {
+        val partial = status.copy(pendingCountKnown = false)
+        assertEquals(null, partial.waitingCount)
+        assertEquals(null, partial.waitingForApproval())
+        assertEquals(true, partial.copy(pendingCount = 1).waitingForApproval())
+        assertEquals(false, status.waitingForApproval())
+    }
+
     @Test fun lockedRemovalRequiresAChallengeForTheStillCurrentAnswer() {
         var valid = true
         var removals = 0

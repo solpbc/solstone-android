@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- you can start using the solstone app before you connect a journal. choose what to remember and see what’s waiting on this device.
+- you can start using the solstone app before you connect a journal. choose what to remember and see what's waiting on this device.
 
 ## [2.1.76] - 2026-12-19
 

@@ -2132,14 +2132,24 @@ class PhoneShellActivity : ComponentActivity() {
                 }
             }
             val panel = approval?.panel
+            // A missing confirmed pairing can also mean approval, removal or inaccessible storage.
+            // Never reuse a prior generation's vacancy during a replacement or reset.
+            var emptyKeyedSlot by remember(live, panel, keyedCleared, pairingSnapshot.sequenceNumber) {
+                mutableStateOf<Boolean?>(if (approval == null) true else null)
+            }
             LaunchedEffect(live, panel, keyedCleared, pairingSnapshot.sequenceNumber) {
-                if (journal != null && admitted == null && pairingSnapshot !is PairingGraphSnapshot.Committed) {
-                    confirmedKeyed = withContext(Dispatchers.IO) { journal.confirmedPairing() }
-                } else {
-                    confirmedKeyed = null
+                keyedProbeDone = false
+                keyedVacant = false
+                val (confirmed, vacant) = withContext(Dispatchers.IO) {
+                    val saved = if (journal != null && admitted == null && pairingSnapshot !is PairingGraphSnapshot.Committed) {
+                        journal.confirmedPairing()
+                    } else null
+                    saved to (journal != null && journal.vacant())
                 }
+                confirmedKeyed = confirmed
+                keyedVacant = vacant
+                emptyKeyedSlot = approval == null || vacant
                 keyedProbeDone = true
-                keyedVacant = journal != null && withContext(Dispatchers.IO) { journal.vacant() }
             }
             var versionUpdates by remember { mutableStateOf(0L) }
             androidx.compose.runtime.DisposableEffect(stores.journalVersionCoordinator) {
@@ -2261,13 +2271,13 @@ class PhoneShellActivity : ComponentActivity() {
                 isPairingRefused(committed)
             } ?: false
             val noJournal = pairingSnapshot is PairingGraphSnapshot.Absent &&
-                admitted == null && confirmedKeyed == null && (approval == null || keyedProbeDone) &&
+                admitted == null && confirmedKeyed == null && emptyKeyedSlot == true &&
                 approval?.approvalPending != true && approval?.waitingForMark != true
             fun showSetup() {
                 incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.YourJournal
             }
-            LaunchedEffect(pendingSetupRequest, pendingTileId, noJournal, pairingOpen, keyedProbeDone, pairingSnapshot) {
-                if (pairingOpen || AgeSignalGate.closed() || (approval != null && !keyedProbeDone)) return@LaunchedEffect
+            LaunchedEffect(pendingSetupRequest, pendingTileId, noJournal, pairingOpen, emptyKeyedSlot, pairingSnapshot) {
+                if (pairingOpen || AgeSignalGate.closed() || emptyKeyedSlot == null) return@LaunchedEffect
                 val tile = pendingTileId
                 if (noJournal && (pendingSetupRequest || tile != null)) {
                     showSetup()
@@ -2713,7 +2723,11 @@ class PhoneShellActivity : ComponentActivity() {
                 LocalPhoneDistanceSystem provides distanceSystem,
                 LocalPhoneSourceOrder provides sourceOrder,
             ) {
-            PhoneObserverScreen(
+            val localFirstOpen = !startedLocally && !pendingSetupRequest && pendingTileId == null &&
+                shouldShowWelcome(wishes = wishStoreState, pairing = pairingSnapshot)
+            if (localFirstOpen && emptyKeyedSlot == null && !pairingOpen && incomingDetail == null) {
+                androidx.compose.material3.CircularProgressIndicator()
+            } else PhoneObserverScreen(
                 loadState = sourcesViewModel.sourcesState,
                 extraSourceIds = if (watchPage != null) listOf(WatchCourierStrings.WATCH) else emptyList(),
                 status = heldWhileCovered(mergedStatus, covered = pairingOpen),
@@ -2842,10 +2856,7 @@ class PhoneShellActivity : ComponentActivity() {
                 journalChannelBlocked = journalChannelBlocked,
                 noticeTablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp),
                 onStartLocal = enterHome,
-                showWelcome = noJournal && !startedLocally && !pendingSetupRequest && pendingTileId == null && shouldShowWelcome(
-                    wishes = wishStoreState,
-                    pairing = pairingSnapshot,
-                ),
+                showWelcome = noJournal && localFirstOpen,
                 onHapticsChanged = { enabled ->
                     hapticsEnabled = enabled
                     hapticsStore.edit().putBoolean("haptics-enabled", enabled).apply()

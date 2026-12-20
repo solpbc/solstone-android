@@ -254,7 +254,7 @@ internal fun glowBinding(
             )
         }
     }
-    if (!supported) return null
+    if (!supported || !canShowSettings) return null
     return PhoneGlowBinding(
         settings = { settings = true },
         open = if (canOpen) ({

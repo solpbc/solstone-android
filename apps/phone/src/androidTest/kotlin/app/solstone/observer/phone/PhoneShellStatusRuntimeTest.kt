@@ -3,6 +3,7 @@
 
 package app.solstone.observer.phone
 
+import app.solstone.platform.work.syncStores
 import android.Manifest
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsNode
@@ -61,6 +62,33 @@ class PhoneShellStatusRuntimeTest {
     @After
     fun tearDown() {
         resetObserverRuntime()
+    }
+
+    @Test
+    fun localStartSurvivesRelaunchWithoutCreatingAWishOrPairing() {
+        val container = obtainObserverContainer()
+        assertTrue(waitForRecovery(container))
+        val publisher = syncStores(context).publisher
+        assertTrue(publisher.forget() is app.solstone.core.identity.GraphMutationResult.Cleared)
+        val wishes = context.filesDir.resolve("source-wishes")
+        assertTrue(!wishes.exists())
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("welcomeStart").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("welcomeStart").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("deck").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("deck").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("welcomeStart").assertDoesNotExist()
+            assertTrue(!wishes.exists())
+            assertTrue(publisher.currentSnapshot() is app.solstone.core.identity.PairingGraphSnapshot.Absent)
+        }
     }
 
     @Test

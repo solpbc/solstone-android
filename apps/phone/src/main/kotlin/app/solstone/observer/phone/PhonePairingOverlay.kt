@@ -147,8 +147,8 @@ internal fun PhonePairingOverlay(
                         .testTag("pairingHeld"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    WaitingAtConfirmation()
                     PairingSuccessMark(
+                        waitingContent = { if (!session.disconnected) WaitingAtConfirmation() },
                         coordinator = stores.journalIdentityCoordinator,
                         currentPairing = { currentPairing(stores) },
                         requestMark = { requestPairingMark(stores) },

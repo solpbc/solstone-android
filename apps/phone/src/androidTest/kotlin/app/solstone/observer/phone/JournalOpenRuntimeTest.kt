@@ -721,6 +721,13 @@ class JournalOpenRuntimeTest {
             scenario.recreate()
             composeRule.waitForIdle()
             assertTrue(loadedUrls.isEmpty())
+            // A valid external request opens setup. Leave the setup pane as a returning
+            // owner would, then exercise the mark pill with the latest request still pending.
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("journalSetupSetOneUp").fetchSemanticsNodes().isNotEmpty()
+            }
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            composeRule.waitForIdle()
             seedUnconfirmedLinkPairing()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("journalMarkPill").fetchSemanticsNodes().isNotEmpty()

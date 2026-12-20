@@ -698,6 +698,7 @@ fun PairingSuccessMark(
     onScanAgain: (() -> Unit)? = null,
     cleanupInProgress: Boolean = false,
     modifier: Modifier = Modifier,
+    waitingContent: @Composable () -> Unit = {},
 ) {
     val activePairing = currentPairing()
     var presentation by remember(activePairing, coordinator) {
@@ -833,6 +834,9 @@ fun PairingSuccessMark(
         }
         when (if (cleanupInProgress) PairingConfirmation.Removing else confirmation) {
             PairingConfirmation.Waiting -> {
+                if (shape is PairingPromptShape.Match || shape is PairingPromptShape.Unverified) {
+                    waitingContent()
+                }
                 when (shape) {
                     is PairingPromptShape.Connecting -> {
                         CircularProgressIndicator(

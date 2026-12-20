@@ -44,7 +44,7 @@ import app.solstone.platform.identity.file.KeyedSetup
 
 internal fun PhoneStatusModel.waitingForApproval(): Boolean? = when {
     audioAwaitingCustody || hasContentPending || pendingCount > 0 -> true
-    !recoveryCompleted || !connectivityKnown -> null
+    !recoveryCompleted || !connectivityKnown || !pendingCountKnown -> null
     else -> false
 }
 
