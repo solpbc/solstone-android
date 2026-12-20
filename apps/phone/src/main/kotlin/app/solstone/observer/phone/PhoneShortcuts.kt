@@ -154,6 +154,7 @@ internal fun decideGlowShortcutSet(
 internal sealed interface PendingGlowAction {
     data object Clear : PendingGlowAction
     data object Wait : PendingGlowAction
+    data object OpenJournalSetup : PendingGlowAction
     data object OpenGlowSettings : PendingGlowAction
     data class ShowFirstUseGuide(val typing: Boolean) : PendingGlowAction
     data class LaunchGlow(val typing: Boolean) : PendingGlowAction
@@ -173,6 +174,7 @@ internal fun decideGlowPendingResolution(
 ): PendingGlowAction = when {
     ageClosed || expired -> PendingGlowAction.Clear
     !settled || blockedByPairingOrMark -> PendingGlowAction.Wait
+    !paired && platformAdmits -> PendingGlowAction.OpenJournalSetup
     !paired -> PendingGlowAction.Clear
     !platformAdmits -> PendingGlowAction.OpenGlowSettings
     !supported -> PendingGlowAction.Clear

@@ -208,6 +208,14 @@ class PhoneShortcutsTest {
     @Test
     fun decideGlowPendingResolutionRespectsPrecedenceAndTyping() {
         assertEquals(
+            PendingGlowAction.OpenJournalSetup,
+            decideGlowPendingResolution(
+                settled = true, ageClosed = false, platformAdmits = true, supported = false,
+                ready = false, paired = false, guided = false, typing = false,
+                blockedByPairingOrMark = false, expired = false,
+            ),
+        )
+        assertEquals(
             PendingGlowAction.Clear,
             decideGlowPendingResolution(
                 settled = false,

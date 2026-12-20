@@ -43,6 +43,8 @@ import app.solstone.platform.screenshots.ScreenshotsRuntimes
 import app.solstone.observer.formfactor.phone.HeldFailedSegmentUi
 import app.solstone.observer.formfactor.phone.LocalPhoneDistanceSystem
 import app.solstone.observer.formfactor.phone.LocalPhoneHeldSegments
+import app.solstone.observer.formfactor.phone.LocalJournalConfirmed
+import androidx.compose.runtime.CompositionLocalProvider
 import app.solstone.observer.formfactor.phone.LocalPhoneIntake
 import app.solstone.observer.formfactor.phone.LocalPhoneSourceOrder
 import app.solstone.observer.formfactor.phone.LocalPhoneStatusNow
@@ -371,6 +373,8 @@ class PhoneShellActivity : ComponentActivity() {
     private var noticeSupportProbeJob: kotlinx.coroutines.Job? = null
     private var journalNotificationRow by mutableStateOf<PhoneJournalNotificationRow?>(null)
     private var journalTarget by mutableStateOf<JournalSheetTarget>(JournalSheetTarget.Normal())
+    private var pendingSetupRequest by mutableStateOf(false)
+    private var pendingTileId by mutableStateOf<String?>(null)
     private var pendingJournalLinkPath by mutableStateOf<String?>(null)
     private var pendingSocialJoinOpen by mutableStateOf(false)
     private var pendingJournalRootOpen by mutableStateOf(false)
@@ -1228,8 +1232,8 @@ class PhoneShellActivity : ComponentActivity() {
             intent.data = null
             if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
             val tileId = WebTileLink.tileId(rawData) ?: return
-            // After onCreate finishes: the unlock may need the shell resumed.
-            mainHandler.post { if (!isDestroyed) webTileOpener.open(WebTileEntry.LINK, tileId) {} }
+            // Resolve first use after the keyed credential check, before asking for an unlock.
+            pendingTileId = tileId
             return
         }
         if (rawData != null) {
@@ -1289,6 +1293,7 @@ class PhoneShellActivity : ComponentActivity() {
                     pendingJournalLinkPath = transition.state.pendingJournalLinkPath
                     pendingSocialJoinOpen = transition.state.pendingSocialJoinOpen
                     pendingJournalRootOpen = transition.state.pendingJournalRootOpen
+                    pendingSetupRequest = link !is PhoneJournalLink.Invalid && !pairingRefused
                     invalidJournalLink = transition.state.invalidJournalLink
                     val outcome = if (link is PhoneJournalLink.Invalid) "invalid" else "accepted"
                     PhoneDiagLog.appendRaw("kind=journal_link outcome=$outcome")
@@ -2255,6 +2260,23 @@ class PhoneShellActivity : ComponentActivity() {
             val journalRefused = (pairingSnapshot as? PairingGraphSnapshot.Committed)?.let { committed ->
                 isPairingRefused(committed)
             } ?: false
+            val noJournal = pairingSnapshot is PairingGraphSnapshot.Absent &&
+                admitted == null && confirmedKeyed == null && (approval == null || keyedProbeDone) &&
+                approval?.approvalPending != true && approval?.waitingForMark != true
+            fun showSetup() {
+                incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.YourJournal
+            }
+            LaunchedEffect(pendingSetupRequest, pendingTileId, noJournal, pairingOpen, keyedProbeDone, pairingSnapshot) {
+                if (pairingOpen || AgeSignalGate.closed() || (approval != null && !keyedProbeDone)) return@LaunchedEffect
+                val tile = pendingTileId
+                if (noJournal && (pendingSetupRequest || tile != null)) {
+                    showSetup()
+                } else if (tile != null && !isDestroyed) {
+                    webTileOpener.open(WebTileEntry.LINK, tile) {}
+                }
+                pendingSetupRequest = false
+                pendingTileId = null
+            }
             LaunchedEffect(
                 pendingJournalLinkPath,
                 pendingSocialJoinOpen,
@@ -2586,6 +2608,7 @@ class PhoneShellActivity : ComponentActivity() {
                     keyedAdmissionPending = keyedAdmissionPending,
                     blockedByPairingOrMark = pairingOpen || isAwaitingMarkConfirmation(),
                     onConsumePendingGlow = phoneApp::clearPendingShortcutGlow,
+                    onJournalMissing = { if (noJournal) showSetup() },
                     onDismissJournalForGlow = {
                         journalOpen = false
                         keyedViewer = null
@@ -2680,7 +2703,7 @@ class PhoneShellActivity : ComponentActivity() {
                     onOpenPhotoLocationsSettings = { openPhotoLocationsAppSettings() },
                 ),
                 LocalPhoneStatusNow provides PhoneStatusNow { statusNow },
-                app.solstone.observer.formfactor.phone.LocalJournalConfirmed provides identityConfirmed,
+                LocalJournalConfirmed provides identityConfirmed,
                 LocalPhoneIntake provides intakeSnapshot,
                 LocalPhoneHeldSegments provides PhoneHeldSegmentsBinding(
                     items = heldFailedSegments?.takeIf { it.first == destination }?.second.orEmpty(),
@@ -2819,8 +2842,7 @@ class PhoneShellActivity : ComponentActivity() {
                 journalChannelBlocked = journalChannelBlocked,
                 noticeTablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp),
                 onStartLocal = enterHome,
-                showWelcome = !startedLocally && !pendingSocialJoinOpen && !pendingJournalRootOpen &&
-                    pendingJournalLinkPath == null && admitted == null && confirmedKeyed == null && (approval == null || keyedProbeDone) && shouldShowWelcome(
+                showWelcome = noJournal && !startedLocally && !pendingSetupRequest && pendingTileId == null && shouldShowWelcome(
                     wishes = wishStoreState,
                     pairing = pairingSnapshot,
                 ),

@@ -71,6 +71,7 @@ internal fun glowBinding(
     pendingGlow: PendingShortcutGlow? = null,
     keyedAdmissionPending: Boolean = false,
     blockedByPairingOrMark: Boolean = false,
+    onJournalMissing: () -> Unit = {},
     onConsumePendingGlow: (Long) -> Unit = {},
     onDismissJournalForGlow: () -> Unit = {},
 ): PhoneGlowBinding? {
@@ -165,6 +166,10 @@ internal fun glowBinding(
                 val remaining = (PENDING_SHORTCUT_GLOW_TIMEOUT_MS - elapsed).coerceAtLeast(1L)
                 delay(remaining)
                 onConsumePendingGlow(request.id)
+            }
+            PendingGlowAction.OpenJournalSetup -> {
+                onConsumePendingGlow(request.id)
+                onJournalMissing()
             }
             PendingGlowAction.OpenGlowSettings -> {
                 onDismissJournalForGlow()

@@ -392,7 +392,12 @@ private fun PhoneDetailContent(
             onBack = onPopDetail,
             modifier = modifier,
         )
-        is PhoneRoute.SourceDetail -> if (top.sourceId == "calendar") PhoneCalendarPane(modifier, sourceStateIn(loadState, "calendar")) else if (top.sourceId == "obsidian") PhoneObsidianPane(modifier, sourceStateIn(loadState, "obsidian")) else if (top.sourceId == "screenshots") PhoneScreenshotsPane(modifier, sourceStateIn(loadState, "screenshots")) else if (top.sourceId == "folders") PhoneFoldersListPane(
+        is PhoneRoute.SourceDetail -> if (top.sourceId == "glow" && !LocalJournalConfirmed.current) {
+            PhonePaneScaffold(modifier) {
+                PhoneJournalPrerequisite()
+                PhoneJournalSetup(onSetOneUp, onSendLink, onAlreadyHaveOne)
+            }
+        } else if (top.sourceId == "calendar") PhoneCalendarPane(modifier, sourceStateIn(loadState, "calendar")) else if (top.sourceId == "obsidian") PhoneObsidianPane(modifier, sourceStateIn(loadState, "obsidian")) else if (top.sourceId == "screenshots") PhoneScreenshotsPane(modifier, sourceStateIn(loadState, "screenshots")) else if (top.sourceId == "folders") PhoneFoldersListPane(
             onOpenFolder = onOpenFolder,
             modifier = modifier,
             storageFull = sourceReasonIn(loadState, "folders") == ReasonCode.STORAGE_FULL,
