@@ -2,6 +2,10 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
+    "android.source.watch.updateplayservices" to PhoneMessage("m616e64726f69642e736f757263652e77617463682e757064617465706c61797365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Google Play services"))),
+    "android.source.watch.updatesolstone" to PhoneMessage("m616e64726f69642e736f757263652e77617463682e757064617465736f6c73746f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update the solstone app"))),
+    "android.source.while.solstone.app.takes.photo" to PhoneMessage("m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e70686f746f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "while this is on, the solstone app takes a photo from your rear camera every minute and adds it to your journal."))),
+    "android.source.while.solstone.app.takes.video" to PhoneMessage("m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "while this is on, the solstone app takes in video of the app or screen you choose, including while you use other apps. it stays on this device until it can reach your journal."))),
     "android.status.all.caught.up" to PhoneMessage("m616e64726f69642e7374617475732e616c6c2e6361756768742e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all caught up"))),
     "android.status.anythingwaitingstayshere" to PhoneMessage("m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "anything waiting stays here until you pair again."))),
     "android.status.calendar.notes.stay.phone.until" to PhoneMessage("m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar notes stay on this phone until your journal can take them."))),
@@ -58,7 +62,4 @@ internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
     "android.webtile.notice.closed" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e636c6f736564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this tile closed. open it again from home if it's still there."))),
     "android.webtile.notice.failed" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this tile didn't open. try again in a moment."))),
     "android.webtile.notice.offline" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e6f66666c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal isn't reachable right now. reconnect to open this tile."))),
-    "android.webtile.notice.webview" to PhoneMessage("m616e64726f69642e77656274696c652e6e6f746963652e77656276696577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "tiles need a newer version of Android System WebView to open."))),
-    "android.widget.label.model.stateword" to PhoneMessage("m616e64726f69642e7769646765742e6c6162656c2e6d6f64656c2e7374617465776f7264", listOf(PhoneArgument("label", "string", ""), PhoneArgument("stateword", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s, %2\$s"))),
-    "android.widget.sourcelabel.model.stateword" to PhoneMessage("m616e64726f69642e7769646765742e736f757263656c6162656c2e6d6f64656c2e7374617465776f7264", listOf(PhoneArgument("sourcelabel", "string", ""), PhoneArgument("stateword", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),
 )

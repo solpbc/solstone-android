@@ -881,9 +881,13 @@ public final class Select {
             case "android.setup.journal.always.private.only.yours": return "m616e64726f69642e73657475702e6a6f75726e616c2e616c776179732e707269766174652e6f6e6c792e796f757273";
             case "android.setup.local.ask": return "m616e64726f69642e73657475702e6c6f63616c2e61736b";
             case "android.setup.local.confirm": return "m616e64726f69642e73657475702e6c6f63616c2e636f6e6669726d";
+            case "android.setup.local.connecttitle": return "m616e64726f69642e73657475702e6c6f63616c2e636f6e6e6563747469746c65";
             case "android.setup.local.count": return "m616e64726f69642e73657475702e6c6f63616c2e636f756e74";
             case "android.setup.local.create": return "m616e64726f69642e73657475702e6c6f63616c2e637265617465";
             case "android.setup.local.dashboard": return "m616e64726f69642e73657475702e6c6f63616c2e64617368626f617264";
+            case "android.setup.local.demodevices": return "m616e64726f69642e73657475702e6c6f63616c2e64656d6f64657669636573";
+            case "android.setup.local.demonetwork": return "m616e64726f69642e73657475702e6c6f63616c2e64656d6f6e6574776f726b";
+            case "android.setup.local.demopair": return "m616e64726f69642e73657475702e6c6f63616c2e64656d6f70616972";
             case "android.setup.local.device": return "m616e64726f69642e73657475702e6c6f63616c2e646576696365";
             case "android.setup.local.devices": return "m616e64726f69642e73657475702e6c6f63616c2e64657669636573";
             case "android.setup.local.have": return "m616e64726f69642e73657475702e6c6f63616c2e68617665";

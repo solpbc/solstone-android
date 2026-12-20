@@ -2,6 +2,10 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.local.devices" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "in the network view, scroll to devices and choose pair a device."))),
+    "android.setup.local.have" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e68617665", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "i already have a journal"))),
+    "android.setup.local.history" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal first so you only have to choose how far back to go once."))),
+    "android.setup.local.injournal" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e696e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "in your journal"))),
     "android.setup.local.intro" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e696e74726f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you can start now. your memories wait on this device until you connect your journal."))),
     "android.setup.local.more" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on a phone, start with more."))),
     "android.setup.local.replay" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e7265706c6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replay animation"))),
@@ -58,8 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.off.until.turn.journal.encrypts" to PhoneMessage("m616e64726f69642e7368656c662e6f66662e756e74696c2e7475726e2e6a6f75726e616c2e656e637279707473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off until you turn it on. your journal encrypts each one to this phone's own key."))),
     "android.shelf.open.notification.settings" to PhoneMessage("m616e64726f69642e7368656c662e6f70656e2e6e6f74696669636174696f6e2e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open notification settings"))),
     "android.shelf.pair.new.journal" to PhoneMessage("m616e64726f69642e7368656c662e706169722e6e65772e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair a new journal"))),
-    "android.shelf.privacy" to PhoneMessage("m616e64726f69642e7368656c662e70726976616379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "privacy"))),
-    "android.shelf.problem.reports" to PhoneMessage("m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "problem reports"))),
-    "android.shelf.reached.journal" to PhoneMessage("m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reached your journal"))),
-    "android.shelf.report.problem" to PhoneMessage("m616e64726f69642e7368656c662e7265706f72742e70726f626c656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "report a problem"))),
 )

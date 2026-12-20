@@ -776,6 +776,14 @@ android.setup.local.replay = replay animation
 
 android.setup.local.injournal = in your journal
 
+android.setup.local.demonetwork = network
+
+android.setup.local.demodevices = devices
+
+android.setup.local.demopair = pair a device
+
+android.setup.local.connecttitle = connect your journal
+
 android.setup.welcome.solstone = welcome to solstone.
 android.setup.what.share.stays.device.isn = what you share stays on this device and isn't processed until you connect a journal.
 android.shelf.address = address

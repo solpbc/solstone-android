@@ -13407,6 +13407,18 @@
       "selector": null
     },
     {
+      "id": "android.setup.local.connecttitle",
+      "resource": "m616e64726f69642e73657475702e6c6f63616c2e636f6e6e6563747469746c65",
+      "namespace": "android.setup.local",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.setup.local.count",
       "resource": "m616e64726f69642e73657475702e6c6f63616c2e636f756e74",
       "namespace": "android.setup.local",
@@ -13446,6 +13458,42 @@
     {
       "id": "android.setup.local.dashboard",
       "resource": "m616e64726f69642e73657475702e6c6f63616c2e64617368626f617264",
+      "namespace": "android.setup.local",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.local.demodevices",
+      "resource": "m616e64726f69642e73657475702e6c6f63616c2e64656d6f64657669636573",
+      "namespace": "android.setup.local",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.local.demonetwork",
+      "resource": "m616e64726f69642e73657475702e6c6f63616c2e64656d6f6e6574776f726b",
+      "namespace": "android.setup.local",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.local.demopair",
+      "resource": "m616e64726f69642e73657475702e6c6f63616c2e64656d6f70616972",
       "namespace": "android.setup.local",
       "owner": "solstone-android",
       "tombstone": false,

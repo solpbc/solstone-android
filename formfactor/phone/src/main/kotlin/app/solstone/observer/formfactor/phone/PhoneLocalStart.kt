@@ -94,7 +94,7 @@ private fun WelcomeActions(
         Text(
             phoneText("android.setup.local.intro"),
             Modifier.widthIn(max = if (wide) 414.dp else 345.dp).padding(top = 14.dp, bottom = 28.dp),
-            color = palette.onSurfaceVariant, textAlign = align,
+            color = palette.onSurface.copy(alpha = 0.78f), textAlign = align,
             style = MaterialTheme.typography.bodyLarge, fontSize = 17.sp,
         )
         val action = Modifier.widthIn(max = 372.dp).fillMaxWidth().heightIn(min = 50.dp)
@@ -189,7 +189,7 @@ private fun WelcomeStory(tablet: Boolean, modifier: Modifier) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val caption = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+            val caption = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.76f))
             Text(phoneText("android.setup.local.device"), Modifier.weight(1f), textAlign = TextAlign.Center, style = caption)
             Text(phoneText("android.setup.local.injournal"), Modifier.weight(1f), textAlign = TextAlign.Center, style = caption)
         }

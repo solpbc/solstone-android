@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -352,13 +354,20 @@ private fun PhonePairingEntry(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 520.dp).fillMaxWidth()
+            .verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PairingHelp()
+        Text(
+            phoneText("android.setup.local.connecttitle"), Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        Text(
+            phoneText("android.setup.local.dashboard"), Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        PairingHelp(Modifier.align(Alignment.Start))
         TextField(
             value = linkText,
             onValueChange = { linkText = it },
@@ -410,6 +419,11 @@ private fun PhonePairingEntry(
         ) {
             Text(phoneText("android.pairing.scan.code"))
         }
+        androidx.compose.material3.TextButton(
+            onClick = LocalPairingCreate.current, modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(phoneText("android.setup.local.create"))
+        }
     }
 }
 
@@ -439,6 +453,7 @@ private fun PairingHelp(modifier: Modifier = Modifier) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(phoneText("android.setup.local.dashboard"))
+                    app.solstone.observer.formfactor.phone.PairingDashboard()
                     Text(phoneText("android.setup.local.more"))
                     Text(phoneText("android.setup.local.devices"))
                 }

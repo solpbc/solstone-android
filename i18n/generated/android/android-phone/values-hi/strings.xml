@@ -1022,12 +1022,16 @@
   <string name="m616e64726f69642e73657475702e6a6f75726e616c2e616c776179732e707269766174652e6f6e6c792e796f757273">"आपका जर्नल हमेशा निजी है, सिर्फ़ आपका।"</string>
   <string name="m616e64726f69642e73657475702e6c6f63616c2e61736b">"connect your journal to set this up. you can keep gathering memories on this device in the meantime."</string>
   <string name="m616e64726f69642e73657475702e6c6f63616c2e636f6e6669726d">"when you confirm, your waiting memories will go to this journal."</string>
+  <string name="m616e64726f69642e73657475702e6c6f63616c2e636f6e6e6563747469746c65">"connect your journal"</string>
   <plurals name="m616e64726f69642e73657475702e6c6f63616c2e636f756e74">
     <item quantity="one">"⁨%1$s⁩ memory waiting"</item>
     <item quantity="other">"⁨%1$s⁩ memories waiting"</item>
   </plurals>
   <string name="m616e64726f69642e73657475702e6c6f63616c2e637265617465">"create your journal"</string>
   <string name="m616e64726f69642e73657475702e6c6f63616c2e64617368626f617264">"open your journal's dashboard on the computer where it runs or on any device already paired with it."</string>
+  <string name="m616e64726f69642e73657475702e6c6f63616c2e64656d6f64657669636573">"devices"</string>
+  <string name="m616e64726f69642e73657475702e6c6f63616c2e64656d6f6e6574776f726b">"network"</string>
+  <string name="m616e64726f69642e73657475702e6c6f63616c2e64656d6f70616972">"pair a device"</string>
   <string name="m616e64726f69642e73657475702e6c6f63616c2e646576696365">"on this device"</string>
   <string name="m616e64726f69642e73657475702e6c6f63616c2e64657669636573">"in the network view, scroll to devices and choose pair a device."</string>
   <string name="m616e64726f69642e73657475702e6c6f63616c2e68617665">"i already have a journal"</string>

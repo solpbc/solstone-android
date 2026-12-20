@@ -2,6 +2,10 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
+    "android.source.garmin.openconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open Garmin Connect"))),
+    "android.source.garmin.openconnectiq" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e6563746971", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open Connect IQ Store"))),
+    "android.source.garmin.updateconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e757064617465636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect"))),
+    "android.source.garmin.watchfull" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch's storage is full. keep your watch near this phone so saved audio can move."))),
     "android.source.getting.ready.connecting.journal" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e72656164792e636f6e6e656374696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready. connecting to your journal."))),
     "android.source.getting.ready" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e7265616479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready…"))),
     "android.source.give.tile.home" to PhoneMessage("m616e64726f69642e736f757263652e676976652e74696c652e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "give this a tile on home"))),
@@ -58,8 +62,4 @@ internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
     "android.source.turn.any.time" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616e792e74696d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn it on any time."))),
     "android.source.unknownjournal" to PhoneMessage("m616e64726f69642e736f757263652e756e6b6e6f776e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unknown journal"))),
     "android.source.waitingwatch" to PhoneMessage("m616e64726f69642e736f757263652e77616974696e677761746368", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for your watch"))),
-    "android.source.watch.updateplayservices" to PhoneMessage("m616e64726f69642e736f757263652e77617463682e757064617465706c61797365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Google Play services"))),
-    "android.source.watch.updatesolstone" to PhoneMessage("m616e64726f69642e736f757263652e77617463682e757064617465736f6c73746f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update the solstone app"))),
-    "android.source.while.solstone.app.takes.photo" to PhoneMessage("m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e70686f746f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "while this is on, the solstone app takes a photo from your rear camera every minute and adds it to your journal."))),
-    "android.source.while.solstone.app.takes.video" to PhoneMessage("m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "while this is on, the solstone app takes in video of the app or screen you choose, including while you use other apps. it stays on this device until it can reach your journal."))),
 )
