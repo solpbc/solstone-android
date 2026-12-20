@@ -195,3 +195,12 @@ private fun WelcomeStory(tablet: Boolean, modifier: Modifier) {
         }
     }
 }
+
+@Composable
+fun PhoneJournalPrerequisite(history: Boolean = false) {
+    Text(
+        phoneText(if (history) "android.setup.local.history" else "android.setup.local.ask"),
+        Modifier.padding(16.dp).testTag("journalPrerequisite"),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
