@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- on the "your journal" screen, the line under "i already have a journal" now says "paste a pairing link or scan a code" to match the "connect your journal" screen it opens.
+
 ## [2.1.77] - 2026-12-20
 
 ### Added
