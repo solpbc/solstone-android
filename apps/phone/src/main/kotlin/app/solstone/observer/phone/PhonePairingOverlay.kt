@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -361,10 +362,12 @@ private fun PhonePairingEntry(
     ) {
         Text(
             phoneText("android.setup.local.connecttitle"), Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.headlineMedium,
         )
         Text(
             phoneText("android.setup.local.dashboard"), Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.bodyLarge,
         )
         PairingHelp(Modifier.align(Alignment.Start))
@@ -450,6 +453,7 @@ private fun PairingHelp(modifier: Modifier = Modifier) {
     if (expanded) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { expanded = false },
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(phoneText("android.setup.local.dashboard"))
@@ -459,7 +463,13 @@ private fun PairingHelp(modifier: Modifier = Modifier) {
                 }
             },
             confirmButton = {
-                Button(onClick = { expanded = false }) { Text(phoneText("android.import.done")) }
+                Button(
+                    onClick = { expanded = false },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                ) { Text(phoneText("android.import.done")) }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { expanded = false; create() }) {
