@@ -1,7 +1,7 @@
 # Android string catalog
 
 Phone and Wear OS copy are authored in `catalog/source/en-US.ftl`, with translator context
-and argument contracts in `catalog/meta/`. Only `en-US` ships. The phone's push messages remain a separate shared contract in `contracts/push-i18n/`.
+and argument contracts in `catalog/meta/`. Production includes `en-US`, `de`, `es-419`, `fr`, `hi`, `it`, `my`, `te`, `th` and `zh-Hans`. The phone's push messages remain a separate shared contract in `contracts/push-i18n/`.
 
 ## Edit and regenerate
 
@@ -76,9 +76,9 @@ translated display labels, including `watch`.
 The phone follows the system language on Android 8 through 12. On Android 13
 and later, Android's per-app language setting can override it. There is no
 separate in-app language picker. Activities retain normal locale recreation;
-Compose and Views resolve fresh text. Both notification channels are renamed
-at startup and after a locale broadcast, and a running service refreshes its
-notification. Existing channel settings and IDs stay intact.
+Compose and Views resolve fresh text. All four notification channels are renamed at startup and on configuration
+change (the locale receiver currently omits the export download channel), and a
+running service refreshes its notification. Existing channel settings and IDs stay intact.
 
 A generated resource marker lets Android choose the best supported locale for
 each bundle. The reader uses that locale for plural selection as well as text:
@@ -138,4 +138,4 @@ or a system watch face is refused. Test-locale previews stay in scratch builds.
 
 ## Draft locales
 
-Draft locales registered in the pinned locale registry (`development` released, `production` withheld; including `es-419`, `de`, `it` and `te`) keep their draft translations in `catalog/translations/<locale>.ftl` (or sharded files under `catalog/translations/<locale>/`), and production builds exclude them. Unapproved legal and statutory messages stay absent from draft translation files and fall back to English in development builds. When editing English prose, run `i18n-catalog lock` to refresh `source-lock.json`, copy each changed `source` hash into its sidecar `source_revision`, and do not pass `--acknowledge <locale>` for any draft locale: leaving prior acknowledgments untouched marks edited draft entries stale until a translator updates them.
+Any future draft locale registered in the pinned locale registry (`tier: "draft"`; `development` released, `production` withheld) keeps its draft translations in `catalog/translations/<locale>.ftl` (or sharded files under `catalog/translations/<locale>/`), and production builds exclude it. The nine translated locales (`de`, `es-419`, `fr`, `hi`, `it`, `my`, `te`, `th` and `zh-Hans`) are released in production alongside `en-US`. Unapproved legal and statutory messages stay absent from translation files for draft and ordinary release locales and fall back to English in development and production builds. When editing English prose, run `i18n-catalog lock i18n/catalog` to refresh `source-lock.json`, copy each changed `source` hash into its sidecar `source_revision`, and do not pass `--acknowledge <locale>` for any locale whose translation you have not updated: leaving prior acknowledgments untouched marks edited entries stale until a translator updates them.
