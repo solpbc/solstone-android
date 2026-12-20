@@ -80,7 +80,6 @@ fun PhoneObserverScreen(
     onConnectJournal: () -> Unit = {},
     onOpenJournal: () -> Unit = onConnectJournal,
     onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     journalPaired: Boolean = false,
     journalMarkPresentation: JournalMarkPresentation = JournalMarkPresentation.Generic,
@@ -152,7 +151,6 @@ fun PhoneObserverScreen(
         onConnectJournal = onConnectJournal,
         onOpenJournal = onOpenJournal,
         onSetOneUp = onSetOneUp,
-        onSendLink = onSendLink,
         onAlreadyHaveOne = onAlreadyHaveOne,
         journalPaired = journalPaired,
         journalMarkPresentation = journalMarkPresentation,
@@ -232,7 +230,6 @@ internal fun PhoneObserverScreen(
     onConnectJournal: () -> Unit = {},
     onOpenJournal: () -> Unit = onConnectJournal,
     onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     journalPaired: Boolean = false,
     journalMarkPresentation: JournalMarkPresentation = JournalMarkPresentation.Generic,
@@ -359,13 +356,14 @@ internal fun PhoneObserverScreen(
     val shelfOpen = paneStates.isOpen(PhonePane.SHELF)
     val paneModel = paneStatus ?: status
     val top = detailStack.toList().lastOrNull()
+    val hasImportWaiting = importState.rows.isNotEmpty() || importState.interrupted
     val statusContentVisible = phoneStatusContentVisible(
         sheetOpen = statusOpen,
         pairingOpen = pairingOpen,
         splitDrawn = renderSplit,
         statusDetailForeground = top == null && (
             defaultDetailStatus is PhoneDefaultDetailStatus.Paired ||
-                (defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired && defaultDetailStatus.hasWaiting)
+                (defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired && (defaultDetailStatus.hasWaiting || hasImportWaiting))
             ),
     )
     LaunchedEffect(statusContentVisible) {
@@ -710,7 +708,6 @@ internal fun PhoneObserverScreen(
                                 journalVersion = status?.journalVersion,
                                 onToggle = onToggle,
                                 onSetOneUp = withHaptic(onSetOneUp),
-                                onSendLink = withHaptic(onSendLink),
                                 onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
                                 unknownJournals = unknownJournalsBinding,
                                 modifier = Modifier.padding(paddingValues),
@@ -813,7 +810,6 @@ internal fun PhoneObserverScreen(
                     journalVersion = status?.journalVersion,
                     onToggle = onToggle,
                     onSetOneUp = withHaptic(onSetOneUp),
-                    onSendLink = withHaptic(onSendLink),
                     onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
                     unknownJournals = unknownJournalsBinding,
                     modifier = modifier.padding(paddingValues),

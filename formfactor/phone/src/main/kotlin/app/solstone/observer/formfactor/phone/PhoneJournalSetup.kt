@@ -57,7 +57,6 @@ private val SetupMaxWidth = 560.dp
 @Composable
 fun PhoneJournalSetup(
     onSetOneUp: () -> Unit,
-    onSendLink: () -> Unit,
     onAlreadyHaveOne: () -> Unit,
     modifier: Modifier = Modifier,
     showsDataLine: Boolean = true,

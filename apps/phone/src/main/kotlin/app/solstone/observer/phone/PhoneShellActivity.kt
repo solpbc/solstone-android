@@ -2812,7 +2812,6 @@ class PhoneShellActivity : ComponentActivity() {
                 },
                 onGrantPermissions = { sourceId -> routePermissionRequest(sourceId, priorWishFor(sourceId)) },
                 onSetOneUp = { installPickerOpen = true },
-                onSendLink = { installPickerOpen = true },
                 onAlreadyHaveOne = {
                     pairingViewModel.dispatch(PhonePairingEvent.OpenEntry, container.controller, stores)
                 },

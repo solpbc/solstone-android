@@ -63,7 +63,6 @@ fun PhoneYourJournalPane(
     onForgetJournal: () -> Unit = {},
     mutationFailed: Boolean = false,
     onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     modifier: Modifier = Modifier,
 ) {
@@ -82,7 +81,6 @@ fun PhoneYourJournalPane(
                 Spacer(Modifier.height(ShellMetrics.sectionGap))
                 PhoneJournalSetup(
                     onSetOneUp = onSetOneUp,
-                    onSendLink = onSendLink,
                     onAlreadyHaveOne = onAlreadyHaveOne,
                 )
             }

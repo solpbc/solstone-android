@@ -21,14 +21,12 @@ class PhoneJournalSetupComposeTest {
     @Test
     fun setupButtonsPublishVariantSemanticsAndHandleClicks() {
         var setOneUpClicks = 0
-        var sendLinkClicks = 0
         var alreadyHaveOneClicks = 0
 
         composeRule.setContent {
             MaterialTheme {
                 PhoneJournalSetup(
                     onSetOneUp = { setOneUpClicks++ },
-                    onSendLink = { sendLinkClicks++ },
                     onAlreadyHaveOne = { alreadyHaveOneClicks++ },
                 )
             }
@@ -50,12 +48,10 @@ class PhoneJournalSetupComposeTest {
 
         setOneUpNode.performClick()
         assertEquals(1, setOneUpClicks)
-        assertEquals(0, sendLinkClicks)
         assertEquals(0, alreadyHaveOneClicks)
 
         alreadyHaveNode.performClick()
         assertEquals(1, setOneUpClicks)
-        assertEquals(0, sendLinkClicks)
         assertEquals(1, alreadyHaveOneClicks)
     }
 }

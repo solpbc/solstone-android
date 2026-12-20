@@ -73,7 +73,6 @@ internal fun PhoneDefaultDetailPane(
     onOpenUnknownJournal: (String?) -> Unit = {},
     onPairAgain: () -> Unit = {},
     onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
 ) {
     Box(
@@ -128,7 +127,6 @@ internal fun PhoneDefaultDetailPane(
                     PhoneYourJournalPane(
                         onConnectJournal = onConnectJournal,
                         onSetOneUp = onSetOneUp,
-                        onSendLink = onSendLink,
                         onAlreadyHaveOne = onAlreadyHaveOne,
                         modifier = Modifier.fillMaxSize(),
                     )

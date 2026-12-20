@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,7 +65,8 @@ internal fun WholeWordText(
 ) {
     val resolved = LocalTextStyle.current.merge(style)
     val fontScale = LocalDensity.current.fontScale
-    var factor by remember(text, resolved, preferSingleLineMinFactor) { mutableFloatStateOf(1f) }
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    var factor by remember(text, resolved, preferSingleLineMinFactor, screenWidthDp) { mutableFloatStateOf(1f) }
     val fitted = if (factor < 1f && resolved.fontSize.isSpecified) {
         resolved.copy(
             fontSize = resolved.fontSize * factor,

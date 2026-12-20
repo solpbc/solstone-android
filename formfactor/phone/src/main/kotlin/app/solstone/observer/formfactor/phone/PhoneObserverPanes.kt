@@ -102,7 +102,6 @@ internal fun PhoneDetailPane(
     journalVersion: JournalVersionReading? = null,
     onToggle: (String, app.solstone.observer.harness.SourceWish) -> Unit = { _, _ -> },
     onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     unknownJournals: UnknownJournalsBinding = UnknownJournalsBinding(),
     onDashboardLock: (() -> Unit)? = null,
@@ -171,7 +170,6 @@ internal fun PhoneDetailPane(
             journalVersion = journalVersion,
             onToggle = onToggle,
             onSetOneUp = onSetOneUp,
-            onSendLink = onSendLink,
             onAlreadyHaveOne = onAlreadyHaveOne,
             unknownJournals = unknownJournals,
             modifier = Modifier
@@ -241,7 +239,6 @@ private fun PhoneDetailContent(
     journalVersion: JournalVersionReading? = null,
     onToggle: (String, app.solstone.observer.harness.SourceWish) -> Unit = { _, _ -> },
     onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
     onAlreadyHaveOne: () -> Unit = onConnectJournal,
     unknownJournals: UnknownJournalsBinding = UnknownJournalsBinding(),
     onDashboardLock: (() -> Unit)? = null,
@@ -260,7 +257,6 @@ private fun PhoneDetailContent(
             onPairAgain = onAlreadyHaveOne,
             modifier = modifier,
             onSetOneUp = onSetOneUp,
-            onSendLink = onSendLink,
             onAlreadyHaveOne = onAlreadyHaveOne,
         )
         is PhoneRoute.UnknownJournal -> PhoneUnknownJournalRoute(
@@ -300,7 +296,6 @@ private fun PhoneDetailContent(
             onForgetJournal = onForgetJournal,
             mutationFailed = journalMutationFailed && !journalMutationFromThisDevice,
             onSetOneUp = onSetOneUp,
-            onSendLink = onSendLink,
             onAlreadyHaveOne = onAlreadyHaveOne,
             modifier = modifier,
         )
@@ -312,7 +307,6 @@ private fun PhoneDetailContent(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 PhoneJournalSetup(
                     onSetOneUp = onSetOneUp,
-                    onSendLink = onSendLink,
                     onAlreadyHaveOne = onAlreadyHaveOne,
                     showsDataLine = !journalPaired,
                 )
@@ -406,7 +400,7 @@ private fun PhoneDetailContent(
                 when {
                     !LocalJournalConfirmed.current -> {
                         PhoneJournalPrerequisite()
-                        PhoneJournalSetup(onSetOneUp, onSendLink, onAlreadyHaveOne)
+                        PhoneJournalSetup(onSetOneUp, onAlreadyHaveOne)
                     }
                     glow == null -> PaneNote(
                         phoneText("android.shortcut.glow.unavailable"),
