@@ -33,25 +33,27 @@ appId: app.solstone.observer.phone
     permissions:
       all: deny
 
-# The welcome card an owner meets. Nothing has been asked for yet.
+# The welcome an owner meets. Nothing has been asked for yet.
 - extendedWaitUntil:
     visible:
-      text: "i already have one"
+      text: "i already have a journal"
     timeout: 20000
 
 # 🔴 The A1 path. Connecting a journal you already have must reach the system camera prompt —
-# not a camera. Since 2.1.26 (`74028cd`, H8) "open the setup page" is the main button and the
-# "i already have one" door's "connect" first explains what to scan, with nothing asked yet; the
-# prompt comes only from "scan a code". So this leg proves both: the explainer is up with no system
-# prompt over it, and the prompt follows the tap. (Before H8 the tap went straight to the prompt;
-# against H8 the old wait could be met by the deck's own "camera" card behind the overlay, with no
-# prompt.)
-- scrollUntilVisible:
-    element:
-      text: "connect"
-    direction: DOWN
+# not a camera. Since the local welcome (2.1.77) the "i already have a journal" door opens the
+# connect screen, whose "scan a code" opens the explainer with nothing asked yet; the prompt comes
+# only from the explainer's own "scan a code". So this leg proves both: the explainer is up with no
+# system prompt over it, and the prompt follows the tap. (Before the welcome the door's "connect"
+# opened the explainer; "connect" on the connect screen is now the link button and stays off until
+# a link is entered.)
 - tapOn:
-    text: "connect"
+    text: "i already have a journal"
+- extendedWaitUntil:
+    visible:
+      text: "connect your journal"
+    timeout: 15000
+- tapOn:
+    text: "scan a code"
 
 - extendedWaitUntil:
     visible:
@@ -91,19 +93,24 @@ appId: app.solstone.observer.phone
           text: ".*Camera error.*"
 
 # Back out to the shell and prove the deck is still the deck: a declined permission is not a
-# broken app, and no source may have been turned on by the asking.
+# broken app, and no source may have been turned on by the asking. Since the local welcome (2.1.77)
+# Back lands on the welcome, the deck sits behind "let's start remembering", and camera stays out
+# of the unpaired home until it is active, so a camera tile on this home would mean the asking
+# turned it on.
 - back
 - extendedWaitUntil:
     visible:
       text: "welcome to solstone."
     timeout: 15000
-# Since 2.1.39 the two doors sit between the welcome card and the source cards, so on a
-# 1080x2340 phone the camera card starts below the fold: scroll to it, then assert it.
-- scrollUntilVisible:
-    element:
-      text: "camera"
-    direction: DOWN
+- tapOn:
+    text: "let's start remembering"
+- extendedWaitUntil:
+    visible:
+      text: "import"
+    timeout: 15000
 - assertVisible:
+    text: "audio"
+- assertNotVisible:
     text: "camera"
 
 # ⛔ The camera source's on/off state is NOT assertable through this instrument, and a bare
@@ -114,8 +121,8 @@ appId: app.solstone.observer.phone
 # Measured 2026-09-20 on the A36: the card visibly reads "off / turn it on any time." while
 # the only node in the hierarchy is `content-desc="camera"`.
 #
-# ✅ What still proves "no source was turned on by the asking" is the screenshot below,
-# retained per run in artifacts/hitl/. ⛔ Do not re-add a text assertion on the state word;
-# it will fail against a correct product, which is what it did on this flow's first ever
-# execution.
+# ✅ The camera tile's absence above covers camera; the screenshot below, retained per run in
+# artifacts/hitl/, covers the state word and the other sources. ⛔ Do not re-add a text
+# assertion on the state word; it will fail against a correct product, which is what it did on
+# this flow's first ever execution.
 - takeScreenshot: artifacts/hitl/fresh-install-deck-after-decline
