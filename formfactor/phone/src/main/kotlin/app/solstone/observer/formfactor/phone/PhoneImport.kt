@@ -899,18 +899,6 @@ private fun ImportReviewRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (!LocalJournalConfirmed.current && row.kind == ImportRowKind.WAITING) {
-            val details = listOfNotNull(
-                row.savedAtMs?.takeIf { it > 0L }?.let {
-                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-                        .format(java.util.Date(it))
-                },
-                row.bytesTotal.takeIf { it > 0L }?.let { formatPhoneByteSize(it) },
-            )
-            if (details.isNotEmpty()) {
-                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = shellSecondaryInk)
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             ImportStateMarker(kind = markerKind)
             Spacer(Modifier.width(8.dp))
@@ -1217,6 +1205,23 @@ private fun ImportItemRow(row: PhoneImportRow, actions: PhoneImportActions, onAs
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (!LocalJournalConfirmed.current && (row.kind == ImportRowKind.WAITING || row.kind == ImportRowKind.GOING_AGAIN)) {
+            val details = listOfNotNull(
+                row.savedAtMs?.takeIf { it > 0L }?.let {
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                        .format(java.util.Date(it))
+                },
+                row.bytesTotal.takeIf { it > 0L }?.let { formatPhoneByteSize(it, context) },
+            )
+            if (details.isNotEmpty()) {
+                Text(
+                    details.joinToString(" · "),
+                    modifier = Modifier.testTag("importItem-${row.id}-metadata"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = shellSecondaryInk,
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             ImportStateMarker(kind = markerKind)
             Spacer(Modifier.width(8.dp))

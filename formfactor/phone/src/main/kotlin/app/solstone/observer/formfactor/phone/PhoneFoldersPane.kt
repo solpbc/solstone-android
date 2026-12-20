@@ -598,14 +598,11 @@ internal fun PhoneFolderDetailPane(
         if (folder == null) onBack()
     }
     if (folder == null) return
-    if (folder.mode == FolderMode.SETTING_UP && !LocalJournalConfirmed.current) {
-        PhonePaneScaffold(modifier) { PhoneJournalPrerequisite(history = true) }
-        return
-    }
+    val canSetUp = LocalJournalConfirmed.current
 
     // The preview lives only in memory. A folder still in setup comes back without one after
     // the process restarts or a new pairing returns it to setup, so ask for it here.
-    val needsPreview = folder.mode == FolderMode.SETTING_UP && folder.preview == null
+    val needsPreview = canSetUp && folder.mode == FolderMode.SETTING_UP && folder.preview == null
     LaunchedEffect(folder.id, needsPreview) {
         if (needsPreview) binding.onRefreshPreview(folder.id, folder.selectedSpan)
     }
@@ -615,10 +612,10 @@ internal fun PhoneFolderDetailPane(
     val verdict = folderSummaryState(folder, state.folderPhotosCapability)
     val photosUi = resolveFolderPhotosUi(state, folder, catalogBinding.journalOpenable)
     var showKindsError by remember(folder.id) { mutableStateOf(false) }
-    var overlapOverridden by remember(folder.id) { mutableStateOf(false) }
+    var overlapOverridden by remember(folder.id, canSetUp) { mutableStateOf(false) }
     var showRemoveDialog by remember(folder.id) { mutableStateOf(false) }
-    var bringOlderOpen by remember(folder.id) { mutableStateOf(false) }
-    var pendingPhotoLocationDialog by remember(folder.id) { mutableStateOf<PendingPhotoLocationAction?>(null) }
+    var bringOlderOpen by remember(folder.id, canSetUp) { mutableStateOf(false) }
+    var pendingPhotoLocationDialog by remember(folder.id, canSetUp) { mutableStateOf<PendingPhotoLocationAction?>(null) }
 
     PhonePaneScaffold(
         modifier
@@ -648,9 +645,11 @@ internal fun PhoneFolderDetailPane(
             }
         }
 
+        if (!canSetUp) PhoneJournalPrerequisite(history = true)
+
         // Overlap warning during setup (O1-O4)
         val overlap = folder.overlap
-        if (folder.mode == FolderMode.SETTING_UP && overlap != null && !overlapOverridden) {
+        if (canSetUp && folder.mode == FolderMode.SETTING_UP && overlap != null && !overlapOverridden) {
             Spacer(Modifier.height(ShellMetrics.sectionSpacing))
             PaneCard(Modifier.testTag("folderOverlapWarning")) {
                 Column(
@@ -689,7 +688,7 @@ internal fun PhoneFolderDetailPane(
         }
 
         // Mode-specific body
-        if (folder.mode == FolderMode.SETTING_UP) {
+        if (canSetUp && folder.mode == FolderMode.SETTING_UP) {
             FolderKindsSection(
                 folder = folder,
                 isEditingActive = false,
@@ -795,7 +794,7 @@ internal fun PhoneFolderDetailPane(
             ) {
                 Text(confirmText)
             }
-        } else {
+        } else if (folder.mode != FolderMode.SETTING_UP) {
             // Steady-state status notes
             when {
                 folder.mode == FolderMode.PAUSED || folder.pausedByApp ->
@@ -877,7 +876,7 @@ internal fun PhoneFolderDetailPane(
                             modifier = Modifier.testTag("folderTurnOffButton"),
                         ) { Text(phoneText("android.folders.turn.off")) }
                     }
-                    FolderMode.OFF -> {
+                    FolderMode.OFF -> if (canSetUp) {
                         Button(
                             onClick = { binding.onTurnOn(folder.id) },
                             modifier = Modifier.testTag("folderTurnOnButton"),
@@ -888,7 +887,7 @@ internal fun PhoneFolderDetailPane(
             }
 
             // Bring in older files (PV15)
-            if (folder.mode == FolderMode.ON && folder.attention == null) {
+            if (canSetUp && folder.mode == FolderMode.ON && folder.attention == null) {
                 Spacer(Modifier.height(ShellMetrics.sectionSpacing))
                 if (!bringOlderOpen) {
                     TextButton(
@@ -993,14 +992,16 @@ internal fun PhoneFolderDetailPane(
                 folder = folder,
                 facets = state.facets,
                 facetsState = state.facetsState,
-                paired = state.paired,
+                paired = canSetUp && state.paired,
                 offline = state.offline,
                 capability = state.capability,
                 isSetup = false,
                 onSelectFacet = { binding.onSetFacet(folder.id, it) },
             )
+        }
 
-            // Facts card
+        // Existing setup records can still have waiting items after a journal is removed.
+        if (folder.mode != FolderMode.SETTING_UP || !canSetUp) {
             PaneSectionTitle(phoneText("android.screenshots.folder"))
             PaneCard {
                 PaneFactRow(
@@ -1155,6 +1156,7 @@ private fun FolderKindsSection(
     )
     PaneCard(Modifier.testTag("folderKindsCard")) {
         rows.forEachIndexed { index, (kind, label, desc) ->
+            if (kind == FileKind.PHOTO && !folder.kinds.photos && !LocalJournalConfirmed.current) return@forEachIndexed
             if (index > 0) PaneRowDivider()
             PaneSwitchRow(
                 label = label,
@@ -1287,11 +1289,9 @@ private fun FolderPhotosSection(
     onTurnOnPhotoLocations: () -> Unit,
     onOpenPhotoLocationsSettings: () -> Unit,
 ) {
-    if (!LocalJournalConfirmed.current && !folder.photoPathOptedIn) {
-        PhoneJournalPrerequisite(history = true)
-        return
-    }
-    var historyChooserOpen by remember(folder.id) { mutableStateOf(false) }
+    val canSetUp = LocalJournalConfirmed.current
+    if (!canSetUp && !folder.photoPathOptedIn) return
+    var historyChooserOpen by remember(folder.id, canSetUp) { mutableStateOf(false) }
     val estimates = folder.photoStatus?.historyEstimates.orEmpty()
     val defaultRangeKey = HISTORICAL_PHOTO_RANGE_KEYS.firstOrNull { key ->
         val est = estimates[key]
@@ -1317,7 +1317,7 @@ private fun FolderPhotosSection(
             onCheckedChange = onToggleOptIn,
             switchModifier = Modifier.testTag("folderPhotosOptInSwitch"),
         )
-        if (spec.showControls) {
+        if (canSetUp && spec.showControls) {
             PaneRowDivider()
             PaneSwitchRow(
                 label = phoneText("android.folders.photos.keep.originals"),
@@ -1331,7 +1331,7 @@ private fun FolderPhotosSection(
                 switchModifier = Modifier.testTag("folderPhotosKeepOriginalsSwitch"),
             )
         }
-        if (spec.showPhotoLocationsRow) {
+        if (canSetUp && spec.showPhotoLocationsRow) {
             val openSettings = photoLocationState == PhotoLocationAccessState.OPEN_SETTINGS
             PaneRowDivider()
             Column(
@@ -1394,7 +1394,7 @@ private fun FolderPhotosSection(
         modifier = Modifier.testTag("folderPhotosOptInNote"),
     )
 
-    if (spec.showControls) {
+    if (canSetUp && spec.showControls) {
         Spacer(Modifier.height(ShellMetrics.sectionGap))
         Text(
             text = phoneText("android.folders.photos.interpretation"),
@@ -1510,10 +1510,7 @@ private fun FolderPhotosSection(
                     }
                 }
 
-                if (!LocalJournalConfirmed.current && (spec.showScanOlderPhotos || spec.showPhoneHistoryBackfill)) {
-                    PhoneJournalPrerequisite(history = true)
-                }
-                if (LocalJournalConfirmed.current && spec.showScanOlderPhotos) {
+                if (canSetUp && spec.showScanOlderPhotos) {
                     OutlinedButton(
                         onClick = onScanOlderPhotos,
                         modifier = Modifier.testTag("folderPhotosScanOlderButton"),
@@ -1522,7 +1519,7 @@ private fun FolderPhotosSection(
                     }
                 }
 
-                if (LocalJournalConfirmed.current && spec.showPhoneHistoryBackfill) {
+                if (canSetUp && spec.showPhoneHistoryBackfill) {
                     if (!historyChooserOpen) {
                         OutlinedButton(
                             onClick = { historyChooserOpen = true },
@@ -1544,7 +1541,7 @@ private fun FolderPhotosSection(
                     }
                 }
 
-                if (spec.showJournalLink) {
+                if (canSetUp && spec.showJournalLink) {
                     val isChoose = status?.state == PhotoCollectionState.SETTING_UP && status.substate == "choose"
                     if (isChoose) {
                         Button(

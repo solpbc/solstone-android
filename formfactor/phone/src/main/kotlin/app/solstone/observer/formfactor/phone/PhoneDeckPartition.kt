@@ -54,7 +54,8 @@ internal fun isWatchSourceAttention(watchPage: WatchSourcePageModel?): Boolean =
  * healthy background feeders folded into `running quietly (N)` ([DeckPartition.quietSources]).
  *
  * Rules:
- * - Interactive sources (`audio`, `camera`, `screen`) always stay on the Home grid.
+ * - Local Home leads with audio, screen and location. Camera stays in Add more until active.
+ * - Paired Home keeps audio, camera and screen on the grid.
  * - Background feeders in `OFF` or `READY_TO_SET_UP` stay out of Home (in `+ add more`).
  * - Background feeders in `NEEDS_ATTENTION`, `PAUSED`, `SETTING_UP`, or watch hardware fault
  *   always promote onto the visible Home grid — never hidden inside `running quietly`.
@@ -84,8 +85,9 @@ internal fun partitionDeckSources(
         val active = isActiveLocalState(state)
         if (active) totalActiveCount++
 
+        if (localStart && !active && status.sourceId == "camera") continue
         val isBackground = status.sourceId in BACKGROUND_FEEDER_SOURCE_IDS
-        if (!isBackground || (localStart && !active && status.sourceId == "location")) {
+        if (!isBackground || (localStart && status.sourceId == "location")) {
             // Interactive sources and non-feeder entries stay on the visible grid.
             visibleOnHome += status
             continue
@@ -98,6 +100,18 @@ internal fun partitionDeckSources(
         val watchFault = status.sourceId == WatchCourierStrings.WATCH && isWatchSourceAttention(watchPage)
         if (state == SourceState.ON && !watchFault) {
             healthyBackgroundFeeders += status
+        }
+    }
+
+    if (localStart) {
+        // Screen is registered after the background sources. Keep the other entries in registry order.
+        visibleOnHome.sortBy {
+            when (it.sourceId) {
+                "audio" -> 0
+                "screen" -> 1
+                "location" -> 2
+                else -> 3
+            }
         }
     }
 

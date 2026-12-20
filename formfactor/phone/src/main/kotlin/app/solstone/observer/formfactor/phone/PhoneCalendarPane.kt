@@ -84,8 +84,15 @@ private val historyChoices get() = listOf(
 internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceState? = null) {
     val binding = LocalPhoneCalendar.current
     val state = binding.state
-    if (!LocalJournalConfirmed.current && !state.enabled && !state.resume) {
-        PhonePaneScaffold(modifier) { PhoneJournalPrerequisite(history = true) }
+    val canSetUp = LocalJournalConfirmed.current
+    if (!canSetUp && !state.enabled && !state.resume) {
+        PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.CalendarSetup) }) {
+            PhoneJournalPrerequisite(history = true)
+            PhoneIntakeFactRows("calendar")
+            if (binding.heldForJournal) {
+                PaneNote(phoneText("android.calendar.journal.needs.update.before.these"))
+            }
+        }
         return
     }
     val sharedAtOpen = otherDevices("calendar", verdict).isNotEmpty()
@@ -117,30 +124,34 @@ internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceSta
         }
         PhoneIntakeFactRows("calendar")
         SharedSourceFacts("calendar", verdict)
-        PaneNote(phoneText("android.calendar.history.with.one.year.ahead"))
-        PaneCard {
-            historyChoices.forEach { (kind, label) ->
-                Row(Modifier.fillMaxWidth().selectable(selected = state.history == kind,
-                    enabled = state.permissionGranted, role = Role.RadioButton,
-                    onClick = { binding.onHistory(kind) }).padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = state.history == kind, onClick = null, enabled = state.permissionGranted)
-                    Text(label, Modifier.padding(start = 8.dp))
+        if (!canSetUp) {
+            PhoneJournalPrerequisite(history = true)
+        } else {
+            PaneNote(phoneText("android.calendar.history.with.one.year.ahead"))
+            PaneCard {
+                historyChoices.forEach { (kind, label) ->
+                    Row(Modifier.fillMaxWidth().selectable(selected = state.history == kind,
+                        enabled = state.permissionGranted, role = Role.RadioButton,
+                        onClick = { binding.onHistory(kind) }).padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = state.history == kind, onClick = null, enabled = state.permissionGranted)
+                        Text(label, Modifier.padding(start = 8.dp))
+                    }
                 }
             }
-        }
-        if (state.history == "ALL") {
-            PaneNote(phoneText("android.calendar.all.only.history.phone.s"))
-        }
-        if (state.rows.isNotEmpty()) {
-            PaneCard {
-                state.rows.forEach { row ->
-                    PaneSwitchRow(
-                        label = row.name,
-                        checked = row.selected,
-                        onCheckedChange = { binding.onSelected(row.id, it) },
-                        subLine = row.count?.toString(),
-                    )
+            if (state.history == "ALL") {
+                PaneNote(phoneText("android.calendar.all.only.history.phone.s"))
+            }
+            if (state.rows.isNotEmpty()) {
+                PaneCard {
+                    state.rows.forEach { row ->
+                        PaneSwitchRow(
+                            label = row.name,
+                            checked = row.selected,
+                            onCheckedChange = { binding.onSelected(row.id, it) },
+                            subLine = row.count?.toString(),
+                        )
+                    }
                 }
             }
         }
@@ -153,7 +164,7 @@ internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceSta
         if (state.countValue != null) {
             PaneFactRow(label = phoneText("android.calendar.events.check"), value = state.countValue.toString())
         }
-        if (state.confirmEnabled) {
+        if (state.confirmEnabled && (canSetUp || state.resume)) {
             TextButton(onClick = binding.onPrimary) {
                 Text(if (state.enabled) phoneText("android.calendar.check.now") else if (state.resume) phoneText("android.calendar.resume.calendar") else phoneText("android.calendar.add.these.journal"))
             }

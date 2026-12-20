@@ -124,6 +124,22 @@ class PhonePairingSessionTest {
     }
 
     @Test
+    fun openEntryWaitsForAnExplicitScanAndPreservesAnActiveSession() {
+        val entry = reducePhonePairing(PhonePairingState(), PhonePairingEvent.OpenEntry)
+        assertTrue(entry.state.session is PhonePairingSession.Entry)
+        assertNull(entry.state.session.stagedCanonical)
+        assertNull(entry.dial)
+
+        val staged = entry.state.copy(session = PhonePairingSession.Entry(canonical, invalidSubmit = false, outcome = null))
+        assertEquals(staged, reducePhonePairing(staged, PhonePairingEvent.OpenEntry).state)
+        val scan = reducePhonePairing(staged, PhonePairingEvent.OpenScan)
+        assertTrue(scan.state.session is PhonePairingSession.Scanning)
+        assertEquals(canonical, scan.state.session.stagedCanonical)
+        assertEquals(scan.state, reducePhonePairing(scan.state, PhonePairingEvent.OpenEntry).state)
+        assertNull(scan.dial)
+    }
+
+    @Test
     fun openScanAndCloseScanTransitions() {
         val closed = PhonePairingState()
         val stepOpen = reducePhonePairing(closed, PhonePairingEvent.OpenScan)

@@ -131,17 +131,15 @@ fun screenshotsSourceSubLine(state: PhoneScreenshotsState, paired: Boolean): Str
 internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: SourceState? = null) {
     val binding = LocalPhoneScreenshots.current
     val s = binding.state
-    if (!LocalJournalConfirmed.current && s.firstSetUp && !s.enabled && !s.accessLost) {
-        PhonePaneScaffold(modifier) { PhoneJournalPrerequisite(history = true) }
-        return
-    }
+    val canSetUp = LocalJournalConfirmed.current
     val now = LocalPhoneStatusNow.current.nowEpochMs()
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.SourceDetail("screenshots")) }) {
         // The verdict leads, as on every source page (mobile-shell § 3).
         verdict?.let { SourceVerdict(it, Modifier.padding(top = ShellMetrics.sectionGap)) }
         PaneNote(A1)
         // A lost grant has its own reason and button (A8); the first-time setup lines would repeat it.
-        if (!s.accessGranted && !s.accessLost) {
+        if (!canSetUp && (!s.confirmed || !s.enabled)) PhoneJournalPrerequisite(history = true)
+        if (canSetUp && !s.accessGranted && !s.accessLost) {
             PaneNote(A2)
             TextButton(onClick = binding.onChoose) { Text(A3) }
             PaneNote(A4)
@@ -150,7 +148,7 @@ internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: Source
             PaneNote(phoneText("android.screenshots.cantreadanymore" , "foldername" to (s.folderName)))
             TextButton(onClick = binding.onChoose) { Text(A8_ACTION) }
         }
-        if (s.accessGranted && !s.confirmed) {
+        if (canSetUp && s.accessGranted && !s.confirmed) {
             PaneNote(S7)
             PaneCard {
                 historyChoices.forEach { (choice, label) ->
@@ -173,8 +171,8 @@ internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: Source
             TextButton(onClick = binding.onConfirm, enabled = !s.counting && s.previewCount != null) { Text(label) }
         }
         // Before the source is on no background check runs, so the page names only opening the app.
-        if (!s.confirmed) PaneNote(A6)
-        if (s.confirmed) {
+        if (canSetUp && !s.confirmed) PaneNote(A6)
+        if (s.enabled || (s.confirmed && canSetUp)) {
             // The switch is the owner's on or off; a pause is its own control, as `off` and `paused` differ.
             PaneSwitchRow(
                 label = phoneText("android.screenshots.screenshots"),
@@ -196,7 +194,7 @@ internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: Source
             }
             if (s.enabled && s.capability == false) PaneNote(S21)
         }
-        if (s.accessGranted && s.countFailed) {
+        if (s.accessGranted && s.countFailed && (canSetUp || s.confirmed)) {
             PaneNote(phoneText(screenshotsCountFailedKey(s.confirmed)))
             TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
         }

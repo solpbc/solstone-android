@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -392,10 +393,25 @@ private fun PhoneDetailContent(
             onBack = onPopDetail,
             modifier = modifier,
         )
-        is PhoneRoute.SourceDetail -> if (top.sourceId == "glow" && !LocalJournalConfirmed.current) {
-            PhonePaneScaffold(modifier) {
-                PhoneJournalPrerequisite()
-                PhoneJournalSetup(onSetOneUp, onSendLink, onAlreadyHaveOne)
+        is PhoneRoute.SourceDetail -> if (top.sourceId == "glow") {
+            PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(top) }) {
+                val glow = LocalPhoneGlow.current
+                when {
+                    !LocalJournalConfirmed.current -> {
+                        PhoneJournalPrerequisite()
+                        PhoneJournalSetup(onSetOneUp, onSendLink, onAlreadyHaveOne)
+                    }
+                    glow == null -> PaneNote(
+                        phoneText("android.shortcut.glow.unavailable"),
+                        Modifier.testTag("glowUnavailable"),
+                    )
+                    else -> PaneNavRow(
+                        label = phoneText("android.glow.settings.title"),
+                        onClick = glow.settings,
+                        subLine = glow.notice,
+                        modifier = Modifier.testTag("glowSettings"),
+                    )
+                }
             }
         } else if (top.sourceId == "calendar") PhoneCalendarPane(modifier, sourceStateIn(loadState, "calendar")) else if (top.sourceId == "obsidian") PhoneObsidianPane(modifier, sourceStateIn(loadState, "obsidian")) else if (top.sourceId == "screenshots") PhoneScreenshotsPane(modifier, sourceStateIn(loadState, "screenshots")) else if (top.sourceId == "folders") PhoneFoldersListPane(
             onOpenFolder = onOpenFolder,

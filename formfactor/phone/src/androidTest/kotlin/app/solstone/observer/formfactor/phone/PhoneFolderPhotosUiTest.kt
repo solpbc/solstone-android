@@ -4,6 +4,9 @@
 package app.solstone.observer.formfactor.phone
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -109,6 +112,81 @@ class PhoneFolderPhotosUiTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun unconfirmedFoldersKeepRecoveryAndRemovalButDoNotStartOrPreview() {
+        var confirmed by mutableStateOf(false)
+        var folder by mutableStateOf(sampleFolder(mode = FolderMode.OFF))
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalJournalConfirmed provides confirmed,
+                LocalPhoneFolders provides PhoneFoldersBinding(
+                    state = PhoneFoldersState(folders = listOf(folder)),
+                    onRefreshPreview = { _, _ -> error("unexpected preview") },
+                    onTurnOn = { calls += "on" },
+                    onRegrantFolder = { calls += "repair" },
+                    onRemove = { calls += "remove" },
+                ),
+            ) { PhoneFolderDetailPane(folder.id, onBack = {}) }
+        }
+        composeRule.onNodeWithTag("folderTurnOnButton").assertDoesNotExist()
+        composeRule.runOnIdle { confirmed = true }
+        composeRule.onNodeWithTag("folderTurnOnButton").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            confirmed = false
+            folder = sampleFolder(mode = FolderMode.SETTING_UP, attention = FolderAttention.PERMISSION_LOST)
+        }
+        composeRule.onNodeWithTag("folderConfirmButton").assertDoesNotExist()
+        composeRule.onNodeWithTag("folderRegrantButton").performScrollTo().performClick()
+        composeRule.onNodeWithTag("folderRemoveButton").performScrollTo().performClick()
+        composeRule.onNodeWithTag("folderRemoveConfirm").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("on", "repair", "remove"), calls) }
+    }
+
+    @Test
+    fun unpairClosesOpenHistoryChoicesWhileKeepingActiveFolderControls() {
+        var confirmed by mutableStateOf(true)
+        var folder by mutableStateOf(sampleFolder(kinds = FolderKinds(photos = true)))
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalJournalConfirmed provides confirmed,
+                LocalPhoneFolders provides PhoneFoldersBinding(
+                    // The source can still have the last journal capability during a transition.
+                    state = PhoneFoldersState(
+                        folders = listOf(folder), paired = true, folderPhotosCapability = true,
+                        photoLocationState = PhotoLocationAccessState.CAN_REQUEST,
+                    ),
+                    onRefreshPreview = { _, _ -> calls += "preview" },
+                    onConfirm = { _, _ -> error("unexpected confirmation") },
+                    onPause = { calls += "pause" },
+                    onResume = { calls += "resume" },
+                    onTurnOff = { calls += "off" },
+                ),
+            ) { PhoneFolderDetailPane(folder.id, onBack = {}) }
+        }
+        composeRule.onNodeWithTag("folderBringOlderButton").performScrollTo().performClick()
+        composeRule.onNodeWithTag("folderBringOlderConfirm").assertExists()
+        composeRule.onNodeWithTag("folderPhotosOptInSwitch").assertExists()
+        composeRule.runOnIdle { confirmed = false }
+        composeRule.onNodeWithTag("folderBringOlderButton").assertDoesNotExist()
+        composeRule.onNodeWithTag("folderBringOlderConfirm").assertDoesNotExist()
+        composeRule.onNodeWithTag("folderPhotosOptInSwitch").assertDoesNotExist()
+        composeRule.onNodeWithTag("folderPauseButton").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            folder = sampleFolder(
+                kinds = FolderKinds(photos = true), photoPathOptedIn = true, hasHeldOutPhotoHistory = true,
+            )
+        }
+        composeRule.onNodeWithTag("folderPhotosStatusCard").assertExists()
+        composeRule.onNodeWithTag("folderPhotosScanOlderButton").assertDoesNotExist()
+        composeRule.onNodeWithTag("folderPhotosLocationsRow").assertDoesNotExist()
+        composeRule.runOnIdle { folder = folder.copy(mode = FolderMode.PAUSED) }
+        composeRule.onNodeWithTag("folderResumeButton").performScrollTo().performClick()
+        composeRule.onNodeWithTag("folderTurnOffButton").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("preview", "pause", "resume", "off"), calls) }
     }
 
     @Test

@@ -29,8 +29,8 @@ class PhoneDeckPartitionAndCatalogLogicTest {
         val sources = listOf(
             src("audio", SourceState.OFF),
             src("camera", SourceState.OFF),
-            src("screen", SourceState.READY_TO_SET_UP),
             src("location", SourceState.OFF),
+            src("screen", SourceState.READY_TO_SET_UP),
             src("calendar", SourceState.READY_TO_SET_UP),
             src("obsidian", SourceState.READY_TO_SET_UP),
             src("screenshots", SourceState.READY_TO_SET_UP),
@@ -40,7 +40,7 @@ class PhoneDeckPartitionAndCatalogLogicTest {
         assertEquals(listOf("audio", "camera", "screen"), result.gridSources.map { it.sourceId })
         assertTrue(result.quietSources.isEmpty())
         val local = partitionDeckSources(sources, localStart = true)
-        assertEquals(listOf("audio", "camera", "screen", "location"), local.gridSources.map { it.sourceId })
+        assertEquals(listOf("audio", "screen", "location"), local.gridSources.map { it.sourceId })
         assertTrue(local.quietSources.isEmpty())
     }
 
@@ -86,6 +86,9 @@ class PhoneDeckPartitionAndCatalogLogicTest {
         val resB = partitionDeckSources(fiveTotal)
         assertEquals(listOf("audio", "camera", "screen"), resB.gridSources.map { it.sourceId })
         assertEquals(listOf("location", "calendar"), resB.quietSources.map { it.sourceId })
+        val local = partitionDeckSources(fiveTotal, localStart = true)
+        assertEquals(listOf("audio", "screen", "location", "camera"), local.gridSources.map { it.sourceId })
+        assertEquals(listOf("calendar"), local.quietSources.map { it.sourceId })
     }
 
     @Test

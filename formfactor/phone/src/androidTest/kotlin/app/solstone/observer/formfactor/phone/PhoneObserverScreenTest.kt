@@ -5,6 +5,7 @@ package app.solstone.observer.formfactor.phone
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -950,22 +951,72 @@ class PhoneObserverScreenTest {
 
     @Test
     fun welcomeStartOpensDeckWithoutConnectingOrChangingSources() {
-        val first = androidx.compose.runtime.mutableStateOf(true)
+        var first by mutableStateOf(true)
+        val toggles = mutableListOf<Pair<String, SourceWish>>()
+        val fresh = SourcesReadModel(
+            observer = ObserverStatus(SourceState.OFF, ReasonCode.UNPAIRED, paired = false),
+            sources = listOf("audio", "camera", "screen", "location").map {
+                SourceStatus(it, SourceWish.Off, SourceState.READY_TO_SET_UP, ReasonCode.NONE, wishExpressed = false)
+            },
+        )
         composeRule.setContent {
-            PhoneObserverScreen(
-                loadState = loaded(audioOn()),
-                showWelcome = first.value,
-                status = null,
-                onStartLocal = { first.value = false },
-                onToggle = { _, _ -> error("implicit grant") },
-                onStartObserving = { error("implicit start") },
-                onConnectJournal = { error("implicit connect") },
-                onConfirmMark = {},
-            )
+            CompositionLocalProvider(LocalJournalConfirmed provides false) {
+                PhoneObserverScreen(
+                    loadState = LoadState.Loaded(fresh),
+                    showWelcome = first,
+                    status = connected().copy(paired = false, online = false),
+                    onStartLocal = { first = false },
+                    onToggle = { id, wish -> toggles += id to wish },
+                    onGrantPermissions = { error("implicit grant") },
+                    onStartObserving = { error("implicit start") },
+                    onConnectJournal = { error("implicit connect") },
+                    onConfirmMark = {},
+                )
+            }
         }
         composeRule.onNodeWithTag("deck").assertDoesNotExist()
         composeRule.onNodeWithTag("welcomeStart").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("deck").assertIsDisplayed()
+        composeRule.onNodeWithTag("sourceTile-audio").assertIsDisplayed()
+        composeRule.onNodeWithTag("sourceTile-location").assertIsDisplayed()
+        composeRule.onNodeWithTag("sourceTile-camera").assertDoesNotExist()
+        composeRule.onNodeWithTag("addMoreTile").performScrollTo().performClick()
+        composeRule.onNodeWithTag("addMoreRow-camera").performScrollTo().performClick()
+        composeRule.runOnIdle { assertTrue(toggles.isEmpty()) }
+        composeRule.onNodeWithTag("sourceDetailSwitch").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("camera" to SourceWish.On), toggles) }
+    }
+
+    @Test
+    fun glowDetailFollowsConfirmationAndAvailabilityWithoutReopeningThePane() {
+        var confirmed by mutableStateOf(false)
+        var settings = 0
+        val glow = PhoneGlowBinding(settings = { settings++ }, open = null, notice = null)
+        var binding by mutableStateOf<PhoneGlowBinding?>(glow)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalJournalConfirmed provides confirmed, LocalPhoneGlow provides binding) {
+                PhoneObserverScreen(
+                    loadState = loaded(),
+                    status = connected().copy(paired = confirmed, online = false),
+                    journalPaired = confirmed,
+                    initial = PhoneRouteStack.Empty.showInDetail(PhoneRoute.SourceDetail("glow")),
+                    onToggle = { _, _ -> error("glow is not a source switch") },
+                    onStartObserving = {},
+                    onConfirmMark = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("journalPrerequisite").assertIsDisplayed()
+        composeRule.onNodeWithTag("glowSettings").assertDoesNotExist()
+        composeRule.runOnIdle {
+            binding = null
+            confirmed = true
+        }
+        composeRule.onNodeWithTag("journalPrerequisite").assertDoesNotExist()
+        composeRule.onNodeWithTag("glowUnavailable").assertIsDisplayed()
+        composeRule.runOnIdle { binding = glow }
+        composeRule.onNodeWithTag("glowSettings").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(1, settings) }
     }
 
     @Test
