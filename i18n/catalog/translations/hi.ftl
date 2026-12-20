@@ -1105,7 +1105,7 @@ android.setup.opensetuppage = सेटअप पेज खोलें
 
 android.setup.photos.files = फ़ोटो और फ़ाइलें
 
-android.setup.scanpairingcode = उसका जोड़ी बनाने का कोड स्कैन करें
+android.setup.scanpairingcode = जोड़ी बनाने का लिंक पेस्ट करें या कोड स्कैन करें
 
 android.setup.send.yourself.link = लिंक अपने पास भेजें
 
@@ -1241,7 +1241,7 @@ android.shellactivity.copyfulllinkchat = अपनी चैट से पूर
 
 android.shellactivity.googleplayservicesneeds = Google Play services पर ध्यान देने की ज़रूरत है। घड़ी से भेजना फिर शुरू करने के लिए फ़ोन की सेटिंग में इसे चालू या अपडेट करें।
 
-android.shellactivity.heldmaterialcouldnot = सहेजा गया डेटा पढ़ा नहीं जा सका। फ़ोन की सेटिंग में स्टोरेज देखें और solstone फिर खोलें।
+android.shellactivity.heldmaterialcouldnot = अभी घड़ी की स्थिति पढ़ी नहीं जा सकी।
 
 android.shellactivity.journaldeliverywaitingcheck = जर्नल में भेजने का काम रुका है। अपने जर्नल के कार्ड से कनेक्शन जाँचें। डेटा इसी फ़ोन पर रहता है।
 
@@ -1351,7 +1351,7 @@ android.source.phonestoragealmostfull = फ़ोन का स्टोरे�
 
 android.source.ready.set.up = सेटअप के लिए तैयार
 
-android.source.reason.couldn.t.reach.journal = आपके जर्नल तक क्यों नहीं पहुँचा, यह साफ़ नहीं है।
+android.source.reason.couldn.t.reach.journal = कारण साफ़ नहीं है।
 
 android.source.recording.couldn.t.be.saved = रिकॉर्डिंग सहेजी नहीं जा सकी
 
@@ -2193,20 +2193,180 @@ android.pairing.approval.yes = हाँ, यह मेरा जर्नल �
 
 android.pairing.approval.keeppaired = जोड़ी बनाए रखें
 
-android.shortcut.audio.short = audio
+android.shortcut.audio.short = ऑडियो
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = ऑडियो शुरू या बंद करें
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = ग्लो खोलें
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = ग्लो टाइप करें
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = ग्लो अभी उपलब्ध नहीं है।
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = आपका जर्नल
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = अपना जर्नल खोलें
 
-android.tile.audio.label = audio
+android.tile.audio.label = ऑडियो
 
-android.tile.glow.label = glow
+android.tile.glow.label = ग्लो
+android.calendar.turn.off = कैलेंडर बंद करें
+android.glow.camera.close.a11y = कैमरा बंद करें
+android.glow.camera.front.a11y = सामने का कैमरा
+android.glow.camera.rear.a11y = पीछे का कैमरा
+android.glow.camera.reopen.a11y = कैमरा चालू करें
+android.glow.camera.single.a11y = एक कैमरा दिखाएँ
+android.glow.camera.split.a11y = दोनों कैमरे दिखाएँ
+android.glow.camera.switch.a11y = कैमरा बदलें
+android.glow.close.a11y = ग्लो बंद करें
+android.glow.editor.placeholder.a11y = टाइप किया गया विचार
+android.glow.guide.footer.android = टाइप करने पर माइक्रोफ़ोन म्यूट हो जाता है। कीबोर्ड खुला हो तो दो बार वापस जाएँ। स्क्रीन लॉक करने या ऐप से बाहर निकलने पर भी ग्लो बंद हो जाता है।
+android.glow.guide.footer.cameras.off = कैमरा चालू होने पर, कैमरा प्रीव्यू को हिलाने के लिए खींचें, या बंद करने के लिए पिंच करके छोटा करें।
+android.glow.guide.footer.shortcuts.android = ग्लो खोलने के लिए solstone आइकन को दबाकर भी रख सकते हैं या ग्लो Quick Settings टाइल जोड़ सकते हैं।
+android.glow.guide.mobile.body.both = वॉइस मोड में आपका माइक्रोफ़ोन चालू रहता है, और ग्लो खुला होने पर दोनों कैमरे चालू रहते हैं। आप जो साझा करें, वह सीधे आपके जर्नल में जाता है। ग्लो आपके जर्नल को आपकी अपनी आवाज़ और चेहरा भी सिखाते हैं।
+android.glow.guide.mobile.body.cameras.off = वॉइस मोड में आपका माइक्रोफ़ोन चालू रहता है, और आपके कैमरे बंद रहते हैं। आप जो साझा करें, वह सीधे आपके जर्नल में जाता है। ग्लो आपके जर्नल को आपकी अपनी आवाज़ सिखाते हैं, और सामने का कैमरा चालू करने पर आपका चेहरा भी।
+android.glow.guide.mobile.body.front = वॉइस मोड में आपका माइक्रोफ़ोन चालू रहता है, और ग्लो खुला होने पर सामने का कैमरा चालू रहता है। आप जो साझा करें, वह सीधे आपके जर्नल में जाता है। ग्लो आपके जर्नल को आपकी अपनी आवाज़ और चेहरा भी सिखाते हैं।
+android.glow.guide.mobile.body.rear = वॉइस मोड में आपका माइक्रोफ़ोन चालू रहता है, और ग्लो खुला होने पर पीछे का कैमरा चालू रहता है। आप जो साझा करें, वह सीधे आपके जर्नल में जाता है। ग्लो आपके जर्नल को आपकी अपनी आवाज़ सिखाते हैं, और सामने का कैमरा चालू होने पर आपका चेहरा भी।
+android.glow.guide.mobile.cta = समझ आ गया
+android.glow.guide.mobile.title = ग्लो कैसे काम करता है
+android.glow.guide.motion.pause.a11y = ऐनिमेशन रोकें
+android.glow.guide.motion.play.a11y = ऐनिमेशन चलाएँ
+android.glow.guide.tile.camera.move.caption = कहीं भी ले जाने के लिए खींचें
+android.glow.guide.tile.camera.move.title = कैमरा हिलाएँ
+android.glow.guide.tile.camera.on.caption = चालू करने के लिए बटन टैप करें
+android.glow.guide.tile.camera.on.title = कैमरा चालू करें
+android.glow.guide.tile.camera.resize.caption = आकार बदलने या बंद करने के लिए पिंच करें
+android.glow.guide.tile.camera.resize.title = आकार बदलें या बंद करें
+android.glow.guide.tile.camera.switch.caption.dual = बाँटने के लिए एक पर टैप करें · चुनने के लिए आधे पर टैप करें
+android.glow.guide.tile.camera.switch.caption.single = सामने या पीछे का कैमरा बदलने के लिए टैप करें
+android.glow.guide.tile.camera.switch.title = कैमरे बदलें
+android.glow.guide.tile.finish.caption.android = ऊपर स्वाइप करें या वापस जाएँ
+android.glow.guide.tile.finish.title = पूरा करें
+android.glow.guide.tile.mode.caption.android = टाइप करने के लिए बीच में · आवाज़ के लिए किनारे पर टैप करें
+android.glow.guide.tile.mode.title = बोलें या टाइप करें
+android.glow.guide.tile.open.caption.android = होम पर स्टेटस बार के नीचे से खींचें
+android.glow.guide.tile.open.title = ग्लो खोलें
+android.glow.home.action.a11y = ग्लो खोलें
+android.glow.home.action.hint.mobile = बोलने, कैमरे इस्तेमाल करने या अपने जर्नल में टाइप करने के लिए एक निजी जगह खोलता है
+android.glow.mode.type.a11y = टाइपिंग पर जाएँ
+android.glow.mode.voice.a11y = वॉइस मोड पर जाएँ
+android.glow.settings.allow.access = पहुँच की अनुमति दें
+android.glow.settings.cameras.both = दोनों कैमरे
+android.glow.settings.cameras.denied = कैमरे की अनुमति बंद है
+android.glow.settings.cameras.front = सामने का कैमरा
+android.glow.settings.cameras.label = कैमरे
+android.glow.settings.cameras.off = बंद
+android.glow.settings.cameras.rear = पीछे का कैमरा
+android.glow.settings.guide.button = दिखाएँ कि ग्लो कैसे काम करता है
+android.glow.settings.inputs.heading = इनपुट
+android.glow.settings.mic.auto = अपने आप
+android.glow.settings.mic.denied = माइक्रोफ़ोन की अनुमति बंद है
+android.glow.settings.mic.label = माइक्रोफ़ोन
+android.glow.settings.open.os.settings = सेटिंग्स खोलें
+android.glow.settings.scene.garden = बगीचा
+android.glow.settings.scene.heading = दृश्य
+android.glow.settings.scene.stars = तारे
+android.glow.settings.sensitivity.heading = आवाज़ की संवेदनशीलता
+android.glow.settings.sensitivity.help = धीमी आवाज़ पर दृश्य कितनी मज़बूती से प्रतिक्रिया देता है।
+android.glow.settings.sensitivity.reset = 3x पर रीसेट करें
+android.glow.settings.title = ग्लो
+android.glow.state.android.os.floor = ग्लो खोलने के लिए android का नया वर्शन चाहिए।
+android.glow.state.android.os.floor.sub = इस डिवाइस पर आपके बाकी स्रोत काम करते रहते हैं।
+android.glow.state.android.webview.floor = ग्लो खोलने के लिए Android System WebView का नया वर्शन चाहिए।
+android.glow.state.android.webview.floor.cta = WebView अपडेट करें
+android.glow.state.both.denied = माइक्रोफ़ोन और कैमरा बंद हैं · सिर्फ़ टाइपिंग
+android.glow.state.camera.busy = कैमरा उपलब्ध नहीं · दूसरा ऐप इसे इस्तेमाल कर रहा है
+android.glow.state.camera.denied.sheet = solstone के लिए कैमरे की अनुमति बंद है। ग्लो में कैमरे इस्तेमाल करने के लिए इसे सेटिंग्स में चालू करें।
+android.glow.state.camera.unavailable = कैमरा उपलब्ध नहीं
+android.glow.state.mic.denied.desktop = माइक्रोफ़ोन बंद है · सिर्फ़ टाइपिंग
+android.glow.state.mic.denied.mobile = माइक्रोफ़ोन बंद है · टाइपिंग मोड
+android.glow.state.mic.lost = माइक्रोफ़ोन का कनेक्शन टूट गया · टाइपिंग पर स्विच हुआ
+android.glow.state.mic.selected.missing = चुना हुआ माइक्रोफ़ोन कनेक्ट नहीं है · सिर्फ़ टाइपिंग
+android.glow.state.mic.selected.missing.mobile = चुना हुआ माइक्रोफ़ोन कनेक्ट नहीं है · टाइपिंग मोड
+android.glow.state.mic.unavailable.alone = माइक्रोफ़ोन उपलब्ध नहीं है · सिर्फ़ टाइपिंग
+android.glow.state.mic.unavailable.mobile = माइक्रोफ़ोन उपलब्ध नहीं है · टाइपिंग मोड
+android.glow.state.not.ready = इस डिवाइस पर ग्लो अभी तैयार नहीं है। इस डिवाइस के आपके जर्नल से कनेक्ट होते ही सेटअप पूरा हो जाएगा।
+android.glow.state.not.ready.retry = फिर कोशिश करें
+android.glow.state.open.failed = अभी ग्लो खुल नहीं सका। थोड़ी देर में फिर कोशिश करें।
+android.glow.state.save.failed.generic = इस डिवाइस पर ग्लो सहेजा नहीं जा सका। थोड़ी देर में फिर कोशिश करें।
+android.glow.state.save.failed.storage.full = स्टोरेज भर जाने से ग्लो सहेजा नहीं जा सका। इस डिवाइस पर जगह खाली करके फिर कोशिश करें।
+android.glow.state.send.conflict = ग्लो आपके जर्नल में जोड़ा नहीं जा सका और इस डिवाइस पर बना रहा।
+android.pairing.different.journal.while.unreachable = यह कोड किसी दूसरे जर्नल का है और आपके मौजूदा जर्नल से कनेक्शन नहीं बन सका, इसलिए कुछ बदला नहीं है। अपने मौजूदा जर्नल के किसी नए कोड से फिर कोशिश करें, या कोई दूसरा जर्नल कनेक्ट करने के लिए सेटिंग्स में इस जर्नल से जोड़ी हटाएँ।
+android.phone.notice.channel.blocked = android सेटिंग्स में "आपके जर्नल से" सूचना श्रेणी म्यूट है।
+android.phone.notice.device.phone = यह फ़ोन
+android.phone.notice.device.tablet = यह टैबलेट
+android.phone.notice.history.caughtup = सब पूरा है। अलर्ट बंद होने पर भी काम करता है।
+android.phone.notice.history.connection = कनेक्शन का विवरण
+android.phone.notice.history.failed = सूचना इतिहास खुल नहीं सका।
+android.phone.notice.history.item = वह सूचना खुल नहीं सकी।
+android.phone.notice.history.locked = आपका जर्नल लॉक है। अनलॉक करके पढ़ने के लिए खोलें।
+android.phone.notice.history.offline = अभी आपके जर्नल से कनेक्शन नहीं बन सकता।
+android.phone.notice.history.older = सूचना इतिहास पढ़ने के लिए अपना जर्नल अपडेट करें।
+android.phone.notice.history.open = सूचना इतिहास खोलें
+android.phone.notice.history.pair = जर्नल की जोड़ी बनाएँ
+android.phone.notice.history.section = सूचना इतिहास
+android.phone.notice.history.unpaired = सूचना इतिहास पढ़ने के लिए पहले जर्नल की जोड़ी बनाएँ।
+android.phone.notice.history.unread = आपके जर्नल में { $count } अपठित हैं। अलर्ट बंद होने पर भी काम करता है।
+android.phone.notice.local.off = बंद है। सूचना इतिहास में हर सूचना अब भी पढ़ी जा सकती है।
+android.phone.notice.local.on = चालू है। नई सूचनाएँ { $device } पर दिखती हैं और कहीं और पढ़े जाने के बाद अगले सिंक पर हट जाती हैं।
+android.phone.notice.local.phone = इस फ़ोन पर सूचनाएँ
+android.phone.notice.local.tablet = इस टैबलेट पर सूचनाएँ
+android.phone.notice.local.toggle = आपके जर्नल से अलर्ट
+android.phone.notice.perm.cta = android सेटिंग्स खोलें
+android.phone.notice.perm.denied = solstone के लिए android सूचनाएँ बंद हैं।
+android.phone.notice.test.failed = जाँच सूचना भेजी नहीं जा सकी।
+android.phone.notice.test.sent = { $device } के लिए जाँच का अनुरोध भेजा गया।
+android.phone.notice.up.choose = डिलीवरी ऐप चुनें
+android.phone.notice.up.insecure = यह डिलीवरी पता HTTPS इस्तेमाल नहीं कर रहा है। अपने डिलीवरी ऐप में सुरक्षित सर्वर चुनें।
+android.phone.notice.up.missing = { $device } पर बैकग्राउंड अलर्ट पाने के लिए ntfy जैसा कोई UnifiedPush डिलीवरी ऐप इंस्टॉल करें।
+android.phone.notice.up.ready = { $delivery_app } से पहुँचाया गया
+android.phone.notice.up.stopped = { $delivery_app } ने जवाब देना बंद कर दिया। इसे एक बार खोलें या कोई दूसरा डिलीवरी ऐप चुनें।
+android.phone.notifications.earlier = पुरानी सूचनाएँ
+android.phone.notifications.not.ready = पुरानी सूचनाएँ खुल नहीं सकीं
+android.phone.notifications.unsupported = यह जर्नल पुरानी सूचनाएँ नहीं दिखा सकता
+android.screenshots.check.failed = अभी आपके स्क्रीनशॉट फ़ोल्डर की जाँच नहीं हो सकी।
+android.setup.computer.linux = Linux
+android.setup.computer.mac = Mac
+android.setup.computer.openfailed = यह डिवाइस सेटअप पेज नहीं खोल सका। नीचे दिया गया लिंक कॉपी कर सकते हैं।
+android.setup.computer.prompt = आपका जर्नल किस कंप्यूटर पर रहेगा?
+android.setup.computer.sharefailed = यह डिवाइस साझा करने का मेनू नहीं खोल सका। नीचे दिया गया लिंक कॉपी कर सकते हैं।
+android.setup.computer.windows = Windows
+android.setup.local.ask = इसे सेट अप करने के लिए अपना जर्नल कनेक्ट करें। इस बीच इस डिवाइस पर यादें सहेजी जा सकती हैं।
+android.setup.local.confirm = पुष्टि करने पर, प्रतीक्षा में मौजूद आपकी यादें इस जर्नल में जाएँगी।
+android.setup.local.connecttitle = अपना जर्नल कनेक्ट करें
+android.setup.local.count = { $count ->
+    [one] { $count } याद प्रतीक्षा में
+   *[other] { $count } यादें प्रतीक्षा में
+}
+android.setup.local.create = अपना जर्नल बनाएँ
+android.setup.local.dashboard = जिस कंप्यूटर पर आपका जर्नल चलता है, या उससे पहले से जोड़ी बने किसी भी डिवाइस पर अपने जर्नल का डैशबोर्ड खोलें।
+android.setup.local.demodevices = डिवाइस
+android.setup.local.demonetwork = नेटवर्क
+android.setup.local.demopair = डिवाइस की जोड़ी बनाएँ
+android.setup.local.device = इस डिवाइस पर
+android.setup.local.devices = नेटवर्क व्यू में "डिवाइस" तक स्क्रॉल करें और "डिवाइस की जोड़ी बनाएँ" चुनें।
+android.setup.local.have = मेरे पास पहले से जर्नल है
+android.setup.local.history = पहले अपना जर्नल कनेक्ट करें, ताकि कितना पीछे तक जाना है यह सिर्फ़ एक बार चुनना पड़े।
+android.setup.local.injournal = आपके जर्नल में
+android.setup.local.intro = अभी शुरुआत करें। अपना जर्नल कनेक्ट करने तक आपकी यादें इस डिवाइस पर प्रतीक्षा में रहती हैं।
+android.setup.local.more = फ़ोन पर ज़्यादा विकल्पों के साथ शुरू करें।
+android.setup.local.replay = ऐनिमेशन फिर चलाएँ
+android.setup.local.start = आइए, याद रखना शुरू करें
+android.setup.local.where = दिखाएँ कहाँ है
+android.source.camera.capture.failed = कैमरा फ़ोटो नहीं ले सका।
+android.source.engine.stopped = डेटा लेना अचानक रुक गया।
+android.source.garmin.openconnectiq = Connect IQ Store खोलें
+android.source.location.services.off = इस डिवाइस पर स्थान सेवा बंद है।
+android.source.open.location.settings = स्थान सेटिंग्स खोलें
+android.source.watch.updateplayservices = Google Play services अपडेट करें
+android.source.watch.updatesolstone = solstone ऐप अपडेट करें
+android.status.model.pendingcount.waiting = { $count ->
+    [one] { $count } इंतज़ार में
+   *[other] { $count } इंतज़ार में
+}
+android.status.offline.pair.again.detail = अगर आपका जर्नल चल रहा है और ऐसा लगातार हो रहा है, तो हो सकता है उसके पते बदल गए हों। फिर से जोड़ी बनाने पर इस डिवाइस को मौजूदा पते मिल जाते हैं।
+android.status.pill.syncing = सिंक हो रहा है
+android.technical.held.remove.failed = अभी यह कॉपी हटाई नहीं जा सकी।
+android.technical.held.remove.title = इस डिवाइस से हटाएँ?
+android.technical.held.section.note = यहाँ अब भी रखी हुई कॉपियाँ। जो ठीक हो सकती हैं, उनकी फिर से कोशिश अपने आप होती है, और हटाने के बटन वाले आइटम हटाए जा सकते हैं।
+android.technical.held.unproven.note = अब आपके जर्नल में भेजना ज़रूरी नहीं है; हटाने के लिए इस कॉपी की पुष्टि नहीं हो सकी।

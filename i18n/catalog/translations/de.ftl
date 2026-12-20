@@ -1361,7 +1361,7 @@ android.setup.opensetuppage = Ersteinrichtungsseite öffnen
 
 android.setup.photos.files = Fotos und Dateien
 
-android.setup.scanpairingcode = seinen Kopplungscode scannen
+android.setup.scanpairingcode = Kopplungslink einfügen oder Code scannen
 
 android.setup.send.yourself.link = dir den Link senden
 
@@ -1497,7 +1497,7 @@ android.shellactivity.copyfulllinkchat = kopiere den vollständigen Link aus dei
 
 android.shellactivity.googleplayservicesneeds = aktiviere oder aktualisiere die Google Play-Dienste in den Telefoneinstellungen, damit die Uhr wieder senden kann.
 
-android.shellactivity.heldmaterialcouldnot = zurückgehaltenes Material konnte nicht gelesen werden. prüfe den Speicher in den Telefoneinstellungen und öffne solstone erneut.
+android.shellactivity.heldmaterialcouldnot = der Status der Uhr konnte gerade nicht gelesen werden.
 
 android.shellactivity.journaldeliverywaitingcheck = Versand ans Journal steht aus. prüfe die Verbindung über die Karte deines Journals. das Material bleibt auf diesem Telefon.
 
@@ -1633,7 +1633,7 @@ android.source.phonestoragealmostfull = der Telefonspeicher ist fast voll. schaf
 
 android.source.ready.set.up = bereit zum Einrichten
 
-android.source.reason.couldn.t.reach.journal = es ist unklar, warum dein Journal nicht erreichbar war.
+android.source.reason.couldn.t.reach.journal = der Grund ist unklar.
 
 android.source.recording.couldn.t.be.saved = die Aufnahme konnte nicht gespeichert werden
 
@@ -2208,20 +2208,180 @@ android.pairing.approval.yes = ja, das ist mein Journal
 
 android.pairing.approval.keeppaired = gekoppelt lassen
 
-android.shortcut.audio.short = audio
+android.shortcut.audio.short = Audio
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = Audio starten oder stoppen
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = Glow öffnen
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = Glow tippen
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = Glow ist gerade nicht verfügbar.
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = dein Journal
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = dein Journal öffnen
 
-android.tile.audio.label = audio
+android.tile.audio.label = Audio
 
-android.tile.glow.label = glow
+android.tile.glow.label = Glow
+android.calendar.turn.off = Kalender ausschalten
+android.glow.camera.close.a11y = Kamera ausschalten
+android.glow.camera.front.a11y = Frontkamera
+android.glow.camera.rear.a11y = Rückkamera
+android.glow.camera.reopen.a11y = Kamera einschalten
+android.glow.camera.single.a11y = eine Kamera anzeigen
+android.glow.camera.split.a11y = beide Kameras anzeigen
+android.glow.camera.switch.a11y = Kamera wechseln
+android.glow.close.a11y = Glow schließen
+android.glow.editor.placeholder.a11y = getippter Gedanke
+android.glow.guide.footer.android = Tippen schaltet das Mikrofon stumm. gehe zweimal zurück, wenn die Tastatur offen ist. den Bildschirm zu sperren oder die App zu verlassen beendet den Glow ebenfalls.
+android.glow.guide.footer.cameras.off = sobald die Kamera an ist, ziehe die Kameravorschau, um sie zu verschieben, oder ziehe sie mit zwei Fingern zu, um sie auszuschalten.
+android.glow.guide.footer.shortcuts.android = du kannst auch das solstone-Symbol gedrückt halten, um einen Glow zu öffnen, oder die Glow-Kachel zu den Schnelleinstellungen hinzufügen.
+android.glow.guide.mobile.body.both = im Sprachmodus ist dein Mikrofon an, und beide Kameras sind an, solange ein Glow offen ist. was du teilst, geht direkt in dein Journal. Glows bringen deinem Journal auch deine eigene Stimme und dein Gesicht bei.
+android.glow.guide.mobile.body.cameras.off = im Sprachmodus ist dein Mikrofon an, und deine Kameras sind aus. was du teilst, geht direkt in dein Journal. Glows bringen deinem Journal auch deine eigene Stimme bei, und dein Gesicht, wenn du die Frontkamera einschaltest.
+android.glow.guide.mobile.body.front = im Sprachmodus ist dein Mikrofon an, und deine Frontkamera ist an, solange ein Glow offen ist. was du teilst, geht direkt in dein Journal. Glows bringen deinem Journal auch deine eigene Stimme und dein Gesicht bei.
+android.glow.guide.mobile.body.rear = im Sprachmodus ist dein Mikrofon an, und deine Rückkamera ist an, solange ein Glow offen ist. was du teilst, geht direkt in dein Journal. Glows bringen deinem Journal auch deine eigene Stimme bei, und dein Gesicht, wenn die Frontkamera an ist.
+android.glow.guide.mobile.cta = verstanden
+android.glow.guide.mobile.title = so funktioniert Glow
+android.glow.guide.motion.pause.a11y = Animationen pausieren
+android.glow.guide.motion.play.a11y = Animationen abspielen
+android.glow.guide.tile.camera.move.caption = ziehen, um überallhin zu verschieben
+android.glow.guide.tile.camera.move.title = Kamera verschieben
+android.glow.guide.tile.camera.on.caption = tippe zum Einschalten
+android.glow.guide.tile.camera.on.title = Kamera einschalten
+android.glow.guide.tile.camera.resize.caption = mit zwei Fingern ändern oder schließen
+android.glow.guide.tile.camera.resize.title = Größe ändern oder aus
+android.glow.guide.tile.camera.switch.caption.dual = eine tippen zum Teilen · Hälfte wählen
+android.glow.guide.tile.camera.switch.caption.single = tippen für Front oder Rück
+android.glow.guide.tile.camera.switch.title = Kameras wechseln
+android.glow.guide.tile.finish.caption.android = nach oben wischen oder zurück
+android.glow.guide.tile.finish.title = fertig
+android.glow.guide.tile.mode.caption.android = Mitte zum Tippen · Rand für Sprache
+android.glow.guide.tile.mode.title = sprechen oder tippen
+android.glow.guide.tile.open.caption.android = auf Start unter der Statusleiste herunterziehen
+android.glow.guide.tile.open.title = Glow öffnen
+android.glow.home.action.a11y = Glow öffnen
+android.glow.home.action.hint.mobile = öffnet einen privaten Bereich zum Sprechen, für deine Kameras oder zum Tippen in dein Journal
+android.glow.mode.type.a11y = zum Tippen wechseln
+android.glow.mode.voice.a11y = zur Sprache wechseln
+android.glow.settings.allow.access = Zugriff erlauben
+android.glow.settings.cameras.both = beide Kameras
+android.glow.settings.cameras.denied = Kamerazugriff ist aus
+android.glow.settings.cameras.front = Frontkamera
+android.glow.settings.cameras.label = Kameras
+android.glow.settings.cameras.off = aus
+android.glow.settings.cameras.rear = Rückkamera
+android.glow.settings.guide.button = zeigen, wie Glow funktioniert
+android.glow.settings.inputs.heading = Eingänge
+android.glow.settings.mic.auto = automatisch
+android.glow.settings.mic.denied = Mikrofonzugriff ist aus
+android.glow.settings.mic.label = Mikrofon
+android.glow.settings.open.os.settings = Einstellungen öffnen
+android.glow.settings.scene.garden = Garten
+android.glow.settings.scene.heading = Szene
+android.glow.settings.scene.stars = Sterne
+android.glow.settings.sensitivity.heading = Sprachempfindlichkeit
+android.glow.settings.sensitivity.help = wie stark die Szene auf eine leise Stimme reagiert.
+android.glow.settings.sensitivity.reset = auf 3x zurücksetzen
+android.glow.settings.title = Glow
+android.glow.state.android.os.floor = ein Glow braucht zum Öffnen eine neuere Version von Android.
+android.glow.state.android.os.floor.sub = deine anderen Quellen funktionieren auf diesem Gerät weiter.
+android.glow.state.android.webview.floor = ein Glow braucht zum Öffnen eine neuere Version von Android System WebView.
+android.glow.state.android.webview.floor.cta = WebView aktualisieren
+android.glow.state.both.denied = Mikrofon und Kamera sind aus · nur Tippen
+android.glow.state.camera.busy = Kamera nicht verfügbar · andere App nutzt sie
+android.glow.state.camera.denied.sheet = Kamerazugriff ist für solstone aus. schalte ihn in den Einstellungen ein, um Kameras in einem Glow zu nutzen.
+android.glow.state.camera.unavailable = Kamera nicht verfügbar
+android.glow.state.mic.denied.desktop = Mikrofon ist aus · nur Tippen
+android.glow.state.mic.denied.mobile = Mikrofon ist aus · Tippmodus
+android.glow.state.mic.lost = Mikrofon getrennt · zu Tippen gewechselt
+android.glow.state.mic.selected.missing = gewähltes Mikrofon nicht verbunden · nur Tippen
+android.glow.state.mic.selected.missing.mobile = gewähltes Mikrofon nicht verbunden · Tippmodus
+android.glow.state.mic.unavailable.alone = Mikrofon nicht verfügbar · nur Tippen
+android.glow.state.mic.unavailable.mobile = Mikrofon nicht verfügbar · Tippmodus
+android.glow.state.not.ready = Glow ist auf diesem Gerät noch nicht bereit. die Einrichtung wird abgeschlossen, sobald dieses Gerät dein Journal erreicht.
+android.glow.state.not.ready.retry = erneut versuchen
+android.glow.state.open.failed = Glow konnte gerade nicht geöffnet werden. versuch es in einem Moment noch einmal.
+android.glow.state.save.failed.generic = ein Glow konnte auf diesem Gerät nicht gespeichert werden. versuch es in einem Moment noch einmal.
+android.glow.state.save.failed.storage.full = ein Glow konnte nicht gespeichert werden, weil der Speicher voll ist. gib auf diesem Gerät Speicherplatz frei und versuch es noch einmal.
+android.glow.state.send.conflict = ein Glow konnte nicht zu deinem Journal hinzugefügt werden und blieb auf diesem Gerät.
+android.pairing.different.journal.while.unreachable = dieser Code gehört zu einem anderen Journal, und dein aktuelles Journal war nicht erreichbar, daher hat sich nichts geändert. versuch es mit einem neuen Code aus deinem aktuellen Journal noch einmal, oder vergiss es in den Einstellungen, um ein anderes zu verbinden.
+android.phone.notice.channel.blocked = die Benachrichtigungskategorie "aus deinem Journal" ist in den Android-Einstellungen stummgeschaltet.
+android.phone.notice.device.phone = dieses Telefon
+android.phone.notice.device.tablet = dieses Tablet
+android.phone.notice.history.caughtup = alles auf dem neuesten Stand. funktioniert auch, wenn Hinweise aus sind.
+android.phone.notice.history.connection = Verbindungsdetails
+android.phone.notice.history.failed = der Benachrichtigungsverlauf konnte nicht geöffnet werden.
+android.phone.notice.history.item = diese Benachrichtigung konnte nicht geöffnet werden.
+android.phone.notice.history.locked = dein Journal ist gesperrt. öffne es zum Entsperren und Lesen.
+android.phone.notice.history.offline = dein Journal ist gerade nicht erreichbar.
+android.phone.notice.history.older = aktualisiere dein Journal, um den Benachrichtigungsverlauf zu lesen.
+android.phone.notice.history.open = Benachrichtigungsverlauf öffnen
+android.phone.notice.history.pair = Journal koppeln
+android.phone.notice.history.section = Benachrichtigungsverlauf
+android.phone.notice.history.unpaired = kopple zuerst ein Journal, um den Benachrichtigungsverlauf zu lesen.
+android.phone.notice.history.unread = { $count } ungelesen in deinem Journal. funktioniert auch, wenn Hinweise aus sind.
+android.phone.notice.local.off = aus. du kannst trotzdem jede Benachrichtigung im Benachrichtigungsverlauf lesen.
+android.phone.notice.local.on = an. neue Benachrichtigungen erscheinen auf { $device } und verschwinden beim nächsten Abgleich, nachdem du sie anderswo gelesen hast.
+android.phone.notice.local.phone = Benachrichtigungen auf diesem Telefon
+android.phone.notice.local.tablet = Benachrichtigungen auf diesem Tablet
+android.phone.notice.local.toggle = Hinweise aus deinem Journal
+android.phone.notice.perm.cta = Android-Einstellungen öffnen
+android.phone.notice.perm.denied = Android-Benachrichtigungen sind für solstone ausgeschaltet.
+android.phone.notice.test.failed = es konnte keine Testbenachrichtigung gesendet werden.
+android.phone.notice.test.sent = Test für { $device } angefordert.
+android.phone.notice.up.choose = Zustell-App wählen
+android.phone.notice.up.insecure = diese Zustelladresse nutzt kein HTTPS. wähle einen sicheren Server in deiner Zustell-App.
+android.phone.notice.up.missing = installiere eine UnifiedPush-Zustell-App wie ntfy, um Benachrichtigungen im Hintergrund auf { $device } zu erhalten.
+android.phone.notice.up.ready = zugestellt von { $delivery_app }
+android.phone.notice.up.stopped = { $delivery_app } antwortet nicht mehr. öffne es einmal oder wähle eine andere Zustell-App.
+android.phone.notifications.earlier = frühere Hinweise
+android.phone.notifications.not.ready = frühere Hinweise konnten nicht geöffnet werden
+android.phone.notifications.unsupported = dieses Journal kann keine früheren Hinweise anzeigen
+android.screenshots.check.failed = dein Bildschirmfoto-Ordner konnte gerade nicht geprüft werden.
+android.setup.computer.linux = Linux
+android.setup.computer.mac = Mac
+android.setup.computer.openfailed = dieses Gerät konnte die Ersteinrichtungsseite nicht öffnen. du kannst den Link unten kopieren.
+android.setup.computer.prompt = auf welchem Computer wird dein Journal leben?
+android.setup.computer.sharefailed = dieses Gerät konnte das Teilen-Menü nicht öffnen. du kannst den Link unten kopieren.
+android.setup.computer.windows = Windows
+android.setup.local.ask = verbinde dein Journal, um das einzurichten. in der Zwischenzeit kannst du weiter Erinnerungen auf diesem Gerät sammeln.
+android.setup.local.confirm = wenn du bestätigst, gehen deine wartenden Erinnerungen in dieses Journal.
+android.setup.local.connecttitle = dein Journal verbinden
+android.setup.local.count = { $count ->
+    [one] { $count } Erinnerung wartet
+   *[other] { $count } Erinnerungen warten
+}
+android.setup.local.create = dein Journal erstellen
+android.setup.local.dashboard = öffne das Dashboard deines Journals auf dem Computer, auf dem es läuft, oder auf einem bereits damit gekoppelten Gerät.
+android.setup.local.demodevices = Geräte
+android.setup.local.demonetwork = Netzwerk
+android.setup.local.demopair = Gerät koppeln
+android.setup.local.device = auf diesem Gerät
+android.setup.local.devices = scrolle in der Ansicht Netzwerk zu Geräte und wähle "Gerät koppeln".
+android.setup.local.have = ich habe schon ein Journal
+android.setup.local.history = verbinde zuerst dein Journal, damit du nur einmal wählen musst, wie weit es zurückgehen soll.
+android.setup.local.injournal = in deinem Journal
+android.setup.local.intro = du kannst jetzt starten. deine Erinnerungen warten auf diesem Gerät, bis du dein Journal verbindest.
+android.setup.local.more = auf einem Telefon starte über "mehr".
+android.setup.local.replay = Animation erneut abspielen
+android.setup.local.start = lass uns mit dem Erinnern beginnen
+android.setup.local.where = zeig mir, wo
+android.source.camera.capture.failed = die Kamera konnte kein Foto machen.
+android.source.engine.stopped = die Annahme wurde unerwartet beendet.
+android.source.garmin.openconnectiq = Connect IQ Store öffnen
+android.source.location.services.off = Ortung ist auf diesem Gerät aus.
+android.source.open.location.settings = Standorteinstellungen öffnen
+android.source.watch.updateplayservices = Google Play-Dienste aktualisieren
+android.source.watch.updatesolstone = solstone-App aktualisieren
+android.status.model.pendingcount.waiting = { $count ->
+    [one] { $count } wartet
+   *[other] { $count } warten
+}
+android.status.offline.pair.again.detail = wenn dein Journal läuft und das weiter passiert, haben sich möglicherweise seine Adressen geändert. durch erneutes Koppeln erhält dieses Gerät die aktuellen.
+android.status.pill.syncing = wird abgeglichen
+android.technical.held.remove.failed = diese Kopie konnte gerade nicht entfernt werden.
+android.technical.held.remove.title = von diesem Gerät entfernen?
+android.technical.held.section.note = Kopien, die noch hier zurückgehalten werden. wiederherstellbare versuchen es von selbst erneut, und Elemente mit einer Schaltfläche zum Entfernen können bereinigt werden.
+android.technical.held.unproven.note = muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Entfernen überprüft werden.

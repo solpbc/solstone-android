@@ -1107,7 +1107,7 @@ android.setup.opensetuppage = సెటప్ పేజీ తెరవండి
 
 android.setup.photos.files = ఫోటోలు, ఫైల్‌లు
 
-android.setup.scanpairingcode = దాని పెయిరింగ్ కోడ్‌ను స్కాన్ చేయండి
+android.setup.scanpairingcode = పెయిరింగ్ లింక్ పేస్ట్ చేయండి లేదా కోడ్ స్కాన్ చేయండి
 
 android.setup.send.yourself.link = లింక్‌ను మీకు మీరే పంపండి
 
@@ -1243,7 +1243,7 @@ android.shellactivity.copyfulllinkchat = మీ చాట్ నుండి ప
 
 android.shellactivity.googleplayservicesneeds = వాచ్ నుంచి పంపడం కొనసాగాలంటే ఫోన్ సెట్టింగ్‌లలో Google Play సేవలను ఆన్ చేయండి లేదా అప్‌డేట్ చేయండి.
 
-android.shellactivity.heldmaterialcouldnot = నిలిచి ఉన్న సమాచారాన్ని చదవలేకపోయింది. ఫోన్ సెట్టింగ్‌లలో నిల్వ సరిచూడండి, solstone మళ్ళీ తెరవండి.
+android.shellactivity.heldmaterialcouldnot = ప్రస్తుతం వాచ్ స్థితిని చదవడం సాధ్యం కాలేదు.
 
 android.shellactivity.journaldeliverywaitingcheck = జర్నల్‌కు పంపడం ఇంకా కాలేదు. జర్నల్ కార్డు నుంచి కనెక్షన్ సరిచూడండి. సమాచారం ఈ ఫోన్‌లోనే ఉంటుంది.
 
@@ -1353,7 +1353,7 @@ android.source.phonestoragealmostfull = ఫోన్ నిల్వ దాద�
 
 android.source.ready.set.up = సెటప్ చేయడానికి సిద్ధంగా ఉంది
 
-android.source.reason.couldn.t.reach.journal = మీ జర్నల్‌తో కనెక్ట్ కాలేకపోవడానికి కారణం స్పష్టంగా లేదు.
+android.source.reason.couldn.t.reach.journal = కారణం స్పష్టంగా లేదు.
 
 android.source.recording.couldn.t.be.saved = రికార్డింగ్‌ను సేవ్ చేయలేకపోయింది
 
@@ -2251,20 +2251,180 @@ android.pairing.approval.yes = అవును, ఇది నా జర్నల
 
 android.pairing.approval.keeppaired = పెయిరింగ్‌ను అలాగే ఉంచండి
 
-android.shortcut.audio.short = audio
+android.shortcut.audio.short = ఆడియో
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = ఆడియో స్టార్ట్ చేయండి, ఆపండి
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = గ్లో తెరవండి
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = గ్లో టైప్ చేయండి
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = గ్లో ప్రస్తుతం అందుబాటులో లేదు.
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = మీ జర్నల్
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = మీ జర్నల్ తెరవండి
 
-android.tile.audio.label = audio
+android.tile.audio.label = ఆడియో
 
-android.tile.glow.label = glow
+android.tile.glow.label = గ్లో
+android.calendar.turn.off = క్యాలెండర్ ఆఫ్ చేయండి
+android.glow.camera.close.a11y = కెమెరా ఆఫ్ చేయండి
+android.glow.camera.front.a11y = ముందు కెమెరా
+android.glow.camera.rear.a11y = వెనుక కెమెరా
+android.glow.camera.reopen.a11y = కెమెరా ఆన్ చేయండి
+android.glow.camera.single.a11y = ఒక కెమెరా చూపండి
+android.glow.camera.split.a11y = రెండు కెమెరాలు చూపండి
+android.glow.camera.switch.a11y = కెమెరా మార్చండి
+android.glow.close.a11y = గ్లో మూసివేయండి
+android.glow.editor.placeholder.a11y = టైప్ చేసిన ఆలోచన
+android.glow.guide.footer.android = టైప్ చేయడం మైక్రోఫోన్‌ను మ్యూట్ చేస్తుంది. కీబోర్డ్ తెరిచి ఉంటే రెండుసార్లు వెనుకకు వెళ్ళండి. మీ స్క్రీన్‌ను లాక్ చేయడం లేదా యాప్ నుండి బయటకు వెళ్ళడం కూడా గ్లోను ముగిస్తుంది.
+android.glow.guide.footer.cameras.off = కెమెరా ఆన్ అయ్యాక, దాన్ని జరపడానికి కెమెరా ప్రివ్యూను డ్రాగ్ చేయండి, లేదా ఆఫ్ చేయడానికి పించ్ చేసి మూసివేయండి.
+android.glow.guide.footer.shortcuts.android = గ్లో తెరవడానికి solstone ఐకాన్‌ను నొక్కి పట్టుకోవచ్చు, లేదా గ్లో Quick Settings టైల్‌ను చేర్చవచ్చు.
+android.glow.guide.mobile.body.both = వాయిస్ మోడ్‌లో మీ మైక్రోఫోన్ ఆన్‌లో ఉంటుంది, గ్లో తెరిచి ఉన్నంత సేపు రెండు కెమెరాలూ ఆన్‌లో ఉంటాయి. మీరు పంచుకునేది నేరుగా మీ జర్నల్‌కు వెళ్తుంది. గ్లోలు మీ జర్నల్‌కు మీ సొంత గొంతును, ముఖాన్ని కూడా నేర్పుతాయి.
+android.glow.guide.mobile.body.cameras.off = వాయిస్ మోడ్‌లో మీ మైక్రోఫోన్ ఆన్‌లో ఉంటుంది, మీ కెమెరాలు ఆఫ్‌లో ఉంటాయి. మీరు పంచుకునేది నేరుగా మీ జర్నల్‌కు వెళ్తుంది. గ్లోలు మీ జర్నల్‌కు మీ సొంత గొంతును, మీరు ముందు కెమెరా ఆన్ చేస్తే మీ ముఖాన్ని కూడా నేర్పుతాయి.
+android.glow.guide.mobile.body.front = వాయిస్ మోడ్‌లో మీ మైక్రోఫోన్ ఆన్‌లో ఉంటుంది, గ్లో తెరిచి ఉన్నంత సేపు మీ ముందు కెమెరా ఆన్‌లో ఉంటుంది. మీరు పంచుకునేది నేరుగా మీ జర్నల్‌కు వెళ్తుంది. గ్లోలు మీ జర్నల్‌కు మీ సొంత గొంతును, ముఖాన్ని కూడా నేర్పుతాయి.
+android.glow.guide.mobile.body.rear = వాయిస్ మోడ్‌లో మీ మైక్రోఫోన్ ఆన్‌లో ఉంటుంది, గ్లో తెరిచి ఉన్నంత సేపు మీ వెనుక కెమెరా ఆన్‌లో ఉంటుంది. మీరు పంచుకునేది నేరుగా మీ జర్నల్‌కు వెళ్తుంది. గ్లోలు మీ జర్నల్‌కు మీ సొంత గొంతును, ముందు కెమెరా ఆన్‌లో ఉన్నప్పుడు మీ ముఖాన్ని కూడా నేర్పుతాయి.
+android.glow.guide.mobile.cta = అర్థమైంది
+android.glow.guide.mobile.title = గ్లో ఎలా పనిచేస్తుంది
+android.glow.guide.motion.pause.a11y = యానిమేషన్‌లను పాజ్ చేయండి
+android.glow.guide.motion.play.a11y = యానిమేషన్‌లను ప్లే చేయండి
+android.glow.guide.tile.camera.move.caption = ఎక్కడికైనా తరలించడానికి డ్రాగ్ చేయండి
+android.glow.guide.tile.camera.move.title = కెమెరాను తరలించండి
+android.glow.guide.tile.camera.on.caption = ఆన్ చేయడానికి బటన్ ట్యాప్ చేయండి
+android.glow.guide.tile.camera.on.title = కెమెరా ఆన్ చేయండి
+android.glow.guide.tile.camera.resize.caption = పరిమాణం మార్చడానికి లేదా మూసివేయడానికి పించ్ చేయండి
+android.glow.guide.tile.camera.resize.title = పరిమాణం మార్చండి లేదా ఆఫ్ చేయండి
+android.glow.guide.tile.camera.switch.caption.dual = విభజించడానికి ఒకదాన్ని ట్యాప్ చేయండి · ఎంచుకోవడానికి సగంపై ట్యాప్ చేయండి
+android.glow.guide.tile.camera.switch.caption.single = ముందు లేదా వెనుక కెమెరాకు మారడానికి ట్యాప్ చేయండి
+android.glow.guide.tile.camera.switch.title = కెమెరాలు మార్చండి
+android.glow.guide.tile.finish.caption.android = పైకి స్వైప్ చేయండి లేదా వెనుకకు వెళ్ళండి
+android.glow.guide.tile.finish.title = ముగించండి
+android.glow.guide.tile.mode.caption.android = టైప్ చేయడానికి మధ్యలో ట్యాప్ చేయండి · వాయిస్ కోసం అంచున
+android.glow.guide.tile.mode.title = మాట్లాడండి లేదా టైప్ చేయండి
+android.glow.guide.tile.open.caption.android = హోమ్‌పై, స్టేటస్ బార్ కింద నుండి కిందికి లాగండి
+android.glow.guide.tile.open.title = గ్లో తెరవండి
+android.glow.home.action.a11y = గ్లో తెరవండి
+android.glow.home.action.hint.mobile = మాట్లాడటానికి, మీ కెమెరాలను వాడటానికి లేదా మీ జర్నల్‌లో టైప్ చేయడానికి ప్రైవేట్ స్థలాన్ని తెరుస్తుంది
+android.glow.mode.type.a11y = టైపింగ్‌కు మారండి
+android.glow.mode.voice.a11y = వాయిస్‌కు మారండి
+android.glow.settings.allow.access = యాక్సెస్ అనుమతించండి
+android.glow.settings.cameras.both = రెండు కెమెరాలు
+android.glow.settings.cameras.denied = కెమెరా యాక్సెస్ ఆఫ్‌లో ఉంది
+android.glow.settings.cameras.front = ముందు కెమెరా
+android.glow.settings.cameras.label = కెమెరాలు
+android.glow.settings.cameras.off = ఆఫ్
+android.glow.settings.cameras.rear = వెనుక కెమెరా
+android.glow.settings.guide.button = గ్లో ఎలా పనిచేస్తుందో చూపండి
+android.glow.settings.inputs.heading = ఇన్‌పుట్‌లు
+android.glow.settings.mic.auto = ఆటోమేటిక్
+android.glow.settings.mic.denied = మైక్రోఫోన్ యాక్సెస్ ఆఫ్‌లో ఉంది
+android.glow.settings.mic.label = మైక్రోఫోన్
+android.glow.settings.open.os.settings = సెట్టింగ్‌లు తెరవండి
+android.glow.settings.scene.garden = తోట
+android.glow.settings.scene.heading = దృశ్యం
+android.glow.settings.scene.stars = నక్షత్రాలు
+android.glow.settings.sensitivity.heading = గొంతు సున్నితత్వం
+android.glow.settings.sensitivity.help = తక్కువ గొంతుకు దృశ్యం ఎంత బలంగా స్పందిస్తుంది.
+android.glow.settings.sensitivity.reset = 3x కు రీసెట్ చేయండి
+android.glow.settings.title = గ్లో
+android.glow.state.android.os.floor = గ్లో తెరవడానికి android కొత్త వెర్షన్ అవసరం.
+android.glow.state.android.os.floor.sub = ఈ పరికరంలో మీ ఇతర మూలాలు పనిచేస్తూనే ఉంటాయి.
+android.glow.state.android.webview.floor = గ్లో తెరవడానికి Android System WebView కొత్త వెర్షన్ అవసరం.
+android.glow.state.android.webview.floor.cta = WebView అప్‌డేట్ చేయండి
+android.glow.state.both.denied = మైక్రోఫోన్, కెమెరా ఆఫ్‌లో ఉన్నాయి · టైపింగ్ మాత్రమే
+android.glow.state.camera.busy = కెమెరా అందుబాటులో లేదు · మరో యాప్ దీన్ని వాడుతోంది
+android.glow.state.camera.denied.sheet = solstoneకు కెమెరా యాక్సెస్ ఆఫ్‌లో ఉంది. గ్లోలో కెమెరాలను వాడటానికి సెట్టింగ్‌లలో దాన్ని ఆన్ చేయండి.
+android.glow.state.camera.unavailable = కెమెరా అందుబాటులో లేదు
+android.glow.state.mic.denied.desktop = మైక్రోఫోన్ ఆఫ్‌లో ఉంది · టైపింగ్ మాత్రమే
+android.glow.state.mic.denied.mobile = మైక్రోఫోన్ ఆఫ్‌లో ఉంది · టైపింగ్ మోడ్
+android.glow.state.mic.lost = మైక్రోఫోన్ డిస్‌కనెక్ట్ అయింది · టైపింగ్‌కు మారింది
+android.glow.state.mic.selected.missing = ఎంచుకున్న మైక్రోఫోన్ కనెక్ట్ కాలేదు · టైపింగ్ మాత్రమే
+android.glow.state.mic.selected.missing.mobile = ఎంచుకున్న మైక్రోఫోన్ కనెక్ట్ కాలేదు · టైపింగ్ మోడ్
+android.glow.state.mic.unavailable.alone = మైక్రోఫోన్ అందుబాటులో లేదు · టైపింగ్ మాత్రమే
+android.glow.state.mic.unavailable.mobile = మైక్రోఫోన్ అందుబాటులో లేదు · టైపింగ్ మోడ్
+android.glow.state.not.ready = ఈ పరికరంలో గ్లో ఇంకా సిద్ధంగా లేదు. ఈ పరికరం మీ జర్నల్‌కు చేరినప్పుడు సెటప్ పూర్తవుతుంది.
+android.glow.state.not.ready.retry = మళ్ళీ ప్రయత్నించండి
+android.glow.state.open.failed = ప్రస్తుతం గ్లో తెరవడం సాధ్యం కాలేదు. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
+android.glow.state.save.failed.generic = ఈ పరికరంలో గ్లోను సేవ్ చేయడం సాధ్యం కాలేదు. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
+android.glow.state.save.failed.storage.full = నిల్వ నిండినందున గ్లోను సేవ్ చేయడం సాధ్యం కాలేదు. ఈ పరికరంలో చోటు ఖాళీ చేసి మళ్ళీ ప్రయత్నించండి.
+android.glow.state.send.conflict = గ్లోను మీ జర్నల్‌కు చేర్చడం సాధ్యం కాలేదు, అది ఈ పరికరంలోనే ఉంది.
+android.pairing.different.journal.while.unreachable = ఆ కోడ్ వేరే జర్నల్‌ది, మీ ప్రస్తుత జర్నల్‌తో కనెక్ట్ కాలేదు, కాబట్టి ఏదీ మారలేదు. మీ ప్రస్తుత జర్నల్ నుండి కొత్త కోడ్‌తో మళ్ళీ ప్రయత్నించండి, లేదా వేరే జర్నల్‌ను కనెక్ట్ చేయడానికి సెట్టింగ్‌లలో దాన్ని మర్చిపోండి.
+android.phone.notice.channel.blocked = android సెట్టింగ్‌లలో "మీ జర్నల్ నుండి" నోటిఫికేషన్ వర్గం మ్యూట్ అయి ఉంది.
+android.phone.notice.device.phone = ఈ ఫోన్
+android.phone.notice.device.tablet = ఈ టాబ్లెట్
+android.phone.notice.history.caughtup = అన్నీ తాజాగా ఉన్నాయి. అలర్ట్‌లు ఆఫ్‌లో ఉన్నా పనిచేస్తుంది.
+android.phone.notice.history.connection = కనెక్షన్ వివరాలు
+android.phone.notice.history.failed = నోటిఫికేషన్ చరిత్ర తెరవడం సాధ్యం కాలేదు.
+android.phone.notice.history.item = ఆ నోటిఫికేషన్ తెరవడం సాధ్యం కాలేదు.
+android.phone.notice.history.locked = మీ జర్నల్ లాక్ అయి ఉంది. అన్‌లాక్ చేసి చదవడానికి తెరవండి.
+android.phone.notice.history.offline = మీ జర్నల్ ప్రస్తుతం అందుబాటులో లేదు.
+android.phone.notice.history.older = నోటిఫికేషన్ చరిత్రను చదవడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
+android.phone.notice.history.open = నోటిఫికేషన్ చరిత్ర తెరవండి
+android.phone.notice.history.pair = జర్నల్‌ను పెయిరింగ్ చేయండి
+android.phone.notice.history.section = నోటిఫికేషన్ చరిత్ర
+android.phone.notice.history.unpaired = నోటిఫికేషన్ చరిత్రను చదవడానికి ముందుగా జర్నల్‌ను పెయిరింగ్ చేయండి.
+android.phone.notice.history.unread = మీ జర్నల్‌లో { $count } చదవనివి ఉన్నాయి. అలర్ట్‌లు ఆఫ్‌లో ఉన్నా పనిచేస్తుంది.
+android.phone.notice.local.off = ఆఫ్. నోటిఫికేషన్ చరిత్రలో మీరు ప్రతి నోటిఫికేషన్‌ను ఇంకా చదవవచ్చు.
+android.phone.notice.local.on = ఆన్. కొత్త నోటిఫికేషన్‌లు { $device } లో కనిపిస్తాయి, వేరే చోట చదివిన తర్వాత మీ తదుపరి సింక్‌లో క్లియర్ అవుతాయి.
+android.phone.notice.local.phone = ఈ ఫోన్‌లో నోటిఫికేషన్‌లు
+android.phone.notice.local.tablet = ఈ టాబ్లెట్‌లో నోటిఫికేషన్‌లు
+android.phone.notice.local.toggle = మీ జర్నల్ నుండి అలర్ట్‌లు
+android.phone.notice.perm.cta = android సెట్టింగ్‌లు తెరవండి
+android.phone.notice.perm.denied = solstone కోసం android నోటిఫికేషన్‌లు ఆఫ్‌లో ఉన్నాయి.
+android.phone.notice.test.failed = పరీక్ష నోటిఫికేషన్ పంపడం సాధ్యం కాలేదు.
+android.phone.notice.test.sent = { $device } కోసం పరీక్ష అభ్యర్థించబడింది.
+android.phone.notice.up.choose = డెలివరీ యాప్ ఎంచుకోండి
+android.phone.notice.up.insecure = ఈ డెలివరీ చిరునామా HTTPS వాడటం లేదు. మీ డెలివరీ యాప్‌లో సురక్షిత సర్వర్‌ను ఎంచుకోండి.
+android.phone.notice.up.missing = { $device } లో బ్యాక్‌గ్రౌండ్ అలర్ట్‌లు పొందడానికి ntfy వంటి UnifiedPush డెలివరీ యాప్‌ను ఇన్‌స్టాల్ చేయండి.
+android.phone.notice.up.ready = { $delivery_app } ద్వారా చేరవేత
+android.phone.notice.up.stopped = { $delivery_app } స్పందించడం ఆగింది. దాన్ని ఒకసారి తెరవండి లేదా మరో డెలివరీ యాప్ ఎంచుకోండి.
+android.phone.notifications.earlier = మునుపటి నోటీసులు
+android.phone.notifications.not.ready = మునుపటి నోటీసులను తెరవడం సాధ్యం కాలేదు
+android.phone.notifications.unsupported = ఈ జర్నల్ మునుపటి నోటీసులను చూపలేదు
+android.screenshots.check.failed = ప్రస్తుతం మీ స్క్రీన్‌షాట్‌ల ఫోల్డర్‌ను సరిచూడడం సాధ్యం కాలేదు.
+android.setup.computer.linux = linux
+android.setup.computer.mac = mac
+android.setup.computer.openfailed = ఈ పరికరం సెటప్ పేజీని తెరవలేకపోయింది. మీరు కింద ఉన్న లింక్‌ను కాపీ చేయవచ్చు.
+android.setup.computer.prompt = మీ జర్నల్ ఏ కంప్యూటర్‌లో ఉంటుంది?
+android.setup.computer.sharefailed = ఈ పరికరం షేర్ మెనూను తెరవలేకపోయింది. మీరు కింద ఉన్న లింక్‌ను కాపీ చేయవచ్చు.
+android.setup.computer.windows = windows
+android.setup.local.ask = దీన్ని సెటప్ చేయడానికి మీ జర్నల్‌ను కనెక్ట్ చేయండి. ఈలోగా మీరు ఈ పరికరంలో జ్ఞాపకాలను సేకరిస్తూ ఉండవచ్చు.
+android.setup.local.confirm = మీరు నిర్ధారించినప్పుడు, వేచి ఉన్న మీ జ్ఞాపకాలు ఈ జర్నల్‌కు వెళ్తాయి.
+android.setup.local.connecttitle = మీ జర్నల్‌ను కనెక్ట్ చేయండి
+android.setup.local.count = { $count ->
+    [one] { $count } జ్ఞాపకం వేచి ఉంది
+   *[other] { $count } జ్ఞాపకాలు వేచి ఉన్నాయి
+}
+android.setup.local.create = మీ జర్నల్‌ను సృష్టించండి
+android.setup.local.dashboard = మీ జర్నల్ నడుస్తున్న కంప్యూటర్‌లో లేదా ఇప్పటికే దానితో పెయిర్ అయిన ఏ పరికరంలోనైనా మీ జర్నల్ డాష్‌బోర్డ్ తెరవండి.
+android.setup.local.demodevices = పరికరాలు
+android.setup.local.demonetwork = నెట్‌వర్క్
+android.setup.local.demopair = పరికరాన్ని పెయిరింగ్ చేయండి
+android.setup.local.device = ఈ పరికరంలో
+android.setup.local.devices = నెట్‌వర్క్ వీక్షణలో పరికరాలు విభాగానికి స్క్రోల్ చేసి, పరికరాన్ని పెయిరింగ్ చేయండి ఎంచుకోండి.
+android.setup.local.have = నాకు ఇప్పటికే జర్నల్ ఉంది
+android.setup.local.history = ముందుగా మీ జర్నల్‌ను కనెక్ట్ చేయండి, అప్పుడు ఎంత వెనుకకు వెళ్ళాలో ఒక్కసారే ఎంచుకుంటే చాలు.
+android.setup.local.injournal = మీ జర్నల్‌లో
+android.setup.local.intro = మీరు ఇప్పుడే స్టార్ట్ చేయవచ్చు. మీ జర్నల్‌ను కనెక్ట్ చేసే వరకు మీ జ్ఞాపకాలు ఈ పరికరంలో వేచి ఉంటాయి.
+android.setup.local.more = ఫోన్‌లో, ముందుగా మరిన్ని ఎంచుకోండి.
+android.setup.local.replay = యానిమేషన్ మళ్ళీ ప్లే చేయండి
+android.setup.local.start = గుర్తుంచుకోవడం మొదలుపెడదాం
+android.setup.local.where = ఎక్కడో చూపండి
+android.source.camera.capture.failed = కెమెరా ఫోటో తీయలేకపోయింది.
+android.source.engine.stopped = స్వీకరణ అనుకోకుండా ఆగింది.
+android.source.garmin.openconnectiq = Connect IQ Store తెరవండి
+android.source.location.services.off = ఈ పరికరంలో లొకేషన్ ఆఫ్‌లో ఉంది.
+android.source.open.location.settings = లొకేషన్ సెట్టింగ్‌లు తెరవండి
+android.source.watch.updateplayservices = Google Play సేవలు అప్‌డేట్ చేయండి
+android.source.watch.updatesolstone = solstone యాప్‌ను అప్‌డేట్ చేయండి
+android.status.model.pendingcount.waiting = { $count ->
+    [one] { $count } వేచి ఉంది
+   *[other] { $count } వేచి ఉన్నాయి
+}
+android.status.offline.pair.again.detail = మీ జర్నల్ నడుస్తూ ఉండి ఇలాగే జరుగుతుంటే, దాని చిరునామాలు మారి ఉండవచ్చు. మళ్ళీ పెయిరింగ్ చేస్తే ఈ పరికరానికి ప్రస్తుత చిరునామాలు అందుతాయి.
+android.status.pill.syncing = సింక్ అవుతోంది
+android.technical.held.remove.failed = ప్రస్తుతం ఈ కాపీని తీసివేయడం సాధ్యం కాలేదు.
+android.technical.held.remove.title = ఈ పరికరం నుండి తీసివేయాలా?
+android.technical.held.section.note = ఇక్కడ ఇంకా నిలిచి ఉన్న కాపీలు. కోలుకోగలవి తమంతట తామే మళ్ళీ ప్రయత్నిస్తాయి, తీసివేయండి బటన్ ఉన్న అంశాలను క్లియర్ చేయవచ్చు.
+android.technical.held.unproven.note = ఇకపై మీ జర్నల్‌కు వెళ్ళాల్సిన అవసరం లేదు; తీసివేయడానికి ఈ కాపీని ధృవీకరించడం సాధ్యం కాలేదు.

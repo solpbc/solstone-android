@@ -1310,7 +1310,7 @@ android.setup.opensetuppage = เปิดหน้าตั้งค่า
 
 android.setup.photos.files = รูปภาพและไฟล์
 
-android.setup.scanpairingcode = สแกนรหัสจับคู่ของ journal
+android.setup.scanpairingcode = วางลิงก์จับคู่หรือสแกนรหัส
 
 android.setup.send.yourself.link = ส่งลิงก์ให้ตัวเอง
 
@@ -1446,7 +1446,7 @@ android.shellactivity.copyfulllinkchat = คัดลอกลิงก์แบ
 
 android.shellactivity.googleplayservicesneeds = ต้องตรวจสอบ Google Play services เปิดใช้หรืออัปเดตในการตั้งค่าโทรศัพท์เพื่อให้ส่งข้อมูลจากนาฬิกาต่อได้
 
-android.shellactivity.heldmaterialcouldnot = อ่านข้อมูลที่เก็บไว้ไม่ได้ ตรวจพื้นที่จัดเก็บในการตั้งค่าโทรศัพท์แล้วเปิด solstone อีกครั้ง
+android.shellactivity.heldmaterialcouldnot = ตอนนี้อ่านสถานะนาฬิกาไม่ได้
 
 android.shellactivity.journaldeliverywaitingcheck = การส่งไปยัง journal กำลังรอ ตรวจการเชื่อมต่อในการ์ด journal ของคุณ ข้อมูลยังอยู่ในโทรศัพท์นี้
 
@@ -1580,7 +1580,7 @@ android.source.phonestoragealmostfull = พื้นที่จัดเก็�
 
 android.source.ready.set.up = พร้อมตั้งค่า
 
-android.source.reason.couldn.t.reach.journal = ยังไม่ทราบสาเหตุที่ติดต่อ journal ของคุณไม่ได้
+android.source.reason.couldn.t.reach.journal = ยังไม่ทราบสาเหตุที่แน่ชัด
 
 android.source.recording.couldn.t.be.saved = เก็บไฟล์บันทึกไม่ได้
 
@@ -2123,20 +2123,178 @@ android.pairing.approval.yes = ใช่ นี่คือ journal ของฉ
 
 android.pairing.approval.keeppaired = คงการจับคู่ไว้
 
-android.shortcut.audio.short = audio
+android.shortcut.audio.short = เสียง
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = เริ่มหรือหยุดรับเสียง
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = เปิด glow
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = พิมพ์ glow
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = ตอนนี้ใช้ glow ไม่ได้
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = journal ของคุณ
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = เปิด journal ของคุณ
 
-android.tile.audio.label = audio
+android.tile.audio.label = เสียง
 
 android.tile.glow.label = glow
+android.calendar.turn.off = ปิดปฏิทิน
+android.glow.camera.close.a11y = ปิดกล้อง
+android.glow.camera.front.a11y = กล้องหน้า
+android.glow.camera.rear.a11y = กล้องหลัง
+android.glow.camera.reopen.a11y = เปิดกล้อง
+android.glow.camera.single.a11y = แสดงกล้องเดียว
+android.glow.camera.split.a11y = แสดงทั้งสองกล้อง
+android.glow.camera.switch.a11y = สลับกล้อง
+android.glow.close.a11y = ปิด glow
+android.glow.editor.placeholder.a11y = ข้อความที่พิมพ์
+android.glow.guide.footer.android = การพิมพ์จะปิดเสียงไมโครโฟน กดย้อนกลับสองครั้งหากแป้นพิมพ์เปิดอยู่ การล็อกหน้าจอหรือออกจากแอปจะสิ้นสุด glow ด้วย
+android.glow.guide.footer.cameras.off = เมื่อเปิดกล้องแล้ว ลากตัวอย่างกล้องเพื่อย้าย หรือบีบนิ้วปิดเพื่อปิดกล้อง
+android.glow.guide.footer.shortcuts.android = คุณยังกดไอคอน solstone ค้างไว้เพื่อเปิด glow หรือเพิ่มไทล์ Quick Settings ของ glow ได้ด้วย
+android.glow.guide.mobile.body.both = ไมโครโฟนเปิดอยู่ในโหมดเสียง และกล้องทั้งสองตัวเปิดอยู่ขณะเปิด glow สิ่งที่คุณแชร์จะเข้า journal ของคุณโดยตรง glow ยังช่วยสอนให้ journal รู้จักเสียงและใบหน้าของคุณด้วย
+android.glow.guide.mobile.body.cameras.off = ไมโครโฟนเปิดอยู่ในโหมดเสียง และกล้องปิดอยู่ สิ่งที่คุณแชร์จะเข้า journal ของคุณโดยตรง glow ยังช่วยสอนให้ journal รู้จักเสียงของคุณ และรู้จักใบหน้าหากคุณเปิดกล้องหน้า
+android.glow.guide.mobile.body.front = ไมโครโฟนเปิดอยู่ในโหมดเสียง และกล้องหน้าเปิดอยู่ขณะเปิด glow สิ่งที่คุณแชร์จะเข้า journal ของคุณโดยตรง glow ยังช่วยสอนให้ journal รู้จักเสียงและใบหน้าของคุณด้วย
+android.glow.guide.mobile.body.rear = ไมโครโฟนเปิดอยู่ในโหมดเสียง และกล้องหลังเปิดอยู่ขณะเปิด glow สิ่งที่คุณแชร์จะเข้า journal ของคุณโดยตรง glow ยังช่วยสอนให้ journal รู้จักเสียงของคุณ และรู้จักใบหน้าเมื่อเปิดกล้องหน้า
+android.glow.guide.mobile.cta = เข้าใจแล้ว
+android.glow.guide.mobile.title = วิธีทำงานของ glow
+android.glow.guide.motion.pause.a11y = พักแอนิเมชัน
+android.glow.guide.motion.play.a11y = เล่นแอนิเมชัน
+android.glow.guide.tile.camera.move.caption = ลากเพื่อย้ายไปที่ใดก็ได้
+android.glow.guide.tile.camera.move.title = ย้ายกล้อง
+android.glow.guide.tile.camera.on.caption = แตะปุ่มเพื่อเปิด
+android.glow.guide.tile.camera.on.title = เปิดกล้อง
+android.glow.guide.tile.camera.resize.caption = บีบนิ้วเพื่อปรับขนาดหรือปิด
+android.glow.guide.tile.camera.resize.title = ปรับขนาดหรือปิด
+android.glow.guide.tile.camera.switch.caption.dual = แตะเพื่อแยกจอ · แตะครึ่งจอเพื่อเลือก
+android.glow.guide.tile.camera.switch.caption.single = แตะเพื่อสลับกล้องหน้าหรือหลัง
+android.glow.guide.tile.camera.switch.title = สลับกล้อง
+android.glow.guide.tile.finish.caption.android = ปัดขึ้นหรือกดย้อนกลับ
+android.glow.guide.tile.finish.title = เสร็จสิ้น
+android.glow.guide.tile.mode.caption.android = แตะตรงกลางเพื่อพิมพ์ · แตะขอบเพื่อพูด
+android.glow.guide.tile.mode.title = พูดหรือพิมพ์
+android.glow.guide.tile.open.caption.android = ดึงลงบนหน้าหลัก ใต้แถบสถานะ
+android.glow.guide.tile.open.title = เปิด glow
+android.glow.home.action.a11y = เปิด glow
+android.glow.home.action.hint.mobile = เปิดพื้นที่ส่วนตัวสำหรับพูด ใช้กล้อง หรือพิมพ์ลงใน journal ของคุณ
+android.glow.mode.type.a11y = สลับเป็นโหมดพิมพ์
+android.glow.mode.voice.a11y = สลับเป็นโหมดเสียง
+android.glow.settings.allow.access = ให้สิทธิ์เข้าถึง
+android.glow.settings.cameras.both = ทั้งสองกล้อง
+android.glow.settings.cameras.denied = ปิดสิทธิ์เข้าถึงกล้องอยู่
+android.glow.settings.cameras.front = กล้องหน้า
+android.glow.settings.cameras.label = กล้อง
+android.glow.settings.cameras.off = ปิดอยู่
+android.glow.settings.cameras.rear = กล้องหลัง
+android.glow.settings.guide.button = ดูวิธีทำงานของ glow
+android.glow.settings.inputs.heading = อุปกรณ์รับเข้า
+android.glow.settings.mic.auto = อัตโนมัติ
+android.glow.settings.mic.denied = ปิดสิทธิ์เข้าถึงไมโครโฟนอยู่
+android.glow.settings.mic.label = ไมโครโฟน
+android.glow.settings.open.os.settings = เปิดการตั้งค่า
+android.glow.settings.scene.garden = สวน
+android.glow.settings.scene.heading = ฉาก
+android.glow.settings.scene.stars = ดวงดาว
+android.glow.settings.sensitivity.heading = ความไวต่อเสียง
+android.glow.settings.sensitivity.help = ระดับที่ฉากตอบสนองต่อเสียงเบา
+android.glow.settings.sensitivity.reset = รีเซ็ตเป็น 3x
+android.glow.settings.title = glow
+android.glow.state.android.os.floor = glow ต้องใช้ android เวอร์ชันใหม่กว่าเพื่อเปิด
+android.glow.state.android.os.floor.sub = แหล่งข้อมูลอื่นของคุณยังทำงานต่อได้บนอุปกรณ์นี้
+android.glow.state.android.webview.floor = glow ต้องใช้ Android System WebView เวอร์ชันใหม่กว่าเพื่อเปิด
+android.glow.state.android.webview.floor.cta = อัปเดต WebView
+android.glow.state.both.denied = ปิดไมโครโฟนและกล้องอยู่ · พิมพ์เท่านั้น
+android.glow.state.camera.busy = ใช้กล้องไม่ได้ · แอปอื่นกำลังใช้อยู่
+android.glow.state.camera.denied.sheet = ปิดสิทธิ์เข้าถึงกล้องสำหรับ solstone อยู่ เปิดในการตั้งค่าเพื่อใช้กล้องใน glow
+android.glow.state.camera.unavailable = ใช้กล้องไม่ได้
+android.glow.state.mic.denied.desktop = ปิดไมโครโฟนอยู่ · พิมพ์เท่านั้น
+android.glow.state.mic.denied.mobile = ปิดไมโครโฟนอยู่ · โหมดพิมพ์
+android.glow.state.mic.lost = ตัดการเชื่อมต่อไมโครโฟนแล้ว · สลับเป็นพิมพ์
+android.glow.state.mic.selected.missing = ไม่ได้เชื่อมต่อไมโครโฟนที่เลือก · พิมพ์เท่านั้น
+android.glow.state.mic.selected.missing.mobile = ไม่ได้เชื่อมต่อไมโครโฟนที่เลือก · โหมดพิมพ์
+android.glow.state.mic.unavailable.alone = ใช้ไมโครโฟนไม่ได้ · พิมพ์เท่านั้น
+android.glow.state.mic.unavailable.mobile = ใช้ไมโครโฟนไม่ได้ · โหมดพิมพ์
+android.glow.state.not.ready = glow ยังไม่พร้อมบนอุปกรณ์นี้ จะตั้งค่าให้เสร็จเมื่ออุปกรณ์นี้เชื่อมต่อกับ journal ของคุณได้
+android.glow.state.not.ready.retry = ลองอีกครั้ง
+android.glow.state.open.failed = ตอนนี้เปิด glow ไม่ได้ ลองอีกครั้งในอีกสักครู่
+android.glow.state.save.failed.generic = บันทึก glow บนอุปกรณ์นี้ไม่ได้ ลองอีกครั้งในอีกสักครู่
+android.glow.state.save.failed.storage.full = บันทึก glow ไม่ได้เพราะพื้นที่จัดเก็บเต็ม เพิ่มพื้นที่ว่างบนอุปกรณ์นี้แล้วลองอีกครั้ง
+android.glow.state.send.conflict = เพิ่ม glow ลงใน journal ของคุณไม่ได้ และเก็บไว้บนอุปกรณ์นี้แล้ว
+android.pairing.different.journal.while.unreachable = รหัสนี้เป็นของ journal อื่น และตอนนี้เชื่อมต่อกับ journal ปัจจุบันไม่ได้ จึงไม่มีอะไรเปลี่ยนแปลง ลองอีกครั้งด้วยรหัสใหม่จาก journal ปัจจุบัน หรือเลิกจับคู่ในการตั้งค่าเพื่อเชื่อมต่อกับ journal อื่น
+android.phone.notice.channel.blocked = หมวดการแจ้งเตือน "จาก journal ของคุณ" ถูกปิดเสียงอยู่ในการตั้งค่า android
+android.phone.notice.device.phone = โทรศัพท์เครื่องนี้
+android.phone.notice.device.tablet = แท็บเล็ตเครื่องนี้
+android.phone.notice.history.caughtup = ตามทันทั้งหมดแล้ว ใช้ได้แม้ปิดการแจ้งเตือนไว้
+android.phone.notice.history.connection = รายละเอียดการเชื่อมต่อ
+android.phone.notice.history.failed = เปิดประวัติการแจ้งเตือนไม่ได้
+android.phone.notice.history.item = เปิดการแจ้งเตือนนั้นไม่ได้
+android.phone.notice.history.locked = journal ของคุณล็อกอยู่ เปิดเพื่อปลดล็อกและอ่าน
+android.phone.notice.history.offline = ตอนนี้เชื่อมต่อกับ journal ของคุณไม่ได้
+android.phone.notice.history.older = อัปเดต journal ของคุณเพื่ออ่านประวัติการแจ้งเตือน
+android.phone.notice.history.open = เปิดประวัติการแจ้งเตือน
+android.phone.notice.history.pair = จับคู่กับ journal
+android.phone.notice.history.section = ประวัติการแจ้งเตือน
+android.phone.notice.history.unpaired = จับคู่กับ journal ก่อนเพื่ออ่านประวัติการแจ้งเตือน
+android.phone.notice.history.unread = ยังไม่ได้อ่าน { $count } รายการใน journal ของคุณ ใช้ได้แม้ปิดการแจ้งเตือนไว้
+android.phone.notice.local.off = ปิดอยู่ คุณยังอ่านทุกการแจ้งเตือนได้ในประวัติการแจ้งเตือน
+android.phone.notice.local.on = เปิดอยู่ การแจ้งเตือนใหม่จะแสดงบน { $device } และจะล้างออกในการซิงก์ครั้งถัดไปหลังจากคุณอ่านจากที่อื่นแล้ว
+android.phone.notice.local.phone = การแจ้งเตือนบนโทรศัพท์เครื่องนี้
+android.phone.notice.local.tablet = การแจ้งเตือนบนแท็บเล็ตเครื่องนี้
+android.phone.notice.local.toggle = การแจ้งเตือนจาก journal ของคุณ
+android.phone.notice.perm.cta = เปิดการตั้งค่า android
+android.phone.notice.perm.denied = ปิดการแจ้งเตือนบน android สำหรับ solstone อยู่
+android.phone.notice.test.failed = ส่งการแจ้งเตือนทดสอบไม่ได้
+android.phone.notice.test.sent = ส่งคำขอทดสอบสำหรับ { $device } แล้ว
+android.phone.notice.up.choose = เลือกแอปส่งการแจ้งเตือน
+android.phone.notice.up.insecure = ที่อยู่การส่งนี้ไม่ได้ใช้ HTTPS เลือกเซิร์ฟเวอร์ที่ปลอดภัยในแอปส่งการแจ้งเตือนของคุณ
+android.phone.notice.up.missing = ติดตั้งแอปส่งการแจ้งเตือนแบบ UnifiedPush เช่น ntfy เพื่อรับการแจ้งเตือนเบื้องหลังบน { $device }
+android.phone.notice.up.ready = ส่งโดย { $delivery_app }
+android.phone.notice.up.stopped = { $delivery_app } หยุดตอบสนอง เปิดหนึ่งครั้งหรือเลือกแอปส่งการแจ้งเตือนอื่น
+android.phone.notifications.earlier = การแจ้งเตือนก่อนหน้า
+android.phone.notifications.not.ready = เปิดการแจ้งเตือนก่อนหน้าไม่ได้
+android.phone.notifications.unsupported = journal นี้แสดงการแจ้งเตือนก่อนหน้าไม่ได้
+android.screenshots.check.failed = ตอนนี้ตรวจสอบโฟลเดอร์ภาพหน้าจอของคุณไม่ได้
+android.setup.computer.linux = linux
+android.setup.computer.mac = mac
+android.setup.computer.openfailed = อุปกรณ์นี้เปิดหน้าตั้งค่าไม่ได้ คุณคัดลอกลิงก์ด้านล่างได้
+android.setup.computer.prompt = journal ของคุณจะอยู่บนคอมพิวเตอร์เครื่องไหน?
+android.setup.computer.sharefailed = อุปกรณ์นี้เปิดเมนูแชร์ไม่ได้ คุณคัดลอกลิงก์ด้านล่างได้
+android.setup.computer.windows = windows
+android.setup.local.ask = เชื่อมต่อกับ journal ของคุณเพื่อตั้งค่านี้ ระหว่างนี้คุณยังเก็บความทรงจำไว้บนอุปกรณ์นี้ต่อไปได้
+android.setup.local.confirm = เมื่อคุณยืนยัน ความทรงจำที่รออยู่จะส่งไปยัง journal นี้
+android.setup.local.connecttitle = เชื่อมต่อกับ journal ของคุณ
+android.setup.local.count = { $count ->
+   *[other] มีความทรงจำรออยู่ { $count } รายการ
+}
+android.setup.local.create = สร้าง journal ของคุณ
+android.setup.local.dashboard = เปิดแดชบอร์ดของ journal บนคอมพิวเตอร์ที่รันอยู่ หรือบนอุปกรณ์ที่จับคู่ไว้แล้ว
+android.setup.local.demodevices = อุปกรณ์
+android.setup.local.demonetwork = เครือข่าย
+android.setup.local.demopair = จับคู่อุปกรณ์
+android.setup.local.device = บนอุปกรณ์นี้
+android.setup.local.devices = ในมุมมองเครือข่าย เลื่อนไปที่อุปกรณ์ แล้วเลือก "จับคู่อุปกรณ์"
+android.setup.local.have = ฉันมี journal อยู่แล้ว
+android.setup.local.history = เชื่อมต่อกับ journal ของคุณก่อน เพื่อจะได้เลือกเพียงครั้งเดียวว่าจะย้อนกลับไปนานแค่ไหน
+android.setup.local.injournal = ใน journal ของคุณ
+android.setup.local.intro = คุณเริ่มได้เลย ความทรงจำของคุณจะรออยู่บนอุปกรณ์นี้จนกว่าจะเชื่อมต่อกับ journal
+android.setup.local.more = บนโทรศัพท์ ให้เริ่มจากหน้าเพิ่มเติม
+android.setup.local.replay = เล่นแอนิเมชันอีกครั้ง
+android.setup.local.start = มาเริ่มจดจำกัน
+android.setup.local.where = แสดงให้ดูว่าอยู่ที่ไหน
+android.source.camera.capture.failed = กล้องถ่ายรูปภาพไม่ได้
+android.source.engine.stopped = การรับข้อมูลหยุดทำงานกะทันหัน
+android.source.garmin.openconnectiq = เปิด Connect IQ Store
+android.source.location.services.off = ปิดตำแหน่งอยู่บนอุปกรณ์นี้
+android.source.open.location.settings = เปิดการตั้งค่าตำแหน่ง
+android.source.watch.updateplayservices = อัปเดตบริการ Google Play
+android.source.watch.updatesolstone = อัปเดตแอป solstone
+android.status.model.pendingcount.waiting = { $count ->
+   *[other] รออยู่ { $count } รายการ
+}
+android.status.offline.pair.again.detail = หาก journal ของคุณกำลังทำงานอยู่และปัญหานี้ยังเกิดซ้ำ ที่อยู่อาจเปลี่ยนไปแล้ว การจับคู่อีกครั้งจะทำให้อุปกรณ์นี้ได้รับที่อยู่ปัจจุบัน
+android.status.pill.syncing = กำลังซิงก์
+android.technical.held.remove.failed = ตอนนี้นำสำเนานี้ออกไม่ได้
+android.technical.held.remove.title = นำออกจากอุปกรณ์นี้ไหม?
+android.technical.held.section.note = สำเนาที่ยังพักไว้ที่นี่ รายการที่กู้คืนได้จะลองใหม่เอง และรายการที่มีปุ่มนำออกจะล้างออกได้
+android.technical.held.unproven.note = ไม่จำเป็นต้องส่งเข้า journal ของคุณอีกแล้ว ยืนยันสำเนานี้เพื่อนำออกไม่ได้

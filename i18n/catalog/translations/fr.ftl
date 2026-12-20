@@ -1137,7 +1137,7 @@ android.setup.opensetuppage = ouvrir la page de configuration
 
 android.setup.photos.files = photos et fichiers
 
-android.setup.scanpairingcode = scanner son code d’association
+android.setup.scanpairingcode = coller un lien d’association ou scanner un code
 
 android.setup.send.yourself.link = m’envoyer le lien
 
@@ -1273,7 +1273,7 @@ android.shellactivity.copyfulllinkchat = copie le lien complet de ta conversatio
 
 android.shellactivity.googleplayservicesneeds = les Services Google Play sont à vérifier. active-les ou mets-les à jour dans les paramètres du téléphone pour reprendre l’acheminement depuis la montre.
 
-android.shellactivity.heldmaterialcouldnot = impossible de lire les éléments en attente. vérifie le stockage dans les paramètres du téléphone et rouvre solstone.
+android.shellactivity.heldmaterialcouldnot = impossible de lire l’état de la montre pour le moment.
 
 android.shellactivity.journaldeliverywaitingcheck = l’acheminement vers ton journal est en attente. vérifie la connexion depuis la fiche de ton journal. les éléments restent sur ce téléphone.
 
@@ -1383,7 +1383,7 @@ android.source.phonestoragealmostfull = le stockage du téléphone est presque p
 
 android.source.ready.set.up = à configurer
 
-android.source.reason.couldn.t.reach.journal = on ne sait pas pourquoi ton journal n’a pas pu être joint.
+android.source.reason.couldn.t.reach.journal = la raison n’est pas claire.
 
 android.source.recording.couldn.t.be.saved = l’enregistrement n’a pas pu être enregistré
 
@@ -2268,18 +2268,180 @@ android.pairing.approval.keeppaired = garder l’association
 
 android.shortcut.audio.short = audio
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = démarrer ou arrêter l’audio
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = ouvrir une lueur
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = écrire une lueur
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = lueur indisponible pour l’instant.
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = ton journal
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = ouvrir ton journal
 
 android.tile.audio.label = audio
 
-android.tile.glow.label = glow
+android.tile.glow.label = lueur
+android.calendar.turn.off = désactiver le calendrier
+android.glow.camera.close.a11y = désactiver la caméra
+android.glow.camera.front.a11y = caméra avant
+android.glow.camera.rear.a11y = caméra arrière
+android.glow.camera.reopen.a11y = activer la caméra
+android.glow.camera.single.a11y = afficher une caméra
+android.glow.camera.split.a11y = afficher les deux caméras
+android.glow.camera.switch.a11y = changer de caméra
+android.glow.close.a11y = fermer la lueur
+android.glow.editor.placeholder.a11y = pensée saisie
+android.glow.guide.footer.android = la saisie coupe le microphone. reviens deux fois en arrière si le clavier est ouvert. verrouiller ton écran ou quitter l’app met aussi fin à la lueur.
+android.glow.guide.footer.cameras.off = une fois la caméra activée, fais glisser l’aperçu pour le déplacer ou pince-le pour la désactiver.
+android.glow.guide.footer.shortcuts.android = tu peux aussi maintenir l’icône solstone appuyée pour ouvrir une lueur, ou ajouter la tuile des Paramètres rapides "lueur".
+android.glow.guide.mobile.body.both = ton microphone est activé en mode voix, et les deux caméras sont activées tant qu’une lueur est ouverte. ce que tu partages va directement dans ton journal. les lueurs apprennent aussi à ton journal ta propre voix et ton visage.
+android.glow.guide.mobile.body.cameras.off = ton microphone est activé en mode voix, et tes caméras sont désactivées. ce que tu partages va directement dans ton journal. les lueurs apprennent aussi à ton journal ta propre voix, et ton visage si tu actives la caméra avant.
+android.glow.guide.mobile.body.front = ton microphone est activé en mode voix, et ta caméra avant est activée tant qu’une lueur est ouverte. ce que tu partages va directement dans ton journal. les lueurs apprennent aussi à ton journal ta propre voix et ton visage.
+android.glow.guide.mobile.body.rear = ton microphone est activé en mode voix, et ta caméra arrière est activée tant qu’une lueur est ouverte. ce que tu partages va directement dans ton journal. les lueurs apprennent aussi à ton journal ta propre voix, et ton visage quand la caméra avant est activée.
+android.glow.guide.mobile.cta = compris
+android.glow.guide.mobile.title = comment fonctionne une lueur
+android.glow.guide.motion.pause.a11y = mettre en pause les animations
+android.glow.guide.motion.play.a11y = lancer les animations
+android.glow.guide.tile.camera.move.caption = fais glisser pour déplacer
+android.glow.guide.tile.camera.move.title = déplacer la caméra
+android.glow.guide.tile.camera.on.caption = appuie sur le bouton pour activer
+android.glow.guide.tile.camera.on.title = activer la caméra
+android.glow.guide.tile.camera.resize.caption = pince pour redimensionner ou fermer
+android.glow.guide.tile.camera.resize.title = redimensionner ou désactiver
+android.glow.guide.tile.camera.switch.caption.dual = appuie pour diviser · appuie sur une moitié
+android.glow.guide.tile.camera.switch.caption.single = appuie pour passer d’avant en arrière
+android.glow.guide.tile.camera.switch.title = changer de caméra
+android.glow.guide.tile.finish.caption.android = balaie vers le haut ou reviens en arrière
+android.glow.guide.tile.finish.title = terminer
+android.glow.guide.tile.mode.caption.android = appuie au centre pour écrire · sur le bord pour parler
+android.glow.guide.tile.mode.title = parler ou écrire
+android.glow.guide.tile.open.caption.android = tire vers le bas sur l’accueil, sous la barre d’état
+android.glow.guide.tile.open.title = ouvrir une lueur
+android.glow.home.action.a11y = ouvrir une lueur
+android.glow.home.action.hint.mobile = ouvre un espace privé pour parler, utiliser tes caméras ou écrire dans ton journal
+android.glow.mode.type.a11y = passer en saisie
+android.glow.mode.voice.a11y = passer en mode voix
+android.glow.settings.allow.access = autoriser l’accès
+android.glow.settings.cameras.both = les deux caméras
+android.glow.settings.cameras.denied = l’accès à la caméra est désactivé
+android.glow.settings.cameras.front = caméra avant
+android.glow.settings.cameras.label = caméras
+android.glow.settings.cameras.off = désactivées
+android.glow.settings.cameras.rear = caméra arrière
+android.glow.settings.guide.button = voir comment fonctionne une lueur
+android.glow.settings.inputs.heading = entrées
+android.glow.settings.mic.auto = automatique
+android.glow.settings.mic.denied = l’accès au microphone est désactivé
+android.glow.settings.mic.label = microphone
+android.glow.settings.open.os.settings = ouvrir les paramètres
+android.glow.settings.scene.garden = jardin
+android.glow.settings.scene.heading = scène
+android.glow.settings.scene.stars = étoiles
+android.glow.settings.sensitivity.heading = sensibilité vocale
+android.glow.settings.sensitivity.help = intensité de réaction de la scène à une voix faible.
+android.glow.settings.sensitivity.reset = réinitialiser à 3x
+android.glow.settings.title = lueur
+android.glow.state.android.os.floor = la lueur a besoin d’une version plus récente d’android pour s’ouvrir.
+android.glow.state.android.os.floor.sub = tes autres sources continuent de fonctionner sur cet appareil.
+android.glow.state.android.webview.floor = la lueur a besoin d’une version plus récente d’Android System WebView pour s’ouvrir.
+android.glow.state.android.webview.floor.cta = mettre à jour WebView
+android.glow.state.both.denied = microphone et caméra désactivés · saisie uniquement
+android.glow.state.camera.busy = caméra indisponible · utilisée par une autre app
+android.glow.state.camera.denied.sheet = l’accès à la caméra est désactivé pour solstone. active-le dans les paramètres pour utiliser les caméras dans une lueur.
+android.glow.state.camera.unavailable = caméra indisponible
+android.glow.state.mic.denied.desktop = microphone désactivé · saisie uniquement
+android.glow.state.mic.denied.mobile = microphone désactivé · mode saisie
+android.glow.state.mic.lost = microphone déconnecté · passage en saisie
+android.glow.state.mic.selected.missing = microphone sélectionné non connecté · saisie uniquement
+android.glow.state.mic.selected.missing.mobile = microphone sélectionné non connecté · mode saisie
+android.glow.state.mic.unavailable.alone = microphone indisponible · saisie uniquement
+android.glow.state.mic.unavailable.mobile = microphone indisponible · mode saisie
+android.glow.state.not.ready = lueur pas encore prête sur cet appareil. sa configuration se terminera dès que cet appareil joindra ton journal.
+android.glow.state.not.ready.retry = réessayer
+android.glow.state.open.failed = impossible d’ouvrir la lueur pour le moment. réessaie dans un instant.
+android.glow.state.save.failed.generic = impossible d’enregistrer une lueur sur cet appareil. réessaie dans un instant.
+android.glow.state.save.failed.storage.full = impossible d’enregistrer une lueur, car l’espace de stockage est plein. libère de l’espace sur cet appareil et réessaie.
+android.glow.state.send.conflict = une lueur n’a pas pu être ajoutée à ton journal et est restée sur cet appareil.
+android.pairing.different.journal.while.unreachable = ce code correspond à un autre journal, et ton journal actuel n’a pas pu être joint ; rien n’a donc changé. réessaie avec un nouveau code de ton journal actuel, ou dissocie-le dans les paramètres pour en connecter un autre.
+android.phone.notice.channel.blocked = la catégorie de notifications "de ton journal" est coupée dans les paramètres android.
+android.phone.notice.device.phone = ce téléphone
+android.phone.notice.device.tablet = cette tablette
+android.phone.notice.history.caughtup = tout est à jour. fonctionne même quand les alertes sont désactivées.
+android.phone.notice.history.connection = détails de connexion
+android.phone.notice.history.failed = impossible d’ouvrir l’historique des notifications.
+android.phone.notice.history.item = impossible d’ouvrir cette notification.
+android.phone.notice.history.locked = ton journal est verrouillé. ouvre-le pour déverrouiller et lire.
+android.phone.notice.history.offline = ton journal n’est pas joignable pour le moment.
+android.phone.notice.history.older = mets à jour ton journal pour lire l’historique des notifications.
+android.phone.notice.history.open = ouvrir l’historique des notifications
+android.phone.notice.history.pair = associer un journal
+android.phone.notice.history.section = historique des notifications
+android.phone.notice.history.unpaired = associe d’abord un journal pour lire l’historique des notifications.
+android.phone.notice.history.unread = non lues dans ton journal : { $count }. fonctionne même quand les alertes sont désactivées.
+android.phone.notice.local.off = désactivées. tu peux encore lire chaque notification dans l’historique des notifications.
+android.phone.notice.local.on = activées. les nouvelles notifications apparaissent sur { $device } et s’effacent à la prochaine synchronisation après lecture ailleurs.
+android.phone.notice.local.phone = notifications sur ce téléphone
+android.phone.notice.local.tablet = notifications sur cette tablette
+android.phone.notice.local.toggle = alertes de ton journal
+android.phone.notice.perm.cta = ouvrir les paramètres android
+android.phone.notice.perm.denied = les notifications android sont désactivées pour solstone.
+android.phone.notice.test.failed = impossible d’envoyer une notification de test.
+android.phone.notice.test.sent = test demandé pour { $device }.
+android.phone.notice.up.choose = choisir l’app d’acheminement
+android.phone.notice.up.insecure = cette adresse d’acheminement n’utilise pas HTTPS. choisis un serveur sécurisé dans ton app d’acheminement.
+android.phone.notice.up.missing = installe une app d’acheminement UnifiedPush comme ntfy pour recevoir des alertes en arrière-plan sur { $device }.
+android.phone.notice.up.ready = acheminées par { $delivery_app }
+android.phone.notice.up.stopped = { $delivery_app } ne répond plus. ouvre-la une fois ou choisis une autre app d’acheminement.
+android.phone.notifications.earlier = avis précédents
+android.phone.notifications.not.ready = impossible d’ouvrir les avis précédents
+android.phone.notifications.unsupported = ce journal ne peut pas afficher les avis précédents
+android.screenshots.check.failed = impossible de vérifier ton dossier de captures d’écran pour le moment.
+android.setup.computer.linux = linux
+android.setup.computer.mac = mac
+android.setup.computer.openfailed = cet appareil n’a pas pu ouvrir la page de configuration. tu peux copier le lien ci-dessous.
+android.setup.computer.prompt = sur quel ordinateur ton journal se trouvera-t-il ?
+android.setup.computer.sharefailed = cet appareil n’a pas pu ouvrir le menu de partage. tu peux copier le lien ci-dessous.
+android.setup.computer.windows = windows
+android.setup.local.ask = connecte ton journal pour configurer cela. en attendant, tu peux continuer à rassembler des souvenirs sur cet appareil.
+android.setup.local.confirm = quand tu confirmeras, tes souvenirs en attente iront dans ce journal.
+android.setup.local.connecttitle = connecter ton journal
+android.setup.local.count = { $count ->
+    [one] { $count } souvenir en attente
+    [many] { $count } de souvenirs en attente
+   *[other] { $count } souvenirs en attente
+}
+android.setup.local.create = créer ton journal
+android.setup.local.dashboard = ouvre le tableau de bord de ton journal sur l’ordinateur où il s’exécute ou sur tout appareil déjà associé.
+android.setup.local.demodevices = appareils
+android.setup.local.demonetwork = réseau
+android.setup.local.demopair = associer un appareil
+android.setup.local.device = sur cet appareil
+android.setup.local.devices = dans la vue "réseau", fais défiler jusqu’à "appareils" et choisis "associer un appareil".
+android.setup.local.have = j’ai déjà un journal
+android.setup.local.history = connecte d’abord ton journal pour ne choisir qu’une seule fois jusqu’où remonter.
+android.setup.local.injournal = dans ton journal
+android.setup.local.intro = tu peux commencer maintenant. tes souvenirs attendent sur cet appareil tant que tu ne connectes pas ton journal.
+android.setup.local.more = sur un téléphone, commence par "plus".
+android.setup.local.replay = rejouer l’animation
+android.setup.local.start = commençons à nous souvenir
+android.setup.local.where = voir où
+android.source.camera.capture.failed = l’appareil photo n’a pas pu prendre de photo.
+android.source.engine.stopped = la réception s’est arrêtée de façon inattendue.
+android.source.garmin.openconnectiq = ouvrir Connect IQ Store
+android.source.location.services.off = la localisation est désactivée sur cet appareil.
+android.source.open.location.settings = ouvrir les paramètres de localisation
+android.source.watch.updateplayservices = mettre à jour les Services Google Play
+android.source.watch.updatesolstone = mettre à jour l’app solstone
+android.status.model.pendingcount.waiting = { $count ->
+    [one] { $count } en attente
+    [many] { $count } en attente
+   *[other] { $count } en attente
+}
+android.status.offline.pair.again.detail = si ton journal est en cours d’exécution et que cela continue, ses adresses ont peut-être changé. l’associer à nouveau donne à cet appareil les adresses actuelles.
+android.status.pill.syncing = synchronisation en cours
+android.technical.held.remove.failed = impossible de retirer cette copie pour le moment.
+android.technical.held.remove.title = retirer de cet appareil ?
+android.technical.held.section.note = copies encore conservées ici. celles qui peuvent être récupérées réessaient toutes seules, et les éléments avec un bouton "retirer" peuvent être effacés.
+android.technical.held.unproven.note = n’a plus besoin d’aller dans ton journal ; impossible de vérifier cette copie pour la retirer.

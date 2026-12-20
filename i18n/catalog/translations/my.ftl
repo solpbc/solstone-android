@@ -1109,7 +1109,7 @@ android.setup.opensetuppage = ကနဦး စီစဉ်သတ်မှတ်�
 
 android.setup.photos.files = ဓာတ်ပုံနှင့် ဖိုင်များ
 
-android.setup.scanpairingcode = တွဲချိတ်ကုဒ်ကို စကင်ဖတ်
+android.setup.scanpairingcode = တွဲချိတ်လင့်ခ် ကူးထည့် သို့မဟုတ် ကုဒ် စကင်ဖတ်
 
 android.setup.send.yourself.link = လင့်ခ်ကို မိမိထံ ပို့
 
@@ -1245,7 +1245,7 @@ android.shellactivity.copyfulllinkchat = စကားပြောခန်းမ
 
 android.shellactivity.googleplayservicesneeds = Google Play services ကို စစ်ဆေးရန်လိုသည်။ လက်ပတ်နာရီမှ ပို့ခြင်း ဆက်လုပ်နိုင်ရန် ဖုန်းဆက်တင်များတွင် ဖွင့်ပါ သို့မဟုတ် အပ်ဒိတ်လုပ်ပါ။
 
-android.shellactivity.heldmaterialcouldnot = သိမ်းထားသည့်အရာကို ဖတ်မရခဲ့ပါ။ ဖုန်းဆက်တင်များတွင် သိုလှောင်နေရာကို စစ်ပြီး solstone ကို ပြန်ဖွင့်ပါ။
+android.shellactivity.heldmaterialcouldnot = လက်ပတ်နာရီ အခြေအနေကို ယခု ဖတ်မရပါ။
 
 android.shellactivity.journaldeliverywaitingcheck = ဂျာနယ်သို့ ပို့ရန် စောင့်နေသည်။ ဂျာနယ်ကတ်မှ ချိတ်ဆက်မှုကို စစ်ပါ။ သိမ်းထားသည့်အရာ ဤဖုန်းတွင်သာ ရှိနေမည်။
 
@@ -1355,7 +1355,7 @@ android.source.phonestoragealmostfull = ဖုန်းသိုလှောင�
 
 android.source.ready.set.up = စီစဉ်သတ်မှတ်ရန် အဆင်သင့်
 
-android.source.reason.couldn.t.reach.journal = ဂျာနယ်သို့ မရောက်နိုင်ခဲ့သည့် အကြောင်းရင်း ရှင်းရှင်းလင်းလင်း မသိရပါ။
+android.source.reason.couldn.t.reach.journal = အကြောင်းရင်းကို ရှင်းရှင်းလင်းလင်း မသိရသေးပါ။
 
 android.source.recording.couldn.t.be.saved = အသံဖိုင်ကို မသိမ်းနိုင်ခဲ့ပါ
 
@@ -2181,20 +2181,178 @@ android.pairing.approval.yes = ဟုတ်ပါသည်၊ ဤသည်မှ
 
 android.pairing.approval.keeppaired = ဆက်တွဲချိတ်ထား
 
-android.shortcut.audio.short = audio
+android.shortcut.audio.short = အသံ
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = အသံ စတင် သို့မဟုတ် ရပ်
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = glow ဖွင့်
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = glow စာရိုက်
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = glow ကို ယခု မရနိုင်ပါ။
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = သင့်ဂျာနယ်
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = သင့်ဂျာနယ် ဖွင့်
 
-android.tile.audio.label = audio
+android.tile.audio.label = အသံ
 
 android.tile.glow.label = glow
+android.calendar.turn.off = ပြက္ခဒိန် ပိတ်
+android.glow.camera.close.a11y = ကင်မရာ ပိတ်
+android.glow.camera.front.a11y = ရှေ့ကင်မရာ
+android.glow.camera.rear.a11y = နောက်ကင်မရာ
+android.glow.camera.reopen.a11y = ကင်မရာ ဖွင့်
+android.glow.camera.single.a11y = ကင်မရာ တစ်ခု ပြ
+android.glow.camera.split.a11y = ကင်မရာ နှစ်ခုလုံး ပြ
+android.glow.camera.switch.a11y = ကင်မရာ ပြောင်း
+android.glow.close.a11y = glow ပိတ်
+android.glow.editor.placeholder.a11y = ရိုက်ထည့်ထားသည့် စဉ်းစားချက်
+android.glow.guide.footer.android = စာရိုက်ခြင်းက မိုက်ခရိုဖုန်းကို အသံပိတ်သည်။ ကီးဘုတ် ဖွင့်ထားပါက နောက်သို့ နှစ်ကြိမ် ပြန်သွားပါ။ မျက်နှာပြင်ကို သော့ခတ်ခြင်း သို့မဟုတ် အက်ပ်မှ ထွက်ခြင်းကလည်း glow ကို အဆုံးသတ်သည်။
+android.glow.guide.footer.cameras.off = ကင်မရာ ဖွင့်ပြီးသည်နှင့် ကင်မရာ အစမ်းကြည့်ပုံကို ဆွဲရွှေ့နိုင်သည်၊ သို့မဟုတ် လက်နှစ်ချောင်းဖြင့် ညှစ်ပိတ်၍ ပိတ်နိုင်သည်။
+android.glow.guide.footer.shortcuts.android = glow ကို ဖွင့်ရန် solstone အိုင်ကွန်ကို ဖိထားနိုင်သည်၊ သို့မဟုတ် glow Quick Settings tile ကို ထည့်နိုင်သည်။
+android.glow.guide.mobile.body.both = အသံမုဒ်တွင် မိုက်ခရိုဖုန်း ဖွင့်ထားပြီး glow ဖွင့်ထားစဉ် ကင်မရာ နှစ်ခုလုံး ဖွင့်ထားသည်။ မျှဝေသည့်အရာများသည် သင့်ဂျာနယ်ထဲသို့ တိုက်ရိုက် ရောက်သည်။ glow များသည် သင့်ကိုယ်ပိုင် အသံနှင့် မျက်နှာကိုလည်း သင့်ဂျာနယ်အား သင်ပေးသည်။
+android.glow.guide.mobile.body.cameras.off = အသံမုဒ်တွင် မိုက်ခရိုဖုန်း ဖွင့်ထားပြီး ကင်မရာများ ပိတ်ထားသည်။ မျှဝေသည့်အရာများသည် သင့်ဂျာနယ်ထဲသို့ တိုက်ရိုက် ရောက်သည်။ glow များသည် သင့်ကိုယ်ပိုင် အသံကို သင့်ဂျာနယ်အား သင်ပေးပြီး ရှေ့ကင်မရာ ဖွင့်ပါက သင့်မျက်နှာကိုလည်း သင်ပေးသည်။
+android.glow.guide.mobile.body.front = အသံမုဒ်တွင် မိုက်ခရိုဖုန်း ဖွင့်ထားပြီး glow ဖွင့်ထားစဉ် ရှေ့ကင်မရာ ဖွင့်ထားသည်။ မျှဝေသည့်အရာများသည် သင့်ဂျာနယ်ထဲသို့ တိုက်ရိုက် ရောက်သည်။ glow များသည် သင့်ကိုယ်ပိုင် အသံနှင့် မျက်နှာကိုလည်း သင့်ဂျာနယ်အား သင်ပေးသည်။
+android.glow.guide.mobile.body.rear = အသံမုဒ်တွင် မိုက်ခရိုဖုန်း ဖွင့်ထားပြီး glow ဖွင့်ထားစဉ် နောက်ကင်မရာ ဖွင့်ထားသည်။ မျှဝေသည့်အရာများသည် သင့်ဂျာနယ်ထဲသို့ တိုက်ရိုက် ရောက်သည်။ glow များသည် သင့်ကိုယ်ပိုင် အသံကို သင့်ဂျာနယ်အား သင်ပေးပြီး ရှေ့ကင်မရာ ဖွင့်သည့်အခါ သင့်မျက်နှာကိုလည်း သင်ပေးသည်။
+android.glow.guide.mobile.cta = နားလည်ပြီ
+android.glow.guide.mobile.title = glow အလုပ်လုပ်ပုံ
+android.glow.guide.motion.pause.a11y = လှုပ်ရှားမှုပုံများ ခဏရပ်
+android.glow.guide.motion.play.a11y = လှုပ်ရှားမှုပုံများ ဖွင့်
+android.glow.guide.tile.camera.move.caption = မည်သည့်နေရာမဆို ဆွဲရွှေ့
+android.glow.guide.tile.camera.move.title = ကင်မရာ ရွှေ့
+android.glow.guide.tile.camera.on.caption = ဖွင့်ရန် ခလုတ်ကို နှိပ်
+android.glow.guide.tile.camera.on.title = ကင်မရာ ဖွင့်
+android.glow.guide.tile.camera.resize.caption = အရွယ်ပြောင်းရန် သို့မဟုတ် ပိတ်ရန် ညှစ်
+android.glow.guide.tile.camera.resize.title = အရွယ်ပြောင်း သို့မဟုတ် ပိတ်
+android.glow.guide.tile.camera.switch.caption.dual = ခွဲပြရန် တစ်ခုကို နှိပ် · ရွေးရန် တစ်ဝက်ကို နှိပ်
+android.glow.guide.tile.camera.switch.caption.single = ရှေ့ သို့မဟုတ် နောက် ပြောင်းရန် နှိပ်
+android.glow.guide.tile.camera.switch.title = ကင်မရာ ပြောင်း
+android.glow.guide.tile.finish.caption.android = အပေါ်သို့ ပွတ်ဆွဲ သို့မဟုတ် နောက်သို့ ပြန်သွား
+android.glow.guide.tile.finish.title = အပြီးသတ်
+android.glow.guide.tile.mode.caption.android = စာရိုက်ရန် အလယ်ကို နှိပ် · အသံအတွက် အစွန်းကို နှိပ်
+android.glow.guide.tile.mode.title = စကားပြော သို့မဟုတ် စာရိုက်
+android.glow.guide.tile.open.caption.android = အခြေအနေဘားအောက် ပင်မတွင် အောက်သို့ ဆွဲချ
+android.glow.guide.tile.open.title = glow ဖွင့်
+android.glow.home.action.a11y = glow ဖွင့်
+android.glow.home.action.hint.mobile = သင့်ဂျာနယ်ထဲသို့ စကားပြောရန်၊ ကင်မရာ သုံးရန် သို့မဟုတ် စာရိုက်ရန် သီးသန့် နေရာတစ်ခု ဖွင့်သည်
+android.glow.mode.type.a11y = စာရိုက်မုဒ်သို့ ပြောင်း
+android.glow.mode.voice.a11y = အသံမုဒ်သို့ ပြောင်း
+android.glow.settings.allow.access = ဝင်ရောက်အသုံးပြုခွင့် ပေး
+android.glow.settings.cameras.both = ကင်မရာ နှစ်ခုလုံး
+android.glow.settings.cameras.denied = ကင်မရာ ဝင်ရောက်အသုံးပြုခွင့် ပိတ်ထားသည်
+android.glow.settings.cameras.front = ရှေ့ကင်မရာ
+android.glow.settings.cameras.label = ကင်မရာများ
+android.glow.settings.cameras.off = ပိတ်ထားသည်
+android.glow.settings.cameras.rear = နောက်ကင်မရာ
+android.glow.settings.guide.button = glow အလုပ်လုပ်ပုံ ပြ
+android.glow.settings.inputs.heading = အဝင်များ
+android.glow.settings.mic.auto = အလိုအလျောက်
+android.glow.settings.mic.denied = မိုက်ခရိုဖုန်း ဝင်ရောက်အသုံးပြုခွင့် ပိတ်ထားသည်
+android.glow.settings.mic.label = မိုက်ခရိုဖုန်း
+android.glow.settings.open.os.settings = ဆက်တင်များ ဖွင့်
+android.glow.settings.scene.garden = ဥယျာဉ်
+android.glow.settings.scene.heading = မြင်ကွင်း
+android.glow.settings.scene.stars = ကြယ်များ
+android.glow.settings.sensitivity.heading = အသံ တုံ့ပြန်နိုင်စွမ်း
+android.glow.settings.sensitivity.help = အသံတိုးတိုးကို မြင်ကွင်းက မည်မျှ ပြင်းထန်စွာ တုံ့ပြန်မည်နည်း။
+android.glow.settings.sensitivity.reset = 3x သို့ ပြန်ထား
+android.glow.settings.title = glow
+android.glow.state.android.os.floor = glow ကို ဖွင့်ရန် ပိုသစ်သည့် android ဗားရှင်း လိုသည်။
+android.glow.state.android.os.floor.sub = ဤစက်ရှိ အခြားရင်းမြစ်များ ဆက်လက် အလုပ်လုပ်သည်။
+android.glow.state.android.webview.floor = glow ကို ဖွင့်ရန် ပိုသစ်သည့် Android System WebView ဗားရှင်း လိုသည်။
+android.glow.state.android.webview.floor.cta = WebView အပ်ဒိတ်လုပ်
+android.glow.state.both.denied = မိုက်ခရိုဖုန်းနှင့် ကင်မရာ ပိတ်ထားသည် · စာရိုက်သာ
+android.glow.state.camera.busy = ကင်မရာ မရနိုင်ပါ · အခြားအက်ပ်က သုံးနေသည်
+android.glow.state.camera.denied.sheet = solstone အတွက် ကင်မရာ ဝင်ရောက်အသုံးပြုခွင့် ပိတ်ထားသည်။ glow တွင် ကင်မရာ သုံးရန် ဆက်တင်များတွင် ဖွင့်ပါ။
+android.glow.state.camera.unavailable = ကင်မရာ မရနိုင်ပါ
+android.glow.state.mic.denied.desktop = မိုက်ခရိုဖုန်း ပိတ်ထားသည် · စာရိုက်သာ
+android.glow.state.mic.denied.mobile = မိုက်ခရိုဖုန်း ပိတ်ထားသည် · စာရိုက်မုဒ်
+android.glow.state.mic.lost = မိုက်ခရိုဖုန်း ချိတ်ဆက်မှု ပြတ်သွားသည် · စာရိုက်မုဒ်သို့ ပြောင်းပြီး
+android.glow.state.mic.selected.missing = ရွေးထားသည့် မိုက်ခရိုဖုန်း ချိတ်ဆက်မထားပါ · စာရိုက်သာ
+android.glow.state.mic.selected.missing.mobile = ရွေးထားသည့် မိုက်ခရိုဖုန်း ချိတ်ဆက်မထားပါ · စာရိုက်မုဒ်
+android.glow.state.mic.unavailable.alone = မိုက်ခရိုဖုန်း မရနိုင်ပါ · စာရိုက်သာ
+android.glow.state.mic.unavailable.mobile = မိုက်ခရိုဖုန်း မရနိုင်ပါ · စာရိုက်မုဒ်
+android.glow.state.not.ready = glow သည် ဤစက်တွင် အဆင်သင့် မဖြစ်သေးပါ။ ဤစက်က သင့်ဂျာနယ်သို့ ချိတ်ဆက်နိုင်သည်နှင့် စီစဉ်သတ်မှတ်မှု ပြီးဆုံးမည်။
+android.glow.state.not.ready.retry = ထပ်စမ်းပါ
+android.glow.state.open.failed = glow ကို ယခု ဖွင့်မရပါ။ ခဏနေ ထပ်စမ်းပါ။
+android.glow.state.save.failed.generic = glow ကို ဤစက်တွင် သိမ်းမရပါ။ ခဏနေ ထပ်စမ်းပါ။
+android.glow.state.save.failed.storage.full = သိုလှောင်မှု ပြည့်နေသဖြင့် glow ကို သိမ်းမရပါ။ ဤစက်တွင် နေရာလွတ်အောင် လုပ်ပြီး ထပ်စမ်းပါ။
+android.glow.state.send.conflict = glow ကို သင့်ဂျာနယ်ထဲ ထည့်မရသဖြင့် ဤစက်တွင် ကျန်ရှိနေသည်။
+android.pairing.different.journal.while.unreachable = ထိုကုဒ်သည် အခြားဂျာနယ်အတွက် ဖြစ်ပြီး လက်ရှိ သင့်ဂျာနယ်သို့ ချိတ်ဆက်မရခဲ့သဖြင့် မည်သည့်အရာမျှ မပြောင်းလဲပါ။ လက်ရှိ သင့်ဂျာနယ်မှ ကုဒ်အသစ်ဖြင့် ထပ်စမ်းပါ၊ သို့မဟုတ် အခြားဂျာနယ်ကို ချိတ်ဆက်ရန် ဆက်တင်များတွင် တွဲဖြုတ်ပါ။
+android.phone.notice.channel.blocked = "ဂျာနယ်မှ" အသိပေးချက် အမျိုးအစားကို android ဆက်တင်များတွင် အသံပိတ်ထားသည်။
+android.phone.notice.device.phone = ဤဖုန်း
+android.phone.notice.device.tablet = ဤတက်ဘလက်
+android.phone.notice.history.caughtup = အားလုံး ပြီးပြီ။ အချက်ပေးချက်များ ပိတ်ထားချိန်တွင်ပင် အလုပ်လုပ်သည်။
+android.phone.notice.history.connection = ချိတ်ဆက်မှု အသေးစိတ်
+android.phone.notice.history.failed = အသိပေးချက် ယခင်မှတ်တမ်းကို ဖွင့်မရပါ။
+android.phone.notice.history.item = ထိုအသိပေးချက်ကို ဖွင့်မရပါ။
+android.phone.notice.history.locked = သင့်ဂျာနယ် သော့ခတ်ထားသည်။ သော့ဖွင့်ပြီး ဖတ်ရန် ဖွင့်ပါ။
+android.phone.notice.history.offline = သင့်ဂျာနယ်သို့ ယခု ချိတ်ဆက်မရပါ။
+android.phone.notice.history.older = အသိပေးချက် ယခင်မှတ်တမ်းကို ဖတ်ရန် သင့်ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။
+android.phone.notice.history.open = အသိပေးချက် ယခင်မှတ်တမ်း ဖွင့်
+android.phone.notice.history.pair = ဂျာနယ် တွဲချိတ်
+android.phone.notice.history.section = အသိပေးချက် ယခင်မှတ်တမ်း
+android.phone.notice.history.unpaired = အသိပေးချက် ယခင်မှတ်တမ်းကို ဖတ်ရန် ဂျာနယ် အရင် တွဲချိတ်ပါ။
+android.phone.notice.history.unread = သင့်ဂျာနယ်တွင် မဖတ်ရသေးသည့် အသိပေးချက် { $count } ခု ရှိသည်။ အချက်ပေးချက်များ ပိတ်ထားချိန်တွင်ပင် အလုပ်လုပ်သည်။
+android.phone.notice.local.off = ပိတ်ထားသည်။ အသိပေးချက် ယခင်မှတ်တမ်းတွင် အသိပေးချက်တိုင်းကို ဆက်ဖတ်နိုင်သည်။
+android.phone.notice.local.on = ဖွင့်ထားသည်။ အသိပေးချက်အသစ်များ { $device } တွင် ပေါ်မည်ဖြစ်ပြီး အခြားနေရာတွင် ဖတ်ပြီးပါက နောက်တစ်ကြိမ် ထပ်တူညှိချိန်တွင် ရှင်းလင်းမည်။
+android.phone.notice.local.phone = ဤဖုန်းပေါ်ရှိ အသိပေးချက်များ
+android.phone.notice.local.tablet = ဤတက်ဘလက်ပေါ်ရှိ အသိပေးချက်များ
+android.phone.notice.local.toggle = သင့်ဂျာနယ်မှ အချက်ပေးချက်များ
+android.phone.notice.perm.cta = android ဆက်တင်များ ဖွင့်
+android.phone.notice.perm.denied = solstone အတွက် android အသိပေးချက်များ ပိတ်ထားသည်။
+android.phone.notice.test.failed = စမ်းသပ် အသိပေးချက် ပို့မရပါ။
+android.phone.notice.test.sent = { $device } အတွက် စမ်းသပ်ချက် တောင်းဆိုပြီး။
+android.phone.notice.up.choose = ပေးပို့မှု အက်ပ် ရွေး
+android.phone.notice.up.insecure = ဤပေးပို့မှု လိပ်စာသည် HTTPS ကို အသုံးမပြုထားပါ။ သင့်ပေးပို့မှု အက်ပ်တွင် လုံခြုံသည့် ဆာဗာတစ်ခု ရွေးပါ။
+android.phone.notice.up.missing = { $device } တွင် နောက်ကွယ် အချက်ပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့မှု အက်ပ်တစ်ခု ထည့်သွင်းပါ။
+android.phone.notice.up.ready = { $delivery_app } မှ ပေးပို့သည်
+android.phone.notice.up.stopped = { $delivery_app } တုံ့ပြန်ခြင်း ရပ်သွားသည်။ တစ်ကြိမ် ဖွင့်ပါ သို့မဟုတ် အခြားပေးပို့မှု အက်ပ်တစ်ခု ရွေးပါ။
+android.phone.notifications.earlier = အစောပိုင်း အသိပေးချက်များ
+android.phone.notifications.not.ready = အစောပိုင်း အသိပေးချက်များကို ဖွင့်မရပါ
+android.phone.notifications.unsupported = ဤဂျာနယ်က အစောပိုင်း အသိပေးချက်များကို မပြနိုင်ပါ
+android.screenshots.check.failed = သင့်မျက်နှာပြင်ပုံ ဖိုင်တွဲကို ယခု စစ်ဆေးမရပါ။
+android.setup.computer.linux = linux
+android.setup.computer.mac = mac
+android.setup.computer.openfailed = ဤစက်က စီစဉ်သတ်မှတ်မှု စာမျက်နှာကို ဖွင့်မရပါ။ အောက်ရှိ လင့်ခ်ကို ကူးယူနိုင်သည်။
+android.setup.computer.prompt = သင့်ဂျာနယ် မည်သည့်ကွန်ပျူတာတွင် ရှိမည်နည်း။
+android.setup.computer.sharefailed = ဤစက်က မျှဝေမီနူးကို ဖွင့်မရပါ။ အောက်ရှိ လင့်ခ်ကို ကူးယူနိုင်သည်။
+android.setup.computer.windows = windows
+android.setup.local.ask = ဤအရာကို စီစဉ်သတ်မှတ်ရန် သင့်ဂျာနယ်ကို ချိတ်ဆက်ပါ။ ထိုအတောအတွင်း ဤစက်တွင် အမှတ်တရများကို ဆက်လက် စုဆောင်းထားနိုင်သည်။
+android.setup.local.confirm = အတည်ပြုလိုက်သည့်အခါ စောင့်နေသည့် သင့်အမှတ်တရများ ဤဂျာနယ်သို့ ရောက်သွားမည်။
+android.setup.local.connecttitle = သင့်ဂျာနယ် ချိတ်ဆက်
+android.setup.local.count = { $count ->
+    *[other] အမှတ်တရ { $count } ခု စောင့်နေသည်
+}
+android.setup.local.create = သင့်ဂျာနယ် ဖန်တီး
+android.setup.local.dashboard = ဂျာနယ် လည်ပတ်နေသည့် ကွန်ပျူတာတွင် သို့မဟုတ် တွဲချိတ်ထားပြီးသား စက်တစ်ခုခုတွင် သင့်ဂျာနယ်၏ ဒက်ရှ်ဘုတ်ကို ဖွင့်ပါ။
+android.setup.local.demodevices = စက်များ
+android.setup.local.demonetwork = ကွန်ရက်
+android.setup.local.demopair = စက် တွဲချိတ်
+android.setup.local.device = ဤစက်တွင်
+android.setup.local.devices = ကွန်ရက် မြင်ကွင်းတွင် စက်များသို့ ဆင်းပြီး "စက် တွဲချိတ်" ကို ရွေးပါ။
+android.setup.local.have = ဂျာနယ် ရှိပြီးသား
+android.setup.local.history = မည်မျှ ယခင်အထိ ယူမည်ကို တစ်ကြိမ်သာ ရွေးရန် သင့်ဂျာနယ်ကို အရင် ချိတ်ဆက်ပါ။
+android.setup.local.injournal = သင့်ဂျာနယ်ထဲတွင်
+android.setup.local.intro = ယခု စတင်နိုင်သည်။ သင့်ဂျာနယ်ကို မချိတ်ဆက်မချင်း သင့်အမှတ်တရများ ဤစက်တွင် စောင့်နေမည်။
+android.setup.local.more = ဖုန်းတွင် နောက်ထပ်မှ စတင်ပါ။
+android.setup.local.replay = လှုပ်ရှားမှုပုံ ပြန်ဖွင့်
+android.setup.local.start = စတင်မှတ်ထား
+android.setup.local.where = နေရာ ပြ
+android.source.camera.capture.failed = ကင်မရာက ဓာတ်ပုံ မရိုက်နိုင်ခဲ့ပါ။
+android.source.engine.stopped = လက်ခံရရှိမှု မမျှော်လင့်ဘဲ ရပ်သွားသည်။
+android.source.garmin.openconnectiq = Connect IQ Store ဖွင့်
+android.source.location.services.off = ဤစက်တွင် တည်နေရာကို ပိတ်ထားသည်။
+android.source.open.location.settings = တည်နေရာ ဆက်တင်များ ဖွင့်
+android.source.watch.updateplayservices = Google Play services အပ်ဒိတ်လုပ်
+android.source.watch.updatesolstone = solstone အက်ပ် အပ်ဒိတ်လုပ်
+android.status.model.pendingcount.waiting = { $count ->
+    *[other] { $count } ခု စောင့်နေသည်
+}
+android.status.offline.pair.again.detail = သင့်ဂျာနယ် လည်ပတ်နေပြီး ဤသို့ ဆက်ဖြစ်နေပါက ဂျာနယ်လိပ်စာများ ပြောင်းသွားခြင်း ဖြစ်နိုင်သည်။ ပြန်တွဲချိတ်ခြင်းက ဤစက်သို့ လက်ရှိ လိပ်စာများကို ပေးမည်။
+android.status.pill.syncing = ထပ်တူညှိနေသည်
+android.technical.held.remove.failed = ဤမိတ္တူကို ယခု ဖယ်ရှားမရပါ။
+android.technical.held.remove.title = ဤစက်မှ ဖယ်ရှားမည်လား။
+android.technical.held.section.note = ဤနေရာတွင် ဆက်သိမ်းထားသည့် မိတ္တူများ။ ပြန်လည်ရယူနိုင်သည့်အရာများက အလိုအလျောက် ထပ်စမ်းမည်ဖြစ်ပြီး "ဖယ်ရှား" ခလုတ်ပါသည့် အရာများကို ရှင်းလင်းနိုင်သည်။
+android.technical.held.unproven.note = သင့်ဂျာနယ်သို့ ပို့ရန် မလိုတော့ပါ။ ဤမိတ္တူကို ဖယ်ရှားရန် အတည်မပြုနိုင်ခဲ့ပါ။

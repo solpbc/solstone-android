@@ -1105,7 +1105,7 @@ android.setup.opensetuppage = 打开首次设置页面
 
 android.setup.photos.files = 照片和文件
 
-android.setup.scanpairingcode = 扫描 journal 的配对码
+android.setup.scanpairingcode = 粘贴配对链接或扫描配对码
 
 android.setup.send.yourself.link = 把链接发送给你自己
 
@@ -1241,7 +1241,7 @@ android.shellactivity.copyfulllinkchat = 从你的聊天里复制完整链接，
 
 android.shellactivity.googleplayservicesneeds = Google Play 服务需要处理。在手机设置中启用或更新它，即可恢复从手表发送内容。
 
-android.shellactivity.heldmaterialcouldnot = 无法读取留着的内容。在手机设置里检查存储空间，然后重新打开 solstone。
+android.shellactivity.heldmaterialcouldnot = 目前无法读取手表状态。
 
 android.shellactivity.journaldeliverywaitingcheck = 内容正等待送到 journal。打开 journal 卡片检查连接。内容仍留在这台手机上。
 
@@ -1351,7 +1351,7 @@ android.source.phonestoragealmostfull = 手机存储空间快满了。在手机�
 
 android.source.ready.set.up = 可以开始设置了
 
-android.source.reason.couldn.t.reach.journal = 它连不上你的 journal 的原因还不清楚。
+android.source.reason.couldn.t.reach.journal = 原因尚不清楚。
 
 android.source.recording.couldn.t.be.saved = 无法保存这段录音文件
 
@@ -2177,20 +2177,178 @@ android.pairing.approval.yes = 是的，这是我的 journal
 
 android.pairing.approval.keeppaired = 保持配对
 
-android.shortcut.audio.short = audio
+android.shortcut.audio.short = 音频
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = 启动或停止音频
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = 打开 glow
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = 打字输入 glow
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = glow 目前不可用。
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = 你的 journal
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = 打开你的 journal
 
-android.tile.audio.label = audio
+android.tile.audio.label = 音频
 
 android.tile.glow.label = glow
+android.calendar.turn.off = 关闭日历
+android.glow.camera.close.a11y = 关闭相机
+android.glow.camera.front.a11y = 前置相机
+android.glow.camera.rear.a11y = 后置相机
+android.glow.camera.reopen.a11y = 打开相机
+android.glow.camera.single.a11y = 仅显示一个相机
+android.glow.camera.split.a11y = 显示两个相机
+android.glow.camera.switch.a11y = 切换相机
+android.glow.close.a11y = 关闭 glow
+android.glow.editor.placeholder.a11y = 键入的想法
+android.glow.guide.footer.android = 打字时麦克风会静音。如果键盘已打开，返回两次即可退出。锁屏或离开应用也会结束 glow。
+android.glow.guide.footer.cameras.off = 相机开启后，拖动相机预览即可移动位置，或双指捏合关闭。
+android.glow.guide.footer.shortcuts.android = 你也可以按住 solstone 图标打开 glow，或添加 glow 快捷设置图块。
+android.glow.guide.mobile.body.both = 语音模式下麦克风会开启，打开 glow 期间前后两个相机也会开启。你分享的内容会直接进入你的 journal。glow 也会教你的 journal 识别你自己的声音和面容。
+android.glow.guide.mobile.body.cameras.off = 语音模式下麦克风会开启，相机处于关闭状态。你分享的内容会直接进入你的 journal。glow 也会教你的 journal 识别你自己的声音，打开前置相机时还会学习你的面容。
+android.glow.guide.mobile.body.front = 语音模式下麦克风会开启，打开 glow 期间前置相机也会开启。你分享的内容会直接进入你的 journal。glow 也会教你的 journal 识别你自己的声音和面容。
+android.glow.guide.mobile.body.rear = 语音模式下麦克风会开启，打开 glow 期间后置相机也会开启。你分享的内容会直接进入你的 journal。glow 也会教你的 journal 识别你自己的声音，打开前置相机时还会学习你的面容。
+android.glow.guide.mobile.cta = 知道了
+android.glow.guide.mobile.title = glow 使用说明
+android.glow.guide.motion.pause.a11y = 暂停动画
+android.glow.guide.motion.play.a11y = 播放动画
+android.glow.guide.tile.camera.move.caption = 拖动可移到任意位置
+android.glow.guide.tile.camera.move.title = 移动相机
+android.glow.guide.tile.camera.on.caption = 轻点按钮即可打开
+android.glow.guide.tile.camera.on.title = 打开相机
+android.glow.guide.tile.camera.resize.caption = 双指捏合可调整大小或关闭
+android.glow.guide.tile.camera.resize.title = 调整大小或关闭
+android.glow.guide.tile.camera.switch.caption.dual = 轻点画面分屏 · 轻点半屏选择
+android.glow.guide.tile.camera.switch.caption.single = 轻点切换前置或后置相机
+android.glow.guide.tile.camera.switch.title = 切换相机
+android.glow.guide.tile.finish.caption.android = 向上轻扫或返回
+android.glow.guide.tile.finish.title = 完成
+android.glow.guide.tile.mode.caption.android = 轻点中间打字 · 轻点边缘说话
+android.glow.guide.tile.mode.title = 说话或打字
+android.glow.guide.tile.open.caption.android = 在主页从状态栏下方下拉
+android.glow.guide.tile.open.title = 打开 glow
+android.glow.home.action.a11y = 打开 glow
+android.glow.home.action.hint.mobile = 打开一个私密空间，用来说话、使用相机，或打字写入你的 journal
+android.glow.mode.type.a11y = 切换到打字
+android.glow.mode.voice.a11y = 切换到语音
+android.glow.settings.allow.access = 允许访问
+android.glow.settings.cameras.both = 两个相机
+android.glow.settings.cameras.denied = 相机权限已关闭
+android.glow.settings.cameras.front = 前置相机
+android.glow.settings.cameras.label = 相机
+android.glow.settings.cameras.off = 关闭
+android.glow.settings.cameras.rear = 后置相机
+android.glow.settings.guide.button = 查看 glow 使用说明
+android.glow.settings.inputs.heading = 输入
+android.glow.settings.mic.auto = 自动
+android.glow.settings.mic.denied = 麦克风权限已关闭
+android.glow.settings.mic.label = 麦克风
+android.glow.settings.open.os.settings = 打开设置
+android.glow.settings.scene.garden = 花园
+android.glow.settings.scene.heading = 场景
+android.glow.settings.scene.stars = 星空
+android.glow.settings.sensitivity.heading = 语音灵敏度
+android.glow.settings.sensitivity.help = 场景对轻声说话的响应强度。
+android.glow.settings.sensitivity.reset = 重置为 3x
+android.glow.settings.title = glow
+android.glow.state.android.os.floor = glow 需要更新版本的 android 才能打开。
+android.glow.state.android.os.floor.sub = 你的其他来源在这台设备上会继续正常运行。
+android.glow.state.android.webview.floor = glow 需要更新版本的 Android System WebView 才能打开。
+android.glow.state.android.webview.floor.cta = 更新 WebView
+android.glow.state.both.denied = 麦克风和相机已关闭 · 仅限打字
+android.glow.state.camera.busy = 相机不可用 · 另一个应用正在使用
+android.glow.state.camera.denied.sheet = solstone 的相机权限已关闭。在设置中开启后，即可在 glow 中使用相机。
+android.glow.state.camera.unavailable = 相机不可用
+android.glow.state.mic.denied.desktop = 麦克风已关闭 · 仅限打字
+android.glow.state.mic.denied.mobile = 麦克风已关闭 · 打字模式
+android.glow.state.mic.lost = 麦克风已断开连接 · 已切换为打字
+android.glow.state.mic.selected.missing = 所选麦克风未连接 · 仅限打字
+android.glow.state.mic.selected.missing.mobile = 所选麦克风未连接 · 打字模式
+android.glow.state.mic.unavailable.alone = 麦克风不可用 · 仅限打字
+android.glow.state.mic.unavailable.mobile = 麦克风不可用 · 打字模式
+android.glow.state.not.ready = glow 在这台设备上尚未就绪。这台设备连上你的 journal 后，它会完成设置。
+android.glow.state.not.ready.retry = 重试
+android.glow.state.open.failed = 目前无法打开 glow。过一会儿再试。
+android.glow.state.save.failed.generic = 无法在这台设备上保存 glow。过一会儿再试。
+android.glow.state.save.failed.storage.full = 存储空间已满，无法保存 glow。在这台设备上腾出空间后再试。
+android.glow.state.send.conflict = 无法将 glow 添加到你的 journal，已留在这台设备上。
+android.pairing.different.journal.while.unreachable = 该配对码属于另一个 journal，而且目前连不上你当前的 journal，因此没有任何更改。使用来自当前 journal 的新配对码重试，或在设置中忘记当前 journal 后连接另一个。
+android.phone.notice.channel.blocked = android 设置中已将“来自你的 journal”通知类别静音。
+android.phone.notice.device.phone = 这台手机
+android.phone.notice.device.tablet = 这台平板电脑
+android.phone.notice.history.caughtup = 已全部跟上。即使关闭提醒也可用。
+android.phone.notice.history.connection = 连接详细信息
+android.phone.notice.history.failed = 无法打开通知历史。
+android.phone.notice.history.item = 无法打开那条通知。
+android.phone.notice.history.locked = 你的 journal 已锁定。打开即可解锁并查看。
+android.phone.notice.history.offline = 目前连不上你的 journal。
+android.phone.notice.history.older = 更新你的 journal 以查看通知历史。
+android.phone.notice.history.open = 打开通知历史
+android.phone.notice.history.pair = 配对 journal
+android.phone.notice.history.section = 通知历史
+android.phone.notice.history.unpaired = 先配对 journal，再查看通知历史。
+android.phone.notice.history.unread = 你的 journal 中有 { $count } 条未读。即使关闭提醒也可用。
+android.phone.notice.local.off = 已关闭。你仍可在通知历史中查看每条通知。
+android.phone.notice.local.on = 已开启。新通知会显示在 { $device } 上；在别处查看后，下次同步时会清除。
+android.phone.notice.local.phone = 这台手机上的通知
+android.phone.notice.local.tablet = 这台平板电脑上的通知
+android.phone.notice.local.toggle = 来自你的 journal 的提醒
+android.phone.notice.perm.cta = 打开 android 设置
+android.phone.notice.perm.denied = solstone 的 android 通知已关闭。
+android.phone.notice.test.failed = 无法发送测试通知。
+android.phone.notice.test.sent = 已请求向 { $device } 发送测试通知。
+android.phone.notice.up.choose = 选择送达应用
+android.phone.notice.up.insecure = 此送达地址未使用 HTTPS。在你的送达应用中选择安全的服务器。
+android.phone.notice.up.missing = 安装 UnifiedPush 送达应用（例如 ntfy），以便在 { $device } 上接收后台提醒。
+android.phone.notice.up.ready = 由 { $delivery_app } 送达
+android.phone.notice.up.stopped = { $delivery_app } 已停止响应。打开一次，或选择其他送达应用。
+android.phone.notifications.earlier = 较早的通知
+android.phone.notifications.not.ready = 无法打开较早的通知
+android.phone.notifications.unsupported = 此 journal 无法显示较早的通知
+android.screenshots.check.failed = 目前无法检查你的截图文件夹。
+android.setup.computer.linux = linux
+android.setup.computer.mac = mac
+android.setup.computer.openfailed = 这台设备无法打开首次设置页面。你可以复制下方链接。
+android.setup.computer.prompt = 你的 journal 要放在哪台电脑上？
+android.setup.computer.sharefailed = 这台设备无法打开共享菜单。你可以复制下方链接。
+android.setup.computer.windows = windows
+android.setup.local.ask = 连接你的 journal 即可完成设置。在此期间，你可以继续在这台设备上留存记忆。
+android.setup.local.confirm = 确认后，你等待中的记忆会送到这个 journal。
+android.setup.local.connecttitle = 连接你的 journal
+android.setup.local.count = { $count ->
+   *[other] { $count } 条记忆等待中
+}
+android.setup.local.create = 创建你的 journal
+android.setup.local.dashboard = 在运行 journal 的电脑或任意已配对设备上打开你的 journal 仪表盘。
+android.setup.local.demodevices = 设备
+android.setup.local.demonetwork = 网络
+android.setup.local.demopair = 配对设备
+android.setup.local.device = 在这台设备上
+android.setup.local.devices = 在“网络”视图中滚动到“设备”，然后选择“配对设备”。
+android.setup.local.have = 我已经有 journal 了
+android.setup.local.history = 先连接你的 journal，这样你只需选择一次要回溯多久。
+android.setup.local.injournal = 在你的 journal 里
+android.setup.local.intro = 现在就可以开始。在连接你的 journal 之前，你的记忆会先留在这台设备上等待。
+android.setup.local.more = 在手机上，从更多内容开始。
+android.setup.local.replay = 重播动画
+android.setup.local.start = 开始记忆吧
+android.setup.local.where = 看看在哪里
+android.source.camera.capture.failed = 相机无法拍摄照片。
+android.source.engine.stopped = 接收意外停止。
+android.source.garmin.openconnectiq = 打开 Connect IQ Store
+android.source.location.services.off = 这台设备的位置已关闭。
+android.source.open.location.settings = 打开位置设置
+android.source.watch.updateplayservices = 更新 Google Play 服务
+android.source.watch.updatesolstone = 更新 solstone 应用
+android.status.model.pendingcount.waiting = { $count ->
+   *[other] { $count } 项等待
+}
+android.status.offline.pair.again.detail = 如果 journal 正在运行且一直出现此情况，它的地址可能已更改。重新配对会向这台设备提供当前地址。
+android.status.pill.syncing = 正在同步
+android.technical.held.remove.failed = 目前无法移除这份副本。
+android.technical.held.remove.title = 从这台设备移除？
+android.technical.held.section.note = 仍留在这里的副本。可恢复的副本会自动重试，带有移除按钮的项可以清除。
+android.technical.held.unproven.note = 不再需要送到你的 journal；无法验证这份副本以供移除。

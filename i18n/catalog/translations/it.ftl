@@ -985,7 +985,7 @@ android.setup.opensetuppage = apri la pagina di configurazione iniziale
 
 android.setup.photos.files = foto e file
 
-android.setup.scanpairingcode = scansiona il suo codice di abbinamento
+android.setup.scanpairingcode = incolla un link di abbinamento o scansiona un codice
 
 android.setup.send.yourself.link = inviati il link
 
@@ -1121,7 +1121,7 @@ android.shellactivity.copyfulllinkchat = copia il link completo dalla tua chat e
 
 android.shellactivity.googleplayservicesneeds = attiva o aggiorna Google Play services nelle impostazioni del telefono per riprendere l'invio dall'orologio.
 
-android.shellactivity.heldmaterialcouldnot = non è stato possibile leggere il materiale trattenuto. controlla lo spazio nelle impostazioni del telefono e riapri solstone.
+android.shellactivity.heldmaterialcouldnot = non è stato possibile leggere lo stato dell'orologio in questo momento.
 
 android.shellactivity.journaldeliverywaitingcheck = invio al diario in attesa. controlla la connessione dal riquadro del diario. il materiale resta su questo telefono.
 
@@ -1231,7 +1231,7 @@ android.source.phonestoragealmostfull = spazio quasi esaurito. liberane un po' n
 
 android.source.ready.set.up = pronto per configurare
 
-android.source.reason.couldn.t.reach.journal = il motivo per cui non è stato possibile connettersi al tuo diario non è chiaro.
+android.source.reason.couldn.t.reach.journal = il motivo non è chiaro.
 
 android.source.recording.couldn.t.be.saved = non è stato possibile salvare la registrazione
 
@@ -2268,18 +2268,180 @@ android.pairing.approval.keeppaired = mantieni l'abbinamento
 
 android.shortcut.audio.short = audio
 
-android.shortcut.audio.long = start or stop audio
+android.shortcut.audio.long = avvia o ferma l'audio
 
-android.shortcut.glow.open = open a glow
+android.shortcut.glow.open = apri un glow
 
-android.shortcut.glow.type = type a glow
+android.shortcut.glow.type = scrivi un glow
 
-android.shortcut.glow.unavailable = glow isn't available right now.
+android.shortcut.glow.unavailable = glow non è disponibile in questo momento.
 
-android.shortcut.journal.short = your journal
+android.shortcut.journal.short = il tuo diario
 
-android.shortcut.journal.long = open your journal
+android.shortcut.journal.long = apri il tuo diario
 
 android.tile.audio.label = audio
 
 android.tile.glow.label = glow
+android.calendar.turn.off = disattiva calendario
+android.glow.camera.close.a11y = disattiva fotocamera
+android.glow.camera.front.a11y = fotocamera anteriore
+android.glow.camera.rear.a11y = fotocamera posteriore
+android.glow.camera.reopen.a11y = attiva fotocamera
+android.glow.camera.single.a11y = mostra una fotocamera
+android.glow.camera.split.a11y = mostra entrambe le fotocamere
+android.glow.camera.switch.a11y = cambia fotocamera
+android.glow.close.a11y = chiudi glow
+android.glow.editor.placeholder.a11y = pensiero scritto
+android.glow.guide.footer.android = scrivere disattiva il microfono. torna indietro due volte se la tastiera è aperta. anche bloccare lo schermo o uscire dall'app termina il glow.
+android.glow.guide.footer.cameras.off = una volta attiva la fotocamera, trascina l'anteprima per spostarla oppure avvicina le dita per chiuderla e disattivarla.
+android.glow.guide.footer.shortcuts.android = puoi anche tenere premuta l'icona di solstone per aprire un glow o aggiungere il riquadro glow nelle Impostazioni rapide.
+android.glow.guide.mobile.body.both = il microfono è attivo in modalità voce ed entrambe le fotocamere sono attive mentre un glow è aperto. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce e il tuo volto.
+android.glow.guide.mobile.body.cameras.off = il microfono è attivo in modalità voce e le fotocamere sono disattive. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce, e il tuo volto se attivi la fotocamera anteriore.
+android.glow.guide.mobile.body.front = il microfono è attivo in modalità voce e la fotocamera anteriore è attiva mentre un glow è aperto. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce e il tuo volto.
+android.glow.guide.mobile.body.rear = il microfono è attivo in modalità voce e la fotocamera posteriore è attiva mentre un glow è aperto. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce, e il tuo volto quando la fotocamera anteriore è attiva.
+android.glow.guide.mobile.cta = ho capito
+android.glow.guide.mobile.title = come funziona glow
+android.glow.guide.motion.pause.a11y = metti in pausa le animazioni
+android.glow.guide.motion.play.a11y = riproduci le animazioni
+android.glow.guide.tile.camera.move.caption = trascina per spostarla ovunque
+android.glow.guide.tile.camera.move.title = sposta fotocamera
+android.glow.guide.tile.camera.on.caption = tocca il pulsante per attivare
+android.glow.guide.tile.camera.on.title = attiva fotocamera
+android.glow.guide.tile.camera.resize.caption = avvicina le dita per ridimensionare o chiudere
+android.glow.guide.tile.camera.resize.title = ridimensiona o disattiva
+android.glow.guide.tile.camera.switch.caption.dual = tocca una per dividere · tocca una metà per scegliere
+android.glow.guide.tile.camera.switch.caption.single = tocca per passare da anteriore a posteriore
+android.glow.guide.tile.camera.switch.title = cambia fotocamere
+android.glow.guide.tile.finish.caption.android = scorri verso l'alto o torna indietro
+android.glow.guide.tile.finish.title = concludi
+android.glow.guide.tile.mode.caption.android = tocca il centro per scrivere · il bordo per la voce
+android.glow.guide.tile.mode.title = parla o scrivi
+android.glow.guide.tile.open.caption.android = trascina in basso in inizio, sotto la barra di stato
+android.glow.guide.tile.open.title = apri un glow
+android.glow.home.action.a11y = apri un glow
+android.glow.home.action.hint.mobile = apre uno spazio privato per parlare, usare le fotocamere o scrivere nel tuo diario
+android.glow.mode.type.a11y = passa alla scrittura
+android.glow.mode.voice.a11y = passa alla voce
+android.glow.settings.allow.access = consenti l'accesso
+android.glow.settings.cameras.both = entrambe le fotocamere
+android.glow.settings.cameras.denied = l'accesso alla fotocamera è disattivo
+android.glow.settings.cameras.front = fotocamera anteriore
+android.glow.settings.cameras.label = fotocamere
+android.glow.settings.cameras.off = disattivo
+android.glow.settings.cameras.rear = fotocamera posteriore
+android.glow.settings.guide.button = mostra come funziona glow
+android.glow.settings.inputs.heading = ingressi
+android.glow.settings.mic.auto = automatico
+android.glow.settings.mic.denied = l'accesso al microfono è disattivo
+android.glow.settings.mic.label = microfono
+android.glow.settings.open.os.settings = apri impostazioni
+android.glow.settings.scene.garden = giardino
+android.glow.settings.scene.heading = scena
+android.glow.settings.scene.stars = stelle
+android.glow.settings.sensitivity.heading = sensibilità della voce
+android.glow.settings.sensitivity.help = quanto intensamente la scena risponde a una voce bassa.
+android.glow.settings.sensitivity.reset = reimposta a 3x
+android.glow.settings.title = glow
+android.glow.state.android.os.floor = glow richiede una versione più recente di android per aprirsi.
+android.glow.state.android.os.floor.sub = le altre tue fonti continuano a funzionare su questo dispositivo.
+android.glow.state.android.webview.floor = glow richiede una versione più recente di Android System WebView per aprirsi.
+android.glow.state.android.webview.floor.cta = aggiorna WebView
+android.glow.state.both.denied = microfono e fotocamera disattivi · solo scrittura
+android.glow.state.camera.busy = fotocamera non disponibile · un'altra app la sta usando
+android.glow.state.camera.denied.sheet = l'accesso alla fotocamera è disattivo per solstone. attivalo nelle impostazioni per usare le fotocamere in un glow.
+android.glow.state.camera.unavailable = fotocamera non disponibile
+android.glow.state.mic.denied.desktop = microfono disattivo · solo scrittura
+android.glow.state.mic.denied.mobile = microfono disattivo · modalità scrittura
+android.glow.state.mic.lost = microfono disconnesso · passaggio alla scrittura
+android.glow.state.mic.selected.missing = microfono selezionato non connesso · solo scrittura
+android.glow.state.mic.selected.missing.mobile = microfono selezionato non connesso · modalità scrittura
+android.glow.state.mic.unavailable.alone = microfono non disponibile · solo scrittura
+android.glow.state.mic.unavailable.mobile = microfono non disponibile · modalità scrittura
+android.glow.state.not.ready = glow non è ancora pronto su questo dispositivo. completerà la configurazione iniziale non appena questo dispositivo si connette al tuo diario.
+android.glow.state.not.ready.retry = riprova
+android.glow.state.open.failed = non è stato possibile aprire glow in questo momento. riprova tra un momento.
+android.glow.state.save.failed.generic = non è stato possibile salvare un glow su questo dispositivo. riprova tra un momento.
+android.glow.state.save.failed.storage.full = non è stato possibile salvare un glow perché lo spazio di archiviazione è pieno. libera spazio su questo dispositivo e riprova.
+android.glow.state.send.conflict = non è stato possibile aggiungere un glow al tuo diario ed è rimasto su questo dispositivo.
+android.pairing.different.journal.while.unreachable = quel codice è per un diario diverso e non è stato possibile connettersi al tuo diario attuale, quindi non è cambiato nulla. riprova con un nuovo codice del tuo diario attuale, oppure dimenticalo nelle impostazioni per connetterne uno diverso.
+android.phone.notice.channel.blocked = la categoria di notifiche "dal tuo diario" è silenziata nelle impostazioni di android.
+android.phone.notice.device.phone = questo telefono
+android.phone.notice.device.tablet = questo tablet
+android.phone.notice.history.caughtup = tutto in pari. funziona anche con gli avvisi disattivi.
+android.phone.notice.history.connection = dettagli della connessione
+android.phone.notice.history.failed = non è stato possibile aprire la cronologia delle notifiche.
+android.phone.notice.history.item = non è stato possibile aprire quella notifica.
+android.phone.notice.history.locked = il tuo diario è bloccato. aprilo per sbloccarlo e leggere.
+android.phone.notice.history.offline = non è possibile connettersi al tuo diario in questo momento.
+android.phone.notice.history.older = aggiorna il tuo diario per leggere la cronologia delle notifiche.
+android.phone.notice.history.open = apri la cronologia delle notifiche
+android.phone.notice.history.pair = abbina un diario
+android.phone.notice.history.section = cronologia delle notifiche
+android.phone.notice.history.unpaired = abbina prima un diario per leggere la cronologia delle notifiche.
+android.phone.notice.history.unread = { $count } non letti nel tuo diario. funziona anche con gli avvisi disattivi.
+android.phone.notice.local.off = disattivo. puoi comunque leggere ogni notifica nella cronologia delle notifiche.
+android.phone.notice.local.on = attivo. le nuove notifiche compaiono su { $device } e scompaiono alla sincronizzazione successiva dopo che le leggi altrove.
+android.phone.notice.local.phone = notifiche su questo telefono
+android.phone.notice.local.tablet = notifiche su questo tablet
+android.phone.notice.local.toggle = avvisi dal tuo diario
+android.phone.notice.perm.cta = apri le impostazioni di android
+android.phone.notice.perm.denied = le notifiche di android sono disattive per solstone.
+android.phone.notice.test.failed = non è stato possibile inviare una notifica di prova.
+android.phone.notice.test.sent = prova richiesta per { $device }.
+android.phone.notice.up.choose = scegli l'app di consegna
+android.phone.notice.up.insecure = questo indirizzo di consegna non usa HTTPS. scegli un server sicuro nella tua app di consegna.
+android.phone.notice.up.missing = installa un'app di consegna UnifiedPush come ntfy per ricevere avvisi in secondo piano su { $device }.
+android.phone.notice.up.ready = consegnato da { $delivery_app }
+android.phone.notice.up.stopped = { $delivery_app } non risponde più. aprila una volta o scegli un'altra app di consegna.
+android.phone.notifications.earlier = avvisi precedenti
+android.phone.notifications.not.ready = non è stato possibile aprire gli avvisi precedenti
+android.phone.notifications.unsupported = questo diario non può mostrare gli avvisi precedenti
+android.screenshots.check.failed = non è stato possibile controllare la cartella degli screenshot in questo momento.
+android.setup.computer.linux = linux
+android.setup.computer.mac = mac
+android.setup.computer.openfailed = questo dispositivo non ha potuto aprire la pagina di configurazione iniziale. puoi copiare il link qui sotto.
+android.setup.computer.prompt = su quale computer sarà il tuo diario?
+android.setup.computer.sharefailed = questo dispositivo non ha potuto aprire il menu di condivisione. puoi copiare il link qui sotto.
+android.setup.computer.windows = windows
+android.setup.local.ask = connetti il tuo diario per configurarlo. nel frattempo puoi continuare a salvare ricordi su questo dispositivo.
+android.setup.local.confirm = quando confermi, i ricordi in attesa andranno in questo diario.
+android.setup.local.connecttitle = connetti il tuo diario
+android.setup.local.count = { $count ->
+    [one] { $count } ricordo in attesa
+    [many] { $count } di ricordi in attesa
+   *[other] { $count } ricordi in attesa
+}
+android.setup.local.create = crea il tuo diario
+android.setup.local.dashboard = apri il pannello del tuo diario sul computer su cui è in esecuzione o su qualsiasi dispositivo già abbinato.
+android.setup.local.demodevices = dispositivi
+android.setup.local.demonetwork = rete
+android.setup.local.demopair = abbina un dispositivo
+android.setup.local.device = su questo dispositivo
+android.setup.local.devices = nella vista rete, scorri fino a dispositivi e scegli abbina un dispositivo.
+android.setup.local.have = ho già un diario
+android.setup.local.history = connetti prima il tuo diario, così dovrai scegliere una sola volta fino a quanto indietro andare.
+android.setup.local.injournal = nel tuo diario
+android.setup.local.intro = puoi iniziare subito. i tuoi ricordi restano in attesa su questo dispositivo finché non connetti il tuo diario.
+android.setup.local.more = su un telefono, inizia da altro.
+android.setup.local.replay = riproduci di nuovo l'animazione
+android.setup.local.start = iniziamo a ricordare
+android.setup.local.where = mostrami dove
+android.source.camera.capture.failed = la fotocamera non ha potuto scattare una foto.
+android.source.engine.stopped = la ricezione si è interrotta in modo imprevisto.
+android.source.garmin.openconnectiq = apri Connect IQ Store
+android.source.location.services.off = la posizione è disattiva su questo dispositivo.
+android.source.open.location.settings = apri le impostazioni della posizione
+android.source.watch.updateplayservices = aggiorna Google Play services
+android.source.watch.updatesolstone = aggiorna l'app di solstone
+android.status.model.pendingcount.waiting = { $count ->
+    [one] { $count } in attesa
+    [many] { $count } in attesa
+   *[other] { $count } in attesa
+}
+android.status.offline.pair.again.detail = se il tuo diario è in esecuzione e continua a succedere, i suoi indirizzi potrebbero essere cambiati. abbinarlo di nuovo fornisce a questo dispositivo quelli attuali.
+android.status.pill.syncing = sincronizzazione in corso
+android.technical.held.remove.failed = non è stato possibile rimuovere questa copia in questo momento.
+android.technical.held.remove.title = rimuovere da questo dispositivo?
+android.technical.held.section.note = copie ancora trattenute qui. quelle recuperabili riprovano da sole, e gli elementi con il pulsante rimuovi possono essere cancellati.
+android.technical.held.unproven.note = non serve più inviarla al tuo diario; non è stato possibile verificare questa copia per la rimozione.
