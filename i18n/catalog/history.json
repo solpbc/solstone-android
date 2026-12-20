@@ -13504,6 +13504,18 @@
       "selector": null
     },
     {
+      "id": "android.setup.local.injournal",
+      "resource": "m616e64726f69642e73657475702e6c6f63616c2e696e6a6f75726e616c",
+      "namespace": "android.setup.local",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.setup.local.intro",
       "resource": "m616e64726f69642e73657475702e6c6f63616c2e696e74726f",
       "namespace": "android.setup.local",
@@ -13518,6 +13530,18 @@
     {
       "id": "android.setup.local.more",
       "resource": "m616e64726f69642e73657475702e6c6f63616c2e6d6f7265",
+      "namespace": "android.setup.local",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.local.replay",
+      "resource": "m616e64726f69642e73657475702e6c6f63616c2e7265706c6179",
       "namespace": "android.setup.local",
       "owner": "solstone-android",
       "tombstone": false,

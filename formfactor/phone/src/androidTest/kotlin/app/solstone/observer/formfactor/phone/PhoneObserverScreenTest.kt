@@ -3,6 +3,9 @@
 
 package app.solstone.observer.formfactor.phone
 
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -975,6 +978,8 @@ class PhoneObserverScreenTest {
             }
         }
         composeRule.onNodeWithTag("deck").assertDoesNotExist()
+        val pixels = composeRule.onNodeWithTag("welcomeStart").captureToImage().toPixelMap()
+        assertEquals(SolstoneColors.solOrange, pixels[pixels.width / 8, pixels.height / 2])
         composeRule.onNodeWithTag("welcomeStart").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("deck").assertIsDisplayed()
         composeRule.onNodeWithTag("sourceTile-audio").assertIsDisplayed()

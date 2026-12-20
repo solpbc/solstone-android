@@ -888,8 +888,10 @@ public final class Select {
             case "android.setup.local.devices": return "m616e64726f69642e73657475702e6c6f63616c2e64657669636573";
             case "android.setup.local.have": return "m616e64726f69642e73657475702e6c6f63616c2e68617665";
             case "android.setup.local.history": return "m616e64726f69642e73657475702e6c6f63616c2e686973746f7279";
+            case "android.setup.local.injournal": return "m616e64726f69642e73657475702e6c6f63616c2e696e6a6f75726e616c";
             case "android.setup.local.intro": return "m616e64726f69642e73657475702e6c6f63616c2e696e74726f";
             case "android.setup.local.more": return "m616e64726f69642e73657475702e6c6f63616c2e6d6f7265";
+            case "android.setup.local.replay": return "m616e64726f69642e73657475702e6c6f63616c2e7265706c6179";
             case "android.setup.local.start": return "m616e64726f69642e73657475702e6c6f63616c2e7374617274";
             case "android.setup.local.where": return "m616e64726f69642e73657475702e6c6f63616c2e7768657265";
             case "android.setup.opensetuppage": return "m616e64726f69642e73657475702e6f70656e736574757070616765";

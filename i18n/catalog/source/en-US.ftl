@@ -772,6 +772,10 @@ android.setup.setupjournal = set up a journal
 android.setup.solstone.app.takes.what.share = the solstone app takes in what you share with it, and all of it goes into your journal.
 android.setup.sources = sources
 android.setup.today.journal.lives.computer.own = today, it lives on a computer you own.
+android.setup.local.replay = replay animation
+
+android.setup.local.injournal = in your journal
+
 android.setup.welcome.solstone = welcome to solstone.
 android.setup.what.share.stays.device.isn = what you share stays on this device and isn't processed until you connect a journal.
 android.shelf.address = address

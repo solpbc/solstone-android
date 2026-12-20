@@ -5,8 +5,11 @@ package app.solstone.observer.formfactor.phone
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,16 +17,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.solstone.core.i18n.phoneText
-import kotlin.math.cos
+import kotlin.math.PI
 import kotlin.math.sin
 
 /** Unavailable while checking credentials, including a restored pairing. */
@@ -33,60 +38,160 @@ fun waitingLabel(count: Int): String = phoneText("android.setup.local.count", "c
 
 @Composable
 internal fun PhoneLocalStart(onStart: () -> Unit, onCreate: () -> Unit, onConnect: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-            .padding(24.dp).testTag("welcomeCard"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        val ink = MaterialTheme.colorScheme.onSurfaceVariant
-        val sun = MaterialTheme.colorScheme.primary
-        val progress = remember { Animatable(if (ValueAnimator.areAnimatorsEnabled()) 0.86f else 1f) }
-        LaunchedEffect(Unit) { progress.animateTo(1f, tween(460)) }
-        Canvas(Modifier.widthIn(max = 270.dp).fillMaxWidth().height(120.dp).graphicsLayer {
-            scaleX = progress.value
-            scaleY = progress.value
-        }) {
-            val unit = minOf(size.width / 260f, size.height / 110f)
-            val stroke = Stroke(width = unit * 2.5f)
-            fun point(x: Float, y: Float) = center + Offset(x, y) * unit
-            drawRoundRect(ink, point(-120f, -33f), Size(36f, 66f) * unit, CornerRadius(7f * unit), stroke)
-            drawLine(ink, point(-108f, 26f), point(-96f, 26f), stroke.width)
-            drawRoundRect(ink, point(78f, -30f), Size(45f, 60f) * unit, CornerRadius(5f * unit), stroke)
-            drawLine(ink, point(87f, -30f), point(87f, 30f), stroke.width)
-            for (side in listOf(-1f, 1f)) {
-                repeat(3) { drawCircle(ink, unit * 1.6f, point(side * (49f + 9f * it), 0f)) }
+    // Welcome precedes PhoneShell, so it needs the same theme at its own root.
+    PhoneTheme {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            BoxWithConstraints(Modifier.safeDrawingPadding().testTag("welcomeCard")) {
+                val wide = maxWidth >= 760.dp && LocalDensity.current.fontScale < 1.5f
+                val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight).padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (wide) {
+                        Row(
+                            Modifier.widthIn(max = 920.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(44.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            WelcomeStory(tablet, Modifier.weight(1f))
+                            WelcomeActions(true, onStart, onCreate, onConnect, Modifier.weight(1f))
+                        }
+                    } else {
+                        Image(painterResource(R.drawable.welcome_lockup), null, Modifier.width(145.dp))
+                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.weight(1f))
+                        WelcomeStory(tablet, Modifier.widthIn(max = 395.dp).fillMaxWidth())
+                        Spacer(Modifier.height(28.dp))
+                        WelcomeActions(false, onStart, onCreate, onConnect, Modifier.widthIn(max = 420.dp))
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
-            drawCircle(sun, 23f * unit)
-            repeat(16) {
-                val angle = it * Math.PI / 8
-                val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat()) * unit
-                drawLine(sun, center + direction * 29f, center + direction * 38f, stroke.width)
-            }
-        }
-        val column = Modifier.widthIn(max = 480.dp).fillMaxWidth()
-        Text(phoneText("android.setup.welcome.solstone"), column, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.headlineMedium, fontFamily = ComfortaaBold)
-        Text(phoneText("android.setup.local.intro"), column.padding(vertical = 20.dp),
-            textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
-        Button(onStart, column.heightIn(min = 52.dp).testTag("welcomeStart")) {
-            Text(phoneText("android.setup.local.start"))
-        }
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(onCreate, column.heightIn(min = 48.dp).testTag("journalSetupSetOneUp")) {
-            Text(phoneText("android.setup.local.create"))
-        }
-        TextButton(onConnect, column.heightIn(min = 48.dp).testTag("journalSetupAlreadyHave")) {
-            Text(phoneText("android.setup.local.have"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-fun PhoneJournalPrerequisite(history: Boolean = false) {
-    Text(
-        phoneText(if (history) "android.setup.local.history" else "android.setup.local.ask"),
-        Modifier.padding(16.dp).testTag("journalPrerequisite"),
-        style = MaterialTheme.typography.bodyMedium,
-    )
+private fun WelcomeActions(
+    wide: Boolean,
+    onStart: () -> Unit,
+    onCreate: () -> Unit,
+    onConnect: () -> Unit,
+    modifier: Modifier,
+) {
+    val palette = MaterialTheme.colorScheme
+    val align = if (wide) TextAlign.Start else TextAlign.Center
+    Column(modifier, horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
+        Text(
+            phoneText("android.setup.welcome.solstone"),
+            textAlign = align, fontFamily = ComfortaaBold,
+            style = MaterialTheme.typography.headlineMedium,
+            fontSize = if (wide) 34.sp else 29.sp, letterSpacing = (-0.8).sp,
+        )
+        Text(
+            phoneText("android.setup.local.intro"),
+            Modifier.widthIn(max = if (wide) 414.dp else 345.dp).padding(top = 14.dp, bottom = 28.dp),
+            color = palette.onSurfaceVariant, textAlign = align,
+            style = MaterialTheme.typography.bodyLarge, fontSize = 17.sp,
+        )
+        val action = Modifier.widthIn(max = 372.dp).fillMaxWidth().heightIn(min = 50.dp)
+        val label = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+        )
+        Button(
+            onStart, action.testTag("welcomeStart"),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.primaryContainer, contentColor = palette.onPrimaryContainer,
+            ),
+        ) {
+            Text(phoneText("android.setup.local.start"), style = label)
+        }
+        Spacer(Modifier.height(14.dp))
+        OutlinedButton(
+            onCreate, action.testTag("journalSetupSetOneUp"),
+            border = BorderStroke(1.dp, palette.onSurface.copy(alpha = 0.14f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = palette.secondaryContainer, contentColor = palette.onSecondaryContainer,
+            ),
+        ) {
+            Text(phoneText("android.setup.local.create"), style = label)
+        }
+        Spacer(Modifier.height(6.dp))
+        TextButton(onConnect, action.testTag("journalSetupAlreadyHave")) {
+            Text(phoneText("android.setup.local.have"), style = label)
+        }
+    }
+}
+
+private fun fraction(time: Float, start: Float, end: Float): Float {
+    val t = ((time - start) / (end - start)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** The vector layers share a 325 × 187 artboard. Leave the final frame still. */
+@Composable
+private fun WelcomeStory(tablet: Boolean, modifier: Modifier) {
+    val animate = ValueAnimator.areAnimatorsEnabled()
+    var replay by remember { mutableIntStateOf(0) }
+    val time = remember { Animatable(if (animate) 0f else 4.2f) }
+    LaunchedEffect(replay, animate) {
+        if (animate) {
+            time.snapTo(0f)
+            time.animateTo(4.2f, tween(4200, easing = LinearEasing))
+        } else {
+            time.snapTo(4.2f)
+        }
+    }
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().aspectRatio(325f / 187f)) {
+            val layer = Modifier.matchParentSize()
+            Image(painterResource(if (tablet) R.drawable.welcome_tablet else R.drawable.welcome_phone), null, layer)
+            Image(painterResource(R.drawable.welcome_sun), null, layer.graphicsLayer {
+                alpha = fraction(time.value, 1.64f, 2.74f)
+                translationY = (1f - alpha) * size.width / 325f * 24f
+            })
+            Image(painterResource(R.drawable.welcome_book), null, layer.graphicsLayer {
+                alpha = 0.34f + 0.66f * fraction(time.value, 1.64f, 3.1f)
+            })
+            Image(painterResource(R.drawable.welcome_ink), null, layer.graphicsLayer {
+                alpha = fraction(time.value, 2.37f, 2.85f)
+                translationY = (1f - alpha) * size.width / 325f * 4f
+            })
+            listOf(R.drawable.welcome_first, R.drawable.welcome_second, R.drawable.welcome_third)
+                .forEachIndexed { index, id ->
+                    Image(painterResource(id), null, layer.graphicsLayer {
+                        alpha = fraction(time.value - 0.26f * index, 0.33f, 0.84f)
+                        translationY = (alpha - 1f) * size.width / 325f * 8f
+                    })
+                }
+            val accent = MaterialTheme.colorScheme.primaryContainer
+            val green = LocalStatusOnGreen.current
+            Canvas(layer) {
+                val unit = size.width / 325f
+                repeat(3) { index ->
+                    val local = time.value - 0.26f * index
+                    val flight = fraction(local, 1.57f, 2.77f)
+                    drawCircle(
+                        if (index == 2) green else accent, 5f * unit,
+                        Offset(78f + flight * 132f, 111f - 34f * sin(PI.toFloat() * flight)) * unit,
+                        alpha = fraction(local, 1.57f, 1.72f) - fraction(local, 2.77f, 2.92f),
+                    )
+                }
+            }
+            if (animate) {
+                IconButton({ replay++ }, Modifier.align(Alignment.TopEnd).testTag("welcomeReplay")) {
+                    Icon(painterResource(R.drawable.welcome_replay), phoneText("android.setup.local.replay"),
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val caption = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+            Text(phoneText("android.setup.local.device"), Modifier.weight(1f), textAlign = TextAlign.Center, style = caption)
+            Text(phoneText("android.setup.local.injournal"), Modifier.weight(1f), textAlign = TextAlign.Center, style = caption)
+        }
+    }
 }

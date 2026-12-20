@@ -61,5 +61,5 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.setup.local.devices" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "in the network view, scroll to devices and choose pair a device."))),
     "android.setup.local.have" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e68617665", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "i already have a journal"))),
     "android.setup.local.history" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal first so you only have to choose how far back to go once."))),
-    "android.setup.local.intro" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e696e74726f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you can start now. your memories wait on this device until you connect your journal."))),
+    "android.setup.local.injournal" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e696e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "in your journal"))),
 )

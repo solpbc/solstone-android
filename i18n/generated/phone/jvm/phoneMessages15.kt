@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.review.send.support.site" to PhoneMessage("m616e64726f69642e7368656c662e7265766965772e73656e642e737570706f72742e73697465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "review and send on the support site"))),
+    "android.shelf.save.problem.report" to PhoneMessage("m616e64726f69642e7368656c662e736176652e70726f626c656d2e7265706f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "save a problem report"))),
     "android.shelf.saved.device" to PhoneMessage("m616e64726f69642e7368656c662e73617665642e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved on this device"))),
     "android.shelf.saved" to PhoneMessage("m616e64726f69642e7368656c662e7361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved"))),
     "android.shelf.send.test.notification" to PhoneMessage("m616e64726f69642e7368656c662e73656e642e746573742e6e6f74696669636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "send test notification"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
     "android.source.garmin.openconnectiq" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6f70656e636f6e6e6563746971", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open Connect IQ Store"))),
     "android.source.garmin.updateconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e757064617465636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect"))),
     "android.source.garmin.watchfull" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e776174636866756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch's storage is full. keep your watch near this phone so saved audio can move."))),
-    "android.source.getting.ready.connecting.journal" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e72656164792e636f6e6e656374696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready. connecting to your journal."))),
-    "android.source.getting.ready" to PhoneMessage("m616e64726f69642e736f757263652e67657474696e672e7265616479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "getting ready…"))),
 )

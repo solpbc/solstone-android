@@ -2,7 +2,9 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.local.intro" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e696e74726f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you can start now. your memories wait on this device until you connect your journal."))),
     "android.setup.local.more" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on a phone, start with more."))),
+    "android.setup.local.replay" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e7265706c6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replay animation"))),
     "android.setup.local.start" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "let's start remembering"))),
     "android.setup.local.where" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e7768657265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show me where"))),
     "android.setup.opensetuppage" to PhoneMessage("m616e64726f69642e73657475702e6f70656e736574757070616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open the setup page"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.problem.reports" to PhoneMessage("m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "problem reports"))),
     "android.shelf.reached.journal" to PhoneMessage("m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reached your journal"))),
     "android.shelf.report.problem" to PhoneMessage("m616e64726f69642e7368656c662e7265706f72742e70726f626c656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "report a problem"))),
-    "android.shelf.review.send.support.site" to PhoneMessage("m616e64726f69642e7368656c662e7265766965772e73656e642e737570706f72742e73697465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "review and send on the support site"))),
-    "android.shelf.save.problem.report" to PhoneMessage("m616e64726f69642e7368656c662e736176652e70726f626c656d2e7265706f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "save a problem report"))),
 )
