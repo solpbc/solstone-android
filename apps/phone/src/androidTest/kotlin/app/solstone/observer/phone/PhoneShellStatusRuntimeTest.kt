@@ -70,8 +70,15 @@ class PhoneShellStatusRuntimeTest {
         assertTrue(waitForRecovery(container))
         val publisher = syncStores(context).publisher
         assertTrue(publisher.forget() is app.solstone.core.identity.GraphMutationResult.Cleared)
+        // This class pregrants capture. The registry has already migrated those grants
+        // into wishes. Keep it off and present the empty disk state to the shell.
+        val off = app.solstone.observer.harness.SourceWish.Off
+        for (source in container.sources.snapshot().sources) {
+            if (source.wish != off) container.sources.setWish(source.sourceId, off)
+        }
+        assertTrue(container.sources.snapshot().sources.all { it.wish == off })
         val wishes = context.filesDir.resolve("source-wishes")
-        assertTrue(!wishes.exists())
+        if (wishes.exists()) assertTrue(wishes.delete())
         ActivityScenario.launch(PhoneShellActivity::class.java).use {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("welcomeStart").fetchSemanticsNodes().isNotEmpty()
@@ -87,6 +94,7 @@ class PhoneShellStatusRuntimeTest {
             }
             composeRule.onNodeWithTag("welcomeStart").assertDoesNotExist()
             assertTrue(!wishes.exists())
+            assertTrue(container.sources.snapshot().sources.all { it.wish == off })
             assertTrue(publisher.currentSnapshot() is app.solstone.core.identity.PairingGraphSnapshot.Absent)
         }
     }
