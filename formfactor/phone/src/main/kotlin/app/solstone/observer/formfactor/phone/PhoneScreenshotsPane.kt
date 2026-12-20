@@ -131,6 +131,10 @@ fun screenshotsSourceSubLine(state: PhoneScreenshotsState, paired: Boolean): Str
 internal fun PhoneScreenshotsPane(modifier: Modifier = Modifier, verdict: SourceState? = null) {
     val binding = LocalPhoneScreenshots.current
     val s = binding.state
+    if (!LocalJournalConfirmed.current && s.firstSetUp && !s.enabled && !s.accessLost) {
+        PhonePaneScaffold(modifier) { PhoneJournalPrerequisite(history = true) }
+        return
+    }
     val now = LocalPhoneStatusNow.current.nowEpochMs()
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.SourceDetail("screenshots")) }) {
         // The verdict leads, as on every source page (mobile-shell § 3).

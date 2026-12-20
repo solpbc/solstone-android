@@ -1,0 +1,26 @@
+{
+  "description": "Memories waiting",
+  "context": "Local waiting summary before connection",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "locale-formatted"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 100,
+  "source_revision": "e2affc87e60ed2db02168df2f3919a2ef7892e7a54279831f6d50cac3c434369",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

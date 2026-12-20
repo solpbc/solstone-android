@@ -1,0 +1,16 @@
+{
+  "description": "you can start now. your memories wait on this device until you connect your journal.",
+  "context": "Journal setup. Local use before connecting a journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 100,
+  "source_revision": "41ba5036eb2a4838cc1b638a59338637f248cdeaefb64ddb06384d408161288b",
+  "risk": "consent",
+  "auto_merge": false
+}

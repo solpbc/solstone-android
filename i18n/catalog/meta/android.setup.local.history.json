@@ -1,0 +1,16 @@
+{
+  "description": "connect your journal first so you only have to choose how far back to go once.",
+  "context": "Journal setup. Local use before connecting a journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 100,
+  "source_revision": "66ba241505fdb4e7fc0a06a6628b9623429b5fb536945bac300e23db04a04cac",
+  "risk": "consent",
+  "auto_merge": false
+}

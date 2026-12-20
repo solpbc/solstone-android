@@ -1,0 +1,16 @@
+{
+  "description": "connect your journal to set this up. you can keep gathering memories on this device in the meantime.",
+  "context": "Journal setup. Local use before connecting a journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 100,
+  "source_revision": "67843f9334fe77cbecf02baea72dfa762d89df9a6b591fcca76a911f8f04b29d",
+  "risk": "consent",
+  "auto_merge": false
+}

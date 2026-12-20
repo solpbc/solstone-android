@@ -1,0 +1,16 @@
+{
+  "description": "create your journal",
+  "context": "Journal setup. Local use before connecting a journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 100,
+  "source_revision": "ba493eff97e313925090a9ac0a4c993519f80315c33388e68708bf464afb0f23",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -89,11 +89,10 @@ fun PhoneDeck(
     onToggle: (String, SourceWish) -> Unit,
     onOpenImport: () -> Unit,
     onOpenAddMore: () -> Unit,
-    showWelcome: Boolean = false,
-    onConnectJournal: () -> Unit = {},
-    onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
-    onAlreadyHaveOne: () -> Unit = onConnectJournal,
+    localStart: Boolean = false,
+    onCreate: (() -> Unit)? = null,
+    onWaiting: (() -> Unit)? = null,
+    waitingCount: Int? = null,
     hour: Int,
     modifier: Modifier = Modifier,
     extraSourceIds: List<String> = emptyList(),
@@ -144,6 +143,7 @@ fun PhoneDeck(
             sources = combinedSources,
             foldersEffectiveState = foldersEffective,
             watchPage = watchPage,
+            localStart = localStart,
         )
         Box(Modifier.fillMaxSize().padding(top = ShellMetrics.sectionSpacing)) {
             PhoneSourceGrid(
@@ -165,11 +165,10 @@ fun PhoneDeck(
                 onToggle = onToggle,
                 onOpenImport = onOpenImport,
                 onOpenAddMore = onOpenAddMore,
-                showWelcome = showWelcome,
-                onConnectJournal = onConnectJournal,
-                onSetOneUp = onSetOneUp,
-                onSendLink = onSendLink,
-                onAlreadyHaveOne = onAlreadyHaveOne,
+                localStart = localStart,
+                onCreate = onCreate,
+                onWaiting = onWaiting,
+                waitingCount = waitingCount,
             )
             when (loadState) {
                 is LoadState.Failed -> {
@@ -204,11 +203,10 @@ internal fun PhoneSourceGrid(
     onOpenAddMore: () -> Unit,
     quietSources: List<SourceStatus> = emptyList(),
     paired: Boolean = false,
-    showWelcome: Boolean = false,
-    onConnectJournal: () -> Unit = {},
-    onSetOneUp: () -> Unit = {},
-    onSendLink: () -> Unit = {},
-    onAlreadyHaveOne: () -> Unit = onConnectJournal,
+    localStart: Boolean = false,
+    onCreate: (() -> Unit)? = null,
+    onWaiting: (() -> Unit)? = null,
+    waitingCount: Int? = null,
 ) {
     var quietExpanded by rememberSaveable { mutableStateOf(false) }
     val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
@@ -286,13 +284,18 @@ internal fun PhoneSourceGrid(
                     Text(glowMessage, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            if (showWelcome) {
-                item(key = "welcome", span = { GridItemSpan(maxLineSpan) }) {
-                    PhoneWelcomeCard(
-                        onSetOneUp = onSetOneUp,
-                        onSendLink = onSendLink,
-                        onAlreadyHaveOne = onAlreadyHaveOne,
-                    )
+            if (localStart && onWaiting != null && waitingCount != null && waitingCount > 0) {
+                item(key = "localWaiting", span = { GridItemSpan(maxLineSpan) }) {
+                    androidx.compose.material3.TextButton(onWaiting, Modifier.fillMaxWidth().testTag("localWaiting")) {
+                        Text(waitingLabel(waitingCount))
+                    }
+                }
+            }
+            if (localStart && onCreate != null) {
+                item(key = "createJournal", span = { GridItemSpan(maxLineSpan) }) {
+                    androidx.compose.material3.OutlinedButton(onCreate, Modifier.fillMaxWidth().testTag("homeCreate")) {
+                        Text(phoneText("android.setup.local.create"))
+                    }
                 }
             }
             itemsIndexed(order, key = { _, key -> key }) { index, key ->
@@ -530,50 +533,6 @@ private fun PhoneQuietSourcesFold(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PhoneWelcomeCard(
-    onSetOneUp: () -> Unit,
-    onSendLink: () -> Unit,
-    onAlreadyHaveOne: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("welcomeCard"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shellSurface(shellSurface, shellHairline, ShellMetrics.cardShape)
-                .padding(ShellMetrics.surfacePadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = phoneText("android.push.title"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = ComfortaaBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(phoneText("android.setup.welcome.solstone"), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                phoneText("android.setup.solstone.app.takes.what.share"),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                phoneText("android.setup.journal.always.private.only.yours"),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        PhoneJournalSetup(
-            onSetOneUp = onSetOneUp,
-            onSendLink = onSendLink,
-            onAlreadyHaveOne = onAlreadyHaveOne,
-        )
     }
 }
 

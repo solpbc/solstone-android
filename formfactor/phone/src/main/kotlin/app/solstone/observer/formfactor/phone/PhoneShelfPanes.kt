@@ -312,7 +312,8 @@ fun PhoneTechnicalDetailsPane(
             // The saved addresses this phone tries before the relay.
             PaneFactRow(label = phoneText("android.shelf.address"), value = facts.address)
             PaneRowDivider()
-            PaneNavRow(label = phoneText("android.shelf.check.connection"), subLine = facts.check, onClick = onCheckConnection)
+            if (!LocalJournalConfirmed.current) PhoneJournalPrerequisite()
+            else PaneNavRow(label = phoneText("android.shelf.check.connection"), subLine = facts.check, onClick = onCheckConnection)
             PaneRowDivider()
             PaneNavRow(label = phoneText("android.shelf.event.log"), onClick = onOpenEventLog)
         }
@@ -680,7 +681,9 @@ fun PhoneNotificationsPane(
             Modifier.testTag("notificationsLocalSection"),
         )
         PaneCard {
-            PaneSwitchRow(
+            if (!LocalJournalConfirmed.current && !journalPushOn) {
+                PhoneJournalPrerequisite()
+            } else PaneSwitchRow(
                 label = phoneText("android.phone.notice.local.toggle"),
                 subLine = if (noticeToggleShowsSupportCopy(paired, door.historySupported)) {
                     if (journalPushOn) {

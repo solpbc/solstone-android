@@ -66,6 +66,7 @@ internal fun partitionDeckSources(
     sources: List<SourceStatus>,
     foldersEffectiveState: SourceState? = null,
     watchPage: WatchSourcePageModel? = null,
+    localStart: Boolean = false,
 ): DeckPartition {
     fun effectiveStateOf(status: SourceStatus): SourceState =
         if (status.sourceId == "folders" && status.reason != ReasonCode.STORAGE_FULL && foldersEffectiveState != null) {
@@ -84,7 +85,7 @@ internal fun partitionDeckSources(
         if (active) totalActiveCount++
 
         val isBackground = status.sourceId in BACKGROUND_FEEDER_SOURCE_IDS
-        if (!isBackground) {
+        if (!isBackground || (localStart && !active && status.sourceId == "location")) {
             // Interactive sources and non-feeder entries stay on the visible grid.
             visibleOnHome += status
             continue

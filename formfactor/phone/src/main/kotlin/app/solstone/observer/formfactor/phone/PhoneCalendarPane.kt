@@ -84,6 +84,10 @@ private val historyChoices get() = listOf(
 internal fun PhoneCalendarPane(modifier: Modifier = Modifier, verdict: SourceState? = null) {
     val binding = LocalPhoneCalendar.current
     val state = binding.state
+    if (!LocalJournalConfirmed.current && !state.enabled && !state.resume) {
+        PhonePaneScaffold(modifier) { PhoneJournalPrerequisite(history = true) }
+        return
+    }
     val sharedAtOpen = otherDevices("calendar", verdict).isNotEmpty()
     LaunchedEffect(Unit) {
         if (!sharedAtOpen && !state.permissionGranted) binding.onRequestPermission()

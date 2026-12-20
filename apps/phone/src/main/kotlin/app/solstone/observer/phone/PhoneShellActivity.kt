@@ -2543,6 +2543,16 @@ class PhoneShellActivity : ComponentActivity() {
                         visible.copy(importReviewCount = mergedReviewCount)
                     } else visible
                 }
+            val identityConfirmed = admitted != null || confirmedKeyed != null ||
+                (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed)
+            var startedLocally by remember { mutableStateOf(hapticsStore.getBoolean("home-started", false)) }
+            val enterHome: () -> Unit = {
+                startedLocally = true
+                hapticsStore.edit().putBoolean("home-started", true).apply()
+            }
+            LaunchedEffect(identityConfirmed) {
+                if (identityConfirmed && !startedLocally) enterHome()
+            }
             val mergedStatus = snapshot?.status?.withMergedCatalogReviews()
             val mergedPaneStatus = paneSnapshot?.status?.withMergedCatalogReviews()
             val mergedDefaultDetailStatus = if (paneSnapshot != null && mergedPaneStatus != null) {
@@ -2670,6 +2680,7 @@ class PhoneShellActivity : ComponentActivity() {
                     onOpenPhotoLocationsSettings = { openPhotoLocationsAppSettings() },
                 ),
                 LocalPhoneStatusNow provides PhoneStatusNow { statusNow },
+                app.solstone.observer.formfactor.phone.LocalJournalConfirmed provides identityConfirmed,
                 LocalPhoneIntake provides intakeSnapshot,
                 LocalPhoneHeldSegments provides PhoneHeldSegmentsBinding(
                     items = heldFailedSegments?.takeIf { it.first == destination }?.second.orEmpty(),
@@ -2753,7 +2764,7 @@ class PhoneShellActivity : ComponentActivity() {
                 onSetOneUp = { installAction = JournalInstallAction.Open },
                 onSendLink = { installAction = JournalInstallAction.Share },
                 onAlreadyHaveOne = {
-                    pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
+                    pairingViewModel.dispatch(PhonePairingEvent.OpenEntry, container.controller, stores)
                 },
                 onConfirmMark = {
                     if (approval?.waitingForMark == true) {
@@ -2807,7 +2818,9 @@ class PhoneShellActivity : ComponentActivity() {
                 appNotificationsAllowed = appNotificationsAllowed,
                 journalChannelBlocked = journalChannelBlocked,
                 noticeTablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp),
-                showWelcome = admitted == null && confirmedKeyed == null && (approval == null || keyedProbeDone) && shouldShowWelcome(
+                onStartLocal = enterHome,
+                showWelcome = !startedLocally && !pendingSocialJoinOpen && !pendingJournalRootOpen &&
+                    pendingJournalLinkPath == null && admitted == null && confirmedKeyed == null && (approval == null || keyedProbeDone) && shouldShowWelcome(
                     wishes = wishStoreState,
                     pairing = pairingSnapshot,
                 ),
@@ -3011,6 +3024,10 @@ class PhoneShellActivity : ComponentActivity() {
             }
             if (pairingOpen) {
                 PhoneTheme {
+                CompositionLocalProvider(
+                    LocalPairingCreate provides { installAction = JournalInstallAction.Open },
+                    LocalWaitingCount provides mergedStatus?.takeIf { it.connectivityKnown }?.pendingCount,
+                ) {
                 if (panel != null) {
                     PhoneApprovalSheet(
                         panel = panel,
@@ -3048,6 +3065,7 @@ class PhoneShellActivity : ComponentActivity() {
                     pairingViewModel = pairingViewModel,
                     onPairingCommitted = { container.applyPairedJournal() },
                 )
+                }
                 }
             }
             }

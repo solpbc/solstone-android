@@ -37,6 +37,7 @@ sealed interface PhonePairingSession {
 
 sealed interface PhonePairingEvent {
     data class Submit(val acceptance: PairLinkAcceptance) : PhonePairingEvent
+    data object OpenEntry : PhonePairingEvent
     data object OpenScan : PhonePairingEvent
     data object CloseScan : PhonePairingEvent
     data object Connect : PhonePairingEvent
@@ -136,6 +137,13 @@ fun reducePhonePairing(state: PhonePairingState, event: PhonePairingEvent): Phon
                 is PhonePairingSession.Attempting -> PhonePairingStep(state)
             }
         }
+        PhonePairingEvent.OpenEntry -> if (session is PhonePairingSession.Closed) {
+            PhonePairingStep(state.copy(session = PhonePairingSession.Entry(
+                stagedCanonical = null,
+                invalidSubmit = false,
+                outcome = null,
+            )))
+        } else PhonePairingStep(state)
         PhonePairingEvent.OpenScan -> when (session) {
             is PhonePairingSession.Closed -> PhonePairingStep(
                 state = state.copy(session = PhonePairingSession.Scanning(stagedCanonical = null)),

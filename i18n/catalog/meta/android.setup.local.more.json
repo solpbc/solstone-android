@@ -1,0 +1,16 @@
+{
+  "description": "on a phone, start with more.",
+  "context": "Journal setup. Local use before connecting a journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 100,
+  "source_revision": "fbe0b5c46c2ceda32a2f35fd2b0ad01a2dc247aeb45945491453c6bf13f83ea4",
+  "risk": "routine",
+  "auto_merge": true
+}

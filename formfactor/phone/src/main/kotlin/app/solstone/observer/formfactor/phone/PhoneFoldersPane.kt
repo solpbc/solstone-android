@@ -225,7 +225,7 @@ internal fun PhoneFoldersListPane(
             PaneNote(phoneText("android.folders.intro"))
         }
 
-        when (val notice = state.pickerNotice) {
+        if (LocalJournalConfirmed.current) when (val notice = state.pickerNotice) {
             PhoneFoldersPickerNotice.None -> Unit
             is PhoneFoldersPickerNotice.AlreadyAdded -> {
                 Spacer(Modifier.height(ShellMetrics.sectionSpacing))
@@ -299,13 +299,17 @@ internal fun PhoneFoldersListPane(
         }
 
         Spacer(Modifier.height(ShellMetrics.sectionGap))
-        Button(
-            onClick = binding.onAddFolder,
-            modifier = Modifier.testTag("foldersAddButton"),
-        ) {
-            Text(phoneText("android.folders.add"))
+        if (LocalJournalConfirmed.current) {
+            Button(
+                onClick = binding.onAddFolder,
+                modifier = Modifier.testTag("foldersAddButton"),
+            ) {
+                Text(phoneText("android.folders.add"))
+            }
+            PaneNote(phoneText("android.folders.android.download.helper"))
+        } else {
+            PhoneJournalPrerequisite(history = true)
         }
-        PaneNote(phoneText("android.folders.android.download.helper"))
 
         val anyOn = state.folders.any {
             it.mode == FolderMode.ON &&
@@ -594,6 +598,10 @@ internal fun PhoneFolderDetailPane(
         if (folder == null) onBack()
     }
     if (folder == null) return
+    if (folder.mode == FolderMode.SETTING_UP && !LocalJournalConfirmed.current) {
+        PhonePaneScaffold(modifier) { PhoneJournalPrerequisite(history = true) }
+        return
+    }
 
     // The preview lives only in memory. A folder still in setup comes back without one after
     // the process restarts or a new pairing returns it to setup, so ask for it here.
@@ -1279,6 +1287,10 @@ private fun FolderPhotosSection(
     onTurnOnPhotoLocations: () -> Unit,
     onOpenPhotoLocationsSettings: () -> Unit,
 ) {
+    if (!LocalJournalConfirmed.current && !folder.photoPathOptedIn) {
+        PhoneJournalPrerequisite(history = true)
+        return
+    }
     var historyChooserOpen by remember(folder.id) { mutableStateOf(false) }
     val estimates = folder.photoStatus?.historyEstimates.orEmpty()
     val defaultRangeKey = HISTORICAL_PHOTO_RANGE_KEYS.firstOrNull { key ->
@@ -1498,7 +1510,10 @@ private fun FolderPhotosSection(
                     }
                 }
 
-                if (spec.showScanOlderPhotos) {
+                if (!LocalJournalConfirmed.current && (spec.showScanOlderPhotos || spec.showPhoneHistoryBackfill)) {
+                    PhoneJournalPrerequisite(history = true)
+                }
+                if (LocalJournalConfirmed.current && spec.showScanOlderPhotos) {
                     OutlinedButton(
                         onClick = onScanOlderPhotos,
                         modifier = Modifier.testTag("folderPhotosScanOlderButton"),
@@ -1507,7 +1522,7 @@ private fun FolderPhotosSection(
                     }
                 }
 
-                if (spec.showPhoneHistoryBackfill) {
+                if (LocalJournalConfirmed.current && spec.showPhoneHistoryBackfill) {
                     if (!historyChooserOpen) {
                         OutlinedButton(
                             onClick = { historyChooserOpen = true },

@@ -73,6 +73,7 @@ internal fun ApprovalQuestion(mark: JournalMark, choose: (Action) -> Unit) {
     Text(approvalText("details"), style = MaterialTheme.typography.titleSmall)
     SelectionContainer { Text(fullMarkText(mark), Modifier.testTag("approval-details")) }
     Text(approvalText("compare"))
+    WaitingAtConfirmation()
     ApprovalButton("no") { choose(Action.No) }
     ApprovalButton("yes") { choose(Action.Yes) }
 }

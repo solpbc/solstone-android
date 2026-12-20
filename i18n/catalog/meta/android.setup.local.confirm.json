@@ -1,0 +1,16 @@
+{
+  "description": "when you confirm, your waiting memories will go to this journal.",
+  "context": "Journal setup. Local use before connecting a journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 100,
+  "source_revision": "6354b4e6d9ae4ce1eb0c950e19b3839ecd3f8204c0bc6c112afe0698934d1a62",
+  "risk": "consent",
+  "auto_merge": false
+}

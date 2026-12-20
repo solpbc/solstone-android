@@ -119,7 +119,7 @@ internal fun PhonePairingOverlay(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp),
+                        .verticalScroll(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -147,6 +147,7 @@ internal fun PhonePairingOverlay(
                         .testTag("pairingHeld"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    WaitingAtConfirmation()
                     PairingSuccessMark(
                         coordinator = stores.journalIdentityCoordinator,
                         currentPairing = { currentPairing(stores) },
@@ -198,7 +199,7 @@ internal fun PhonePairingScanning(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -220,6 +221,7 @@ internal fun PhonePairingScanning(
                 PasteLinkButton(
                     onClick = onPasteLink,
                 )
+                PairingHelp()
             }
         }
         ScanEntry.AwaitAnswer -> {
@@ -266,6 +268,7 @@ internal fun PhonePairingScanning(
                 PasteLinkButton(
                     onClick = onPasteLink,
                 )
+                PairingHelp()
             }
         }
         ScanEntry.Scan -> {
@@ -292,6 +295,8 @@ internal fun PhonePairingScanning(
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
+                androidx.compose.material3.Surface(Modifier.align(Alignment.TopEnd).padding(12.dp),
+                    shape = MaterialTheme.shapes.large) { PairingHelp() }
                 scannerStatus?.let { message ->
                     Text(
                         message,
@@ -353,6 +358,7 @@ private fun PhonePairingEntry(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        PairingHelp()
         TextField(
             value = linkText,
             onValueChange = { linkText = it },
@@ -404,5 +410,47 @@ private fun PhonePairingEntry(
         ) {
             Text(phoneText("android.pairing.scan.code"))
         }
+    }
+}
+
+internal val LocalPairingCreate = androidx.compose.runtime.compositionLocalOf<() -> Unit> { {} }
+internal val LocalWaitingCount = androidx.compose.runtime.compositionLocalOf<Int?> { null }
+
+@Composable
+internal fun WaitingAtConfirmation() {
+    val count = LocalWaitingCount.current
+    if (count == 0) return
+    if (count != null) {
+        Text(app.solstone.observer.formfactor.phone.waitingLabel(count), style = MaterialTheme.typography.titleMedium)
+    }
+    Text(phoneText("android.setup.local.confirm"), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun PairingHelp(modifier: Modifier = Modifier) {
+    val create = LocalPairingCreate.current
+    var expanded by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { expanded = true }, modifier = modifier.testTag("pairingHelp")) {
+        Text(phoneText("android.setup.local.where"))
+    }
+    if (expanded) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { expanded = false },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(phoneText("android.setup.local.dashboard"))
+                    Text(phoneText("android.setup.local.more"))
+                    Text(phoneText("android.setup.local.devices"))
+                }
+            },
+            confirmButton = {
+                Button(onClick = { expanded = false }) { Text(phoneText("android.import.done")) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { expanded = false; create() }) {
+                    Text(phoneText("android.setup.local.create"))
+                }
+            },
+        )
     }
 }

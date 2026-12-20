@@ -44,17 +44,11 @@ internal val JournalSetupButtonVariantKey = SemanticsPropertyKey<JournalSetupBut
     name = "JournalSetupButtonVariant",
 )
 
-/** The doors sit side by side from this width, and stack below it. */
-private val DoorsSideBySideMinWidth = 480.dp
-
-/** Past this the doors' words need the full width, whatever the window. */
-private const val DOORS_STACK_FONT_SCALE = 1.5f
-
 /** The column's limit, so a door on a tablet stays the size of a tile rather than a banner. */
 private val SetupMaxWidth = 560.dp
 
 /**
- * The one way from no journal to a journal: two doors of equal weight, set one up or connect
+ * The one way from no journal to a journal: create first, then connect
  * the one you have, in the deck's own tile language.
  *
  * [showsDataLine] is off where a journal is already paired, because the line describes a phone
@@ -81,26 +75,8 @@ fun PhoneJournalSetup(
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val sideBySide = maxWidth >= DoorsSideBySideMinWidth &&
-                LocalDensity.current.fontScale < DOORS_STACK_FONT_SCALE
-            if (sideBySide) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
-                ) {
-                    NewJournalDoor(onSetOneUp, onSendLink, Modifier.weight(1f).fillMaxHeight())
-                    HaveOneDoor(onAlreadyHaveOne, Modifier.weight(1f).fillMaxHeight())
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(ShellMetrics.gutter)) {
-                    NewJournalDoor(onSetOneUp, onSendLink, Modifier.fillMaxWidth())
-                    HaveOneDoor(onAlreadyHaveOne, Modifier.fillMaxWidth())
-                }
-            }
-        }
+        NewJournalDoor(onSetOneUp, onSendLink, Modifier.fillMaxWidth())
+        HaveOneDoor(onAlreadyHaveOne, Modifier.fillMaxWidth())
         if (showsDataLine) {
             Text(
                 text = phoneText("android.setup.what.share.stays.device.isn"),
@@ -133,7 +109,7 @@ private fun NewJournalDoor(
                 .testTag("journalSetupSetOneUp")
                 .semantics { this[JournalSetupButtonVariantKey] = JournalSetupButtonVariant.Filled },
         ) {
-            Text(phoneText("android.setup.opensetuppage"))
+            Text(phoneText("android.setup.local.create"))
         }
         OutlinedButton(
             onClick = onSendLink,
@@ -157,7 +133,7 @@ private fun HaveOneDoor(
 ) {
     JournalSetupDoor(
         glyph = R.drawable.phone_scan_code,
-        title = phoneText("android.setup.i.already.have.one"),
+        title = phoneText("android.setup.local.have"),
         subLine = phoneText("android.setup.scanpairingcode"),
         testTag = "journalSetupHaveOneDoor",
         modifier = modifier,

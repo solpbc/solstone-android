@@ -742,6 +742,22 @@ android.setup.computer.openfailed = this device couldn't open the setup page. yo
 android.setup.computer.prompt = which computer will your journal live on?
 android.setup.computer.sharefailed = this device couldn't open the share menu. you can copy the link below.
 android.setup.computer.windows = windows
+android.setup.local.ask = connect your journal to set this up. you can keep gathering memories on this device in the meantime.
+android.setup.local.confirm = when you confirm, your waiting memories will go to this journal.
+android.setup.local.count = { $count ->
+    [one] { $count } memory waiting
+   *[other] { $count } memories waiting
+}
+android.setup.local.create = create your journal
+android.setup.local.dashboard = open your journal's dashboard on the computer where it runs or on any device already paired with it.
+android.setup.local.device = on this device
+android.setup.local.devices = in the network view, scroll to devices and choose pair a device.
+android.setup.local.have = i already have a journal
+android.setup.local.history = connect your journal first so you only have to choose how far back to go once.
+android.setup.local.intro = you can start now. your memories wait on this device until you connect your journal.
+android.setup.local.more = on a phone, start with more.
+android.setup.local.start = let's start remembering
+android.setup.local.where = show me where
 android.setup.good.afternoon = good afternoon
 android.setup.good.evening = good evening
 android.setup.good.morning = good morning

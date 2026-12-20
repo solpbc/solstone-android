@@ -105,6 +105,7 @@ fun PhoneObserverScreen(
     journalChannelBlocked: Boolean = false,
     noticeTablet: Boolean = false,
     showWelcome: Boolean = false,
+    onStartLocal: () -> Unit = {},
     onHapticsChanged: (Boolean) -> Unit = {},
     onCheckConnection: () -> Unit = {},
     onForgetJournal: () -> Unit = {},
@@ -176,6 +177,7 @@ fun PhoneObserverScreen(
         journalChannelBlocked = journalChannelBlocked,
         noticeTablet = noticeTablet,
         showWelcome = showWelcome,
+        onStartLocal = onStartLocal,
         onHapticsChanged = onHapticsChanged,
         onCheckConnection = onCheckConnection,
         onForgetJournal = onForgetJournal,
@@ -255,6 +257,7 @@ internal fun PhoneObserverScreen(
     journalChannelBlocked: Boolean = false,
     noticeTablet: Boolean = false,
     showWelcome: Boolean = false,
+    onStartLocal: () -> Unit = {},
     onHapticsChanged: (Boolean) -> Unit = {},
     onCheckConnection: () -> Unit = {},
     onForgetJournal: () -> Unit = {},
@@ -406,6 +409,12 @@ internal fun PhoneObserverScreen(
             }
             paneStates = updatedPaneStates
         }
+    }
+    if (showWelcome && !pairingOpen && !journalPaired && !journalSheetOpen &&
+        !deckPaneOpen && top == null && incomingDetail == null
+    ) {
+        PhoneLocalStart(withHaptic(onStartLocal), withHaptic(onSetOneUp), withHaptic(onAlreadyHaveOne))
+        return
     }
     CompositionLocalProvider(LocalPhoneJournalSheetOpen provides journalSheetOpen) {
         PhoneShell(
@@ -592,11 +601,10 @@ internal fun PhoneObserverScreen(
                     onOpenAddMore = withHaptic {
                         detailStack = detailStack.showInDetail(PhoneRoute.AddMore)
                     },
-                    showWelcome = showWelcome,
-                    onConnectJournal = navigateToJournalSetup,
-                    onSetOneUp = withHaptic(onSetOneUp),
-                    onSendLink = withHaptic(onSendLink),
-                    onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
+                    localStart = !journalPaired,
+                    onCreate = if (renderSplit) null else withHaptic(onSetOneUp),
+                    onWaiting = { paneStates = paneStates.open(PhonePane.STATUS) },
+                    waitingCount = status?.takeIf { it.connectivityKnown }?.pendingCount,
                     hour = hour,
                     extraSourceIds = extraSourceIds,
                     modifier = deckModifier,

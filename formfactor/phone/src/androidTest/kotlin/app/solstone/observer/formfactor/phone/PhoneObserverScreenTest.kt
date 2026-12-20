@@ -949,6 +949,26 @@ class PhoneObserverScreenTest {
     }
 
     @Test
+    fun welcomeStartOpensDeckWithoutConnectingOrChangingSources() {
+        val first = androidx.compose.runtime.mutableStateOf(true)
+        composeRule.setContent {
+            PhoneObserverScreen(
+                loadState = loaded(audioOn()),
+                showWelcome = first.value,
+                status = null,
+                onStartLocal = { first.value = false },
+                onToggle = { _, _ -> error("implicit grant") },
+                onStartObserving = { error("implicit start") },
+                onConnectJournal = { error("implicit connect") },
+                onConfirmMark = {},
+            )
+        }
+        composeRule.onNodeWithTag("deck").assertDoesNotExist()
+        composeRule.onNodeWithTag("welcomeStart").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("deck").assertIsDisplayed()
+    }
+
+    @Test
     fun welcomeCardConnectJournalIncrementsCount() {
         var connectCalls = 0
         composeRule.setContent {

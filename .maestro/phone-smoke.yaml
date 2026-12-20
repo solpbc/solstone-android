@@ -24,6 +24,12 @@ appId: app.solstone.observer.phone
 # revoke them mid-gate and put every source into needs-attention, testing a state the gate is
 # not for.
 - launchApp
+# A grant-seeded install may already have sources. A clean launch waits for Start.
+- runFlow:
+    when:
+      visible: "let's start remembering"
+    commands:
+      - tapOn: "let's start remembering"
 
 # --- The deck. Both destinations, the generic journal pill, the status pill. ---
 # The deck's sources load asynchronously, so the first assertion waits rather than racing the
@@ -55,7 +61,7 @@ appId: app.solstone.observer.phone
 
 # --- The generic journal pill opens the journal pane when tapped unpaired. ---
 - tapOn: "your journal, not set up yet"
-- assertVisible: "i already have one"
+- assertVisible: "i already have a journal"
 - pressKey: Back
 - assertVisible: "import"
 
@@ -140,7 +146,7 @@ appId: app.solstone.observer.phone
 
 # The journal pane's doors, distinct from the generic home pill earlier.
 - tapOn: "your journal"
-- assertVisible: "i already have one"
+- assertVisible: "i already have a journal"
 - takeScreenshot: artifacts/hitl/your-journal
 - pressKey: Back
 
