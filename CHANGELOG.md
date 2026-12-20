@@ -6,9 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.77] - 2026-12-20
+
+### Added
+
+- the "connect your journal" screen and the scan screens now have "show me where", which shows where to find "pair a device" in your journal's dashboard.
+- "create your journal" and "send yourself the link" now ask which computer your journal will live on (mac, windows or linux) before they open that computer's setup page or share its link. if your phone can't open the page or the share menu, the link is shown so you can select and copy it.
+
 ### Changed
 
-- you can start using the solstone app before you connect a journal. choose what to remember and see what's waiting on this device.
+- a new install opens on a short welcome until you tap "let's start remembering" or confirm a journal. "let's start remembering" takes you to home, where you can turn on audio, screen and location before you connect a journal. setting up folders, calendar and screenshots waits until your journal is confirmed.
+- before a journal is connected, home and status show how many memories are waiting on this device. until your journal is confirmed, files waiting in import show when they were saved and how big they are.
+- on the "your journal" screen, "i already have one" is now "i already have a journal", and its connect button opens the "connect your journal" screen first instead of going straight to the scan screen. "open the setup page" is now "create your journal".
+- with no journal connected, a tile link or a link into your journal opens the "your journal" screen, and a glow shortcut (on phones that support glow) opens glow's page, which says to connect your journal. the search in "add more" says to connect a journal when it finds nothing.
 
 ## [2.1.76] - 2026-12-19
 
