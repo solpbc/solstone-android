@@ -114,6 +114,7 @@ data class HarnessBacklogStatus(
     val activelyTransferring: Boolean = false,
     val syncingLingers: Boolean = false,
     val networkPresent: Boolean = false,
+    val pendingCountKnown: Boolean = true,
 )
 
 /**

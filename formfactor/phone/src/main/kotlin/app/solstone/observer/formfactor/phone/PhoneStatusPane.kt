@@ -76,6 +76,7 @@ fun PhoneStatusPane(
     onOpenImport: (() -> Unit)? = null,
     onOpenUnknownJournal: (String?) -> Unit = {},
     onPairAgain: () -> Unit = {},
+    onCreateJournal: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val gapPx = with(density) { 8.dp.roundToPx() }
@@ -152,13 +153,19 @@ fun PhoneStatusPane(
                         onDismiss = onDismiss,
                     )
                 } else {
-                    PaneLead(phoneText("android.source.not.paired"))
+                    val count = model.waitingCount
+                    PaneLead(if (count != null && count > 0) waitingLabel(count) else phoneText("android.source.not.paired"))
+                    if (onCreateJournal != null) {
+                        androidx.compose.material3.Button(onClick = onCreateJournal) {
+                            Text(phoneText("android.setup.local.create"))
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
                     TextButton(
                         onClick = onConnectJournal,
                         modifier = Modifier.testTag("statusPaneConnect"),
                     ) {
-                        Text(phoneText("android.shelf.connect.journal"))
+                        Text(phoneText("android.setup.local.have"))
                     }
                     PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport, onDismiss)
                     PhoneIntakeStatusRows(onOpenSource, onOpenImport)

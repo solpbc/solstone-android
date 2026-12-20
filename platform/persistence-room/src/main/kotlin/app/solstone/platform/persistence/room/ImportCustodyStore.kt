@@ -192,6 +192,7 @@ data class ImportListItem(
     val uploadResumable: Boolean = false,
     val uploadPhase: String? = null,
     val resuming: Boolean = false,
+    val savedAtMs: Long? = null,
 )
 
 data class ImportLastDelivery(val at: Long, val instanceId: String)
@@ -1777,6 +1778,7 @@ class ImportCustodyStore(
             }
             ImportListItem(
                 id = row.id,
+                savedAtMs = row.createdAt,
                 displayName = row.displayName,
                 state = row.state,
                 error = row.attentionError,

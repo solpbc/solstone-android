@@ -39,6 +39,9 @@ class PhoneDeckPartitionAndCatalogLogicTest {
         val result = partitionDeckSources(sources)
         assertEquals(listOf("audio", "camera", "screen"), result.gridSources.map { it.sourceId })
         assertTrue(result.quietSources.isEmpty())
+        val local = partitionDeckSources(sources, localStart = true)
+        assertEquals(listOf("audio", "camera", "screen", "location"), local.gridSources.map { it.sourceId })
+        assertTrue(local.quietSources.isEmpty())
     }
 
     @Test

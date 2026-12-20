@@ -102,7 +102,11 @@ data class PhoneStatusModel(
     val networkPresent: Boolean = false,
     /** True when the paired journal itself answered a leg on the last unreachable probe (e.g. alert 46). */
     val journalAnswered: Boolean = false,
-)
+    val pendingCountKnown: Boolean = true,
+) {
+    val waitingCount: Int?
+        get() = pendingCount.takeIf { connectivityKnown && pendingCountKnown }
+}
 
 data class PhoneJournalFacts(
     val version: String = phoneText("android.gap.unknown"),

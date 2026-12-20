@@ -54,6 +54,7 @@ fun phoneStatusSnapshotOf(
             connecting = paired && !refused && backlog.connection == PresentedConnection.CONNECTING,
             refused = refused,
             pendingCount = backlog.pendingCount,
+            pendingCountKnown = backlog.pendingCountKnown,
             hasContentPending = backlog.pendingSourceIds.isNotEmpty(),
             awaitingMarkConfirmation = awaitingMarkConfirmation,
             recoveryCompleted = recoveryCompleted,

@@ -734,6 +734,7 @@ class RealBacklogStatusReader(
         val backlog = HarnessBacklogStatus(
             plStatus = status,
             pendingCount = presented?.pendingCount ?: pendingCount,
+            pendingCountKnown = imports == null || importBacklog != null,
             pendingSourceIds = pendingSourceIds,
             journalVersion = journalVersion,
             imports = importBacklog,

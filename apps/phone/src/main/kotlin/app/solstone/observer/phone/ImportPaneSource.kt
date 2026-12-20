@@ -91,6 +91,7 @@ internal fun readImportPane(
             reasonCode = item.reasonCode,
             bytesSent = item.uploadOffset,
             bytesTotal = item.byteSize,
+            savedAtMs = item.savedAtMs,
             resumable = item.uploadResumable,
             uploadPhase = item.uploadPhase,
             resuming = item.resuming,

@@ -450,6 +450,10 @@ internal fun PhoneObserverScreen(
                     if (statusOpen && !pairingOpen) {
                         PhoneStatusPane(
                             model = paneModel ?: model,
+                            onCreateJournal = {
+                                paneStates = paneStates.close(PhonePane.STATUS)
+                                onSetOneUp()
+                            },
                             waiting = waiting,
                             onDismiss = { paneStates = paneStates.close(PhonePane.STATUS) },
                             onOpenSource = { id ->
@@ -604,7 +608,7 @@ internal fun PhoneObserverScreen(
                     localStart = !journalPaired,
                     onCreate = if (renderSplit) null else withHaptic(onSetOneUp),
                     onWaiting = { paneStates = paneStates.open(PhonePane.STATUS) },
-                    waitingCount = status?.takeIf { it.connectivityKnown }?.pendingCount,
+                    waitingCount = status?.waitingCount,
                     hour = hour,
                     extraSourceIds = extraSourceIds,
                     modifier = deckModifier,

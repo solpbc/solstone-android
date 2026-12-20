@@ -3048,7 +3048,7 @@ class PhoneShellActivity : ComponentActivity() {
                 PhoneTheme {
                 CompositionLocalProvider(
                     LocalPairingCreate provides { installAction = JournalInstallAction.Open },
-                    LocalWaitingCount provides mergedStatus?.takeIf { it.connectivityKnown }?.pendingCount,
+                    LocalWaitingCount provides mergedStatus?.waitingCount,
                 ) {
                 if (panel != null) {
                     PhoneApprovalSheet(

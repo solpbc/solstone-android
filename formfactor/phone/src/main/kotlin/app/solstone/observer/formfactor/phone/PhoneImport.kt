@@ -173,6 +173,7 @@ data class PhoneImportRow(
     val uploadPhase: String? = null,
     /** True briefly while resuming from a non-zero confirmed offset. */
     val resuming: Boolean = false,
+    val savedAtMs: Long? = null,
 ) {
     /** True when this row requires an owner decision or recovery action (not a calm journal-update wait). */
     val needsOwnerAttention: Boolean
@@ -898,6 +899,18 @@ private fun ImportReviewRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (!LocalJournalConfirmed.current && row.kind == ImportRowKind.WAITING) {
+            val details = listOfNotNull(
+                row.savedAtMs?.takeIf { it > 0L }?.let {
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                        .format(java.util.Date(it))
+                },
+                row.bytesTotal.takeIf { it > 0L }?.let { formatPhoneByteSize(it) },
+            )
+            if (details.isNotEmpty()) {
+                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = shellSecondaryInk)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             ImportStateMarker(kind = markerKind)
             Spacer(Modifier.width(8.dp))
