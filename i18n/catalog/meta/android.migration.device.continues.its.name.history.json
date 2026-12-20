@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app, to the owner",
-  "context": "the solstone app, to the owner Exact iPhone English twin: ios.migration.replaceconfirm.body.",
+  "description": "Android app confirmation body. this device takes over the selected device's display name and existing history in your journal (not this device's own name). Nothing local on the selected device moves; the selected device is unpaired and loses access to your journal.",
+  "context": "the solstone app, to the owner. Exact iPhone English twin: ios.lookup.migration.replace.confirm.body. Mac counterpart: macos.desktop.shared.copy.replaceconfirmbody. Windows counterpart: windows.desktop.shared.copy.replaceconfirmbody. Keep translations consistent.",
   "surfaces": [
     "phone"
   ],
@@ -9,8 +9,8 @@
   ],
   "arguments": [],
   "format_intent": "text",
-  "max_length": 97,
-  "source_revision": "0367884051de386a3be2c5b9e5fc5663be6441835be07911290ebc3840140c83",
+  "max_length": 133,
+  "source_revision": "891122373bbe832df44a053401fc8b6e7ca574d05cb71de9b5c1e29c9cd733b7",
   "risk": "routine",
   "auto_merge": true
 }

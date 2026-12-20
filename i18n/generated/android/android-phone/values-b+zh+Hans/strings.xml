@@ -690,7 +690,7 @@
   <string name="m616e64726f69642e6d6967726174696f6e2e63686f6963652e6e656564732e617474656e74696f6e">"选项需要处理"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e63686f6f73652e646576696365">"选择设备"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e636f756c646e2e742e6c6f61642e646576696365732e6a6f75726e616c">"无法加载你的 journal 里的设备。等你的 journal 能连上后再重试。"</string>
-  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279">"这台设备会继续沿用自己的名称和历史。所选设备将失去对你的 journal 的访问权限。"</string>
+  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279">"this device takes over the selected device's name and history in your journal. the selected device will lose access to your journal."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e6f70656e2e697473">"这台设备无法使用已保存的连接连上你的 journal。待发送内容仍在这里。重新配对即可重新连接。"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e726561642e697473">"这台设备无法读取已保存的连接。等待发送的内容尚未被移除。"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e6c6173742e72656163686564">"⁨%1$s⁩连上过你的 journal"</string>

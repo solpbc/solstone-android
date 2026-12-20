@@ -784,7 +784,7 @@
   <string name="m616e64726f69642e6d6967726174696f6e2e63686f6963652e6e656564732e617474656e74696f6e">"la scelta richiede attenzione"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e63686f6f73652e646576696365">"scegli un dispositivo"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e636f756c646e2e742e6c6f61642e646576696365732e6a6f75726e616c">"non è stato possibile caricare i dispositivi nel tuo diario. riprova quando ci si può connettere al tuo diario."</string>
-  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279">"questo dispositivo eredita il nome e la cronologia di quello che sostituisce. il dispositivo selezionato perderà l'accesso al tuo diario."</string>
+  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279">"this device takes over the selected device's name and history in your journal. the selected device will lose access to your journal."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e6f70656e2e697473">"non è stato possibile aprire la connessione salvata di questo dispositivo al tuo diario. ciò che è in attesa di invio è ancora qui. abbina di nuovo per riconnetterti."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e726561642e697473">"non è stato possibile leggere la connessione salvata di questo dispositivo. ciò che è in attesa di invio non è stato rimosso."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e6c6173742e72656163686564">"connesso al tuo diario l'ultima volta ⁨%1$s⁩"</string>

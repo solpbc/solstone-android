@@ -784,7 +784,7 @@
   <string name="m616e64726f69642e6d6967726174696f6e2e63686f6963652e6e656564732e617474656e74696f6e">"choix à vérifier"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e63686f6f73652e646576696365">"choisir un appareil"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e636f756c646e2e742e6c6f61642e646576696365732e6a6f75726e616c">"impossible de charger les appareils de ton journal. réessaie quand ton journal sera joignable."</string>
-  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279">"cet appareil reprend le nom et l’historique de l’appareil sélectionné. celui-ci perdra l’accès à ton journal."</string>
+  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279">"this device takes over the selected device's name and history in your journal. the selected device will lose access to your journal."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e6f70656e2e697473">"cet appareil n’a pas pu ouvrir sa connexion enregistrée à ton journal. tout ce qui est en attente d’envoi reste ici. associe-le de nouveau pour rétablir la connexion."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e726561642e697473">"cet appareil n’a pas pu lire sa connexion enregistrée. rien de ce qui est en attente d’envoi n’a été supprimé."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e6c6173742e72656163686564">"dernier contact avec ton journal ⁨%1$s⁩"</string>
