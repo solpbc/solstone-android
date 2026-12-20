@@ -724,7 +724,7 @@ class JournalOpenRuntimeTest {
             // A valid external request opens setup. Leave the setup pane as a returning
             // owner would, then exercise the mark pill with the latest request still pending.
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("journalSetupSetOneUp").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("journalSetupNewDoor").fetchSemanticsNodes().isNotEmpty()
             }
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             composeRule.waitForIdle()

@@ -203,7 +203,11 @@ fun PhoneAddMorePane(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = phoneText("android.addmore.search.empty", "query" to query.trim()),
+                        text = if (catalogState.status == PhoneCatalogStatus.UNPAIRED) {
+                            phoneText("android.addmore.unpaired.note")
+                        } else {
+                            phoneText("android.addmore.search.empty", "query" to query.trim())
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = shellSecondaryInk,
                     )
@@ -215,7 +219,14 @@ fun PhoneAddMorePane(
                         Text(phoneText("android.addmore.search.clear"))
                     }
                 }
-                if (catalogBinding.journalOpenable) {
+                if (catalogState.status == PhoneCatalogStatus.UNPAIRED) {
+                    PaneRowDivider()
+                    PaneNavRow(
+                        label = phoneText("android.shelf.connect.journal"),
+                        onClick = onConnectJournal,
+                        modifier = Modifier.testTag("addMoreConnectJournal"),
+                    )
+                } else if (catalogBinding.journalOpenable) {
                     PaneRowDivider()
                     if (catalog != null) {
                         PaneNavRow(

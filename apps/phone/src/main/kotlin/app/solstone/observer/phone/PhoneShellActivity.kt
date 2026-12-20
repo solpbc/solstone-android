@@ -1399,6 +1399,8 @@ class PhoneShellActivity : ComponentActivity() {
         // not something the owner asked for.
         if (isChangingConfigurations) {
             outState.putString(STATE_PENDING_JOURNAL_LINK, pendingJournalLinkPath)
+            outState.putBoolean(STATE_PENDING_SETUP, pendingSetupRequest)
+            outState.putString(STATE_PENDING_TILE, pendingTileId)
             outState.putBoolean(STATE_PENDING_SOCIAL_JOIN, pendingSocialJoinOpen)
             outState.putBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN, pendingJournalRootOpen)
             outState.putBoolean(STATE_INVALID_JOURNAL_LINK, invalidJournalLink)
@@ -1506,6 +1508,8 @@ class PhoneShellActivity : ComponentActivity() {
             noticeStateId = restored.getString(STATE_NOTICE_STATE_ID)
             noticeHoldForRetry = restored.getBoolean(STATE_NOTICE_HOLD_FOR_RETRY, false)
             pendingJournalLinkPath = restored.getString(STATE_PENDING_JOURNAL_LINK)
+            pendingSetupRequest = restored.getBoolean(STATE_PENDING_SETUP)
+            pendingTileId = restored.getString(STATE_PENDING_TILE)
             pendingSocialJoinOpen = restored.getBoolean(STATE_PENDING_SOCIAL_JOIN)
             pendingJournalRootOpen = restored.getBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN)
             invalidJournalLink = restored.getBoolean(STATE_INVALID_JOURNAL_LINK)
@@ -2618,7 +2622,11 @@ class PhoneShellActivity : ComponentActivity() {
                     keyedAdmissionPending = keyedAdmissionPending,
                     blockedByPairingOrMark = pairingOpen || isAwaitingMarkConfirmation(),
                     onConsumePendingGlow = phoneApp::clearPendingShortcutGlow,
-                    onJournalMissing = { if (noJournal) showSetup() },
+                    onJournalMissing = {
+                        if (noJournal) {
+                            incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.SourceDetail("glow")
+                        }
+                    },
                     onDismissJournalForGlow = {
                         journalOpen = false
                         keyedViewer = null
@@ -4152,6 +4160,8 @@ class PhoneShellActivity : ComponentActivity() {
         private const val STATE_JOURNAL_OPEN = "journal_open"
         private const val STATE_JOURNAL_MODE = "journal_mode"
         private const val STATE_JOURNAL_PATH = "journal_path"
+        private const val STATE_PENDING_SETUP = "pending_setup"
+        private const val STATE_PENDING_TILE = "pending_tile"
         private const val STATE_PENDING_JOURNAL_LINK = "pending_journal_link"
         private const val STATE_PENDING_SOCIAL_JOIN = "pending_social_join"
         private const val STATE_PENDING_JOURNAL_ROOT_OPEN = "pending_journal_root_open"
