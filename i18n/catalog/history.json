@@ -13227,6 +13227,78 @@
       "selector": null
     },
     {
+      "id": "android.setup.computer.linux",
+      "resource": "m616e64726f69642e73657475702e636f6d70757465722e6c696e7578",
+      "namespace": "android.setup.computer",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.computer.mac",
+      "resource": "m616e64726f69642e73657475702e636f6d70757465722e6d6163",
+      "namespace": "android.setup.computer",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.computer.openfailed",
+      "resource": "m616e64726f69642e73657475702e636f6d70757465722e6f70656e6661696c6564",
+      "namespace": "android.setup.computer",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.computer.prompt",
+      "resource": "m616e64726f69642e73657475702e636f6d70757465722e70726f6d7074",
+      "namespace": "android.setup.computer",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.computer.sharefailed",
+      "resource": "m616e64726f69642e73657475702e636f6d70757465722e73686172656661696c6564",
+      "namespace": "android.setup.computer",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.setup.computer.windows",
+      "resource": "m616e64726f69642e73657475702e636f6d70757465722e77696e646f7773",
+      "namespace": "android.setup.computer",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.setup.deck",
       "resource": "m616e64726f69642e73657475702e6465636b",
       "namespace": "android.setup",

@@ -953,6 +953,12 @@
   <string name="m616e64726f69642e73637265656e73686f74732e7768617473616c72656164796a6f75726e616c">"暂停或关闭此项时，已经在你的 journal 里的内容会留着。"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e7768696c65736f6c73746f6e6561707074616b6573">"开启后，solstone 应用会收下你截取的截图，你的 journal 会按截取时间保存每一张，精确到分钟。"</string>
   <string name="m616e64726f69642e73657475702e6164642e6d6f7265">"添加更多"</string>
+  <string name="m616e64726f69642e73657475702e636f6d70757465722e6c696e7578">"linux"</string>
+  <string name="m616e64726f69642e73657475702e636f6d70757465722e6d6163">"mac"</string>
+  <string name="m616e64726f69642e73657475702e636f6d70757465722e6f70656e6661696c6564">"this device couldn't open the setup page. you can copy the link below."</string>
+  <string name="m616e64726f69642e73657475702e636f6d70757465722e70726f6d7074">"which computer will your journal live on?"</string>
+  <string name="m616e64726f69642e73657475702e636f6d70757465722e73686172656661696c6564">"this device couldn't open the share menu. you can copy the link below."</string>
+  <string name="m616e64726f69642e73657475702e636f6d70757465722e77696e646f7773">"windows"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e">"下午好"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e6576656e696e67">"晚上好"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e6d6f726e696e67">"早上好"</string>

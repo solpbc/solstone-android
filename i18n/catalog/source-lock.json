@@ -44228,6 +44228,48 @@
       ]
     },
     {
+      "id": "android.setup.computer.linux",
+      "source": "bfe7a0405925106755851b85630f904745c616066793d37e9626f84a0443dfa6",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.setup.computer.mac",
+      "source": "233663ab63d0e307cb805685a082b785c398474dfcea53eaffd9fff1a39073ac",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.setup.computer.openfailed",
+      "source": "7ae3f8ba9965b3144187bb8afdc5380aa868e5e831e65a6fb2684ec6f21beb87",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.setup.computer.prompt",
+      "source": "f3cd1a962119fc69344fae600d4f8e1ba5d7b3e4a6c1b583c0fa6d8b0e57916a",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.setup.computer.sharefailed",
+      "source": "829a7209efd8784964b77a7f6fbd1b903177c2d4d3aa3515c4c3e01247533d94",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.setup.computer.windows",
+      "source": "859d55271c0b4e9b22c4eef74c91a0801e9ece0e2ab30a55cd218819f2e20560",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.setup.good.afternoon",
       "source": "b6ad3d68389977f2bfbcfaa60320ac6469640c9afbc2d8e59a56894e4a40f5b2",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",

@@ -1980,6 +1980,7 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
+            var installAction by remember { mutableStateOf<JournalInstallAction?>(null) }
             var hapticsEnabled by remember {
                 mutableStateOf(hapticsStore.getBoolean("haptics-enabled", true))
             }
@@ -2749,16 +2750,8 @@ class PhoneShellActivity : ComponentActivity() {
                     sourcesViewModel.refresh()
                 },
                 onGrantPermissions = { sourceId -> routePermissionRequest(sourceId, priorWishFor(sourceId)) },
-                onSetOneUp = {
-                    openUrl("https://solstone.app/install#start")
-                },
-                onSendLink = {
-                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "https://solstone.app/install#start")
-                    }
-                    startActivity(Intent.createChooser(sendIntent, null))
-                },
+                onSetOneUp = { installAction = JournalInstallAction.Open },
+                onSendLink = { installAction = JournalInstallAction.Share },
                 onAlreadyHaveOne = {
                     pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
                 },
@@ -3057,6 +3050,17 @@ class PhoneShellActivity : ComponentActivity() {
                 )
                 }
             }
+            }
+            installAction?.let { action ->
+                PhoneTheme {
+                    JournalInstallPicker(
+                        action = action,
+                        dismiss = { installAction = null },
+                        launch = { intent ->
+                            if (installAction == action) startActivity(intent)
+                        },
+                    )
+                }
             }
             if (invalidJournalLink) {
                 PhoneTheme {

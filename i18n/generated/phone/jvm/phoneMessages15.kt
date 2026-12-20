@@ -2,6 +2,12 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
+    "android.shellactivity.heldmaterialcouldnot" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e68656c646d6174657269616c636f756c646e6f74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't read watch status right now."))),
+    "android.shellactivity.journaldeliverywaitingcheck" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e6a6f75726e616c64656c697665727977616974696e67636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal delivery is waiting. check the connection from your journal card. material stays on this phone."))),
+    "android.shellactivity.journallinkisnt" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e6a6f75726e616c6c696e6b69736e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this journal link isn't valid."))),
+    "android.shellactivity.journalnolongeraccepts" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e6a6f75726e616c6e6f6c6f6e67657261636365707473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal no longer accepts this phone. connect it again and confirm the journal's mark. held material stays on your devices."))),
+    "android.shellactivity.norecentcontactkeep" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e6e6f726563656e74636f6e746163746b656570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no recent contact. keep the watch and phone connected, and open solstone on your watch. held material stays on your devices."))),
+    "android.shellactivity.openjournal" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e6f70656e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open journal"))),
     "android.shellactivity.updatesolstonephonecontinue" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e6570686f6e65636f6e74696e7565", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update solstone on this phone to continue delivery."))),
     "android.shellactivity.updatesolstonewatchcontinue" to PhoneMessage("m616e64726f69642e7368656c6c61637469766974792e757064617465736f6c73746f6e657761746368636f6e74696e7565", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update solstone on your watch to continue delivery."))),
     "android.shortcut.audio.long" to PhoneMessage("m616e64726f69642e73686f72746375742e617564696f2e6c6f6e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start or stop audio"))),
@@ -56,10 +62,4 @@ internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
     "android.source.journal" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal"))),
     "android.source.journalconfirmed" to PhoneMessage("m616e64726f69642e736f757263652e6a6f75726e616c636f6e6669726d6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal confirmed"))),
     "android.source.lastcheck" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "last check-in"))),
-    "android.source.lastcheck2" to PhoneMessage("m616e64726f69642e736f757263652e6c617374636865636b32", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s at last check-in"))),
-    "android.source.licenses" to PhoneMessage("m616e64726f69642e736f757263652e6c6963656e736573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "licenses"))),
-    "android.source.location.services.off" to PhoneMessage("m616e64726f69642e736f757263652e6c6f636174696f6e2e73657276696365732e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "location is off on this device."))),
-    "android.source.manage.local.storage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e6167652e6c6f63616c2e73746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage local storage"))),
-    "android.source.managephonestorage" to PhoneMessage("m616e64726f69642e736f757263652e6d616e61676570686f6e6573746f72616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage phone storage"))),
-    "android.source.materialstaysdevicesuntil" to PhoneMessage("m616e64726f69642e736f757263652e6d6174657269616c737461797364657669636573756e74696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "material stays on your devices until you connect a journal and confirm its mark."))),
 )

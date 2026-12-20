@@ -867,6 +867,12 @@ public final class Select {
             case "android.screenshots.whatsalreadyjournal": return "m616e64726f69642e73637265656e73686f74732e7768617473616c72656164796a6f75726e616c";
             case "android.screenshots.whilesolstoneapptakes": return "m616e64726f69642e73637265656e73686f74732e7768696c65736f6c73746f6e6561707074616b6573";
             case "android.setup.add.more": return "m616e64726f69642e73657475702e6164642e6d6f7265";
+            case "android.setup.computer.linux": return "m616e64726f69642e73657475702e636f6d70757465722e6c696e7578";
+            case "android.setup.computer.mac": return "m616e64726f69642e73657475702e636f6d70757465722e6d6163";
+            case "android.setup.computer.openfailed": return "m616e64726f69642e73657475702e636f6d70757465722e6f70656e6661696c6564";
+            case "android.setup.computer.prompt": return "m616e64726f69642e73657475702e636f6d70757465722e70726f6d7074";
+            case "android.setup.computer.sharefailed": return "m616e64726f69642e73657475702e636f6d70757465722e73686172656661696c6564";
+            case "android.setup.computer.windows": return "m616e64726f69642e73657475702e636f6d70757465722e77696e646f7773";
             case "android.setup.good.afternoon": return "m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e";
             case "android.setup.good.evening": return "m616e64726f69642e73657475702e676f6f642e6576656e696e67";
             case "android.setup.good.morning": return "m616e64726f69642e73657475702e676f6f642e6d6f726e696e67";

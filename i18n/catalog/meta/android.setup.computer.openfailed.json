@@ -1,0 +1,16 @@
+{
+  "description": "this device couldn't open the setup page. you can copy the link below.",
+  "context": "Journal setup. Choose the operating system of the computer where the owner will install the journal. A selectable link follows this message.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "7ae3f8ba9965b3144187bb8afdc5380aa868e5e831e65a6fb2684ec6f21beb87",
+  "risk": "routine",
+  "auto_merge": true
+}

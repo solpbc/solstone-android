@@ -1,0 +1,16 @@
+{
+  "description": "linux",
+  "context": "Journal setup. Choose the operating system of the computer where the owner will install the journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "bfe7a0405925106755851b85630f904745c616066793d37e9626f84a0443dfa6",
+  "risk": "routine",
+  "auto_merge": true
+}
