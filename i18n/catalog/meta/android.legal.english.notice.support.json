@@ -10,7 +10,14 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 140,
-  "source_revision": "bd298c87f20a8800c4a8d57489c150730f3799b42acc58924e9c27633a3eaedd",
+  "source_revision": "b7ac72992475986c2722071ddd12f4b19f598baf7a72261bc876bdcb9765621c",
   "risk": "consent",
-  "auto_merge": false
+  "auto_merge": false,
+  "protected_slots": [
+    {
+      "name": "url",
+      "kind": "url",
+      "value": "support.solstone.app"
+    }
+  ]
 }

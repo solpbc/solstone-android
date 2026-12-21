@@ -1541,7 +1541,6 @@ android.status.waiting.confirm.journal.s.mark = en espera de que confirmes la ma
 
 android.status.waiting.sync = en espera de sincronizar
 
-android.unknownjournal.bodyaddress = algo respondió a este dispositivo en { $address }, y no es el diario con el que este dispositivo está vinculado. podría ser otro dispositivo que ahora usa esa dirección, o tu diario, si se restableció su identidad. si la marca bajo "{ $whatanswered }" coincide con la que tu diario muestra ahora, vincula este dispositivo de nuevo.
 
 android.unknownjournal.bodyrelay = algo respondió a este dispositivo por el servidor de retransmisión y no es el diario al que está vinculado. hay menos certeza que con una conexión directa.
 
@@ -2001,7 +2000,6 @@ android.deck.tile.origin.agent = creado por { $agent }
 android.deck.tile.origin.file = agregado desde un archivo
 android.deck.tile.origin.record = de @{ $handle }
 android.deck.tile.origin.record.nohandle = un mosaico público
-android.legal.english.notice = la política de privacidad está en inglés. si tienes preguntas, consulta en support.solstone.app.
 
 android.folders.photos.attention.access = la app de solstone no puede leer las fotos en { $folder } en este momento. elige la carpeta de nuevo para reanudar.
 

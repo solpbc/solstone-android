@@ -9398,11 +9398,29 @@
       "resource": "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f74696365",
       "namespace": "android.legal.english",
       "owner": "solstone-android",
+      "tombstone": true,
+      "replacement": "android.legal.english.notice.support",
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.legal.english.notice.support",
+      "resource": "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f746963652e737570706f7274",
+      "namespace": "android.legal.english.notice",
+      "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,
       "format_intent": "text",
       "arguments": [],
-      "protected_slots": [],
+      "protected_slots": [
+        {
+          "name": "url",
+          "kind": "url",
+          "value": "support.solstone.app"
+        }
+      ],
       "selector": null
     },
     {
@@ -16711,12 +16729,39 @@
       "selector": null
     },
     {
+      "id": "android.unknownjournal.body.direct",
+      "resource": "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374",
+      "namespace": "android.unknownjournal.body",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [
+        {
+          "name": "address",
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "heading",
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.unknownjournal.bodyaddress",
       "resource": "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373",
       "namespace": "android.unknownjournal",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.unknownjournal.body.direct",
       "format_intent": "text",
       "arguments": [
         {

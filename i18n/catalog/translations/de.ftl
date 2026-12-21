@@ -1762,7 +1762,6 @@ android.status.waiting.confirm.journal.s.mark = wartet darauf, dass du die mark 
 
 android.status.waiting.sync = wartet auf den Abgleich
 
-android.unknownjournal.bodyaddress = unter { $address } hat etwas diesem Gerät geantwortet, und es ist nicht das Journal, mit dem dieses Gerät gekoppelt ist. das kann ein anderes Gerät sein, das diese Adresse jetzt nutzt, oder dein Journal, wenn seine Identität zurückgesetzt wurde. wenn die mark unter "{ $whatanswered }" zu der passt, die dein Journal jetzt zeigt, kopple dieses Gerät erneut.
 
 android.unknownjournal.bodyrelay = dieses Gerät hat über das Relay eine Antwort erhalten. sie kam nicht vom gekoppelten Journal. bei einer direkten Verbindung wäre das eindeutiger.
 
@@ -1912,7 +1911,6 @@ android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.n
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
-android.legal.english.notice = die Datenschutzerklärung ist auf Englisch. wenn du Fragen hast, frag unter support.solstone.app.
 
 android.folders.photos.attention.access = die solstone-App kann Fotos in { $folder } gerade nicht lesen. wähle den Ordner erneut, um fortzufahren.
 

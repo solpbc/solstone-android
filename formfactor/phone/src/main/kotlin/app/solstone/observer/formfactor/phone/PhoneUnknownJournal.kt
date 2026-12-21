@@ -38,9 +38,9 @@ import app.solstone.core.pl.UnknownJournalSighting
 fun unknownJournalRowText(address: String?): String =
     address?.let { phoneText("android.unknownjournal.seenat" , "it" to (it)) } ?: phoneText("android.unknownjournal.unknownjournalseenthrough")
 
-internal fun unknownJournalBody(address: String?): String =
+internal fun unknownJournalBody(address: String?, answeredHeading: String): String =
     if (address != null) {
-        phoneText("android.unknownjournal.bodyaddress" , "address" to (address))
+        phoneText("android.unknownjournal.body.direct", "address" to address, "heading" to answeredHeading)
     } else {
         phoneText("android.unknownjournal.bodyrelay")
     }
@@ -118,6 +118,8 @@ internal fun PhoneUnknownJournalPane(
     onPairAgain: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The body quotes this label, so both read the same rendered text.
+    val answeredHeading = phoneText("android.unknownjournal.whatanswered")
     PhonePaneScaffold(
         modifier
             .testTag("unknownJournalPane")
@@ -134,7 +136,7 @@ internal fun PhoneUnknownJournalPane(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = unknownJournalBody(sighting.address),
+            text = unknownJournalBody(sighting.address, answeredHeading),
             style = MaterialTheme.typography.bodyMedium,
             color = shellSecondaryInk,
             modifier = Modifier.testTag("unknownJournalBody"),
@@ -144,7 +146,7 @@ internal fun PhoneUnknownJournalPane(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            MarkColumn(label = phoneText("android.unknownjournal.whatanswered"), tag = "unknownJournalWhatAnswered", modifier = Modifier.weight(1f)) {
+            MarkColumn(label = answeredHeading, tag = "unknownJournalWhatAnswered", modifier = Modifier.weight(1f)) {
                 ClaimedMarkCard(sighting.mark)
                 unknownJournalCaption(sighting.mark)?.let { caption ->
                     Text(

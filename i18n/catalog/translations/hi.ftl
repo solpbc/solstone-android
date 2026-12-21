@@ -1470,7 +1470,6 @@ android.status.waiting.confirm.journal.s.mark = आपके जर्नल क
 
 android.status.waiting.sync = सिंक होने की प्रतीक्षा
 
-android.unknownjournal.bodyaddress = { $address } पर इस डिवाइस को जवाब मिला, लेकिन उस जर्नल से नहीं जिससे इसकी जोड़ी बनी है। हो सकता है अब कोई और डिवाइस इस पते का इस्तेमाल कर रहा हो, या आपके जर्नल की पहचान रीसेट हो गई हो। अगर "{ $whatanswered }" के नीचे का निशान आपके जर्नल पर अभी दिख रहे निशान से मेल खाता है, तो इस डिवाइस की जोड़ी फिर बनाएँ।
 
 android.unknownjournal.bodyrelay = रिले से इस डिवाइस को जवाब मिला, लेकिन उस जर्नल से नहीं जिससे इसकी जोड़ी बनी है। सीधे कनेक्शन की तुलना में इस जवाब पर कम यक़ीन है।
 
@@ -1917,7 +1916,6 @@ android.deck.tile.menu.later = बाद में ले जाएँ
 android.deck.tile.menu.unpin = होम से हटाएँ
 android.deck.tile.a11y.kind = टाइल
 android.deck.tile.a11y.moved = { $count } में से { $position } पर
-android.legal.english.notice = निजता नीति अंग्रेज़ी में है। अगर आपका कोई सवाल हो, तो support.solstone.app पर पूछें।
 
 android.folders.photos.attention.access = solstone ऐप अभी { $folder } की फ़ोटो नहीं पढ़ सकता। फिर शुरू करने के लिए फ़ोल्डर दोबारा चुनें।
 

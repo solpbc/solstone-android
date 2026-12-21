@@ -1,0 +1,25 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "the solstone app, to the owner. heading is the localized android.unknownjournal.whatanswered label shown above the mark on the same screen; keep it in quotation marks. Exact iPhone English twin: ios.lookup.unknown.journal.body.direct.arguments.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "address",
+      "type": "string"
+    },
+    {
+      "name": "heading",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 299,
+  "source_revision": "8bea479cf787cae92013ea1b8eef34649a47dd3fdc762a350e747bbe75639541",
+  "risk": "account",
+  "auto_merge": true
+}

@@ -1,5 +1,5 @@
 {
-  "description": "connect your journal to set this up. you can keep gathering memories on this device in the meantime.",
+  "description": "connect your journal to set this up. until then, what you share waits on this device.",
   "context": "Journal setup. Local use before connecting a journal.",
   "surfaces": [
     "phone"
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 100,
-  "source_revision": "67843f9334fe77cbecf02baea72dfa762d89df9a6b591fcca76a911f8f04b29d",
+  "source_revision": "10385f2db5a1dd56894c2a5ce581a2db28e3724fef3543217eade1a7dafa8798",
   "risk": "consent",
   "auto_merge": false
 }

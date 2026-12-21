@@ -1701,7 +1701,6 @@ android.status.waiting.confirm.journal.s.mark = รอให้คุณยื�
 
 android.status.waiting.sync = รอซิงก์
 
-android.unknownjournal.bodyaddress = มีการตอบกลับมายังอุปกรณ์นี้จาก { $address } แต่ไม่ใช่ journal ที่จับคู่ไว้ อาจเป็นอุปกรณ์อื่นที่ใช้ที่อยู่นั้นอยู่ หรือเป็น journal ของคุณ หากรีเซ็ตข้อมูลระบุตัวตนแล้ว หากเครื่องหมายใต้ "{ $whatanswered }" ตรงกับที่ journal ของคุณแสดงตอนนี้ ให้จับคู่อุปกรณ์นี้อีกครั้ง
 
 android.unknownjournal.bodyrelay = มีการตอบกลับมายังอุปกรณ์นี้ผ่านรีเลย์ แต่ไม่ใช่ journal ที่จับคู่ไว้ กรณีนี้ยืนยันได้ไม่แน่ชัดเท่าการเชื่อมต่อโดยตรง
 
@@ -1859,7 +1858,6 @@ android.deck.tile.origin.agent = สร้างโดย { $agent }
 android.deck.tile.origin.file = เพิ่มจากไฟล์
 android.deck.tile.origin.record = จาก @{ $handle }
 android.deck.tile.origin.record.nohandle = ไทล์สาธารณะ
-android.legal.english.notice = นโยบายความเป็นส่วนตัวเป็นภาษาอังกฤษ หากคุณมีคำถาม ถามได้ที่ support.solstone.app
 
 android.folders.photos.attention.access = แอป solstone อ่านรูปภาพใน { $folder } ไม่ได้ในตอนนี้ เลือกโฟลเดอร์อีกครั้งเพื่อทำต่อ
 

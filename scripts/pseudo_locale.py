@@ -119,15 +119,12 @@ MIN_WEAR_KEYS = 390
 # Known legacy slot debt requiring a coordinated new catalog identity with the
 # matching cross-platform string; remove entries once replaced.
 KNOWN_PROTECTED_SLOT_DEBT = {
-    "android.unknownjournal.bodyaddress:whatanswered",
     "android.pairing.journal.s.computer.open.network:networklabel",
     "android.pairing.journal.s.computer.open.network:pairadevice",
 }
 
 # Known consent/legal context verbatim-domain debt owned by legal review.
-KNOWN_CONTEXT_VERBATIM_DEBT = {
-    "android.legal.english.notice:support.solstone.app",
-}
+KNOWN_CONTEXT_VERBATIM_DEBT: set[str] = set()
 
 # Surgical allowlist only: fixed brand marks, URLs, and distinctive synthetic
 # fixture tokens. Common English UI words must never be added here.

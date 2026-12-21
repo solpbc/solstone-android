@@ -94,7 +94,7 @@ fun PhoneAboutPane(
         if (copyFailed) PaneNote(phoneText("android.about.couldn.t.copy.select.text"))
         if (journalLocaleHeaderValue() != null) {
             PaneNote(
-                text = phoneText("android.legal.english.notice"),
+                text = phoneText("android.legal.english.notice.support"),
                 modifier = Modifier.testTag("aboutPrivacyEnglishNotice"),
             )
         }

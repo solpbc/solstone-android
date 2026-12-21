@@ -1479,7 +1479,6 @@ android.status.waiting.confirm.journal.s.mark = మీ జర్నల్ మా
 
 android.status.waiting.sync = సింక్ కోసం వేచి ఉంది
 
-android.unknownjournal.bodyaddress = ఈ పరికరానికి { $address } వద్ద ఏదో సమాధానం ఇచ్చింది, అది ఈ పరికరం పెయిర్ అయి ఉన్న జర్నల్ కాదు. ఇది ఇప్పుడు ఆ చిరునామా వాడుతున్న మరొక పరికరం కావచ్చు, లేదా దాని గుర్తింపు రీసెట్ అయి ఉంటే మీ జర్నల్ కావచ్చు. "{ $whatanswered }" కింద మార్క్ మీ జర్నల్ ఇప్పుడు చూపించే మార్క్‌తో సరిపోతే, ఈ పరికరాన్ని మళ్ళీ పెయిరింగ్ చేయండి.
 
 android.unknownjournal.bodyrelay = రిలే ద్వారా ఈ పరికరానికి ఏదో సమాధానం ఇచ్చింది, అది ఈ పరికరం పెయిర్ అయి ఉన్న జర్నల్ కాదు. ఇది నేరుగా కనెక్షన్ కంటే తక్కువ ఖచ్చితం.
 
@@ -1975,7 +1974,6 @@ android.deck.tile.origin.file = ఫైల్ నుండి చేర్చా�
 android.deck.tile.origin.record = @{ $handle } నుండి
 
 android.deck.tile.origin.record.nohandle = పబ్లిక్ టైల్
-android.legal.english.notice = గోప్యతా విధానం ఇంగ్లీష్‌లో ఉంది. మీకు ప్రశ్నలు ఉంటే, support.solstone.appలో అడగండి.
 
 android.folders.photos.attention.access = solstone యాప్ ప్రస్తుతం { $folder } ఫోల్డర్‌లోని ఫోటోలను చదవలేకపోతోంది. కొనసాగించడానికి ఫోల్డర్‌ను మళ్ళీ ఎంచుకోండి.
 

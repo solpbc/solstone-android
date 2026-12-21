@@ -1474,7 +1474,6 @@ android.status.waiting.confirm.journal.s.mark = ဂျာနယ်အမှတ�
 
 android.status.waiting.sync = ထပ်တူညှိရန် စောင့်နေသည်
 
-android.unknownjournal.bodyaddress = { $address } တွင် ဤစက်ကို တစ်ခုခုက တုံ့ပြန်ခဲ့သည်။ ဤစက်နှင့် တွဲချိတ်ထားသည့် ဂျာနယ် မဟုတ်ပါ။ ထိုလိပ်စာကို ယခုသုံးနေသည့် အခြားစက်တစ်ခု ဖြစ်နိုင်သလို အထောက်အထား ပြန်သတ်မှတ်ထားလျှင် သင့်ဂျာနယ်လည်း ဖြစ်နိုင်သည်။ "{ $whatanswered }" အောက်ရှိ အမှတ်အသားက ဂျာနယ်တွင် ယခုပြထားသည့် အမှတ်အသားနှင့် ကိုက်ညီလျှင် ဤစက်ကို ပြန်တွဲချိတ်ပါ။
 
 android.unknownjournal.bodyrelay = ရီလေးမှတစ်ဆင့် ဤစက်ကို တစ်ခုခုက တုံ့ပြန်ခဲ့သည်။ ဤစက်နှင့် တွဲချိတ်ထားသည့် ဂျာနယ် မဟုတ်ပါ။ ယင်းသည် တိုက်ရိုက်ချိတ်ဆက်မှုလောက် မသေချာပါ။
 
@@ -1917,7 +1916,6 @@ android.deck.tile.origin.agent = { $agent } ပြုလုပ်သည်
 android.deck.tile.origin.file = ဖိုင်မှ ထည့်ထားသည်
 android.deck.tile.origin.record = @{ $handle } မှ
 android.deck.tile.origin.record.nohandle = အများသုံး tile
-android.legal.english.notice = ကိုယ်ရေးကိုယ်တာ လုံခြုံမှု မူဝါဒသည် အင်္ဂလိပ်ဘာသာဖြင့် ဖြစ်သည်။ မေးခွန်းများ ရှိပါက support.solstone.app တွင် မေးမြန်းပါ။
 
 android.folders.photos.attention.access = solstone အက်ပ်က { $folder } ထဲရှိ ဓာတ်ပုံများကို ယခု ဖတ်မရပါ။ ဆက်လုပ်ရန် ဖိုင်တွဲကို ပြန်ရွေးပါ။
 

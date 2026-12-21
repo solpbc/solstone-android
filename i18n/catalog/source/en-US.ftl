@@ -743,7 +743,7 @@ android.setup.computer.openfailed = this device couldn't open the setup page. yo
 android.setup.computer.prompt = which computer will your journal live on?
 android.setup.computer.sharefailed = this device couldn't open the share menu. you can copy the link below.
 android.setup.computer.windows = windows
-android.setup.local.ask = connect your journal to set this up. you can keep gathering memories on this device in the meantime.
+android.setup.local.ask = connect your journal to set this up. until then, what you share waits on this device.
 android.setup.local.confirm = when you confirm, your waiting memories will go to this journal.
 android.setup.local.count = { $count ->
     [one] { $count } memory waiting
@@ -995,7 +995,7 @@ android.status.syncing.journal = syncing to your journal…
 android.status.unfinished.item.couldn.t.be = an unfinished item couldn't be checked
 android.status.waiting.confirm.journal.s.mark = waiting for you to confirm your journal's mark
 android.status.waiting.sync = waiting to sync
-android.unknownjournal.bodyaddress = something answered this device at { $address }, and it isn't the journal this device is paired with. this could be another device now using that address, or your journal, if its identity was reset. if the mark under "{ $whatanswered }" matches the one your journal shows now, pair this device again.
+android.unknownjournal.body.direct = something answered this device at { $address }, and it isn't the journal this device is paired with. this could be another device now using that address, or your journal, if its identity was reset. if the mark under "{ $heading }" matches the one your journal shows now, pair this device again.
 android.unknownjournal.bodyrelay = something answered this device through the relay, and it isn't the journal this device is paired with. this is less certain than a direct connection.
 android.unknownjournal.claimednotverified = claimed, not verified
 android.unknownjournal.seenat = unknown journal seen at { $it }
@@ -2095,7 +2095,7 @@ android.import.review.thoughts =
     }
 android.import.review.scope.pair = { $days } · { $thoughts }
 android.import.review.detail.journal = waiting in your journal. preview and confirm to start.
-android.legal.english.notice = the privacy policy is in English. if you have questions, ask at support.solstone.app.
+android.legal.english.notice.support = the privacy policy is in English. if you have questions, ask at { $url }.
 android.folders.photos.heading = photos in this folder
 android.folders.photos.use.selection = choose photos with your journal
 android.folders.photos.use.selection.setup.off = when off, every photo comes in directly with this folder's updates. turning this on lets your journal choose which photos to bring in as small previews by default.

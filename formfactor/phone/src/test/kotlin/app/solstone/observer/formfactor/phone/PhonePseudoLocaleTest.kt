@@ -656,7 +656,7 @@ class PhonePseudoLocaleTest {
             scenarios += "phone.unknown_journal"
             checkText("phone.unknown_journal:row_addr", unknownJournalRowText("fixture-host.example"))
             checkText("phone.unknown_journal:row_null", unknownJournalRowText(null))
-            checkText("phone.unknown_journal:body", unknownJournalBody("fixture-host.example"))
+            checkText("phone.unknown_journal:body", unknownJournalBody("fixture-host.example", phoneText("android.unknownjournal.whatanswered")))
             checkText("phone.unknown_journal:caption_none", unknownJournalCaption(ClaimedJournalMark.NotPresented))
             checkText("phone.unknown_journal:caption_unavail", unknownJournalCaption(ClaimedJournalMark.Unavailable))
 

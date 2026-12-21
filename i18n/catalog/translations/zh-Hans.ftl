@@ -1470,7 +1470,6 @@ android.status.waiting.confirm.journal.s.mark = 正在等你确认你的 journal
 
 android.status.waiting.sync = 等待同步
 
-android.unknownjournal.bodyaddress = 此设备在 { $address } 收到了响应，但应答方不是当前配对的 journal。可能是另一台设备在用这个地址，也可能是你的 journal 重置了身份。如果“{ $whatanswered }”下的标记与你的 journal 现在显示的一致，就重新为此设备配对。
 
 android.unknownjournal.bodyrelay = 这台设备通过中继收到了响应，但应答方不是当前配对的 journal。与直接连接相比，通过中继更难确认应答方的身份。
 
@@ -1902,7 +1901,6 @@ android.import.review.thoughts =
 android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = 正在你的 journal 里等待。预览并确认后即可开始。
-android.legal.english.notice = 隐私政策为英语。如果你有问题，在 support.solstone.app 提问。
 
 android.deck.tile.a11y.kind = 卡片
 android.deck.tile.a11y.moved = 已移到第 { $position } 个，共 { $count } 个

@@ -199,7 +199,7 @@ internal fun PhoneShelfContent(
         }
         if (journalLocaleHeaderValue() != null) {
             Text(
-                text = phoneText("android.legal.english.notice"),
+                text = phoneText("android.legal.english.notice.support"),
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
                 modifier = Modifier

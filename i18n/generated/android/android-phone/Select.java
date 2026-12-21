@@ -595,7 +595,7 @@ public final class Select {
             case "android.journalmark.wordnot": return "m616e64726f69642e6a6f75726e616c6d61726b2e776f72646e6f74";
             case "android.journalmark.wordpresented": return "m616e64726f69642e6a6f75726e616c6d61726b2e776f726470726573656e746564";
             case "android.journalmark.yes.my.journal": return "m616e64726f69642e6a6f75726e616c6d61726b2e7965732e6d792e6a6f75726e616c";
-            case "android.legal.english.notice": return "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f74696365";
+            case "android.legal.english.notice.support": return "m616e64726f69642e6c6567616c2e656e676c6973682e6e6f746963652e737570706f7274";
             case "android.legal.license.agpl.exact": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6167706c2e6578616374";
             case "android.legal.license.lucide": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6c7563696465";
             case "android.legal.license.ofl": return "m616e64726f69642e6c6567616c2e6c6963656e73652e6f666c";
@@ -1119,7 +1119,7 @@ public final class Select {
             case "android.technical.held.unproven.note": return "m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465";
             case "android.tile.audio.label": return "m616e64726f69642e74696c652e617564696f2e6c6162656c";
             case "android.tile.glow.label": return "m616e64726f69642e74696c652e676c6f772e6c6162656c";
-            case "android.unknownjournal.bodyaddress": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647961646472657373";
+            case "android.unknownjournal.body.direct": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374";
             case "android.unknownjournal.bodyrelay": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179";
             case "android.unknownjournal.claimednotverified": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564";
             case "android.unknownjournal.seenat": return "m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e7365656e6174";
