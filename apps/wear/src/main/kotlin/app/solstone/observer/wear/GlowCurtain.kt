@@ -180,6 +180,12 @@ internal class GlowCurtain(
             ViewCompat.addAccessibilityAction(it, copy.text(WatchMessage.GLOW_CLOSE)) { _, _ -> close(); true }
             addView(it, 0, LayoutParams(-1, -1))
         }
+        // Paper during the silent pull once the guide has been seen and the microphone is
+        // allowed, matching the phone and Apple Watch. The first open shows the guide on night.
+        val cached = snapshot
+        if (cached != null && cached.size >= 36 && hasMic() &&
+            prefs.getString("guided", null) == cached.copyOfRange(0, 36).decodeToString()
+        ) scene?.ground(false)
     }
 
     private fun open() {

@@ -124,7 +124,8 @@ internal class GlowMenu(
         }
         if (parent?.template != null) {
             words.filter { it.kind == parent.kind }.forEach { word ->
-                val tile = button(word.display) { choose(WatchNote(copy.text(parent.template, word.display), parts, word.kind, word.display)) }
+                val label = parent.row?.let { copy.text(it, word.display) } ?: word.display
+                val tile = button(label) { choose(WatchNote(copy.text(parent.template, word.display), parts, word.kind, word.display)) }
                 if (word.kind == "person") {
                     val photo = word.photo?.let {
                         val info = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -137,8 +138,8 @@ internal class GlowMenu(
                             .take(2)
                             .joinToString("") { String(Character.toChars(it.codePointAt(0))) }
                             .uppercase()
-                        tile.text = "$initials   ${word.display}"
-                        tile.contentDescription = word.display
+                        tile.text = "$initials   $label"
+                        tile.contentDescription = label
                     } else {
                         val icon = RoundedBitmapDrawableFactory.create(resources, photo)
                         icon.isCircular = true

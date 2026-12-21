@@ -71,6 +71,7 @@ package app.solstone.observer.wear
         WatchMessage.GLOW_NOTE_BUSY -> "busy"
         WatchMessage.GLOW_NOTE_BUY_SOMETHING -> "buy something"
         WatchMessage.GLOW_NOTE_BY_MYSELF -> "by myself"
+        WatchMessage.GLOW_NOTE_CALL_NAME -> "call %1\$s"
         WatchMessage.GLOW_NOTE_CALL_SOMEONE -> "call someone"
         WatchMessage.GLOW_NOTE_CALM -> "calm"
         WatchMessage.GLOW_NOTE_CLEAR -> "clear"

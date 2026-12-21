@@ -117,3 +117,5 @@ val buildSmile = tasks.register<Exec>("buildSmile") {
     commandLine("bash", file("smile.sh"), smileJni.get().asFile, sdk.get().dir("ndk/30.0.16248370").asFile)
 }
 android.sourceSets.getByName("main").jniLibs.srcDir(files(smileJni).builtBy(buildSmile))
+// A source directory alone does not order the native build before the merge on a clean tree.
+tasks.named("preBuild") { dependsOn(buildSmile) }

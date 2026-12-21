@@ -2443,6 +2443,7 @@ android.wear.glow.note.breakfast = breakfast
 android.wear.glow.note.busy = busy
 android.wear.glow.note.buy.something = buy something
 android.wear.glow.note.by.myself = by myself
+android.wear.glow.note.call.name = call { $name }
 android.wear.glow.note.call.someone = call someone
 android.wear.glow.note.calm = calm
 android.wear.glow.note.clear = clear

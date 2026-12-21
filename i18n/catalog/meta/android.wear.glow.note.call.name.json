@@ -1,0 +1,21 @@
+{
+  "description": "call { $name }",
+  "context": "Wear OS glow. A row naming one of the owner's people under \"remember to …\"; tapping it adds \"remember to call {name}\".",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [
+    {
+      "name": "name",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "f9b3074226e9640dda3ccbe20cf23b5f89f8cce0c94cc11d65e2c170a4ef2687",
+  "risk": "routine",
+  "auto_merge": true
+}

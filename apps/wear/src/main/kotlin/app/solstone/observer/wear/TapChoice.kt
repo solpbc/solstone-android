@@ -7,6 +7,7 @@ internal data class TapChoice(
     val note: WatchMessage = label,
     val kind: String? = null,
     val template: WatchMessage? = null,
+    val row: WatchMessage? = null,
     val children: List<TapChoice> = emptyList(),
 )
 
@@ -185,7 +186,7 @@ internal val categories = listOf(
             TapChoice(WatchMessage.GLOW_NOTE_THE_FUTURE, note = WatchMessage.GLOW_NOTE_I_M_WORRIED_ABOUT_THE_FUTURE),
             TapChoice(WatchMessage.GLOW_NOTE_A_DEADLINE, note = WatchMessage.GLOW_NOTE_I_M_WORRIED_ABOUT_A_DEADLINE),
         )),
-        TapChoice(WatchMessage.GLOW_NOTE_REMEMBER_TO, kind = "person", template = WatchMessage.GLOW_NOTE_REMEMBER_TO_CALL_NAME, children = listOf(
+        TapChoice(WatchMessage.GLOW_NOTE_REMEMBER_TO, kind = "person", template = WatchMessage.GLOW_NOTE_REMEMBER_TO_CALL_NAME, row = WatchMessage.GLOW_NOTE_CALL_NAME, children = listOf(
             TapChoice(WatchMessage.GLOW_NOTE_CALL_SOMEONE, note = WatchMessage.GLOW_NOTE_REMEMBER_TO_CALL_SOMEONE),
             TapChoice(WatchMessage.GLOW_NOTE_BUY_SOMETHING, note = WatchMessage.GLOW_NOTE_REMEMBER_TO_BUY_SOMETHING),
             TapChoice(WatchMessage.GLOW_NOTE_FINISH_SOMETHING, note = WatchMessage.GLOW_NOTE_REMEMBER_TO_FINISH_SOMETHING),

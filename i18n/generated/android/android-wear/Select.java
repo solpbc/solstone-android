@@ -70,6 +70,7 @@ public final class Select {
             case "android.wear.glow.note.busy": return "m616e64726f69642e776561722e676c6f772e6e6f74652e62757379";
             case "android.wear.glow.note.buy.something": return "m616e64726f69642e776561722e676c6f772e6e6f74652e6275792e736f6d657468696e67";
             case "android.wear.glow.note.by.myself": return "m616e64726f69642e776561722e676c6f772e6e6f74652e62792e6d7973656c66";
+            case "android.wear.glow.note.call.name": return "m616e64726f69642e776561722e676c6f772e6e6f74652e63616c6c2e6e616d65";
             case "android.wear.glow.note.call.someone": return "m616e64726f69642e776561722e676c6f772e6e6f74652e63616c6c2e736f6d656f6e65";
             case "android.wear.glow.note.calm": return "m616e64726f69642e776561722e676c6f772e6e6f74652e63616c6d";
             case "android.wear.glow.note.clear": return "m616e64726f69642e776561722e676c6f772e6e6f74652e636c656172";

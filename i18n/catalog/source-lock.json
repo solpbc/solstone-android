@@ -67065,6 +67065,13 @@
       "locales": []
     },
     {
+      "id": "android.wear.glow.note.call.name",
+      "source": "f9b3074226e9640dda3ccbe20cf23b5f89f8cce0c94cc11d65e2c170a4ef2687",
+      "contract": "85053d723b7e1f28ae28297c665d0d09f73ecf55449bd50a1109e25a8c40f725",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.wear.glow.note.call.someone",
       "source": "6a6c088d0bfd1bbe598927fa263cf8ed0b473db8b7e33e6cc9d01e98a9638ac9",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
