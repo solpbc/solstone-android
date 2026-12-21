@@ -479,7 +479,7 @@ github-release:
 	  --apk $(ARTIFACTS)/$(RELEASE_PRODUCT)-$(VERSION).apk \
 	  --notes $(ARTIFACTS)/notes-$(SURFACE)-$(VERSION).md
 
-.PHONY: i18n i18n-dev push-i18n-dev check-i18n
+.PHONY: i18n i18n-dev push-i18n-dev check-i18n pseudo-locale
 i18n:
 	python3 scripts/i18n.py
 
@@ -505,3 +505,6 @@ push-i18n-dev:
 
 check-i18n:
 	python3 scripts/i18n.py --check
+
+pseudo-locale:
+	python3 scripts/pseudo_locale.py --strict

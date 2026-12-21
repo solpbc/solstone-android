@@ -56,6 +56,9 @@ subprojects {
             delete(fixtureDirectory)
         }
         systemProperty("java.io.tmpdir", fixtureDirectory.absolutePath)
+        listOf("solstone.pseudoLocale", "solstone.pseudoCatalog", "solstone.pseudoMeta", "solstone.pseudoReportDir").forEach { prop ->
+            System.getProperty(prop)?.let { systemProperty(prop, it) }
+        }
         doFirst {
             check(fixtureDirectory.mkdirs() || fixtureDirectory.isDirectory) {
                 "Cannot create test temporary directory: $fixtureDirectory"
