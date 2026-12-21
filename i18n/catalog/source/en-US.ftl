@@ -968,7 +968,7 @@ android.status.offline.model.pendingcount.waiting =
         [one] offline · { $count } waiting
        *[other] offline · { $count } waiting
     }
-android.status.offline.pair.again.detail = if your journal is running and this keeps happening, its addresses may have changed. pairing again gives this device the current ones.
+android.status.offline.pair.again.detail = check that your journal is running and not blocked by a firewall. if you connect directly, check that your journal is on the same network as this device. if its addresses changed, pairing again updates them.
 android.status.open.import.review.start = open import to review and start.
 android.status.open.import.see.why = open import to see why
 android.status.pairagainwaiting =

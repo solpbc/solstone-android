@@ -25,6 +25,7 @@ internal val phoneSourceLabels: Map<String, String> get() = mapOf(
 
 fun sourceLabel(sourceId: String): String = when (sourceId) {
     WatchCourierStrings.WATCH, WatchCourierProtocol.SOURCE_ID_WATCH_AUDIO -> phoneText("android.phone.source.watch")
+    "import" -> phoneText("android.setup.import")
     else -> phoneSourceLabels[sourceId] ?: sourceId
 }
 

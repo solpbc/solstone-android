@@ -1323,7 +1323,7 @@
     <item quantity="many">"non in linea · ⁨%1$s⁩ in attesa"</item>
     <item quantity="other">"non in linea · ⁨%1$s⁩ in attesa"</item>
   </plurals>
-  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"se il tuo diario è in esecuzione e continua a succedere, i suoi indirizzi potrebbero essere cambiati. abbinarlo di nuovo fornisce a questo dispositivo quelli attuali."</string>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"check that your journal is running and not blocked by a firewall. if you connect directly, check that your journal is on the same network as this device. if its addresses changed, pairing again updates them."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"apri l'importazione per rivedere e iniziare."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"apri l'importazione per vedere perché"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

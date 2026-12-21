@@ -1323,7 +1323,7 @@
     <item quantity="many">"sin conexión · ⁨%1$s⁩ en espera"</item>
     <item quantity="other">"sin conexión · ⁨%1$s⁩ en espera"</item>
   </plurals>
-  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"si tu diario está funcionando y esto sigue pasando, quizá cambiaron sus direcciones. al volver a vincular, este dispositivo obtiene las actuales."</string>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"check that your journal is running and not blocked by a firewall. if you connect directly, check that your journal is on the same network as this device. if its addresses changed, pairing again updates them."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"abre la importación para revisar y empezar."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"abrir la importación para ver por qué"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

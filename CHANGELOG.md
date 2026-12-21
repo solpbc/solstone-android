@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- in other languages, the import row under "so far" in status now uses your phone's language instead of English "import".
+- when your phone has a connection and can't reach your journal, status now suggests checking that your journal is running and not blocked by a firewall before pairing again. if you connect directly, it also asks you to check that your journal is on the same network as your phone.
+
 ## [2.1.78] - 2026-12-21
 
 ### Added

@@ -574,7 +574,8 @@ class PhonePseudoLocaleTest {
             }
 
             scenarios += "phone.source_labels"
-            for (sid in allSourceIds) checkText("phone.source_labels:id:$sid", sourceLabel(sid))
+            val labelSourceIds = (allSourceIds + orderedIntakeStatusIds(emptyList()) + "glow").distinct()
+            for (sid in labelSourceIds) checkText("phone.source_labels:id:$sid", sourceLabel(sid))
             for (st in SourceState.entries) checkText("phone.source_labels:state:$st", sourceStateCopy(st))
             for (w in SourceWish.entries) checkText("phone.source_labels:wish:$w", sourceWishCopy(w))
             for (sf in phoneSurfaces()) checkText("phone.source_labels:heading:${sf.paneTitle}", headingText(sf))

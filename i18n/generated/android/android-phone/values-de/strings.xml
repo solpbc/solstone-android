@@ -1260,7 +1260,7 @@
     <item quantity="one">"offline · ⁨%1$s⁩ wartet"</item>
     <item quantity="other">"offline · ⁨%1$s⁩ warten"</item>
   </plurals>
-  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"wenn dein Journal läuft und das weiter passiert, haben sich möglicherweise seine Adressen geändert. durch erneutes Koppeln erhält dieses Gerät die aktuellen."</string>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"check that your journal is running and not blocked by a firewall. if you connect directly, check that your journal is on the same network as this device. if its addresses changed, pairing again updates them."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"öffne den Import, um zu prüfen und zu starten."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"öffne den Import, um zu sehen, warum"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

@@ -1323,7 +1323,7 @@
     <item quantity="many">"hors ligne · ⁨%1$s⁩ en attente"</item>
     <item quantity="other">"hors ligne · ⁨%1$s⁩ en attente"</item>
   </plurals>
-  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"si ton journal est en cours d’exécution et que cela continue, ses adresses ont peut-être changé. l’associer à nouveau donne à cet appareil les adresses actuelles."</string>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"check that your journal is running and not blocked by a firewall. if you connect directly, check that your journal is on the same network as this device. if its addresses changed, pairing again updates them."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"ouvre \"importation\" pour vérifier et commencer."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"ouvre les importations pour voir pourquoi"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

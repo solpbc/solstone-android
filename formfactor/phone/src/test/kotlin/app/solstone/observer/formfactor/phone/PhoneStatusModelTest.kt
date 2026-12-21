@@ -528,9 +528,10 @@ class PhoneStatusModelTest {
         assertEquals(statusPillText(activeSync.copy(audioAwaitingCustody = false)), widgetSyncing.syncText)
         assertNull(widgetCold.syncText)
 
-        // 6. Glow waiting row glyph & label.
+        // 6. Glow and import row labels.
         assertEquals(R.drawable.phone_catalog_sparkles, sourceGlyph("glow"))
         assertEquals(phoneText("android.glow.settings.title"), sourceLabel("glow"))
+        assertEquals(phoneText("android.setup.import"), sourceLabel("import"))
 
         // 7. Waiting + gap/unknown notice never duplicates the "connected" line.
         val gapNow = at(2026, 10, 25, 15, 0)

@@ -1260,7 +1260,7 @@
     <item quantity="one">"ऑफ़लाइन · ⁨%1$s⁩ इंतज़ार में"</item>
     <item quantity="other">"ऑफ़लाइन · ⁨%1$s⁩ इंतज़ार में"</item>
   </plurals>
-  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"अगर आपका जर्नल चल रहा है और ऐसा लगातार हो रहा है, तो हो सकता है उसके पते बदल गए हों। फिर से जोड़ी बनाने पर इस डिवाइस को मौजूदा पते मिल जाते हैं।"</string>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"check that your journal is running and not blocked by a firewall. if you connect directly, check that your journal is on the same network as this device. if its addresses changed, pairing again updates them."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"समीक्षा करके शुरू करने के लिए \"इंपोर्ट\" खोलें।"</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"वजह देखने के लिए इंपोर्ट खोलें"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">

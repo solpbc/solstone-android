@@ -1197,7 +1197,7 @@
   <plurals name="m616e64726f69642e7374617475732e6f66666c696e652e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="other">"ออฟไลน์ · รออยู่ ⁨%1$s⁩ รายการ"</item>
   </plurals>
-  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"หาก journal ของคุณกำลังทำงานอยู่และปัญหานี้ยังเกิดซ้ำ ที่อยู่อาจเปลี่ยนไปแล้ว การจับคู่อีกครั้งจะทำให้อุปกรณ์นี้ได้รับที่อยู่ปัจจุบัน"</string>
+  <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"check that your journal is running and not blocked by a firewall. if you connect directly, check that your journal is on the same network as this device. if its addresses changed, pairing again updates them."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"เปิด \"นำเข้า\" เพื่อตรวจทานและเริ่ม"</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"เปิดหน้านำเข้าเพื่อดูเหตุผล"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">
