@@ -93,7 +93,9 @@ class WearMainActivity : ComponentActivity() {
     }
 
     private fun has(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-    private fun settings() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    private fun settings() {
+        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    }
 
     private fun primaryAction() {
         when {
@@ -195,7 +197,9 @@ class WearMainActivity : ComponentActivity() {
         face.show(if (pendingGlow) model.copy(notes = listOf(copy.text(WatchMessage.GLOW_PENDING)) + model.notes) else model)
         when {
             reduction.endReason == WatchSessionEndReason.PERMISSION_FAILURE && !has(Manifest.permission.RECORD_AUDIO) -> face.setDetailAction(copy.text(WatchMessage.OPEN_SETTINGS)) { settings() }
-            reduction.endReason == WatchSessionEndReason.STORAGE_FULL && filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES -> face.setDetailAction(copy.text(WatchMessage.OPEN_WATCH_SETTINGS)) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            reduction.endReason == WatchSessionEndReason.STORAGE_FULL && filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES -> face.setDetailAction(copy.text(WatchMessage.OPEN_WATCH_SETTINGS)) {
+                runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
             failure -> face.setDetailAction(copy.text(WatchMessage.START_AGAIN)) { checkAndStart() }
             notificationsOff && File(noBackupFilesDir, "notification-permission-asked").exists() -> face.setDetailAction(copy.text(WatchMessage.OPEN_SETTINGS)) { settings() }
             else -> face.setDetailAction(null)

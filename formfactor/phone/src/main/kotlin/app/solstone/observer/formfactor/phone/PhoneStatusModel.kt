@@ -45,6 +45,7 @@ enum class StatusPillKind {
     REFUSED,
     AWAITING_MARK_CONFIRMATION,
     NOTICE,
+    UNAVAILABLE,
 }
 
 data class PhoneGapLoss(
@@ -133,10 +134,24 @@ fun statusPillKind(
 ): StatusPillKind = when {
     !model.paired -> StatusPillKind.NOT_PAIRED
     model.refused -> StatusPillKind.REFUSED
-    !model.connectivityKnown -> StatusPillKind.CONNECTING
+    !model.connectivityKnown -> when {
+        model.awaitingMarkConfirmation -> StatusPillKind.AWAITING_MARK_CONFIRMATION
+        model.audioAwaitingCustody -> StatusPillKind.WAITING
+        gapPill(model, nowEpochMs, zone) != GapPill.NONE -> StatusPillKind.NOTICE
+        else -> StatusPillKind.CONNECTING
+    }
     !model.online -> if (model.connecting) StatusPillKind.CONNECTING else StatusPillKind.OFFLINE
     model.awaitingMarkConfirmation -> StatusPillKind.AWAITING_MARK_CONFIRMATION
-    !model.pendingCountKnown -> StatusPillKind.WAITING
+    !model.pendingCountKnown -> if (
+        model.pendingCount > 0 ||
+        model.hasContentPending ||
+        model.audioAwaitingCustody ||
+        !model.recoveryCompleted
+    ) {
+        StatusPillKind.WAITING
+    } else {
+        StatusPillKind.UNAVAILABLE
+    }
     model.pendingCount > 0 && model.activelyTransferring -> StatusPillKind.SYNCING
     model.pendingCount == 0 && model.syncingLingers -> StatusPillKind.SYNCING
     model.pendingCount > 0 -> StatusPillKind.WAITING
@@ -165,7 +180,7 @@ private enum class GapPill { NONE, UNKNOWN, GAP }
 private fun gapPill(model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId): GapPill = when {
     !model.gateOpen -> GapPill.NONE
     model.unknownUnseen -> GapPill.UNKNOWN
-    unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal -> GapPill.GAP
+    unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.importsHeldForJournal -> GapPill.GAP
     else -> GapPill.NONE
 }
 
@@ -237,7 +252,16 @@ fun statusPillText(
     } else {
         phoneText("android.status.confirm.mark")
     }
-    !model.pendingCountKnown -> STATUS_WAITING_TO_SYNC_LEAD
+    !model.pendingCountKnown -> if (
+        model.pendingCount > 0 ||
+        model.hasContentPending ||
+        model.audioAwaitingCustody ||
+        !model.recoveryCompleted
+    ) {
+        STATUS_WAITING_TO_SYNC_LEAD
+    } else {
+        STATUS_UNAVAILABLE
+    }
     model.pendingCount > 0 && model.activelyTransferring -> phoneText("android.status.model.pendingcount.syncing", "count" to (model.pendingCount))
     model.pendingCount == 0 && model.syncingLingers -> phoneText("android.status.pill.syncing")
     model.pendingCount > 0 -> phoneText("android.status.model.pendingcount.waiting", "count" to (model.pendingCount))
@@ -272,7 +296,7 @@ fun linkFreeStatusLine(
     model.awaitingMarkConfirmation -> phoneText("android.status.confirm.mark")
     model.audioAwaitingCustody -> STATUS_WAITING_TO_SYNC_LEAD
     model.gateOpen && model.unknownUnseen -> STATUS_UNKNOWN_RECOVERY_LEAD
-    model.gateOpen && unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal -> GAP_HEADLINE
+    model.gateOpen && unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.importsHeldForJournal -> GAP_HEADLINE
     else -> null
 }
 
@@ -337,6 +361,7 @@ fun statusPaneCopy(
         PairedStatusLead.SYNCING_LINGER -> phoneText("android.status.syncing.journal")
         PairedStatusLead.WAITING_UNCOUNTED -> STATUS_WAITING_TO_SYNC_LEAD
         PairedStatusLead.CONNECTING -> STATUS_CONNECTING
+        PairedStatusLead.UNAVAILABLE -> STATUS_UNAVAILABLE
     }
     val replaced = summary.lead == PairedStatusLead.CAUGHT_UP && lead == null && notice
     if (summary.markLineFollowsCount) lines += MARK_LINE
@@ -360,7 +385,7 @@ fun statusPaneCopy(
             StatusPillKind.SYNCING -> if (model.pendingCount > 0) {
                 lines += phoneText("android.status.syncing.journal")
             }
-            StatusPillKind.WAITING -> if (model.pendingCountKnown && model.pendingCount > 0) {
+            StatusPillKind.WAITING -> if (model.connectivityKnown && model.pendingCountKnown && model.pendingCount > 0) {
                 lines += STATUS_WAITING_TO_SYNC_LEAD
                 lines += phoneText("android.source.connected")
             } else {
@@ -368,7 +393,7 @@ fun statusPaneCopy(
             }
             StatusPillKind.CONNECTING -> lines += STATUS_ON_THIS_DEVICE
             StatusPillKind.OFFLINE -> {
-                if (model.pendingCountKnown && model.pendingCount > 0) {
+                if (model.connectivityKnown && model.pendingCountKnown && model.pendingCount > 0) {
                     lines += STATUS_ON_THIS_DEVICE
                     if (offlinePairAgain) {
                         lines += STATUS_CANT_REACH_JOURNAL
@@ -380,6 +405,7 @@ fun statusPaneCopy(
             }
             StatusPillKind.REFUSED -> lines += REFUSED_BODY
             StatusPillKind.AWAITING_MARK_CONFIRMATION -> lines += phoneText("android.status.nothing.waiting.goes.into.journal")
+            StatusPillKind.UNAVAILABLE -> Unit
             StatusPillKind.NOT_PAIRED -> Unit
         }
     }
@@ -403,7 +429,7 @@ fun statusPaneCopy(
         noticeLines += GAP_HEADLINE
         noticeLines += day
     }
-    if (model.paired && model.online && notice && phoneText("android.source.connected") !in lines) {
+    if (model.paired && model.connectivityKnown && model.online && notice && phoneText("android.source.connected") !in lines) {
         noticeLines += phoneText("android.source.connected")
     }
     if (model.audioAwaitingCustody && kind != StatusPillKind.SYNCING && kind != StatusPillKind.WAITING) {

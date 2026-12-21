@@ -9,7 +9,7 @@
 ### Fixed
 
 - recent phone check-in times no longer show as "not yet" when the watch clock is behind the phone.
-- startup failures unrelated to permissions no longer ask you to grant microphone access when access is already granted.
+- startup failures unrelated to permissions no longer ask you to allow microphone access when it's already allowed.
 
 ## [1.0.3] - 2026-12-13
 

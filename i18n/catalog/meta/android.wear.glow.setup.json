@@ -1,5 +1,5 @@
 {
-  "description": "open solstone on your phone to check for glow.",
+  "description": "glow isn't ready on this watch yet. open solstone on your phone so it can finish setting up.",
   "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
   "surfaces": [
     "wear"
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 180,
-  "source_revision": "62ea978a52845f2b03708410b00dcc647f19131b3029732f9366d2ff87754a8d",
+  "source_revision": "69851d5aa357cd4b5186811ec970a85dfd9b5658217d4c17538a62ad5cb0eefa",
   "risk": "routine",
   "auto_merge": true
 }

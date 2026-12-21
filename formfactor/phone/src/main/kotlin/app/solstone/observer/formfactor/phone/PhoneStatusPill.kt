@@ -121,6 +121,7 @@ fun PhoneStatusPill(
         StatusPillKind.NOTICE,
         StatusPillKind.IMPORT_ATTENTION,
         StatusPillKind.IMPORT_REVIEW,
+        StatusPillKind.UNAVAILABLE,
         -> TileDotMark.RING
     }
     val dotColor = when (kind) {
@@ -135,6 +136,7 @@ fun PhoneStatusPill(
         StatusPillKind.AWAITING_MARK_CONFIRMATION,
         StatusPillKind.NOTICE,
         StatusPillKind.IMPORT_ATTENTION,
+        StatusPillKind.UNAVAILABLE,
         -> calm
     }
     Box(

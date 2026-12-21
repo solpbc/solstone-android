@@ -571,12 +571,12 @@ private fun photoRangeSpecForKey(key: String): RangeSpec = when (key) {
     else -> RangeSpec.Preset(key)
 }
 
-private fun photoRangeLabel(key: String): String = when (key) {
+internal fun photoRangeLabel(key: String): String = when (key) {
     "30d" -> phoneText("android.screenshots.last30days")
     "6m" -> phoneText("android.screenshots.last6months")
     "1y" -> phoneText("android.screenshots.lastyear")
     "all" -> phoneText("android.screenshots.all")
-    else -> key
+    else -> phoneText("android.gap.unknown")
 }
 
 private fun isPhotoAccessAttentionCode(code: String?): Boolean {

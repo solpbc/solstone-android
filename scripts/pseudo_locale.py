@@ -109,24 +109,30 @@ REQUIRED_SCENARIOS = {
         "wear.session_copy",
         "wear.elapsed_format",
         "wear.extra_messages",
+        "wear.glow",
     ],
 }
 
 MIN_PHONE_KEYS = 1080
-MIN_WEAR_KEYS = 60
+MIN_WEAR_KEYS = 390
 
 # Known legacy slot debt requiring a coordinated new catalog identity with the
-# matching cross-platform string; remove this entry once replaced.
+# matching cross-platform string; remove entries once replaced.
 KNOWN_PROTECTED_SLOT_DEBT = {
     "android.unknownjournal.bodyaddress:whatanswered",
+    "android.pairing.journal.s.computer.open.network:networklabel",
+    "android.pairing.journal.s.computer.open.network:pairadevice",
+}
+
+# Known consent/legal context verbatim-domain debt owned by legal review.
+KNOWN_CONTEXT_VERBATIM_DEBT = {
+    "android.legal.english.notice:support.solstone.app",
 }
 
 # Surgical allowlist only: fixed brand marks, URLs, and distinctive synthetic
 # fixture tokens. Common English UI words must never be added here.
 ALLOWED_EXACT = {
     "solstone",
-    "sol",
-    "pbc",
     "vit",
     "solstone.me",
     "arm64",
@@ -261,45 +267,10 @@ ALLOWED_EXACT = {
     "FixtureImpSlug",
     "FixtureOtherDevice",
     "FixtureExample",
-    "UTC",
-    "KB",
-    "MB",
-    "GB",
-    "TB",
-    "HTTPS",
-    "URL",
-    "example",
-    "invalid",
-    "fixture",
     "fixture-host",
-    "solpbc",
-    "org",
-    "app",
-    "com",
-    "github",
-    "privacy",
-    "support",
-    "creativecommons",
-    "licenses",
-    "by",
-    "us",
-    "android",
-    "watch",
-    "audio",
-    "camera",
-    "location",
-    "screen",
-    "calendar",
-    "obsidian",
-    "screenshots",
-    "folders",
-    "import",
-    "glow",
-    "Tiles",
 }
 
-# Remove only tokens that match true non-word synthetic markers or brand marks.
-# Explicitly trim generic English nouns above so they cannot hide raw UI leaks.
+# Verified in --self-test: none of these common English words may ever enter ALLOWED_EXACT.
 FORBIDDEN_IN_ALLOWLIST = {
     "android",
     "watch",
@@ -359,7 +330,6 @@ FORBIDDEN_IN_ALLOWLIST = {
     "UTC",
     "pbc",
 }
-ALLOWED_EXACT = ALLOWED_EXACT - FORBIDDEN_IN_ALLOWLIST
 ALLOWED_PHRASES = (
     "sol pbc",
     "github.com/solpbc/solstone-android",
@@ -491,10 +461,19 @@ def check_protected_slots(root: Path) -> list[str]:
     ftl_text = (root / "i18n/catalog/source/en-US.ftl").read_text(encoding="utf-8")
     for meta_path in sorted((root / "i18n/catalog/meta").glob("*.json")):
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        msg_id = meta_path.stem
         slots = meta.get("protected_slots") or []
+        # Check context 'keep <domain> verbatim' requirements even when protected_slots is empty.
+        ctx = meta.get("context", "")
+        for m in re.finditer(r"keep\s+([a-z0-9.-]+\.[a-z]{2,}(?:/[^\s.,;)]*)?)\s+verbatim", ctx, re.IGNORECASE):
+            domain = m.group(1)
+            if (
+                f"{msg_id}:{domain}" not in KNOWN_CONTEXT_VERBATIM_DEBT
+                and not any(domain in (s.get("value") or "") for s in slots)
+            ):
+                failures.append(f"{msg_id}: context requires keeping {domain!r} verbatim but protected_slots omits it")
         if not slots:
             continue
-        msg_id = meta_path.stem
         key = "m" + msg_id.encode("utf-8").hex()
         bundles = meta.get("bundles") or []
         risk = meta.get("risk", "routine")
@@ -524,15 +503,14 @@ def check_protected_slots(root: Path) -> list[str]:
                         pseudo = pseudo_localize_template(t)
                         if kind == "url" and val not in pseudo:
                             failures.append(f"{msg_id}: url protected slot {val!r} mutated by pseudo-localization")
-            # Flag when a slot freezes a localized UI label literal (not a URL/brand/whitespace/token)
-            if kind == "accepted-input" and name == "whatanswered" and f"{msg_id}:{name}" not in KNOWN_PROTECTED_SLOT_DEBT:
+            # Flag any accepted-input slot that freezes lowercase English UI prose instead of a URL/brand/token.
+            if (
+                kind == "accepted-input"
+                and re.fullmatch(r"[a-z][a-z '’-]+", val)
+                and val not in ("solstone", "sol pbc", "vit", "https", "http", "tls")
+                and f"{msg_id}:{name}" not in KNOWN_PROTECTED_SLOT_DEBT
+            ):
                 failures.append(f"{msg_id}: protected slot '{name}' freezes translatable UI heading {val!r}")
-        # Ensure context lines saying 'keep X verbatim' have a matching protected_slot for URLs
-        ctx = meta.get("context", "")
-        for m in re.finditer(r"keep\s+([a-z0-9.-]+\.[a-z]{2,}(?:/[^\s.,;)]*)?)\s+verbatim", ctx, re.IGNORECASE):
-            domain = m.group(1)
-            if not any(domain in (s.get("value") or "") for s in slots):
-                failures.append(f"{msg_id}: context requires keeping {domain!r} verbatim but protected_slots omits it")
     # Sanity check FTL has no stray unbalanced pseudo delimiters
     if "⟦" in ftl_text or "⟧" in ftl_text:
         failures.append("en-US.ftl already contains pseudo-locale bracket delimiters")
@@ -620,6 +598,8 @@ def self_test(root: Path) -> int:
     assert not unallowlisted_runs(filled), f"unexpected runs: {unallowlisted_runs(filled)}"
     leaked = wrapped.replace("%1$s", "execution")
     assert "execution" in unallowlisted_runs(leaked), "raw wire token escaped unallowlisted check"
+    overlap = ALLOWED_EXACT & FORBIDDEN_IN_ALLOWLIST
+    assert not overlap, f"forbidden words entered ALLOWED_EXACT: {sorted(overlap)}"
     for bad in ("status", "unavailable", "running", "pause", "resume", "cancel", "settings", "ok", "on", "off", "unknown", "connected", "waiting", "syncing", "journal", "watch", "phone", "error"):
         assert bad in unallowlisted_runs(f"⟦óók ⟧{bad}"), f"common UI word {bad!r} must be flagged"
     assert unallowlisted_runs("⟦unbalanced") == ["<unbalanced-brackets>"]

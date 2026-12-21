@@ -65283,7 +65283,7 @@
     },
     {
       "id": "android.technical.held.section.note",
-      "source": "38b294e7c7afb8ff7527c521bb44c5d87fd3a2ad91d3a46688adec8220fa23be",
+      "source": "d9d5523d45d49512de9a3f499d8634b4d76e7ef499574e8af2e74a0ccfe4977f",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [
@@ -68955,8 +68955,15 @@
       "locales": []
     },
     {
+      "id": "android.wear.glow.open.failed",
+      "source": "1a4f14884f8e5bc079233fac55509c5f49e6870cffc4f1056281148e23b395ae",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.wear.glow.pending",
-      "source": "1a94ccef8890780b247d15a5564238d91de0f1eefa422931ed02c1a7f2c2308e",
+      "source": "4b0505562bf83c0118e411bc9c557c6fe1adde7cf866e4ebca57fcb04fd6e1bf",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -68984,7 +68991,7 @@
     },
     {
       "id": "android.wear.glow.setup",
-      "source": "62ea978a52845f2b03708410b00dcc647f19131b3029732f9366d2ff87754a8d",
+      "source": "69851d5aa357cd4b5186811ec970a85dfd9b5658217d4c17538a62ad5cb0eefa",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []
@@ -69019,7 +69026,7 @@
     },
     {
       "id": "android.wear.glow.wrist",
-      "source": "203d6b5c3092ac5fb6d4d96958358b8dfdc10cfbd1c0a3577eef971fbe9ba989",
+      "source": "fdbe2a7559de4d0f6eafff64c82f50f0cc4e4e456c7262ba0dc48e38d7062a97",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": []

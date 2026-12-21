@@ -26,7 +26,7 @@ class WearPseudoLocaleTest {
     private val now = 1_800_000_000_000L
 
     private val allowedPhrases = listOf("sol pbc", "solstone.me")
-    private val allowedExact = setOf("solstone", "vit", "FixtureArgAlpha", "FixtureArgBeta", "FixtureClock", "FixtureLabel", "FixtureValue")
+    private val allowedExact = setOf("solstone", "vit", "FixtureArgAlpha", "FixtureArgBeta", "FixtureClock", "FixtureLabel", "FixtureValue", "FixtureName")
     private val alphaRun = Regex("[A-Za-z][A-Za-z0-9'\\u2019-]*")
 
     private fun stripBracketed(text: String): String {
@@ -66,6 +66,9 @@ class WearPseudoLocaleTest {
             return
         }
         var outside = stripBracketed(rendered)
+        if (Regex("(?<![A-Za-z⟦])null(?![A-Za-z⟧])").containsMatchIn(outside)) {
+            violations += Violation(scenario, "null_leak", "literal null leaked outside brackets", rendered)
+        }
         for (phrase in allowedPhrases) outside = outside.replace(phrase, " ")
         val hits = alphaRun.findAll(outside)
             .map { it.value }
@@ -222,6 +225,32 @@ class WearPseudoLocaleTest {
         checkText("wear.extra_messages:row_spoken", copy.text(WatchMessage.ROW_SPOKEN, "FixtureLabel", "FixtureValue"))
         for (m in listOf(WatchMessage.OPEN, WatchMessage.OPEN_SOLSTONE, WatchMessage.START_A_SESSION, WatchMessage.TILE_SPOKEN, WatchMessage.APP_NAME, WatchMessage.COMPLICATION_UNKNOWN, WatchMessage.COMPLICATION_SPOKEN, WatchMessage.OPEN_SETTINGS, WatchMessage.OPEN_WATCH_SETTINGS, WatchMessage.START_AGAIN)) {
             checkText("wear.extra_messages:${m.name}", copy.text(m))
+        }
+
+        scenarios += "wear.glow"
+        var tapChoicesVisited = 0
+        fun walkChoice(choice: TapChoice) {
+            tapChoicesVisited++
+            checkText("wear.glow:choice_label:${choice.label.name}", copy.text(choice.label))
+            checkText("wear.glow:choice_note:${choice.note.name}", copy.text(choice.note))
+            choice.template?.let { tpl ->
+                checkText("wear.glow:choice_template:${tpl.name}", copy.text(tpl, "FixtureName"))
+            }
+            choice.children.forEach(::walkChoice)
+        }
+        categories.forEach(::walkChoice)
+        if (tapChoicesVisited < 100) badCanaries += "wear-glow-choices-too-few:$tapChoicesVisited"
+        for (m in listOf(
+            WatchMessage.GLOW_OPEN, WatchMessage.GLOW_CLOSE, WatchMessage.GLOW_TITLE,
+            WatchMessage.GLOW_GUIDE, WatchMessage.GLOW_HELP, WatchMessage.GLOW_FINISH,
+            WatchMessage.GLOW_ENTRY, WatchMessage.GLOW_OK, WatchMessage.GLOW_VOICE,
+            WatchMessage.GLOW_TAP, WatchMessage.GLOW_SWITCH, WatchMessage.GLOW_MUTE,
+            WatchMessage.GLOW_LOST, WatchMessage.GLOW_DENIED, WatchMessage.GLOW_PERMISSION,
+            WatchMessage.GLOW_ALLOW, WatchMessage.GLOW_OPEN_FAILED, WatchMessage.GLOW_SAVE,
+            WatchMessage.GLOW_FULL, WatchMessage.GLOW_WRIST, WatchMessage.GLOW_SETUP,
+            WatchMessage.GLOW_PENDING, WatchMessage.GLOW_RECENT, WatchMessage.GLOW_BACK,
+        )) {
+            checkText("wear.glow:msg:${m.name}", copy.text(m))
         }
 
         writeReport(reportDir, checked)

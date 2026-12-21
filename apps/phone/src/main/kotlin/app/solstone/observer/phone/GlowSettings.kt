@@ -34,13 +34,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebViewCompat
 import app.solstone.platform.tilehost.SolstoneTileHost
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.observer.formfactor.phone.PhoneGlowBinding
 import app.solstone.platform.work.SyncScheduler
+import java.text.NumberFormat
 
 internal fun glowText(key: String) = phoneText("android.glow.$key")
 internal fun Context.granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-internal fun Context.appPermissions() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+internal fun Context.appPermissions() {
+    runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+}
 
 internal class GlowLenses(context: Context) {
     val manager = context.getSystemService(CameraManager::class.java)
@@ -209,7 +213,7 @@ internal fun glowBinding(
                                 TextButton(onClick = {
                                     val id = provider?.packageName ?: "com.google.android.webview"
                                     runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) }
-                                        .onFailure { activity.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                                        .onFailure { runCatching { activity.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
                                 }) { Text(glowText("state.android.webview.floor.cta")) }
                             }
                             !ready -> {
@@ -304,7 +308,11 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
             sensitivity = it
             prefs.edit().putFloat("gain", it).apply()
         }, valueRange = 0.5f..8f, steps = 14, modifier = Modifier.weight(1f))
-        Text("${sensitivity}×")
+        val formattedSensitivity = NumberFormat.getNumberInstance(phoneLocale()).apply {
+            minimumFractionDigits = 1
+            maximumFractionDigits = 1
+        }.format(sensitivity)
+        Text("${formattedSensitivity}×")
     }
     if (sensitivity != 3f) TextButton(onClick = {
         sensitivity = 3f

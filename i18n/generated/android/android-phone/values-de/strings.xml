@@ -1284,7 +1284,7 @@
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"wartet auf den Abgleich"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"diese Kopie konnte gerade nicht entfernt werden."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"von diesem Gerät entfernen?"</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"Kopien, die noch hier zurückgehalten werden. Wiederherstellbare versuchen es von selbst erneut, und Elemente mit einer Schaltfläche zum Entfernen können bereinigt werden."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held on this device. items with a remove button can be cleared."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Entfernen überprüft werden."</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"Audio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"Glow"</string>

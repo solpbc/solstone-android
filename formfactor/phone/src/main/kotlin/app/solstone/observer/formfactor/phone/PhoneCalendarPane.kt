@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 
 import app.solstone.core.model.SourceState
@@ -24,9 +25,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 data class PhoneCalendarRow(
     val id: Long,
@@ -162,7 +165,7 @@ internal fun PhoneCalendarPane(
                             label = row.name,
                             checked = row.selected,
                             onCheckedChange = { binding.onSelected(row.id, it) },
-                            subLine = row.count?.toString(),
+                            subLine = row.count?.let { NumberFormat.getIntegerInstance(phoneLocale()).format(it) },
                         )
                     }
                 }
@@ -175,7 +178,10 @@ internal fun PhoneCalendarPane(
         }
         state.spanLabel?.let { PaneFactRow(phoneText("android.calendar.dates.preview"), it) }
         if (state.countValue != null) {
-            PaneFactRow(label = phoneText("android.calendar.events.check"), value = state.countValue.toString())
+            PaneFactRow(
+                label = phoneText("android.calendar.events.check"),
+                value = NumberFormat.getIntegerInstance(phoneLocale()).format(state.countValue),
+            )
         }
         if (state.confirmEnabled && (canSetUp || state.resume)) {
             TextButton(onClick = binding.onPrimary) {
@@ -188,7 +194,10 @@ internal fun PhoneCalendarPane(
             PaneNote(phoneText("android.calendar.bringing.state.importcompleted.state.importtotal", "done" to (state.importCompleted), "total" to (state.importTotal)))
         }
         val checkedAt = state.lastSuccessAt?.let { epoch ->
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epoch))
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+                .withLocale(phoneLocale())
+                .withZone(ZoneId.systemDefault())
+                .format(Instant.ofEpochMilli(epoch))
         }
         PaneNote(if (checkedAt == null) phoneText("android.calendar.no.complete.check.yet") else phoneText("android.calendar.last.check.checkedat" , "checkedat" to (checkedAt)))
         if (state.readFailed) {

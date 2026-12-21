@@ -171,22 +171,10 @@ fun PhoneDeck(
                 onAlreadyHaveOne = onAlreadyHaveOne,
                 onWaiting = onWaiting,
                 waitingCount = waitingCount,
+                sourcesFailed = loadState is LoadState.Failed,
             )
             when (loadState) {
-                is LoadState.Failed -> {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .testTag("sourcesFailed"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = STATUS_UNAVAILABLE,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                is LoadState.Failed -> Unit
                 is LoadState.Loading -> {
                     Box(
                         Modifier
@@ -217,6 +205,7 @@ internal fun PhoneSourceGrid(
     onAlreadyHaveOne: (() -> Unit)? = null,
     onWaiting: (() -> Unit)? = null,
     waitingCount: Int? = null,
+    sourcesFailed: Boolean = false,
 ) {
     var quietExpanded by rememberSaveable { mutableStateOf(false) }
     val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
@@ -289,6 +278,16 @@ internal fun PhoneSourceGrid(
             horizontalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
             verticalArrangement = Arrangement.spacedBy(ShellMetrics.gutter),
         ) {
+            if (sourcesFailed) {
+                item(key = "sourcesFailed", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = STATUS_UNAVAILABLE,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("sourcesFailed"),
+                    )
+                }
+            }
             if (glowMessage != null) {
                 item(key = "glow", span = { GridItemSpan(maxLineSpan) }) {
                     Text(glowMessage, style = MaterialTheme.typography.bodySmall)

@@ -15,6 +15,7 @@ import androidx.core.view.ViewCompat
 import app.solstone.core.observer.GlowCapture
 import app.solstone.core.observer.WatchGlow
 import app.solstone.core.observer.WatchNote
+import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.observer.wear.service.WearCaptureForegroundService
 import app.solstone.observer.wear.worker.GlowCourier
 import app.solstone.observer.wear.worker.WatchTransferWorker
@@ -48,6 +49,9 @@ internal class GlowCurtain(
     private var started = false
     private var preview = false
     private var suspended = false
+    private var micBanner: WatchMessage? = null
+    private var showDeniedHelp = false
+    private var lastSetupToastAt = 0L
     private var x0 = 0f
     private var y0 = 0f
     private var intercept = false
@@ -106,14 +110,23 @@ internal class GlowCurtain(
                         super.dispatchTouchEvent(cancel)
                         cancel.recycle()
                         intercept = true
-                        if (scene == null) reveal()
+                        if (scene == null) {
+                            if (GlowCourier.cached(host) != null) {
+                                reveal()
+                            } else {
+                                preview = true
+                                snapshot = null
+                            }
+                        }
                     }
                 }
                 if (intercept) {
                     val progress = (if (preview) dy else -dy) / height
-                    if (!armed && progress >= .29f) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    if (!armed && progress >= .29f && scene != null) {
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
                     armed = progress >= .29f
-                    if (preview) face.translationY = height * progress.coerceIn(0f, .65f) * .78f
+                    if (preview && scene != null) face.translationY = height * progress.coerceIn(0f, .65f) * .78f
                     return true
                 }
             }
@@ -128,7 +141,7 @@ internal class GlowCurtain(
                 }
                 if (event.actionMasked == MotionEvent.ACTION_UP && capture != null && dx <= slop && abs(dy) <= slop) {
                     scene?.ripple(event.x, event.y)
-                    if (night && (event.x < width * .10 || event.x > width * .90)) {
+                    if (night && hasMic() && (event.x < width * .10 || event.x > width * .90)) {
                         switch(true)
                         return true
                     }
@@ -147,6 +160,10 @@ internal class GlowCurtain(
                 return true
             }
             if (amount < 0 && scene == null && face.atTop() && available()) {
+                if (GlowCourier.cached(host) == null) {
+                    toastSetupOnce()
+                    return true
+                }
                 reveal()
                 open()
                 return true
@@ -166,37 +183,48 @@ internal class GlowCurtain(
     }
 
     private fun open() {
-        if (!available() || snapshot == null) {
+        if (!available()) {
             close()
-            toast(WatchMessage.GLOW_SETUP)
             return
         }
-        val data = checkNotNull(snapshot)
+        val data = snapshot
+        if (data == null) {
+            close()
+            toastSetupOnce()
+            return
+        }
         if (!data.contentEquals(GlowCourier.cached(host))) return close()
         preview = false
         // Commit the handoff before night covers the face, even on first use.
+        val key: String
         try {
             if (!registerWrist(wrist)) {
-                toast(WatchMessage.GLOW_WRIST)
+                toast(if (wrist.hasSensor) WatchMessage.GLOW_OPEN_FAILED else WatchMessage.GLOW_WRIST)
                 return close()
             }
-            holdingRecorder = true
             WearCaptureForegroundService.enterGlow()
-        } catch (_: Exception) {
-            return failed()
-        }
-        val key = data.copyOfRange(0, 36).decodeToString()
-        words = if (data.size > 36) WatchGlow.decode(data.copyOfRange(36, data.size)) else emptyList()
-        if (prefs.getString("guided", null) != key) prefs.edit().remove("recent").apply()
-        val recent = org.json.JSONArray(prefs.getString("recent", "[]") ?: "[]")
-        for (i in 0 until recent.length()) {
-            val item = recent.getJSONObject(i)
-            val path = item.getJSONArray("parts")
-            val kind = item.optString("kind").ifEmpty { null }
-            val value = item.optString("value").ifEmpty { null }
-            if (kind == null || words.any { it.kind == kind && it.display == value }) {
-                notes.add(WatchNote(item.getString("text"), List(path.length()) { path.getString(it) }, kind, value))
+            holdingRecorder = true
+            if (data.size < 36) return openFailed()
+            key = data.copyOfRange(0, 36).decodeToString()
+            words = if (data.size > 36) WatchGlow.decode(data.copyOfRange(36, data.size)) else emptyList()
+            if (prefs.getString("guided", null) != key) prefs.edit().remove("recent").apply()
+            runCatching {
+                val recent = org.json.JSONArray(prefs.getString("recent", "[]") ?: "[]")
+                for (i in 0 until recent.length()) {
+                    val item = recent.getJSONObject(i)
+                    val path = item.getJSONArray("parts")
+                    val kind = item.optString("kind").ifEmpty { null }
+                    val value = item.optString("value").ifEmpty { null }
+                    if (kind == null || words.any { it.kind == kind && it.display == value }) {
+                        notes.add(WatchNote(item.getString("text"), List(path.length()) { path.getString(it) }, kind, value))
+                    }
+                }
+            }.onFailure {
+                notes.clear()
+                prefs.edit().remove("recent").apply()
             }
+        } catch (_: Exception) {
+            return openFailed()
         }
         scene?.words = words.map { it.word }.filter { it.length <= 18 }.ifEmpty {
             listOf(WatchMessage.GLOW_NOTE_CALM, WatchMessage.GLOW_NOTE_PEACEFUL,
@@ -288,7 +316,7 @@ internal class GlowCurtain(
             switch(true)
             postDelayed(checkpoint, 1000)
         } catch (_: Exception) {
-            failed()
+            openFailed()
         }
     }
 
@@ -303,29 +331,47 @@ internal class GlowCurtain(
         }
     }
 
-    private fun switch(voice: Boolean) {
+    private fun switch(voice: Boolean, banner: WatchMessage? = null) {
         val session = capture ?: return
         val art = scene ?: return
         try {
             mic?.close()
             mic = null
             clearMenu()
-            if (voice) {
+            micBanner = banner
+            if (voice && hasMic()) {
                 session.voice(elapsed())
                 val audio = GlowMicrophone(host, session, ::nowNs, 3f, "", art::level,
                     { if (session === capture) failed() }, { true },
-                    { if (session === capture) { switch(false); toast(WatchMessage.GLOW_LOST) } })
-                if (hasMic()) {
-                    if (audio.start() == null) mic = audio else toast(WatchMessage.GLOW_MUTE)
+                    { if (session === capture) switch(false, WatchMessage.GLOW_LOST) })
+                if (audio.start() == null) {
+                    mic = audio
+                    micBanner = null
+                    showDeniedHelp = false
+                } else {
+                    micBanner = WatchMessage.GLOW_MUTE
                 }
+            } else if (!hasMic()) {
+                micBanner = WatchMessage.GLOW_DENIED
             }
             night = mic == null
             art.ground(night)
-            art.setOnClickListener { switch(night) }
-            art.contentDescription = copy.text(if (night) WatchMessage.GLOW_SWITCH else WatchMessage.GLOW_TAP)
             if (night) {
+                if (hasMic()) {
+                    art.setOnClickListener { switch(true) }
+                    art.isClickable = true
+                    art.contentDescription = copy.text(WatchMessage.GLOW_SWITCH)
+                } else {
+                    art.setOnClickListener(null)
+                    art.isClickable = false
+                    art.contentDescription = copy.text(WatchMessage.GLOW_DENIED)
+                }
                 session.typing(elapsed())
                 showMenu()
+            } else {
+                art.setOnClickListener { switch(false) }
+                art.isClickable = true
+                art.contentDescription = copy.text(WatchMessage.GLOW_TAP)
             }
         } catch (_: Exception) { failed() }
     }
@@ -350,13 +396,22 @@ internal class GlowCurtain(
                 copy.text(if (prompt) WatchMessage.GLOW_ALLOW else WatchMessage.OPEN_SETTINGS)
             label to {
                 if (prompt) askMic() else {
-                    toast(WatchMessage.GLOW_PERMISSION)
-                    host.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:" + host.packageName)))
+                    showDeniedHelp = true
+                    showMenu()
+                    runCatching {
+                        host.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + host.packageName)))
+                    }
+                    Unit
                 }
             }
         }
-        val choices = GlowMenu(host, words, recent, if (access == null) ({ switch(true) }) else null, access, ::append)
+        val notice = if (access != null) {
+            if (showDeniedHelp) copy.text(WatchMessage.GLOW_PERMISSION) else null
+        } else {
+            micBanner?.takeIf { it == WatchMessage.GLOW_MUTE || it == WatchMessage.GLOW_LOST }?.let { copy.text(it) }
+        }
+        val choices = GlowMenu(host, words, recent, if (access == null) ({ switch(true) }) else null, access, notice, ::append)
         menu = choices
         addView(choices)
         choices.requestFocus()
@@ -411,7 +466,22 @@ internal class GlowCurtain(
     }
 
     private fun toast(message: WatchMessage) = Toast.makeText(host, copy.text(message), Toast.LENGTH_SHORT).show()
-    private fun saveError() = if (host.noBackupFilesDir.usableSpace == 0L) WatchMessage.GLOW_FULL else WatchMessage.GLOW_SAVE
+    private fun toastSetupOnce() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastSetupToastAt >= 4_000L || lastSetupToastAt == 0L) {
+            lastSetupToastAt = now
+            toast(WatchMessage.GLOW_SETUP)
+        }
+    }
+    private fun saveError() = if (host.noBackupFilesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) {
+        WatchMessage.GLOW_FULL
+    } else {
+        WatchMessage.GLOW_SAVE
+    }
+    private fun openFailed() {
+        toast(WatchMessage.GLOW_OPEN_FAILED)
+        close()
+    }
     private fun failed() {
         toast(saveError())
         close()
@@ -455,6 +525,8 @@ internal class GlowCurtain(
         words = emptyList()
         preview = false
         night = false
+        micBanner = null
+        showDeniedHelp = false
         back.isEnabled = false
         face.requestFocus()
     }

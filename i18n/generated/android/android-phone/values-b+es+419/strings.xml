@@ -1350,7 +1350,7 @@
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"en espera de sincronizar"</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"no se pudo quitar esta copia ahora mismo."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"¿quitar de este dispositivo?"</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copias que todavía se conservan aquí. las que se pueden recuperar se reintentan solas, y los elementos con botón de quitar se pueden limpiar."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held on this device. items with a remove button can be cleared."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"ya no necesita ir a tu diario; no se pudo verificar esta copia para quitarla."</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"audio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>

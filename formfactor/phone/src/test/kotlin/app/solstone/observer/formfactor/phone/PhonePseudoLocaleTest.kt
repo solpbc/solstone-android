@@ -16,6 +16,7 @@ import app.solstone.core.identity.JournalMarkPresentation
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.core.pl.CatalogDevice
+import app.solstone.core.pl.CatalogDeviceSource
 import app.solstone.core.pl.CatalogImporter
 import app.solstone.core.pl.CatalogSync
 import app.solstone.core.pl.ClaimedJournalMark
@@ -508,6 +509,11 @@ class PhonePseudoLocaleTest {
                 "imp_held" to baseModel.copy(importsHeldForJournal = true),
                 "connected" to baseModel,
                 "cold" to baseModel.copy(connectivityKnown = false, online = false),
+                "cold_mark" to baseModel.copy(connectivityKnown = false, online = false, awaitingMarkConfirmation = true, pendingCount = 2),
+                "cold_pending" to baseModel.copy(connectivityKnown = false, online = false, pendingCount = 3, hasContentPending = true),
+                "unknown_pending_zero" to baseModel.copy(pendingCountKnown = false, pendingCount = 0, hasContentPending = false),
+                "unknown_pending_some" to baseModel.copy(pendingCountKnown = false, pendingCount = 2, hasContentPending = true),
+                "offline_unknown_pending" to baseModel.copy(online = false, pendingCountKnown = false, pendingCount = 0),
             )
             for ((name, m) in statusMatrix) {
                 checkText("phone.status_model:pill:$name", statusPillText(m, now, zone))
@@ -519,7 +525,13 @@ class PhonePseudoLocaleTest {
                     checkText("phone.status_model:pane_lead:$name", pane.lead)
                     pane.lines.forEach { checkText("phone.status_model:pane_line:$name", it) }
                 }
-                pairedStatusSummary(m, now, zone)
+                val summary = pairedStatusSummary(m, now, zone)
+                if (m.paired && summary == null) {
+                    badCanaries += "paired-summary-null:$name"
+                }
+                if (!m.connectivityKnown && summary?.lead == PairedStatusLead.COUNT) {
+                    badCanaries += "cold-summary-leaked-count:$name"
+                }
             }
             for (fresh in listOf(null) + JournalVersionFreshness.entries) {
                 checkText("phone.status_model:ver:$fresh", journalVersionDisplayText(fresh?.let { JournalVersionReading("FixtureVersion", it, versionSeenAt = now) }))
@@ -612,7 +624,9 @@ class PhonePseudoLocaleTest {
             widgetLines.forEach {
                 checkText("phone.widget_layout:line:${it.kind}", it.text)
             }
-            fitPhoneWidgetLines(widgetNull, "FixtureSource", maxLines = 3) { _, _ -> 1 }
+            val fitted = fitPhoneWidgetLines(widgetNull, "FixtureSource", maxLines = 3) { _, _ -> 1 }
+            if (fitted.isEmpty()) badCanaries += "widget-fit-empty"
+            fitted.forEach { checkText("phone.widget_layout:fit:${it.kind}", it.text) }
             val offReadModel = SourcesReadModel(
                 observer = ObserverStatus(SourceState.OFF, ReasonCode.NONE, paired = true),
                 sources = listOf(SourceStatus("audio", SourceWish.Off, SourceState.OFF, ReasonCode.NONE)),
@@ -631,7 +645,9 @@ class PhonePseudoLocaleTest {
             checkText("phone.deck:attn_imp", attnImp?.subLine)
             val sendImp = importTileActiveSummary(PhoneImportPaneState(rows = listOf(PhoneImportRow("r3", "FixtureFile", ImportRowKind.SENDING, resumable = true, uploadPhase = "sending"))))
             checkText("phone.deck:send_imp", sendImp?.subLine)
-            partitionDeckSources(listOf(SourceStatus("audio", SourceWish.On, SourceState.ON, ReasonCode.NONE)))
+            val partitioned = partitionDeckSources(listOf(SourceStatus("audio", SourceWish.On, SourceState.ON, ReasonCode.NONE)))
+            if (partitioned.gridSources.isEmpty()) badCanaries += "deck-partition-empty"
+            partitioned.gridSources.forEach { checkText("phone.deck_partition:label:${it.sourceId}", sourceLabel(it.sourceId)) }
 
             scenarios += "phone.greeting"
             for (h in listOf(0, 4, 5, 11, 12, 16, 17, 23)) checkText("phone.greeting:$h", greetingFor(h))
@@ -689,9 +705,25 @@ class PhonePseudoLocaleTest {
                 version = 1,
                 syncs = listOf(CatalogSync("FixtureSyncSlug", "FixtureName", "FixtureDetail", "sync", "active", "FixtureStatus", "/sync")),
                 importers = listOf(CatalogImporter("FixtureImpSlug", "FixtureName", "FixtureDetail", "imp", "FixtureLabel", href = "/imp")),
+                deviceSources = listOf(
+                    CatalogDeviceSource(
+                        slug = "audio",
+                        name = "FixtureName",
+                        description = "FixtureDetail",
+                        icon = "mic",
+                        platforms = listOf("linux"),
+                        scopeLabel = "FixtureLabel",
+                        activeOn = listOf("c-other"),
+                    ),
+                ),
                 devices = listOf(CatalogDevice("c-other", "FixtureOtherDevice", "linux", "desktop", activeSources = listOf("audio"))),
             )
-            otherDeviceSourcesForCatalog(cat, setOf("c-self"))
+            val otherSources = otherDeviceSourcesForCatalog(cat, setOf("c-self"))
+            if (otherSources.isEmpty()) badCanaries += "catalog-other-sources-empty"
+            otherSources.forEach { row ->
+                checkText("phone.sources_catalog:source:${row.slug}", sourceLabel(row.slug))
+                row.activeDevices.forEach { dev -> checkText("phone.sources_catalog:device:${row.slug}", dev.label) }
+            }
 
             scenarios += "phone.folders"
             val fState = PhoneFoldersState(
@@ -712,6 +744,9 @@ class PhonePseudoLocaleTest {
                 checkText("phone.folders:tier_prompt:$tier", phoneText(photoLocationPromptBodyKey(tier)))
                 checkText("phone.folders:tier_req:$tier", phoneText(photoLocationCanRequestDescKey(tier)))
                 checkText("phone.folders:tier_set:$tier", phoneText(photoLocationSettingsDescKey(tier)))
+            }
+            for (rangeKey in listOf("30d", "6m", "1y", "all", "raw_range_key")) {
+                checkText("phone.folders:range:$rangeKey", photoRangeLabel(rangeKey))
             }
 
             scenarios += "phone.calendar"
@@ -747,8 +782,10 @@ class PhonePseudoLocaleTest {
                 val row = PhoneImportRow("id1", "FixtureFile", kind, error = "FixtureServerMsg", reasonCode = if (kind == ImportRowKind.REFUSED) "attached_note_update" else null)
                 checkText("phone.import:detail:$kind", importRowDetailText(row))
             }
-            val unmappedRefusal = PhoneImportRow("id2", "FixtureFile", ImportRowKind.REFUSED, error = "FixtureServerMsg", reasonCode = "unmapped_code")
+            val unmappedRefusal = PhoneImportRow("id2", "FixtureFile", ImportRowKind.REFUSED, error = "raw_server_error_leak", reasonCode = "unmapped_code")
             checkText("phone.import:unmapped_refusal", importRowDetailText(unmappedRefusal))
+            val zeroByteFull = PhoneImportRow("id3", "FixtureFile", ImportRowKind.REFUSED, error = "raw_server_error_leak", reasonCode = "insufficient_journal_space", bytesTotal = 0L)
+            checkText("phone.import:zero_byte_space_refusal", importRowDetailText(zeroByteFull))
             // JVM fallback when Android Context is null uses SI unit suffix (runtime uses Formatter.formatShortFileSize).
             val fallbackBytes = formatPhoneByteSize(5_242_880L, null)
             if (fallbackBytes != "5.2 MB") {

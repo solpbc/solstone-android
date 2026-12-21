@@ -1,5 +1,5 @@
 {
-  "description": "your glow is here until your phone takes it.",
+  "description": "what you shared in glow stays here until your phone takes it.",
   "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
   "surfaces": [
     "wear"
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 180,
-  "source_revision": "1a94ccef8890780b247d15a5564238d91de0f1eefa422931ed02c1a7f2c2308e",
+  "source_revision": "4b0505562bf83c0118e411bc9c557c6fe1adde7cf866e4ebca57fcb04fd6e1bf",
   "risk": "routine",
   "auto_merge": true
 }

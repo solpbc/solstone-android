@@ -20869,6 +20869,18 @@
       "selector": null
     },
     {
+      "id": "android.wear.glow.open.failed",
+      "resource": "m616e64726f69642e776561722e676c6f772e6f70656e2e6661696c6564",
+      "namespace": "android.wear.glow.open",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.wear.glow.pending",
       "resource": "m616e64726f69642e776561722e676c6f772e70656e64696e67",
       "namespace": "android.wear.glow",

@@ -1,0 +1,16 @@
+{
+  "description": "glow couldn't open right now. try again in a moment.",
+  "context": "Wear OS glow. Shown when glow cannot open right now.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "1a4f14884f8e5bc079233fac55509c5f49e6870cffc4f1056281148e23b395ae",
+  "risk": "routine",
+  "auto_merge": true
+}

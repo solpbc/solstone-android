@@ -21,6 +21,7 @@ internal class GlowMenu(
     private val recent: List<WatchNote>,
     private val voice: (() -> Unit)?,
     private val access: Pair<String, () -> Unit>? = null,
+    private val notice: String? = null,
     private val choose: (WatchNote) -> Unit,
 ) : ScrollView(context) {
     private val copy = AndroidWatchCopy.from(context)
@@ -68,6 +69,19 @@ internal class GlowMenu(
         setOnClickListener { action() }
     }
 
+    private fun pill(label: String) = TextView(context).apply {
+        text = label
+        textSize = 11f
+        setTextColor(0xffd5dbe5.toInt())
+        setPadding(margin * 2, margin * 2, margin * 2, margin * 2)
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            setColor(0x9920252C.toInt())
+            cornerRadius = unit * 13
+            setStroke(1, 0x33ffffff)
+        }
+    }
+
     private fun line(view: View) {
         column.addView(view, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(inset, margin, inset, margin)
@@ -79,9 +93,12 @@ internal class GlowMenu(
         column.removeAllViews()
         val parent = path.lastOrNull()
         val list = parent?.children ?: categories
-        val top = if (parent != null) .06 else if (access != null) .12 else .18
+        val top = if (parent != null) .06 else if (access != null || notice != null) .12 else .18
         column.setPadding(0, (side * top).toInt(), 0, side / 5)
-        if (parent == null) access?.let { line(button(it.first, it.second)) }
+        if (parent == null) {
+            access?.let { line(button(it.first, it.second)) }
+            notice?.let { line(pill(it)) }
+        }
         if (parent != null) line(button("‹  " + copy.text(parent.label)) { back() }.apply {
             contentDescription = copy.text(WatchMessage.GLOW_BACK)
         })
@@ -115,7 +132,11 @@ internal class GlowMenu(
                         if (info.outWidth == 96 && info.outHeight == 96) BitmapFactory.decodeByteArray(it, 0, it.size) else null
                     }
                     if (photo == null) {
-                        val initials = word.display.split(" ").take(2).joinToString("") { it.take(1) }.uppercase()
+                        val initials = word.display.split(" ")
+                            .filter { it.isNotEmpty() }
+                            .take(2)
+                            .joinToString("") { String(Character.toChars(it.codePointAt(0))) }
+                            .uppercase()
                         tile.text = "$initials   ${word.display}"
                         tile.contentDescription = word.display
                     } else {

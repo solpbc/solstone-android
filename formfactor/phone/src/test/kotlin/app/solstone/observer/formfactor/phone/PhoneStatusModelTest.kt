@@ -636,4 +636,57 @@ class PhoneStatusModelTest {
         assertFalse(statusPaneCopy(offline)!!.pairAgain)
         assertEquals("2.0.112", offline.journalVersion?.version)
     }
+
+    @Test
+    fun coldRedrawKeepsMarkConfirmationAndSuppressesLeakedCounts() {
+        val now = at(2026, 12, 20, 12, 0)
+        val coldMark = ready(online = false, awaitingMarkConfirmation = true, pendingCount = 3)
+            .copy(connectivityKnown = false)
+        assertEquals(StatusPillKind.AWAITING_MARK_CONFIRMATION, statusPillKind(coldMark, now, ny))
+        assertEquals(phoneText("android.status.confirm.mark"), statusPillText(coldMark, now, ny))
+        val markPane = statusPaneCopy(coldMark, now, ny)!!
+        assertFalse(markPane.count)
+        assertTrue(markPane.confirm)
+        assertEquals(phoneText("android.status.waiting.confirm.journal.s.mark"), markPane.lead)
+
+        val coldPending = ready(online = false, pendingCount = 4).copy(connectivityKnown = false)
+        assertEquals(StatusPillKind.CONNECTING, statusPillKind(coldPending, now, ny))
+        val pendingPane = statusPaneCopy(coldPending, now, ny)!!
+        assertFalse(pendingPane.count)
+        assertEquals(STATUS_CONNECTING, pendingPane.lead)
+    }
+
+    @Test
+    fun unknownPendingCountWithoutKnownBacklogShowsUnavailableInsteadOfWaiting() {
+        val now = at(2026, 12, 20, 12, 0)
+        val unknownZero = ready(pendingCount = 0).copy(pendingCountKnown = false)
+        assertEquals(StatusPillKind.UNAVAILABLE, statusPillKind(unknownZero, now, ny))
+        assertEquals(STATUS_UNAVAILABLE, statusPillText(unknownZero, now, ny))
+        val zeroPane = statusPaneCopy(unknownZero, now, ny)!!
+        assertFalse(zeroPane.count)
+        assertEquals(STATUS_UNAVAILABLE, zeroPane.lead)
+        assertTrue(zeroPane.lines.isEmpty())
+
+        val unknownWithBacklog = ready(pendingCount = 2).copy(pendingCountKnown = false)
+        assertEquals(StatusPillKind.WAITING, statusPillKind(unknownWithBacklog, now, ny))
+        assertEquals(STATUS_WAITING_TO_SYNC_LEAD, statusPillText(unknownWithBacklog, now, ny))
+        val backlogPane = statusPaneCopy(unknownWithBacklog, now, ny)!!
+        assertFalse(backlogPane.count)
+        assertEquals(STATUS_WAITING_TO_SYNC_LEAD, backlogPane.lead)
+        assertEquals(listOf(STATUS_ON_THIS_DEVICE), backlogPane.lines)
+    }
+
+    @Test
+    fun importsHeldForJournalSuppressesGapHeadlineLikeCalendarHeld() {
+        val now = at(2026, 10, 25, 15, 0)
+        val held = ready(
+            losses = listOf(loss("a", now, now)),
+            gateOpen = true,
+        ).copy(importsHeldForJournal = true)
+        assertEquals(phoneText("android.source.connected"), statusPillText(held, now, ny))
+        assertEquals(StatusPillKind.CONNECTED, statusPillKind(held, now, ny))
+        val pane = statusPaneCopy(held, now, ny)!!
+        assertEquals(phoneText("android.status.journal.needs.update"), pane.lead)
+        assertTrue(GAP_HEADLINE in pane.lines)
+    }
 }

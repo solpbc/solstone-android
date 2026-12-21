@@ -202,7 +202,7 @@ internal fun PhoneScreenshotsPane(
         }
         // Before the source is on no background check runs, so the page names only opening the app.
         if (canSetUp && !s.confirmed) PaneNote(A6)
-        if (s.enabled || (s.confirmed && canSetUp)) {
+        if (s.enabled) {
             // The switch is the owner's on or off; a pause is its own control, as `off` and `paused` differ.
             PaneSwitchRow(
                 label = phoneText("android.screenshots.screenshots"),
@@ -210,7 +210,7 @@ internal fun PhoneScreenshotsPane(
                 onCheckedChange = { on -> if (!on) binding.onOff() },
             )
             // While the source is on, the background check runs too (proven on hardware), so A6b.
-            if (s.enabled) PaneNote(A6B)
+            PaneNote(A6B)
             if (s.paused) PaneNote(S16)
             // Resume is offered only for this source's own pause: under a pause of the whole app it
             // could not bring screenshots back on its own.

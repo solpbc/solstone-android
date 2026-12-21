@@ -1151,11 +1151,11 @@ internal fun importRowDetailText(
         "insufficient_journal_space" -> if (row.bytesTotal > 0L) {
             phoneText("android.import.error.journal.full", "total" to formatBytes(row.bytesTotal))
         } else {
-            row.error ?: IMPORT_REFUSED_FALLBACK
+            IMPORT_REFUSED_FALLBACK
         }
         "whole_file_checksum_mismatch", "chunk_checksum_mismatch" -> phoneText("android.import.error.integrity")
         "upload_not_found" -> phoneText("android.import.error.expired")
-        else -> row.error ?: IMPORT_REFUSED_FALLBACK
+        else -> IMPORT_REFUSED_FALLBACK
     }
     ImportRowKind.MISSING_COPY -> phoneText("android.import.error.unreadable")
     ImportRowKind.READY_TO_REVIEW -> phoneText("android.import.review.detail.general")

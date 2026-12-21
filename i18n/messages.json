@@ -334,6 +334,7 @@
   "android.wear.glow.note.yoga": "GLOW_NOTE_YOGA",
   "android.wear.glow.ok": "GLOW_OK",
   "android.wear.glow.open": "GLOW_OPEN",
+  "android.wear.glow.open.failed": "GLOW_OPEN_FAILED",
   "android.wear.glow.pending": "GLOW_PENDING",
   "android.wear.glow.permission": "GLOW_PERMISSION",
   "android.wear.glow.recent": "GLOW_RECENT",

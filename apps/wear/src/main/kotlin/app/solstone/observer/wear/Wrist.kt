@@ -30,6 +30,9 @@ internal class Wrist(context: Context, private val close: () -> Unit) : SensorEv
         ?: manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
     private var pose: WristPose? = null
 
+    val hasSensor: Boolean
+        get() = gravity != null
+
     fun start(): Boolean {
         if (gravity == null || !manager.registerListener(this, gravity, 200_000)) return false
         pose = WristPose()

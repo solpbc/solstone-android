@@ -243,20 +243,44 @@ class PhoneAppPseudoLocaleTest {
             }
 
             scenarios += "app.shortcuts_and_tile"
-            val tileOff = decideAudioTilePresentation(false, false, false, false, "FixtureState", "FixtureWarn")
-            checkText("app.shortcuts_and_tile:off", tileOff.subtitle)
-            val tileOn = decideAudioTilePresentation(false, true, true, false, "FixtureState", "FixtureWarn")
-            checkText("app.shortcuts_and_tile:on", tileOn.subtitle)
-            val shortcutState = decideGlowShortcutSet(buildEnabled = true, sdkInt = 35, platformAdmits = true, ageClosed = false)
-            if (shortcutState is GlowShortcutState.Disabled) {
-                checkText("app.shortcuts_and_tile:sc_disabled", phoneText(shortcutState.messageKey))
+            val tileCases = listOf(
+                "off" to decideAudioTilePresentation(false, false, false, false, "FixtureState", "FixtureWarn"),
+                "on" to decideAudioTilePresentation(false, true, true, false, "FixtureState", "FixtureWarn"),
+                "attention" to decideAudioTilePresentation(false, false, false, true, "FixtureState", "FixtureWarn"),
+                "age_closed" to decideAudioTilePresentation(true, true, true, false, "FixtureState", "FixtureWarn"),
+            )
+            for ((label, pres) in tileCases) {
+                checkText("app.shortcuts_and_tile:$label", pres.subtitle)
             }
+            val shortcutCases = listOf(
+                "enabled" to decideGlowShortcutSet(buildEnabled = true, sdkInt = 35, platformAdmits = true, ageClosed = false),
+                "age_closed" to decideGlowShortcutSet(buildEnabled = true, sdkInt = 35, platformAdmits = true, ageClosed = true),
+                "old_sdk" to decideGlowShortcutSet(buildEnabled = true, sdkInt = 29, platformAdmits = false, ageClosed = false),
+                "old_webview" to decideGlowShortcutSet(buildEnabled = true, sdkInt = 30, platformAdmits = false, ageClosed = false),
+            )
+            var sawEnabled = false
+            var sawDisabled = 0
+            for ((label, state) in shortcutCases) {
+                when (state) {
+                    GlowShortcutState.Enabled -> {
+                        sawEnabled = true
+                        checkText("app.shortcuts_and_tile:sc_open", phoneText("android.shortcut.glow.open"))
+                        checkText("app.shortcuts_and_tile:sc_type", phoneText("android.shortcut.glow.type"))
+                    }
+                    is GlowShortcutState.Disabled -> {
+                        sawDisabled++
+                        checkText("app.shortcuts_and_tile:sc_disabled:$label", phoneText(state.messageKey))
+                    }
+                }
+            }
+            if (!sawEnabled || sawDisabled < 3) badCanaries += "shortcut-branches-incomplete"
 
             scenarios += "app.glow_guide"
             for (cam in GlowGuideCamera.entries) {
                 checkText("app.glow_guide:lead:$cam", phoneText("android.glow.${glowGuideLeadKey(cam)}"))
                 glowGuideTiles(cam, dual = (cam == GlowGuideCamera.BOTH)).forEach {
-                    checkText("app.glow_guide:tile:${it.titleKey}", phoneText("android.glow.${it.titleKey}"))
+                    checkText("app.glow_guide:tile_title:${it.titleKey}", phoneText("android.glow.${it.titleKey}"))
+                    checkText("app.glow_guide:tile_caption:${it.captionKey}", phoneText("android.glow.${it.captionKey}"))
                 }
                 glowGuideFooterKeys(cam).forEach { checkText("app.glow_guide:footer:$it", phoneText("android.glow.$it")) }
             }
