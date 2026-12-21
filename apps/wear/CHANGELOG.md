@@ -2,14 +2,16 @@
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-21
+
 ### Added
 
-- pull down in solstone to open glow. speak a thought or tap the middle to leave a note. lower your wrist to finish.
+- pull down in the solstone app to open a glow. speak a thought, or tap the middle to pick a note instead. lower your wrist to finish. your phone carries it to your journal, so glow needs the latest solstone on your phone and a journal that supports it.
 
 ### Fixed
 
-- recent phone check-in times no longer show as "not yet" when the watch clock is behind the phone.
-- startup failures unrelated to permissions no longer ask you to allow microphone access when it's already allowed.
+- the phone check-in time on your watch no longer shows "not yet" after your watch's clock is set back.
+- a session that can't start for a reason other than permissions no longer tells you to allow microphone access.
 
 ## [1.0.3] - 2026-12-13
 

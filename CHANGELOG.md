@@ -6,32 +6,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.78] - 2026-12-21
+
 ### Added
 
-- your phone can now bring glows from your watch to your journal.
+- glows you leave on your wear os watch now reach your journal through your phone, when your journal supports them.
 
 ### Changed
 
 - on the "your journal" screen, the line under "i already have a journal" now says "paste a pairing link or scan a code" to match the "connect your journal" screen it opens.
-- before you connect a journal, the top status button now reads "on this device", sources appear first on home on phones, and turned-off sources describe what each source takes in for your journal.
-- "create your journal" now opens a two-step computer chooser with mac, windows, and linux icons, leading with "send yourself the link".
+- before you connect a journal, the top status button now reads "on this device" and sources appear first on home on phones.
+- "create your journal" now asks which computer first (mac, windows, or linux), then offers "send yourself the link" or "open the setup page".
 - "show me where" now opens right on the connect screen instead of in a separate popup.
 
 ### Fixed
 
-- buttons on the status, journal setup, and scan screens now use the right colors in light and dark mode.
-- bottom journal buttons no longer overlap sources on phones in landscape, and wide tablet layouts no longer show duplicate journal buttons.
-- the scan screen now matches the connect screen's instructions, and pressing back on the scan screen now returns to connect instead of jumping to welcome.
-- before you connect a journal, glow stays hidden and the screenshots screen now includes journal setup buttons.
-- on status, when the waiting count isn't available, the app no longer shows "0 waiting" or "all caught up", and connecting with nothing waiting no longer shows "0".
-- on status, before the app hears from your journal on startup, "confirm the mark" no longer shows a stale waiting count.
-- a custom relay no longer says "through the relay sol pbc runs" in journal connection details.
-- a watch alert without a reason no longer shows "storage is full", and unreadable source data now shows "status unavailable" without covering other tiles.
-- the Obsidian screen no longer closes on an unreadable date or shows two turn-off buttons.
-- on screenshots, the stuck "checking…" confirm button stays hidden after a failed count, and the off switch no longer shows when screenshots are already off.
-- "add more" searches before the source list loads no longer say "nothing matched" when offline or waiting for a journal update, and import refusals without a specific message now show "your journal couldn't accept this."
-- calendar check times, event counts, and glow sensitivity now follow your phone's language and number format, and technical details no longer say held copies retry on their own.
-- opening links from problem reports or glow settings without a matching app on your phone no longer closes the app.
+- the scan screen now matches the connect screen's instructions, and pressing back on the scan screen now returns to connect instead of leaving pairing.
+- the Obsidian screen no longer closes the app on an unreadable date or shows two turn-off buttons.
+- on screenshots, the off switch no longer shows when screenshots are already off.
+- "add more" searches before the source list loads no longer say "nothing matched" when offline or waiting for a journal update.
+- calendar check times, event counts, and glow sensitivity now follow your phone's language and number format.
 - calendar wait messages now say "events" instead of "notes", and "connect a journal" buttons now say "connect your journal".
 
 ## [2.1.77] - 2026-12-20
