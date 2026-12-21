@@ -471,7 +471,7 @@ android.journalmark.fallbackunavailable = unavailable
 android.journalmark.fallbackyour = your
 android.journalmark.journal.not.set.up.yet = your journal, not set up yet
 android.journalmark.journal.s.mark.unavailable.right = your journal's mark, unavailable right now
-android.journalmark.journal.shows.same.mark.its = your journal shows this same mark in its network app. it should match, exactly.
+android.journalmark.journal.shows.same.mark.its = your journal shows this same mark in its network view. it should match, exactly.
 android.journalmark.noidentity = no identity presented
 android.journalmark.notchanged = not changed
 android.journalmark.notconfirmed = your journal, mark not confirmed yet
@@ -2322,7 +2322,7 @@ android.screenshots.check.failed = couldn't check your screenshots folder right 
 
 android.pairing.approval.mark = does this match your journal?
 
-android.pairing.approval.compare = compare both pictures, their colors and angles, and both words with the mark in your journal's network app.
+android.pairing.approval.compare = compare both pictures, their colors and angles, and both words with the mark in your journal's network view.
 
 android.pairing.approval.yes = yes, this is my journal
 

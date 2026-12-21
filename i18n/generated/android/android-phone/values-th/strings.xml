@@ -658,7 +658,7 @@
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b796f7572">"ของคุณ"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e6e6f742e7365742e75702e796574">"journal ของคุณยังไม่ได้ตั้งค่า"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e732e6d61726b2e756e617661696c61626c652e7269676874">"ตอนนี้ยังแสดงเครื่องหมายของ journal ของคุณไม่ได้"</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e73686f77732e73616d652e6d61726b2e697473">"journal ของคุณแสดงเครื่องหมายเดียวกันในแอปเครือข่าย เครื่องหมายต้องตรงกันทุกประการ"</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e73686f77732e73616d652e6d61726b2e697473">"your journal shows this same mark in its network view. it should match, exactly."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f6964656e74697479">"ไม่ได้แสดงข้อมูลระบุตัวตน"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f746368616e676564">"ไม่ได้เปลี่ยน"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f74636f6e6669726d6564">"journal ของคุณ ยังไม่ได้ยืนยันเครื่องหมาย"</string>
@@ -775,7 +775,7 @@
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e6162616e646f6e626f6479">"การเริ่มใหม่จะล้างการจับคู่ที่ยังไม่เสร็จที่นี่ คุณจะต้องใช้ลิงก์ใหม่จาก journal ของคุณ"</string>
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e616761696e">"จับคู่อีกครั้ง"</string>
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e636865636b696e67">"กำลังตรวจสอบการเชื่อมต่อ…"</string>
-  <string name="m616e64726f69642e70616972696e672e617070726f76616c2e636f6d70617265">"เปรียบเทียบรูปภาพทั้งสองรูป สีและมุมของรูป และคำทั้งสองคำ กับเครื่องหมายในแอปเครือข่ายของ journal ของคุณ"</string>
+  <string name="m616e64726f69642e70616972696e672e617070726f76616c2e636f6d70617265">"compare both pictures, their colors and angles, and both words with the mark in your journal's network view."</string>
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6669726d">"ยืนยันเครื่องหมาย"</string>
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6e6563746564">"เชื่อมต่อกับ journal ของคุณแล้ว"</string>
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e64657461696c73">"เครื่องหมายแบบเต็ม"</string>

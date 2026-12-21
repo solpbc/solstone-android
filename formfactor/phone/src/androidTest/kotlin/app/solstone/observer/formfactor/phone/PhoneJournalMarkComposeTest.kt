@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.identity.JournalMark
 import app.solstone.core.identity.JournalMarkIcon
 import app.solstone.core.identity.JournalMarkPresentation
@@ -322,7 +323,7 @@ class PhoneJournalMarkComposeTest {
 
         composeRule.onNodeWithText("does this match your journal?").assertDoesNotExist()
         composeRule.onNodeWithText(
-            "your journal shows this same mark in its network app. it should match, exactly.",
+            phoneText("android.journalmark.journal.shows.same.mark.its"),
             useUnmergedTree = true,
         ).assertDoesNotExist()
         composeRule.onNodeWithTag(PAIRING_CANCEL_PAIRING_TAG).performClick()

@@ -1,6 +1,6 @@
 {
   "description": "Journal pairing on the phone",
-  "context": "Android phone pairing. Ask the owner to compare the mark on the phone with the mark in the network app on their journal.",
+  "context": "Android phone pairing. Ask the owner to compare the mark on the phone with the mark in the network view on their journal.",
   "surfaces": [
     "phone"
   ],
