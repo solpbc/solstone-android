@@ -133,8 +133,10 @@ fun statusPillKind(
 ): StatusPillKind = when {
     !model.paired -> StatusPillKind.NOT_PAIRED
     model.refused -> StatusPillKind.REFUSED
+    !model.connectivityKnown -> StatusPillKind.CONNECTING
     !model.online -> if (model.connecting) StatusPillKind.CONNECTING else StatusPillKind.OFFLINE
     model.awaitingMarkConfirmation -> StatusPillKind.AWAITING_MARK_CONFIRMATION
+    !model.pendingCountKnown -> StatusPillKind.WAITING
     model.pendingCount > 0 && model.activelyTransferring -> StatusPillKind.SYNCING
     model.pendingCount == 0 && model.syncingLingers -> StatusPillKind.SYNCING
     model.pendingCount > 0 -> StatusPillKind.WAITING
@@ -223,14 +225,19 @@ fun statusPillText(
     if (!model.connectivityKnown) return coldStatusLine(model, nowEpochMs, zone)
     return when {
     !model.paired -> phoneText("android.setup.local.device")
-    model.refused -> if (model.pendingCount > 0) phoneText("android.status.pairagainwaiting", "count" to (model.pendingCount)) else PAIR_AGAIN
+    model.refused -> if (model.pendingCountKnown && model.pendingCount > 0) phoneText("android.status.pairagainwaiting", "count" to (model.pendingCount)) else PAIR_AGAIN
     !model.online && model.connecting -> STATUS_CONNECTING
-    !model.online -> phoneText("android.status.offline.model.pendingcount.waiting", "count" to (model.pendingCount))
-    model.awaitingMarkConfirmation -> if (model.pendingCount > 0) {
+    !model.online -> if (model.pendingCountKnown) {
+        phoneText("android.status.offline.model.pendingcount.waiting", "count" to (model.pendingCount))
+    } else {
+        phoneText("android.source.offline")
+    }
+    model.awaitingMarkConfirmation -> if (model.pendingCountKnown && model.pendingCount > 0) {
         phoneText("android.status.confirm.mark.model.pendingcount.waiting", "count" to (model.pendingCount))
     } else {
         phoneText("android.status.confirm.mark")
     }
+    !model.pendingCountKnown -> STATUS_WAITING_TO_SYNC_LEAD
     model.pendingCount > 0 && model.activelyTransferring -> phoneText("android.status.model.pendingcount.syncing", "count" to (model.pendingCount))
     model.pendingCount == 0 && model.syncingLingers -> phoneText("android.status.pill.syncing")
     model.pendingCount > 0 -> phoneText("android.status.model.pendingcount.waiting", "count" to (model.pendingCount))
@@ -329,6 +336,7 @@ fun statusPaneCopy(
         PairedStatusLead.CAUGHT_UP -> caughtUpLead
         PairedStatusLead.SYNCING_LINGER -> phoneText("android.status.syncing.journal")
         PairedStatusLead.WAITING_UNCOUNTED -> STATUS_WAITING_TO_SYNC_LEAD
+        PairedStatusLead.CONNECTING -> STATUS_CONNECTING
     }
     val replaced = summary.lead == PairedStatusLead.CAUGHT_UP && lead == null && notice
     if (summary.markLineFollowsCount) lines += MARK_LINE
@@ -352,7 +360,7 @@ fun statusPaneCopy(
             StatusPillKind.SYNCING -> if (model.pendingCount > 0) {
                 lines += phoneText("android.status.syncing.journal")
             }
-            StatusPillKind.WAITING -> if (model.pendingCount > 0) {
+            StatusPillKind.WAITING -> if (model.pendingCountKnown && model.pendingCount > 0) {
                 lines += STATUS_WAITING_TO_SYNC_LEAD
                 lines += phoneText("android.source.connected")
             } else {
@@ -360,7 +368,7 @@ fun statusPaneCopy(
             }
             StatusPillKind.CONNECTING -> lines += STATUS_ON_THIS_DEVICE
             StatusPillKind.OFFLINE -> {
-                if (model.pendingCount > 0) {
+                if (model.pendingCountKnown && model.pendingCount > 0) {
                     lines += STATUS_ON_THIS_DEVICE
                     if (offlinePairAgain) {
                         lines += STATUS_CANT_REACH_JOURNAL

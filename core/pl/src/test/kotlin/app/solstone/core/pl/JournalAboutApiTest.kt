@@ -60,6 +60,23 @@ class JournalAboutApiTest {
         assertIs<JournalAboutResult.Failed>(fetchJournalAbout(responseClient))
     }
 
+    @Test
+    fun decodesAboutIndependentlyOfActiveLocale() {
+        val prev = app.solstone.core.i18n.PhoneText.reader
+        try {
+            app.solstone.core.i18n.PhoneText.reader = app.solstone.core.i18n.PhoneTextReader { _, _, _, args ->
+                "⟦" + args.joinToString(" · last seen ") + "⟧"
+            }
+            val valid = """{"protocol_version":1,"version":"2.0.116","build":"169","os":"linux","os_version":"6.12","arch":"x86_64","about":"journal 2.0.116 (169)"}"""
+            assertEquals(
+                JournalAbout("2.0.116", "169", "linux", "6.12", "x86_64"),
+                decodeAbout(valid),
+            )
+        } finally {
+            app.solstone.core.i18n.PhoneText.reader = prev
+        }
+    }
+
     private fun resourceJson(path: String): Map<String, Any?> =
         parseJson(requiredResource(path).toString(Charsets.UTF_8)).requiredMap()
 

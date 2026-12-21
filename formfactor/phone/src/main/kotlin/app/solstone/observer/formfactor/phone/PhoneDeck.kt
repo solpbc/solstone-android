@@ -178,7 +178,14 @@ fun PhoneDeck(
                         Modifier
                             .fillMaxSize()
                             .testTag("sourcesFailed"),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = STATUS_UNAVAILABLE,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 is LoadState.Loading -> {
                     Box(
@@ -861,7 +868,7 @@ private fun PhoneWatchAttentionTile(
     val subLine = watch?.tileAttentionSummary
         ?: watch?.notice
         ?: watch?.oldPlayServicesNotice
-        ?: phoneText("android.source.storage.full")
+        ?: phoneText("android.source.reason.couldn.t.reach.journal")
     PhoneTileSurface(
         modifier = modifier
             .testTag("sourceTile-${WatchCourierStrings.WATCH}")

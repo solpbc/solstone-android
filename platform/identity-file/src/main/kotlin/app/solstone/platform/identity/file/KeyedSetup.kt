@@ -48,6 +48,7 @@ class KeyedSetup internal constructor(
         val pairing: PairingGeneration,
         val caFingerprint: String,
         val isRelay: Boolean,
+        val relayOrigin: String? = null,
     )
 
     class Connected internal constructor(
@@ -57,6 +58,7 @@ class KeyedSetup internal constructor(
         val caFingerprint: String,
         private val removal: AtomicBoolean,
         val isRelay: Boolean = false,
+        val relayOrigin: String? = null,
     ) : Result, Closeable {
         val removed: Boolean get() = removal.get()
         val intact: Boolean get() = retirement.isIntact()
@@ -172,7 +174,7 @@ class KeyedSetup internal constructor(
         val saved = try { slot.stored() } catch (_: SlotUnavailable) { return null } ?: return null
         if (saved.phase != Phase.Confirmed || retryRemoval != null || clearEpoch.get() != epoch) return null
         val id = saved.identity ?: return null
-        return StoredPairing(id.generation(), "sha256:" + sha256Hex(id.ca), saved.isRelay)
+        return StoredPairing(id.generation(), "sha256:" + sha256Hex(id.ca), saved.isRelay, saved.relayOrigin)
     }
 
     /**
@@ -356,7 +358,7 @@ class KeyedSetup internal constructor(
                     shown.set(null)
                     val identity = checkNotNull(record.identity)
                     return Connected(
-                        owner, source, identity.generation(), "sha256:" + sha256Hex(identity.ca), revoked, record.isRelay,
+                        owner, source, identity.generation(), "sha256:" + sha256Hex(identity.ca), revoked, record.isRelay, record.relayOrigin,
                     ).also { delivered = true }
                 }
             } finally {

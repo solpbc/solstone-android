@@ -28,13 +28,14 @@ data class ActivePairing(
     val caChainFingerprint: String,
     val keyed: Boolean,
     val isRelay: Boolean = false,
+    val relayOrigin: String? = null,
 )
 
 private fun KeyedSetup.StoredPairing.toActive() =
-    ActivePairing(pairing, caFingerprint, keyed = true, isRelay = isRelay)
+    ActivePairing(pairing, caFingerprint, keyed = true, isRelay = isRelay, relayOrigin = relayOrigin)
 
 private fun KeyedJournal.Admission.toActive() =
-    ActivePairing(pairing, caFingerprint, keyed = true, isRelay = isRelay)
+    ActivePairing(pairing, caFingerprint, keyed = true, isRelay = isRelay, relayOrigin = relayOrigin)
 
 private fun SyncStores.confirmedLegacy(allowed: () -> Boolean): ActivePairing? {
     val snapshot = publisher.currentSnapshot() as? PairingGraphSnapshot.Committed ?: return null

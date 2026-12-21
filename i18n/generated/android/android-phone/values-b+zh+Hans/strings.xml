@@ -77,7 +77,7 @@
   <string name="m616e64726f69642e63616c656e6461722e64617465732e70726576696577">"这次预览中的日期"</string>
   <string name="m616e64726f69642e63616c656e6461722e6576656e74732e636865636b">"这次检查中的日程"</string>
   <string name="m616e64726f69642e63616c656e6461722e686973746f72792e776974682e6f6e652e796561722e6168656164">"历史，含未来一年"</string>
-  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"更新你的 journal 后，才能添加这些日历备注。"</string>
+  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"your journal needs an update before these events can go in."</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636865636b65646174">"上次检查 ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636f756c646e2e742e66696e697368">"上次检查未能完成。检查日历权限和可用空间，然后重试。"</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e6e33302e64617973">"过去 30 天"</string>
@@ -99,7 +99,7 @@
   <string name="m616e64726f69642e64617368626f6172642e636f6e6669726d">"确认是你本人"</string>
   <string name="m616e64726f69642e64617368626f6172642e63726564656e7469616c">"使用屏幕锁定"</string>
   <string name="m616e64726f69642e64617368626f6172642e6c6f636b6564">"你的 journal 仪表盘已锁定"</string>
-  <string name="m616e64726f69642e64617368626f6172642e706175736564">"仪表盘锁定已开启，但这台设备目前没有屏幕锁定，因此这个应用无法锁定你的仪表盘。如果你设置了 journal PIN，它仍然会锁定仪表盘。在“设置”中设置屏幕锁定，或在这里关闭仪表盘锁定。"</string>
+  <string name="m616e64726f69642e64617368626f6172642e706175736564">"dashboard lock is on, but this device has no screen lock right now, so this app can't lock your dashboard. your journal PIN still does, if you set one. set up a screen lock in settings, or turn off dashboard lock here."</string>
   <string name="m616e64726f69642e64617368626f6172642e73657474696e6773">"打开设备设置"</string>
   <string name="m616e64726f69642e64617368626f6172642e7365747570">"在 android 设置中设置屏幕锁定，即可在这里使用设备解锁。"</string>
   <string name="m616e64726f69642e64617368626f6172642e737769746368">"使用设备解锁"</string>
@@ -428,7 +428,7 @@
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e672e6d6f62696c65">"所选麦克风未连接 · 打字模式"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e616c6f6e65">"麦克风不可用 · 仅限打字"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e6d6f62696c65">"麦克风不可用 · 打字模式"</string>
-  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow 在这台设备上尚未就绪。这台设备连上你的 journal 后，它会完成设置。"</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow isn't ready on this device yet. it still needs to finish setting up from your journal."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279">"重试"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564">"目前无法打开 glow。过一会儿再试。"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"无法在这台设备上保存 glow。过一会儿再试。"</string>
@@ -1006,7 +1006,7 @@
   <string name="m616e64726f69642e7368656c662e636865636b2e636f6e6e656374696f6e">"检查连接"</string>
   <string name="m616e64726f69642e7368656c662e636865636b696e67">"正在检查…"</string>
   <string name="m616e64726f69642e7368656c662e63686f6f73652e6170702e64656c697665722e6e6f74696669636174696f6e73">"选择送达通知的应用"</string>
-  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"连接 journal"</string>
+  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"connect your journal"</string>
   <string name="m616e64726f69642e7368656c662e636f6e6e656374696f6e">"连接"</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e666f726765742e6a6f75726e616c2e747279">"无法忘记这个 journal。重试。"</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e72656163682e6a6f75726e616c">"连不上你的 journal"</string>
@@ -1172,7 +1172,7 @@
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f">"开启后，solstone 应用会收下你所选应用或屏幕的视频，即使你在使用其他应用也是如此。视频会留在这台设备上，直到可以送到你的 journal。"</string>
   <string name="m616e64726f69642e7374617475732e616c6c2e6361756768742e7570">"已全部跟上"</string>
   <string name="m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265">"等待中的内容会留在这里，直到你再次配对。"</string>
-  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"日历备注会留在这台手机上，直到你的 journal 可以接收。"</string>
+  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"calendar events stay on this phone until your journal can take them."</string>
   <string name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b">"确认标记"</string>
   <plurals name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="other">"确认标记 · ⁨%1$s⁩ 项等待"</item>

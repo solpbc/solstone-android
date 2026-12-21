@@ -34,8 +34,6 @@ fun decodeAbout(bodyText: String): JournalAbout? = runCatching {
     }
     val storedFacts = listOfNotNull(version, build, os, osVersion, arch)
     if (storedFacts.any { fact -> fact.any { it == '\t' || it == '\r' || it == '\n' } }) return null
-    val line = renderLine("journal", version, build, os, osVersion, arch)
-    if (!line.matches(Regex("^journal [^\\r\\n]+$")) || " · last seen " in line) return null
     JournalAbout(version = version, build = build, os = os, osVersion = osVersion, arch = arch)
 }.getOrNull()
 

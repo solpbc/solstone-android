@@ -85,7 +85,7 @@ internal fun PhoneObsidianPane(modifier: Modifier = Modifier, verdict: SourceSta
             PaneNote(phoneText("android.obsidian.journalneedsupdatebefore"))
         }
         if (s.warningVault != null) {
-            PaneNote(phoneText("android.obsidian.warningvault" , "warningvault" to (s.warningVault), "warningdevice" to (s.warningDevice ?: phoneText("android.obsidian.anotherdevice")), "date" to (s.warningDate?.let { formatStarted(java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli(), now, ZoneId.systemDefault()) } ?: phoneText("android.obsidian.earlierdate"))))
+            PaneNote(phoneText("android.obsidian.warningvault" , "warningvault" to (s.warningVault), "warningdevice" to (s.warningDevice ?: phoneText("android.obsidian.anotherdevice")), "date" to (s.warningDate?.let { raw -> runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }.getOrNull()?.let { formatStarted(it, now, ZoneId.systemDefault()) } } ?: phoneText("android.obsidian.earlierdate"))))
             TextButton(onClick = binding.onContinue) { Text(phoneText("android.obsidian.continue")) }
             TextButton(onClick = binding.onCancel) { Text(phoneText("android.phone.cancel")) }
         }
@@ -97,16 +97,21 @@ internal fun PhoneObsidianPane(modifier: Modifier = Modifier, verdict: SourceSta
         obsidianFaultCopy(vaultFault)?.let {
             PaneNote(it)
             if (vaultFault in setOf("access_lost", "not_vault", "device_storage", "invalid_name")) {
-                TextButton(onClick = binding.onChoose) { Text(phoneText("android.obsidian.choosevaultagain")) }
+                TextButton(onClick = binding.onChoose) {
+                    Text(phoneText(if (s.configured) "android.obsidian.choosevaultagain" else "android.obsidian.choosefolder"))
+                }
             } else if (vaultFault == "wish_not_saved") {
                 TextButton(onClick = binding.onEnable) { Text(phoneText("android.migration.try.again")) }
             } else {
                 TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
             }
         }
-        if (s.turnOffFirst || s.fault == "turn_off_first") {
+        val turnOffFirstShown = s.turnOffFirst || s.fault == "turn_off_first"
+        if (turnOffFirstShown) {
             obsidianFaultCopy("turn_off_first")?.let { PaneNote(it) }
-            TextButton(onClick = binding.onOff) { Text(phoneText("android.obsidian.turnoffobsidian")) }
+            if (!s.enabled) {
+                TextButton(onClick = binding.onOff) { Text(phoneText("android.obsidian.turnoffobsidian")) }
+            }
         }
         if (s.enabled) {
             if (s.paused) {

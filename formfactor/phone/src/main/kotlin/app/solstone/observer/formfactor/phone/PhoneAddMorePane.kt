@@ -206,10 +206,15 @@ fun PhoneAddMorePane(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = if (catalogState.status == PhoneCatalogStatus.UNPAIRED) {
-                            phoneText("android.addmore.unpaired.note")
-                        } else {
-                            phoneText("android.addmore.search.empty", "query" to query.trim())
+                        text = when {
+                            catalogState.status == PhoneCatalogStatus.UNPAIRED ->
+                                phoneText("android.addmore.unpaired.note")
+                            catalog == null && catalogState.status == PhoneCatalogStatus.OFFLINE ->
+                                phoneText("android.addmore.offline.note")
+                            catalog == null && catalogState.status == PhoneCatalogStatus.UNSUPPORTED ->
+                                phoneText("android.addmore.unsupported.note")
+                            else ->
+                                phoneText("android.addmore.search.empty", "query" to query.trim())
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = shellSecondaryInk,

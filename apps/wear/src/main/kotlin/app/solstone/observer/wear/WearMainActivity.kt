@@ -143,9 +143,12 @@ class WearMainActivity : ComponentActivity() {
         pendingStartUntil = SystemClock.elapsedRealtime() + 5_000L
         try {
             startForegroundService(Intent(this, WearCaptureForegroundService::class.java).setAction(WearCaptureForegroundService.ACTION_START))
-        } catch (_: Exception) {
+        } catch (_: SecurityException) {
             pendingStartUntil = 0L
             runCatching { statusStore.write(WatchSessionState.ENDED, WindowPumpStopReason.PERMISSION_FAILURE, null) }
+        } catch (_: Exception) {
+            pendingStartUntil = 0L
+            runCatching { statusStore.write(WatchSessionState.ENDED, WindowPumpStopReason.SENSOR_FAILURE, null) }
         }
         render()
     }

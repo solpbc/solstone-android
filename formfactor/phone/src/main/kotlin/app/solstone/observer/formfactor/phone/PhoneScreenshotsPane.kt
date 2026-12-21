@@ -195,8 +195,10 @@ internal fun PhoneScreenshotsPane(
             }
             PaneNote(S9)
             if (s.reconfirm) PaneNote(S17)
-            val label = if (s.counting || s.previewCount == null) phoneText("android.shelf.checking") else confirmLabel(s.history, s.previewCount)
-            TextButton(onClick = binding.onConfirm, enabled = !s.counting && s.previewCount != null) { Text(label) }
+            if (!s.countFailed || s.counting || s.previewCount != null) {
+                val label = if (s.counting || s.previewCount == null) phoneText("android.shelf.checking") else confirmLabel(s.history, s.previewCount)
+                TextButton(onClick = binding.onConfirm, enabled = !s.counting && s.previewCount != null) { Text(label) }
+            }
         }
         // Before the source is on no background check runs, so the page names only opening the app.
         if (canSetUp && !s.confirmed) PaneNote(A6)
@@ -208,7 +210,7 @@ internal fun PhoneScreenshotsPane(
                 onCheckedChange = { on -> if (!on) binding.onOff() },
             )
             // While the source is on, the background check runs too (proven on hardware), so A6b.
-            PaneNote(A6B)
+            if (s.enabled) PaneNote(A6B)
             if (s.paused) PaneNote(S16)
             // Resume is offered only for this source's own pause: under a pause of the whole app it
             // could not bring screenshots back on its own.

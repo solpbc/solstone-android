@@ -532,7 +532,7 @@ internal fun classifyMobileImportResponse(
         return MobileImportOutcome.Delivered(original)
     }
 
-    val error = root["error"] as? String
+    val error = (root["error"] as? String)?.takeIf { it.isNotBlank() }
     val reasonCode = root["reason_code"] as? String
     val kind = root["kind"] as? String
     if (httpStatus == 409 && reasonCode == "journal_busy") {

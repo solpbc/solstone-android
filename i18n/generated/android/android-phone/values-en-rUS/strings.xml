@@ -81,7 +81,7 @@
   <string name="m616e64726f69642e63616c656e6461722e64617465732e70726576696577">"dates in this preview"</string>
   <string name="m616e64726f69642e63616c656e6461722e6576656e74732e636865636b">"events in this check"</string>
   <string name="m616e64726f69642e63616c656e6461722e686973746f72792e776974682e6f6e652e796561722e6168656164">"history, with one year ahead"</string>
-  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"your journal needs an update before these notes can go in."</string>
+  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"your journal needs an update before these events can go in."</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636865636b65646174">"last check %1$s"</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636f756c646e2e742e66696e697368">"the last check couldn't finish. check calendar access and available space, then try again."</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e6e33302e64617973">"last 30 days"</string>
@@ -103,7 +103,7 @@
   <string name="m616e64726f69642e64617368626f6172642e636f6e6669726d">"confirm it's you"</string>
   <string name="m616e64726f69642e64617368626f6172642e63726564656e7469616c">"use screen lock"</string>
   <string name="m616e64726f69642e64617368626f6172642e6c6f636b6564">"your journal dashboard is locked"</string>
-  <string name="m616e64726f69642e64617368626f6172642e706175736564">"dashboard lock is on, but this device has no screen lock right now, so this app can't lock your dashboard. your journal PIN still does, if you set one. set up a screen lock in Settings, or turn off dashboard lock here."</string>
+  <string name="m616e64726f69642e64617368626f6172642e706175736564">"dashboard lock is on, but this device has no screen lock right now, so this app can't lock your dashboard. your journal PIN still does, if you set one. set up a screen lock in settings, or turn off dashboard lock here."</string>
   <string name="m616e64726f69642e64617368626f6172642e73657474696e6773">"open device settings"</string>
   <string name="m616e64726f69642e64617368626f6172642e7365747570">"set up a screen lock in android settings to use device unlock here."</string>
   <string name="m616e64726f69642e64617368626f6172642e737769746368">"use device unlock"</string>
@@ -456,7 +456,7 @@
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e672e6d6f62696c65">"selected microphone isn't connected · typing mode"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e616c6f6e65">"microphone isn't available · typing only"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e6d6f62696c65">"microphone isn't available · typing mode"</string>
-  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow isn't ready on this device yet. it will finish setting up once this device reaches your journal."</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow isn't ready on this device yet. it still needs to finish setting up from your journal."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279">"try again"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564">"glow couldn't open right now. try again in a moment."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"a glow couldn't be saved on this device. try again in a moment."</string>
@@ -1062,7 +1062,7 @@
   <string name="m616e64726f69642e7368656c662e636865636b2e636f6e6e656374696f6e">"check connection"</string>
   <string name="m616e64726f69642e7368656c662e636865636b696e67">"checking…"</string>
   <string name="m616e64726f69642e7368656c662e63686f6f73652e6170702e64656c697665722e6e6f74696669636174696f6e73">"choose an app to deliver notifications"</string>
-  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"connect a journal"</string>
+  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"connect your journal"</string>
   <string name="m616e64726f69642e7368656c662e636f6e6e656374696f6e">"connection"</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e666f726765742e6a6f75726e616c2e747279">"couldn't forget this journal. try again."</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e72656163682e6a6f75726e616c">"couldn't reach your journal"</string>
@@ -1230,7 +1230,7 @@
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f">"while this is on, the solstone app takes in video of the app or screen you choose, including while you use other apps. it stays on this device until it can reach your journal."</string>
   <string name="m616e64726f69642e7374617475732e616c6c2e6361756768742e7570">"all caught up"</string>
   <string name="m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265">"anything waiting stays here until you pair again."</string>
-  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"calendar notes stay on this phone until your journal can take them."</string>
+  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"calendar events stay on this phone until your journal can take them."</string>
   <string name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b">"confirm the mark"</string>
   <plurals name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="one">"confirm the mark · %1$s waiting"</item>

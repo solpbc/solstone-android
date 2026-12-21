@@ -358,7 +358,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray, i
     if (httpStatus == 507) {
         val root = parseJsonObject(body)
         return ResumableCreateOutcome.InsufficientSpace(
-            error = (root?.get("error") as? String) ?: GENERIC_REFUSAL,
+            error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() } ?: GENERIC_REFUSAL,
             reasonCode = (root?.get("reason_code") as? String) ?: "insufficient_journal_space",
             requiredBytes = jsonLong(root?.get("required_bytes")),
             availableBytes = jsonLong(root?.get("available_bytes")),
@@ -416,7 +416,7 @@ internal fun classifyResumableCreateResponse(httpStatus: Int, body: ByteArray, i
 
     val root = parseJsonObject(body)
         ?: return ResumableCreateOutcome.NeedsAttention(GENERIC_REFUSAL, null, null)
-    val error = root["error"] as? String
+    val error = (root["error"] as? String)?.takeIf { it.isNotBlank() }
     val reasonCode = root["reason_code"] as? String
     val kind = root["kind"] as? String
     if (httpStatus == 409 && reasonCode == "journal_busy") {
@@ -437,7 +437,7 @@ internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray, ex
     if (httpStatus == 507) {
         val root = parseJsonObject(body)
         return ResumableChunkOutcome.InsufficientSpace(
-            error = (root?.get("error") as? String) ?: GENERIC_REFUSAL,
+            error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() } ?: GENERIC_REFUSAL,
             reasonCode = (root?.get("reason_code") as? String) ?: "insufficient_journal_space",
             requiredBytes = jsonLong(root?.get("required_bytes")),
             availableBytes = jsonLong(root?.get("available_bytes")),
@@ -466,7 +466,7 @@ internal fun classifyResumableChunkResponse(httpStatus: Int, body: ByteArray, ex
     if (httpStatus in 200..299) return ResumableChunkOutcome.Retry("http-$httpStatus")
 
     val root = parseJsonObject(body)
-    val error = root?.get("error") as? String
+    val error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() }
     val reasonCode = root?.get("reason_code") as? String
     val kind = root?.get("kind") as? String
     if (httpStatus == 404) {
@@ -524,7 +524,7 @@ internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, i
     if (httpStatus == 507) {
         val root = parseJsonObject(body)
         return ResumableCommitOutcome.InsufficientSpace(
-            error = (root?.get("error") as? String) ?: GENERIC_REFUSAL,
+            error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() } ?: GENERIC_REFUSAL,
             reasonCode = (root?.get("reason_code") as? String) ?: "insufficient_journal_space",
             requiredBytes = jsonLong(root?.get("required_bytes")),
             availableBytes = jsonLong(root?.get("available_bytes")),
@@ -543,7 +543,7 @@ internal fun classifyResumableCommitResponse(httpStatus: Int, body: ByteArray, i
     if (httpStatus in 200..299) return ResumableCommitOutcome.Retry("http-$httpStatus")
 
     val root = parseJsonObject(body)
-    val error = root?.get("error") as? String
+    val error = (root?.get("error") as? String)?.takeIf { it.isNotBlank() }
     val reasonCode = root?.get("reason_code") as? String
     val kind = root?.get("kind") as? String
     if (httpStatus == 400 && root?.proof(ImportStep.SAVE, httpStatus, item = item) == ImportProof.DUPLICATE &&

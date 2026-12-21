@@ -18,6 +18,12 @@ import app.solstone.observer.harness.WishStoreState
 private val DEFAULT_RELAY_HTTPS_BASE: String? =
     parseProductionRelayOrigin("https://link.solstone.app")?.httpsBase
 
+internal fun keyedRouteKey(isRelay: Boolean, relayOrigin: String?): String = when {
+    !isRelay -> "direct"
+    relayOrigin?.let(::parseProductionRelayOrigin)?.httpsBase == DEFAULT_RELAY_HTTPS_BASE -> "relay-sol"
+    else -> "relay-other"
+}
+
 
 /**
  * The facts `settings > your journal` and `technical details` show, including the journal's identity `label`.

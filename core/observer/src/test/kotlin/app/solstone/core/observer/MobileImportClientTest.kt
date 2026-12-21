@@ -1148,4 +1148,20 @@ class MobileImportClientTest {
             assertTrue(client.inspectRecentOutcome(id) is MobileImportRecentOutcome.ItemTransient, bad)
         }
     }
+
+    @Test
+    fun blankServerErrorFallsBackToGenericRefusal() {
+        val blankErr = """{"ok":false,"reason_code":"unsupported_media","error":"   "}""".toByteArray(Charsets.UTF_8)
+        val imp = classifyMobileImportResponse(MobileImportOperation.START, 422, blankErr)
+        assertTrue(imp is MobileImportOutcome.NeedsAttention && imp.error == GENERIC_REFUSAL)
+        val create = classifyResumableCreateResponse(422, blankErr, "item-1", 10L)
+        assertTrue(create is ResumableCreateOutcome.NeedsAttention && create.error == GENERIC_REFUSAL)
+        val chunk = classifyResumableChunkResponse(422, blankErr, "u1", 0L, 10L, 10L)
+        assertTrue(chunk is ResumableChunkOutcome.NeedsAttention && chunk.error == GENERIC_REFUSAL)
+        val commit = classifyResumableCommitResponse(422, blankErr, "item-1", "u1")
+        assertTrue(commit is ResumableCommitOutcome.NeedsAttention && commit.error == GENERIC_REFUSAL)
+        val space507 = """{"ok":false,"reason_code":"insufficient_journal_space","error":""}""".toByteArray(Charsets.UTF_8)
+        val commit507 = classifyResumableCommitResponse(507, space507, "item-1", "u1")
+        assertTrue(commit507 is ResumableCommitOutcome.InsufficientSpace && commit507.error == GENERIC_REFUSAL)
+    }
 }

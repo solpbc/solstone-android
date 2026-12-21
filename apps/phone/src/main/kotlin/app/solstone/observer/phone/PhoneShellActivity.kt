@@ -2194,13 +2194,13 @@ class PhoneShellActivity : ComponentActivity() {
                 when {
                     admitted != null -> facts.copy(
                         fingerprint = admitted.caFingerprint,
-                        location = phoneText("android.phone.source.route.fixed", "route" to if (admitted.isRelay) "relay-sol" else "direct"),
+                        location = phoneText("android.phone.source.route.fixed", "route" to keyedRouteKey(admitted.isRelay, admitted.relayOrigin)),
                         connection = phoneText("android.source.connected"),
                         version = journalVersionDisplayText(keyedVersionReading),
                     )
                     confirmedKeyed != null -> facts.copy(
                         fingerprint = confirmedKeyed!!.caFingerprint,
-                        location = phoneText("android.phone.source.route.fixed", "route" to if (confirmedKeyed!!.isRelay) "relay-sol" else "direct"),
+                        location = phoneText("android.phone.source.route.fixed", "route" to keyedRouteKey(confirmedKeyed!!.isRelay, confirmedKeyed!!.relayOrigin)),
                         connection = phoneText("android.source.offline"),
                         version = journalVersionDisplayText(keyedVersionReading),
                     )
@@ -3022,20 +3022,22 @@ class PhoneShellActivity : ComponentActivity() {
                 },
                 onReportProblem = {
                     val facts = aboutFacts
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(
-                                supportReportUrl(
-                                    version = facts.versionName,
-                                    build = facts.build,
-                                    osVersion = facts.osVersion,
-                                    state = supportState(phoneDefaultDetailStatusOf(statusState)),
-                                    about = aboutBlock,
-                                 ),
+                    runCatching {
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse(
+                                    supportReportUrl(
+                                        version = facts.versionName,
+                                        build = facts.build,
+                                        osVersion = facts.osVersion,
+                                        state = supportState(phoneDefaultDetailStatusOf(statusState)),
+                                        about = aboutBlock,
+                                    ),
+                                ),
                             ),
-                        ),
-                    )
+                        )
+                    }
                 },
                 onSaveProblemReport = {
                     val facts = aboutFacts

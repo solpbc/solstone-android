@@ -85,7 +85,7 @@
   <string name="m616e64726f69642e63616c656e6461722e64617465732e70726576696577">"fechas en esta vista previa"</string>
   <string name="m616e64726f69642e63616c656e6461722e6576656e74732e636865636b">"eventos en esta revisión"</string>
   <string name="m616e64726f69642e63616c656e6461722e686973746f72792e776974682e6f6e652e796561722e6168656164">"historial, con un año por delante"</string>
-  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"tu diario necesita una actualización antes de que estas notas puedan entrar."</string>
+  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"your journal needs an update before these events can go in."</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636865636b65646174">"última revisión ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636f756c646e2e742e66696e697368">"la última revisión no pudo terminar. revisa el acceso al calendario y el espacio disponible, y vuelve a intentarlo."</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e6e33302e64617973">"últimos 30 días"</string>
@@ -107,7 +107,7 @@
   <string name="m616e64726f69642e64617368626f6172642e636f6e6669726d">"confirma que eres tú"</string>
   <string name="m616e64726f69642e64617368626f6172642e63726564656e7469616c">"usar bloqueo de pantalla"</string>
   <string name="m616e64726f69642e64617368626f6172642e6c6f636b6564">"el panel de tu diario está bloqueado"</string>
-  <string name="m616e64726f69642e64617368626f6172642e706175736564">"el bloqueo del panel está activado, pero este dispositivo no tiene bloqueo de pantalla ahora, así que esta app no puede bloquear tu panel. el PIN de tu diario sí lo hace, si configuraste uno. configura un bloqueo de pantalla en Configuración o desactiva aquí el bloqueo del panel."</string>
+  <string name="m616e64726f69642e64617368626f6172642e706175736564">"dashboard lock is on, but this device has no screen lock right now, so this app can't lock your dashboard. your journal PIN still does, if you set one. set up a screen lock in settings, or turn off dashboard lock here."</string>
   <string name="m616e64726f69642e64617368626f6172642e73657474696e6773">"abrir configuración del dispositivo"</string>
   <string name="m616e64726f69642e64617368626f6172642e7365747570">"configura un bloqueo de pantalla en la configuración de android para usar aquí el desbloqueo del dispositivo."</string>
   <string name="m616e64726f69642e64617368626f6172642e737769746368">"usar desbloqueo del dispositivo"</string>
@@ -484,7 +484,7 @@
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e672e6d6f62696c65">"el micrófono elegido no está conectado · modo de escritura"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e616c6f6e65">"el micrófono no está disponible · solo escritura"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e6d6f62696c65">"el micrófono no está disponible · modo de escritura"</string>
-  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow todavía no está listo en este dispositivo. terminará de configurarse cuando este dispositivo conecte con tu diario."</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow isn't ready on this device yet. it still needs to finish setting up from your journal."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279">"reintentar"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564">"no se pudo abrir glow ahora mismo. vuelve a intentarlo en un momento."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"no se pudo guardar un glow en este dispositivo. vuelve a intentarlo en un momento."</string>
@@ -1118,7 +1118,7 @@
   <string name="m616e64726f69642e7368656c662e636865636b2e636f6e6e656374696f6e">"revisar conexión"</string>
   <string name="m616e64726f69642e7368656c662e636865636b696e67">"revisando…"</string>
   <string name="m616e64726f69642e7368656c662e63686f6f73652e6170702e64656c697665722e6e6f74696669636174696f6e73">"elegir una app para entregar notificaciones"</string>
-  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"conectar un diario"</string>
+  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"connect your journal"</string>
   <string name="m616e64726f69642e7368656c662e636f6e6e656374696f6e">"conexión"</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e666f726765742e6a6f75726e616c2e747279">"no se pudo olvidar este diario. vuelve a intentarlo."</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e72656163682e6a6f75726e616c">"no se pudo conectar con tu diario"</string>
@@ -1288,7 +1288,7 @@
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f">"mientras esté activo, la app de solstone recibe video de la app o pantalla elegida, aunque uses otras apps. el video queda aquí hasta que la app conecte con tu diario."</string>
   <string name="m616e64726f69642e7374617475732e616c6c2e6361756768742e7570">"todo al día"</string>
   <string name="m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265">"lo que está en espera se queda aquí hasta que vuelvas a vincular."</string>
-  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"las notas del calendario quedan en el teléfono hasta que tu diario las reciba."</string>
+  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"calendar events stay on this phone until your journal can take them."</string>
   <string name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b">"confirmar la marca"</string>
   <plurals name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="one">"confirmar la marca · ⁨%1$s⁩ en espera"</item>

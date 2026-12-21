@@ -63,7 +63,7 @@ internal object WatchFacePresenter {
         val headerSub = if (running) (if (audioTrouble) title else copy.text(WatchMessage.RUNNING)) else null
         val headerSpoken = if (running) copy.text(WatchMessage.HEADER_SPOKEN, headerSub!!, elapsedSpoken(f.elapsedMs!! / 1000, copy)) else title
 
-        val heardAgo = f.peerContactAt?.let { f.nowMs - it }?.takeIf { it >= 0 }
+        val heardAgo = f.peerContactAt?.let { f.nowMs - it }
         val rows = listOf(
             copy.text(WatchMessage.HELD_ON_YOUR_WATCH) to (f.savedCount?.let { copy.text(WatchMessage.COUNT, copy.number(it.toLong())) } ?: copy.text(WatchMessage.COULDN_T_CHECK)),
             copy.text(WatchMessage.PHONE_CHECKED_IN) to when {

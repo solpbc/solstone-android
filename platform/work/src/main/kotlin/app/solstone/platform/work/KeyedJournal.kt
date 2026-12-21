@@ -157,10 +157,11 @@ class KeyedJournal private constructor(
             JournalBrowserUpstreamAdapter.ConscryptJournalBrowserUpstream(client),
             { connected.removed }, cancelled, connected, { connected.intact },
             isRelay = connected.isRelay,
+            relayOrigin = connected.relayOrigin,
             onRemoved = { noteCleared() },
         ).also {
             if (it is Admission && it.isAlive()) {
-                publish(start, KeyedSetup.StoredPairing(it.pairing, it.caFingerprint, it.isRelay))
+                publish(start, KeyedSetup.StoredPairing(it.pairing, it.caFingerprint, it.isRelay, it.relayOrigin))
             }
         }
     }
@@ -200,10 +201,11 @@ class KeyedJournal private constructor(
             connected: KeyedSetup.Connected? = null,
             intact: () -> Boolean = { true },
             isRelay: Boolean = false,
+            relayOrigin: String? = null,
             onRemoved: () -> Unit = {},
         ): Result {
             val previous = current.value
-            val entry = Admission(pairing, ca, http, browser, removed, current, connected, intact, isRelay, onRemoved)
+            val entry = Admission(pairing, ca, http, browser, removed, current, connected, intact, isRelay, relayOrigin, onRemoved)
             if ((previous !== Empty && previous !is Removed) || !current.compareAndSet(previous, Unavailable)) {
                 browser.close()
                 return Unavailable
@@ -224,6 +226,7 @@ class KeyedJournal private constructor(
         internal val connection: KeyedSetup.Connected?,
         private val intact: () -> Boolean = { true },
         val isRelay: Boolean = false,
+        val relayOrigin: String? = null,
         private val onRemoved: () -> Unit = {},
     ) : Result, Closeable {
         private val retiring = AtomicBoolean()

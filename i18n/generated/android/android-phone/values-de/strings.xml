@@ -81,7 +81,7 @@
   <string name="m616e64726f69642e63616c656e6461722e64617465732e70726576696577">"Datumsangaben in dieser Vorschau"</string>
   <string name="m616e64726f69642e63616c656e6461722e6576656e74732e636865636b">"Termine in dieser Prüfung"</string>
   <string name="m616e64726f69642e63616c656e6461722e686973746f72792e776974682e6f6e652e796561722e6168656164">"Verlauf plus ein Jahr im Voraus"</string>
-  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"dein Journal braucht eine Aktualisierung, bevor diese Notizen hineinkönnen."</string>
+  <string name="m616e64726f69642e63616c656e6461722e6a6f75726e616c2e6e656564732e7570646174652e6265666f72652e7468657365">"your journal needs an update before these events can go in."</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636865636b65646174">"letzte Prüfung ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e636865636b2e636f756c646e2e742e66696e697368">"letzte Prüfung fehlgeschlagen. prüfe Kalenderzugriff und freien Speicher, dann versuch es erneut."</string>
   <string name="m616e64726f69642e63616c656e6461722e6c6173742e6e33302e64617973">"die letzten 30 Tage"</string>
@@ -103,7 +103,7 @@
   <string name="m616e64726f69642e64617368626f6172642e636f6e6669726d">"bestätige, dass du es bist"</string>
   <string name="m616e64726f69642e64617368626f6172642e63726564656e7469616c">"Bildschirmsperre verwenden"</string>
   <string name="m616e64726f69642e64617368626f6172642e6c6f636b6564">"dein Journal-Dashboard ist gesperrt"</string>
-  <string name="m616e64726f69642e64617368626f6172642e706175736564">"Dashboard-Sperre ist an, aber dieses Gerät hat gerade keine Bildschirmsperre, sodass diese App dein Dashboard nicht sperren kann. deine Journal-PIN sperrt dein Dashboard immer noch, falls du eine festgelegt hast. richte in den Einstellungen eine Bildschirmsperre ein, oder schalte die Dashboard-Sperre hier aus."</string>
+  <string name="m616e64726f69642e64617368626f6172642e706175736564">"dashboard lock is on, but this device has no screen lock right now, so this app can't lock your dashboard. your journal PIN still does, if you set one. set up a screen lock in settings, or turn off dashboard lock here."</string>
   <string name="m616e64726f69642e64617368626f6172642e73657474696e6773">"Geräteeinstellungen öffnen"</string>
   <string name="m616e64726f69642e64617368626f6172642e7365747570">"richte eine Bildschirmsperre in den Android-Einstellungen ein, um hier die Geräteentsperrung zu nutzen."</string>
   <string name="m616e64726f69642e64617368626f6172642e737769746368">"Geräteentsperrung verwenden"</string>
@@ -456,7 +456,7 @@
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e672e6d6f62696c65">"gewähltes Mikrofon nicht verbunden · Tippmodus"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e616c6f6e65">"Mikrofon nicht verfügbar · nur Tippen"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e6d6f62696c65">"Mikrofon nicht verfügbar · Tippmodus"</string>
-  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"Glow ist auf diesem Gerät noch nicht bereit. die Einrichtung wird abgeschlossen, sobald dieses Gerät dein Journal erreicht."</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e7265616479">"glow isn't ready on this device yet. it still needs to finish setting up from your journal."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6e6f742e72656164792e7265747279">"erneut versuchen"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564">"Glow konnte gerade nicht geöffnet werden. versuch es in einem Moment noch einmal."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"ein Glow konnte auf diesem Gerät nicht gespeichert werden. versuch es in einem Moment noch einmal."</string>
@@ -1062,7 +1062,7 @@
   <string name="m616e64726f69642e7368656c662e636865636b2e636f6e6e656374696f6e">"Verbindung prüfen"</string>
   <string name="m616e64726f69642e7368656c662e636865636b696e67">"wird geprüft…"</string>
   <string name="m616e64726f69642e7368656c662e63686f6f73652e6170702e64656c697665722e6e6f74696669636174696f6e73">"App wählen, die Benachrichtigungen zustellt"</string>
-  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"Journal verbinden"</string>
+  <string name="m616e64726f69642e7368656c662e636f6e6e6563742e6a6f75726e616c">"connect your journal"</string>
   <string name="m616e64726f69642e7368656c662e636f6e6e656374696f6e">"Verbindung"</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e666f726765742e6a6f75726e616c2e747279">"dieses Journal konnte nicht vergessen werden. versuch es noch einmal."</string>
   <string name="m616e64726f69642e7368656c662e636f756c646e2e742e72656163682e6a6f75726e616c">"dein Journal war nicht erreichbar"</string>
@@ -1230,7 +1230,7 @@
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f">"solange das an ist, empfängt die solstone-App Video der gewählten App oder des Bildschirms, auch wenn du andere Apps nutzt. es bleibt hier, bis die App dein Journal erreicht."</string>
   <string name="m616e64726f69642e7374617475732e616c6c2e6361756768742e7570">"alles auf dem neuesten Stand"</string>
   <string name="m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265">"alles, was wartet, bleibt hier, bis du erneut koppelst."</string>
-  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"Kalendernotizen bleiben auf diesem Telefon, bis dein Journal sie entgegennehmen kann."</string>
+  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"calendar events stay on this phone until your journal can take them."</string>
   <string name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b">"die mark bestätigen"</string>
   <plurals name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="one">"die mark bestätigen · ⁨%1$s⁩ wartet"</item>

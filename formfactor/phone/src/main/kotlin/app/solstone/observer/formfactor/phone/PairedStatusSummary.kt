@@ -11,6 +11,7 @@ enum class PairedStatusLead {
     OFFLINE_UNREACHABLE,
     SYNCING_LINGER,
     WAITING_UNCOUNTED,
+    CONNECTING,
 }
 
 data class PairedStatusSummary(
@@ -38,7 +39,7 @@ fun pairedStatusSummary(
         subLine = true,
         action = false,
     )
-    StatusPillKind.AWAITING_MARK_CONFIRMATION -> if (model.pendingCount == 0) {
+    StatusPillKind.AWAITING_MARK_CONFIRMATION -> if (!model.pendingCountKnown || model.pendingCount == 0) {
         PairedStatusSummary(
             lead = PairedStatusLead.MARK_LINE,
             markLineFollowsCount = false,
@@ -62,7 +63,7 @@ fun pairedStatusSummary(
         subLine = true,
         action = false,
     )
-    StatusPillKind.SYNCING -> if (model.pendingCount > 0) {
+    StatusPillKind.SYNCING -> if (model.pendingCountKnown && model.pendingCount > 0) {
         PairedStatusSummary(
             lead = PairedStatusLead.COUNT,
             markLineFollowsCount = false,
@@ -77,7 +78,7 @@ fun pairedStatusSummary(
             action = false,
         )
     }
-    StatusPillKind.WAITING -> if (model.pendingCount > 0) {
+    StatusPillKind.WAITING -> if (model.pendingCountKnown && model.pendingCount > 0) {
         PairedStatusSummary(
             lead = PairedStatusLead.COUNT,
             markLineFollowsCount = false,
@@ -92,13 +93,22 @@ fun pairedStatusSummary(
             action = false,
         )
     }
-    StatusPillKind.CONNECTING -> PairedStatusSummary(
-        lead = PairedStatusLead.COUNT,
-        markLineFollowsCount = false,
-        subLine = true,
-        action = false,
-    )
-    StatusPillKind.OFFLINE -> if (model.pendingCount > 0) {
+    StatusPillKind.CONNECTING -> if (model.pendingCountKnown && model.pendingCount > 0) {
+        PairedStatusSummary(
+            lead = PairedStatusLead.COUNT,
+            markLineFollowsCount = false,
+            subLine = true,
+            action = false,
+        )
+    } else {
+        PairedStatusSummary(
+            lead = PairedStatusLead.CONNECTING,
+            markLineFollowsCount = false,
+            subLine = false,
+            action = false,
+        )
+    }
+    StatusPillKind.OFFLINE -> if (model.pendingCountKnown && model.pendingCount > 0) {
         PairedStatusSummary(
             lead = PairedStatusLead.COUNT,
             markLineFollowsCount = false,

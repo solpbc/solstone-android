@@ -459,7 +459,7 @@ fun PhoneImportPane(
     state: PhoneImportPaneState = PhoneImportPaneState(),
     actions: PhoneImportActions = PhoneImportActions(),
 ) {
-    var confirmingRemove by remember { mutableStateOf<PhoneImportRow?>(null) }
+    var confirmingRemove by remember(state.rows) { mutableStateOf<PhoneImportRow?>(null) }
     val journalSheetOpen = LocalPhoneJournalSheetOpen.current
     var previousSheetOpen by remember { mutableStateOf(journalSheetOpen) }
     var lastJournalTrigger by remember { mutableStateOf<String?>(null) }

@@ -167,7 +167,6 @@ data class GapDayLoss(
 
 /**
  * Day line from unseen in-window losses only. An unseen loss outside the window does not change it.
- * Fixed English weekday names.
  */
 fun gapDayLine(losses: List<GapDayLoss>, nowEpochMs: Long, zone: ZoneId): String? {
     val inWindow = losses.filter { !it.seen && gapFoundInWindow(it.foundEpochMs, nowEpochMs, zone) }
@@ -258,7 +257,7 @@ fun formatGapTechnicalDetails(
 }
 
 fun formatGapTechnicalRow(row: GapNoticeRow, zone: ZoneId): String {
-    val captured = row.capturedEpochMs?.let { formatGapLocalTime(it, zone) } ?: "unknown"
+    val captured = row.capturedEpochMs?.let { formatGapLocalTime(it, zone) } ?: phoneText("android.gap.unknown")
     val seen = if (row.seen) phoneText("android.gap.seen") else phoneText("android.gap.unseen")
     val marked = row.markerEpochMs?.let { phoneText("android.gap.marked.formatgaplocaltime.zone.exact" , "zone" to (formatGapLocalTime(it, zone))) }.orEmpty()
     return phoneText("android.gap.value.row.kind.row.source" , "zone" to (formatGapLocalTime(row.lastEpochMs, zone)), "kind" to (row.kind), "source" to (row.source), "reason" to (row.reason), "material" to (row.material), "captured" to (captured), "seen" to (seen), "count" to (row.count), "marked" to (marked))

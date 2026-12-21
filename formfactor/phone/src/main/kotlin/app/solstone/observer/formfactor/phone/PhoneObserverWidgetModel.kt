@@ -160,7 +160,7 @@ fun renderPhoneObserverWidget(
     return PhoneObserverWidgetModel(
         audioChecked = audioChecked,
         audioWishOn = audioWishOn,
-        stateWord = sourceStateCopy(presentation.state),
+        stateWord = if (readModel == null && notice == ReasonCode.NONE) STATUS_UNAVAILABLE else sourceStateCopy(presentation.state),
         needsAttention = needsAttention,
         reason = presentation.reason,
         awaitingMarkConfirmation = statusModel.awaitingMarkConfirmation,

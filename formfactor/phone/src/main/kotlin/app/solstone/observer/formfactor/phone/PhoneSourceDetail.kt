@@ -207,22 +207,23 @@ internal fun PhoneSourceDetail(
                 onManageLocalStorage = onManageLocalStorage,
             )
         } else {
-            readModel?.let { model ->
-                model.sources.firstOrNull { it.sourceId == sourceId }?.let { status ->
-                    SourceDetailTemplate(
-                        status = status,
-                        reason = resolveSourceDetailReason(status, model.observer),
-                        paired = paired,
-                        onStartObserving = onStartObserving,
-                        onGrantPermissions = onGrantPermissions,
-                        onConnectJournal = onConnectJournal,
-                        onManageLocalStorage = onManageLocalStorage,
-                        onToggle = onToggle,
-                        onOpenLocationSettings = onOpenLocationSettings,
-                        onRetryAudioOff = onRetryAudioOff,
-                        onDismissScreenFailure = onDismissScreenFailure,
-                    )
-                }
+            val status = readModel?.sources?.firstOrNull { it.sourceId == sourceId }
+            if (status != null) {
+                SourceDetailTemplate(
+                    status = status,
+                    reason = resolveSourceDetailReason(status, readModel.observer),
+                    paired = paired,
+                    onStartObserving = onStartObserving,
+                    onGrantPermissions = onGrantPermissions,
+                    onConnectJournal = onConnectJournal,
+                    onManageLocalStorage = onManageLocalStorage,
+                    onToggle = onToggle,
+                    onOpenLocationSettings = onOpenLocationSettings,
+                    onRetryAudioOff = onRetryAudioOff,
+                    onDismissScreenFailure = onDismissScreenFailure,
+                )
+            } else {
+                PaneNote(STATUS_UNAVAILABLE)
             }
         }
     }

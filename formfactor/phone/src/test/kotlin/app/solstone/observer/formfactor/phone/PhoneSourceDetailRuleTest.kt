@@ -114,7 +114,7 @@ class PhoneSourceDetailRuleTest {
             ExpectedRule(
                 ReasonCode.UNPAIRED,
                 "not paired with your journal",
-                "connect a journal",
+                "connect your journal",
                 false,
                 SourceDetailActionKind.CONNECT_JOURNAL,
             ),

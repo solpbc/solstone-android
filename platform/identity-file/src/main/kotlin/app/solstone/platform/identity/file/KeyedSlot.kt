@@ -21,6 +21,7 @@ internal class KeyedSnapshot internal constructor(
     internal val revision: String,
     val identity: PublicIdentity?,
     val isRelay: Boolean = false,
+    val relayOrigin: String? = null,
 )
 
 // Set under the writer lock before rename, including a rename that later reports failure.
@@ -287,7 +288,13 @@ internal class KeyedSlot internal constructor(
                     val plain = protector.unprotect(sealed)
                     val (phase, material) = try { KeyedRecord.decode(plain) } finally { plain.fill(0) }
                     material.use {
-                        val snapshot = KeyedSnapshot(phase, revision, material?.identity, isRelay = material?.port == 0)
+                        val snapshot = KeyedSnapshot(
+                            phase,
+                            revision,
+                            material?.identity,
+                            isRelay = material?.port == 0,
+                            relayOrigin = material?.origin?.takeIf { it.isNotEmpty() },
+                        )
                         val result = run(snapshot, material)
                         val finalSnapshot = lastPublished ?: snapshot
                         val epoch = currentEpochLocked(resolved)
@@ -339,7 +346,13 @@ internal class KeyedSlot internal constructor(
             publication.replace(staged, target)
             publication.syncDirectory(root)
             check(sealed.contentEquals(read()))
-            return KeyedSnapshot(phase, revision, value?.identity, isRelay = value?.port == 0).also { lastPublished = it }
+            return KeyedSnapshot(
+                phase,
+                revision,
+                value?.identity,
+                isRelay = value?.port == 0,
+                relayOrigin = value?.origin?.takeIf { it.isNotEmpty() },
+            ).also { lastPublished = it }
         } finally {
             staged.delete()
         }

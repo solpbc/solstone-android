@@ -4226,7 +4226,7 @@
     },
     {
       "id": "android.calendar.journal.needs.update.before.these",
-      "source": "556947a437c8ed5419e6948fb04fea7b27d73039351e12a0686882a325d786ec",
+      "source": "31aaec395b6e0c57fe0d23045bdf2f134e7a82e8652160aad355607afca43c76",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [
@@ -5590,7 +5590,7 @@
     },
     {
       "id": "android.dashboard.paused",
-      "source": "ab796b248ce745e1a010bd7f11dfb390453bc5a7cd07c428cd835eba40d163b3",
+      "source": "40b220a88dd023fb72176e00452f8f364e03e5f5868d9c91d190841b2ac4e74c",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [
@@ -23012,7 +23012,7 @@
     },
     {
       "id": "android.glow.state.not.ready",
-      "source": "4abac004682936c6ebdbf7f03f658bd8de89c2261ad46f73b5c5532839e6847c",
+      "source": "e6cf60f82ac24f5eba4c84a2d3cfc8e85ed3b2e046fceeafd31d90c1e9ea6fe8",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [
@@ -53606,7 +53606,7 @@
     },
     {
       "id": "android.shelf.connect.journal",
-      "source": "fcd7518187826a73aa525355a48daec05e8301fda665cd3046bb00c52dd218fa",
+      "source": "754340537133ed6755e88f42c46cbbf3c12fe6c633a11dc2d90a98096edd2c85",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [
@@ -63485,7 +63485,7 @@
     },
     {
       "id": "android.status.calendar.notes.stay.phone.until",
-      "source": "c5629fd322ad984cd51d2f84d3c83146edcb4c35cf98af3e8aa0938b3098a4fc",
+      "source": "ae90e19632dd9ac0fb37c3e3e2f9efa75e081a5f82a8c980fb314115813aa101",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
       "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
       "locales": [

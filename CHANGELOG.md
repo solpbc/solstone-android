@@ -23,6 +23,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - bottom journal buttons no longer overlap sources on phones in landscape, and wide tablet layouts no longer show duplicate journal buttons.
 - the scan screen now matches the connect screen's instructions, and pressing back on the scan screen now returns to connect instead of jumping to welcome.
 - before you connect a journal, glow stays hidden and the screenshots screen now includes journal setup buttons.
+- on status, an unknown waiting count no longer reads "0 waiting" or "all caught up", and connecting with nothing waiting no longer shows "0".
+- a custom relay no longer says "through the relay sol pbc runs" in journal connection details.
+- a watch alert without a reason no longer shows "storage is full", and unreadable source data no longer shows an empty screen.
+- the Obsidian screen no longer closes on an unreadable date or shows two turn-off buttons.
+- on screenshots, the stuck "checking…" confirm button stays hidden after a failed count.
+- "add more" searches without a loaded catalog no longer say "nothing matched" when offline or waiting for a journal update, and blank import refusal messages now say "your journal couldn't accept this."
+- opening a problem report link without a browser no longer closes the app.
+- calendar wait messages now say "events" instead of "notes", and "connect a journal" buttons now say "connect your journal".
 
 ## [2.1.77] - 2026-12-20
 
