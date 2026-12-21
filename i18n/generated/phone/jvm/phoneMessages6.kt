@@ -2,6 +2,10 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.settings.title" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow"))),
+    "android.glow.state.android.os.floor" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e6f732e666c6f6f72", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow needs a newer version of android to open."))),
+    "android.glow.state.android.os.floor.sub" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e6f732e666c6f6f722e737562", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your other sources keep working on this device."))),
+    "android.glow.state.android.webview.floor.cta" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e776562766965772e666c6f6f722e637461", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update WebView"))),
     "android.glow.state.android.webview.floor" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e776562766965772e666c6f6f72", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow needs a newer version of Android System WebView to open."))),
     "android.glow.state.both.denied" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e626f74682e64656e696564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone and camera are off · typing only"))),
     "android.glow.state.camera.busy" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e63616d6572612e62757379", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "camera unavailable · another app is using it"))),
@@ -19,6 +23,7 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.glow.state.open.failed" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e6f70656e2e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow couldn't open right now. try again in a moment."))),
     "android.glow.state.save.failed.generic" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved on this device. try again in a moment."))),
     "android.glow.state.save.failed.storage.full" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be saved because storage is full. free up space on this device and try again."))),
+    "android.glow.state.send.conflict.count" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c6963742e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s glow couldn't be added to your journal and stayed on this device.", "other" to "%1\$s glows couldn't be added to your journal and stayed on this device."))),
     "android.glow.state.send.conflict" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a glow couldn't be added to your journal and stayed on this device."))),
     "android.import.add.journal" to PhoneMessage("m616e64726f69642e696d706f72742e6164642e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add to your journal?"))),
     "android.import.add.journal.n2" to PhoneMessage("m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add to your journal"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.import.nothing.yet" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f7468696e672e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing yet."))),
     "android.import.nothingwassaved" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f7468696e677761737361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing was saved on this device."))),
     "android.import.notify.channel" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e6368616e6e656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending imports"))),
-    "android.import.notify.checking" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e636865636b696e67", listOf(PhoneArgument("filename", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · checking file"))),
-    "android.import.notify.paused" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e706175736564", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "paused at %1\$s of %2\$s · waiting for your journal"))),
-    "android.import.notify.sending" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e73656e64696e67", listOf(PhoneArgument("filename", "string", ""), PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s of %3\$s"))),
-    "android.import.notify.title" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending to your journal"))),
-    "android.import.ok" to PhoneMessage("m616e64726f69642e696d706f72742e6f6b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ok"))),
 )

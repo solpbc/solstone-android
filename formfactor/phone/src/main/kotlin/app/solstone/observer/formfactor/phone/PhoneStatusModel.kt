@@ -81,6 +81,7 @@ data class PhoneStatusModel(
     val wrist: WristShare = WristShare.Unknown,
     val journalVersion: JournalVersionReading? = null,
     val calendarHeldForJournal: Boolean = false,
+    val glowsHeldForJournal: Boolean = false,
     /** One or more imports wait on a journal update (calm, non-fault; keeps Status honest). */
     val importsHeldForJournal: Boolean = false,
     /** False when this redraw does not know connectivity or how many segments are waiting. */
@@ -173,6 +174,7 @@ private val REFUSED_BODY get() = phoneText("android.status.anythingwaitingstaysh
 val PAIR_AGAIN get() = phoneText("android.migration.pair.again")
 private val MARK_LINE get() = phoneText("android.status.waiting.confirm.journal.s.mark")
 private val CALENDAR_HELD_SUB get() = phoneText("android.status.calendar.notes.stay.phone.until")
+private val GLOWS_HELD_SUB get() = phoneText("android.status.glows.stay.phone.until")
 private val IMPORTS_HELD_SUB get() = phoneText("android.import.imports.wait.until.journal.updated")
 
 private enum class GapPill { NONE, UNKNOWN, GAP }
@@ -180,7 +182,7 @@ private enum class GapPill { NONE, UNKNOWN, GAP }
 private fun gapPill(model: PhoneStatusModel, nowEpochMs: Long, zone: ZoneId): GapPill = when {
     !model.gateOpen -> GapPill.NONE
     model.unknownUnseen -> GapPill.UNKNOWN
-    unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.importsHeldForJournal -> GapPill.GAP
+    unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.glowsHeldForJournal && !model.importsHeldForJournal -> GapPill.GAP
     else -> GapPill.NONE
 }
 
@@ -296,7 +298,7 @@ fun linkFreeStatusLine(
     model.awaitingMarkConfirmation -> phoneText("android.status.confirm.mark")
     model.audioAwaitingCustody -> STATUS_WAITING_TO_SYNC_LEAD
     model.gateOpen && model.unknownUnseen -> STATUS_UNKNOWN_RECOVERY_LEAD
-    model.gateOpen && unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.importsHeldForJournal -> GAP_HEADLINE
+    model.gateOpen && unseenGapInWindow(model, nowEpochMs, zone) && !model.calendarHeldForJournal && !model.glowsHeldForJournal && !model.importsHeldForJournal -> GAP_HEADLINE
     else -> null
 }
 
@@ -342,7 +344,7 @@ fun statusPaneCopy(
     val effectiveImportsNeedYou = importsNeedYou || model.importsNeedAttention
     val effectiveImportsReview = maxOf(importsReadyToReview, model.importReviewCount)
     val effectiveImportsHeldForJournal = importsHeldForJournal || model.importsHeldForJournal
-    val anyHeldForJournal = model.calendarHeldForJournal || effectiveImportsHeldForJournal
+    val anyHeldForJournal = model.calendarHeldForJournal || model.glowsHeldForJournal || effectiveImportsHeldForJournal
     val lines = mutableListOf<String>()
     val caughtUpLead = when {
         effectiveImportsNeedYou -> phoneText("android.status.imports.need")
@@ -376,6 +378,7 @@ fun statusPaneCopy(
                 effectiveImportsReview > 0 -> lines += phoneText("android.status.open.import.review.start")
                 anyHeldForJournal -> {
                     if (model.calendarHeldForJournal) lines += CALENDAR_HELD_SUB
+                    if (model.glowsHeldForJournal) lines += GLOWS_HELD_SUB
                     if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
                 }
                 notice -> Unit
@@ -418,6 +421,7 @@ fun statusPaneCopy(
     ) {
         lines += phoneText("android.status.journal.needs.update")
         if (model.calendarHeldForJournal) lines += CALENDAR_HELD_SUB
+        if (model.glowsHeldForJournal) lines += GLOWS_HELD_SUB
         if (effectiveImportsHeldForJournal) lines += IMPORTS_HELD_SUB
     }
     val noticeLines = mutableListOf<String>()

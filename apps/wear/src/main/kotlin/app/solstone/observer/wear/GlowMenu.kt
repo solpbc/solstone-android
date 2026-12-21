@@ -15,6 +15,9 @@ import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import app.solstone.core.observer.WatchGlow
 import app.solstone.core.observer.WatchNote
 
+/** The note is kept in the journal, so the catalog's invisible direction marks around the owner's word come off. */
+internal fun composedNote(text: String) = text.filterNot { it == '\u2068' || it == '\u2069' }
+
 internal class GlowMenu(
     context: Context,
     private val words: List<WatchGlow.Word>,
@@ -125,7 +128,7 @@ internal class GlowMenu(
         if (parent?.template != null) {
             words.filter { it.kind == parent.kind }.forEach { word ->
                 val label = parent.row?.let { copy.text(it, word.display) } ?: word.display
-                val tile = button(label) { choose(WatchNote(copy.text(parent.template, word.display), parts, word.kind, word.display)) }
+                val tile = button(label) { choose(WatchNote(composedNote(copy.text(parent.template, word.display)), parts, word.kind, word.display)) }
                 if (word.kind == "person") {
                     val photo = word.photo?.let {
                         val info = BitmapFactory.Options().apply { inJustDecodeBounds = true }

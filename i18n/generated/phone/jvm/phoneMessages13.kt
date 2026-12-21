@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.push.stop.intake" to PhoneMessage("m616e64726f69642e707573682e73746f702e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "stop intake"))),
+    "android.push.test.notification" to PhoneMessage("m616e64726f69642e707573682e746573742e6e6f74696669636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "test notification"))),
+    "android.push.title" to PhoneMessage("m616e64726f69642e707573682e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone"))),
+    "android.screenshots.addsscreenshotstakejournal" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "adds the screenshots you take to your journal while this is on."))),
+    "android.screenshots.all" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e616c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all of it"))),
     "android.screenshots.allowaccess" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on the next screen, use this folder and allow access."))),
     "android.screenshots.backfillinyourjournal" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "done", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s in your journal", "other" to "%1\$s of %2\$s in your journal"))),
     "android.screenshots.backfillscreenshots" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6261636b66696c6c73637265656e73686f7473", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "done", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s screenshots in your journal", "other" to "%1\$s of %2\$s screenshots in your journal"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.setup.local.ask" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e61736b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal to set this up. until then, what you share waits on this device."))),
     "android.setup.local.confirm" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f6e6669726d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "when you confirm, your waiting memories will go to this journal."))),
     "android.setup.local.connecttitle" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f6e6e6563747469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal"))),
-    "android.setup.local.count" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f756e74", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s memory waiting", "other" to "%1\$s memories waiting"))),
-    "android.setup.local.create" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e637265617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "create your journal"))),
-    "android.setup.local.dashboard" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64617368626f617264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open your journal's dashboard on the computer where it runs or on any device already paired with it."))),
-    "android.setup.local.demodevices" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "devices"))),
-    "android.setup.local.demonetwork" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f6e6574776f726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "network"))),
 )

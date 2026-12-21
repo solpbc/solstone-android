@@ -393,6 +393,13 @@
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65">"打开一个私密空间，用来说话、使用相机，或打字写入你的 journal"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e747970652e61313179">"切换到打字"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"切换到语音"</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"this removes it from this device, so it won't reach your journal. you can't undo this."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"this removes them from this device, so they won't reach your journal. you can't undo this."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"remove this glow?"</string>
+  <plurals name="m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74">
+    <item quantity="one">"remove ⁨%1$s⁩ glow?"</item>
+    <item quantity="other">"remove ⁨%1$s⁩ glows?"</item>
+  </plurals>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373">"允许访问"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e626f7468">"两个相机"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e64656e696564">"相机权限已关闭"</string>
@@ -434,6 +441,10 @@
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"无法在这台设备上保存 glow。过一会儿再试。"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c">"存储空间已满，无法保存 glow。在这台设备上腾出空间后再试。"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374">"无法将 glow 添加到你的 journal，已留在这台设备上。"</string>
+  <plurals name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c6963742e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ glow couldn't be added to your journal and stayed on this device."</item>
+    <item quantity="other">"⁨%1$s⁩ glows couldn't be added to your journal and stayed on this device."</item>
+  </plurals>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"添加到你的 journal？"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"添加到你的 journal"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"添加你在这里选择或从其他应用共享的任何文件。你的 journal 会判断它是什么。"</string>
@@ -1178,6 +1189,7 @@
     <item quantity="other">"确认标记 · ⁨%1$s⁩ 项等待"</item>
   </plurals>
   <string name="m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c">"所有内容都在你的 journal 里"</string>
+  <string name="m616e64726f69642e7374617475732e676c6f77732e737461792e70686f6e652e756e74696c">"glows from your watch stay on this phone until your journal can take them."</string>
   <string name="m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473">"你的手机如何连接"</string>
   <string name="m616e64726f69642e7374617475732e696d706f7274732e6e656564">"导入需要处理"</string>
   <string name="m616e64726f69642e7374617475732e6a6f75726e616c2e6e656564732e757064617465">"journal 需要更新"</string>

@@ -506,6 +506,7 @@ class PhonePseudoLocaleTest {
                 "import_attn" to baseModel.copy(importsNeedAttention = true),
                 "import_review" to baseModel.copy(importReviewCount = 2),
                 "cal_held" to baseModel.copy(calendarHeldForJournal = true),
+                "glow_held" to baseModel.copy(glowsHeldForJournal = true),
                 "imp_held" to baseModel.copy(importsHeldForJournal = true),
                 "connected" to baseModel,
                 "cold" to baseModel.copy(connectivityKnown = false, online = false),

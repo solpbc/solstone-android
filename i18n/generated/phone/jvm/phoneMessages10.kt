@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.migration.technical.details" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e746563686e6963616c2e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "technical details"))),
+    "android.migration.that.device.no.longer.listed" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e746861742e6465766963652e6e6f2e6c6f6e6765722e6c6973746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "that device is no longer listed in your journal. choose another device, or keep both."))),
+    "android.migration.try.again" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7472792e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try again"))),
+    "android.native.close.drawer" to PhoneMessage("m616e64726f69642e6e61746976652e636c6f73652e647261776572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Close navigation menu"))),
+    "android.native.close.sheet" to PhoneMessage("m616e64726f69642e6e61746976652e636c6f73652e7368656574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Close sheet"))),
     "android.native.default.popup.window.title" to PhoneMessage("m616e64726f69642e6e61746976652e64656661756c742e706f7075702e77696e646f772e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Pop-Up Window"))),
     "android.native.in.progress" to PhoneMessage("m616e64726f69642e6e61746976652e696e2e70726f6772657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "In progress"))),
     "android.native.m3c.dialog" to PhoneMessage("m616e64726f69642e6e61746976652e6d33632e6469616c6f67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Dialog"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.pairing.approval.compare" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6d70617265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "compare both pictures, their colors and angles, and both words with the mark in your journal's network view."))),
     "android.pairing.approval.confirm" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6669726d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm the mark"))),
     "android.pairing.approval.connected" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6e6563746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connected to your journal"))),
-    "android.pairing.approval.details" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "full mark"))),
-    "android.pairing.approval.ended" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e656e646564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this pairing has ended"))),
-    "android.pairing.approval.endedbody" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e656e646564626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device needs a new pairing to connect to your journal."))),
-    "android.pairing.approval.full" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e66756c6c", listOf(PhoneArgument("color1", "string", ""), PhoneArgument("picture1", "string", ""), PhoneArgument("angle1", "string", ""), PhoneArgument("color2", "string", ""), PhoneArgument("picture2", "string", ""), PhoneArgument("angle2", "string", ""), PhoneArgument("word1", "string", ""), PhoneArgument("word2", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s %3\$s° · %4\$s %5\$s %6\$s° · %7\$s · %8\$s"))),
-    "android.pairing.approval.held" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e68656c64", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "waiting for you to confirm your journal's mark"))),
 )

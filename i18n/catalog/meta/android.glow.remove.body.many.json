@@ -1,0 +1,16 @@
+{
+  "description": "Confirmation body under a title that asks to remove several glows.",
+  "context": "Confirmation body under a title that asks to remove several glows. them is the glows.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "9e0bf9ecd649083e665cb68ad0cc0c468cb13a10d3e33033281121cbb24134a2",
+  "risk": "routine",
+  "auto_merge": true
+}

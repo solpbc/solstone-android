@@ -1,0 +1,16 @@
+{
+  "description": "Status pane, under \"journal needs an update\".",
+  "context": "Status pane, under \"journal needs an update\". Glows from the owner's Wear OS watch are held on the phone because the journal is too old to take them.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "13a50b703572366e803aa2786270c9657f2b7dd178dfbc27e26e659aef261565",
+  "risk": "routine",
+  "auto_merge": true
+}

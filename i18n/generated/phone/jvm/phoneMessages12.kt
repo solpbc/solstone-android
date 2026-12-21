@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
+    "android.phone.import.saved" to PhoneMessage("m616e64726f69642e70686f6e652e696d706f72742e7361766564", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "saved on this device: %1\$s", "other" to "saved on this device: %1\$s"))),
+    "android.phone.item" to PhoneMessage("m616e64726f69642e70686f6e652e6974656d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "item"))),
+    "android.phone.keep.both" to PhoneMessage("m616e64726f69642e70686f6e652e6b6565702e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "keep both"))),
+    "android.phone.not.home" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not on home"))),
+    "android.phone.not.now" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f742e6e6f77", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not now"))),
     "android.phone.notice.channel.blocked" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the \"from your journal\" notification category is muted in android settings."))),
     "android.phone.notice.device.phone" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this phone"))),
     "android.phone.notice.device.tablet" to PhoneMessage("m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e7461626c6574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this tablet"))),
@@ -57,9 +62,4 @@ internal fun phoneMessages12(): Map<String, PhoneMessage> = mapOf(
     "android.push.setting.up" to PhoneMessage("m616e64726f69642e707573682e73657474696e672e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "setting up"))),
     "android.push.short.heads.up.never.content" to PhoneMessage("m616e64726f69642e707573682e73686f72742e68656164732e75702e6e657665722e636f6e74656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "a short heads-up, never the content"))),
     "android.push.start.intake" to PhoneMessage("m616e64726f69642e707573682e73746172742e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start intake"))),
-    "android.push.stop.intake" to PhoneMessage("m616e64726f69642e707573682e73746f702e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "stop intake"))),
-    "android.push.test.notification" to PhoneMessage("m616e64726f69642e707573682e746573742e6e6f74696669636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "test notification"))),
-    "android.push.title" to PhoneMessage("m616e64726f69642e707573682e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone"))),
-    "android.screenshots.addsscreenshotstakejournal" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "adds the screenshots you take to your journal while this is on."))),
-    "android.screenshots.all" to PhoneMessage("m616e64726f69642e73637265656e73686f74732e616c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "all of it"))),
 )

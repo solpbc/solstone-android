@@ -108,6 +108,7 @@ data class HarnessBacklogStatus(
     val journalVersion: JournalVersionReading? = null,
     val imports: HarnessImportBacklog? = null,
     val calendarHeldForJournal: Boolean = false,
+    val glowsHeldForJournal: Boolean = false,
     /** What the status surfaces say about the connection; the app reads it from [ConnectionPresenter]. */
     val connection: PresentedConnection =
         if (plStatus.journalHeard()) PresentedConnection.CONNECTED else PresentedConnection.OFFLINE,

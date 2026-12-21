@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.journalmark.does.match.journal" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e646f65732e6d617463682e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "does this match your journal?"))),
+    "android.journalmark.fallbackjournal" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal"))),
+    "android.journalmark.fallbackmark" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "mark"))),
+    "android.journalmark.fallbackunavailable" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unavailable"))),
+    "android.journalmark.fallbackyour" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b796f7572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your"))),
     "android.journalmark.journal.not.set.up.yet" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e6e6f742e7365742e75702e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal, not set up yet"))),
     "android.journalmark.journal.s.mark.unavailable.right" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e732e6d61726b2e756e617661696c61626c652e7269676874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal's mark, unavailable right now"))),
     "android.journalmark.journal.shows.same.mark.its" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e6a6f75726e616c2e73686f77732e73616d652e6d61726b2e697473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal shows this same mark in its network view. it should match, exactly."))),
@@ -57,9 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.migration.replacing.one.devices" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7265706c6163696e672e6f6e652e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "is this replacing one of your devices?"))),
     "android.migration.saved.connection.unavailable" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e73617665642e636f6e6e656374696f6e2e756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved connection unavailable"))),
     "android.migration.saving.choice" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e736176696e672e63686f696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saving your choice"))),
-    "android.migration.technical.details" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e746563686e6963616c2e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "technical details"))),
-    "android.migration.that.device.no.longer.listed" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e746861742e6465766963652e6e6f2e6c6f6e6765722e6c6973746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "that device is no longer listed in your journal. choose another device, or keep both."))),
-    "android.migration.try.again" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7472792e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "try again"))),
-    "android.native.close.drawer" to PhoneMessage("m616e64726f69642e6e61746976652e636c6f73652e647261776572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Close navigation menu"))),
-    "android.native.close.sheet" to PhoneMessage("m616e64726f69642e6e61746976652e636c6f73652e7368656574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Close sheet"))),
 )

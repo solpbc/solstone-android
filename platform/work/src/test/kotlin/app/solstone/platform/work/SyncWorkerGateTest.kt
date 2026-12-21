@@ -921,6 +921,7 @@ class SyncWorkerGateTest {
         val queue = GlowDelivery(root)
         val host = object : GlowWorkerHost {
             override fun pendingGlows() = queue.pending()
+            override fun glowsHeldForJournal() = queue.heldForJournal()
             override fun deliverGlow(client: PlHttpClient, fingerprint: String, current: () -> Boolean):
                 app.solstone.core.observer.GlowResult {
                 assertEquals("sha256:device", fingerprint)

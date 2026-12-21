@@ -87,6 +87,7 @@ internal fun glowBinding(
     val peer = glow.peer.collectAsState().value
     val failed by glow.failed.collectAsState()
     val unavailable by glow.openFailed.collectAsState()
+    val conflicts by glow.conflicts.collectAsState()
     var settings by remember(peer) { mutableStateOf(false) }
     var guide by remember(peer) { mutableStateOf<GlowGuide?>(null) }
     var pendingGuideTyping by remember(peer) { mutableStateOf(false) }
@@ -203,6 +204,7 @@ internal fun glowBinding(
                 title = { Text(glowText("settings.title")) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
+                        if (conflicts.isNotEmpty()) GlowConflicts(conflicts, glow::discardConflicts)
                         when {
                             Build.VERSION.SDK_INT < 30 -> {
                                 Text(glowText("state.android.os.floor"))
@@ -270,9 +272,36 @@ internal fun glowBinding(
         notice = when {
             failed -> glowText("state.save.failed.generic")
             unavailable -> glowText("state.open.failed")
+            conflicts.isNotEmpty() -> glowRefusedText(conflicts.size)
             else -> null
         },
     )
+}
+
+private fun glowRefusedText(count: Int) = if (count == 1) glowText("state.send.conflict")
+    else phoneText("android.glow.state.send.conflict.count", "count" to count)
+
+/** No retry: the journal has already answered, and sending the same glow again gets the same answer. */
+@Composable
+private fun GlowConflicts(refused: Set<String>, discard: (Set<String>) -> Unit) {
+    // The glows the question was asked about. One refused while it is open is not part of the answer.
+    var confirming by remember { mutableStateOf<Set<String>?>(null) }
+    Text(glowRefusedText(refused.size))
+    TextButton(onClick = { confirming = refused }) { Text(phoneText("android.import.remove")) }
+    confirming?.let { asked -> AlertDialog(
+        onDismissRequest = { confirming = null },
+        title = { Text(if (asked.size == 1) glowText("remove.title") else phoneText("android.glow.remove.title.count", "count" to asked.size)) },
+        text = { Text(glowText(if (asked.size == 1) "remove.body" else "remove.body.many")) },
+        confirmButton = {
+            TextButton(onClick = {
+                confirming = null
+                discard(asked)
+            }) { Text(phoneText("android.import.remove"), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirming = null }) { Text(phoneText("android.phone.cancel")) }
+        },
+    ) }
 }
 
 @Composable

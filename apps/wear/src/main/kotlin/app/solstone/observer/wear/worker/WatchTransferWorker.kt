@@ -53,6 +53,9 @@ class WatchTransferWorker(
 
         private val transferMutex = Mutex()
 
+        /** The phone shows one number for everything the watch still holds, glows included. */
+        private fun heldGlows(context: Context) = WatchGlow.windows(WatchGlow.root(context.noBackupFilesDir)).size
+
         /**
          * Asks the phone to check in now, without starting or replacing a transfer. The transfer
          * worker can sit in retry backoff for minutes; the face still wants a current answer.
@@ -61,13 +64,13 @@ class WatchTransferWorker(
             val app = context.applicationContext
             Thread {
                 runCatching {
-                    val staged = WatchSpoolStore(app).listStagedBundles().size
+                    val held = WatchSpoolStore(app).listStagedBundles().size + heldGlows(app)
                     val node = WearTaskPolicy.await(5) { Wearable.getNodeClient(app).connectedNodes }
                         .sortedWith(compareByDescending<com.google.android.gms.wearable.Node> { it.isNearby }.thenBy { it.id })
                         .firstOrNull()?.id ?: return@runCatching
                     runCatching { GlowCourier.request(app, node) }
                     WatchPeerStatusStore(app).attempted()
-                    val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION, staged).encode()
+                    val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION, held).encode()
                     WearTaskPolicy.await(5) { Wearable.getMessageClient(app).sendMessage(node, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
                 }
             }.apply { isDaemon = true; name = "solstone-check-in" }.start()
@@ -133,7 +136,7 @@ class WatchTransferWorker(
         currentNodes.sortedWith(compareByDescending<com.google.android.gms.wearable.Node> { it.isNearby }.thenBy { it.id }).firstOrNull()?.id?.let { node ->
             runCatching {
                 val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT,
-                    WatchCourierProtocol.PROTOCOL_VERSION, stagedList.size).encode()
+                    WatchCourierProtocol.PROTOCOL_VERSION, stagedList.size + heldGlows(applicationContext)).encode()
                 WearTaskPolicy.await(5) { Wearable.getMessageClient(applicationContext).sendMessage(node, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
             }
         }
@@ -142,9 +145,16 @@ class WatchTransferWorker(
         val recovered = app.solstone.observer.wear.WatchSessions.recover(root)
         if (peer != null) {
             runCatching { GlowCourier.request(applicationContext, peer) }
+            val before = heldGlows(applicationContext)
             for (window in WatchGlow.windows(root).take(2)) {
                 ensureActive()
                 if (!runCatching { GlowCourier.send(applicationContext, window, peer, activeChannel) }.getOrDefault(false)) break
+            }
+            // The first check-in counted these; say what is left so the phone doesn't show them as still here.
+            if (heldGlows(applicationContext) != before) runCatching {
+                val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION,
+                    store.listStagedBundles().size + heldGlows(applicationContext)).encode()
+                WearTaskPolicy.await(5) { Wearable.getMessageClient(applicationContext).sendMessage(peer, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
             }
         }
         val pendingGlow = !recovered || WatchGlow.windows(root).isNotEmpty()

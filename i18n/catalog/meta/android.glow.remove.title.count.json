@@ -1,0 +1,26 @@
+{
+  "description": "Confirmation title.",
+  "context": "Confirmation title. Removing takes several glows the journal refused off this device. Used for two or more; one glow has its own message.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 40,
+  "source_revision": "978784c9b7869ccaaf8932413c021afc657f6365039af199b56124c1db126ec8",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

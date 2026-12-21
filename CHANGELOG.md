@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- when your journal refuses a glow, home and glow settings now say so, and glow settings let you remove it from your phone.
+- if your journal is too old to take glows from your watch, status now says your journal needs an update instead of showing them as waiting to sync.
 - opening solstone in dark mode no longer starts with a cream screen.
 - in other languages, the import row under "so far" in status now uses your phone's language instead of English "import".
 - when your phone has a connection and can't reach your journal, status now suggests checking that your journal is running and not blocked by a firewall before pairing again. if you connect directly, it also asks you to check that your journal is on the same network as your phone.

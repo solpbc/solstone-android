@@ -8,5 +8,6 @@ import app.solstone.core.pl.PlHttpClient
 
 interface GlowWorkerHost {
     fun pendingGlows(): Int
+    fun glowsHeldForJournal(): Boolean
     fun deliverGlow(client: PlHttpClient, fingerprint: String, current: () -> Boolean): GlowResult
 }

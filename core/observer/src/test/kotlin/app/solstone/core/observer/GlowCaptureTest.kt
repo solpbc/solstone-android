@@ -301,8 +301,12 @@ class GlowCaptureTest {
         transfer()
         val queue = GlowDelivery(root).apply { pair("a") }
         val journal = Journal()
-        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        // Before the journal has answered, nothing is known to be held.
         assertEquals(1, queue.pending())
+        assertFalse(queue.heldForJournal())
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertEquals(0, queue.pending())
+        assertTrue(queue.heldForJournal())
         assertNull(queue.watchSnapshot())
         assertTrue(journal.sent.isEmpty())
         journal.status = """{"capabilities":["glow","glow_watch","glow_typed_words"]}"""
@@ -313,6 +317,7 @@ class GlowCaptureTest {
         cold.pair("a")
         assertContentEquals(cached, cold.watchSnapshot())
         assertEquals(0, queue.pending())
+        assertFalse(queue.heldForJournal())
         assertEquals(listOf(window.name, window.name), journal.sessions)
         val parts = journal.sent.map { parseJson(it.second.decodeToString()) as Map<*, *> }
         val ends = parts.filter { it["parts"] != null }
@@ -426,7 +431,7 @@ class GlowCaptureTest {
         val queue = GlowDelivery(root).apply { pair("a") }
         journal.reply = { _, fields -> if (fields["id"] == bad.id) { fields["reason_code"] = "glow_conflict"; 409 } else 201 }
         assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
-        assertTrue(queue.conflicted())
+        assertEquals(setOf(bad.id), queue.conflicts())
         assertEquals(0, queue.pending())
         val resumed = GlowDelivery(root).apply { pair("a") }
         journal.sent.clear()
@@ -434,11 +439,41 @@ class GlowCaptureTest {
         assertTrue(journal.sent.isEmpty())
         resumed.pair(null)
         resumed.pair("a")
-        assertFalse(resumed.conflicted())
+        assertTrue(resumed.conflicts().isEmpty())
         assertEquals(1, resumed.pending())
         journal.reply = { _, _ -> 201 }
         assertEquals(GlowResult.CLEAN, resumed.sync(journal, "a") { true })
         assertEquals(0, resumed.pending())
+    }
+
+    @Test fun discardRemovesOnlyRefusedGlowsForGood() {
+        val bad = thought()
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        journal.reply = { _, fields -> fields["reason_code"] = "glow_conflict"; 409 }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        val confirmed = queue.conflicts()
+        assertEquals(setOf(bad.id), confirmed)
+        // Another is refused while the owner reads the question. It was not part of what they confirmed.
+        val later = thought()
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        val waiting = thought()
+        assertEquals(setOf(bad.id, later.id), queue.conflicts())
+        assertTrue(queue.discardConflicts(confirmed).isEmpty())
+        assertEquals(setOf(later.id), queue.conflicts())
+        assertTrue(root.resolve("sealed").resolve(later.id).isDirectory)
+        // An id that is only waiting is never removed, even if it is named.
+        assertTrue(queue.discardConflicts(setOf(waiting.id)).isEmpty())
+        assertEquals(1, queue.pending())
+        assertFalse(root.resolve("sealed").resolve(bad.id).exists())
+        assertTrue(root.resolve("sealed").resolve(waiting.id).isDirectory)
+        // A new pairing clears the cache, and the removed glow must not come back with it.
+        queue.pair("b")
+        journal.sent.clear()
+        journal.reply = { _, _ -> 201 }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "b") { true })
+        assertEquals(0, queue.pending())
+        assertTrue(journal.sent.none { bad.id in it.second.decodeToString() })
     }
 
     @Test fun aheadDefersOnlyThisEntry() {

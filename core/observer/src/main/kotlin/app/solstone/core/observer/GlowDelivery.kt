@@ -149,8 +149,44 @@ class GlowDelivery(
         }.getOrNull()
     }
 
-    fun conflicted(): Boolean = synchronized(monitor) {
-        peer != null && cache.resolve("conflicts").listFiles().orEmpty().any { it.isFile }
+    private fun refused(): List<File> {
+        if (peer == null) return emptyList()
+        val sealed = root.resolve("sealed")
+        return cache.resolve("conflicts").listFiles().orEmpty()
+            .filter { it.isFile && sealed.resolve(it.name).isDirectory }
+    }
+
+    /** Glows this journal would not take. They stay here until the owner removes them. */
+    fun conflicts(): Set<String> = synchronized(monitor) { refused().map { it.name }.toSet() }
+
+    /**
+     * Removes the refused glows the owner confirmed. One refused since then, or still waiting, stays.
+     * A glow that can't be removed doesn't stop the others; the failures come back to the caller.
+     */
+    fun discardConflicts(confirmed: Set<String>): List<Throwable> = synchronized(monitor) {
+        val failures = refused().filter { it.name in confirmed }.mapNotNull { marker ->
+            runCatching {
+                GlowCapture.retire(root.resolve("sealed").resolve(marker.name))
+                cache.resolve("progress").resolve(marker.name).delete()
+                marker.delete()
+            }.exceptionOrNull()
+        }
+        changed()
+        failures
+    }
+
+    // `glow_watch` is written before `capable` in the same sync, so its absence here is an answer.
+    private fun holdsWatchGlows() = supported() && !watchCapable.isFile
+
+    /** Watch glows the paired journal is too old to take. */
+    fun heldForJournal(): Boolean = synchronized(monitor) {
+        val conflicts = cache.resolve("conflicts")
+        holdsWatchGlows() && (
+            root.resolve("watch").listFiles().orEmpty().any { it.isDirectory } ||
+                root.resolve("sealed").listFiles().orEmpty().any {
+                    it.resolve("parts/watch").exists() && !conflicts.resolve(it.name).isFile
+                }
+            )
     }
 
     private fun withdraw() {
@@ -163,9 +199,11 @@ class GlowDelivery(
 
     fun pending(): Int = synchronized(monitor) {
         val conflicts = cache.resolve("conflicts")
-        root.resolve("watch").listFiles().orEmpty().count { it.isDirectory } +
-            root.resolve("sealed").listFiles().orEmpty().count { dir ->
-            dir.isDirectory && !conflicts.resolve(dir.name).isFile
+        val held = holdsWatchGlows()
+        val watch = if (held) 0 else root.resolve("watch").listFiles().orEmpty().count { it.isDirectory }
+        watch + root.resolve("sealed").listFiles().orEmpty().count { dir ->
+            dir.isDirectory && !conflicts.resolve(dir.name).isFile &&
+                !(held && dir.resolve("parts/watch").exists())
         }
     }
 

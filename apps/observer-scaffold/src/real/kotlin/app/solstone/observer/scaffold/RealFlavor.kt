@@ -193,6 +193,7 @@ fun buildObserverFlavor(
         screenshotsCapability = screenshotsCapability,
         pendingFolders = pendingFolders,
         pendingGlows = { glowHost?.pendingGlows() ?: 0 },
+        glowsHeld = { glowHost?.glowsHeldForJournal() == true },
         activelyTransferring = { app.solstone.platform.work.SyncTransferActivity.tracker.isActivelyTransferring() },
         present = controller::presentConnection,
         publisher = stores.publisher,

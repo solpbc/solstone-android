@@ -393,6 +393,13 @@
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65">"စကားပြောရန်၊ ကင်မရာ သုံးရန် သို့မဟုတ် သင့်ဂျာနယ်ထဲသို့ စာရိုက်ရန် သီးသန့် နေရာတစ်ခု ဖွင့်သည်"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e747970652e61313179">"စာရိုက်မုဒ်သို့ ပြောင်း"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"အသံမုဒ်သို့ ပြောင်း"</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"this removes it from this device, so it won't reach your journal. you can't undo this."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"this removes them from this device, so they won't reach your journal. you can't undo this."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"remove this glow?"</string>
+  <plurals name="m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74">
+    <item quantity="one">"remove ⁨%1$s⁩ glow?"</item>
+    <item quantity="other">"remove ⁨%1$s⁩ glows?"</item>
+  </plurals>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373">"ဝင်ရောက်အသုံးပြုခွင့် ပေး"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e626f7468">"ကင်မရာ နှစ်ခုလုံး"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e64656e696564">"ကင်မရာ ဝင်ရောက်အသုံးပြုခွင့် ပိတ်ထားသည်"</string>
@@ -434,6 +441,10 @@
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"glow ကို ဤစက်တွင် သိမ်းမရပါ။ ခဏနေ ထပ်စမ်းပါ။"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c">"သိုလှောင်မှု ပြည့်နေသဖြင့် glow ကို သိမ်းမရပါ။ ဤစက်တွင် နေရာလွတ်အောင် လုပ်ပြီး ထပ်စမ်းပါ။"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374">"glow ကို သင့်ဂျာနယ်ထဲ ထည့်မရသဖြင့် ဤစက်တွင် ကျန်ရှိနေသည်။"</string>
+  <plurals name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c6963742e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ glow couldn't be added to your journal and stayed on this device."</item>
+    <item quantity="other">"⁨%1$s⁩ glows couldn't be added to your journal and stayed on this device."</item>
+  </plurals>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"ဂျာနယ်ထဲ ထည့်မည်လား။"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"ဂျာနယ်ထဲ ထည့်"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"ဤနေရာတွင် ရွေးသည့်ဖိုင်ဖြစ်စေ၊ အခြားအက်ပ်မှ မျှဝေသည့်ဖိုင်ဖြစ်စေ ထည့်နိုင်သည်။ ဂျာနယ်က ဖိုင်အမျိုးအစားကို သိရှိအောင် လုပ်သည်။"</string>
@@ -1178,6 +1189,7 @@
     <item quantity="other">"အမှတ်အသား အတည်ပြု · ⁨%1$s⁩ ခု စောင့်နေသည်"</item>
   </plurals>
   <string name="m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c">"အားလုံး သင့်ဂျာနယ်ထဲတွင် ရှိသည်"</string>
+  <string name="m616e64726f69642e7374617475732e676c6f77732e737461792e70686f6e652e756e74696c">"glows from your watch stay on this phone until your journal can take them."</string>
   <string name="m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473">"ဖုန်း ချိတ်ဆက်ပုံ"</string>
   <string name="m616e64726f69642e7374617475732e696d706f7274732e6e656564">"ထည့်သွင်းမှုများကို စစ်ဆေးရန်လိုသည်"</string>
   <string name="m616e64726f69642e7374617475732e6a6f75726e616c2e6e656564732e757064617465">"ဂျာနယ် အပ်ဒိတ်လုပ်ရန်လိုသည်"</string>

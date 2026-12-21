@@ -2735,3 +2735,17 @@ android.wear.glow.title = how glow works
 android.wear.glow.switch = switch to voice
 android.wear.glow.full = a glow couldn't be saved because storage is full. free up space on this device and try again.
 android.wear.glow.wrist = glow needs wrist motion, which isn't available on this watch.
+android.glow.state.send.conflict.count =
+    { $count ->
+        [one] { $count } glow couldn't be added to your journal and stayed on this device.
+       *[other] { $count } glows couldn't be added to your journal and stayed on this device.
+    }
+android.glow.remove.title = remove this glow?
+android.glow.remove.title.count =
+    { $count ->
+        [one] remove { $count } glow?
+       *[other] remove { $count } glows?
+    }
+android.glow.remove.body = this removes it from this device, so it won't reach your journal. you can't undo this.
+android.glow.remove.body.many = this removes them from this device, so they won't reach your journal. you can't undo this.
+android.status.glows.stay.phone.until = glows from your watch stay on this phone until your journal can take them.

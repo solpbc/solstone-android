@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.local.count" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f756e74", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s memory waiting", "other" to "%1\$s memories waiting"))),
+    "android.setup.local.create" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e637265617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "create your journal"))),
+    "android.setup.local.dashboard" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64617368626f617264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open your journal's dashboard on the computer where it runs or on any device already paired with it."))),
+    "android.setup.local.demodevices" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "devices"))),
+    "android.setup.local.demonetwork" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f6e6574776f726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "network"))),
     "android.setup.local.demopair" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64656d6f70616972", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair a device"))),
     "android.setup.local.device" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device"))),
     "android.setup.local.devices" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "in the network view, scroll to devices and choose pair a device."))),
@@ -57,9 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.more.than.one.app.phone" to PhoneMessage("m616e64726f69642e7368656c662e6d6f72652e7468616e2e6f6e652e6170702e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more than one app on this phone can deliver notifications"))),
     "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
     "android.shelf.not.answered" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not answered"))),
-    "android.shelf.not.reaching.phone" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e7265616368696e672e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not reaching this phone"))),
-    "android.shelf.nothing.more.from.device.goes" to PhoneMessage("m616e64726f69642e7368656c662e6e6f7468696e672e6d6f72652e66726f6d2e6465766963652e676f6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing more from this device goes into your journal. what already reached it stays there, and anything still waiting goes to the journal you pair next."))),
-    "android.shelf.nothing.yet.fills.as.app" to PhoneMessage("m616e64726f69642e7368656c662e6e6f7468696e672e7965742e66696c6c732e61732e617070", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing yet. this fills as the app runs."))),
-    "android.shelf.notifications.from.journal.need.separate" to PhoneMessage("m616e64726f69642e7368656c662e6e6f74696669636174696f6e732e66726f6d2e6a6f75726e616c2e6e6565642e7365706172617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "notifications from your journal need a separate app to reach this phone, and none is installed. install ntfy, open it once, then come back here."))),
-    "android.shelf.off.until.turn.journal.encrypts" to PhoneMessage("m616e64726f69642e7368656c662e6f66662e756e74696c2e7475726e2e6a6f75726e616c2e656e637279707473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off until you turn it on. your journal encrypts each one to this phone's own key."))),
 )

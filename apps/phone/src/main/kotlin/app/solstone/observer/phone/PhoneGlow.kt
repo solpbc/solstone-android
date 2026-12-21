@@ -65,6 +65,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     }
     val openFailed = MutableStateFlow(false)
     val failed = MutableStateFlow(false)
+    val conflicts = MutableStateFlow<Set<String>>(emptySet())
     private val main = Handler(Looper.getMainLooper())
     var revoke: (() -> Unit)? = null
     private val watches = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -74,12 +75,14 @@ internal class PhoneGlow(private val app: PhoneApplication) {
 
     val delivery: GlowDelivery = GlowDelivery(root) {
         ready.value = deliveryReady()
+        conflicts.value = deliveryConflicts()
         val before = supported.value
         supported.value = deliverySupported()
         if (supported.value || before) notifyWatches()
         main.post { revoke?.invoke() }
     }
 
+    private fun deliveryConflicts(): Set<String> = delivery.conflicts()
     private fun deliverySupported() = delivery.supported()
     private fun deliveryReady(): Boolean = delivery.available()
 
@@ -104,6 +107,14 @@ internal class PhoneGlow(private val app: PhoneApplication) {
             if (!GlowCapture.recover(root)) failed.value = true
             root.resolve("retired").listFiles()?.forEach { it.deleteRecursively() }
             if (!AgeSignalGate.closed()) reconnected()
+        }
+    }
+
+    fun discardConflicts(confirmed: Set<String>) {
+        io.execute {
+            delivery.discardConflicts(confirmed).forEach {
+                PhoneDiagLog.appendRaw("kind=glow action=discard_failed error=${it.javaClass.simpleName}")
+            }
         }
     }
 
@@ -215,7 +226,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     }
 
     fun reconnected() {
-        if (delivery.pending() > 0 || (supported.value && !ready.value)) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)
+        if (delivery.pending() > 0 || delivery.heldForJournal() || (supported.value && !ready.value)) SyncScheduler.enqueueFollowUp(app, phoneSpec.stream)
     }
 
     fun deliver(client: PlHttpClient, fingerprint: String, current: () -> Boolean): GlowResult {

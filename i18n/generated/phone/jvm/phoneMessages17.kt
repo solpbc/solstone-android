@@ -2,6 +2,11 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
+    "android.source.storage.full" to PhoneMessage("m616e64726f69642e736f757263652e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "storage is full"))),
+    "android.source.subline.audio" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e617564696f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sound from your microphone"))),
+    "android.source.subline.location" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "where you go"))),
+    "android.source.subline.screen" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e73637265656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what's on your screen"))),
+    "android.source.taking" to PhoneMessage("m616e64726f69642e736f757263652e74616b696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "taking it in"))),
     "android.source.taking.tile.off.home.does" to PhoneMessage("m616e64726f69642e736f757263652e74616b696e672e74696c652e6f66662e686f6d652e646f6573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "taking a tile off home does not turn the source off. it just keeps home to the ones you actually look at."))),
     "android.source.turn.again" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn this on again"))),
     "android.source.turn.any.time" to PhoneMessage("m616e64726f69642e736f757263652e7475726e2e616e792e74696d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn it on any time."))),
@@ -17,6 +22,7 @@ internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
     "android.status.confirm.mark" to PhoneMessage("m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm the mark"))),
     "android.status.confirm.mark.model.pendingcount.waiting" to PhoneMessage("m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "confirm the mark · %1\$s waiting", "other" to "confirm the mark · %1\$s waiting"))),
     "android.status.everything.journal" to PhoneMessage("m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "everything is in your journal"))),
+    "android.status.glows.stay.phone.until" to PhoneMessage("m616e64726f69642e7374617475732e676c6f77732e737461792e70686f6e652e756e74696c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glows from your watch stay on this phone until your journal can take them."))),
     "android.status.how.phone.connects" to PhoneMessage("m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "how your phone connects"))),
     "android.status.imports.need" to PhoneMessage("m616e64726f69642e7374617475732e696d706f7274732e6e656564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "imports need you"))),
     "android.status.journal.needs.update" to PhoneMessage("m616e64726f69642e7374617475732e6a6f75726e616c2e6e656564732e757064617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal needs an update"))),
@@ -56,10 +62,4 @@ internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
     "android.unknownjournal.whatanswered" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e77686174616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what answered"))),
     "android.wear.not.yet" to PhoneMessage("m616e64726f69642e776561722e6e6f742e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not yet"))),
     "android.wear.relay.notice.full" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch → your phone → your journal. Google documents end-to-end encryption for its relay."))),
-    "android.wear.relay.notice.short" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e73686f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "watch-to-phone delivery may use Google's encrypted relay when Bluetooth is unavailable."))),
-    "android.webtile.bar.back" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6261636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "back"))),
-    "android.webtile.bar.more" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more options"))),
-    "android.webtile.menu.manage" to PhoneMessage("m616e64726f69642e77656274696c652e6d656e752e6d616e616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "manage in tiles"))),
-    "android.webtile.menu.reload" to PhoneMessage("m616e64726f69642e77656274696c652e6d656e752e72656c6f6164", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reload tile"))),
-    "android.webtile.menu.unpin" to PhoneMessage("m616e64726f69642e77656274696c652e6d656e752e756e70696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove from home"))),
 )

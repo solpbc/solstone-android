@@ -6,6 +6,11 @@
 
 - the app icon on your watch is now the sun on black.
 
+### Fixed
+
+- the count of what's held on your watch, shown on your phone, now includes glows.
+- in languages other than english, glow notes that name a person, place or project no longer carry invisible formatting characters into your journal.
+
 ## [1.0.4] - 2026-12-21
 
 ### Added

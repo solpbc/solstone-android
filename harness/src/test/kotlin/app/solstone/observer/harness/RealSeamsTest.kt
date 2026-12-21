@@ -193,6 +193,7 @@ class RealSeamsTest {
             screenshotsCapability = { false },
             pendingFolders = { 0 },
             pendingGlows = { 2 },
+            glowsHeld = { true },
             activelyTransferring = { false },
         )
 
@@ -201,6 +202,7 @@ class RealSeamsTest {
         // Obsidian and Screenshots with capability == false also contribute 0 and omit their source IDs;
         // Main (1) + Glow (2) + Imports (1) = 4; importBacklog.sending ORs activelyTransferring to true.
         assertEquals(true, status.calendarHeldForJournal)
+        assertEquals(true, status.glowsHeldForJournal)
         assertEquals(4, status.pendingCount)
         assertEquals(setOf("audio", "glow"), status.pendingSourceIds.toSet())
         assertEquals(true, status.activelyTransferring)

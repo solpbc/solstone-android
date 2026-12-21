@@ -221,6 +221,20 @@ class PhoneStatusModelTest {
     }
 
     @Test
+    fun heldWatchGlowsReadAsAJournalUpdateNotAsCaughtUp() {
+        val now = at(2026, 10, 25, 15, 0)
+        val calm = statusPaneCopy(ready(), now, ny)!!
+        val held = ready().copy(glowsHeldForJournal = true)
+        val pane = statusPaneCopy(held, now, ny)!!
+        val calendar = statusPaneCopy(ready(calendarHeldForJournal = true), now, ny)!!
+        assertEquals(StatusPillKind.CONNECTED, statusPillKind(held, now, ny))
+        assertEquals(calendar.lead, pane.lead)
+        assertFalse(pane.lead == calm.lead)
+        assertFalse(pane.lines == calendar.lines)
+        assertEquals(1, pane.lines.size)
+    }
+
+    @Test
     fun dayLineFollowsTheClockWithoutPublish() {
         val found = at(2026, 10, 25, 15, 0)
         val model = ready(losses = listOf(loss("a", found, found)), gateOpen = true)

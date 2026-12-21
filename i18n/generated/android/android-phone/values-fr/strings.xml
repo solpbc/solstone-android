@@ -449,6 +449,13 @@
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65">"cette action ouvre un espace privé pour parler, utiliser tes caméras ou écrire dans ton journal"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e747970652e61313179">"passer en saisie"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"passer en mode voix"</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"this removes it from this device, so it won't reach your journal. you can't undo this."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"this removes them from this device, so they won't reach your journal. you can't undo this."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"remove this glow?"</string>
+  <plurals name="m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74">
+    <item quantity="one">"remove ⁨%1$s⁩ glow?"</item>
+    <item quantity="other">"remove ⁨%1$s⁩ glows?"</item>
+  </plurals>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373">"autoriser l’accès"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e626f7468">"les deux caméras"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e64656e696564">"l’accès à la caméra est désactivé"</string>
@@ -490,6 +497,10 @@
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e67656e65726963">"impossible d’enregistrer une lueur sur cet appareil. réessaie dans un instant."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c">"impossible d’enregistrer une lueur, car l’espace de stockage est plein. libère de l’espace sur cet appareil et réessaie."</string>
   <string name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374">"une lueur n’a pas pu être ajoutée à ton journal et est restée sur cet appareil."</string>
+  <plurals name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c6963742e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ glow couldn't be added to your journal and stayed on this device."</item>
+    <item quantity="other">"⁨%1$s⁩ glows couldn't be added to your journal and stayed on this device."</item>
+  </plurals>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"ajouter à ton journal ?"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"ajouter à ton journal"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"ajoute tout fichier que tu choisis ici ou partages depuis d’autres apps. ton journal détermine ce que c’est."</string>
@@ -1296,6 +1307,7 @@
     <item quantity="other">"confirmer la marque · ⁨%1$s⁩ en attente"</item>
   </plurals>
   <string name="m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c">"tout est dans ton journal"</string>
+  <string name="m616e64726f69642e7374617475732e676c6f77732e737461792e70686f6e652e756e74696c">"glows from your watch stay on this phone until your journal can take them."</string>
   <string name="m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473">"comment ton téléphone se connecte"</string>
   <string name="m616e64726f69642e7374617475732e696d706f7274732e6e656564">"importations à vérifier"</string>
   <string name="m616e64726f69642e7374617475732e6a6f75726e616c2e6e656564732e757064617465">"ton journal doit être mis à jour"</string>

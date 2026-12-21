@@ -20896,6 +20896,34 @@
       ]
     },
     {
+      "id": "android.glow.remove.body",
+      "source": "669b1a93ffcae16f2fa43e2fe356e4be0e91df509523a88ddf5053a72f767cfd",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.glow.remove.body.many",
+      "source": "9e0bf9ecd649083e665cb68ad0cc0c468cb13a10d3e33033281121cbb24134a2",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.glow.remove.title",
+      "source": "6e7fb891a684cd3839091308c3be9bee42b959b79c0e37db89d187c209048dd9",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
+      "id": "android.glow.remove.title.count",
+      "source": "978784c9b7869ccaaf8932413c021afc657f6365039af199b56124c1db126ec8",
+      "contract": "4c46bfd5732d6dee32bdd05ca4ec9190d22e4b112f00f75559385b492b83fba1",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
+    },
+    {
       "id": "android.glow.settings.allow.access",
       "source": "7c2fd9ed978989ef05ad352db502351ef96d898a07a42b12fd6e0a1bc4e1139a",
       "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
@@ -23436,6 +23464,13 @@
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
+    },
+    {
+      "id": "android.glow.state.send.conflict.count",
+      "source": "ecaaaf190f04a3e07da36639ab66faadeebd91c3303add97631c86fa9236cf57",
+      "contract": "4c46bfd5732d6dee32bdd05ca4ec9190d22e4b112f00f75559385b492b83fba1",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
     },
     {
       "id": "android.import.add.journal",
@@ -63950,6 +63985,13 @@
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
+    },
+    {
+      "id": "android.status.glows.stay.phone.until",
+      "source": "13a50b703572366e803aa2786270c9657f2b7dd178dfbc27e26e659aef261565",
+      "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+      "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "locales": []
     },
     {
       "id": "android.status.how.phone.connects",

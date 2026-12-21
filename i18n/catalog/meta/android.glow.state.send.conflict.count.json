@@ -1,0 +1,26 @@
+{
+  "description": "Notice on home and in glow settings when the journal refused several glows.",
+  "context": "Notice on home and in glow settings when the journal refused several glows. Used for two or more; one glow has its own message.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 200,
+  "source_revision": "ecaaaf190f04a3e07da36639ab66faadeebd91c3303add97631c86fa9236cf57",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

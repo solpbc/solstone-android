@@ -123,6 +123,9 @@ class PhoneApplication : ObserverApplication(
     override fun pendingGlows() =
         if (BuildConfig.GLOW && !AgeSignalGate.closed() && glow.supported.value) glow.delivery.pending() else 0
 
+    override fun glowsHeldForJournal() =
+        BuildConfig.GLOW && !AgeSignalGate.closed() && glow.delivery.heldForJournal()
+
     override fun deliverGlow(
         client: app.solstone.core.pl.PlHttpClient,
         fingerprint: String,
