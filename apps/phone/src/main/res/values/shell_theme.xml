@@ -16,8 +16,15 @@
          the tile cream #FCF3E4; the app token followed the mark palette under G5. -->
     <color name="shell_surface_cream">#FCF3E4</color>
 
+    <!-- The starting window's ground, which follows the system appearance so the launcher
+         icon's dark plate and the dark shell's first frame do not meet a cream window.
+         `shell_surface_cream` stays cream in both: the shortcut icons are drawn on it. -->
+    <color name="shell_window_ground">@color/shell_surface_cream</color>
+    <bool name="shell_window_light_bars">true</bool>
+
     <style name="PhoneShellTheme" parent="@style/ObserverTheme">
-        <item name="android:windowBackground">@color/shell_surface_cream</item>
+        <item name="android:windowBackground">@color/shell_window_ground</item>
+        <item name="android:windowLightStatusBar">@bool/shell_window_light_bars</item>
     </style>
 
     <!-- The share sheet floats over the sharing app; its card is drawn by the app. -->
@@ -29,6 +36,7 @@
     </style>
 
     <style name="GlowTheme" parent="@style/PhoneShellTheme">
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowDisablePreview">true</item>

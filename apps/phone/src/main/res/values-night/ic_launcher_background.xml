@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark half of `values/ic_launcher_background.xml`. -->
+<resources>
+    <color name="ic_launcher_background">#221C19</color>
+</resources>

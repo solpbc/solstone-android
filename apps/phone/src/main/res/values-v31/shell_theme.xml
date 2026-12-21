@@ -12,7 +12,8 @@
 -->
 <resources>
     <style name="PhoneShellTheme" parent="@style/ObserverTheme">
-        <item name="android:windowBackground">@color/shell_surface_cream</item>
-        <item name="android:windowSplashScreenBackground">@color/shell_surface_cream</item>
+        <item name="android:windowBackground">@color/shell_window_ground</item>
+        <item name="android:windowLightStatusBar">@bool/shell_window_light_bars</item>
+        <item name="android:windowSplashScreenBackground">@color/shell_window_ground</item>
     </style>
 </resources>

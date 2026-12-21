@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark half of the starting window in `values/shell_theme.xml`. -->
+<resources>
+    <!-- Must track `SolstoneColors.darkGround`, which is what the dark shell draws. -->
+    <color name="shell_window_ground">#121010</color>
+    <bool name="shell_window_light_bars">false</bool>
+</resources>

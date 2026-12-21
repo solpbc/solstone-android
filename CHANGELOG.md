@@ -6,8 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- the app icon now has a dark version for dark mode and a version that follows your wallpaper colors if you use themed icons.
+
 ### Fixed
 
+- opening solstone in dark mode no longer starts with a cream screen.
 - in other languages, the import row under "so far" in status now uses your phone's language instead of English "import".
 - when your phone has a connection and can't reach your journal, status now suggests checking that your journal is running and not blocked by a firewall before pairing again. if you connect directly, it also asks you to check that your journal is on the same network as your phone.
 

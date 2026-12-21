@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- the app icon on your watch is now the sun on black.
+
 ## [1.0.4] - 2026-12-21
 
 ### Added
