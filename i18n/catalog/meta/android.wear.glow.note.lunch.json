@@ -1,0 +1,16 @@
+{
+  "description": "lunch",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "d631b7f5c43a72488a533d3bd181de05cd75f1a9619f0890cc5dde1518407905",
+  "risk": "routine",
+  "auto_merge": true
+}

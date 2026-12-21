@@ -1,0 +1,16 @@
+{
+  "description": "swim",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "0e6f0d6ad99d4164ca7c9bceb208ebd69f5050d99d574e8ba80a986984a4bef5",
+  "risk": "routine",
+  "auto_merge": true
+}

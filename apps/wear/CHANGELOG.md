@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- pull down in solstone to open glow. speak a thought or tap the middle to leave a note. lower your wrist to finish.
+
 ## [1.0.3] - 2026-12-13
 
 ### Added

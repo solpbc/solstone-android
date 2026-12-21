@@ -1,0 +1,21 @@
+{
+  "description": "remember to call { $name }",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [
+    {
+      "name": "name",
+      "type": "string"
+    }
+  ],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "29e8f1fe59ce379be5fe8fcf7c4f12cad6e122aae43d40b30a384484bc29f8aa",
+  "risk": "routine",
+  "auto_merge": true
+}

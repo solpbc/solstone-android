@@ -1,0 +1,16 @@
+{
+  "description": "a crowd",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "6f486ec5b014dda187efe6bbfcd88da7d2e2683ab8e82f6b0f98158790de8a2c",
+  "risk": "routine",
+  "auto_merge": true
+}

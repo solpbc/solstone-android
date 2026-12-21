@@ -1,0 +1,16 @@
+{
+  "description": "i feel overwhelmed",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "6ae14c0234813223396017ba6e68b0252ee758252e44d99eadd4e69fd2931ad5",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "i'm worried about someone",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "4d9b61e6413a40610d167ad0452b502a883d92195c070f54bf6e5412976b94a4",
+  "risk": "routine",
+  "auto_merge": true
+}

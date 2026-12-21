@@ -26,6 +26,7 @@ import java.io.File
 
 class WearMainActivity : ComponentActivity() {
     private val copy get() = AndroidWatchCopy.from(this)
+    private lateinit var curtain: GlowCurtain
     private lateinit var face: WatchFaceLayout
     private lateinit var statusStore: WatchCaptureStatusStore
     private val handler = Handler(Looper.getMainLooper())
@@ -42,12 +43,14 @@ class WearMainActivity : ComponentActivity() {
         AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
                 ambient = true
+                curtain.ambient(true)
                 handler.removeCallbacks(tick)
                 face.setAmbient(true, ambientDetails.deviceHasLowBitAmbient, ambientDetails.burnInProtectionRequired)
             }
             override fun onUpdateAmbient() { face.updateAmbient() }
             override fun onExitAmbient() {
                 ambient = false
+                curtain.ambient(false)
                 face.setAmbient(false)
                 handler.removeCallbacks(tick)
                 handler.post(tick)
@@ -64,7 +67,11 @@ class WearMainActivity : ComponentActivity() {
             runCatching { statusStore.write(WatchSessionState.ENDED, reason, prior.startedAt) }
         }
         face = WatchFaceLayout(this) { primaryAction() }
-        setContentView(face)
+        curtain = GlowCurtain(this, face) {
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                !ambient && pendingStartUntil <= SystemClock.elapsedRealtime()
+        }
+        setContentView(curtain)
         lifecycle.addObserver(ambientObserver)
         WatchTransferWorker.enqueue(applicationContext)
     }
@@ -75,7 +82,12 @@ class WearMainActivity : ComponentActivity() {
         handler.post(tick)
         WatchTransferWorker.checkIn(applicationContext)
     }
+    override fun onStop() {
+        curtain.stop()
+        super.onStop()
+    }
     override fun onPause() {
+        curtain.pause()
         handler.removeCallbacks(tick)
         super.onPause()
     }
@@ -117,6 +129,7 @@ class WearMainActivity : ComponentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
+            GlowCurtain.PERMISSION -> curtain.permissionResult()
             101 -> if (has(Manifest.permission.RECORD_AUDIO)) requestOptionalLocation() else {
                 runCatching { statusStore.write(WatchSessionState.ENDED, WindowPumpStopReason.PERMISSION_FAILURE, null) }
                 render()
@@ -173,7 +186,10 @@ class WearMainActivity : ComponentActivity() {
             ),
             copy,
         ) { at -> android.text.format.DateUtils.formatSameDayTime(at, System.currentTimeMillis(), java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).toString() }
-        face.show(model)
+        val glow = noBackupFilesDir.resolve("glow")
+        val pendingGlow = app.solstone.core.observer.WatchGlow.windows(glow).isNotEmpty() ||
+            glow.resolve("active").listFiles().orEmpty().any { it.isDirectory }
+        face.show(if (pendingGlow) model.copy(notes = listOf(copy.text(WatchMessage.GLOW_PENDING)) + model.notes) else model)
         when {
             reduction.endReason == WatchSessionEndReason.PERMISSION_FAILURE && !has(Manifest.permission.RECORD_AUDIO) -> face.setDetailAction(copy.text(WatchMessage.OPEN_SETTINGS)) { settings() }
             reduction.endReason == WatchSessionEndReason.STORAGE_FULL && filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES -> face.setDetailAction(copy.text(WatchMessage.OPEN_WATCH_SETTINGS)) { startActivity(Intent(Settings.ACTION_SETTINGS)) }

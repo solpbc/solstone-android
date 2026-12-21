@@ -1,0 +1,16 @@
+{
+  "description": "remember a date",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "c4cdb10a65e727b8d0a11628c947a3d9636605cfab8657631b1a59dac9ec4c60",
+  "risk": "routine",
+  "auto_merge": true
+}

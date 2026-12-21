@@ -1,0 +1,16 @@
+{
+  "description": "i have a headache",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "6978c9ea852a201af68fc360915baeea8c26b1cae69d9ffa8284b281d41a8c97",
+  "risk": "routine",
+  "auto_merge": true
+}

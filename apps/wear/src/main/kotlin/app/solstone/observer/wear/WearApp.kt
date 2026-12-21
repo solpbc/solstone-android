@@ -9,6 +9,11 @@ class WearApp : Application() {
     override fun onCreate() {
         super.onCreate()
         appContext = applicationContext
+        val root = noBackupFilesDir.resolve("glow")
+        WatchSessions.seal.execute {
+            root.resolve("retired").listFiles()?.forEach { it.deleteRecursively() }
+            WatchSessions.recover(root)
+        }
     }
 
     companion object {

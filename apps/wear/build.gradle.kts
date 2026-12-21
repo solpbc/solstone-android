@@ -18,6 +18,7 @@ android {
 
     sourceSets {
         getByName("main") {
+            java.srcDir(rootProject.file("vendor/smile/library/src/main/java"))
             res.srcDir(rootProject.file("i18n/generated/android/android-wear"))
             res.srcDir(rootProject.file("i18n/previews/res"))
             java.srcDir(rootProject.file("i18n/generated/kotlin"))
@@ -48,6 +49,7 @@ android {
         }
         release {
             isMinifyEnabled = true
+            proguardFiles(rootProject.file("vendor/smile/library/consumer-rules.pro"))
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
@@ -88,6 +90,7 @@ dependencies {
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
 
     implementation(project(":core:i18n"))
+    implementation(project(":core:observer"))
     implementation(project(":core:watch-courier"))
     implementation(project(":core:segment"))
     implementation(project(":platform:audio"))
@@ -105,3 +108,12 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.5.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
 }
+
+val sdk = androidComponents.sdkComponents.sdkDirectory
+val smileJni = layout.buildDirectory.dir("generated/smile/jniLibs")
+val buildSmile = tasks.register<Exec>("buildSmile") {
+    inputs.files(rootProject.fileTree("vendor/smile"), file("smile.sh"))
+    outputs.dir(smileJni)
+    commandLine("bash", file("smile.sh"), smileJni.get().asFile, sdk.get().dir("ndk/30.0.16248370").asFile)
+}
+android.sourceSets.getByName("main").jniLibs.srcDir(files(smileJni).builtBy(buildSmile))

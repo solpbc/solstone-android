@@ -1,0 +1,16 @@
+{
+  "description": "my mind is wandering",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "74e0028663e4eabc8f156a0a5baa1bad8decf60969d4431e8e92a2bf19138909",
+  "risk": "routine",
+  "auto_merge": true
+}

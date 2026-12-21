@@ -1,0 +1,16 @@
+{
+  "description": "my period ended",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "780a52b7273d838d73f4e85138bd084c7cfaa69ec8533ac00627bfb839e1acb0",
+  "risk": "routine",
+  "auto_merge": true
+}

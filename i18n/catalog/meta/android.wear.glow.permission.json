@@ -1,0 +1,16 @@
+{
+  "description": "allow microphone access in your watch's settings to use your voice in a glow.",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "49057f90752169b1bda9b014f2dc77e5032d9d7f5b80b3dcea181f599473249f",
+  "risk": "routine",
+  "auto_merge": true
+}

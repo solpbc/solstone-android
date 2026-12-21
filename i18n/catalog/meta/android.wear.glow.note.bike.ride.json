@@ -1,0 +1,16 @@
+{
+  "description": "bike ride",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "1d62c2985d3262d13d13c51ed9ade24bfce0144736fbd10d0371c58a6315e977",
+  "risk": "routine",
+  "auto_merge": true
+}

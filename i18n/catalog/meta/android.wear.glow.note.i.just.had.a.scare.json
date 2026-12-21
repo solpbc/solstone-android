@@ -1,0 +1,16 @@
+{
+  "description": "i just had a scare",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "b197251253b79d3f41851f9ffeabf5149a50469b28e8a09019942bef6eb0624d",
+  "risk": "routine",
+  "auto_merge": true
+}

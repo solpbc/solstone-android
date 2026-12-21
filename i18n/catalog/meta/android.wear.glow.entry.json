@@ -1,0 +1,16 @@
+{
+  "description": "to open a glow, pull down or turn the crown or bezel in the solstone app.",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "67e7710e57483228865fa0f592d291ab1976728993b38de5237b0a2aa3940ffa",
+  "risk": "routine",
+  "auto_merge": true
+}

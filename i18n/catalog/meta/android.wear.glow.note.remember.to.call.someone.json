@@ -1,0 +1,16 @@
+{
+  "description": "remember to call someone",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "9313f34d54ea29bf8b2c907864e22e1fd0fab57bad10d0a3e949d4c115b15daf",
+  "risk": "routine",
+  "auto_merge": true
+}

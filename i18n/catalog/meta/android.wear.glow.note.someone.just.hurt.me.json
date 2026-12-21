@@ -1,0 +1,16 @@
+{
+  "description": "someone just hurt me",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "8e8321d1da9c90ac3a0fb694ecb1d429e23b839c77ae8fffa95b0eee480989de",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "remember to finish something",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "669bf37a6a644c3164f2c64a1a87c084c33314a3c83b7d7e38261c2fc5c4a4ff",
+  "risk": "routine",
+  "auto_merge": true
+}

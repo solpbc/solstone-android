@@ -114,6 +114,12 @@ class PhoneApplication : ObserverApplication(
 
     internal val glow by lazy { PhoneGlow(this) }
 
+    internal fun watchReady(): Boolean {
+        if (!BuildConfig.GLOW || AgeSignalGate.closed()) return false
+        runtime.container()
+        return glow.awaitPairing()
+    }
+
     override fun pendingGlows() =
         if (BuildConfig.GLOW && !AgeSignalGate.closed() && glow.supported.value) glow.delivery.pending() else 0
 

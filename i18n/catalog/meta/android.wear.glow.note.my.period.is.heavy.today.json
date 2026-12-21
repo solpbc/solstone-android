@@ -1,0 +1,16 @@
+{
+  "description": "my period is heavy today",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "0dc28d7ececb48e3dcc90f71acbe4a3773042f14c998a94eb48f83436746fe09",
+  "risk": "routine",
+  "auto_merge": true
+}

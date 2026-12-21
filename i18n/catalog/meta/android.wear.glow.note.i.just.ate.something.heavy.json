@@ -1,0 +1,16 @@
+{
+  "description": "i just ate something heavy",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "00b14074cc252dc425a83c24192242de8e24eae0b0e1e42c8e1c488a87fc9b90",
+  "risk": "routine",
+  "auto_merge": true
+}

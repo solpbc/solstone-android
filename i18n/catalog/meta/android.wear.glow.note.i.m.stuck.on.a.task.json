@@ -1,0 +1,16 @@
+{
+  "description": "i'm stuck on a task",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "916fe405cdc893b76812b832a8535d33ab6af4d51df67b8bde392271946bfd8e",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -3,6 +3,8 @@
 package app.solstone.observer.wear.worker
 
 import app.solstone.core.watch.courier.WatchCourierHello
+import com.google.android.gms.wearable.ChannelClient
+import app.solstone.core.observer.WatchGlow
 import app.solstone.core.watch.courier.WatchCourierProtocol
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.CapabilityInfo
@@ -15,7 +17,20 @@ class WatchCourierListenerService : WearableListenerService() {
             WatchTransferWorker.enqueue(applicationContext, urgent = true)
         }
     }
+    override fun onChannelOpened(channel: ChannelClient.Channel) {
+        if (channel.path == WatchGlow.WORDS) runCatching { GlowCourier.receive(this, channel) }
+        else super.onChannelOpened(channel)
+    }
+
     override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == WatchGlow.CLEAR) {
+            if (event.data.size == 16) GlowCourier.clear(this, event.sourceNodeId, event.data)
+            return
+        }
+        if (event.path == WatchGlow.REFRESH) {
+            WatchTransferWorker.checkIn(applicationContext)
+            return
+        }
         if (event.path != WatchCourierProtocol.MESSAGE_PATH_STATUS) return
         val reply = WatchCourierHello.decode(event.data, WatchCourierProtocol.KIND_STATUS) ?: return
         WatchPeerStatusStore(this).heard(reply.version)

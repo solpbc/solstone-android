@@ -1,0 +1,16 @@
+{
+  "description": "i'm back home",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "b5b7337394e3e09c8f324f8c2623ddbce06245c71f80bc44e48835013afbcdbe",
+  "risk": "routine",
+  "auto_merge": true
+}

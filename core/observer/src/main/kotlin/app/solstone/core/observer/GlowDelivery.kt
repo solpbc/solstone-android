@@ -68,6 +68,44 @@ class GlowDelivery(
     private val owner = cache.resolve("owner")
     private val capable = cache.resolve("capable")
     private val bundle = cache.resolve("bundle")
+    private val typed = cache.resolve("typed")
+    private val typedAt = cache.resolve("typedAt")
+    private val watchCapable = cache.resolve("glow_watch")
+    private val watchKey = cache.resolve("watchKey")
+
+    fun watchSnapshot(): ByteArray? = synchronized(monitor) {
+        if (!supported() || !watchCapable.exists()) return null
+        if (!watchKey.exists()) watchKey.commitBytes(java.util.UUID.randomUUID().toString().toByteArray())
+        watchKey.readBytes() + if (typed.isFile) typed.readBytes() else byteArrayOf()
+    }
+
+    private fun refreshWords(client: PlHttpClient, advertised: Boolean, current: () -> Boolean) {
+        synchronized(monitor) {
+            if (!current()) return
+            if (advertised && typedAt.isFile && now() - typedAt.readText().toLong() in 0 until 86_400_000L) return
+        }
+        val response = if (advertised) client.request("GET", "$BASE/words", headers, null, WatchGlow.LIMIT) else null
+        val body = when (response?.status) {
+            null, 404, 405 -> null
+            200 -> response.body.also { WatchGlow.decode(it) }
+            else -> return
+        }
+        synchronized(monitor) {
+            if (!current()) return
+            if (body == null) {
+                typedAt.delete()
+                if (typed.exists()) {
+                    check(typed.delete())
+                    changed()
+                }
+            } else {
+                typed.commitBytes(body)
+                typedAt.commitJson(now())
+                changed()
+            }
+        }
+    }
+
     private val attempt = cache.resolve("attempt")
     private val refreshed = cache.resolve("refreshed")
     private val monitor = Any()
@@ -125,7 +163,8 @@ class GlowDelivery(
 
     fun pending(): Int = synchronized(monitor) {
         val conflicts = cache.resolve("conflicts")
-        root.resolve("sealed").listFiles().orEmpty().count { dir ->
+        root.resolve("watch").listFiles().orEmpty().count { it.isDirectory } +
+            root.resolve("sealed").listFiles().orEmpty().count { dir ->
             dir.isDirectory && !conflicts.resolve(dir.name).isFile
         }
     }
@@ -139,9 +178,18 @@ class GlowDelivery(
             if (!valid()) return GlowResult.CHANGED
             if (status.status in listOf(401, 403)) return GlowResult.REFUSED
             val supported = parseJournalCapability(status.status, status.body.decodeToString(throwOnInvalidSequence = true), "glow") ?: return GlowResult.RETRY
+            val watch = supported && parseJournalCapability(status.status, status.body.decodeToString(), "glow_watch") == true
             var outcome = GlowResult.CLEAN
             val fetch = synchronized(monitor) {
                 if (!valid()) return GlowResult.CHANGED
+                if (watch != watchCapable.isFile) {
+                    if (watch) watchCapable.commitBytes(byteArrayOf(1)) else {
+                        check(watchCapable.delete())
+                        typed.delete()
+                        typedAt.delete()
+                    }
+                    changed()
+                }
                 if (!supported) {
                     withdraw()
                     return GlowResult.CLEAN
@@ -190,8 +238,17 @@ class GlowDelivery(
                     }
                 } else outcome = GlowResult.RETRY
             }
+            // Older journals and an unavailable optional list never block a send.
+            runCatching {
+                refreshWords(client, watch && parseJournalCapability(status.status, status.body.decodeToString(), "glow_typed_words") == true, ::valid)
+            }
+            if (watch) for (raw in root.resolve("watch").listFiles().orEmpty().filter { it.isDirectory }) {
+                if (!valid()) return GlowResult.CHANGED
+                if (runCatching { GlowCapture.composeWatch(raw) }.isFailure) outcome = GlowResult.RETRY
+            }
             for (dir in root.resolve("sealed").listFiles().orEmpty().filter { it.isDirectory }) {
                 if (!valid()) return GlowResult.CHANGED
+                if (!watch && dir.resolve("parts/watch").exists()) continue
                 when (val result = send(dir, client, ::valid)) {
                     GlowResult.CLEAN -> Unit
                     GlowResult.RETRY -> outcome = result

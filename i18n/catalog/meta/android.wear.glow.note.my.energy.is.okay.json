@@ -1,0 +1,16 @@
+{
+  "description": "my energy is okay",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "2ea6f04cce85df764b915c8641e2f92780ad1f9ce18ff1b64827fee5f8dfbed7",
+  "risk": "routine",
+  "auto_merge": true
+}

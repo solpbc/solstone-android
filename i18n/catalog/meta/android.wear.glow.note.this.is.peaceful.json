@@ -1,0 +1,16 @@
+{
+  "description": "this is peaceful",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "93022de258ec213f38abcaea2eed2cb9882c8fc54e52b9db021e90b06df1e74b",
+  "risk": "routine",
+  "auto_merge": true
+}

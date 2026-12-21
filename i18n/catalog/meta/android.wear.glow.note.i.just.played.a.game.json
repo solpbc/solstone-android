@@ -1,0 +1,16 @@
+{
+  "description": "i just played a sport",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "e9e88f75fa184e56bafecbd9a20cffeb7b108e431db9388e5040f02d510b2019",
+  "risk": "routine",
+  "auto_merge": true
+}

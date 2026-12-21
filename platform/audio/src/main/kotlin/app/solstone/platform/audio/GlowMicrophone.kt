@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 sol pbc
 
-package app.solstone.observer.phone
+package app.solstone.platform.audio
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -17,12 +17,12 @@ import java.io.Closeable
 import kotlin.math.sqrt
 
 // A route ID alone can be reassigned to another input after unplugging.
-internal fun android.media.AudioDeviceInfo.glowDeviceKey(): String =
+fun android.media.AudioDeviceInfo.glowDeviceKey(): String =
     "$type/$id/$productName"
 
 /** A generation owns its recorder until release. Stop joins the reader before
  * the native editor becomes writable. Meter gain never touches the samples. */
-internal class GlowMicrophone(
+class GlowMicrophone(
     context: Context,
     private val capture: GlowCapture,
     private val nowNs: () -> Long,

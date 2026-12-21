@@ -1,0 +1,16 @@
+{
+  "description": "your microphone is on in voice mode. what you share goes into your journal. glows also teach your journal your own voice.",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "8daa76318aafd9eee5a74410d07cd0ff66fbf52a6750843ea5df1e5eee20eb0c",
+  "risk": "routine",
+  "auto_merge": true
+}

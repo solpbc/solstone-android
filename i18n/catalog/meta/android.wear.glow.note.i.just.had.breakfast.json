@@ -1,0 +1,16 @@
+{
+  "description": "i just had breakfast",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "59c272af7e2511396d9a656f847d19daec913eef24aad04550242f09435bb338",
+  "risk": "routine",
+  "auto_merge": true
+}

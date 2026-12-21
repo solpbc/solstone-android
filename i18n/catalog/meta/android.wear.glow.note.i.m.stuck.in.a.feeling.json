@@ -1,0 +1,16 @@
+{
+  "description": "i'm stuck in a feeling",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "50554a27e45c6d1acd6585834ffe7391a16c4af970b4edeeb4c65db1ffa74320",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 sol pbc
 
 package app.solstone.observer.phone
+import app.solstone.platform.audio.GlowMicrophone
 
 import android.Manifest
 import android.app.Activity

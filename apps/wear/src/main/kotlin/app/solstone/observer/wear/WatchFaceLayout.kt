@@ -203,6 +203,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         action.visibility = if (value) View.GONE else View.VISIBLE
         scroll.visibility = if (value) View.GONE else View.VISIBLE
     }
+    fun atTop() = scroll.scrollY == 0
     fun openDetails() {
         scroll.smoothScrollTo(0, overview.height)
     }

@@ -1,0 +1,16 @@
+{
+  "description": "i just woke up",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "1f81cfdf994704268fcd74fa9786ffe5ea68098ca33f8db399e2310beac4df46",
+  "risk": "routine",
+  "auto_merge": true
+}

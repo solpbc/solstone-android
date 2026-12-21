@@ -80,6 +80,12 @@ class WatchCatalogResourcesTest {
         WatchMessage.HOURS_MINUTES_SHORT -> arrayOf("1", "5")
         WatchMessage.HOURS_MINUTES_SPOKEN -> arrayOf("1 hour", "5 minutes")
         WatchMessage.COUNT, WatchMessage.MINUTES_AGO, WatchMessage.SECONDS_SHORT, WatchMessage.MINUTES_SHORT -> arrayOf("2")
+        WatchMessage.GLOW_NOTE_I_M_WITH_NAME,
+        WatchMessage.GLOW_NOTE_I_M_AT_NAME,
+        WatchMessage.GLOW_NOTE_I_HAD_AN_IDEA_ABOUT_NAME,
+        WatchMessage.GLOW_NOTE_I_M_THINKING_ABOUT_NAME,
+        WatchMessage.GLOW_NOTE_I_M_WORRIED_ABOUT_NAME,
+        WatchMessage.GLOW_NOTE_REMEMBER_TO_CALL_NAME -> arrayOf("Alex")
         else -> emptyArray()
     }
 }

@@ -1,0 +1,16 @@
+{
+  "description": "today is a good day",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "910e581d871b09a02cf618deb155bda444507fa61112c6acaeacbf35c809e7a2",
+  "risk": "routine",
+  "auto_merge": true
+}

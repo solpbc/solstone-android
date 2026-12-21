@@ -1,0 +1,16 @@
+{
+  "description": "my mind is racing",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "cbe328d86f2b2f6ce6abdc79f3d75338f1721d841587cc3e65fc767184c7f522",
+  "risk": "routine",
+  "auto_merge": true
+}

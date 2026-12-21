@@ -1,0 +1,16 @@
+{
+  "description": "taking a break",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "2117c8b150c93ef9b47be9dea56fbedcdcb35fa05a14fdfddf3bba216eacfcfc",
+  "risk": "routine",
+  "auto_merge": true
+}

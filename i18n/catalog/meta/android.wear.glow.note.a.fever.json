@@ -1,0 +1,16 @@
+{
+  "description": "a fever",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "25b43d960fb5e244ad21ca73bacfe134e4a86320c7d2f30d5587ac6386bb19ff",
+  "risk": "routine",
+  "auto_merge": true
+}

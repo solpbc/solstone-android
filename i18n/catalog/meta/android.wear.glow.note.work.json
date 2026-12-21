@@ -1,0 +1,16 @@
+{
+  "description": "work",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "256a581e0b03ed258cb073dee72c9adea4149516221ca19b37bc644e6b6c7fc9",
+  "risk": "routine",
+  "auto_merge": true
+}

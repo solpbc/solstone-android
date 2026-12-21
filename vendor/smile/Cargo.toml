@@ -1,0 +1,22 @@
+[package]
+name = "smile-player"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[lib]
+name = "smile"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+data-url = "=0.3.2"
+kurbo = "=0.13.1"
+resvg = { version = "=0.48.1", default-features = false }
+roxmltree = "=0.21.1"
+svgtypes = "=0.16.1"
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"

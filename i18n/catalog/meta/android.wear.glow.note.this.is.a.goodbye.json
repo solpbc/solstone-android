@@ -1,0 +1,16 @@
+{
+  "description": "this is a goodbye",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "238ecfd104ab50e2785e0c54c099834826690c94c56d93cf902221de8f39283c",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "my mind is clear",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "921c283945eebc845c22db4cb454b085e372a08595ec724d50e18fecd0acebd0",
+  "risk": "routine",
+  "auto_merge": true
+}

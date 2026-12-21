@@ -1,0 +1,16 @@
+{
+  "description": "i just went for a swim",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "55df67fd8665e00fa0c88cc3cec55f18b716ed005427962b7ef6e7ce085974b3",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "tap the middle to turn off the microphone and pick notes instead.",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "1dc9e55466f3af8608ad0e7a2e11e281c64fd88eb707469be07720b610610200",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "i made a decision about someone",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "0a3efa7d9c0af175d3d6133931d8f5b359e74246621942eab0fb46ecb151cc8e",
+  "risk": "routine",
+  "auto_merge": true
+}

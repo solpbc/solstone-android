@@ -1,0 +1,16 @@
+{
+  "description": "i'm thinking about money",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "99c97ffaf4c82bbb538c138d3ee8f21f09617e0b64756cb4c42e588bb16230e8",
+  "risk": "routine",
+  "auto_merge": true
+}

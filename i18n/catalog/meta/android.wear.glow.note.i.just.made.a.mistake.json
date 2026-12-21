@@ -1,0 +1,16 @@
+{
+  "description": "i just made a mistake",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "555a2573168a7e2943496c73a4644a5530a3b240a4d549344af7fe0a19a65153",
+  "risk": "routine",
+  "auto_merge": true
+}

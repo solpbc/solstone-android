@@ -1,0 +1,16 @@
+{
+  "description": "my stomach is upset",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "192bb65195e46aa2639b008f5219ee0963651d0d4ceeb76b68501de3071f31bd",
+  "risk": "routine",
+  "auto_merge": true
+}

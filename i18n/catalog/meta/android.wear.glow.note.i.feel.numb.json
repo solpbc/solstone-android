@@ -1,0 +1,16 @@
+{
+  "description": "i feel numb",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "e93e2ef3e55c28756c31427462972c0070c31260296b28442ee81c6821a7c9d7",
+  "risk": "routine",
+  "auto_merge": true
+}

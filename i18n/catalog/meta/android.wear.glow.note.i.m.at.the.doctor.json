@@ -1,0 +1,16 @@
+{
+  "description": "i'm at the doctor",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "7e76f857b8cc8175ad72fe3389355910342a5db46de8fe2148ef529edfda9c3c",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "come back to this feeling",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "3e462ea9f67e7d3cd5d95a53a74321cb9c1b62f796b49b727d62e93de574bc94",
+  "risk": "routine",
+  "auto_merge": true
+}

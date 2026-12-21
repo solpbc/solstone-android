@@ -4,6 +4,7 @@
 package app.solstone.observer.wear.worker
 
 import android.content.Context
+import app.solstone.core.observer.WatchGlow
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -64,11 +65,18 @@ class WatchTransferWorker(
                     val node = WearTaskPolicy.await(5) { Wearable.getNodeClient(app).connectedNodes }
                         .sortedWith(compareByDescending<com.google.android.gms.wearable.Node> { it.isNearby }.thenBy { it.id })
                         .firstOrNull()?.id ?: return@runCatching
+                    runCatching { GlowCourier.request(app, node) }
                     WatchPeerStatusStore(app).attempted()
                     val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION, staged).encode()
                     WearTaskPolicy.await(5) { Wearable.getMessageClient(app).sendMessage(node, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
                 }
             }.apply { isDaemon = true; name = "solstone-check-in" }.start()
+        }
+
+        fun recoverGlow(context: Context) {
+            WorkManager.getInstance(context).enqueue(
+                OneTimeWorkRequestBuilder<WatchTransferWorker>().setInitialDelay(5, TimeUnit.MINUTES).build(),
+            )
         }
 
         fun enqueue(context: Context, urgent: Boolean = false) {
@@ -129,7 +137,18 @@ class WatchTransferWorker(
                 WearTaskPolicy.await(5) { Wearable.getMessageClient(applicationContext).sendMessage(node, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
             }
         }
-        if (stagedList.isEmpty()) return@withContext Result.success()
+        val peer = reachableCapabilityNodes.intersect(connectedNodes).singleOrNull()
+        val root = WatchGlow.root(applicationContext.noBackupFilesDir)
+        val recovered = app.solstone.observer.wear.WatchSessions.recover(root)
+        if (peer != null) {
+            runCatching { GlowCourier.request(applicationContext, peer) }
+            for (window in WatchGlow.windows(root).take(2)) {
+                ensureActive()
+                if (!runCatching { GlowCourier.send(applicationContext, window, peer, activeChannel) }.getOrDefault(false)) break
+            }
+        }
+        val pendingGlow = !recovered || WatchGlow.windows(root).isNotEmpty()
+        if (stagedList.isEmpty()) return@withContext if (pendingGlow) Result.retry() else Result.success()
 
         val stagedBundles = stagedList.map { it.second }
         val plan = WatchTransferPlanner.plan(
@@ -143,7 +162,7 @@ class WatchTransferWorker(
 
         val destinationNode = plan.destinationNodeId
         if (destinationNode == null) {
-            return@withContext if (plan.reason == TransferPlanReason.UNREACHABLE) {
+            return@withContext if (pendingGlow || plan.reason == TransferPlanReason.UNREACHABLE) {
                 Result.retry()
             } else {
                 Result.success()
@@ -240,7 +259,7 @@ class WatchTransferWorker(
             }
         }
 
-        if (plan.reschedule || store.listPendingFiles().isNotEmpty()) {
+        if (pendingGlow || plan.reschedule || store.listPendingFiles().isNotEmpty()) {
             Result.retry()
         } else {
             Result.success()

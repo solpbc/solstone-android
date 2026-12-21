@@ -20,6 +20,7 @@ internal object WearOngoingActivity {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setLocalOnly(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)

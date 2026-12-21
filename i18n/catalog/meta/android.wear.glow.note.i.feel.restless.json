@@ -1,0 +1,16 @@
+{
+  "description": "i feel restless",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "73559546a6b1110068d3d583dd22d993bb806da59acf81badef90dfffd97cf0b",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "i feel dizzy",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "0bbd1780d1335dcbe1f62ad22c8f38101cf437039547c74ba4bc3cdba212687a",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -63,6 +63,11 @@
                 <data android:scheme="wear" android:host="*" android:path="/solstone/courier/status" />
             </intent-filter>
             <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/solstone/courier/glow/" />
+            </intent-filter>
+            <intent-filter>
                 <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:path="/solstone_courier" />
             </intent-filter>

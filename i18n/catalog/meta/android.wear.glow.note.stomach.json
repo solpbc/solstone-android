@@ -1,0 +1,16 @@
+{
+  "description": "stomach",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "d9241880855c0f6cd7f0119930673da44a0fa204d74dfc21e9a836ec64393f22",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "i took my medicine",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "05bffdf7293462e4b6dd2d78b2b204b37431b15f490fbcb07bf92516d4aa510c",
+  "risk": "routine",
+  "auto_merge": true
+}

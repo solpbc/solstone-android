@@ -1,0 +1,16 @@
+{
+  "description": "i feel sick",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "8e52c6a7e096a0c318ce71ba0cfa59484966ac6c36f99b7eadb817f715ddc34e",
+  "risk": "routine",
+  "auto_merge": true
+}

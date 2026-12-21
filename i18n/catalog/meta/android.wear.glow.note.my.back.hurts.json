@@ -1,0 +1,16 @@
+{
+  "description": "my back hurts",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "f9344e6f4c85bd3db2754a360d55b71fb580f58f9694a0a0412798b4faeb3747",
+  "risk": "routine",
+  "auto_merge": true
+}

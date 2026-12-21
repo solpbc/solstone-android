@@ -1,0 +1,16 @@
+{
+  "description": "remember to buy something",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "b82ccfae504d6e286501c9ea8b03c89889fabacc7302207a86cf0c2b37e64873",
+  "risk": "routine",
+  "auto_merge": true
+}

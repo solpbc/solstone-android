@@ -1,0 +1,16 @@
+{
+  "description": "i feel stressed",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "ed58fc2c2784065a86fa01c611c1913d60665ad73feba30de3227d38149500d1",
+  "risk": "routine",
+  "auto_merge": true
+}

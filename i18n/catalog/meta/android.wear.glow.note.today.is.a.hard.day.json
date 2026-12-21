@@ -1,0 +1,16 @@
+{
+  "description": "today is a hard day",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "273731bdaa54e6c429cb57007cd74dea4d7b9045c0854952dd25a8921c9b6838",
+  "risk": "routine",
+  "auto_merge": true
+}

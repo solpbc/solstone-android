@@ -1,0 +1,16 @@
+{
+  "description": "bad dreams",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "de922db04680a608cd0b8acf4f4f4e60aebf967d86f7862cfc68f0c2c6ba7b55",
+  "risk": "routine",
+  "auto_merge": true
+}

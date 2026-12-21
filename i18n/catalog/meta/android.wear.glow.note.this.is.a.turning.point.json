@@ -1,0 +1,16 @@
+{
+  "description": "this is a turning point",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "e49728fd161659b54ebc0ac277932da3240fb03b0e616d9fa7fb2b10305f73a4",
+  "risk": "routine",
+  "auto_merge": true
+}

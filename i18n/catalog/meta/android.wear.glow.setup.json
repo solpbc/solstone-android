@@ -1,0 +1,16 @@
+{
+  "description": "open solstone on your phone to check for glow.",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "62ea978a52845f2b03708410b00dcc647f19131b3029732f9366d2ff87754a8d",
+  "risk": "routine",
+  "auto_merge": true
+}

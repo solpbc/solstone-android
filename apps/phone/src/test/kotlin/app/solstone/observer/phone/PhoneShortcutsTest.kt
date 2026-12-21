@@ -574,6 +574,9 @@ class PhoneShortcutsTest {
 
     @Test
     fun keyedGlowColdStartInvalidationRequiresSuccessfulRead() {
+        assertTrue(keyedGlowResolved(true) { error("do not reread a confirmed slot") })
+        assertTrue(keyedGlowResolved(false) { true })
+        assertFalse(keyedGlowResolved(false) { false })
         assertTrue(
             shouldInvalidateKeyedGlowOnStart(
                 readOk = true,

@@ -268,6 +268,8 @@ class GlowCaptureTest {
             fun answer(code: Int, bytes: ByteArray) = HttpResponse(code, emptyMap(), bytes)
             if (path == "/api/system/status") return answer(200, statusBytes ?: status.toByteArray())
             if (path.endsWith("/bundle")) { bundles++; check(!rejectBundle); return answer(200, bundle) }
+            if (path.endsWith("/words")) return answer(200,
+                """{"v":1,"rev":"${"a".repeat(64)}","words":[{"word":"maya","display":"Maya","kind":"person"}]}""".toByteArray())
             assertEquals("POST", method)
             assertEquals("3", headers["X-Solstone-Protocol-Version"])
             val request = parseJson(checkNotNull(body).decodeToString()) as Map<*, *>
@@ -276,6 +278,62 @@ class GlowCaptureTest {
             request["index"]?.let { fields["index"] = it }
             return answer(reply(path, fields), toJson(fields).toByteArray())
         }
+    }
+
+    @Test fun watchWaitsForUpgradeAndReplaysIdenticallyAcrossMidnight() {
+        val watch = root.resolve("wrist")
+        val capture = GlowCapture.watch(watch, at)
+        val note = WatchNote("i'm with Maya", listOf("moment", "with"), "person", "Maya")
+        capture.samples(0, ByteArray(32_000))
+        capture.typing(1000)
+        capture.tap(note, 1800)
+        capture.tap(note.copy(recent = true), 1877)
+        capture.finish(1900)
+        capture.seal()
+        val window = WatchGlow.windows(watch).single()
+        fun transfer() {
+            for (file in WatchGlow.members(window)) {
+                val out = java.io.ByteArrayOutputStream()
+                val ack = WatchGlow.write(file, out)
+                assertContentEquals(ack, WatchGlow.receive(root, out.toByteArray().inputStream(), file.extension == "json") { true })
+            }
+        }
+        transfer()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        val journal = Journal()
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertEquals(1, queue.pending())
+        assertNull(queue.watchSnapshot())
+        assertTrue(journal.sent.isEmpty())
+        journal.status = """{"capabilities":["glow","glow_watch","glow_typed_words"]}"""
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        val cached = checkNotNull(queue.watchSnapshot())
+        assertEquals("Maya", WatchGlow.decode(cached.copyOfRange(36, cached.size)).single().display)
+        val cold = GlowDelivery(root)
+        cold.pair("a")
+        assertContentEquals(cached, cold.watchSnapshot())
+        assertEquals(0, queue.pending())
+        assertEquals(listOf(window.name, window.name), journal.sessions)
+        val parts = journal.sent.map { parseJson(it.second.decodeToString()) as Map<*, *> }
+        val ends = parts.filter { it["parts"] != null }
+        assertEquals(2, ends.size)
+        assertTrue(ends.all { it["device"] == "watch" })
+        assertEquals(setOf("1877", "23"), ends.map { it["duration_ms"].toString() }.toSet())
+        val items = parts.flatMap { (it["items"] as? List<*>).orEmpty() }.map { it as Map<*, *> }
+        assertEquals(1, items.count { it["kind"] == "voice" })
+        val taps = items.filter { it["kind"] == "notes" }.map {
+            parseJson(Base64.getDecoder().decode(it["data"] as String).decodeToString().trim()) as Map<*, *>
+        }
+        assertEquals(2, taps.map { it["id"] }.distinct().size)
+        assertEquals("0", taps.single { it["via_recent"] == true }["at_ms"].toString())
+        assertTrue(taps.all { it["category"] == "moment" && (it["word"] as Map<*, *>)["value"] == "Maya" })
+        val sent = journal.sent.map { it.second.decodeToString() }.sorted()
+        journal.sent.clear()
+        transfer()
+        queue.pair("b")
+        assertNull(queue.watchSnapshot())
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "b") { true })
+        assertEquals(sent, journal.sent.map { it.second.decodeToString() }.sorted())
     }
 
     private fun thought() = open().apply { typing(0); edit("final", 1); finish(1); seal() }

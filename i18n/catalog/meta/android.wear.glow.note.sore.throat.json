@@ -1,0 +1,16 @@
+{
+  "description": "sore throat",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "bc0689584889b4059266655cd93d4d1a9265a6825d790d2faf239d2bd8ec5c06",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "i just had a good laugh",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "73153a74a19e0fa96f5d6abf844217b5ce80a91093c88561d6d922076e0dcafc",
+  "risk": "routine",
+  "auto_merge": true
+}

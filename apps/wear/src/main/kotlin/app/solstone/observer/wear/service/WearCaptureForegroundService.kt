@@ -31,6 +31,33 @@ class WearCaptureForegroundService : Service() {
         const val ACTION_STOP = "app.solstone.observer.wear.action.STOP"
         private const val CHANNEL_ID = "solstone_wear_capture"
         private const val NOTIFICATION_ID = 1001
+        private var active: WearCaptureForegroundService? = null
+        private var inGlow = false
+        fun enterGlow() {
+            check(!inGlow)
+            inGlow = true
+            active?.let {
+                it.handler.removeCallbacks(it.tick)
+                it.recorder?.stop()
+                it.recorder = null
+                it.previousState = null
+                it.updateNotification()
+            }
+        }
+
+        fun leaveGlow() {
+            inGlow = false
+            active?.let {
+                if (!it.ending && isRunning) {
+                    try {
+                        it.beginRecorder()
+                    } catch (_: Exception) {
+                        it.finish(WindowPumpStopReason.SENSOR_FAILURE)
+                    }
+                }
+            }
+        }
+
         @Volatile var isRunning = false; private set
         @Volatile var recorderSnapshot = WatchRecorderSnapshot(); private set
     }
@@ -65,11 +92,16 @@ class WearCaptureForegroundService : Service() {
             channel.name = AndroidWatchCopy.from(this).text(WatchMessage.APP_NAME)
             manager.createNotificationChannel(channel)
         }
-        if (isRunning && !ending) {
-            val state = previousState ?: WatchSessionState.STARTING
-            manager.notify(NOTIFICATION_ID, WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID,
-                WatchSessionCopy.label(WatchSessionReduction(state), AndroidWatchCopy.from(this))))
-        }
+        if (isRunning && !ending) updateNotification()
+    }
+
+    private fun updateNotification() {
+        val copy = AndroidWatchCopy.from(this)
+        // The session stays running while Glow owns the microphone decision.
+        val label = if (inGlow) copy.text(WatchMessage.RUNNING)
+            else WatchSessionCopy.label(WatchSessionReduction(previousState ?: WatchSessionState.STARTING), copy)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,
+            WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID, label))
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -77,7 +109,7 @@ class WearCaptureForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> finish(WindowPumpStopReason.OWNER_STOP)
-            ACTION_START -> if (!isRunning) startCapture()
+            ACTION_START -> if (!isRunning) { if (!inGlow) startCapture() else stopSelf() }
             else -> if (!isRunning) stopSelf()
         }
         return START_NOT_STICKY
@@ -103,17 +135,22 @@ class WearCaptureForegroundService : Service() {
                 setReferenceCounted(false)
                 acquire()
             }
-            recorder = ContinuousAudioRecorder(applicationContext, WatchSpoolStore(applicationContext), onSessionStatusChanged = {
-                handler.post { if (isRunning && !ending) publish() }
-            })
-            recorder!!.start()
-            publish()
-            if (isRunning) handler.postDelayed(tick, 1_000L)
+            active = this
+            beginRecorder()
         } catch (_: SecurityException) {
             finish(WindowPumpStopReason.PERMISSION_FAILURE)
         } catch (_: Exception) {
             finish(if (filesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) WindowPumpStopReason.STORAGE_FULL else WindowPumpStopReason.SENSOR_FAILURE)
         }
+    }
+
+    private fun beginRecorder() {
+        recorder = ContinuousAudioRecorder(applicationContext, WatchSpoolStore(applicationContext), onSessionStatusChanged = {
+            handler.post { if (isRunning && !ending && !inGlow) publish() }
+        })
+        recorder!!.start()
+        publish()
+        if (isRunning) handler.postDelayed(tick, 1_000L)
     }
 
     private fun publish() {
@@ -131,14 +168,14 @@ class WearCaptureForegroundService : Service() {
                 return
             }
             previousState = reduction.state
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,
-                WearOngoingActivity.build(this, CHANNEL_ID, NOTIFICATION_ID, WatchSessionCopy.label(reduction, AndroidWatchCopy.from(this))))
+            updateNotification()
         }
     }
 
     private fun finish(reason: WindowPumpStopReason) {
         if (ending) return
         ending = true
+        if (active === this) active = null
         handler.removeCallbacksAndMessages(null)
         val actualReason = recorder?.snapshot()?.terminalReason ?: reason
         recorder?.let { if (it.snapshot().terminalReason == null) it.stop(actualReason) }

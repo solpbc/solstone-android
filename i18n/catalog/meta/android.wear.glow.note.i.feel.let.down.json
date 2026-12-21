@@ -1,0 +1,16 @@
+{
+  "description": "i feel let down",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "d5fa8c74947ee9de390afdb2a9811b88217b228218aebf34c9ee371af5fa6007",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -1,0 +1,16 @@
+{
+  "description": "skipped a meal",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "043fd2a3a3b150341d17de55599ca21df515120e23cb999bd5e166958fccc07f",
+  "risk": "routine",
+  "auto_merge": true
+}

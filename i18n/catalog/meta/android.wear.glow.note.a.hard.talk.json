@@ -1,0 +1,16 @@
+{
+  "description": "a hard talk",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "86e68acea17bd142f4d13fe8c948ecd753a5414545fe1b5c7639ce1278ac712d",
+  "risk": "routine",
+  "auto_merge": true
+}

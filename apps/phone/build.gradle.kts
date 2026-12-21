@@ -403,6 +403,7 @@ dependencies {
     implementation("org.commonmark:commonmark:0.33.0")
     implementation("com.squareup.okio:okio:3.6.0")
     api(project(":core:i18n"))
+    implementation(project(":platform:audio"))
     implementation(project(":apps:observer-scaffold"))
     implementation(project(":core:diagnostics"))
     implementation(project(":core:sources"))

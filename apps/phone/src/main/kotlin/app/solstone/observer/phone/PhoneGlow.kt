@@ -11,6 +11,7 @@ import android.os.SystemClock
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
 import app.solstone.core.observer.GlowCapture
+import app.solstone.observer.phone.wear.wearUpdate
 import app.solstone.core.observer.GlowDelivery
 import app.solstone.core.observer.GlowResult
 import app.solstone.core.pl.PlHttpClient
@@ -18,11 +19,13 @@ import app.solstone.core.screenshots.PrivateScreens
 import app.solstone.platform.work.SyncScheduler
 import app.solstone.platform.work.KeyedJournal
 import app.solstone.platform.work.authorizedPairing
+import app.solstone.platform.work.pairingIdentity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.solstone.platform.work.syncStores
 import java.util.concurrent.Executors
@@ -30,6 +33,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 internal fun guidedFor(pair: String?, acknowledged: String?): Boolean =
     !pair.isNullOrEmpty() && pair == acknowledged
+
+// A missing summary may also mean the encrypted slot could not be read.
+internal fun keyedGlowResolved(confirmed: Boolean, vacant: () -> Boolean) = confirmed || vacant()
 
 internal fun shouldInvalidateKeyedGlowOnStart(
     readOk: Boolean,
@@ -53,7 +59,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     fun guided(pair: String?): Boolean = guidedFor(pair, preferences.getString("guidedPeer", null))
 
     fun acknowledge(pair: String?): Boolean = synchronized(links) {
-        if (pair == null || pair != peer.value || pair != authorized()) return false
+        if (pair == null || pair != peer.value || pair != cacheIdentity()) return false
         preferences.edit().putString("guidedPeer", pair).apply()
         true
     }
@@ -61,9 +67,16 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     val failed = MutableStateFlow(false)
     private val main = Handler(Looper.getMainLooper())
     var revoke: (() -> Unit)? = null
+    private val watches = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private fun notifyWatches() {
+        watches.execute { wearUpdate(app) }
+    }
+
     val delivery: GlowDelivery = GlowDelivery(root) {
         ready.value = deliveryReady()
+        val before = supported.value
         supported.value = deliverySupported()
+        if (supported.value || before) notifyWatches()
         main.post { revoke?.invoke() }
     }
 
@@ -97,7 +110,12 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     private fun authorized(): String? =
         stores.authorizedPairing { !AgeSignalGate.closed() }?.pairing?.clientCertFingerprint
 
+    private fun cacheIdentity(): String? = stores.pairingIdentity(
+        includeOfflineKeyed = true, allowBlocking = false,
+    ) { !AgeSignalGate.closed() }?.pairing?.clientCertFingerprint
+
     private val links = Any()
+    @Volatile private var warmed = !app.keyedSyncEnabled
     private var hadLegacyPairing = false
 
     private fun reconcile(snapshot: PairingGraphSnapshot? = null, keyedInvalidated: Boolean = false): String? = synchronized(links) {
@@ -112,7 +130,10 @@ internal class PhoneGlow(private val app: PhoneApplication) {
             peer.value = null
             delivery.pair(null)
         }
-        authorized().also { next ->
+        // An empty live graph cannot distinguish cold offline startup from
+        // Forget before the keyed store has finished loading.
+        if (!warmed && !legacyLost && !keyedInvalidated && authorized() == null) return null
+        cacheIdentity().also { next ->
             if (peer.value != next) peer.value = null
             delivery.pair(next)
             peer.value = next
@@ -145,8 +166,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
             var lastCleared = keyed.cleared.value
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 val readOk = try {
-                    keyed.confirmedPairing()
-                    true
+                    keyedGlowResolved(keyed.confirmedPairing() != null, keyed::vacant)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -167,6 +187,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
                                 hadLegacyPairing = synchronized(links) { hadLegacyPairing },
                             )
                         lastCleared = cleared
+                        if (readOk || invalidated || state is KeyedJournal.Admission || authorized() != null) warmed = true
                         update(keyedInvalidated = invalidated)
                         settled.value = true
                     }
@@ -180,6 +201,17 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         stores.pairingRefusalStore?.addListener { update() }
         update()
         if (!app.keyedSyncEnabled) settled.value = true
+    }
+
+    // The phone service may be the first component to run after process death.
+    // An unanswered challenge leaves the watch offline until its next check-in.
+    fun awaitPairing(): Boolean {
+        if (kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(5000) { settled.first { it } }
+            } != true) return false
+        if (!warmed) return false
+        reconcile()
+        return !AgeSignalGate.closed()
     }
 
     fun reconnected() {

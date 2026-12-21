@@ -1,0 +1,16 @@
+{
+  "description": "i made a decision about home",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "b407472f491b4333bd950da53e5e77acbee13ac049d86a9205f6e0e6157ce05e",
+  "risk": "routine",
+  "auto_merge": true
+}

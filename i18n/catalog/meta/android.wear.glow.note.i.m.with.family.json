@@ -1,0 +1,16 @@
+{
+  "description": "i'm with family",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "e9c256c9fab2f2f9c00d39000a614f5a1cb5e11537b77db9cf730f4d8622e5c0",
+  "risk": "routine",
+  "auto_merge": true
+}

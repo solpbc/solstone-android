@@ -1,0 +1,16 @@
+{
+  "description": "i feel loved",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 180,
+  "source_revision": "862d40597beffe519ef296bd20b78f4aa4ffd06385fd31b91db7fe010a30eca6",
+  "risk": "routine",
+  "auto_merge": true
+}
