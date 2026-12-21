@@ -21,6 +21,12 @@ class GlowFlowTest {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             run.uiAutomation.grantRuntimePermission(target.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         }
+        fun shell(command: String) =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(run.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        // A freshly booted emulator reports AC power, and Wear SysUI raises its full-screen
+        // charging screen once its trays finish initializing. That can land mid-flow and
+        // stop the activity, which closes glow. Report unplugged for this flow only.
+        shell("dumpsys battery unplug")
         try {
             ActivityScenario.launch(WearMainActivity::class.java).use { scenario ->
                 lateinit var host: WearMainActivity
@@ -136,6 +142,7 @@ class GlowFlowTest {
         } finally {
             cache.delete()
             target.getSharedPreferences("glow", 0).edit().clear().commit()
+            shell("dumpsys battery reset")
         }
     }
 
