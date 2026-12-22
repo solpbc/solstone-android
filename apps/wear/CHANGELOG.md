@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- the solstone app on your wear os watch now refreshes much less often when nothing on screen has changed, and does less storage work during an audio session.
+
 ## [1.0.5] - 2026-12-21
 
 ### Changed
