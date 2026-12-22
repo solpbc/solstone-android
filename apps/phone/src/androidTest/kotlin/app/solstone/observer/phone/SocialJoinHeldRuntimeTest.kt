@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -46,6 +47,8 @@ import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.pl.browser.JournalBrowserOrigin
 import app.solstone.core.push.noticeScope
 import app.solstone.platform.work.syncStores
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,9 +66,15 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SocialJoinHeldRuntimeTest {
+    // These tests revoke a live pairing, which publishes off main. The rule's default dispatcher is
+    // unconfined, so a frame can then run on the publishing thread if main advances the test clock
+    // at that moment. This one runs every frame on the thread that advances the clock, which is main.
+    private val composeDispatcher = StandardTestDispatcher()
+
     @get:Rule
-    val composeRule = createEmptyComposeRule()
+    val composeRule = createEmptyComposeRule(effectContext = composeDispatcher)
 
     @get:Rule
     val permissions: GrantPermissionRule = GrantPermissionRule.grant(
@@ -626,6 +635,15 @@ class SocialJoinHeldRuntimeTest {
     fun failedThirdInviteCannotReviveSupersededProbe() =
         replaceDuringProbe(save = true, beforeFrame = ProbeEntry.ThirdFailed)
 
+    /** Waits for [latch] while main runs the work already due. Time stands still, so no frame runs. */
+    private fun awaitWithoutFrame(latch: CountDownLatch): Boolean {
+        repeat(250) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { composeDispatcher.scheduler.runCurrent() }
+            if (latch.await(20, TimeUnit.MILLISECONDS)) return true
+        }
+        return false
+    }
+
     private enum class ProbeEntry { Explicit, Normal, Recheck, ThirdFailed }
 
     private fun replaceDuringProbe(save: Boolean, beforeFrame: ProbeEntry? = null) = withInviteFile { store, dir ->
@@ -668,7 +686,7 @@ class SocialJoinHeldRuntimeTest {
                         host.deliver(webRef.replace("spaces.example.test", "third.example.test"))
                     }
                     initial.finish()
-                    assertTrue("old probe must resume before advancing", resumed.await(5, TimeUnit.SECONDS))
+                    assertTrue("old probe must resume before advancing", awaitWithoutFrame(resumed))
                     // A main-thread barrier after the continuation, while the frame is still paused.
                     host.onActivity { assertEquals(1L, it.journalOpenSequenceForTest()) }
                     assertTrue(store.read() == webRef && loadedUrls.isEmpty())
@@ -742,7 +760,7 @@ class SocialJoinHeldRuntimeTest {
             val resumed = CountDownLatch(1)
             if (deny) PhoneJournalTestHooks.onSocialProbeResumed = { resumed.countDown() }
             delayed.finish()
-            if (deny) assertTrue(resumed.await(5, TimeUnit.SECONDS))
+            if (deny) assertTrue(awaitWithoutFrame(resumed))
             composeRule.waitForIdle()
             if (deny) {
                 assertTrue(store.read() == plcRef && loadedUrls.isEmpty())
