@@ -7,6 +7,7 @@
 ### Changed
 
 - the app icon on your watch is now the sun on black.
+- glow on your watch now shows in your watch's language, in nine languages besides english, instead of only english.
 
 ### Fixed
 
