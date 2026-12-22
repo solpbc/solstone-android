@@ -4,7 +4,7 @@ android.wear.another.app.may.be.using.the.microphone.this.session.keeps.trying.u
 
 android.wear.app.name = solstone
 
-android.wear.audio.interrupted = ఆడియో అంతరాయం అయింది
+android.wear.audio.interrupted = ఆడియోకు అంతరాయం కలిగింది
 
 android.wear.audio.needs.attention = ఆడియోకు శ్రద్ధ కావాలి
 
@@ -206,7 +206,7 @@ android.calendar.allow.calendar.access.preview.events = మీ ఈవెంట�
 android.calendar.bringing.state.importcompleted.state.importtotal =
     { $done ->
         [one] { $total } లో { $done } తీసుకొస్తోంది
-       *[other] { $total } లో { $done } తీసుకొస్తున్నాయి
+       *[other] { $total } లో { $done } తీసుకొస్తోంది
     }
 
 android.calendar.calendar.brings.events.phone.can = ఈ ఫోన్ చదివే ఈవెంట్‌లను క్యాలెండర్ తీసుకొస్తుంది, నోట్‌లు, ప్రదేశాలు, ఆహ్వానితులు, సెలవులు, పుట్టినరోజులతో సహా. అవి మీ జర్నల్‌కు వెళ్తాయి.
@@ -225,7 +225,7 @@ android.calendar.journal.needs.update.before.these = ఈ ఈవెంట్‌�
 
 android.calendar.last.check.checkedat = చివరి సరిచూపు { $checkedat }
 
-android.calendar.last.check.couldn.t.finish = చివరి సరిచూపు పూర్తి చేయలేకపోయింది. క్యాలెండర్ యాక్సెస్, ఖాళీ చోటు సరిచూసి మళ్ళీ ప్రయత్నించండి.
+android.calendar.last.check.couldn.t.finish = చివరి సరిచూపు పూర్తి కాలేదు. క్యాలెండర్ యాక్సెస్, ఖాళీ చోటు సరిచూసి మళ్ళీ ప్రయత్నించండి.
 
 android.calendar.last.n30.days = గత 30 రోజులు
 
@@ -277,17 +277,17 @@ android.gap.not.run = నడవలేదు
 
 android.gap.saturday = శనివారం
 
-android.gap.seen = చూసింది
+android.gap.seen = చూశారు
 
 android.gap.some.what.shared.didn.t = మీరు పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
 android.gap.some.what.shared.since.weekdayname = మీరు { $earliest } నుంచి పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.since.yesterday = మీరు నిన్న నుండి పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
+android.gap.some.what.shared.since.yesterday = మీరు నిన్న నుండి పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
 android.gap.some.what.shared.today.didn = మీరు ఈ రోజు పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
-android.gap.some.what.shared.weekdayname.day = మీరు { $day } రోజున పంచుకున్నదానిలో కొంత దానికి చేరలేదు.
+android.gap.some.what.shared.weekdayname.day = మీరు { $day } రోజున పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
 android.gap.some.what.shared.yesterday.didn = మీరు నిన్న పంచుకున్నదానిలో కొంత మీ జర్నల్‌కు చేరలేదు.
 
@@ -782,7 +782,7 @@ android.obsidian.anotherdevicehassynced = మరొక పరికరం ఈ �
 android.obsidian.bringingnotes =
     { $done ->
         [one] { $total } లో { $done } నోట్ తీసుకువస్తోంది
-       *[other] { $total } లో { $done } నోట్‌లు తీసుకువస్తున్నాయి
+       *[other] { $total } లో { $done } నోట్‌లు తీసుకువస్తోంది
     }
 
 android.obsidian.changes =
@@ -1770,9 +1770,9 @@ android.folders.preview.estimate.line = { $segments } · { $days } · { $thought
 
 android.folders.preview.gloss = 5 నిమిషాల్లో మారిన ఫైళ్లు ఒకే సెగ్మెంట్‌లోకి వస్తాయి. వివరాలు మాత్రమే ఉన్న ఫైళ్లకు ఆలోచనలు అవసరం లేదు.
 
-android.folders.preview.unpaired = అంచనా చూడటానికి జర్నల్‌ను కనెక్ట్ చేయండి. ఇప్పుడే నిర్ధారించవచ్చు. ఫైళ్లు ఈ పరికరంలో వేచి ఉంటాయి.
+android.folders.preview.unpaired = అంచనా చూడటానికి జర్నల్‌ను కనెక్ట్ చేయండి. అయినా నిర్ధారించవచ్చు. ఫైళ్లు ఈ పరికరంలో వేచి ఉంటాయి.
 
-android.folders.preview.offline = మీ జర్నల్ ఆఫ్‌లైన్‌లో ఉండగా అంచనా అందుబాటులో ఉండదు. ఇప్పుడే నిర్ధారించవచ్చు. ఫైళ్లు ఈ పరికరంలో వేచి ఉంటాయి.
+android.folders.preview.offline = మీ జర్నల్ ఆఫ్‌లైన్‌లో ఉండగా అంచనా అందుబాటులో ఉండదు. అయినా నిర్ధారించవచ్చు. ఫైళ్లు ఈ పరికరంలో వేచి ఉంటాయి.
 
 android.folders.preview.scope = ఉపఫోల్డర్‌లు కూడా చేరతాయి. పూర్తి కాని డౌన్‌లోడ్‌లు పూర్తయ్యే వరకు వేచి ఉంటాయి. దాచిన ఫైళ్లు దాటవేయబడతాయి.
 
@@ -1842,7 +1842,7 @@ android.addmore.import.from.phone.sub = ఈ ఫోన్ నుండి ఎం�
 
 android.addmore.loading = మీ జర్నల్‌ను సరిచూస్తోంది…
 
-android.addmore.offline.note = ప్రస్తుతం మీ జర్నల్ అందుబాటులో లేదు. ఈ ఫోన్‌లోని మూలాలు ఇంకా పనిచేస్తాయి, అది తిరిగి వచ్చాక మీ జర్నల్‌ను తెరవవచ్చు.
+android.addmore.offline.note = మీ జర్నల్‌తో ప్రస్తుతం కనెక్ట్ కాలేదు. ఈ ఫోన్‌లోని మూలాలు ఇంకా పనిచేస్తాయి, అది తిరిగి వచ్చాక మీ జర్నల్‌ను తెరవవచ్చు.
 
 android.addmore.search.clear = శోధన క్లియర్ చేయండి
 
@@ -1965,7 +1965,7 @@ android.deck.tile.menu.later = తర్వాతికి జరపండి
 
 android.deck.tile.menu.unpin = హోమ్ నుండి తీసివేయండి
 
-android.deck.tile.offline = కనెక్ట్ అయాక తెరుస్తుంది
+android.deck.tile.offline = కనెక్ట్ అయ్యాక తెరుచుకుంటుంది
 
 android.deck.tile.origin.agent = { $agent } చేసింది
 
@@ -2167,7 +2167,7 @@ android.webtile.notice.closed = ఈ టైల్ మూసుకుంది. �
 
 android.webtile.notice.failed = ఈ టైల్ తెరవలేదు. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
 
-android.webtile.notice.offline = మీ జర్నల్ ఇప్పుడు అందుబాటులో లేదు. ఈ టైల్ తెరవడానికి మళ్ళీ కనెక్ట్ చేయండి.
+android.webtile.notice.offline = మీ జర్నల్‌తో ప్రస్తుతం కనెక్ట్ కాలేదు. ఈ టైల్ తెరవడానికి మళ్ళీ కనెక్ట్ చేయండి.
 
 android.webtile.notice.webview = టైల్‌లు తెరవడానికి Android System WebView కొత్త వెర్షన్ కావాలి.
 
@@ -2455,7 +2455,7 @@ android.wear.glow.note.a.hard.talk = కఠినమైన సంభాషణ
 android.wear.glow.note.a.kind.moment = మంచితనం కనిపించిన క్షణం
 android.wear.glow.note.a.kind.moment.just.now = ఇప్పుడే మంచితనం కనిపించిన క్షణం
 android.wear.glow.note.a.letdown = నిరాశ
-android.wear.glow.note.a.lot = చాలా ఎక్కువ
+android.wear.glow.note.a.lot = చాలా
 android.wear.glow.note.a.milestone = ఒక మైలురాయి
 android.wear.glow.note.a.mistake = ఒక పొరపాటు
 android.wear.glow.note.a.nice.surprise = మంచి ఆశ్చర్యం
