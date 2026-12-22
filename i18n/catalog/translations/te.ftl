@@ -347,7 +347,7 @@ android.import.imports.wait.device.until.connect = మీరు ఒక జర్
 
 android.import.imports.wait.until.confirm.journal = మీరు మీ జర్నల్ మార్క్‌ను నిర్ధారించే వరకు దిగుమతులు వేచి ఉంటాయి.
 
-android.import.imports.wait.until.journal.updated = మీ జర్నల్ అప్‌డేట్ అయే వరకు దిగుమతులు వేచి ఉంటాయి.
+android.import.imports.wait.until.journal.updated = మీ జర్నల్ అప్‌డేట్ అయ్యే వరకు దిగుమతులు వేచి ఉంటాయి.
 
 android.import.journal = జర్నల్‌కు చేరింది.
 
@@ -1957,7 +1957,7 @@ android.journal.join.held.unreachable = ఇప్పుడు మీ జర్�
 
 android.deck.tile.a11y.kind = టైల్
 
-android.deck.tile.a11y.moved = { $count }లో { $position } స్థానానికి జరిపాం
+android.deck.tile.a11y.moved = { $count }లో { $position }వ స్థానానికి తరలింది
 
 android.deck.tile.menu.earlier = ముందుకు జరపండి
 
@@ -1969,7 +1969,7 @@ android.deck.tile.offline = కనెక్ట్ అయ్యాక తెర�
 
 android.deck.tile.origin.agent = { $agent } చేసింది
 
-android.deck.tile.origin.file = ఫైల్ నుండి చేర్చాం
+android.deck.tile.origin.file = ఫైల్ నుండి చేర్చినది
 
 android.deck.tile.origin.record = @{ $handle } నుండి
 
@@ -2511,7 +2511,7 @@ android.wear.glow.note.good.news = మంచి వార్త
 android.wear.glow.note.grateful = కృతజ్ఞతగా
 android.wear.glow.note.had.a.nap = చిన్న కునుకు తీశాను
 android.wear.glow.note.happy = సంతోషంగా
-android.wear.glow.note.hard = కఠినమైనది …
+android.wear.glow.note.hard = కష్టమైనది …
 android.wear.glow.note.headache = తలనొప్పి
 android.wear.glow.note.heading.out = బయటకు వెళ్తున్నాను
 android.wear.glow.note.heavy.day = భారమైన రోజు
