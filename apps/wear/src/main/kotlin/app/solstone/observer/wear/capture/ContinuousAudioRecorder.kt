@@ -29,6 +29,7 @@ import app.solstone.core.watch.courier.WindowPumpStopReason
 import app.solstone.observer.wear.spool.WatchSpoolStore
 import app.solstone.observer.wear.worker.WatchTransferWorker
 import app.solstone.platform.audio.AndroidAacAdtsRemuxer
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -224,7 +225,8 @@ class ContinuousAudioRecorder(
         }
     }
 
-    private fun readFramesLoop(input: InputStream) {
+    private fun readFramesLoop(rawInput: InputStream) {
+        val input = if (rawInput is BufferedInputStream) rawInput else BufferedInputStream(rawInput, 8192)
         val sampleRate = 16000
         val frameDurationMs = 1024L * 1000L / sampleRate // 64 ms
         val headerBuf = ByteArray(7)
@@ -349,7 +351,6 @@ class ContinuousAudioRecorder(
                     for (frame in window.frames) {
                         fos.write(frame.data)
                     }
-                    fos.fd.sync()
                 }
 
                 var remuxSuccess = false

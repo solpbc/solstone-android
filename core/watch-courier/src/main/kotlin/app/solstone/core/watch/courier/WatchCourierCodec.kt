@@ -205,8 +205,8 @@ object WatchCourierCodec {
         val sealGeneration = dis.readLong()
         val segmentId = readBoundedUtf(dis, 512)
         val committedAt = dis.readLong()
-        require(bundleId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "Invalid receipt bundle ID" }
-        require(sha256.matches(Regex("[0-9a-fA-F]{64}"))) { "Invalid receipt digest" }
+        require(bundleId.matches(BUNDLE_ID_PATTERN)) { "Invalid receipt bundle ID" }
+        require(sha256.matches(SHA256_PATTERN)) { "Invalid receipt digest" }
         require(sealGeneration > 0 && segmentId.isNotBlank() && committedAt >= 0) { "Invalid custody receipt" }
         require(dis.read() == -1) { "Trailing receipt bytes" }
         CodecResult.Success(
@@ -274,10 +274,10 @@ object WatchCourierCodec {
     }
 
     private fun validateHeader(header: CourierBundleHeader) {
-        require(header.bundleId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "Invalid bundle ID" }
-        require(header.day.matches(Regex("[0-9]{8}"))) { "Invalid recording day" }
+        require(header.bundleId.matches(BUNDLE_ID_PATTERN)) { "Invalid bundle ID" }
+        require(header.day.matches(DAY_PATTERN)) { "Invalid recording day" }
         LocalDate.parse(header.day, DateTimeFormatter.BASIC_ISO_DATE)
-        require(header.segment.matches(Regex("[0-9]{6}_[1-9][0-9]{0,2}"))) { "Invalid recording key" }
+        require(header.segment.matches(SEGMENT_PATTERN)) { "Invalid recording key" }
         val durationMs = header.endEpochMs - header.startEpochMs
         require(header.endEpochMs > header.startEpochMs && durationMs > 0) { "Invalid recording span" }
         require(header.sealGeneration > 0) { "Invalid seal generation" }
@@ -290,6 +290,11 @@ object WatchCourierCodec {
         val expectedKey = "%02d%02d%02d_%d".format(java.util.Locale.ROOT, start.hour, start.minute, start.second, length)
         require(header.day == expectedDay && header.segment == expectedKey) { "Recording clock fields disagree" }
     }
+
+    private val BUNDLE_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+    private val SHA256_PATTERN = Regex("[0-9a-fA-F]{64}")
+    private val DAY_PATTERN = Regex("[0-9]{8}")
+    private val SEGMENT_PATTERN = Regex("[0-9]{6}_[1-9][0-9]{0,2}")
 
     fun sha256Hex(bytes: ByteArray): String {
         val md = MessageDigest.getInstance("SHA-256")

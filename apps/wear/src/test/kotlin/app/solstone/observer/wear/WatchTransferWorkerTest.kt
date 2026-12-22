@@ -53,4 +53,31 @@ class WatchTransferWorkerTest {
         assertEquals(null, plan.destinationNodeId)
         assertFalse(plan.reschedule)
     }
+
+    @Test
+    fun heldItemCountCountsCorruptBundleAndGlowWithoutHashing() {
+        val dir = java.nio.file.Files.createTempDirectory("watch-held-count-test").toFile()
+        try {
+            val spoolDir = java.io.File(dir, "wear_spool")
+            val glowRoot = java.io.File(dir, "glow")
+            val store = app.solstone.observer.wear.spool.WatchSpoolStore(spoolDir)
+            store.storeBundle("bad", byteArrayOf(0x01, 0x02, 0x03, 0x04))
+            val glowWindow = java.io.File(glowRoot, "sealed/window-1")
+            assertTrue(glowWindow.mkdirs())
+
+            var listThrew = false
+            try {
+                store.listStagedBundles()
+            } catch (_: java.io.IOException) {
+                listThrew = true
+            }
+            assertTrue(listThrew, "Negative twin: listStagedBundles() must throw on corrupt bundle")
+            assertEquals(
+                2,
+                app.solstone.observer.wear.worker.WatchTransferWorker.heldItemCount(store, glowRoot),
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

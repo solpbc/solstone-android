@@ -27,6 +27,7 @@ import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
+import java.io.File
 import java.io.FileInputStream
 import java.io.OutputStream
 import java.io.IOException
@@ -50,11 +51,15 @@ class WatchTransferWorker(
 
     companion object {
         private const val WORK_NAME = "WatchTransferWorker"
+        internal const val GLOW_RECOVERY_WORK_NAME = "WatchGlowRecovery"
 
         private val transferMutex = Mutex()
 
         /** The phone shows one number for everything the watch still holds, glows included. */
         private fun heldGlows(context: Context) = WatchGlow.windows(WatchGlow.root(context.noBackupFilesDir)).size
+
+        internal fun heldItemCount(spoolStore: WatchSpoolStore, glowRoot: File): Int =
+            spoolStore.heldSummary().bundles + WatchGlow.windows(glowRoot).size
 
         /**
          * Asks the phone to check in now, without starting or replacing a transfer. The transfer
@@ -64,7 +69,7 @@ class WatchTransferWorker(
             val app = context.applicationContext
             Thread {
                 runCatching {
-                    val held = WatchSpoolStore(app).listStagedBundles().size + heldGlows(app)
+                    val held = heldItemCount(WatchSpoolStore(app), WatchGlow.root(app.noBackupFilesDir))
                     val node = WearTaskPolicy.await(5) { Wearable.getNodeClient(app).connectedNodes }
                         .sortedWith(compareByDescending<com.google.android.gms.wearable.Node> { it.isNearby }.thenBy { it.id })
                         .firstOrNull()?.id ?: return@runCatching
@@ -77,9 +82,15 @@ class WatchTransferWorker(
         }
 
         fun recoverGlow(context: Context) {
-            WorkManager.getInstance(context).enqueue(
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                GLOW_RECOVERY_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<WatchTransferWorker>().setInitialDelay(5, TimeUnit.MINUTES).build(),
             )
+        }
+
+        fun cancelGlowRecovery(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(GLOW_RECOVERY_WORK_NAME)
         }
 
         fun enqueue(context: Context, urgent: Boolean = false) {
@@ -153,7 +164,7 @@ class WatchTransferWorker(
             // The first check-in counted these; say what is left so the phone doesn't show them as still here.
             if (heldGlows(applicationContext) != before) runCatching {
                 val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION,
-                    store.listStagedBundles().size + heldGlows(applicationContext)).encode()
+                    heldItemCount(store, root)).encode()
                 WearTaskPolicy.await(5) { Wearable.getMessageClient(applicationContext).sendMessage(peer, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
             }
         }

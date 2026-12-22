@@ -508,10 +508,11 @@ internal class GlowCurtain(
             val ctx = host.applicationContext
             runCatching { session.finish(end) }.onFailure { toast(saveError()) }
             WatchSessions.seal.execute {
+                var sealedOk = false
                 try {
-                    runCatching { session.seal() }.onFailure { post { toast(saveError()) } }
+                    sealedOk = runCatching { session.seal() }.onFailure { post { toast(saveError()) } }.isSuccess
                 } finally {
-                    WatchSessions.release(session)
+                    WatchSessions.release(session, root, sealedOk, ctx)
                 }
                 WatchTransferWorker.enqueue(ctx, urgent = true)
             }
@@ -552,7 +553,21 @@ internal object WatchSessions {
     @Synchronized fun open(root: java.io.File) =
         GlowCapture.watch(root, OffsetDateTime.now()).also { live.add(it.id) }
 
-    @Synchronized fun release(session: GlowCapture) { live.remove(session.id) }
+    @Synchronized fun release(
+        session: GlowCapture,
+        root: java.io.File? = null,
+        sealedOk: Boolean = false,
+        context: android.content.Context? = null,
+    ) {
+        live.remove(session.id)
+        if (sealedOk && live.isEmpty() && context != null && root != null) {
+            val activeDir = root.resolve("active")
+            val activeEmpty = !activeDir.exists() || activeDir.listFiles()?.none { it.isDirectory } == true
+            if (activeEmpty) {
+                WatchTransferWorker.cancelGlowRecovery(context)
+            }
+        }
+    }
 
     fun recover(root: java.io.File): Boolean = synchronized(recovery) {
         val abandoned = synchronized(this) {

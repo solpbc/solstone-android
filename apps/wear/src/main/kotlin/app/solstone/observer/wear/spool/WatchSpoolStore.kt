@@ -21,20 +21,58 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.channels.FileChannel
+import java.nio.file.Files
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.util.concurrent.ConcurrentHashMap
 import java.time.ZoneOffset
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-class WatchSpoolStore(
+class WatchSpoolStore internal constructor(
     private val spoolDir: File,
     private val remuxer: AacAdtsRemuxer? = null,
     val processGeneration: String = PROCESS_GENERATION,
+    private val openFrameStream: (File) -> FileOutputStream = { FileOutputStream(it, true) },
+    private val syncOpenFrameStream: (FileOutputStream) -> Unit = { it.fd.sync() },
+    private val decodeStagedBundle: (File) -> StagedWatchBundle? = ::decodeStagedBundleFromDisk,
 ) {
+    constructor(
+        spoolDir: File,
+        remuxer: AacAdtsRemuxer? = null,
+        processGeneration: String = PROCESS_GENERATION,
+    ) : this(
+        spoolDir = spoolDir,
+        remuxer = remuxer,
+        processGeneration = processGeneration,
+        openFrameStream = { FileOutputStream(it, true) },
+        syncOpenFrameStream = { it.fd.sync() },
+        decodeStagedBundle = ::decodeStagedBundleFromDisk,
+    )
+
     companion object {
         val PROCESS_GENERATION: String = UUID.randomUUID().toString()
+        private val BUNDLE_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+        private val META_SESSION_ID = Regex(""""sessionId":\s*"([^"]+)"""")
+        private val META_OWNER_GEN = Regex(""""ownerGeneration":\s*"([^"]+)"""")
+        private val META_UNCLEAN = Regex(""""unclean":\s*(true|false)""")
+        private val META_FIRST_EPOCH = Regex(""""firstFrameEpochMs":\s*(\d+)""")
+        private val META_ZONE_ID = Regex(""""zoneId":\s*"([^"]+)"""")
+        private val META_UTC_OFFSET = Regex(""""utcOffsetSeconds":\s*(-?\d+)""")
+
+        private data class BundleFileStamp(
+            val size: Long,
+            val lastModifiedTime: FileTime,
+            val fileKey: Any,
+        )
+
+        private data class CachedStagedBundle(
+            val stamp: BundleFileStamp,
+            val staged: StagedWatchBundle,
+        )
+
         private class SharedState {
             val lock = Any()
             val recovering = mutableSetOf<String>()
@@ -44,9 +82,36 @@ class WatchSpoolStore(
 
             // The session whose recording clock is already durable in its metadata.
             var clockWrittenFor: String? = null
+
+            // Active append stream for the live session's raw_frames.adts (kept open across frames).
+            var openStreamSessionId: String? = null
+            var openStream: FileOutputStream? = null
+
+            // Stat-validated metadata cache keyed by canonical bundle path.
+            val stagedBundleCache = HashMap<String, CachedStagedBundle>()
         }
         private class LiveSession(val id: String?)
         private val states = ConcurrentHashMap<String, SharedState>()
+
+        internal fun decodeStagedBundleFromDisk(bundleFile: File): StagedWatchBundle? {
+            if (!bundleFile.exists()) return null
+            return try {
+                val bytes = bundleFile.readBytes()
+                when (val decoded = WatchCourierCodec.decodeBundle(bytes.inputStream())) {
+                    is CodecResult.Success -> {
+                        val header = decoded.value.header
+                        StagedWatchBundle(
+                            bundleId = header.bundleId,
+                            sha256 = decoded.value.bundleSha256,
+                            sealGeneration = header.sealGeneration,
+                        )
+                    }
+                    else -> null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     constructor(context: Context) : this(
@@ -93,8 +158,16 @@ class WatchSpoolStore(
         }
     }
 
+    private fun closeOpenStreamLocked() {
+        val prev = shared.openStream
+        shared.openStream = null
+        shared.openStreamSessionId = null
+        if (prev != null) runCatching { prev.close() }
+    }
+
     fun closeLiveSession() {
         return synchronized(shared.lock) {
+            closeOpenStreamLocked()
             if (liveSessionFile.exists()) {
                 shared.liveSession = null
                 liveSessionFile.delete()
@@ -112,6 +185,7 @@ class WatchSpoolStore(
 
     fun startOpenSession(zoneId: ZoneId = ZoneId.systemDefault()): String {
         return synchronized(shared.lock) {
+            closeOpenStreamLocked()
             sessionsDir.mkdirs()
             val sessionId = UUID.randomUUID().toString()
             val sessionDir = File(sessionsDir, ".creating_$sessionId")
@@ -152,9 +226,13 @@ class WatchSpoolStore(
             if (sessionId == currentLive) {
                 return false
             }
+            if (shared.openStreamSessionId == sessionId) {
+                closeOpenStreamLocked()
+            }
             val dirs = listOf(File(sessionsDir, sessionId), File(sessionsDir, "recovering_$sessionId"))
+            val existed = dirs.any { it.exists() }
             val removed = dirs.all { !it.exists() || it.deleteRecursively() }
-            if (sessionsDir.exists()) syncDirectory(sessionsDir)
+            if (existed && sessionsDir.exists()) syncDirectory(sessionsDir)
             return removed
         }
     }
@@ -163,14 +241,28 @@ class WatchSpoolStore(
         return synchronized(shared.lock) {
             val liveId = readLiveSessionId() ?: startOpenSession(zoneId)
             val sessionDir = File(sessionsDir, liveId)
-            if (!sessionDir.exists()) {
-                sessionDir.mkdirs()
-                if (shared.clockWrittenFor == liveId) shared.clockWrittenFor = null
-            }
             val framesFile = File(sessionDir, "raw_frames.adts")
-            FileOutputStream(framesFile, true).use { fos ->
+            var fos = shared.openStream
+            if (shared.openStreamSessionId != liveId || fos == null || !framesFile.exists()) {
+                closeOpenStreamLocked()
+                if (!sessionDir.exists()) {
+                    sessionDir.mkdirs()
+                }
+                if (!File(sessionDir, "session_meta.json").exists() && shared.clockWrittenFor == liveId) {
+                    shared.clockWrittenFor = null
+                }
+                fos = openFrameStream(framesFile)
+                shared.openStream = fos
+                shared.openStreamSessionId = liveId
+            }
+            try {
                 fos.write(frame.data)
-                fos.fd.sync()
+                syncOpenFrameStream(fos)
+            } catch (e: IOException) {
+                shared.openStream = null
+                shared.openStreamSessionId = null
+                runCatching { fos.close() }
+                throw e
             }
 
             // Recovery reads only the recording clock from the metadata (first frame time, zone,
@@ -218,6 +310,9 @@ class WatchSpoolStore(
                 if (sessionId in shared.recovering) return@synchronized null
                 val meta = readSessionMeta(dir)
                 if (!isAlreadyClaimed && meta?.ownerGeneration == processGeneration) return@synchronized null
+                if (shared.openStreamSessionId == sessionId) {
+                    closeOpenStreamLocked()
+                }
                 val claimed = if (isAlreadyClaimed) dir else File(sessionsDir, "recovering_$sessionId").also {
                     if (!dir.renameTo(it)) return@synchronized null
                     syncDirectory(sessionsDir)
@@ -346,12 +441,12 @@ class WatchSpoolStore(
         if (!metaFile.exists()) return null
         return try {
             val text = metaFile.readText(Charsets.UTF_8)
-            val sessionId = Regex(""""sessionId":\s*"([^"]+)"""").find(text)?.groupValues?.get(1) ?: dir.name
-            val ownerGeneration = Regex(""""ownerGeneration":\s*"([^"]+)"""").find(text)?.groupValues?.get(1).orEmpty()
-            val unclean = Regex(""""unclean":\s*(true|false)""").find(text)?.groupValues?.get(1)?.toBoolean() ?: true
-            val firstEpoch = Regex(""""firstFrameEpochMs":\s*(\d+)""").find(text)?.groupValues?.get(1)?.toLongOrNull()
-            val zoneId = Regex(""""zoneId":\s*"([^"]+)"""").find(text)?.groupValues?.get(1) ?: ZoneId.systemDefault().id
-            val utcOffset = Regex(""""utcOffsetSeconds":\s*(-?\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull()
+            val sessionId = META_SESSION_ID.find(text)?.groupValues?.get(1) ?: dir.name
+            val ownerGeneration = META_OWNER_GEN.find(text)?.groupValues?.get(1).orEmpty()
+            val unclean = META_UNCLEAN.find(text)?.groupValues?.get(1)?.toBoolean() ?: true
+            val firstEpoch = META_FIRST_EPOCH.find(text)?.groupValues?.get(1)?.toLongOrNull()
+            val zoneId = META_ZONE_ID.find(text)?.groupValues?.get(1) ?: ZoneId.systemDefault().id
+            val utcOffset = META_UTC_OFFSET.find(text)?.groupValues?.get(1)?.toIntOrNull()
             SessionMeta(
                 sessionId = sessionId,
                 ownerGeneration = ownerGeneration,
@@ -420,9 +515,10 @@ class WatchSpoolStore(
     data class HeldSummary(val bundles: Int, val lostMarker: Boolean)
 
     fun storeBundle(bundleId: String, bundleBytes: ByteArray): File = synchronized(shared.lock) {
-        require(bundleId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")))
+        require(bundleId.matches(BUNDLE_ID_PATTERN))
         val target = File(spoolDir, "bundle_$bundleId.bin")
         atomicWrite(target, bundleBytes)
+        shared.stagedBundleCache.remove(canonicalCacheKey(target))
         target
     }
 
@@ -442,12 +538,14 @@ class WatchSpoolStore(
 
     fun listPendingFiles(): List<File> = synchronized(shared.lock) {
         spoolDir.listFiles { f -> f.isFile && f.name.startsWith("bundle_") && f.name.endsWith(".bin") }
-            ?.sortedWith(compareBy<File>({ recordingStart(it) }, { it.name }))
+            ?.map { file -> file to recordingStart(file) }
+            ?.sortedWith(compareBy<Pair<File, Long>>({ it.second }, { it.first.name }))
+            ?.map { it.first }
             .orEmpty()
     }
 
     private fun recordingStart(file: File): Long = runCatching {
-        file.inputStream().use { input ->
+        file.inputStream().buffered(512).use { input ->
             when (val header = WatchCourierCodec.inspectHeader(input)) {
                 is CodecResult.Success -> header.value.startEpochMs
                 else -> Long.MIN_VALUE
@@ -455,25 +553,50 @@ class WatchSpoolStore(
         }
     }.getOrDefault(Long.MIN_VALUE)
 
-    fun getStagedBundle(bundleFile: File): StagedWatchBundle? {
-        if (!bundleFile.exists()) return null
-        return try {
-            val bytes = bundleFile.readBytes()
-            val decoded = WatchCourierCodec.decodeBundle(bytes.inputStream())
-            when (decoded) {
-                is CodecResult.Success -> {
-                    val header = decoded.value.header
-                    StagedWatchBundle(
-                        bundleId = header.bundleId,
-                        sha256 = decoded.value.bundleSha256,
-                        sealGeneration = header.sealGeneration,
-                    )
-                }
-                else -> null
-            }
-        } catch (_: Exception) {
+    private fun canonicalCacheKey(file: File): String =
+        runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+
+    private fun readBundleStamp(file: File): BundleFileStamp? = try {
+        val attrs = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+        if (!attrs.isRegularFile) {
             null
+        } else {
+            val key = attrs.fileKey()
+            if (key == null) null else BundleFileStamp(attrs.size(), attrs.lastModifiedTime(), key)
         }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun getStagedBundle(bundleFile: File): StagedWatchBundle? {
+        val cacheKey = canonicalCacheKey(bundleFile)
+        if (!bundleFile.exists()) {
+            synchronized(shared.lock) { shared.stagedBundleCache.remove(cacheKey) }
+            return null
+        }
+        val stampBefore = readBundleStamp(bundleFile)
+        if (stampBefore != null) {
+            synchronized(shared.lock) {
+                val cached = shared.stagedBundleCache[cacheKey]
+                if (cached != null && cached.stamp == stampBefore) {
+                    return cached.staged
+                }
+            }
+        }
+        val decoded = decodeStagedBundle(bundleFile)
+        if (decoded == null) {
+            synchronized(shared.lock) { shared.stagedBundleCache.remove(cacheKey) }
+            return null
+        }
+        if (stampBefore != null) {
+            synchronized(shared.lock) {
+                val stampAfter = readBundleStamp(bundleFile)
+                if (stampAfter == stampBefore) {
+                    shared.stagedBundleCache[cacheKey] = CachedStagedBundle(stampAfter, decoded)
+                }
+            }
+        }
+        return decoded
     }
 
     fun listStagedBundles(): List<Pair<File, StagedWatchBundle>> =
@@ -483,19 +606,41 @@ class WatchSpoolStore(
         }
 
     fun deleteBundle(bundleFile: File, receipt: WatchBundleReceipt): Boolean {
-        return synchronized(shared.lock) {
+        val cacheKey = canonicalCacheKey(bundleFile)
+        for (attempt in 0 until 2) {
+            val stampBefore = readBundleStamp(bundleFile)
             val staged = getStagedBundle(bundleFile) ?: return false
-            if (staged.bundleId in shared.recovering) return false
-            return if (WatchBundleReceiptRule.mayDelete(staged, receipt) && retireSession(staged.bundleId)) {
-                val deleted = bundleFile.delete()
-                if (deleted) {
-                    File(spoolDir, "loss_${staged.bundleId}.marker").delete()
-                    syncDirectory(spoolDir)
+            val outcome = synchronized(shared.lock) {
+                if (!bundleFile.exists()) {
+                    shared.stagedBundleCache.remove(cacheKey)
+                    return@synchronized -1
                 }
-                deleted
-            } else {
-                false
+                val verified = if (stampBefore != null) {
+                    val stampNow = readBundleStamp(bundleFile)
+                    if (stampNow != stampBefore) {
+                        shared.stagedBundleCache.remove(cacheKey)
+                        return@synchronized 0
+                    }
+                    staged
+                } else {
+                    decodeStagedBundle(bundleFile) ?: return@synchronized -1
+                }
+                if (verified.bundleId in shared.recovering) return@synchronized -1
+                if (WatchBundleReceiptRule.mayDelete(verified, receipt) && retireSession(verified.bundleId)) {
+                    val deleted = bundleFile.delete()
+                    shared.stagedBundleCache.remove(cacheKey)
+                    if (deleted) {
+                        File(spoolDir, "loss_${verified.bundleId}.marker").delete()
+                        syncDirectory(spoolDir)
+                    }
+                    if (deleted) 1 else -1
+                } else {
+                    -1
+                }
             }
+            if (outcome == 1) return true
+            if (outcome == -1) return false
         }
+        return false
     }
 }

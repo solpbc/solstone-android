@@ -358,4 +358,69 @@ class ContinuousAudioRecorderTest {
 
         pos.close()
     }
+
+    @Test
+    fun bufferedAdtsReadingReducesSyscallsWithByteExactParity() {
+        val tempDir = Files.createTempDirectory("recorder-buffered-adts").toFile()
+        val spoolStore = WatchSpoolStore(tempDir)
+        val context = createTestContext(tempDir)
+
+        val expectedConcat = java.io.ByteArrayOutputStream()
+        val wireBytes = java.io.ByteArrayOutputStream()
+        // Prefix with non-sync junk bytes (including false 0xFF 0x00) to verify sync recovery.
+        wireBytes.write(byteArrayOf(0x00, 0x12, 0xFF.toByte(), 0x00, 0x77, 0xAB.toByte()))
+        for (i in 0 until 20) {
+            val payload = ByteArray(24 + (i % 8)) { ((i * 13 + it) and 0xFF).toByte() }
+            val frame = buildAdtsFrame(payload)
+            expectedConcat.write(frame)
+            wireBytes.write(frame)
+        }
+        val rawStreamBytes = wireBytes.toByteArray()
+        val readCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val allowRead = java.util.concurrent.CountDownLatch(1)
+        val underlying = ByteArrayInputStream(rawStreamBytes)
+        val countingInput = object : InputStream() {
+            override fun read(): Int {
+                allowRead.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                readCalls.incrementAndGet()
+                return underlying.read()
+            }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                allowRead.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                readCalls.incrementAndGet()
+                return underlying.read(b, off, len)
+            }
+        }
+        val fakeDevice = FakeAudioCaptureDevice(
+            initialSilenced = false,
+            customInputStream = countingInput,
+        )
+        val recorder = ContinuousAudioRecorder(
+            context = context,
+            spoolStore = spoolStore,
+            captureDeviceFactory = { fakeDevice },
+            elapsedClock = { System.nanoTime() / 1_000_000L },
+        )
+
+        recorder.start()
+        val sessionId = spoolStore.readLiveSessionId()!!
+        allowRead.countDown()
+        val expected = expectedConcat.toByteArray()
+        val framesFile = File(tempDir, "sessions/$sessionId/raw_frames.adts")
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (System.currentTimeMillis() < deadline &&
+            (recorder.snapshot().terminalReason == null || framesFile.length() < expected.size)
+        ) {
+            Thread.sleep(20)
+        }
+
+        assertEquals(WindowPumpStopReason.SENSOR_FAILURE, recorder.snapshot().terminalReason, "EOF must end with SENSOR_FAILURE")
+        assertTrue(framesFile.isFile, "raw_frames.adts must exist")
+        assertTrue(framesFile.readBytes().contentEquals(expected), "Buffered reader must emit byte-exact concatenated ADTS frames")
+        assertTrue(
+            readCalls.get() <= 4,
+            "BufferedInputStream must collapse 20 ADTS frames into <= 4 underlying read() calls, observed ${readCalls.get()}",
+        )
+    }
 }

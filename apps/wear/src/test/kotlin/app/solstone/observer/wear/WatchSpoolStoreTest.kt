@@ -380,6 +380,310 @@ class WatchSpoolStoreTest {
         assertEquals(listOf("earlier", "later"), store.listStagedBundles().map { it.second.bundleId })
     }
 
+    @Test
+    fun openFrameStreamReusesSingleFdWithPerFrameSyncAndClosesOnLifecycleTransitions() {
+        val dir = Files.createTempDirectory("watch-open-fd-reuse").toFile()
+        val opens = AtomicInteger(0)
+        val syncs = AtomicInteger(0)
+        val openedFds = mutableListOf<java.io.FileDescriptor>()
+        val store = WatchSpoolStore(
+            spoolDir = dir,
+            processGeneration = "p-reuse",
+            openFrameStream = { file ->
+                opens.incrementAndGet()
+                FileOutputStream(file, true).also { openedFds += it.fd }
+            },
+            syncOpenFrameStream = { fos ->
+                syncs.incrementAndGet()
+                fos.fd.sync()
+            },
+        )
+        val startEpoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+        val firstSession = store.startOpenSession(ZoneId.of("UTC"))
+        val expectedBytes = ByteArrayOutputStream()
+        for (i in 0 until 50) {
+            val frame = createValidAdtsFrame(payloadSize = 40 + (i % 10))
+            expectedBytes.write(frame)
+            store.appendOpenFrame(
+                TimestampedAudioFrame(startEpoch + i * 64L, frame, 64L),
+                ZoneId.of("UTC"),
+            )
+            assertTrue(File(dir, "sessions/$firstSession/raw_frames.adts").length() == expectedBytes.size().toLong())
+        }
+        assertEquals(1, opens.get(), "Active session must open raw_frames.adts once across 50 frames")
+        assertEquals(50, syncs.get(), "Per-frame fd.sync() must run on every frame")
+        assertEquals(1, openedFds.size)
+        assertTrue(openedFds[0].valid(), "Active session FD must remain valid across appends")
+
+        // Rotating closes the old session FD and starts a new session.
+        val rotatedOut = store.rotateOpenSession(ZoneId.of("UTC"))
+        assertEquals(firstSession, rotatedOut)
+        assertFalse(openedFds[0].valid(), "rotateOpenSession must close prior open stream FD")
+
+        val secondSession = store.readLiveSessionId()!!
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 50 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
+            ZoneId.of("UTC"),
+        )
+        assertEquals(2, opens.get())
+        assertTrue(openedFds[1].valid())
+
+        // Retiring or sealing an older session must NOT close the newer live session's active FD.
+        val payloadBytes = byteArrayOf(1, 2, 3, 4)
+        val oldHeader = CourierBundleHeader(1, rotatedOut, "20261109", "100000_3", startEpoch, startEpoch + 50 * 64L, "UTC", 0, 1L)
+        val oldBundle = ByteArrayOutputStream().also {
+            WatchCourierCodec.encodeBundle(
+                oldHeader,
+                listOf(CourierFilePayload("audio.m4a", "audio/mp4", WatchCourierCodec.sha256Hex(payloadBytes), 4, payloadBytes)),
+                it,
+            )
+        }.toByteArray()
+        store.sealSessionBundle(rotatedOut, oldBundle)
+        assertTrue(openedFds[1].valid(), "Sealing/retiring an older session must keep the newer live FD open")
+        assertTrue(store.retireSession("nonexistent-session"))
+        assertTrue(openedFds[1].valid())
+
+        // startOpenSession() closes the prior active FD.
+        val thirdSession = store.startOpenSession(ZoneId.of("UTC"))
+        assertFalse(openedFds[1].valid(), "startOpenSession must close prior open stream FD")
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 51 * 64L, createValidAdtsFrame(payloadSize = 40), 64L),
+            ZoneId.of("UTC"),
+        )
+        assertTrue(openedFds[2].valid())
+
+        // closeLiveSession() closes the active FD.
+        store.closeLiveSession()
+        assertFalse(openedFds[2].valid(), "closeLiveSession must close open stream FD")
+
+        // recoverAbandonedSessions() closes any stream still held for the recovered session and recovers all 50 frames.
+        val recDir = Files.createTempDirectory("watch-open-fd-recover").toFile()
+        val recFds = mutableListOf<java.io.FileDescriptor>()
+        val recStore = WatchSpoolStore(
+            spoolDir = recDir,
+            processGeneration = "p-orig",
+            openFrameStream = { file -> FileOutputStream(file, true).also { recFds += it.fd } },
+        )
+        recStore.startOpenSession(ZoneId.of("UTC"))
+        for (i in 0 until 50) {
+            recStore.appendOpenFrame(
+                TimestampedAudioFrame(startEpoch + i * 64L, createValidAdtsFrame(payloadSize = 50), 64L),
+                ZoneId.of("UTC"),
+            )
+        }
+        assertTrue(recFds.single().valid())
+        val copyRemuxer = AacAdtsRemuxer { adts, m4a ->
+            m4a.writeBytes(adts.readBytes())
+            AacRemux(sampleDurationMs = 50 * 64L, outputBytes = adts.length())
+        }
+        val recoverer = WatchSpoolStore(recDir, remuxer = copyRemuxer, processGeneration = "p-next")
+        recoverer.recoverAbandonedSessions()
+        assertFalse(recFds.single().valid(), "recoverAbandonedSessions must close active FD before claiming session")
+        val recovered = recoverer.listStagedBundles().single()
+        val decoded = WatchCourierCodec.decodeBundle(recovered.first.readBytes().inputStream())
+        assertTrue(decoded is CodecResult.Success)
+        assertEquals(startEpoch, decoded.value.header.startEpochMs)
+        assertEquals(startEpoch + 50 * 64L, decoded.value.header.endEpochMs)
+        assertEquals("100000_3", decoded.value.header.segment)
+        assertFalse(thirdSession == secondSession)
+    }
+
+    @Test
+    fun recreatedSessionDirAndWriteErrorReopenCleanly() {
+        val dir = Files.createTempDirectory("watch-open-fd-recreate").toFile()
+        val openedFds = mutableListOf<java.io.FileDescriptor>()
+        var failNextSync = false
+        val store = WatchSpoolStore(
+            spoolDir = dir,
+            processGeneration = "p-rec",
+            openFrameStream = { file -> FileOutputStream(file, true).also { openedFds += it.fd } },
+            syncOpenFrameStream = { fos ->
+                if (failNextSync) {
+                    failNextSync = false
+                    throw java.io.IOException("injected sync failure")
+                }
+                fos.fd.sync()
+            },
+        )
+        val startEpoch = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+        val sessionId = store.startOpenSession(ZoneId.of("UTC"))
+        store.appendOpenFrame(TimestampedAudioFrame(startEpoch, createValidAdtsFrame(payloadSize = 40), 64L), ZoneId.of("UTC"))
+        assertEquals(1, openedFds.size)
+        assertTrue(openedFds[0].valid())
+
+        // Delete and recreate sessions/<liveId> before the next append.
+        val sessionDir = File(dir, "sessions/$sessionId")
+        assertTrue(sessionDir.deleteRecursively())
+        assertTrue(sessionDir.mkdirs())
+        val frameAfterRecreate = createValidAdtsFrame(payloadSize = 48)
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 64L, frameAfterRecreate, 64L),
+            ZoneId.of("UTC"),
+        )
+        assertFalse(openedFds[0].valid(), "Stale FD must be closed after session dir recreation")
+        assertEquals(2, openedFds.size)
+        assertTrue(openedFds[1].valid())
+        assertTrue(File(sessionDir, "raw_frames.adts").readBytes().contentEquals(frameAfterRecreate))
+        assertTrue(File(sessionDir, "session_meta.json").isFile, "session_meta.json must be rewritten after recreation")
+
+        // Injected IOException during sync closes the failed stream, propagates, and allows recovery on next append.
+        failNextSync = true
+        var threwIo = false
+        try {
+            store.appendOpenFrame(
+                TimestampedAudioFrame(startEpoch + 128L, createValidAdtsFrame(payloadSize = 40), 64L),
+                ZoneId.of("UTC"),
+            )
+        } catch (_: java.io.IOException) {
+            threwIo = true
+        }
+        assertTrue(threwIo, "IOException during write/sync must propagate")
+        assertFalse(openedFds[1].valid(), "Failed stream FD must be closed on IOException")
+
+        store.appendOpenFrame(
+            TimestampedAudioFrame(startEpoch + 192L, createValidAdtsFrame(payloadSize = 40), 64L),
+            ZoneId.of("UTC"),
+        )
+        assertEquals(3, openedFds.size)
+        assertTrue(openedFds[2].valid())
+
+        // Recovering the recreated session succeeds cleanly.
+        val copyRemuxer = AacAdtsRemuxer { adts, m4a ->
+            m4a.writeBytes(adts.readBytes())
+            AacRemux(sampleDurationMs = 192L, outputBytes = adts.length())
+        }
+        val recoverer = WatchSpoolStore(dir, remuxer = copyRemuxer, processGeneration = "p-rec-2")
+        recoverer.recoverAbandonedSessions()
+        assertEquals(1, recoverer.listStagedBundles().size)
+    }
+
+    @Test
+    fun stagedBundleCacheReusesMetadataRunsUnlockedAndPreventsStaleReceiptDeletion() {
+        val dir = Files.createTempDirectory("watch-bundle-cache").toFile()
+        val decodes = AtomicInteger(0)
+        val parkInDecode = AtomicReference<Pair<CountDownLatch, CountDownLatch>?>(null)
+        val store = WatchSpoolStore(
+            spoolDir = dir,
+            processGeneration = "p-cache",
+            decodeStagedBundle = { file ->
+                decodes.incrementAndGet()
+                val decoded = WatchSpoolStore.decodeStagedBundleFromDisk(file)
+                parkInDecode.getAndSet(null)?.let { (entered, release) ->
+                    entered.countDown()
+                    assertTrue(release.await(10, TimeUnit.SECONDS))
+                }
+                decoded
+            },
+        )
+        fun encode(id: String, clock: String, epoch: Long, payload: ByteArray, gen: Long = 1L): ByteArray {
+            val header = CourierBundleHeader(1, id, "20261109", clock, epoch, epoch + 300_000L, "UTC", 0, gen)
+            val filePayload = CourierFilePayload("audio.m4a", "audio/mp4", WatchCourierCodec.sha256Hex(payload), payload.size.toLong(), payload)
+            return ByteArrayOutputStream().also { WatchCourierCodec.encodeBundle(header, listOf(filePayload), it) }.toByteArray()
+        }
+
+        val t0 = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+        val bundleV1 = encode("b-cache", "100000_300", t0, byteArrayOf(1, 2, 3, 4))
+        val file = store.storeBundle("b-cache", bundleV1)
+
+        // 1. Repeated getStagedBundle() reuses cached metadata (1 decode).
+        val staged1 = store.getStagedBundle(file)!!
+        val staged2 = store.getStagedBundle(file)!!
+        assertEquals(staged1, staged2)
+        assertEquals(1, decodes.get())
+
+        // 2. Cache miss decode in getStagedBundle() runs OUTSIDE shared.lock.
+        val bundleOther = encode("b-unlocked", "100500_300", t0 + 300_000L, byteArrayOf(5, 6, 7, 8))
+        val otherFile = store.storeBundle("b-unlocked", bundleOther)
+        val liveSession = store.startOpenSession(ZoneId.of("UTC"))
+        val enteredGet = CountDownLatch(1)
+        val releaseGet = CountDownLatch(1)
+        parkInDecode.set(enteredGet to releaseGet)
+        val getFailure = AtomicReference<Throwable?>(null)
+        val getThread = Thread {
+            try {
+                assertNotNull(store.getStagedBundle(otherFile))
+            } catch (t: Throwable) {
+                getFailure.set(t)
+            }
+        }.apply { start() }
+        assertTrue(enteredGet.await(5, TimeUnit.SECONDS))
+        // Must not block while getStagedBundle() is decoding.
+        assertEquals(liveSession, store.readLiveSessionId())
+        store.appendOpenFrame(TimestampedAudioFrame(t0, createValidAdtsFrame(payloadSize = 32), 64L), ZoneId.of("UTC"))
+        releaseGet.countDown()
+        getThread.join(5000)
+        assertEquals(null, getFailure.get())
+
+        // 3. Same-size atomic replacement via storeBundle() evicts/invalidates cache and rejects old receipt.
+        val bundleV2 = encode("b-cache", "100000_300", t0, byteArrayOf(9, 9, 9, 9))
+        assertEquals(bundleV1.size, bundleV2.size)
+        store.storeBundle("b-cache", bundleV2)
+        val oldReceipt = WatchBundleReceipt(1, "b-cache", staged1.sha256, 1L, "seg-old", 1000L)
+        assertFalse(store.deleteBundle(file, oldReceipt), "Old receipt must be rejected after same-size replacement")
+        assertTrue(file.exists(), "Replacement bundle must survive stale receipt")
+
+        // 3b. Out-of-band same-size atomic rename with preserved nanosecond FileTime invalidates cache via fileKey alone.
+        val cachedV2 = store.getStagedBundle(file)!!
+        val beforeAttrs = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+        val bundleV2b = encode("b-cache", "100000_300", t0, byteArrayOf(7, 7, 7, 7))
+        assertEquals(bundleV2.size, bundleV2b.size)
+        val oobTmp = File(dir, ".oob-replace.tmp").apply { writeBytes(bundleV2b) }
+        Files.setLastModifiedTime(oobTmp.toPath(), beforeAttrs.lastModifiedTime())
+        Files.move(oobTmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        val afterAttrs = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+        assertEquals(beforeAttrs.size(), afterAttrs.size())
+        assertEquals(beforeAttrs.lastModifiedTime(), afterAttrs.lastModifiedTime())
+        assertFalse(beforeAttrs.fileKey() == afterAttrs.fileKey(), "Atomic rename must allocate a distinct fileKey")
+        val staleV2Receipt = WatchBundleReceipt(1, "b-cache", cachedV2.sha256, 1L, "seg-v2-stale", 1000L)
+        assertFalse(store.deleteBundle(file, staleV2Receipt), "Out-of-band same-size atomic rename must invalidate cache via fileKey")
+        assertTrue(file.exists())
+
+        // 4. Cold deleteBundle() runs decode OUTSIDE shared.lock AND rejects stale receipt if concurrently replaced mid-decode.
+        val bundleV3a = encode("b-toctou", "101000_300", t0 + 600_000L, byteArrayOf(11, 12, 13, 14))
+        val bundleV3b = encode("b-toctou", "101000_300", t0 + 600_000L, byteArrayOf(21, 22, 23, 24))
+        assertEquals(bundleV3a.size, bundleV3b.size)
+        val toctouFile = store.storeBundle("b-toctou", bundleV3a)
+        val v3aSha = (WatchCourierCodec.decodeBundle(bundleV3a.inputStream()) as CodecResult.Success).value.bundleSha256
+        val v3aReceipt = WatchBundleReceipt(1, "b-toctou", v3aSha, 1L, "seg-toctou", 1000L)
+
+        val enteredDel = CountDownLatch(1)
+        val releaseDel = CountDownLatch(1)
+        parkInDecode.set(enteredDel to releaseDel)
+        val delResult = AtomicReference<Boolean?>(null)
+        val delThread = Thread {
+            delResult.set(store.deleteBundle(toctouFile, v3aReceipt))
+        }.apply { start() }
+        assertTrue(enteredDel.await(5, TimeUnit.SECONDS))
+        // Concurrent append AND concurrent storeBundle() replacement while deleteBundle is mid-decode.
+        store.appendOpenFrame(TimestampedAudioFrame(t0 + 64L, createValidAdtsFrame(payloadSize = 32), 64L), ZoneId.of("UTC"))
+        store.storeBundle("b-toctou", bundleV3b)
+        releaseDel.countDown()
+        delThread.join(5000)
+        assertEquals(false, delResult.get(), "Concurrent replacement during cold deleteBundle must reject stale receipt")
+        assertTrue(toctouFile.exists(), "Concurrently replaced bundle must remain on disk")
+
+        // 5. Warm deleteBundle() rejects sealGeneration mismatch and reuses cached metadata (0 extra decodes) on match.
+        val v2Staged = store.getStagedBundle(file)!!
+        val decodesBeforeDelete = decodes.get()
+        val wrongGenReceipt = WatchBundleReceipt(1, "b-cache", v2Staged.sha256, 2L, "seg-wrong-gen", 2000L)
+        assertFalse(store.deleteBundle(file, wrongGenReceipt), "Receipt with mismatched sealGeneration must be rejected")
+        assertTrue(file.exists())
+        val v2Receipt = WatchBundleReceipt(1, "b-cache", v2Staged.sha256, 1L, "seg-v2", 2000L)
+        assertTrue(store.deleteBundle(file, v2Receipt))
+        assertEquals(decodesBeforeDelete, decodes.get(), "Warm deleteBundle must reuse cached staged bundle metadata")
+        assertFalse(file.exists())
+
+        // 6. Corrupt bundle tie-breaking in listPendingFiles() stays deterministic alongside valid bundles.
+        val corruptA = store.storeBundle("corrupt-a", byteArrayOf(0, 1, 2, 3))
+        val corruptB = store.storeBundle("corrupt-b", byteArrayOf(0, 1, 2, 3))
+        val pendingNames = store.listPendingFiles().map { it.name }
+        assertEquals(
+            listOf(corruptA.name, corruptB.name, otherFile.name, toctouFile.name),
+            pendingNames,
+        )
+        store.closeLiveSession()
+    }
+
     private fun createValidAdtsFrame(payloadSize: Int = 100): ByteArray {
         val frameLength = 7 + payloadSize
         val packet = ByteArray(frameLength)
