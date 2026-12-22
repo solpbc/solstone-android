@@ -111,23 +111,23 @@ class PhoneStatusViewModel(
      * Nothing is marked while the host is stopped. An empty showing marks nothing.
      * A closed gate still becomes a visit and marks nothing.
      */
-    private fun beginVisit() {
+    private fun beginVisit(): Boolean {
+        if (!hostInForeground || !contentVisible || visitActive) return false
+        val loaded = statusState as? LoadState.Loaded ?: return false
         nowEpochMs = clock()
-        if (!hostInForeground || !contentVisible || visitActive) return
-        val loaded = statusState as? LoadState.Loaded ?: return
         val model = loaded.value.status
         if (!model.gateOpen) {
             visitActive = true
             visitLossIds = emptySet()
             visitUnknownKeys = emptySet()
-            return
+            return true
         }
         val lossIds = displayedGapLossIds(model, nowEpochMs, zone)
         val unknownKeys = model.unseenUnknownKeys.toSet()
         visitLossIds = lossIds
         visitUnknownKeys = unknownKeys
         visitActive = true
-        if (lossIds.isEmpty() && unknownKeys.isEmpty()) return
+        if (lossIds.isEmpty() && unknownKeys.isEmpty()) return true
         asyncLoad.load({ markSeen(lossIds, unknownKeys) }) { incoming ->
             if (incoming !is LoadState.Loaded || incoming.value != true) return@load
             if (!visitActive || visitLossIds != lossIds || visitUnknownKeys != unknownKeys) return@load
@@ -146,6 +146,14 @@ class PhoneStatusViewModel(
                 ),
             )
             onGapSeen()
+        }
+        return true
+    }
+
+    private fun advanceNowOnMinuteBoundary() {
+        val now = clock()
+        if (Math.floorDiv(now, 60_000L) != Math.floorDiv(nowEpochMs, 60_000L)) {
+            nowEpochMs = now
         }
     }
 
@@ -199,7 +207,7 @@ class PhoneStatusViewModel(
             if (incoming is LoadState.Loading) return@load
             if (generation == requestedGeneration) {
                 statusState = incoming
-                if (incoming is LoadState.Loaded) beginVisit()
+                if (incoming is LoadState.Loaded && !beginVisit()) advanceNowOnMinuteBoundary()
             }
         }
     }
@@ -228,7 +236,7 @@ class PhoneStatusViewModel(
             readInFlight = false
             if (generation == requestedGeneration) {
                 statusState = incoming
-                if (incoming is LoadState.Loaded) beginVisit()
+                if (incoming is LoadState.Loaded && !beginVisit()) advanceNowOnMinuteBoundary()
             }
             if (trailingRefreshRequested) {
                 trailingRefreshRequested = false

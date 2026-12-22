@@ -87,7 +87,7 @@ fun PhoneAddMorePane(
 
     val journalConfirmed = LocalJournalConfirmed.current
     val byId = sources.associateBy { it.sourceId }
-    val orderedLocalIds = (phoneSourceLabels.keys + sources.map { it.sourceId } + extraSourceIds)
+    val orderedLocalIds = (phoneLocalSourceIds + sources.map { it.sourceId } + extraSourceIds)
         .distinct()
         .filter { id -> journalConfirmed || id != "glow" }
 

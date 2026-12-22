@@ -77,7 +77,7 @@ private val STATUS_SOURCE_PRIORITY: Map<String, Int> = mapOf(
 )
 
 internal fun orderedIntakeStatusIds(sourceOrder: List<String>): List<String> {
-    val base = (sourceOrder.ifEmpty { phoneSourceLabels.keys.toList() } + "import").distinct()
+    val base = (sourceOrder.ifEmpty { phoneLocalSourceIds } + "import").distinct()
     return base.withIndex()
         .sortedWith(compareBy<IndexedValue<String>>({ STATUS_SOURCE_PRIORITY[it.value] ?: 50 }, { it.index }))
         .map { it.value }

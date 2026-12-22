@@ -924,6 +924,167 @@ class PhoneStatusViewModelTest {
         assertEquals(sightings, loaded.value.status.unknownJournals)
     }
 
+    @Test
+    fun statusClockDoesNotAdvanceOnBackgroundForegroundCallOrSameMinuteRoutinePublishes() {
+        val runner = ManualRunner()
+        val poster = ManualPoster()
+        // Minute-aligned epoch (1_762_000_020_000L % 60_000 == 0).
+        var clockNow = 1_762_000_020_000L
+        val viewModel = PhoneStatusViewModel(
+            read = { HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()) },
+            sources = TestSourcesReader,
+            asyncLoad = AsyncLoad(runner, poster),
+            awaitingMarkConfirmation = { false },
+            recoveryCompleted = { true },
+            audioAwaitingCustody = { false },
+            clock = { clockNow },
+        )
+        assertEquals(1_762_000_020_000L, viewModel.nowEpochMs)
+        runner.runNext()
+        poster.runNext()
+
+        // Calling onStatusForeground(true) while !hostInForeground does not advance nowEpochMs.
+        clockNow += 5_000L
+        viewModel.onStatusForeground(true)
+        assertEquals(1_762_000_020_000L, viewModel.nowEpochMs)
+        viewModel.onStatusForeground(false)
+
+        // Routine publish() and refresh() within the same minute leave nowEpochMs unchanged.
+        viewModel.onHostStarted()
+        assertEquals(1_762_000_025_000L, viewModel.nowEpochMs)
+        clockNow = 1_762_000_030_000L
+        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()))
+        runner.runNext()
+        poster.runNext()
+        assertEquals(1_762_000_025_000L, viewModel.nowEpochMs)
+
+        clockNow = 1_762_000_075_000L // +55s from minute start, still same clock minute
+        viewModel.refresh()
+        runner.runNext()
+        poster.runNext()
+        assertEquals(1_762_000_025_000L, viewModel.nowEpochMs)
+
+        // Crossing into the next clock minute (+60s from minute start) advances nowEpochMs.
+        clockNow = 1_762_000_080_000L
+        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()))
+        runner.runNext()
+        poster.runNext()
+        assertEquals(1_762_000_080_000L, viewModel.nowEpochMs)
+
+        // While visitActive, same-minute publish leaves nowEpochMs unchanged; next minute advances it.
+        clockNow = 1_762_000_085_000L
+        viewModel.onStatusForeground(true)
+        assertEquals(1_762_000_085_000L, viewModel.nowEpochMs)
+
+        clockNow = 1_762_000_090_000L
+        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()))
+        runner.runNext()
+        poster.runNext()
+        assertEquals(1_762_000_085_000L, viewModel.nowEpochMs)
+
+        clockNow = 1_762_000_140_000L
+        viewModel.publish(HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()))
+        runner.runNext()
+        poster.runNext()
+        assertEquals(1_762_000_140_000L, viewModel.nowEpochMs)
+
+        // onHostResumed() and onNow() still update immediately within the same minute.
+        clockNow = 1_762_000_145_000L
+        viewModel.onHostResumed()
+        assertEquals(1_762_000_145_000L, viewModel.nowEpochMs)
+        viewModel.onNow(1_762_000_148_000L)
+        assertEquals(1_762_000_148_000L, viewModel.nowEpochMs)
+    }
+
+    @Test
+    fun realVisitStartAdvancesClockWithinSameMinuteBeforeGapSelection() {
+        val runner = ManualRunner()
+        val poster = ManualPoster()
+        // Minute-aligned UTC base so +15s stays strictly inside the same clock minute.
+        val base = 1_762_000_020_000L
+        var clockNow = base
+        val marked = mutableListOf<Pair<Long, Set<String>>>()
+        val loss = PhoneGapLoss(
+            id = "loss-1",
+            capturedEpochMs = base - 10_000L,
+            foundEpochMs = base - 5_000L,
+            seen = false,
+        )
+        lateinit var viewModel: PhoneStatusViewModel
+        viewModel = PhoneStatusViewModel(
+            read = { HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()) },
+            sources = TestSourcesReader,
+            asyncLoad = AsyncLoad(runner, poster),
+            awaitingMarkConfirmation = { false },
+            recoveryCompleted = { true },
+            audioAwaitingCustody = { false },
+            gapStatus = { PhoneGapStatus(losses = listOf(loss), gateOpen = true) },
+            markSeen = { losses, _ ->
+                marked += viewModel.nowEpochMs to losses
+                true
+            },
+            zone = ZoneId.of("UTC"),
+            clock = { clockNow },
+        )
+        // 1. Start foreground visit while LoadState.Loading, then advance within the same minute.
+        viewModel.onHostStarted()
+        viewModel.onStatusForeground(true)
+        clockNow = base + 15_000L
+        runner.runNext()
+        poster.runNext()
+
+        assertEquals(base + 15_000L, viewModel.nowEpochMs)
+        assertEquals(1, runner.pendingCount)
+        runner.runNext()
+        poster.runNext()
+        assertEquals(listOf((base + 15_000L) to setOf("loss-1")), marked)
+
+        // 2. End visit, then start a new visit when already LoadState.Loaded within the same minute.
+        viewModel.onStatusForeground(false)
+        clockNow = base + 30_000L
+        viewModel.onStatusForeground(true)
+        assertEquals(base + 30_000L, viewModel.nowEpochMs)
+
+        // 3. Falsify ordering: a loss from yesterday becomes out-of-window after UTC midnight,
+        // so already-Loaded onStatusForeground(true) must update nowEpochMs BEFORE displayedGapLossIds.
+        val beforeMidnight = java.time.Instant.parse("2025-11-01T23:59:30Z").toEpochMilli()
+        val afterMidnight = java.time.Instant.parse("2025-11-02T00:00:10Z").toEpochMilli()
+        var midnightClock = beforeMidnight
+        val midnightMarked = mutableListOf<Set<String>>()
+        val oldLoss = PhoneGapLoss(
+            id = "old-loss",
+            capturedEpochMs = beforeMidnight - 60_000L,
+            foundEpochMs = beforeMidnight - 30_000L,
+            seen = false,
+        )
+        val midnightVm = PhoneStatusViewModel(
+            read = { HarnessBacklogStatus(HarnessPlStatus.Reachable(200), 0, emptyList()) },
+            sources = TestSourcesReader,
+            asyncLoad = AsyncLoad(runner, poster),
+            awaitingMarkConfirmation = { false },
+            recoveryCompleted = { true },
+            audioAwaitingCustody = { false },
+            gapStatus = { PhoneGapStatus(losses = listOf(oldLoss), gateOpen = true) },
+            markSeen = { losses, _ ->
+                midnightMarked += losses
+                true
+            },
+            zone = ZoneId.of("UTC"),
+            clock = { midnightClock },
+        )
+        runner.runNext()
+        poster.runNext()
+        midnightVm.onHostStarted()
+        // Advance past UTC midnight without onHostResumed() or publish(); old-loss is from day-1.
+        // Note: 7-day window keeps day-1, so advance 8 days so displayedGapLossIds excludes old-loss
+        // ONLY if nowEpochMs = clock() ran BEFORE displayedGapLossIds().
+        midnightClock = afterMidnight + 8L * 86_400_000L
+        midnightVm.onStatusForeground(true)
+        assertEquals(midnightClock, midnightVm.nowEpochMs)
+        assertEquals(0, runner.pendingCount)
+        assertTrue(midnightMarked.isEmpty())
+    }
+
     private fun viewModel(
         runner: ManualRunner,
         poster: ManualPoster,

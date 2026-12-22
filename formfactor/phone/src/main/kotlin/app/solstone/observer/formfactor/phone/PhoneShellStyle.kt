@@ -239,11 +239,11 @@ val ComfortaaBold = FontFamily(Font(R.font.comfortaa_bold, FontWeight.Bold))
  * Only the display/headline/title roles are overridden — body, label and the rest keep
  * the Material defaults, which is what makes this a *pairing* rather than a re-skin.
  */
-fun solstoneTypography(): Typography {
+private val SOLSTONE_TYPOGRAPHY: Typography = run {
     val base = Typography()
     fun brand(style: androidx.compose.ui.text.TextStyle) =
         style.copy(fontFamily = ComfortaaBold, fontWeight = FontWeight.Bold)
-    return base.copy(
+    base.copy(
         displayLarge = brand(base.displayLarge),
         displayMedium = brand(base.displayMedium),
         displaySmall = brand(base.displaySmall),
@@ -258,3 +258,5 @@ fun solstoneTypography(): Typography {
         titleSmall = brand(base.titleSmall),
     )
 }
+
+fun solstoneTypography(): Typography = SOLSTONE_TYPOGRAPHY

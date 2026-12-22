@@ -10,6 +10,7 @@ import app.solstone.core.i18n.PhoneText
 import app.solstone.core.i18n.PhoneTextReader
 import app.solstone.core.i18n.sanitizeLocalesForAndroidCatalog
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 fun primaryLocaleOrDefault(resources: Resources): Locale {
     val locales = resources.configuration.locales
@@ -18,11 +19,19 @@ fun primaryLocaleOrDefault(resources: Resources): Locale {
 
 fun sanitizedCatalogResources(context: Context): Resources {
     val current = context.resources
-    val currentLocales = current.configuration.locales
+    return sanitizedCatalogResources(context, current, Configuration(current.configuration))
+}
+
+internal fun sanitizedCatalogResources(
+    context: Context,
+    current: Resources,
+    currentConfig: Configuration,
+): Resources {
+    val currentLocales = currentConfig.locales
     val original = List(currentLocales.size()) { idx -> currentLocales[idx] }
     val sanitized = sanitizeLocalesForAndroidCatalog(original)
     if (sanitized == original) return current
-    val config = Configuration(current.configuration).apply {
+    val config = Configuration(currentConfig).apply {
         setLocales(LocaleList(*sanitized.toTypedArray()))
     }
     return context.createConfigurationContext(config).resources
@@ -30,20 +39,50 @@ fun sanitizedCatalogResources(context: Context): Resources {
 
 /** Resources selects a supported bundle locale before its plural rules are applied. */
 class AndroidPhoneText(private val context: Context) : PhoneTextReader {
+    private class CachedResources(
+        val rawResources: Resources,
+        val locales: LocaleList,
+        val resolved: Resources,
+    )
+
+    @Volatile
+    private var cachedResources: CachedResources? = null
+
+    private val resourceIds = ConcurrentHashMap<String, Int>()
+
     fun resources(): Resources {
-        val sanitizedRes = sanitizedCatalogResources(context)
-        val selected = Locale.forLanguageTag(sanitizedRes.getString(R.string.phone_catalog_locale))
-        if (primaryLocaleOrDefault(sanitizedRes).toLanguageTag() == selected.toLanguageTag()) {
-            return sanitizedRes
+        val raw = context.resources
+        val currentLocales = raw.configuration.locales
+        val hit = cachedResources
+        if (hit != null && hit.rawResources === raw && hit.locales == currentLocales) {
+            return hit.resolved
         }
-        return context.createConfigurationContext(
-            Configuration(sanitizedRes.configuration).apply { setLocale(selected) },
-        ).resources
+        val snapshotConfig = Configuration(raw.configuration)
+        val snapshotLocales = snapshotConfig.locales
+        val sanitizedRes = sanitizedCatalogResources(context, raw, snapshotConfig)
+        val selected = Locale.forLanguageTag(sanitizedRes.getString(R.string.phone_catalog_locale))
+        val resolved = if (primaryLocaleOrDefault(sanitizedRes).toLanguageTag() == selected.toLanguageTag()) {
+            sanitizedRes
+        } else {
+            context.createConfigurationContext(
+                Configuration(sanitizedRes.configuration).apply { setLocale(selected) },
+            ).resources
+        }
+        cachedResources = CachedResources(raw, snapshotLocales, resolved)
+        return resolved
+    }
+
+    private fun resolveResourceId(key: String): Int {
+        resourceIds[key]?.let { return it }
+        val resolved = phoneResource(key)
+        if (resolved == 0) throw NoSuchElementException(key)
+        resourceIds.putIfAbsent(key, resolved)
+        return resolved
     }
 
     override fun render(id: String, key: String, quantity: Int?, arguments: Array<out Any?>): String {
         val res = resources()
-        val resource = phoneResource(key)
+        val resource = resolveResourceId(key)
         if (res.getResourceTypeName(resource) == "raw") {
             val template = res.openRawResource(resource).bufferedReader(Charsets.UTF_8).use { it.readText() }
             return String.format(primaryLocaleOrDefault(res), template, *arguments)

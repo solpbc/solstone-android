@@ -9,7 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -50,7 +50,7 @@ private fun ApplySystemBarPolarity(variant: ThemeVariant) {
     val lightBars = variant.isLightGround
     val backgroundArgb = SolstoneColorSchemes.scheme(variant).background.toArgb()
     if (view.isInEditMode || activity == null) return
-    SideEffect {
+    DisposableEffect(activity, view, lightBars, backgroundArgb) {
         val controller = WindowCompat.getInsetsController(activity.window, view)
         // isAppearanceLightStatusBars names the BAR, not the icons:
         // true → light bar → dark icons → correct on cream.
@@ -61,5 +61,6 @@ private fun ApplySystemBarPolarity(variant: ThemeVariant) {
         // padded host does not reveal XML Theme.Material.Light
         // in the system-bar region. Not an inset read.
         activity.window.setBackgroundDrawable(ColorDrawable(backgroundArgb))
+        onDispose {}
     }
 }

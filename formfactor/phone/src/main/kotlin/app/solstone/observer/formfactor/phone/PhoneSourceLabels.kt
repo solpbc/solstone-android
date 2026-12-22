@@ -11,22 +11,38 @@ import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.core.watch.courier.WatchCourierStrings
 import app.solstone.observer.harness.SourceWish
 
-internal val phoneSourceLabels: Map<String, String> get() = mapOf(
-    "audio" to phoneText("android.phone.audio"),
-    "location" to phoneText("android.gap.location"),
-    "camera" to phoneText("android.gap.camera"),
-    "screen" to phoneText("android.phone.screen"),
-    "calendar" to phoneText("android.phone.calendar"),
-    "obsidian" to phoneText("android.phone.source.obsidian"),
-    "screenshots" to phoneText("android.screenshots.screenshots"),
-    "folders" to phoneText("android.folders.source.label"),
-    "glow" to phoneText("android.glow.settings.title"),
+internal val phoneLocalSourceIds: List<String> = listOf(
+    "audio",
+    "location",
+    "camera",
+    "screen",
+    "calendar",
+    "obsidian",
+    "screenshots",
+    "folders",
+    "glow",
 )
+
+private fun localSourceLabelOrNull(sourceId: String): String? = when (sourceId) {
+    "audio" -> phoneText("android.phone.audio")
+    "location" -> phoneText("android.gap.location")
+    "camera" -> phoneText("android.gap.camera")
+    "screen" -> phoneText("android.phone.screen")
+    "calendar" -> phoneText("android.phone.calendar")
+    "obsidian" -> phoneText("android.phone.source.obsidian")
+    "screenshots" -> phoneText("android.screenshots.screenshots")
+    "folders" -> phoneText("android.folders.source.label")
+    "glow" -> phoneText("android.glow.settings.title")
+    else -> null
+}
+
+internal val phoneSourceLabels: Map<String, String> get() =
+    phoneLocalSourceIds.associateWith { checkNotNull(localSourceLabelOrNull(it)) }
 
 fun sourceLabel(sourceId: String): String = when (sourceId) {
     WatchCourierStrings.WATCH, WatchCourierProtocol.SOURCE_ID_WATCH_AUDIO -> phoneText("android.phone.source.watch")
     "import" -> phoneText("android.setup.import")
-    else -> phoneSourceLabels[sourceId] ?: sourceId
+    else -> localSourceLabelOrNull(sourceId) ?: sourceId
 }
 
 fun sourceStateCopy(state: SourceState): String = when (state) {

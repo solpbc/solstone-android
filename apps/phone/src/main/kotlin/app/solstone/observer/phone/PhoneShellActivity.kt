@@ -1448,12 +1448,7 @@ class PhoneShellActivity : ComponentActivity() {
      * has left.
      */
     private suspend fun everyWhileStarted(periodMs: Long, block: suspend () -> Unit) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                block()
-                kotlinx.coroutines.delay(periodMs)
-            }
-        }
+        lifecycle.everyWhileStarted(periodMs, block)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1654,7 +1649,6 @@ class PhoneShellActivity : ComponentActivity() {
             val paneState = statusViewModel.paneState()
             val snapshot = (statusState as? LoadState.Loaded)?.value
             val paneSnapshot = (paneState as? LoadState.Loaded)?.value
-            val statusNow = statusViewModel.nowEpochMs
             LaunchedEffect(statusState) { armMidnight() }
             var pairingSnapshot by remember { mutableStateOf(displayedSnapshot()) }
             val destination = segmentDestination(pairingSnapshot, live, confirmedKeyed?.pairing?.instanceId)
@@ -2250,9 +2244,12 @@ class PhoneShellActivity : ComponentActivity() {
                         }
                     }
                 }
-                LaunchedEffect(admitted, statusNow) {
-                    if (admitted != null) withContext(Dispatchers.IO) {
-                        runCatching { admitted.current() }
+                LaunchedEffect(admitted) {
+                    if (admitted != null) {
+                        runKeyedAdmissionLivenessLoop(
+                            lifecycle = lifecycle,
+                            check = { admitted.current() },
+                        )
                     }
                 }
                 LaunchedEffect(approval) {
@@ -2725,7 +2722,9 @@ class PhoneShellActivity : ComponentActivity() {
                     onSkipPhotoLocationsPrompt = { action -> skipPhotoLocationsPrompt(action) },
                     onOpenPhotoLocationsSettings = { openPhotoLocationsAppSettings() },
                 ),
-                LocalPhoneStatusNow provides PhoneStatusNow { statusNow },
+                LocalPhoneStatusNow provides remember(statusViewModel) {
+                    PhoneStatusNow { statusViewModel.nowEpochMs }
+                },
                 LocalJournalConfirmed provides identityConfirmed,
                 LocalPhoneIntake provides intakeSnapshot,
                 LocalPhoneHeldSegments provides PhoneHeldSegmentsBinding(
@@ -4200,5 +4199,27 @@ class PhoneShellActivity : ComponentActivity() {
         const val EXTRA_CAPTURE_STATUS = "solstone.design.status"
         const val EXTRA_CAPTURE_DEFAULT_DETAIL_STATUS = "solstone.design.default-detail-status"
         const val EXTRA_CAPTURE_WINDOW_WIDTH = "solstone.design.window-width"
+    }
+}
+
+internal suspend fun Lifecycle.everyWhileStarted(periodMs: Long, block: suspend () -> Unit) {
+    repeatOnLifecycle(Lifecycle.State.STARTED) {
+        while (true) {
+            block()
+            kotlinx.coroutines.delay(periodMs)
+        }
+    }
+}
+
+internal suspend fun runKeyedAdmissionLivenessLoop(
+    lifecycle: Lifecycle,
+    periodMs: Long = 5_000L,
+    ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    check: () -> Unit,
+) {
+    lifecycle.everyWhileStarted(periodMs) {
+        withContext(ioDispatcher) {
+            runCatching { check() }
+        }
     }
 }
