@@ -612,7 +612,7 @@ android.journal.that.link.isn.t.available = 这个链接在应用里不可用。
 
 android.journal.join.held.checking = 正在检查…
 
-android.journal.join.held.save.failed = 无法保存这份邀请。请重新打开链接再试。
+android.journal.join.held.save.failed = 无法保存这份邀请。重新打开链接再试。
 
 android.journal.join.held.discard.failed = 无法丢弃这份邀请。
 
@@ -1115,7 +1115,7 @@ android.setup.solstone.app.takes.what.share = solstone 应用收下你分享给�
 
 android.setup.sources = 来源
 
-android.setup.today.journal.lives.computer.own = 今天，它在一台你拥有的电脑上。
+android.setup.today.journal.lives.computer.own = 目前，它在一台你拥有的电脑上。
 
 android.setup.welcome.solstone = 欢迎使用 solstone。
 
@@ -1634,7 +1634,7 @@ android.folders.fact.stays = 如果你从文件夹删除文件、暂停或关闭
 
 android.folders.fact.other.on = 对于你未选择的文件类型或应用无法识别的文件，只有文件名和详细信息会进入你的 journal。如果文件太大，或你的 journal 无法读取文件内容，文件夹更新记录里就只有文件名和详细信息。
 
-android.folders.fact.other.off = 只有你选择的文件类型会进入你的 journal。对于无法识别的文件，例如无法读取的转录稿，应用会跳过。如果所选类型的文件太大，或你的 journal 无法读取文件内容，文件夹更新记录里就只有文件名和详细信息。
+android.folders.fact.other.off = 只有你选择的文件类型会进入你的 journal。对于无法识别的文件，例如无法读取的转写，应用会跳过。如果所选类型的文件太大，或你的 journal 无法读取文件内容，文件夹更新记录里就只有文件名和详细信息。
 
 android.folders.items.count =
     { $count ->
@@ -2430,7 +2430,7 @@ android.wear.glow.note.finish.something = 完成某件事
 android.wear.glow.note.funny = 好笑
 android.wear.glow.note.going.to.bed = 要睡了
 android.wear.glow.note.gone = 耗尽
-android.wear.glow.note.good = 好的…
+android.wear.glow.note.good = 好事…
 android.wear.glow.note.good.news = 好消息
 android.wear.glow.note.grateful = 感激
 android.wear.glow.note.had.a.nap = 小睡了一会儿
@@ -2529,7 +2529,7 @@ android.wear.glow.note.i.m.stuck.in.a.feeling = 我困在某种情绪里
 android.wear.glow.note.i.m.stuck.on.a.decision = 我在一个决定上卡住了
 android.wear.glow.note.i.m.stuck.on.a.task = 我在一项任务上卡住了
 android.wear.glow.note.i.m.stuck.with.someone = 跟某人的事卡住了
-android.wear.glow.note.i.m.taking.a.break = 我在休息一下
+android.wear.glow.note.i.m.taking.a.break = 我在休息
 android.wear.glow.note.i.m.thinking.about.family = 我在想家人
 android.wear.glow.note.i.m.thinking.about.home = 我在想家
 android.wear.glow.note.i.m.thinking.about.money = 我在想钱的事
