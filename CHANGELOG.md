@@ -6,9 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.79] - 2026-12-21
+
 ### Changed
 
-- the app icon now has a dark version for dark mode and a version that follows your wallpaper colors if you use themed icons.
+- the app icon has a redrawn sun, and a version that follows your wallpaper colors if you use themed icons.
 
 ### Fixed
 

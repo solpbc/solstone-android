@@ -2,9 +2,12 @@
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-21
+
 ### Changed
 
 - the app icon on your watch is now the sun on black.
+- glow on your watch now shows in your watch's language, in nine languages besides english, instead of only english.
 
 ### Fixed
 

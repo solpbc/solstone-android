@@ -92,8 +92,8 @@ android {
         buildConfigField("boolean", "GLOW", "true")
         minSdk = 26
         targetSdk = 36
-        versionCode = 124
-        versionName = "2.1.78"
+        versionCode = 126
+        versionName = "2.1.79"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The launch age check (Google Play Age Signals). ON for every build, release included:
         // at launch the app asks the store whether a law requires the check, and asks for an age
