@@ -616,7 +616,7 @@ android.journal.join.held.save.failed = 无法保存这份邀请。重新打开�
 
 android.journal.join.held.discard.failed = 无法丢弃这份邀请。
 
-android.journal.join.held.cleanup.failed = 这部手机无法移除已保存的邀请。打开你的 journal 时，这份邀请可能会再次打开。
+android.journal.join.held.cleanup.failed = 这台手机无法移除已保存的邀请。打开你的 journal 时，这份邀请可能会再次打开。
 
 android.journal.join.held.discard = 丢弃邀请
 
@@ -1903,7 +1903,7 @@ android.import.review.scope.pair = { $days } · { $thoughts }
 android.import.review.detail.journal = 正在你的 journal 里等待。预览并确认后即可开始。
 
 android.deck.tile.a11y.kind = 卡片
-android.deck.tile.a11y.moved = 已移到第 { $position } 个，共 { $count } 个
+android.deck.tile.a11y.moved = 已移到第 { $position } 位，共 { $count } 张
 android.deck.tile.menu.earlier = 往前移
 android.deck.tile.menu.later = 往后移
 android.deck.tile.menu.unpin = 从主页移除
@@ -2435,7 +2435,7 @@ android.wear.glow.note.good.news = 好消息
 android.wear.glow.note.grateful = 感激
 android.wear.glow.note.had.a.nap = 小睡了一会儿
 android.wear.glow.note.happy = 开心
-android.wear.glow.note.hard = 艰难的…
+android.wear.glow.note.hard = 艰难的事…
 android.wear.glow.note.headache = 头痛
 android.wear.glow.note.heading.out = 出门了
 android.wear.glow.note.heavy.day = 量多
