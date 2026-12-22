@@ -1,6 +1,6 @@
 {
   "description": "i just went for a ride",
-  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow. \"Ride\" means a bike ride. Name the bike in translation, because the note is read without the menu choice.",
   "surfaces": [
     "wear"
   ],
