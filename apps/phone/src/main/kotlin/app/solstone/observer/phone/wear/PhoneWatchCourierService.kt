@@ -8,11 +8,13 @@ import app.solstone.core.observer.WatchGlow
 import app.solstone.observer.phone.PhoneApplication
 import app.solstone.observer.phone.AgeSignalGate
 import android.content.Context
+import android.os.SystemClock
 import java.io.DataOutputStream
 import app.solstone.core.watch.courier.CodecResult
 import app.solstone.core.watch.courier.WatchCourierHello
 import app.solstone.core.watch.courier.WatchCourierCodec
 import app.solstone.core.watch.courier.WatchCourierProtocol
+import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
 import app.solstone.platform.work.PublishBundleResult
 import app.solstone.platform.work.SyncScheduler
@@ -59,25 +61,31 @@ class PhoneWatchCourierService : WearableListenerService() {
                 WearTaskPolicy.await { Wearable.getMessageClient(this).sendMessage(channel.nodeId, WatchGlow.RECEIPT, receipt) }
                 return
             }
-            val spoolDir = app.filesDir.toPath().resolve("spool")
-            val stagingDir = app.filesDir.toPath().resolve("staging")
-            val database = openSolstonePersistenceDatabase(app)
-            val result = try {
-                val publisher = WatchCustodyPublisher(spoolDir, stagingDir, database.segmentDao())
-                inputStream.use { stream ->
-                    publisher.publish(stream) {
-                        SyncScheduler.enqueueFollowUp(app, MAIN_STREAM)
+            val decodedResult = inputStream.use { stream -> WatchCourierCodec.decodeBundle(stream) }
+            val result = when (decodedResult) {
+                is CodecResult.VersionMismatch -> PublishBundleResult.VersionMismatch(decodedResult.version)
+                is CodecResult.Malformed -> PublishBundleResult.Rejected("Malformed bundle: ${decodedResult.reason}")
+                is CodecResult.Success -> {
+                    if (AgeSignalGate.closed()) return
+                    val spoolDir = app.filesDir.toPath().resolve("spool")
+                    val stagingDir = app.filesDir.toPath().resolve("staging")
+                    val sharedDb = (app as? ObserverApplication)?.persistenceDatabase()
+                    val ownedDb = if (sharedDb == null) openSolstonePersistenceDatabase(app) else null
+                    val database = sharedDb ?: ownedDb!!
+                    try {
+                        val publisher = WatchCustodyPublisher(spoolDir, stagingDir, database.segmentDao())
+                        publisher.publishDecoded(decodedResult.value)
+                    } finally {
+                        ownedDb?.close()
                     }
                 }
-            } finally {
-                database.close()
             }
 
             when (result) {
                 is PublishBundleResult.Ack -> {
-                    PhoneWatchContactStore(this).recordContact(System.currentTimeMillis())
-                    // A previous process may have committed custody just before losing its scheduler callback.
+                    // Schedule follow-up ahead of contact-store fsync so a contact-file error cannot strand custody.
                     SyncScheduler.enqueueFollowUp(app, MAIN_STREAM)
+                    PhoneWatchContactStore(this).recordContact(System.currentTimeMillis())
                     val receiptBytes = WatchCourierCodec.encodeReceipt(result.receipt)
                     WearTaskPolicy.await { Wearable.getMessageClient(this).sendMessage(channel.nodeId, WatchCourierProtocol.MESSAGE_PATH_RECEIPT, receiptBytes) }
                     ensureCourierCapability()
@@ -164,7 +172,7 @@ class PhoneWatchCourierService : WearableListenerService() {
         }
     }
 
-    private fun ensureCourierCapability() = acceptExistingCourierCapability {
+    private fun ensureCourierCapability() = capabilityMemoizer.ensure {
         WearTaskPolicy.await<Void> {
             Wearable.getCapabilityClient(this).addLocalCapability(WatchCourierProtocol.CAPABILITY_COURIER)
         }
@@ -174,6 +182,39 @@ class PhoneWatchCourierService : WearableListenerService() {
         activeChannels.forEach { it.close() }
         activeChannels.clear()
         super.onDestroy()
+    }
+
+    companion object {
+        internal const val CAPABILITY_TTL_MS = 30 * 60_000L
+        private val capabilityMemoizer = CourierCapabilityMemoizer(
+            ttlMs = CAPABILITY_TTL_MS,
+            clockMs = SystemClock::elapsedRealtime,
+        )
+    }
+}
+
+/**
+ * Memoizes dynamic Wear capability registration for [ttlMs] across service bind/unbind cycles.
+ * Retries immediately after transient failures and re-registers on TTL expiry so periodic
+ * heartbeats self-heal if Google Play Services clears dynamic capabilities.
+ */
+internal class CourierCapabilityMemoizer(
+    private val ttlMs: Long,
+    private val clockMs: () -> Long,
+) {
+    private val lock = Any()
+    private var registeredAtMs: Long? = null
+
+    fun ensure(register: () -> Unit) {
+        val now = clockMs()
+        synchronized(lock) {
+            val last = registeredAtMs
+            if (last != null && now - last in 0 until ttlMs) return
+        }
+        acceptExistingCourierCapability(register)
+        synchronized(lock) {
+            registeredAtMs = clockMs()
+        }
     }
 }
 

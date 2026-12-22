@@ -35,6 +35,7 @@ internal class GlowScene(context: Context, garden: Boolean) : View(context) {
     private var peak = 0f
     private var rising = true
     private var closed = false
+    private val frame = Runnable { if (!closed) invalidate() }
     var ambient = false
         set(value) { field = value; invalidate() }
     var words = emptyList<String>()
@@ -114,11 +115,15 @@ internal class GlowScene(context: Context, garden: Boolean) : View(context) {
         canvas.translate((width - side) / 2f, (height - side) / 2f)
         player.draw(canvas, now, side, side)
         canvas.restore()
-        if (animateScene) postInvalidateDelayed(if (ambient) 1000L else 28L)
+        if (animateScene) {
+            removeCallbacks(frame)
+            postDelayed(frame, if (ambient) 1000L else 28L)
+        }
     }
 
     override fun onDetachedFromWindow() {
         closed = true
+        removeCallbacks(frame)
         player.close()
         super.onDetachedFromWindow()
     }

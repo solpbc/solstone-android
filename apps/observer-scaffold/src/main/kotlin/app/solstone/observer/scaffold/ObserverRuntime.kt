@@ -9,6 +9,7 @@ class ObserverRuntime(
     private val appContext: Context?,
     private val spec: FormFactorSpec,
     private val containerFactory: (Context, FormFactorSpec) -> ObserverAppContainer = ::ObserverAppContainer,
+    private val onAfterCloseForTest: () -> Unit = {},
 ) {
     private val lock = Any()
     private var container: ObserverAppContainer? = null
@@ -53,6 +54,7 @@ class ObserverRuntime(
         }
         containers.first?.close()
         containers.second?.close()
+        onAfterCloseForTest()
     }
 
     fun rehydrateFromForegroundServiceStart() {

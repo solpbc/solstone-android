@@ -19,13 +19,19 @@ import java.util.concurrent.atomic.AtomicReference
 internal object GlowCourier {
     private fun cache(context: Context) = AtomicFile(context.noBackupFilesDir.resolve("glow-words"))
     private var challenge: Pair<String, ByteArray>? = null
+    @Volatile private var generation: Long = 0L
     @Volatile var onChange: (() -> Unit)? = null
+
+    fun currentGeneration(): Long = generation
 
     @Synchronized fun cached(context: Context): ByteArray? = runCatching {
         val bytes = cache(context).readFully()
         require(bytes.size >= 68)
         bytes.copyOfRange(32, bytes.size)
     }.getOrNull()
+
+    @Synchronized fun cachedWithGeneration(context: Context): Pair<Long, ByteArray?> =
+        generation to cached(context)
 
     @Synchronized internal fun challengeFor(context: Context, node: String): ByteArray {
         val prior = runCatching { cache(context).readFully() }.getOrNull()
@@ -52,6 +58,7 @@ internal object GlowCourier {
         challenge = null
         cache(context).delete()
         context.getSharedPreferences("glow", 0).edit().clear().apply()
+        generation++
         onChange?.invoke()
     }
 
@@ -88,6 +95,7 @@ internal object GlowCourier {
                     file.failWrite(output)
                     throw error
                 }
+                generation++
                 onChange?.invoke()
             }
             WearTaskPolicy.await { Wearable.getMessageClient(context).sendMessage(channel.nodeId, WatchGlow.ACK, digest) }

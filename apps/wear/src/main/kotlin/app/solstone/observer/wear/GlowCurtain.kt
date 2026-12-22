@@ -7,6 +7,8 @@ import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.*
 import android.widget.*
@@ -21,7 +23,9 @@ import app.solstone.observer.wear.worker.GlowCourier
 import app.solstone.observer.wear.worker.WatchTransferWorker
 import app.solstone.platform.audio.GlowMicrophone
 import java.time.OffsetDateTime
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 internal class GlowCurtain(
@@ -37,7 +41,10 @@ internal class GlowCurtain(
     private var menu: GlowMenu? = null
     private var panelView: View? = null
     private var snapshot: ByteArray? = null
-    private var capture: GlowCapture? = null
+    private var snapshotGen: Long = -1L
+    @Volatile private var capture: GlowCapture? = null
+    private var checkpointInFlight = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var mic: GlowMicrophone? = null
     private var opening = 0L
     private val notes = mutableListOf<WatchNote>()
@@ -111,11 +118,13 @@ internal class GlowCurtain(
                         cancel.recycle()
                         intercept = true
                         if (scene == null) {
-                            if (GlowCourier.cached(host) != null) {
-                                reveal()
+                            val (gen, cached) = GlowCourier.cachedWithGeneration(host)
+                            if (cached != null) {
+                                reveal(gen, cached)
                             } else {
                                 preview = true
                                 snapshot = null
+                                snapshotGen = -1L
                             }
                         }
                     }
@@ -160,11 +169,12 @@ internal class GlowCurtain(
                 return true
             }
             if (amount < 0 && scene == null && face.atTop() && available()) {
-                if (GlowCourier.cached(host) == null) {
+                val (gen, cached) = GlowCourier.cachedWithGeneration(host)
+                if (cached == null) {
                     toastSetupOnce()
                     return true
                 }
-                reveal()
+                reveal(gen, cached)
                 open()
                 return true
             }
@@ -172,10 +182,17 @@ internal class GlowCurtain(
         return super.dispatchGenericMotionEvent(event)
     }
 
-    private fun reveal() {
+    private fun reveal(prefetchedGen: Long? = null, prefetchedData: ByteArray? = null) {
         preview = true
         back.isEnabled = true
-        snapshot = GlowCourier.cached(host)
+        if (prefetchedGen != null) {
+            snapshotGen = prefetchedGen
+            snapshot = prefetchedData
+        } else {
+            val (gen, cached) = GlowCourier.cachedWithGeneration(host)
+            snapshotGen = gen
+            snapshot = cached
+        }
         scene = GlowScene(host, prefs.getBoolean("garden", false)).also {
             ViewCompat.addAccessibilityAction(it, copy.text(WatchMessage.GLOW_CLOSE)) { _, _ -> close(); true }
             addView(it, 0, LayoutParams(-1, -1))
@@ -186,6 +203,15 @@ internal class GlowCurtain(
         if (cached != null && cached.size >= 36 && hasMic() &&
             prefs.getString("guided", null) == cached.copyOfRange(0, 36).decodeToString()
         ) scene?.ground(false)
+    }
+
+    private fun snapshotStillCurrent(data: ByteArray?): Boolean {
+        if (data == null) return false
+        if (GlowCourier.currentGeneration() == snapshotGen) return true
+        val (gen, latest) = GlowCourier.cachedWithGeneration(host)
+        if (!data.contentEquals(latest)) return false
+        snapshotGen = gen
+        return true
     }
 
     private fun open() {
@@ -199,7 +225,7 @@ internal class GlowCurtain(
             toastSetupOnce()
             return
         }
-        if (!data.contentEquals(GlowCourier.cached(host))) return close()
+        if (!snapshotStillCurrent(data)) return close()
         preview = false
         // Commit the handoff before night covers the face, even on first use.
         val key: String
@@ -304,7 +330,7 @@ internal class GlowCurtain(
 
     private fun begin() {
         startOnFocus = false
-        if (scene == null || !available() || !snapshot.contentEquals(GlowCourier.cached(host)) ||
+        if (scene == null || !available() || !snapshotStillCurrent(snapshot) ||
             host.getSystemService(KeyguardManager::class.java).isDeviceLocked) return close()
         if (started) {
             if (night) {
@@ -316,6 +342,7 @@ internal class GlowCurtain(
             started = true
             keepScreenOn = true
             opening = SystemClock.elapsedRealtimeNanos()
+            checkpointInFlight = AtomicBoolean(false)
             capture = WatchSessions.open(root)
             prefs.edit().putBoolean("garden", !prefs.getBoolean("garden", false)).apply()
             WatchTransferWorker.recoverGlow(host.applicationContext)
@@ -330,10 +357,19 @@ internal class GlowCurtain(
         override fun run() {
             val session = capture ?: return
             if (host.getSystemService(KeyguardManager::class.java).isDeviceLocked) return close()
-            try {
-                if (night) session.checkpoint(elapsed())
-                postDelayed(this, 1000)
-            } catch (_: Exception) { failed() }
+            if (night) {
+                val at = elapsed()
+                val inFlight = checkpointInFlight
+                WatchGlowSessionIo.submitCheckpoint(
+                    executor = WatchSessions.seal,
+                    inFlight = inFlight,
+                    isActive = { capture === session },
+                    checkpoint = { session.checkpoint(at) },
+                    postToMain = { block -> mainHandler.post(block) },
+                    onFailure = ::failed,
+                )
+            }
+            postDelayed(this, 1000)
         }
     }
 
@@ -506,16 +542,14 @@ internal class GlowCurtain(
         mic = null
         if (session != null) {
             val ctx = host.applicationContext
-            runCatching { session.finish(end) }.onFailure { toast(saveError()) }
-            WatchSessions.seal.execute {
-                var sealedOk = false
-                try {
-                    sealedOk = runCatching { session.seal() }.onFailure { post { toast(saveError()) } }.isSuccess
-                } finally {
-                    WatchSessions.release(session, root, sealedOk, ctx)
-                }
-                WatchTransferWorker.enqueue(ctx, urgent = true)
-            }
+            WatchGlowSessionIo.submitFinishAndSeal(
+                executor = WatchSessions.seal,
+                finish = { session.finish(end) },
+                seal = { session.seal() },
+                onError = { mainHandler.post { toast(saveError()) } },
+                onRelease = { sealedOk -> WatchSessions.release(session, root, sealedOk, ctx) },
+                onEnqueue = { WatchTransferWorker.enqueue(ctx, urgent = true) },
+            )
         }
         if (holdingRecorder) WearCaptureForegroundService.leaveGlow()
         holdingRecorder = false
@@ -528,6 +562,7 @@ internal class GlowCurtain(
         scene?.let { removeView(it) }
         scene = null
         snapshot = null
+        snapshotGen = -1L
         notes.clear()
         words = emptyList()
         preview = false
@@ -574,5 +609,56 @@ internal object WatchSessions {
             root.resolve("active").listFiles().orEmpty().filter { it.name !in live }
         }
         GlowCapture.recover(root) { it in abandoned }
+    }
+}
+
+/** Serializes Wear Glow periodic checkpoints and close-time finish/seal off the UI thread. */
+internal object WatchGlowSessionIo {
+    fun submitCheckpoint(
+        executor: Executor,
+        inFlight: AtomicBoolean,
+        isActive: () -> Boolean,
+        checkpoint: () -> Unit,
+        postToMain: (() -> Unit) -> Unit,
+        onFailure: () -> Unit,
+    ): Boolean {
+        if (!inFlight.compareAndSet(false, true)) return false
+        executor.execute {
+            try {
+                if (!isActive()) return@execute
+                checkpoint()
+            } catch (_: Exception) {
+                if (isActive()) {
+                    postToMain {
+                        if (isActive()) onFailure()
+                    }
+                }
+            } finally {
+                inFlight.set(false)
+            }
+        }
+        return true
+    }
+
+    fun submitFinishAndSeal(
+        executor: Executor,
+        finish: () -> Unit,
+        seal: () -> Unit,
+        onError: () -> Unit,
+        onRelease: (sealedOk: Boolean) -> Unit,
+        onEnqueue: () -> Unit,
+    ) {
+        executor.execute {
+            var sealedOk = false
+            try {
+                val finished = runCatching { finish() }.onFailure { onError() }.isSuccess
+                if (finished) {
+                    sealedOk = runCatching { seal() }.onFailure { onError() }.isSuccess
+                }
+            } finally {
+                onRelease(sealedOk)
+            }
+            onEnqueue()
+        }
     }
 }

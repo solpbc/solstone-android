@@ -86,6 +86,8 @@ class ObserverAppContainer(
     private val spec: FormFactorSpec,
     private val syncFailureReporter: (String, Throwable) -> Unit = { _, _ -> },
     private val gapListener: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    private val database: SolstonePersistenceDatabase = openSolstonePersistenceDatabase(context),
+    private val ownsDatabase: Boolean = true,
 ) : ObserverRuntimeContainer {
     override val cameraLock = SingleHolderCameraLock()
     override val captureAuthority = VisibleCaptureOwnerRegistry()
@@ -120,7 +122,6 @@ class ObserverAppContainer(
         foldersPaused = { foldersPaused() },
         gapListener = gapListener,
     )
-    private val database: SolstonePersistenceDatabase = openSolstonePersistenceDatabase(context)
     private val spoolDir = context.filesDir.toPath().resolve("spool")
     fun dismissScreenFailure() {
         captureSetup.dismissScreenFailure()
@@ -550,7 +551,7 @@ class ObserverAppContainer(
         runCatching { controller.stop() }
         background.shutdown()
         runCatching { background.awaitTermination(2, TimeUnit.SECONDS) }
-        database.close()
+        if (ownsDatabase) database.close()
     }
 
     /**

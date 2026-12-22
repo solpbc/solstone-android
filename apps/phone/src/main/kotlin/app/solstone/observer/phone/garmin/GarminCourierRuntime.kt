@@ -13,6 +13,7 @@ import app.solstone.core.watch.courier.GarminSlv3Protocol
 import app.solstone.core.watch.courier.SunZonePointLookup
 import app.solstone.observer.phone.AgeSignalGate
 import app.solstone.observer.phone.wear.PhoneWatchContactStore
+import app.solstone.observer.scaffold.ObserverApplication
 import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
 import app.solstone.platform.work.PublishBundleResult
 import app.solstone.platform.work.SyncScheduler
@@ -326,14 +327,17 @@ object GarminCourierRuntime {
     }
 
     private fun commitToWatchCustody(appCtx: Context, bundle: DecodedBundle): GarminSlabSpool.CommitOutcome {
+        if (AgeSignalGate.closed()) {
+            return GarminSlabSpool.CommitOutcome.Failed("age_gate_closed")
+        }
         val spoolPath = appCtx.filesDir.toPath().resolve("spool")
         val stagingPath = appCtx.filesDir.toPath().resolve("staging")
-        val database = openSolstonePersistenceDatabase(appCtx)
+        val sharedDb = (appCtx as? ObserverApplication)?.persistenceDatabase()
+        val ownedDb = if (sharedDb == null) openSolstonePersistenceDatabase(appCtx) else null
+        val database = sharedDb ?: ownedDb!!
         return try {
             val publisher = WatchCustodyPublisher(spoolPath, stagingPath, database.segmentDao())
-            val res = publisher.publishDecoded(bundle) {
-                SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
-            }
+            val res = publisher.publishDecoded(bundle)
             if (res is PublishBundleResult.Ack) {
                 SyncScheduler.enqueueFollowUp(appCtx, MAIN_STREAM)
             }
@@ -341,7 +345,7 @@ object GarminCourierRuntime {
         } catch (t: Throwable) {
             GarminSlabSpool.CommitOutcome.Failed(t.javaClass.simpleName)
         } finally {
-            database.close()
+            ownedDb?.close()
         }
     }
 

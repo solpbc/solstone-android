@@ -15,19 +15,22 @@ private fun primaryWatchLocaleOrDefault(resources: Resources): Locale {
     return if (locales.isEmpty) Locale.US else locales[0]
 }
 
-internal fun watchLocalizedResources(context: Context): Resources =
-    sanitizeWatchResources(context.resources, context)
+internal fun watchLocalizedResources(context: Context): Resources {
+    val raw = context.resources
+    return sanitizeWatchResources(raw, Configuration(raw.configuration), context)
+}
 
 private fun sanitizeWatchResources(
     current: Resources,
+    currentConfig: Configuration = Configuration(current.configuration),
     context: Context? = WearApp.appContext,
 ): Resources {
-    val currentLocales = current.configuration.locales
+    val currentLocales = currentConfig.locales
     val original = List(currentLocales.size()) { idx -> currentLocales[idx] }
     val sanitized = sanitizeLocalesForAndroidCatalog(original)
     if (sanitized == original) return current
     val hostContext = context ?: return current
-    val config = Configuration(current.configuration).apply {
+    val config = Configuration(currentConfig).apply {
         setLocales(LocaleList(*sanitized.toTypedArray()))
     }
     return hostContext.createConfigurationContext(config).resources
@@ -61,7 +64,27 @@ internal class AndroidWatchCopy private constructor(
             .apply { isGroupingUsed = false }.format(value)
 
     companion object {
-        fun from(context: Context): AndroidWatchCopy =
-            AndroidWatchCopy(watchLocalizedResources(context), preSanitized = true)
+        private class CachedCopy(
+            val rawResources: Resources,
+            val locales: LocaleList,
+            val copy: AndroidWatchCopy,
+        )
+
+        @Volatile
+        private var cached: CachedCopy? = null
+
+        fun from(context: Context): AndroidWatchCopy {
+            val raw = context.resources
+            val currentLocales = raw.configuration.locales
+            val hit = cached
+            if (hit != null && hit.rawResources === raw && hit.locales == currentLocales) {
+                return hit.copy
+            }
+            val snapConfig = Configuration(raw.configuration)
+            val snapLocales = snapConfig.locales
+            val copy = AndroidWatchCopy(sanitizeWatchResources(raw, snapConfig, context), preSanitized = true)
+            cached = CachedCopy(raw, snapLocales, copy)
+            return copy
+        }
     }
 }

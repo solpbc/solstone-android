@@ -28,7 +28,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.solstone.platform.work.syncStores
+import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal fun guidedFor(pair: String?, acknowledged: String?): Boolean =
@@ -69,8 +71,22 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     private val main = Handler(Looper.getMainLooper())
     var revoke: (() -> Unit)? = null
     private val watches = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val watchNotifyQueued = AtomicBoolean(false)
+    private val watchNotifyGate = WatchSnapshotNotifyGate(
+        readSnapshot = { delivery.watchSnapshot() },
+        notifyWatch = { wearUpdate(app) },
+        onReadError = { error ->
+            PhoneDiagLog.appendRaw("kind=glow action=watch_snapshot_read_failed error=${error.javaClass.simpleName}")
+        },
+    )
+
     private fun notifyWatches() {
-        watches.execute { wearUpdate(app) }
+        if (watchNotifyQueued.compareAndSet(false, true)) {
+            watches.execute {
+                watchNotifyQueued.set(false)
+                watchNotifyGate.check()
+            }
+        }
     }
 
     val delivery: GlowDelivery = GlowDelivery(root) {
@@ -233,5 +249,38 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         if (reconcile() != fingerprint) return GlowResult.CHANGED
         val outcome = delivery.sync(client, fingerprint) { current() && authorized() == fingerprint }
         return outcome
+    }
+}
+
+/**
+ * Gates watch refresh notifications on actual changes to the watch Glow snapshot digest.
+ * Runs off the caller/main thread; transient read failures are isolated without poisoning
+ * prior digest state or emitting spurious notifications.
+ */
+internal class WatchSnapshotNotifyGate(
+    private val readSnapshot: () -> ByteArray?,
+    private val notifyWatch: () -> Unit,
+    private val onReadError: (Exception) -> Unit = {},
+) {
+    private var notifiedOnce = false
+    private var lastHash: ByteArray? = null
+
+    fun check() {
+        val snapshot = try {
+            readSnapshot()
+        } catch (error: Exception) {
+            onReadError(error)
+            return
+        }
+        val nextHash = snapshot?.let { MessageDigest.getInstance("SHA-256").digest(it) }
+        val same = notifiedOnce && (
+            (lastHash == null && nextHash == null) ||
+                (lastHash != null && nextHash != null && lastHash.contentEquals(nextHash))
+            )
+        if (!same) {
+            notifiedOnce = true
+            lastHash = nextHash
+            notifyWatch()
+        }
     }
 }

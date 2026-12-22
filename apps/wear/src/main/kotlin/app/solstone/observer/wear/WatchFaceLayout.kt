@@ -95,6 +95,9 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
     }
     private var ambient = false
     private var style: WatchControlStyle? = null
+    private var lastModel: WatchFaceModel? = null
+    private var lastAmbient: Boolean? = null
+    private var headerTextSizeSp: Float = 30f
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -141,6 +144,9 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
     }
 
     internal fun show(model: WatchFaceModel) {
+        if (model == lastModel && ambient == lastAmbient) return
+        lastModel = model
+        lastAmbient = ambient
         if (style != model.controlStyle) {
             style = model.controlStyle
             when (model.controlStyle) {
@@ -166,7 +172,11 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         }
 
         setIfChanged(header, model.header)
-        header.textSize = if (model.headerSub != null) 30f else 18f
+        val targetHeaderSp = if (model.headerSub != null) 30f else 18f
+        if (headerTextSizeSp != targetHeaderSp) {
+            headerTextSizeSp = targetHeaderSp
+            header.textSize = targetHeaderSp
+        }
         headerSub.visibility = if (model.headerSub == null) View.GONE else View.VISIBLE
         model.headerSub?.let { setIfChanged(headerSub, it) }
         headerBox.contentDescription = model.headerSpoken
@@ -175,11 +185,12 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
             rows.removeAllViews()
             model.rows.forEach { _ -> rows.addView(row(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) }) }
         }
+        val copy = AndroidWatchCopy.from(context)
         model.rows.forEachIndexed { i, (label, value) ->
             val line = rows.getChildAt(i) as LinearLayout
             setIfChanged(line.getChildAt(0) as TextView, label)
             setIfChanged(line.getChildAt(1) as TextView, value)
-            line.contentDescription = AndroidWatchCopy.from(context).text(WatchMessage.ROW_SPOKEN, label, value)
+            line.contentDescription = copy.text(WatchMessage.ROW_SPOKEN, label, value)
         }
 
         nextStep.visibility = if (model.nextStep == null) View.GONE else View.VISIBLE

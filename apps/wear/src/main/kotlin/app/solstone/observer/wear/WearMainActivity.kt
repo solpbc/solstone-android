@@ -33,17 +33,29 @@ class WearMainActivity : ComponentActivity() {
     private var pendingStartUntil = 0L
     private var ambient = false
     private val spool by lazy { WatchSpoolStore(applicationContext) }
+    private val peerStatusStore by lazy { WatchPeerStatusStore(this) }
     private val tick = object : Runnable {
         override fun run() {
-            render()
-            if (!ambient) handler.postDelayed(this, 1_000L)
+            val nextDelayMs = render()
+            if (!ambient) handler.postDelayed(this, nextDelayMs)
         }
+    }
+    private val stateRefresh = Runnable {
+        if (!ambient && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            handler.removeCallbacks(tick)
+            handler.post(tick)
+        }
+    }
+    private val serviceStateListener: () -> Unit = {
+        handler.removeCallbacks(stateRefresh)
+        handler.post(stateRefresh)
     }
     private val ambientObserver by lazy {
         AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
                 ambient = true
                 curtain.ambient(true)
+                handler.removeCallbacks(stateRefresh)
                 handler.removeCallbacks(tick)
                 face.setAmbient(true, ambientDetails.deviceHasLowBitAmbient, ambientDetails.burnInProtectionRequired)
             }
@@ -52,6 +64,7 @@ class WearMainActivity : ComponentActivity() {
                 ambient = false
                 curtain.ambient(false)
                 face.setAmbient(false)
+                handler.removeCallbacks(stateRefresh)
                 handler.removeCallbacks(tick)
                 handler.post(tick)
             }
@@ -78,6 +91,8 @@ class WearMainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        WearCaptureForegroundService.onStateChanged = serviceStateListener
+        handler.removeCallbacks(stateRefresh)
         handler.removeCallbacks(tick)
         handler.post(tick)
         WatchTransferWorker.checkIn(applicationContext)
@@ -88,6 +103,10 @@ class WearMainActivity : ComponentActivity() {
     }
     override fun onPause() {
         curtain.pause()
+        if (WearCaptureForegroundService.onStateChanged === serviceStateListener) {
+            WearCaptureForegroundService.onStateChanged = null
+        }
+        handler.removeCallbacks(stateRefresh)
         handler.removeCallbacks(tick)
         super.onPause()
     }
@@ -152,7 +171,12 @@ class WearMainActivity : ComponentActivity() {
             pendingStartUntil = 0L
             runCatching { statusStore.write(WatchSessionState.ENDED, WindowPumpStopReason.SENSOR_FAILURE, null) }
         }
-        render()
+        if (!ambient) {
+            handler.removeCallbacks(tick)
+            handler.post(tick)
+        } else {
+            render()
+        }
     }
     private fun currentReduction(): WatchSessionReduction {
         if (WearCaptureForegroundService.isRunning) {
@@ -166,19 +190,23 @@ class WearMainActivity : ComponentActivity() {
         return WatchSessionReducer.reduce(WatchRecorderSnapshot(terminalReason = reason))
     }
 
-    private fun render() {
+    private fun render(): Long {
+        val nowElapsed = SystemClock.elapsedRealtime()
         val reduction = currentReduction()
-        val engaged = WearCaptureForegroundService.isRunning || pendingStartUntil > SystemClock.elapsedRealtime()
+        val starting = pendingStartUntil > nowElapsed
+        val running = WearCaptureForegroundService.isRunning
+        val engaged = running || starting
         val failure = reduction.endReason != null && reduction.endReason != WatchSessionEndReason.OWNER_STOP
         val started = WearCaptureForegroundService.recorderSnapshot.startedAtElapsedMs
+        val elapsedMs = if (running && started != null) (nowElapsed - started).coerceAtLeast(0L) else null
         val held = runCatching { spool.heldSummary() }.getOrNull()
         val notificationsOff = !NotificationManagerCompat.from(this).areNotificationsEnabled()
-        val peer = runCatching { WatchPeerStatusStore(this).read() }.getOrNull()
+        val peer = runCatching { peerStatusStore.read() }.getOrNull()
         val model = WatchFacePresenter.present(
             WatchFaceFacts(
                 reduction = reduction,
                 engaged = engaged,
-                elapsedMs = if (WearCaptureForegroundService.isRunning && started != null) (SystemClock.elapsedRealtime() - started).coerceAtLeast(0L) else null,
+                elapsedMs = elapsedMs,
                 savedCount = held?.bundles,
                 lostMarker = held?.lostMarker == true,
                 notificationsOff = notificationsOff,
@@ -204,5 +232,9 @@ class WearMainActivity : ComponentActivity() {
             notificationsOff && File(noBackupFilesDir, "notification-permission-asked").exists() -> face.setDetailAction(copy.text(WatchMessage.OPEN_SETTINGS)) { settings() }
             else -> face.setDetailAction(null)
         }
+        return watchFaceTickIntervalMs(starting = starting, running = running, elapsedMs = elapsedMs)
     }
 }
+
+internal fun watchFaceTickIntervalMs(starting: Boolean, running: Boolean, elapsedMs: Long?): Long =
+    if (starting || (running && (elapsedMs == null || elapsedMs < 60_000L))) 1_000L else 5_000L

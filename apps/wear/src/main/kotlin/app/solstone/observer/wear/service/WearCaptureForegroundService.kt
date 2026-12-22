@@ -33,6 +33,12 @@ class WearCaptureForegroundService : Service() {
         private const val NOTIFICATION_ID = 1001
         private var active: WearCaptureForegroundService? = null
         private var inGlow = false
+        @Volatile var onStateChanged: (() -> Unit)? = null
+
+        private fun notifyStateChanged() {
+            onStateChanged?.invoke()
+        }
+
         fun enterGlow() {
             check(!inGlow)
             inGlow = true
@@ -43,6 +49,7 @@ class WearCaptureForegroundService : Service() {
                 it.previousState = null
                 it.updateNotification()
             }
+            notifyStateChanged()
         }
 
         fun leaveGlow() {
@@ -56,6 +63,7 @@ class WearCaptureForegroundService : Service() {
                     }
                 }
             }
+            notifyStateChanged()
         }
 
         @Volatile var isRunning = false; private set
@@ -136,6 +144,7 @@ class WearCaptureForegroundService : Service() {
                 acquire()
             }
             active = this
+            notifyStateChanged()
             beginRecorder()
         } catch (_: SecurityException) {
             finish(WindowPumpStopReason.PERMISSION_FAILURE)
@@ -169,6 +178,7 @@ class WearCaptureForegroundService : Service() {
             }
             previousState = reduction.state
             updateNotification()
+            notifyStateChanged()
         }
     }
 
@@ -183,6 +193,7 @@ class WearCaptureForegroundService : Service() {
         recorder = null
         isRunning = false
         try { statusStore.write(WatchSessionState.ENDED, actualReason, recorderSnapshot.startedAtEpochMs) } catch (_: Exception) { /* Snapshot still carries the failure in this process. */ }
+        notifyStateChanged()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         WatchTransferWorker.enqueue(applicationContext)
