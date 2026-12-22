@@ -721,7 +721,7 @@ android.journalmark.journal.not.set.up.yet = tu diario, todavía sin configurar
 
 android.journalmark.journal.s.mark.unavailable.right = la marca de tu diario, no disponible ahora
 
-android.journalmark.journal.shows.same.mark.its = tu diario muestra esta misma marca en su app de red. debe coincidir exactamente.
+android.journalmark.journal.shows.same.mark.its = tu diario muestra esta misma marca en su vista de red. debe coincidir exactamente.
 
 android.journalmark.noidentity = ninguna identidad presentada
 
@@ -2231,7 +2231,7 @@ android.pairing.approval.again = vincular de nuevo
 
 android.pairing.approval.checking = revisando la conexión…
 
-android.pairing.approval.compare = compara ambas imágenes, sus colores y ángulos, y ambas palabras con la marca en la app de red de tu diario.
+android.pairing.approval.compare = compara ambas imágenes, sus colores y ángulos, y ambas palabras con la marca en la vista de red de tu diario.
 
 android.pairing.approval.confirm = confirmar la marca
 
@@ -2425,7 +2425,7 @@ android.setup.computer.openfailed = este dispositivo no pudo abrir la página de
 android.setup.computer.prompt = ¿en qué computadora va a estar tu diario?
 android.setup.computer.sharefailed = este dispositivo no pudo abrir el menú para compartir. puedes copiar el enlace de abajo.
 android.setup.computer.windows = windows
-android.setup.local.ask = conecta tu diario para configurar esto. mientras tanto, puedes seguir reuniendo recuerdos en este dispositivo.
+android.setup.local.ask = conecta tu diario para configurar esto. hasta entonces, lo que compartes espera en este dispositivo.
 android.setup.local.confirm = al confirmar, tus recuerdos en espera irán a este diario.
 android.setup.local.connecttitle = conecta tu diario
 android.setup.local.count = { $count ->
@@ -2460,7 +2460,7 @@ android.status.model.pendingcount.waiting = { $count ->
     [many] { $count } en espera
    *[other] { $count } en espera
 }
-android.status.offline.pair.again.detail = si tu diario está funcionando y esto sigue pasando, quizá cambiaron sus direcciones. al volver a vincular, este dispositivo obtiene las actuales.
+android.status.offline.pair.again.detail = revisa que tu diario esté funcionando y que no lo bloquee un firewall. si te conectas directamente, revisa que tu diario esté en la misma red que este dispositivo. si sus direcciones cambiaron, volver a vincular las actualiza.
 android.status.pill.syncing = sincronizando
 android.technical.held.remove.failed = no se pudo quitar esta copia ahora mismo.
 android.technical.held.remove.title = ¿quitar de este dispositivo?
@@ -2805,3 +2805,20 @@ android.wear.glow.tap = cambiar a toques
 android.wear.glow.title = cómo funciona glow
 android.wear.glow.voice = volver a voz
 android.wear.glow.wrist = glow necesita el movimiento de la muñeca, que no está disponible en este reloj.
+
+android.glow.remove.body = esto lo quita de este dispositivo, así que no llegará a tu diario. no se puede deshacer.
+android.glow.remove.body.many = esto los quita de este dispositivo, así que no llegarán a tu diario. no se puede deshacer.
+android.glow.remove.title = ¿quitar este glow?
+android.glow.remove.title.count = { $count ->
+    [one] ¿quitar { $count } glow?
+    [many] ¿quitar { $count } de glows?
+   *[other] ¿quitar { $count } glows?
+}
+android.glow.state.send.conflict.count = { $count ->
+    [one] no se pudo agregar { $count } glow a tu diario y se quedó en este dispositivo.
+    [many] no se pudieron agregar { $count } de glows a tu diario y se quedaron en este dispositivo.
+   *[other] no se pudieron agregar { $count } glows a tu diario y se quedaron en este dispositivo.
+}
+android.legal.english.notice.support = la política de privacidad está en inglés. si tienes preguntas, consulta en { $url }.
+android.status.glows.stay.phone.until = los glows de tu reloj se quedan en este teléfono hasta que tu diario pueda recibirlos.
+android.unknownjournal.body.direct = algo respondió a este dispositivo en { $address } y no es el diario vinculado. puede ser otro dispositivo que ahora usa esa dirección o tu diario si se restableció su identidad. si la marca bajo "{ $heading }" coincide con la que muestra tu diario ahora, vuelve a vincular este dispositivo.

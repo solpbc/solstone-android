@@ -673,7 +673,7 @@ android.journalmark.journal.not.set.up.yet = आपका जर्नल, स�
 
 android.journalmark.journal.s.mark.unavailable.right = आपके जर्नल का निशान, अभी उपलब्ध नहीं
 
-android.journalmark.journal.shows.same.mark.its = आपका जर्नल अपने नेटवर्क ऐप में यही निशान दिखाता है। दोनों निशान बिल्कुल एक जैसे होने चाहिए।
+android.journalmark.journal.shows.same.mark.its = आपका जर्नल अपने नेटवर्क व्यू में यही निशान दिखाता है। यह हूबहू मेल खाना चाहिए।
 
 android.journalmark.noidentity = पहचान नहीं दिखाई गई
 
@@ -2135,7 +2135,7 @@ android.pairing.approval.again = फिर जोड़ी बनाएँ
 
 android.pairing.approval.checking = कनेक्शन की जाँच जारी है…
 
-android.pairing.approval.compare = दोनों तस्वीरों, उनके रंगों और कोणों, और दोनों शब्दों की तुलना अपने जर्नल के नेटवर्क ऐप के निशान से करें।
+android.pairing.approval.compare = दोनों तस्वीरों, उनके रंगों और कोणों, और दोनों शब्दों की तुलना अपने जर्नल के नेटवर्क व्यू के निशान से करें।
 
 android.pairing.approval.confirm = निशान की पुष्टि करें
 
@@ -2329,7 +2329,7 @@ android.setup.computer.openfailed = यह डिवाइस सेटअप �
 android.setup.computer.prompt = आपका जर्नल किस कंप्यूटर पर रहेगा?
 android.setup.computer.sharefailed = यह डिवाइस साझा करने का मेनू नहीं खोल सका। नीचे दिया गया लिंक कॉपी कर सकते हैं।
 android.setup.computer.windows = Windows
-android.setup.local.ask = इसे सेट अप करने के लिए अपना जर्नल कनेक्ट करें। इस बीच इस डिवाइस पर यादें इकट्ठा करते रह सकते हैं।
+android.setup.local.ask = इसे सेट अप करने के लिए जर्नल कनेक्ट करें। तब तक जो साझा करें, इस डिवाइस पर इंतज़ार में है।
 android.setup.local.confirm = पुष्टि करने पर, प्रतीक्षा में मौजूद आपकी यादें इस जर्नल में जाएँगी।
 android.setup.local.connecttitle = अपना जर्नल कनेक्ट करें
 android.setup.local.count = { $count ->
@@ -2362,7 +2362,7 @@ android.status.model.pendingcount.waiting = { $count ->
     [one] { $count } इंतज़ार में
    *[other] { $count } इंतज़ार में
 }
-android.status.offline.pair.again.detail = अगर आपका जर्नल चल रहा है और ऐसा लगातार हो रहा है, तो हो सकता है उसके पते बदल गए हों। फिर से जोड़ी बनाने पर इस डिवाइस को मौजूदा पते मिल जाते हैं।
+android.status.offline.pair.again.detail = जाँचें कि आपका जर्नल चल रहा है और किसी फ़ायरवॉल से रुका नहीं है। सीधे कनेक्ट करने पर जाँचें कि आपका जर्नल और यह डिवाइस एक ही नेटवर्क पर हैं। अगर उसके पते बदल गए हैं, तो फिर से जोड़ी बनाने पर वे अपडेट हो जाते हैं।
 android.status.pill.syncing = सिंक हो रहा है
 android.technical.held.remove.failed = अभी यह कॉपी हटाई नहीं जा सकी।
 android.technical.held.remove.title = इस डिवाइस से हटाएँ?
@@ -2707,3 +2707,18 @@ android.wear.glow.tap = टैपिंग पर बदलें
 android.wear.glow.title = ग्लो कैसे काम करता है
 android.wear.glow.voice = आवाज़ पर लौटें
 android.wear.glow.wrist = ग्लो के लिए कलाई की हलचल ज़रूरी है, जो इस घड़ी पर उपलब्ध नहीं है।
+
+android.glow.remove.body = इससे यह इस डिवाइस से हट जाता है, इसलिए आपके जर्नल तक नहीं पहुँचेगा। यह कार्रवाई पहले जैसी नहीं की जा सकती।
+android.glow.remove.body.many = इससे ये इस डिवाइस से हट जाते हैं, इसलिए आपके जर्नल तक नहीं पहुँचेंगे। यह कार्रवाई पहले जैसी नहीं की जा सकती।
+android.glow.remove.title = यह ग्लो हटाएँ?
+android.glow.remove.title.count = { $count ->
+    [one] { $count } ग्लो हटाएँ?
+   *[other] { $count } ग्लो हटाएँ?
+}
+android.glow.state.send.conflict.count = { $count ->
+    [one] { $count } ग्लो आपके जर्नल में जोड़ा नहीं जा सका और इस डिवाइस पर रह गया।
+   *[other] { $count } ग्लो आपके जर्नल में जोड़े नहीं जा सके और इस डिवाइस पर रह गए।
+}
+android.legal.english.notice.support = निजता नीति अंग्रेज़ी में है। कोई सवाल हो, तो { $url } पर पूछें।
+android.status.glows.stay.phone.until = आपकी घड़ी से आए ग्लो इस फ़ोन पर रहते हैं, जब तक आपका जर्नल उन्हें ले न सके।
+android.unknownjournal.body.direct = { $address } पर इस डिवाइस को जवाब मिला, जो जोड़ी बने जर्नल से नहीं है। यह उस पते वाला कोई दूसरा डिवाइस हो सकता है, या पहचान रीसेट होने पर आपका जर्नल। अगर "{ $heading }" के नीचे का निशान आपके जर्नल के मौजूदा निशान से मेल खाता है, तो इस डिवाइस की फिर जोड़ी बनाएँ।

@@ -667,7 +667,7 @@ android.journalmark.journal.not.set.up.yet = మీ జర్నల్, ఇం�
 
 android.journalmark.journal.s.mark.unavailable.right = మీ జర్నల్ మార్క్, ఇప్పుడు అందుబాటులో లేదు
 
-android.journalmark.journal.shows.same.mark.its = మీ జర్నల్ తన నెట్‌వర్క్ యాప్‌లో ఇదే మార్క్ చూపిస్తుంది. అది కచ్చితంగా సరిపోవాలి.
+android.journalmark.journal.shows.same.mark.its = మీ జర్నల్ నెట్‌వర్క్ వీక్షణలో ఇదే మార్క్ చూపిస్తుంది. అది కచ్చితంగా సరిపోవాలి.
 
 android.journalmark.noidentity = గుర్తింపు చూపించలేదు
 
@@ -2193,7 +2193,7 @@ android.pairing.approval.again = మళ్ళీ పెయిరింగ్ చ
 
 android.pairing.approval.checking = కనెక్షన్‌ను సరిచూస్తోంది…
 
-android.pairing.approval.compare = రెండు చిత్రాలను, వాటి రంగులు, కోణాలను, అలాగే రెండు పదాలను మీ జర్నల్ నెట్‌వర్క్ యాప్‌లోని మార్క్‌తో పోల్చండి.
+android.pairing.approval.compare = రెండు చిత్రాలను, వాటి రంగులు, కోణాలను, అలాగే రెండు పదాలను మీ జర్నల్ నెట్‌వర్క్ వీక్షణలోని మార్క్‌తో పోల్చండి.
 
 android.pairing.approval.confirm = మార్క్‌ను నిర్ధారించండి
 
@@ -2387,7 +2387,7 @@ android.setup.computer.openfailed = ఈ పరికరం సెటప్ ప�
 android.setup.computer.prompt = మీ జర్నల్ ఏ కంప్యూటర్‌లో ఉంటుంది?
 android.setup.computer.sharefailed = ఈ పరికరం షేర్ మెనూను తెరవలేకపోయింది. మీరు కింద ఉన్న లింక్‌ను కాపీ చేయవచ్చు.
 android.setup.computer.windows = windows
-android.setup.local.ask = దీన్ని సెటప్ చేయడానికి మీ జర్నల్‌ను కనెక్ట్ చేయండి. ఈలోగా మీరు ఈ పరికరంలో జ్ఞాపకాలను సేకరిస్తూ ఉండవచ్చు.
+android.setup.local.ask = సెటప్ చేయడానికి జర్నల్‌ను కనెక్ట్ చేయండి. అప్పటివరకు, మీరు పంచుకునేది ఈ పరికరంలో వేచి ఉంటుంది.
 android.setup.local.confirm = మీరు నిర్ధారించినప్పుడు, వేచి ఉన్న మీ జ్ఞాపకాలు ఈ జర్నల్‌కు వెళ్తాయి.
 android.setup.local.connecttitle = మీ జర్నల్‌ను కనెక్ట్ చేయండి
 android.setup.local.count = { $count ->
@@ -2420,7 +2420,7 @@ android.status.model.pendingcount.waiting = { $count ->
     [one] { $count } వేచి ఉంది
    *[other] { $count } వేచి ఉన్నాయి
 }
-android.status.offline.pair.again.detail = మీ జర్నల్ నడుస్తూ ఉండి ఇలాగే జరుగుతుంటే, దాని చిరునామాలు మారి ఉండవచ్చు. మళ్ళీ పెయిరింగ్ చేస్తే ఈ పరికరానికి ప్రస్తుత చిరునామాలు అందుతాయి.
+android.status.offline.pair.again.detail = మీ జర్నల్ నడుస్తోందని, ఫైర్‌వాల్ దాన్ని అడ్డుకోవడం లేదని సరిచూడండి. మీరు నేరుగా కనెక్ట్ అవుతుంటే, మీ జర్నల్ ఈ పరికరం ఉన్న నెట్‌వర్క్‌లోనే ఉందో సరిచూడండి. దాని చిరునామాలు మారితే, మళ్ళీ పెయిరింగ్ చేస్తే అవి అప్‌డేట్ అవుతాయి.
 android.status.pill.syncing = సింక్ అవుతోంది
 android.technical.held.remove.failed = ప్రస్తుతం ఈ కాపీని తీసివేయడం సాధ్యం కాలేదు.
 android.technical.held.remove.title = ఈ పరికరం నుండి తీసివేయాలా?
@@ -2765,3 +2765,18 @@ android.wear.glow.tap = ట్యాపింగ్‌కు మారండి
 android.wear.glow.title = గ్లో ఎలా పని చేస్తుంది
 android.wear.glow.voice = వాయిస్‌కు తిరిగి వెళ్ళండి
 android.wear.glow.wrist = గ్లోకు మణికట్టు కదలిక అవసరం; అది ఈ వాచ్‌లో అందుబాటులో లేదు.
+
+android.glow.remove.body = ఇది దీన్ని ఈ పరికరం నుండి తీసివేస్తుంది, కాబట్టి ఇది మీ జర్నల్‌కు చేరదు. దీన్ని అన్‌డూ చేయడం సాధ్యం కాదు.
+android.glow.remove.body.many = ఇది వీటిని ఈ పరికరం నుండి తీసివేస్తుంది, కాబట్టి ఇవి మీ జర్నల్‌కు చేరవు. దీన్ని అన్‌డూ చేయడం సాధ్యం కాదు.
+android.glow.remove.title = ఈ గ్లోను తీసివేయాలా?
+android.glow.remove.title.count = { $count ->
+    [one] { $count } గ్లోను తీసివేయాలా?
+   *[other] { $count } గ్లోలను తీసివేయాలా?
+}
+android.glow.state.send.conflict.count = { $count ->
+    [one] { $count } గ్లోను మీ జర్నల్‌కు చేర్చడం సాధ్యం కాలేదు, అది ఈ పరికరంలోనే ఉంది.
+   *[other] { $count } గ్లోలను మీ జర్నల్‌కు చేర్చడం సాధ్యం కాలేదు, అవి ఈ పరికరంలోనే ఉన్నాయి.
+}
+android.legal.english.notice.support = గోప్యతా విధానం ఇంగ్లీష్‌లో ఉంది. మీకు ఏవైనా ప్రశ్నలు ఉంటే, { $url } వద్ద అడగండి.
+android.status.glows.stay.phone.until = మీ జర్నల్ వాటిని స్వీకరించే వరకు మీ వాచ్ నుండి వచ్చిన గ్లోలు ఈ ఫోన్‌లోనే ఉంటాయి.
+android.unknownjournal.body.direct = ఈ పరికరానికి { $address } వద్ద ఏదో సమాధానం ఇచ్చింది, అది పెయిర్ అయిన జర్నల్ కాదు. ఇది ఆ చిరునామా వాడుతున్న మరో పరికరం కావచ్చు, లేదా గుర్తింపు రీసెట్ అయి ఉంటే మీ జర్నల్ కావచ్చు. "{ $heading }" కింద మార్క్ మీ జర్నల్ చూపే మార్క్‌తో సరిపోతే, మళ్ళీ పెయిరింగ్ చేయండి.

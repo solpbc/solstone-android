@@ -901,7 +901,7 @@ android.journalmark.journal.not.set.up.yet = dein Journal, noch nicht eingericht
 
 android.journalmark.journal.s.mark.unavailable.right = die mark deines Journals, gerade nicht verfügbar
 
-android.journalmark.journal.shows.same.mark.its = dein Journal zeigt dieselbe mark in seiner Netzwerk-App. sie sollte genau übereinstimmen.
+android.journalmark.journal.shows.same.mark.its = dein Journal zeigt dieselbe mark in seiner Ansicht Netzwerk. sie sollte genau übereinstimmen.
 
 android.journalmark.noidentity = keine Identität angegeben
 
@@ -2150,7 +2150,7 @@ android.pairing.approval.again = erneut koppeln
 
 android.pairing.approval.checking = Verbindung wird geprüft…
 
-android.pairing.approval.compare = vergleiche beide Bilder, ihre Farben und Winkel sowie beide Wörter mit der mark in der Netzwerk-App deines Journals.
+android.pairing.approval.compare = vergleiche beide Bilder, ihre Farben und Winkel sowie beide Wörter mit der mark in der Ansicht Netzwerk deines Journals.
 
 android.pairing.approval.confirm = die mark bestätigen
 
@@ -2344,7 +2344,7 @@ android.setup.computer.openfailed = dieses Gerät konnte die Ersteinrichtungssei
 android.setup.computer.prompt = auf welchem Computer wird dein Journal leben?
 android.setup.computer.sharefailed = dieses Gerät konnte das Teilen-Menü nicht öffnen. du kannst den Link unten kopieren.
 android.setup.computer.windows = Windows
-android.setup.local.ask = verbinde dein Journal, um das einzurichten. in der Zwischenzeit kannst du weiter Erinnerungen auf diesem Gerät sammeln.
+android.setup.local.ask = verbinde dein Journal, um das einzurichten. bis dahin wartet, was du teilst, auf diesem Gerät.
 android.setup.local.confirm = wenn du bestätigst, gehen deine wartenden Erinnerungen in dieses Journal.
 android.setup.local.connecttitle = dein Journal verbinden
 android.setup.local.count = { $count ->
@@ -2377,7 +2377,7 @@ android.status.model.pendingcount.waiting = { $count ->
     [one] { $count } wartet
    *[other] { $count } warten
 }
-android.status.offline.pair.again.detail = wenn dein Journal läuft und das weiter passiert, haben sich möglicherweise seine Adressen geändert. durch erneutes Koppeln erhält dieses Gerät die aktuellen.
+android.status.offline.pair.again.detail = prüfe, ob dein Journal läuft und nicht von einer Firewall blockiert wird. wenn du dich direkt verbindest, prüfe, ob dein Journal im selben Netzwerk ist wie dieses Gerät. wenn sich seine Adressen geändert haben, werden sie durch erneutes Koppeln aktualisiert.
 android.status.pill.syncing = wird abgeglichen
 android.technical.held.remove.failed = diese Kopie konnte gerade nicht entfernt werden.
 android.technical.held.remove.title = von diesem Gerät entfernen?
@@ -2722,3 +2722,18 @@ android.wear.glow.tap = zum Tippen wechseln
 android.wear.glow.title = so funktioniert Glow
 android.wear.glow.voice = zurück zur Stimme
 android.wear.glow.wrist = Glow braucht Handgelenkbewegung, die auf dieser Uhr nicht verfügbar ist.
+
+android.glow.remove.body = damit wird er von diesem Gerät entfernt und erreicht dein Journal nicht. das lässt sich nicht rückgängig machen.
+android.glow.remove.body.many = damit werden sie von diesem Gerät entfernt und erreichen dein Journal nicht. das lässt sich nicht rückgängig machen.
+android.glow.remove.title = diesen Glow entfernen?
+android.glow.remove.title.count = { $count ->
+    [one] { $count } Glow entfernen?
+   *[other] { $count } Glows entfernen?
+}
+android.glow.state.send.conflict.count = { $count ->
+    [one] { $count } Glow konnte nicht zu deinem Journal hinzugefügt werden und blieb auf diesem Gerät.
+   *[other] { $count } Glows konnten nicht zu deinem Journal hinzugefügt werden und blieben auf diesem Gerät.
+}
+android.legal.english.notice.support = die Datenschutzerklärung ist auf Englisch. bei Fragen wende dich an { $url }.
+android.status.glows.stay.phone.until = Glows von deiner Uhr bleiben auf diesem Telefon, bis dein Journal sie entgegennehmen kann.
+android.unknownjournal.body.direct = etwas unter { $address } hat diesem Gerät geantwortet – nicht das gekoppelte Journal. das könnte ein anderes Gerät mit dieser Adresse sein oder dein Journal nach einem Identitäts-Reset. stimmt die mark unter "{ $heading }" mit der überein, die dein Journal jetzt zeigt, kopple dieses Gerät erneut.

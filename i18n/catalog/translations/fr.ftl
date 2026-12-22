@@ -697,7 +697,7 @@ android.journalmark.journal.not.set.up.yet = ton journal, pas encore configuré
 
 android.journalmark.journal.s.mark.unavailable.right = la marque de ton journal, indisponible pour l’instant
 
-android.journalmark.journal.shows.same.mark.its = ton journal affiche cette même marque dans son app réseau. elle doit correspondre exactement.
+android.journalmark.journal.shows.same.mark.its = ton journal affiche cette même marque dans sa vue réseau. elle doit correspondre exactement.
 
 android.journalmark.noidentity = aucune identité présentée
 
@@ -2208,7 +2208,7 @@ android.pairing.approval.again = associer de nouveau
 
 android.pairing.approval.checking = vérification de la connexion en cours…
 
-android.pairing.approval.compare = compare les deux images, leurs couleurs et leurs angles, ainsi que les deux mots avec la marque dans l’app réseau de ton journal.
+android.pairing.approval.compare = compare les deux images, leurs couleurs et leurs angles, ainsi que les deux mots avec la marque dans la vue réseau de ton journal.
 
 android.pairing.approval.confirm = confirmer la marque
 
@@ -2402,7 +2402,7 @@ android.setup.computer.openfailed = cet appareil n’a pas pu ouvrir la page de 
 android.setup.computer.prompt = sur quel ordinateur ton journal se trouvera-t-il ?
 android.setup.computer.sharefailed = cet appareil n’a pas pu ouvrir le menu de partage. tu peux copier le lien ci-dessous.
 android.setup.computer.windows = windows
-android.setup.local.ask = connecte ton journal pour configurer cela. en attendant, tu peux continuer à rassembler des souvenirs sur cet appareil.
+android.setup.local.ask = connecte ton journal pour configurer cela. en attendant, ce que tu partages attend sur cet appareil.
 android.setup.local.confirm = quand tu confirmeras, tes souvenirs en attente iront dans ce journal.
 android.setup.local.connecttitle = connecter ton journal
 android.setup.local.count = { $count ->
@@ -2437,7 +2437,7 @@ android.status.model.pendingcount.waiting = { $count ->
     [many] { $count } en attente
    *[other] { $count } en attente
 }
-android.status.offline.pair.again.detail = si ton journal est en cours d’exécution et que cela continue, ses adresses ont peut-être changé. l’associer à nouveau donne à cet appareil les adresses actuelles.
+android.status.offline.pair.again.detail = vérifie que ton journal est en cours d’exécution et n’est pas bloqué par un pare-feu. si tu te connectes directement, vérifie que ton journal est sur le même réseau que cet appareil. si ses adresses ont changé, une nouvelle association les met à jour.
 android.status.pill.syncing = synchronisation en cours
 android.technical.held.remove.failed = impossible de retirer cette copie pour le moment.
 android.technical.held.remove.title = retirer de cet appareil ?
@@ -2782,3 +2782,20 @@ android.wear.glow.tap = passer à la saisie par appui
 android.wear.glow.title = comment fonctionne une lueur
 android.wear.glow.voice = revenir à la voix
 android.wear.glow.wrist = la lueur nécessite les mouvements du poignet, qui ne sont pas disponibles sur cette montre.
+
+android.glow.remove.body = cette action la retire de cet appareil. elle n’arrivera donc pas dans ton journal. tu ne peux pas annuler cette opération.
+android.glow.remove.body.many = cette action les retire de cet appareil. elles n’arriveront donc pas dans ton journal. tu ne peux pas annuler cette opération.
+android.glow.remove.title = retirer cette lueur ?
+android.glow.remove.title.count = { $count ->
+    [one] retirer { $count } lueur ?
+    [many] retirer { $count } de lueurs ?
+   *[other] retirer { $count } lueurs ?
+}
+android.glow.state.send.conflict.count = { $count ->
+    [one] { $count } lueur n’a pas pu être ajoutée à ton journal et est restée sur cet appareil.
+    [many] { $count } de lueurs n’ont pas pu être ajoutées à ton journal et sont restées sur cet appareil.
+   *[other] { $count } lueurs n’ont pas pu être ajoutées à ton journal et sont restées sur cet appareil.
+}
+android.legal.english.notice.support = la politique de confidentialité est en anglais. si tu as des questions, pose-les sur { $url }.
+android.status.glows.stay.phone.until = les lueurs de ta montre restent sur ce téléphone jusqu’à ce que ton journal puisse les recevoir.
+android.unknownjournal.body.direct = quelque chose a répondu à cet appareil à l’adresse { $address }. ce n’est pas le journal auquel il est associé. il peut s’agir d’un autre appareil qui utilise cette adresse ou de ton journal si son identité a été réinitialisée. si la marque sous "{ $heading }" correspond à celle que ton journal affiche maintenant, associe de nouveau cet appareil.

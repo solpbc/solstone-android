@@ -858,7 +858,7 @@ android.journalmark.journal.not.set.up.yet = journal ของคุณยัง
 
 android.journalmark.journal.s.mark.unavailable.right = ตอนนี้ยังแสดงเครื่องหมายของ journal ของคุณไม่ได้
 
-android.journalmark.journal.shows.same.mark.its = journal ของคุณแสดงเครื่องหมายเดียวกันในแอปเครือข่าย เครื่องหมายต้องตรงกันทุกประการ
+android.journalmark.journal.shows.same.mark.its = journal ของคุณแสดงเครื่องหมายเดียวกันในหน้าเครือข่าย ต้องตรงกันทุกประการ
 
 android.journalmark.noidentity = ไม่ได้แสดงข้อมูลระบุตัวตน
 
@@ -2065,7 +2065,7 @@ android.pairing.approval.again = จับคู่อีกครั้ง
 
 android.pairing.approval.checking = กำลังตรวจสอบการเชื่อมต่อ…
 
-android.pairing.approval.compare = เปรียบเทียบรูปภาพทั้งสองรูป สีและมุมของรูป และคำทั้งสองคำ กับเครื่องหมายในแอปเครือข่ายของ journal ของคุณ
+android.pairing.approval.compare = เปรียบเทียบรูปภาพทั้งสองรูป สีและมุมของรูป และคำทั้งสองคำ กับเครื่องหมายในหน้าเครือข่ายของ journal ของคุณ
 
 android.pairing.approval.confirm = ยืนยันเครื่องหมาย
 
@@ -2259,7 +2259,7 @@ android.setup.computer.openfailed = อุปกรณ์นี้เปิด�
 android.setup.computer.prompt = journal ของคุณจะอยู่บนคอมพิวเตอร์เครื่องไหน?
 android.setup.computer.sharefailed = อุปกรณ์นี้เปิดเมนูแชร์ไม่ได้ คุณคัดลอกลิงก์ด้านล่างได้
 android.setup.computer.windows = windows
-android.setup.local.ask = เชื่อมต่อกับ journal ของคุณเพื่อตั้งค่านี้ ระหว่างนี้คุณยังเก็บความทรงจำไว้บนอุปกรณ์นี้ต่อไปได้
+android.setup.local.ask = เชื่อมต่อกับ journal ของคุณเพื่อตั้งค่านี้ ระหว่างนั้น สิ่งที่คุณแชร์จะรออยู่บนอุปกรณ์นี้
 android.setup.local.confirm = เมื่อคุณยืนยัน ความทรงจำที่รออยู่จะเข้า journal นี้
 android.setup.local.connecttitle = เชื่อมต่อกับ journal ของคุณ
 android.setup.local.count = { $count ->
@@ -2290,7 +2290,7 @@ android.source.watch.updatesolstone = อัปเดตแอป solstone
 android.status.model.pendingcount.waiting = { $count ->
    *[other] รออยู่ { $count } รายการ
 }
-android.status.offline.pair.again.detail = หาก journal ของคุณกำลังทำงานอยู่และปัญหานี้ยังเกิดซ้ำ ที่อยู่อาจเปลี่ยนไปแล้ว การจับคู่อีกครั้งจะทำให้อุปกรณ์นี้ได้รับที่อยู่ปัจจุบัน
+android.status.offline.pair.again.detail = ตรวจว่า journal ของคุณทำงานอยู่และไม่ถูกไฟร์วอลล์บล็อก หากเชื่อมต่อโดยตรง ให้ตรวจว่า journal อยู่ในเครือข่ายเดียวกับอุปกรณ์นี้ หากที่อยู่เปลี่ยนไป การจับคู่อีกครั้งจะอัปเดตที่อยู่ให้
 android.status.pill.syncing = กำลังซิงก์
 android.technical.held.remove.failed = ตอนนี้นำสำเนานี้ออกไม่ได้
 android.technical.held.remove.title = นำออกจากอุปกรณ์นี้ไหม?
@@ -2635,3 +2635,16 @@ android.wear.glow.tap = สลับเป็นโหมดแตะ
 android.wear.glow.title = วิธีทำงานของ glow
 android.wear.glow.voice = กลับไปใช้เสียง
 android.wear.glow.wrist = glow ต้องใช้การเคลื่อนไหวข้อมือ ซึ่งนาฬิกาเรือนนี้ไม่รองรับ
+
+android.glow.remove.body = การดำเนินการนี้จะนำรายการนี้ออกจากอุปกรณ์นี้ จึงจะส่งไม่ถึง journal ของคุณ และเลิกทำไม่ได้
+android.glow.remove.body.many = การดำเนินการนี้จะนำรายการเหล่านี้ออกจากอุปกรณ์นี้ จึงจะส่งไม่ถึง journal ของคุณ และเลิกทำไม่ได้
+android.glow.remove.title = นำ glow นี้ออกไหม?
+android.glow.remove.title.count = { $count ->
+   *[other] นำ glow { $count } รายการออกไหม?
+}
+android.glow.state.send.conflict.count = { $count ->
+   *[other] เพิ่ม glow { $count } รายการลงใน journal ของคุณไม่ได้ และยังอยู่บนอุปกรณ์นี้
+}
+android.legal.english.notice.support = นโยบายความเป็นส่วนตัวเป็นภาษาอังกฤษ หากมีคำถาม สอบถามได้ที่ { $url }
+android.status.glows.stay.phone.until = glow จากนาฬิกาของคุณจะอยู่บนโทรศัพท์เครื่องนี้จนกว่า journal จะรับได้
+android.unknownjournal.body.direct = มีบางอย่างตอบอุปกรณ์นี้ที่ { $address } แต่ไม่ใช่ journal ที่จับคู่กับอุปกรณ์นี้ อาจเป็นอุปกรณ์อื่นที่ใช้ที่อยู่นี้ หรือ journal ของคุณหากมีการรีเซ็ตตัวตน หากเครื่องหมายใต้ "{ $heading }" ตรงกับเครื่องหมายที่ journal ของคุณแสดงตอนนี้ ให้จับคู่อุปกรณ์นี้อีกครั้ง

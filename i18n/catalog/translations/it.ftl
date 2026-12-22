@@ -517,7 +517,7 @@ android.journalmark.journal.not.set.up.yet = il tuo diario, non ancora configura
 
 android.journalmark.journal.s.mark.unavailable.right = la marca del tuo diario, non disponibile in questo momento
 
-android.journalmark.journal.shows.same.mark.its = il tuo diario mostra la stessa marca nella sua app di rete. dovrebbe coincidere esattamente.
+android.journalmark.journal.shows.same.mark.its = il tuo diario mostra la stessa marca nella vista rete. dovrebbe essere identica.
 
 android.journalmark.noidentity = nessuna identità presentata
 
@@ -2208,7 +2208,7 @@ android.pairing.approval.again = abbina di nuovo
 
 android.pairing.approval.checking = controllo della connessione in corso…
 
-android.pairing.approval.compare = confronta entrambe le immagini, i loro colori e angoli, ed entrambe le parole con la marca nell'app di rete del tuo diario.
+android.pairing.approval.compare = confronta entrambe le immagini, i loro colori e angoli, ed entrambe le parole con la marca nella vista rete del tuo diario.
 
 android.pairing.approval.confirm = conferma la marca
 
@@ -2402,7 +2402,7 @@ android.setup.computer.openfailed = questo dispositivo non ha potuto aprire la p
 android.setup.computer.prompt = su quale computer sarà il tuo diario?
 android.setup.computer.sharefailed = questo dispositivo non ha potuto aprire il menu di condivisione. puoi copiare il link qui sotto.
 android.setup.computer.windows = windows
-android.setup.local.ask = connetti il tuo diario per configurare questo. nel frattempo puoi continuare a salvare ricordi su questo dispositivo.
+android.setup.local.ask = connetti il tuo diario per configurarlo. intanto ciò che condividi attende su questo dispositivo.
 android.setup.local.confirm = quando confermi, i tuoi ricordi in attesa andranno in questo diario.
 android.setup.local.connecttitle = connetti il tuo diario
 android.setup.local.count = { $count ->
@@ -2437,7 +2437,7 @@ android.status.model.pendingcount.waiting = { $count ->
     [many] { $count } in attesa
    *[other] { $count } in attesa
 }
-android.status.offline.pair.again.detail = se il tuo diario è in esecuzione e continua a succedere, i suoi indirizzi potrebbero essere cambiati. abbinarlo di nuovo fornisce a questo dispositivo quelli attuali.
+android.status.offline.pair.again.detail = controlla che il tuo diario sia in esecuzione e non sia bloccato da un firewall. se ti connetti direttamente, controlla che sia sulla stessa rete di questo dispositivo. se i suoi indirizzi sono cambiati, abbinarlo di nuovo li aggiorna.
 android.status.pill.syncing = sincronizzazione in corso
 android.technical.held.remove.failed = non è stato possibile rimuovere questa copia in questo momento.
 android.technical.held.remove.title = rimuovere da questo dispositivo?
@@ -2586,8 +2586,8 @@ android.wear.glow.note.i.just.had.a.scare = ho appena preso uno spavento
 android.wear.glow.note.i.just.had.a.snack = ho appena fatto uno spuntino
 android.wear.glow.note.i.just.had.an.argument = ho appena avuto una discussione
 android.wear.glow.note.i.just.had.breakfast = ho appena fatto colazione
-android.wear.glow.note.i.just.had.dinner = ho appena pranzato
-android.wear.glow.note.i.just.had.lunch = ho appena cenato
+android.wear.glow.note.i.just.had.dinner = ho appena cenato
+android.wear.glow.note.i.just.had.lunch = ho appena pranzato
 android.wear.glow.note.i.just.helped.someone = ho appena aiutato qualcuno
 android.wear.glow.note.i.just.made.a.mistake = ho appena fatto un errore
 android.wear.glow.note.i.just.made.progress = ho appena fatto progressi
@@ -2782,3 +2782,20 @@ android.wear.glow.tap = passa al tocco
 android.wear.glow.title = come funziona il glow
 android.wear.glow.voice = torna alla voce
 android.wear.glow.wrist = il glow richiede il movimento del polso, che non è disponibile su questo orologio.
+
+android.glow.remove.body = lo rimuove da questo dispositivo, quindi non arriverà nel tuo diario. non puoi annullare questa azione.
+android.glow.remove.body.many = li rimuove da questo dispositivo, quindi non arriveranno nel tuo diario. non puoi annullare questa azione.
+android.glow.remove.title = rimuovere questo glow?
+android.glow.remove.title.count = { $count ->
+    [one] rimuovere { $count } glow?
+    [many] rimuovere { $count } di glow?
+   *[other] rimuovere { $count } glow?
+}
+android.glow.state.send.conflict.count = { $count ->
+    [one] non è stato possibile aggiungere { $count } glow al tuo diario ed è rimasto su questo dispositivo.
+    [many] non è stato possibile aggiungere { $count } di glow al tuo diario e sono rimasti su questo dispositivo.
+   *[other] non è stato possibile aggiungere { $count } glow al tuo diario e sono rimasti su questo dispositivo.
+}
+android.legal.english.notice.support = l'informativa sulla privacy è in inglese. se hai domande, chiedi su { $url }.
+android.status.glows.stay.phone.until = i glow del tuo orologio restano su questo telefono finché il tuo diario non può prenderli.
+android.unknownjournal.body.direct = qualcosa ha risposto a { $address } e non è il diario abbinato. potrebbe essere un altro dispositivo con quell'indirizzo o il tuo diario, se la sua identità è stata reimpostata. se la marca sotto "{ $heading }" corrisponde a quella che mostra ora il tuo diario, abbina di nuovo questo dispositivo.

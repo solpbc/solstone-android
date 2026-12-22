@@ -672,7 +672,7 @@ android.journalmark.journal.not.set.up.yet = 你的 journal，还没设置好
 
 android.journalmark.journal.s.mark.unavailable.right = 你的 journal 标记目前不可用
 
-android.journalmark.journal.shows.same.mark.its = 你的 journal 会在网络应用里显示同一个标记。两边的标记应完全一致。
+android.journalmark.journal.shows.same.mark.its = 你的 journal 会在网络视图里显示同一个标记。两边的标记应完全一致。
 
 android.journalmark.noidentity = 未出示身份
 
@@ -2119,7 +2119,7 @@ android.pairing.approval.again = 重新配对
 
 android.pairing.approval.checking = 正在检查连接…
 
-android.pairing.approval.compare = 将两张图片、它们的颜色和角度以及两个词，与你的 journal 网络应用中的标记比对。
+android.pairing.approval.compare = 将两张图片、它们的颜色和角度以及两个词，与你的 journal 网络视图中的标记比对。
 
 android.pairing.approval.confirm = 确认标记
 
@@ -2313,7 +2313,7 @@ android.setup.computer.openfailed = 这台设备无法打开首次设置页面�
 android.setup.computer.prompt = 你的 journal 要放在哪台电脑上？
 android.setup.computer.sharefailed = 这台设备无法打开共享菜单。你可以复制下方链接。
 android.setup.computer.windows = windows
-android.setup.local.ask = 连接你的 journal 即可完成设置。在此期间，你可以继续在这台设备上收集记忆。
+android.setup.local.ask = 连接你的 journal 即可设置。在此之前，你分享的内容会在这台设备上等待。
 android.setup.local.confirm = 确认后，你等待中的记忆会送到这个 journal。
 android.setup.local.connecttitle = 连接你的 journal
 android.setup.local.count = { $count ->
@@ -2344,7 +2344,7 @@ android.source.watch.updatesolstone = 更新 solstone 应用
 android.status.model.pendingcount.waiting = { $count ->
    *[other] { $count } 项等待
 }
-android.status.offline.pair.again.detail = 如果 journal 正在运行且一直出现此情况，它的地址可能已更改。重新配对会向这台设备提供当前地址。
+android.status.offline.pair.again.detail = 检查你的 journal 是否正在运行，且未被防火墙拦截。如果直接连接，确认你的 journal 和这台设备在同一个网络中。如果地址已更改，重新配对会更新地址。
 android.status.pill.syncing = 正在同步
 android.technical.held.remove.failed = 目前无法移除这份副本。
 android.technical.held.remove.title = 从这台设备移除？
@@ -2689,3 +2689,16 @@ android.wear.glow.tap = 切换到点选模式
 android.wear.glow.title = glow 如何运作
 android.wear.glow.voice = 返回语音
 android.wear.glow.wrist = glow 需要手腕动作，但这块手表不支持。
+
+android.glow.remove.body = 这会从这台设备移除这个 glow，它不会送到你的 journal。此操作无法撤销。
+android.glow.remove.body.many = 这会从这台设备移除这些 glow，它们不会送到你的 journal。此操作无法撤销。
+android.glow.remove.title = 移除这个 glow？
+android.glow.remove.title.count = { $count ->
+    *[other] 移除 { $count } 个 glow？
+}
+android.glow.state.send.conflict.count = { $count ->
+    *[other] { $count } 个 glow 无法添加到你的 journal，已留在这台设备上。
+}
+android.legal.english.notice.support = 隐私政策为英文版。如有疑问，可在 { $url } 提问。
+android.status.glows.stay.phone.until = 来自手表的 glow 会留在这台手机上，直到你的 journal 能收下。
+android.unknownjournal.body.direct = 有东西在 { $address } 应答了这台设备，它不是这台设备已配对的 journal。这可能是现在使用该地址的另一台设备，也可能是你的 journal（如果它的身份已重置）。如果“{ $heading }”下方的标记与你的 journal 现在显示的一致，重新配对这台设备。

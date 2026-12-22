@@ -676,7 +676,7 @@ android.journalmark.journal.not.set.up.yet = သင့်ဂျာနယ်၊ �
 
 android.journalmark.journal.s.mark.unavailable.right = ဂျာနယ်အမှတ်အသား၊ ယခု မရနိုင်ပါ
 
-android.journalmark.journal.shows.same.mark.its = ဂျာနယ်၏ ကွန်ရက်အက်ပ်တွင် ဤအမှတ်အသားကို ပြထားသည်။ အတိအကျ ကိုက်ညီရမည်။
+android.journalmark.journal.shows.same.mark.its = ဂျာနယ်၏ ကွန်ရက် မြင်ကွင်းတွင် ဤအမှတ်အသားကို ပြထားသည်။ အတိအကျ ကိုက်ညီရမည်။
 
 android.journalmark.noidentity = အထောက်အထား မပြထားပါ
 
@@ -2123,7 +2123,7 @@ android.pairing.approval.again = ပြန်တွဲချိတ်
 
 android.pairing.approval.checking = ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်…
 
-android.pairing.approval.compare = ပုံနှစ်ပုံလုံး၊ ၎င်းတို့၏ အရောင်နှင့် ထောင့်များ၊ စကားလုံးနှစ်လုံးလုံးကို သင့်ဂျာနယ်၏ ကွန်ရက်အက်ပ်ရှိ အမှတ်အသားနှင့် နှိုင်းယှဉ်ပါ။
+android.pairing.approval.compare = ပုံနှစ်ပုံလုံး၊ ၎င်းတို့၏ အရောင်နှင့် ထောင့်များ၊ စကားလုံးနှစ်လုံးလုံးကို သင့်ဂျာနယ်၏ ကွန်ရက် မြင်ကွင်းရှိ အမှတ်အသားနှင့် နှိုင်းယှဉ်ပါ။
 
 android.pairing.approval.confirm = အမှတ်အသား အတည်ပြု
 
@@ -2317,7 +2317,7 @@ android.setup.computer.openfailed = ဤစက်က စီစဉ်သတ်မ�
 android.setup.computer.prompt = သင့်ဂျာနယ် မည်သည့်ကွန်ပျူတာတွင် ရှိမည်နည်း။
 android.setup.computer.sharefailed = ဤစက်က မျှဝေမီနူးကို ဖွင့်မရပါ။ အောက်ရှိ လင့်ခ်ကို ကူးယူနိုင်သည်။
 android.setup.computer.windows = windows
-android.setup.local.ask = ဤအရာကို စီစဉ်သတ်မှတ်ရန် သင့်ဂျာနယ်ကို ချိတ်ဆက်ပါ။ ထိုအတောအတွင်း ဤစက်တွင် အမှတ်တရများကို ဆက်လက် စုဆောင်းထားနိုင်သည်။
+android.setup.local.ask = စီစဉ်သတ်မှတ်ရန် သင့်ဂျာနယ်ကို ချိတ်ဆက်ပါ။ ထိုအထိ မျှဝေသည့်အရာများ ဤစက်တွင် စောင့်နေမည်။
 android.setup.local.confirm = အတည်ပြုလိုက်သည့်အခါ စောင့်နေသည့် သင့်အမှတ်တရများ ဤဂျာနယ်သို့ ရောက်သွားမည်။
 android.setup.local.connecttitle = သင့်ဂျာနယ် ချိတ်ဆက်
 android.setup.local.count = { $count ->
@@ -2348,7 +2348,7 @@ android.source.watch.updatesolstone = solstone အက်ပ် အပ်ဒိ�
 android.status.model.pendingcount.waiting = { $count ->
     *[other] { $count } ခု စောင့်နေသည်
 }
-android.status.offline.pair.again.detail = သင့်ဂျာနယ် လည်ပတ်နေပြီး ဤသို့ ဆက်ဖြစ်နေပါက ဂျာနယ်လိပ်စာများ ပြောင်းသွားခြင်း ဖြစ်နိုင်သည်။ ပြန်တွဲချိတ်ခြင်းက ဤစက်သို့ လက်ရှိ လိပ်စာများကို ပေးမည်။
+android.status.offline.pair.again.detail = သင့်ဂျာနယ် လည်ပတ်နေပြီး firewall က ပိတ်ဆို့မထားကြောင်း စစ်ဆေးပါ။ တိုက်ရိုက် ချိတ်ဆက်ပါက သင့်ဂျာနယ်သည် ဤစက်နှင့် ကွန်ရက်တစ်ခုတည်းပေါ်တွင် ရှိကြောင်း စစ်ဆေးပါ။ လိပ်စာများ ပြောင်းသွားပါက ပြန်တွဲချိတ်ခြင်းက အပ်ဒိတ်လုပ်ပေးမည်။
 android.status.pill.syncing = ထပ်တူညှိနေသည်
 android.technical.held.remove.failed = ဤမိတ္တူကို ယခု ဖယ်ရှားမရပါ။
 android.technical.held.remove.title = ဤစက်မှ ဖယ်ရှားမည်လား။
@@ -2693,3 +2693,16 @@ android.wear.glow.tap = နှိပ်ရွေးခြင်းသို့ �
 android.wear.glow.title = glow အလုပ်လုပ်ပုံ
 android.wear.glow.voice = အသံသို့ ပြန်သွား
 android.wear.glow.wrist = glow သည် လက်ကောက်ဝတ် လှုပ်ရှားမှု လိုအပ်ပြီး ထိုလှုပ်ရှားမှုကို ဤလက်ပတ်နာရီတွင် မရနိုင်ပါ။
+
+android.glow.remove.body = ဤ glow ကို ဤစက်မှ ဖယ်ရှားမည်ဖြစ်၍ သင့်ဂျာနယ်သို့ မရောက်ပါ။ ဤလုပ်ဆောင်ချက်ကို ပြန်ရုပ်သိမ်းမရပါ။
+android.glow.remove.body.many = ဤ glow များကို ဤစက်မှ ဖယ်ရှားမည်ဖြစ်၍ သင့်ဂျာနယ်သို့ မရောက်ပါ။ ဤလုပ်ဆောင်ချက်ကို ပြန်ရုပ်သိမ်းမရပါ။
+android.glow.remove.title = ဤ glow ကို ဖယ်ရှားပါမလား။
+android.glow.remove.title.count = { $count ->
+    *[other] glow { $count } ခုကို ဖယ်ရှားပါမလား။
+}
+android.glow.state.send.conflict.count = { $count ->
+    *[other] glow { $count } ခုကို သင့်ဂျာနယ်ထဲ ထည့်မရသဖြင့် ဤစက်တွင် ကျန်ရှိနေသည်။
+}
+android.legal.english.notice.support = ကိုယ်ရေးကိုယ်တာ လုံခြုံမှု မူဝါဒသည် အင်္ဂလိပ်ဘာသာဖြင့် ဖြစ်သည်။ မေးခွန်းများ ရှိပါက { $url } တွင် မေးမြန်းနိုင်သည်။
+android.status.glows.stay.phone.until = သင့်ဂျာနယ်က လက်ခံနိုင်သည်အထိ လက်ပတ်နာရီမှ glow များသည် ဤဖုန်းတွင် ရှိနေမည်။
+android.unknownjournal.body.direct = { $address } တွင် ဤစက်ကို တစ်ခုခုက တုံ့ပြန်ခဲ့ပြီး တွဲချိတ်ထားသည့် ဂျာနယ် မဟုတ်ပါ။ ထိုလိပ်စာ သုံးနေသည့် အခြားစက် သို့မဟုတ် အထောက်အထား ပြန်သတ်မှတ်ထားသော သင့်ဂျာနယ် ဖြစ်နိုင်သည်။ "{ $heading }" အောက်ရှိ အမှတ်အသားက သင့်ဂျာနယ်ပြသည်နှင့် ကိုက်ညီပါက ပြန်တွဲချိတ်ပါ။
