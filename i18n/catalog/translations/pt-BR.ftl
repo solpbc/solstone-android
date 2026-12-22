@@ -136,12 +136,12 @@ android.calendar.allow.calendar = permitir o calendário
 android.calendar.allow.calendar.access.preview.events = permita o acesso ao calendário para ver uma prévia dos eventos. nada é adicionado até você confirmar.
 
 android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
-    [one] trazendo { $done } de { $total }
-    [many] trazendo { $done } de { $total }
-   *[other] trazendo { $done } de { $total }
+    [one] importando { $done } de { $total }
+    [many] importando { $done } de { $total }
+   *[other] importando { $done } de { $total }
     }
 
-android.calendar.calendar.brings.events.phone.can = o calendário traz os eventos que este celular consegue ler, inclusive notas, lugares, pessoas convidadas, feriados e aniversários. eles vão para o seu diário.
+android.calendar.calendar.brings.events.phone.can = o calendário importa os eventos que este celular consegue ler, inclusive notas, lugares, pessoas convidadas, feriados e aniversários. eles vão para o seu diário.
 
 android.calendar.check.now = verificar agora
 
@@ -607,7 +607,7 @@ android.folders.preview.meta.only = { $count ->
 
 android.folders.preview.offline = a estimativa do diário fica indisponível enquanto o seu diário está offline. você ainda pode confirmar, e os arquivos aguardam neste dispositivo.
 
-android.folders.preview.scope = inclui subpastas. downloads não concluídos aguardam até terminar; arquivos ocultos ficam de fora.
+android.folders.preview.scope = inclui subpastas. downloads incompletos aguardam até terminarem. arquivos ocultos são ignorados.
 
 android.folders.preview.segments = { $count ->
     [one] ~{ $count } segmento
@@ -909,7 +909,7 @@ android.import.device.can.t.convert.photo = este dispositivo não consegue conve
 
 android.import.device.not.paired.with.journal = este dispositivo não está pareado com o seu diário. as importações aguardam aqui até você conectar um diário.
 
-android.import.done = concluir
+android.import.done = concluído
 
 android.import.error.expired = esta importação não concluída expirou depois de aguardar tempo demais. tente novamente para recomeçar.
 
@@ -1045,7 +1045,7 @@ android.import.row.resuming = retomando de { $sent } de { $total }
 
 android.import.row.sending.detail = enviando para o seu diário…
 
-android.import.row.waiting.detail = aguardando ir para o seu diário
+android.import.row.waiting.detail = aguardando envio ao seu diário
 
 android.import.s.already.gone.from.device = já não está neste dispositivo.
 
@@ -1063,9 +1063,9 @@ android.import.saving.device.line.done.n1 = { $done ->
 
 android.import.screenshotscometheirown = capturas de tela que você faz
 
-android.import.send.again.review = enviar de novo para revisar
+android.import.send.again.review = enviar de novo para revisão
 
-android.import.send.again.review.a11y = enviar { $name } de novo para revisar
+android.import.send.again.review.a11y = enviar { $name } de novo para revisão
 
 android.import.sending = enviando
 
@@ -1157,7 +1157,7 @@ android.intake.kilometers = { $count ->
    *[other] { $count } quilômetros
     }
 
-android.intake.lasttaken = recebido pela última vez em
+android.intake.lasttaken = última recepção
 
 android.intake.lessthankilometer = menos de um quilômetro
 
@@ -1241,7 +1241,7 @@ android.intake.yesterday = ontem
 
 android.journal.close = fechar
 
-android.journal.couldn.t.reach.journal.keep = não foi possível alcançar o seu diário. mantenha o app solstone aberto e tente novamente.
+android.journal.couldn.t.reach.journal.keep = não foi possível conectar ao seu diário. mantenha o app solstone aberto e tente novamente.
 
 android.journal.couldn.t.save.that.try = não foi possível salvar isso. tente novamente.
 
@@ -1301,7 +1301,7 @@ android.journalmark.couldntsaveanswer = não foi possível salvar a sua resposta
 
 android.journalmark.disconnecting.phone = desconectando este celular…
 
-android.journalmark.does.match.journal = isto corresponde ao seu diário?
+android.journalmark.does.match.journal = este é o seu diário?
 
 android.journalmark.fallbackjournal = diário
 
@@ -1315,7 +1315,7 @@ android.journalmark.journal.not.set.up.yet = o seu diário, ainda não configura
 
 android.journalmark.journal.s.mark.unavailable.right = a marca do seu diário, indisponível agora
 
-android.journalmark.journal.shows.same.mark.its = o seu diário mostra esta mesma marca na visão de rede. ela deve corresponder, exatamente.
+android.journalmark.journal.shows.same.mark.its = o seu diário mostra esta mesma marca na página de rede. ela deve corresponder, exatamente.
 
 android.journalmark.noidentity = nenhuma identidade apresentada
 
@@ -1331,9 +1331,9 @@ android.journalmark.phone.connected.journal = este celular está conectado ao se
 
 android.journalmark.phone.no.longer.connected.that = este celular não está mais conectado àquele diário.
 
-android.journalmark.scan.again = escanear novamente
+android.journalmark.scan.again = escanear de novo
 
-android.journalmark.that.doesn.t.match = isso não corresponde
+android.journalmark.that.doesn.t.match = não é o seu diário
 
 android.journalmark.wordnot = não
 
@@ -1361,13 +1361,13 @@ android.licences.markuses = a marca do seu diário usa ícones do Lucide e palav
 
 android.migration.anything.waiting.send.stays.device = o que aguarda envio fica neste dispositivo até estar pronto.
 
-android.migration.anything.waiting.send.stays.device.n2 = o que aguarda envio fica neste dispositivo. tente novamente quando for possível alcançar o seu diário.
+android.migration.anything.waiting.send.stays.device.n2 = o que aguarda envio fica neste dispositivo. tente novamente quando for possível conectar ao seu diário.
 
 android.migration.can.keep.both.or.choose = você pode manter os dois, ou escolher um dispositivo para este substituir.
 
-android.migration.can.t.reach.journal = não é possível alcançar o seu diário
+android.migration.can.t.reach.journal = não foi possível conectar ao seu diário
 
-android.migration.check.again = verificar novamente
+android.migration.check.again = verificar de novo
 
 android.migration.checking.choice = verificando a sua escolha
 
@@ -1375,7 +1375,7 @@ android.migration.choice.needs.attention = a escolha precisa de atenção
 
 android.migration.choose.device = escolher um dispositivo
 
-android.migration.couldn.t.load.devices.journal = não foi possível carregar os dispositivos do seu diário. tente novamente quando for possível alcançar o seu diário.
+android.migration.couldn.t.load.devices.journal = não foi possível carregar os dispositivos do seu diário. tente novamente quando for possível conectar ao seu diário.
 
 android.migration.device.continues.its.name.history = este dispositivo assume o nome e o histórico do dispositivo selecionado no seu diário. o dispositivo selecionado perde o acesso ao seu diário.
 
@@ -1452,9 +1452,9 @@ android.obsidian.anotherdevice = outro dispositivo
 android.obsidian.anotherdevicehassynced = outro dispositivo sincronizou um cofre com este nome.
 
 android.obsidian.bringingnotes = { $done ->
-    [one] trazendo { $done } de { $total } nota
-    [many] trazendo { $done } de { $total } de notas
-   *[other] trazendo { $done } de { $total } notas
+    [one] importando { $done } de { $total } nota
+    [many] importando { $done } de { $total } de notas
+   *[other] importando { $done } de { $total } notas
     }
 
 android.obsidian.changes = { $count ->
@@ -1508,9 +1508,9 @@ android.obsidian.somechangescouldnt = não foi possível incluir algumas altera�
 android.obsidian.somenotescouldnt = não foi possível ler algumas notas. elas serão verificadas de novo.
 
 android.obsidian.toolarge = { $count ->
-    [one] { $count } nota é grande demais para entrar.
-    [many] { $count } de notas são grandes demais para entrar.
-   *[other] { $count } notas são grandes demais para entrar.
+    [one] { $count } nota é grande demais para importar.
+    [many] { $count } de notas são grandes demais para importar.
+   *[other] { $count } notas são grandes demais para importar.
     }
 
 android.obsidian.turningoffremovesnothing = desativar isto não remove nada do seu diário. as alterações que já aguardam ficam neste celular.
@@ -1545,7 +1545,7 @@ android.pairing.approval.again = parear novamente
 
 android.pairing.approval.checking = verificando a conexão…
 
-android.pairing.approval.compare = compare as duas imagens, as cores e os ângulos, e as duas palavras com a marca na visão de rede do seu diário.
+android.pairing.approval.compare = compare as duas imagens, as cores e os ângulos, e as duas palavras com a marca na página de rede do seu diário.
 
 android.pairing.approval.confirm = confirmar a marca
 
@@ -1575,11 +1575,11 @@ android.pairing.approval.keeppaired = continuar pareado
 
 android.pairing.approval.link = usar um link novo
 
-android.pairing.approval.mark = isto corresponde ao seu diário?
+android.pairing.approval.mark = este é o seu diário?
 
 android.pairing.approval.mismatch = as marcas não correspondem. pegue um novo link de pareamento no seu diário.
 
-android.pairing.approval.no = isso não corresponde
+android.pairing.approval.no = não é o seu diário
 
 android.pairing.approval.pending = o seu progresso está neste dispositivo. tente novamente para concluir o pareamento.
 
@@ -1603,7 +1603,7 @@ android.pairing.approval.yes = sim, este é o meu diário
 
 android.pairing.camera.couldn.t.start.try = não foi possível iniciar a câmera. tente novamente e, se outro app estiver usando a câmera, feche-o antes.
 
-android.pairing.camera.off.solstone.app.so = a câmera está desativada para o app solstone, então ele não consegue ler um código de pareamento. ative-a nas Configurações do android ou abra o link de pareamento do seu diário neste celular.
+android.pairing.camera.off.solstone.app.so = a câmera está desativada para o app solstone, então ele não consegue escanear um código de pareamento. ative-a nas Configurações do android ou abra o link de pareamento do seu diário neste celular.
 
 android.pairing.connect = conectar
 
@@ -1611,13 +1611,13 @@ android.pairing.couldn.t.check.journal.phone = não foi possível verificar o di
 
 android.pairing.couldn.t.find.journal.at = não foi possível encontrar o seu diário em { $endpointhost }. confira o endereço e tente novamente com um novo código de pareamento.
 
-android.pairing.couldn.t.reach.journal.at = não foi possível alcançar o seu diário em { $outcome }. confira se ele está em execução e tente novamente.
+android.pairing.couldn.t.reach.journal.at = não foi possível conectar ao seu diário em { $outcome }. confira se ele está em execução e tente novamente.
 
-android.pairing.couldn.t.reach.journal.at.n2 = não foi possível alcançar o seu diário em { $outcome }. confira se ele está em execução e na mesma rede wi-fi e tente novamente. algumas redes impedem que os dispositivos se conectem direto. você também pode mudar o seu diário para a rede privada, para parear de qualquer lugar.
+android.pairing.couldn.t.reach.journal.at.n2 = não foi possível conectar ao seu diário em { $outcome }. confira se ele está em execução e na mesma rede wi-fi e tente novamente. algumas redes impedem que os dispositivos se conectem direto. você também pode mudar o seu diário para a rede privada, para parear de qualquer lugar.
 
 android.pairing.device.isn.t.network.get = este dispositivo não está em uma rede. volte a uma rede e tente novamente. o que o app solstone recebeu está neste dispositivo e vai para o seu diário assim que conseguir alcançá-lo.
 
-android.pairing.different.journal.while.unreachable = esse código é de outro diário, e não foi possível alcançar o seu diário atual, então nada mudou. tente novamente com um código novo do seu diário atual, ou esqueça-o nas configurações para conectar outro.
+android.pairing.different.journal.while.unreachable = esse código é de outro diário, e não foi possível conectar ao seu diário atual, então nada mudou. tente novamente com um código novo do seu diário atual, ou esqueça-o nas configurações para conectar outro.
 
 android.pairing.enter.valid.pairing.link.from = digite um link de pareamento válido do seu diário.
 
@@ -1641,7 +1641,7 @@ android.pairing.phone.already.connected.working.journal = este celular já está
 
 android.pairing.scan.code = escanear um código
 
-android.pairing.scan.guidance = abra o painel do seu diário no computador em que ele está em execução, ou em qualquer dispositivo já pareado com ele. na visão de rede, role até dispositivos e escolha parear um dispositivo. depois, escaneie o código que aparecer.
+android.pairing.scan.guidance = abra o painel do seu diário no computador em que ele está em execução, ou em qualquer dispositivo já pareado com ele. na página de rede, role até dispositivos e escolha parear um dispositivo. depois, escaneie o código que aparecer.
 
 android.pairing.solstone.app.using.camera.right = o app solstone está usando a câmera agora. tente novamente ou desative a fonte da câmera para escanear.
 
@@ -1701,7 +1701,7 @@ android.phone.notice.history.item = não foi possível abrir essa notificação.
 
 android.phone.notice.history.locked = o seu diário está bloqueado. abra para desbloquear e ler.
 
-android.phone.notice.history.offline = não é possível alcançar o seu diário agora.
+android.phone.notice.history.offline = não é possível conectar ao seu diário agora.
 
 android.phone.notice.history.older = atualize o seu diário para ler o histórico de notificações.
 
@@ -1828,9 +1828,9 @@ android.screenshots.backfillscreenshots = { $done ->
 android.screenshots.beforetoday = de antes de hoje
 
 android.screenshots.bringin = { $count ->
-    [one] trazer { $count } captura de tela
-    [many] trazer { $count } de capturas de tela
-   *[other] trazer { $count } capturas de tela
+    [one] importar { $count } captura de tela
+    [many] importar { $count } de capturas de tela
+   *[other] importar { $count } capturas de tela
     }
 
 android.screenshots.cantreadanymore = o app solstone não consegue mais ler a pasta { $foldername }. ela pode ter sido movida. escolha-a de novo para as capturas de tela continuarem entrando.
@@ -1843,7 +1843,7 @@ android.screenshots.choosefolder = escolher a pasta { $foldername }
 
 android.screenshots.choosefolder2 = escolher a pasta
 
-android.screenshots.choosehowfarback = escolha até onde voltar para começar e depois traga-as.
+android.screenshots.choosehowfarback = escolha até onde voltar para começar e depois importe-as.
 
 android.screenshots.couldntcountscreenshots = não foi possível contar as suas capturas de tela.
 
@@ -1879,7 +1879,7 @@ android.screenshots.screenshotcouldntread = não foi possível ler esta captura 
 
 android.screenshots.screenshots = capturas de tela
 
-android.screenshots.screenshotsalreadyjournalaren = capturas de tela que já estão no seu diário não entram de novo.
+android.screenshots.screenshotsalreadyjournalaren = capturas de tela que já estão no seu diário não são importadas de novo.
 
 android.screenshots.screenshotstakewaitdevice = as capturas de tela que você faz aguardam neste dispositivo até você conectar um diário.
 
@@ -1893,7 +1893,7 @@ android.screenshots.solstoneappreadsonly = o app solstone lê só a pasta que vo
 
 android.screenshots.startfromtoday = começar a partir de hoje
 
-android.screenshots.waitinggojournal = aguardando ir para o seu diário
+android.screenshots.waitinggojournal = aguardando envio ao seu diário
 
 android.screenshots.waitingjournalupdatescreenshots = aguardando uma atualização do diário. as suas capturas de tela aguardam neste dispositivo.
 
@@ -1925,7 +1925,7 @@ android.setup.i.already.have.one = já tenho um
 
 android.setup.import = importar
 
-android.setup.journal.always.private.only.yours = o seu diário é sempre privado, só seu.
+android.setup.journal.always.private.only.yours = seu diário continua sempre privado, e só seu.
 
 android.setup.local.ask = conecte o seu diário para configurar isto. até lá, o que você compartilha aguarda neste dispositivo.
 
@@ -1951,7 +1951,7 @@ android.setup.local.demopair = parear um dispositivo
 
 android.setup.local.device = neste dispositivo
 
-android.setup.local.devices = na visão de rede, role até dispositivos e escolha parear um dispositivo.
+android.setup.local.devices = na página de rede, role até dispositivos e escolha parear um dispositivo.
 
 android.setup.local.have = já tenho um diário
 
@@ -2011,9 +2011,9 @@ android.shelf.connection = conexão
 
 android.shelf.couldn.t.forget.journal.try = não foi possível esquecer este diário. tente novamente.
 
-android.shelf.couldn.t.reach.journal = não foi possível alcançar o seu diário
+android.shelf.couldn.t.reach.journal = não foi possível conectar ao seu diário
 
-android.shelf.couldn.t.reach.journal.at = não foi possível alcançar o seu diário em { $it }
+android.shelf.couldn.t.reach.journal.at = não foi possível conectar ao seu diário em { $it }
 
 android.shelf.couldn.t.send.test.notification = não foi possível enviar uma notificação de teste. confira as configurações de notificação e tente novamente.
 
@@ -2043,7 +2043,7 @@ android.shelf.get.help = obter ajuda
 
 android.shelf.get.ntfy = obter o ntfy
 
-android.shelf.haptics = vibração
+android.shelf.haptics = resposta tátil
 
 android.shelf.journal.holds.what.share.with = o seu diário guarda o que você compartilha com o app solstone neste dispositivo.
 
@@ -2331,7 +2331,7 @@ android.source.watch.updatesolstone = atualizar o app solstone
 
 android.source.while.solstone.app.takes.photo = enquanto isto está ativado, o app solstone tira uma foto com a câmera traseira a cada minuto e a adiciona ao seu diário.
 
-android.source.while.solstone.app.takes.video = enquanto isto está ativado, o app solstone recebe o vídeo do app ou da tela que você escolher, inclusive enquanto você usa outros apps. ele fica neste dispositivo até conseguir alcançar o seu diário.
+android.source.while.solstone.app.takes.video = enquanto isto está ativado, o app solstone recebe o vídeo do app ou da tela que você escolher, inclusive enquanto você usa outros apps. ele fica neste dispositivo até conseguir conectar ao seu diário.
 
 android.status.all.caught.up = tudo em dia
 
@@ -2444,7 +2444,7 @@ android.unknownjournal.body.direct = algo respondeu a este dispositivo em { $add
 
 android.unknownjournal.bodyrelay = algo respondeu a este dispositivo pelo retransmissor, e não é o diário com o qual este dispositivo está pareado. isto é menos certo do que uma conexão direta.
 
-android.unknownjournal.claimednotverified = alegado, não verificado
+android.unknownjournal.claimednotverified = declarado, não verificado
 
 android.unknownjournal.seenat = diário desconhecido visto em { $it }
 
@@ -2568,7 +2568,7 @@ android.wear.glow.note.badly = mal
 
 android.wear.glow.note.beautiful = que beleza
 
-android.wear.glow.note.bike.ride = um passeio de bicicleta
+android.wear.glow.note.bike.ride = pedalada
 
 android.wear.glow.note.body = corpo
 
@@ -2586,7 +2586,7 @@ android.wear.glow.note.call.someone = ligar para alguém
 
 android.wear.glow.note.calm = com calma
 
-android.wear.glow.note.clear = clareza
+android.wear.glow.note.clear = clara
 
 android.wear.glow.note.cold.or.flu = resfriado ou gripe
 
@@ -2768,7 +2768,7 @@ android.wear.glow.note.i.just.played.a.game = acabei de praticar um esporte
 
 android.wear.glow.note.i.just.stretched = acabei de me alongar
 
-android.wear.glow.note.i.just.went.for.a.ride = acabei de sair para um passeio
+android.wear.glow.note.i.just.went.for.a.ride = acabei de pedalar
 
 android.wear.glow.note.i.just.went.for.a.run = acabei de correr
 
@@ -2852,7 +2852,7 @@ android.wear.glow.note.i.m.with.a.friend = estou com um amigo
 
 android.wear.glow.note.i.m.with.family = estou com a família
 
-android.wear.glow.note.i.m.with.my.partner = estou com a minha pessoa
+android.wear.glow.note.i.m.with.my.partner = estou com meu amor
 
 android.wear.glow.note.i.m.with.name = estou com { $name }
 
@@ -2956,7 +2956,7 @@ android.wear.glow.note.my.mind.is.racing = a minha mente está acelerada
 
 android.wear.glow.note.my.mind.is.wandering = a minha mente vagueia
 
-android.wear.glow.note.my.partner = minha pessoa
+android.wear.glow.note.my.partner = meu amor
 
 android.wear.glow.note.my.period = a minha menstruação …
 
@@ -3186,7 +3186,7 @@ android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.w
 
 android.wear.open = abrir
 
-android.wear.open.settings = abrir as Configurações
+android.wear.open.settings = abrir configurações
 
 android.wear.open.solstone = abrir o solstone
 
