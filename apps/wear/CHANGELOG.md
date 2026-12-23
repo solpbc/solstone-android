@@ -2,15 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- in Hindi, a session that has run for one hour now uses the right word for a single hour.
+
+## [1.0.6] - 2026-12-22
+
 ### Changed
 
 - the solstone app on your wear os watch now refreshes much less often when nothing on screen has changed, and does less storage work during an audio session.
 - glow on your watch now uses the scene you picked on your phone. before, it switched between stars and garden each time. it needs the latest solstone on your phone.
 - glow on your watch now opens the way you left it, in voice or in notes. when it opens in notes, the microphone stays off.
-
-### Fixed
-
-- in Hindi, a session that has run for one hour now uses the right word for a single hour.
 
 ## [1.0.5] - 2026-12-21
 

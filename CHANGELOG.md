@@ -6,17 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-
-- the solstone app on android now does much less work while open, updating the screen only when something on it changes.
-- the solstone app no longer wakes your connected wear os watch for glow changes that only affect your phone, and does less work when audio from your watch goes into your journal.
-- the glow scene you pick on your phone is now the one your wear os watch uses too, once solstone on the watch is updated.
-
 ### Fixed
 
 - in other languages, the day your watch last checked in now follows your language's order, with the day before the month where that's how it's written.
 - in other languages, lines that count folders, notes and screenshots now read right when there is only one, and lines about alerts now read as one natural sentence on a phone and on a tablet.
 - with a single note, screenshot or folder item to bring in, progress now says "0 of 1 note" instead of "0 of 1 notes".
+
+## [2.1.80] - 2026-12-22
+
+### Changed
+
+- the solstone app on android now does much less work while open, updating the screen only when something on it changes.
+- the solstone app no longer wakes your connected wear os watch for glow changes that only affect your phone, and does less work when audio from your watch goes into your journal.
+- the glow scene you pick on your phone is now the one your wear os watch uses too, once solstone on the watch is updated.
 
 ## [2.1.79] - 2026-12-21
 
