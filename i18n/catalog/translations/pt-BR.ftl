@@ -155,7 +155,7 @@ android.calendar.history.with.one.year.ahead = histórico, com um ano à frente
 
 android.calendar.journal.needs.update.before.these = o seu diário precisa de uma atualização antes que estes eventos possam entrar.
 
-android.calendar.last.check.checkedat = última verificação { $checkedat }
+android.calendar.last.check.checkedat = última verificação: { $checkedat }
 
 android.calendar.last.check.couldn.t.finish = não foi possível concluir a última verificação. verifique o acesso ao calendário e o espaço disponível e tente novamente.
 
@@ -783,7 +783,7 @@ android.glow.home.action.hint.mobile = abre um espaço privado para falar, usar 
 
 android.glow.mode.type.a11y = mudar para a digitação
 
-android.glow.mode.voice.a11y = mudar para voz
+android.glow.mode.voice.a11y = mudar para a voz
 
 android.glow.remove.body = isto remove o glow deste dispositivo, então ele não chega ao seu diário. não dá para desfazer.
 
@@ -1102,12 +1102,12 @@ android.import.tile.progress.queued = { $queued ->
     }
 
 android.import.tile.ready.count = { $count ->
-    [one] { $count } pronto no seu diário
-    [many] { $count } de prontos no seu diário
-   *[other] { $count } prontos no seu diário
+    [one] { $count } pronta no seu diário
+    [many] { $count } de prontas no seu diário
+   *[other] { $count } prontas no seu diário
     }
 
-android.import.tile.ready.to.review = pronto para revisar
+android.import.tile.ready.to.review = pronta para revisar
 
 android.import.tile.sending.count = { $count ->
     [one] { $count } arquivo
@@ -1781,7 +1781,7 @@ android.phone.text = texto
 
 android.phone.try.now = tentar agora
 
-android.phone.up = up
+android.phone.up = voltar
 
 android.phone.watch.start = começar no seu relógio
 
@@ -1859,7 +1859,7 @@ android.screenshots.last6months = os últimos 6 meses
 
 android.screenshots.lastyear = o último ano
 
-android.screenshots.llseehowmany = você vê quantas capturas de tela há antes de alguma entrar.
+android.screenshots.llseehowmany = você vê quantas capturas de tela há antes de qualquer uma entrar.
 
 android.screenshots.nothingbeforetoday = nada de antes de hoje
 
@@ -1873,7 +1873,7 @@ android.screenshots.resume = retomar
 
 android.screenshots.screenshotalreadyjournalstays = uma captura de tela que já está no seu diário permanece lá se você a excluir da pasta.
 
-android.screenshots.screenshotcouldntcome = não foi possível fazer esta captura de tela entrar, então ela fica na pasta.
+android.screenshots.screenshotcouldntcome = não foi possível importar esta captura de tela, então ela fica na pasta.
 
 android.screenshots.screenshotcouldntread = não foi possível ler esta captura de tela.
 
@@ -1887,7 +1887,7 @@ android.screenshots.screenshottoobigcome = esta captura de tela é grande demais
 
 android.screenshots.solstoneapplooksnew = o app solstone procura capturas de tela novas quando você abre o app, então uma pode demorar a chegar ao seu diário.
 
-android.screenshots.solstoneapplooksnew2 = o app solstone procura capturas de tela novas quando você abre o app e de vez em quando no segundo plano, então uma pode demorar a chegar ao seu diário.
+android.screenshots.solstoneapplooksnew2 = o app solstone procura capturas de tela novas quando você abre o app e de vez em quando em segundo plano, então uma pode demorar a chegar ao seu diário.
 
 android.screenshots.solstoneappreadsonly = o app solstone lê só a pasta que você escolhe.
 
@@ -1907,11 +1907,11 @@ android.setup.computer.linux = linux
 
 android.setup.computer.mac = mac
 
-android.setup.computer.openfailed = não foi possível abrir a página de configuração neste dispositivo. você pode copiar o link abaixo.
+android.setup.computer.openfailed = este dispositivo não conseguiu abrir a página de configuração. você pode copiar o link abaixo.
 
 android.setup.computer.prompt = em qual computador o seu diário vai ficar?
 
-android.setup.computer.sharefailed = não foi possível abrir o menu de compartilhamento neste dispositivo. você pode copiar o link abaixo.
+android.setup.computer.sharefailed = este dispositivo não conseguiu abrir o menu de compartilhamento. você pode copiar o link abaixo.
 
 android.setup.computer.windows = windows
 
@@ -1923,7 +1923,7 @@ android.setup.good.morning = bom dia
 
 android.setup.i.already.have.one = já tenho um
 
-android.setup.import = importar
+android.setup.import = importação
 
 android.setup.journal.always.private.only.yours = seu diário continua sempre privado, e só seu.
 
@@ -1961,7 +1961,7 @@ android.setup.local.injournal = no seu diário
 
 android.setup.local.intro = você pode começar agora. as suas lembranças aguardam neste dispositivo até você conectar o seu diário.
 
-android.setup.local.more = em um celular, comece por mais.
+android.setup.local.more = em um celular, comece por "mais".
 
 android.setup.local.replay = rever a animação
 
@@ -1997,7 +1997,7 @@ android.shelf.app.installed.but.needs.be = { $app } está instalado, mas precisa
 
 android.shelf.app.permissions = permissões do app
 
-android.shelf.app.that.delivers.notifications.uses = o app que entrega as notificações usa um endereço de servidor que não começa com { $httpsword }, e as notificações do seu diário só vão para endereços que começam. mude o servidor para um que comece com { $httpsword } e volte aqui.
+android.shelf.app.that.delivers.notifications.uses = o app que entrega as notificações usa um endereço de servidor que não começa com { $httpsword }, e as notificações do seu diário só vão para endereços que começam assim. mude o servidor para um que comece com { $httpsword } e volte aqui.
 
 android.shelf.check.connection = verificar a conexão
 
@@ -2111,7 +2111,7 @@ android.shellactivity.googleplayservicesneeds = os Serviços do Google Play prec
 
 android.shellactivity.heldmaterialcouldnot = não foi possível ler o estado do relógio agora.
 
-android.shellactivity.journaldeliverywaitingcheck = a entrega ao diário está aguardando. confira a conexão no cartão do seu diário. o material fica neste celular.
+android.shellactivity.journaldeliverywaitingcheck = a entrega ao diário está aguardando. confira a conexão na ficha do seu diário. o material fica neste celular.
 
 android.shellactivity.journallinkisnt = este link de diário não é válido.
 
@@ -2151,9 +2151,9 @@ android.source.audio.intake.may.resume.after = a recepção de áudio pode retom
 
 android.source.audio.off.setting.may.not = pode ser que a configuração de áudio desativado não tenha sido salva
 
-android.source.camera.capture.failed = não foi possível tirar uma foto.
+android.source.camera.capture.failed = a câmera não conseguiu tirar uma foto.
 
-android.source.checked = verificado em { $it }
+android.source.checked = último contato: { $it }
 
 android.source.connected = conectado
 
@@ -2177,16 +2177,16 @@ android.source.firstreceived = recebido pela primeira vez
 
 android.source.garmin.appmissing = o solstone não está mais no seu relógio. instale-o pela Connect IQ Store para usar de novo.
 
-android.source.garmin.connectmissing = o solstone alcança o seu relógio Garmin pelo app Garmin Connect. instale-o e entre para continuar a entrega.
+android.source.garmin.connectmissing = o solstone se conecta ao seu relógio Garmin pelo app Garmin Connect. instale-o e entre para continuar a entrega.
 
 android.source.garmin.connectold = atualize o Garmin Connect para continuar a entrega.
 
 android.source.garmin.getconnect = obter o Garmin Connect
 
 android.source.garmin.heldminutes = { $count ->
-    [one] cerca de { $count } min na última verificação
-    [many] cerca de { $count } de min na última verificação
-   *[other] cerca de { $count } min na última verificação
+    [one] cerca de { $count } min no último contato
+    [many] cerca de { $count } de min no último contato
+   *[other] cerca de { $count } min no último contato
     }
 
 android.source.garmin.hop = o áudio vai do seu relógio pelo Garmin Connect neste celular e depois para o seu diário.
@@ -2207,7 +2207,7 @@ android.source.getting.ready = preparando…
 
 android.source.getting.ready.connecting.journal = preparando. conectando ao seu diário.
 
-android.source.give.tile.home = dar um tile a isto no início
+android.source.give.tile.home = criar um tile para isto no início
 
 android.source.grant.permissions = conceder permissões
 
@@ -2231,9 +2231,9 @@ android.source.journal = o seu diário
 
 android.source.journalconfirmed = diário confirmado
 
-android.source.lastcheck = última verificação
+android.source.lastcheck = último contato
 
-android.source.lastcheck2 = { $it } na última verificação
+android.source.lastcheck2 = { $it } no último contato
 
 android.source.licenses = licenças
 
@@ -2249,7 +2249,7 @@ android.source.not.paired = não pareado
 
 android.source.not.paired.with.journal = não pareado com o seu diário
 
-android.source.notcheckedyet = ainda sem verificação
+android.source.notcheckedyet = ainda sem contato
 
 android.source.nothing.has.come.recently = nada entrou recentemente
 
@@ -2283,10 +2283,10 @@ android.source.sessioncontrolswatchphone = os controles da sessão estão no seu
 
 android.source.setting = a sua configuração
 
-android.source.shared.also = também ativado
+android.source.shared.also = também em
 
 android.source.shared.devices = { $count ->
-    [one] de { $count } outro dispositivo
+    [one] de outro dispositivo
     [many] de { $count } de outros dispositivos
    *[other] de { $count } outros dispositivos
     }
@@ -2351,7 +2351,7 @@ android.status.everything.journal = tudo está no seu diário
 
 android.status.glows.stay.phone.until = os glows do seu relógio ficam neste celular até o seu diário poder recebê-los.
 
-android.status.how.phone.connects = como o seu celular conecta
+android.status.how.phone.connects = como o seu celular se conecta
 
 android.status.imports.need = as importações precisam de você
 
@@ -2381,7 +2381,7 @@ android.status.n0.syncing = { $count ->
 
 android.status.nothing.waiting.goes.into.journal = nada do que aguarda entra no seu diário até você fazer isso.
 
-android.status.nothing.waiting.sync = nada aguardando sincronizar
+android.status.nothing.waiting.sync = nada aguardando sincronização
 
 android.status.offline.model.pendingcount.waiting = { $count ->
     [one] offline · { $count } aguardando
@@ -2389,7 +2389,7 @@ android.status.offline.model.pendingcount.waiting = { $count ->
    *[other] offline · { $count } aguardando
     }
 
-android.status.offline.pair.again.detail = confira se o seu diário está em execução e se um firewall não o bloqueia. se você conecta direto, confira se o seu diário está na mesma rede que este dispositivo. se os endereços mudaram, parear de novo atualiza esses endereços.
+android.status.offline.pair.again.detail = confira se o seu diário está em execução e se um firewall não o bloqueia. se você se conecta diretamente, confira se o seu diário está na mesma rede que este dispositivo. se os endereços dele mudaram, parear de novo atualiza esses endereços.
 
 android.status.open.import.review.start = abra a importação para revisar e começar.
 
@@ -2415,9 +2415,9 @@ android.status.ready.to.review.lead = { $count ->
     }
 
 android.status.ready.to.review.pill = { $count ->
-    [one] { $count } pronto para revisar
-    [many] { $count } de prontos para revisar
-   *[other] { $count } prontos para revisar
+    [one] { $count } pronta para revisar
+    [many] { $count } de prontas para revisar
+   *[other] { $count } prontas para revisar
     }
 
 android.status.syncing.journal = sincronizando com o seu diário…
@@ -2426,7 +2426,7 @@ android.status.unfinished.item.couldn.t.be = não foi possível conferir um item
 
 android.status.waiting.confirm.journal.s.mark = aguardando você confirmar a marca do seu diário
 
-android.status.waiting.sync = aguardando sincronizar
+android.status.waiting.sync = aguardando sincronização
 
 android.technical.held.remove.failed = não foi possível remover esta cópia agora.
 
@@ -2440,17 +2440,17 @@ android.tile.audio.label = áudio
 
 android.tile.glow.label = glow
 
-android.unknownjournal.body.direct = algo respondeu a este dispositivo em { $address }, e não é o diário com o qual este dispositivo está pareado. pode ser outro dispositivo usando esse endereço agora, ou o seu diário, se a identidade dele foi redefinida. se a marca abaixo de "{ $heading }" corresponde à que o seu diário mostra agora, pareie este dispositivo de novo.
+android.unknownjournal.body.direct = algo respondeu a este dispositivo em { $address }, e não é o diário com o qual este dispositivo está pareado. pode ser outro dispositivo usando esse endereço agora, ou o seu diário, se a identidade dele foi redefinida. se a marca abaixo de "{ $heading }" corresponder à que o seu diário mostra agora, pareie este dispositivo de novo.
 
 android.unknownjournal.bodyrelay = algo respondeu a este dispositivo pelo retransmissor, e não é o diário com o qual este dispositivo está pareado. isto é menos certo do que uma conexão direta.
 
-android.unknownjournal.claimednotverified = declarado, não verificado
+android.unknownjournal.claimednotverified = declarada, não verificada
 
 android.unknownjournal.seenat = diário desconhecido visto em { $it }
 
 android.unknownjournal.somethingansweredinsteadjournal = algo respondeu no lugar do seu diário
 
-android.unknownjournal.unknownjournalseenthrough = diário desconhecido visto pelo retransmissor
+android.unknownjournal.unknownjournalseenthrough = diário desconhecido visto por meio do retransmissor
 
 android.unknownjournal.viewdetails = ver detalhes
 
@@ -2502,7 +2502,7 @@ android.wear.glow.mute = o microfone não está disponível · só toques
 
 android.wear.glow.note.a.crowd = uma multidão
 
-android.wear.glow.note.a.date = um encontro
+android.wear.glow.note.a.date = uma data
 
 android.wear.glow.note.a.deadline = um prazo
 
@@ -2518,9 +2518,9 @@ android.wear.glow.note.a.goodbye = uma despedida
 
 android.wear.glow.note.a.hard.talk = uma conversa difícil
 
-android.wear.glow.note.a.kind.moment = um momento gentil
+android.wear.glow.note.a.kind.moment = um momento de gentileza
 
-android.wear.glow.note.a.kind.moment.just.now = um momento gentil agora há pouco
+android.wear.glow.note.a.kind.moment.just.now = um momento de gentileza agora há pouco
 
 android.wear.glow.note.a.letdown = uma decepção
 
@@ -2566,7 +2566,7 @@ android.wear.glow.note.bad.news = uma notícia ruim
 
 android.wear.glow.note.badly = mal
 
-android.wear.glow.note.beautiful = que beleza
+android.wear.glow.note.beautiful = lindo
 
 android.wear.glow.note.bike.ride = pedalada
 
@@ -2578,7 +2578,7 @@ android.wear.glow.note.busy = na correria
 
 android.wear.glow.note.buy.something = comprar algo
 
-android.wear.glow.note.by.myself = só
+android.wear.glow.note.by.myself = sem ninguém
 
 android.wear.glow.note.call.name = ligar para { $name }
 
@@ -2600,7 +2600,7 @@ android.wear.glow.note.come.back.to.this.idea = voltar a esta ideia
 
 android.wear.glow.note.come.back.to.this.place = voltar a este lugar
 
-android.wear.glow.note.confused = sem clareza
+android.wear.glow.note.confused = confusão
 
 android.wear.glow.note.cramps = cólicas
 
@@ -2620,11 +2620,11 @@ android.wear.glow.note.feel = sentir
 
 android.wear.glow.note.finish.something = concluir algo
 
-android.wear.glow.note.funny = que graça
+android.wear.glow.note.funny = engraçado
 
 android.wear.glow.note.going.to.bed = indo dormir
 
-android.wear.glow.note.gone = foi embora
+android.wear.glow.note.gone = esgotada
 
 android.wear.glow.note.good = algo bom …
 
@@ -2644,7 +2644,7 @@ android.wear.glow.note.heading.out = saindo
 
 android.wear.glow.note.heavy.day = um dia pesado
 
-android.wear.glow.note.high = alto astral
+android.wear.glow.note.high = alta
 
 android.wear.glow.note.home = casa
 
@@ -2664,15 +2664,15 @@ android.wear.glow.note.i.drank.water = bebi água
 
 android.wear.glow.note.i.feel.anxious = estou com ansiedade
 
-android.wear.glow.note.i.feel.calm = estou com calma
+android.wear.glow.note.i.feel.calm = sinto calma
 
-android.wear.glow.note.i.feel.confused = estou sem clareza
+android.wear.glow.note.i.feel.confused = estou com a mente confusa
 
 android.wear.glow.note.i.feel.dizzy = estou com tontura
 
-android.wear.glow.note.i.feel.excited = estou com empolgação
+android.wear.glow.note.i.feel.excited = sinto empolgação
 
-android.wear.glow.note.i.feel.grateful = estou com gratidão
+android.wear.glow.note.i.feel.grateful = sinto gratidão
 
 android.wear.glow.note.i.feel.happy = estou feliz
 
@@ -2680,11 +2680,11 @@ android.wear.glow.note.i.feel.hopeful = estou com esperança
 
 android.wear.glow.note.i.feel.hurt = estou com mágoa
 
-android.wear.glow.note.i.feel.let.down = estou com uma decepção
+android.wear.glow.note.i.feel.let.down = me decepcionei
 
-android.wear.glow.note.i.feel.lonely = estou com solidão
+android.wear.glow.note.i.feel.lonely = sinto solidão
 
-android.wear.glow.note.i.feel.loved = sinto amor à minha volta
+android.wear.glow.note.i.feel.loved = sinto que me amam
 
 android.wear.glow.note.i.feel.mad = estou com raiva
 
@@ -2694,9 +2694,9 @@ android.wear.glow.note.i.feel.overwhelmed = está demais para mim
 
 android.wear.glow.note.i.feel.proud = estou com orgulho
 
-android.wear.glow.note.i.feel.relieved = estou com alívio
+android.wear.glow.note.i.feel.relieved = sinto alívio
 
-android.wear.glow.note.i.feel.restless = estou sem sossego
+android.wear.glow.note.i.feel.restless = não consigo sossegar
 
 android.wear.glow.note.i.feel.sad = estou triste
 
@@ -2760,7 +2760,7 @@ android.wear.glow.note.i.just.helped.someone = acabei de ajudar alguém
 
 android.wear.glow.note.i.just.made.a.mistake = acabei de cometer um erro
 
-android.wear.glow.note.i.just.made.progress = acabei de avançar
+android.wear.glow.note.i.just.made.progress = acabei de fazer progresso
 
 android.wear.glow.note.i.just.moved = estive em movimento …
 
@@ -2902,19 +2902,19 @@ android.wear.glow.note.i.think.i.have.a.cold.or.the.flu = acho que estou com res
 
 android.wear.glow.note.i.took.my.medicine = tomei o meu remédio
 
-android.wear.glow.note.i.woke.up.a.lot.last.night = acordei bastante ontem à noite
+android.wear.glow.note.i.woke.up.a.lot.last.night = acordei várias vezes ontem à noite
 
 android.wear.glow.note.in.a.feeling = num sentimento
 
 android.wear.glow.note.in.pain = com dor
 
-android.wear.glow.note.let.down = com uma decepção
+android.wear.glow.note.let.down = com decepção
 
 android.wear.glow.note.lonely = com solidão
 
-android.wear.glow.note.loved = amor à minha volta
+android.wear.glow.note.loved = me amam
 
-android.wear.glow.note.low = baixo astral
+android.wear.glow.note.low = baixa
 
 android.wear.glow.note.lunch = almoço
 
@@ -2968,11 +2968,11 @@ android.wear.glow.note.my.period.started = a minha menstruação começou
 
 android.wear.glow.note.my.stomach.is.upset = o meu estômago está embrulhado
 
-android.wear.glow.note.myself = mim
+android.wear.glow.note.myself = eu
 
 android.wear.glow.note.nauseous = com náusea
 
-android.wear.glow.note.numb = sem sentir
+android.wear.glow.note.numb = sem sentir nada
 
 android.wear.glow.note.okay = ok
 
@@ -2994,7 +2994,7 @@ android.wear.glow.note.racing = a mil
 
 android.wear.glow.note.relieved = com alívio
 
-android.wear.glow.note.remember.a.date = lembrar de um encontro
+android.wear.glow.note.remember.a.date = lembrar de uma data
 
 android.wear.glow.note.remember.to = lembrar de …
 
@@ -3106,7 +3106,7 @@ android.wear.glow.note.with.someone = com alguém
 
 android.wear.glow.note.woke.up = acordei
 
-android.wear.glow.note.woke.up.a.lot = acordei bastante
+android.wear.glow.note.woke.up.a.lot = acordei várias vezes
 
 android.wear.glow.note.work = trabalho
 
@@ -3128,7 +3128,7 @@ android.wear.glow.pending = o que você compartilhou no glow fica aqui até o se
 
 android.wear.glow.permission = permita o acesso ao microfone nas Configurações do relógio para usar a sua voz num glow.
 
-android.wear.glow.recent = recente
+android.wear.glow.recent = recentes
 
 android.wear.glow.save = não foi possível salvar um glow neste dispositivo. tente novamente em instantes.
 
@@ -3158,7 +3158,7 @@ android.wear.hours.spoken = { $count ->
    *[other] { $count } horas
     }
 
-android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = se nada se mover, atualize o solstone e os Serviços do Google Play nos dois dispositivos.
+android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices = se nada for transferido, atualize o solstone e os Serviços do Google Play nos dois dispositivos.
 
 android.wear.just.now = agora há pouco
 
@@ -3186,7 +3186,7 @@ android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.w
 
 android.wear.open = abrir
 
-android.wear.open.settings = abrir configurações
+android.wear.open.settings = abrir as Configurações
 
 android.wear.open.solstone = abrir o solstone
 
@@ -3236,7 +3236,7 @@ android.wear.stop = parar
 
 android.wear.stopped = parado
 
-android.wear.stops.the.session = para a sessão
+android.wear.stops.the.session = encerra a sessão
 
 android.wear.taking.it.in = recebendo
 
@@ -3270,7 +3270,7 @@ android.webtile.notice.android = os tiles precisam de uma versão mais nova do a
 
 android.webtile.notice.busy = há tiles demais abertos no seu diário. feche um que você não está usando, ou tente novamente mais tarde.
 
-android.webtile.notice.closed = este tile fechou. abra ele de novo no início, se ainda estiver lá.
+android.webtile.notice.closed = este tile fechou. abra de novo no início, se ainda estiver lá.
 
 android.webtile.notice.failed = este tile não abriu. tente novamente em instantes.
 
