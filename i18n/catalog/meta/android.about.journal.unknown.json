@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app to the owner, on the about line",
-  "context": "the solstone app to the owner, on the about line Exact iPhone English twin: ios.watch.line.",
+  "description": "the solstone app to the owner, on the about line, when the journal's version isn't known yet",
+  "context": "the solstone app to the owner, on the about line. It means the version of the owner's journal isn't known yet, not that the journal itself is unknown, so translate it as \"journal version unknown\". Exact iPhone English twin: ios.watch.line.",
   "surfaces": [
     "phone"
   ],

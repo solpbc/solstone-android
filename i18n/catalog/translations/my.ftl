@@ -167,7 +167,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.unknown = ဂျာနယ်ကို မသိရသေးပါ
+android.about.journal.unknown = ဂျာနယ် ဗားရှင်း မသိရသေးပါ
 
 android.about.last.seen.phrase = နောက်ဆုံးတွေ့ရှိချိန် { $relative }
 

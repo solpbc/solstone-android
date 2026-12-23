@@ -175,7 +175,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.unknown = diario desconocido
+android.about.journal.unknown = versión del diario desconocida
 
 android.about.last.seen.phrase = visto por última vez { $relative }
 
@@ -2374,7 +2374,7 @@ android.phone.notice.history.section = historial de notificaciones
 android.phone.notice.history.unpaired = vincula un diario primero para leer el historial de notificaciones.
 android.phone.notice.local.off = desactivado. igual puedes leer cada notificación en el historial de notificaciones.
 android.phone.notice.local.phone = notificaciones en este teléfono
-android.phone.notice.local.tablet = notificaciones en esta tablet
+android.phone.notice.local.tablet = notificaciones en esta tableta
 android.phone.notice.local.toggle = alertas de tu diario
 android.phone.notice.perm.cta = abrir la configuración de android
 android.phone.notice.perm.denied = las notificaciones de android están desactivadas para solstone.

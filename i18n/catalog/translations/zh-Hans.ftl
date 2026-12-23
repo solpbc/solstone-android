@@ -163,7 +163,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.unknown = journal 未知
+android.about.journal.unknown = journal 版本未知
 
 android.about.last.seen.phrase = { $relative }看到此版本
 

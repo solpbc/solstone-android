@@ -166,7 +166,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.unknown = जर्नल की जानकारी नहीं है
+android.about.journal.unknown = जर्नल का वर्शन मालूम नहीं
 
 android.about.last.seen.phrase = आखिरी बार { $relative } दिखा
 

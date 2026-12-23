@@ -35,7 +35,7 @@ android.about.gnu.affero.general.public.license = GNU Affero General Public Lice
 
 android.about.journal.name = journal
 
-android.about.journal.unknown = ไม่ทราบว่าเป็น journal ใด
+android.about.journal.unknown = ไม่ทราบเวอร์ชันของ journal
 
 android.about.last.seen.phrase = พบล่าสุดเมื่อ { $relative }
 

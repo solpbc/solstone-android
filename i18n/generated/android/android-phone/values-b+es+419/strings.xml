@@ -27,7 +27,7 @@
   <string name="m616e64726f69642e61626f75742e6769746875622e636f6d2e736f6c7062632e736f6c73746f6e652e616e64726f6964">"github.com/solpbc/solstone-android"</string>
   <string name="m616e64726f69642e61626f75742e676e752e61666665726f2e67656e6572616c2e7075626c69632e6c6963656e7365">"GNU Affero General Public License v3"</string>
   <string name="m616e64726f69642e61626f75742e6a6f75726e616c2e6e616d65">"diario"</string>
-  <string name="m616e64726f69642e61626f75742e6a6f75726e616c2e756e6b6e6f776e">"diario desconocido"</string>
+  <string name="m616e64726f69642e61626f75742e6a6f75726e616c2e756e6b6e6f776e">"versión del diario desconocida"</string>
   <string name="m616e64726f69642e61626f75742e6c6173742e7365656e2e706872617365">"visto por última vez ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e61626f75742e6c696e652e617263682e6578616374">" · ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e61626f75742e6c696e652e6275696c642e6578616374">" (⁨%1$s⁩)"</string>
@@ -1003,7 +1003,7 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"activado. las notificaciones nuevas aparecen en este teléfono y desaparecen en tu próxima sincronización después de leerlas en otro lado."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"activado. las notificaciones nuevas aparecen en esta tableta y desaparecen en tu próxima sincronización después de leerlas en otro lado."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65">"notificaciones en este teléfono"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"notificaciones en esta tablet"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"notificaciones en esta tableta"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65">"alertas de tu diario"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461">"abrir la configuración de android"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564">"las notificaciones de android están desactivadas para solstone."</string>

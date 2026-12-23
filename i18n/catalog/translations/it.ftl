@@ -41,7 +41,7 @@ android.about.gnu.affero.general.public.license = GNU Affero General Public Lice
 
 android.about.journal.name = diario
 
-android.about.journal.unknown = diario sconosciuto
+android.about.journal.unknown = versione del diario sconosciuta
 
 android.about.last.seen.phrase = visto l'ultima volta { $relative }
 

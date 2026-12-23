@@ -171,7 +171,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.unknown = journal inconnu
+android.about.journal.unknown = version du journal inconnue
 
 android.about.last.seen.phrase = vu pour la dernière fois { $relative }
 
