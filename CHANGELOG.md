@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.80] - 2026-12-22
+
 ### Changed
 
 - the solstone app on android now does much less work while open, updating the screen only when something on it changes.
