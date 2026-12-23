@@ -2608,7 +2608,7 @@ android.wear.glow.note.headache = dor de cabeça
 
 android.wear.glow.note.heading.out = saindo
 
-android.wear.glow.note.heavy.day = um dia pesado
+android.wear.glow.note.heavy.day = fluxo intenso
 
 android.wear.glow.note.high = alta
 
