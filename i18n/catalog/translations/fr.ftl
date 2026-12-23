@@ -2771,9 +2771,9 @@ android.status.glows.stay.phone.until = les lueurs de ta montre restent sur ce t
 android.unknownjournal.body.direct = quelque chose a répondu à cet appareil à l’adresse { $address }. ce n’est pas le journal auquel il est associé. il peut s’agir d’un autre appareil qui utilise cette adresse ou de ton journal si son identité a été réinitialisée. si la marque sous "{ $heading }" correspond à celle que ton journal affiche maintenant, associe de nouveau cet appareil.
 
 android.folders.oncount = { $count ->
-    [one] { $count } actif
-    [many] { $count } actifs
-   *[other] { $count } actifs
+    [one] { $count } activé
+    [many] { $count } activés
+   *[other] { $count } activés
     }
 
 android.folders.page.backfillcount = { $total ->

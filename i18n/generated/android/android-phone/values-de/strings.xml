@@ -198,8 +198,8 @@
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e">"wähle mindestens einen Typ zur Übernahme aus."</string>
   <string name="m616e64726f69642e666f6c646572732e6f66662e726561736f6e">"dieser Ordner ist ausgeschaltet. Was schon in deinem Journal ist, bleibt dort."</string>
   <plurals name="m616e64726f69642e666f6c646572732e6f6e636f756e74">
-    <item quantity="one">"⁨%1$s⁩ on"</item>
-    <item quantity="other">"⁨%1$s⁩ on"</item>
+    <item quantity="one">"⁨%1$s⁩ an"</item>
+    <item quantity="other">"⁨%1$s⁩ an"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e6f70656e2e666f6c646572">"⁨%1$s⁩ öffnen"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e626f6479">"Dateien, die sich an beiden Orten befinden, können doppelt in dein Journal gelangen. Du kannst einen anderen Ordner wählen oder diesen trotzdem verwenden."</string>
@@ -210,13 +210,13 @@
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f76657272696465">"diesen Ordner trotzdem verwenden"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473">"deinem Ordner für Bildschirmfotos (⁨%1$s⁩)"</string>
   <plurals name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74">
-    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ item in your journal"</item>
-    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ items in your journal"</item>
+    <item quantity="one">"⁨%1$s⁩ von ⁨%2$s⁩ Element in deinem Journal"</item>
+    <item quantity="other">"⁨%1$s⁩ von ⁨%2$s⁩ Elementen in deinem Journal"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e7061757365642e726561736f6e">"du hast den Abgleich für diesen Ordner pausiert. Änderungen warten auf diesem Gerät, bis du den Abgleich fortsetzt."</string>
   <plurals name="m616e64726f69642e666f6c646572732e706175736564636f756e74">
-    <item quantity="one">"⁨%1$s⁩ paused"</item>
-    <item quantity="other">"⁨%1$s⁩ paused"</item>
+    <item quantity="one">"⁨%1$s⁩ pausiert"</item>
+    <item quantity="other">"⁨%1$s⁩ pausiert"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373">"die solstone-App kann Fotos in ⁨%1$s⁩ gerade nicht lesen. wähle den Ordner erneut, um fortzufahren."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b">"die Fotos in ⁨%1$s⁩ konnten nicht vollständig geprüft werden. prüfe sie jetzt, um es noch einmal zu versuchen."</string>
@@ -356,8 +356,8 @@
   <string name="m616e64726f69642e666f6c646572732e736f757263652e6c6162656c">"Ordner"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79">"⁨%1$s⁩ Ordner brauchen Aufmerksamkeit"</string>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74">
-    <item quantity="one">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
-    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+    <item quantity="one">"⁨%1$s⁩ · ⁨%2$s⁩ von ⁨%3$s⁩ in deinem Journal"</item>
+    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ von ⁨%3$s⁩ in deinem Journal"</item>
   </plurals>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6d616e79">
     <item quantity="one">"1 Ordner"</item>
@@ -365,8 +365,8 @@
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e74696c652e74776f">"⁨%1$s⁩, ⁨%2$s⁩"</string>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67636f756e74">
-    <item quantity="one">"⁨%1$s⁩ waiting to sync"</item>
-    <item quantity="other">"⁨%1$s⁩ waiting to sync"</item>
+    <item quantity="one">"⁨%1$s⁩ wartet auf den Abgleich"</item>
+    <item quantity="other">"⁨%1$s⁩ warten auf den Abgleich"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6666">"ausschalten"</string>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6e">"einschalten"</string>
@@ -803,8 +803,8 @@
   <string name="m616e64726f69642e6f6273696469616e2e616e6f74686572646576696365">"ein anderes Gerät"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f7468657264657669636568617373796e636564">"ein anderes Gerät hat einen Vault mit diesem Namen abgeglichen."</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74">
-    <item quantity="one">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
-    <item quantity="other">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
+    <item quantity="one">"Übernahme: ⁨%1$s⁩ von ⁨%2$s⁩ Notiz"</item>
+    <item quantity="other">"Übernahme: ⁨%1$s⁩ von ⁨%2$s⁩ Notizen"</item>
   </plurals>
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
     <item quantity="one">"⁨%1$s⁩ Änderung"</item>
@@ -820,8 +820,8 @@
   <string name="m616e64726f69642e6f6273696469616e2e6561726c69657264617465">"ein früheres Datum"</string>
   <string name="m616e64726f69642e6f6273696469616e2e666972737473796e63">"erster Abgleich"</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e666972737473796e63636f756e74">
-    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
-    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
+    <item quantity="one">"⁨%1$s⁩ von ⁨%2$s⁩ Notiz"</item>
+    <item quantity="other">"⁨%1$s⁩ von ⁨%2$s⁩ Notizen"</item>
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"dieser Ordner ist kein Obsidian-Vault. wähle den Ordner deines Vaults."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"dein Journal braucht eine Aktualisierung, bevor diese Notizen hinein können. Änderungen warten auf diesem Telefon."</string>
@@ -940,20 +940,20 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e73656374696f6e">"Benachrichtigungsverlauf"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e706169726564">"kopple zuerst ein Journal, um den Benachrichtigungsverlauf zu lesen."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6666">"aus. du kannst trotzdem jede Benachrichtigung im Benachrichtigungsverlauf lesen."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"on. new notifications appear on this phone and clear on your next sync after you read them elsewhere."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"on. new notifications appear on this tablet and clear on your next sync after you read them elsewhere."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"an. neue Benachrichtigungen erscheinen auf diesem Telefon und verschwinden beim nächsten Abgleich, nachdem du sie anderswo gelesen hast."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"an. neue Benachrichtigungen erscheinen auf diesem Tablet und verschwinden beim nächsten Abgleich, nachdem du sie anderswo gelesen hast."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65">"Benachrichtigungen auf diesem Telefon"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"Benachrichtigungen auf diesem Tablet"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65">"Hinweise aus deinem Journal"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461">"Android-Einstellungen öffnen"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564">"Android-Benachrichtigungen sind für solstone ausgeschaltet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e6661696c6564">"es konnte keine Testbenachrichtigung gesendet werden."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"test requested for this phone."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"test requested for this tablet."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"Test für dieses Telefon angefordert."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"Test für dieses Tablet angefordert."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e63686f6f7365">"Zustell-App wählen"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e696e736563757265">"diese Zustelladresse nutzt kein HTTPS. wähle einen sicheren Server in deiner Zustell-App."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this phone."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this tablet."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Telefon zu erhalten."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Tablet zu erhalten."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e7265616479">"zugestellt von ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e73746f70706564">"⁨%1$s⁩ antwortet nicht mehr. öffne es einmal oder wähle eine andere Zustell-App."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73">"Benachrichtigungen"</string>
@@ -993,8 +993,8 @@
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c">"alles"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373">"nutze auf dem nächsten Bildschirm diesen Ordner und erlaube den Zugriff."</string>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74">
-    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ screenshot in your journal"</item>
-    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ screenshots in your journal"</item>
+    <item quantity="one">"⁨%1$s⁩ von ⁨%2$s⁩ Bildschirmfoto in deinem Journal"</item>
+    <item quantity="other">"⁨%1$s⁩ von ⁨%2$s⁩ Bildschirmfotos in deinem Journal"</item>
   </plurals>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c">
     <item quantity="one">"⁨%1$s⁩ von ⁨%2$s⁩ in deinem Journal"</item>

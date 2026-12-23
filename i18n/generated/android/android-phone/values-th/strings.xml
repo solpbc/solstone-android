@@ -189,8 +189,7 @@
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e">"เลือกอย่างน้อย 1 ประเภทที่จะนำเข้า"</string>
   <string name="m616e64726f69642e666f6c646572732e6f66662e726561736f6e">"โฟลเดอร์นี้ปิดอยู่ สิ่งที่อยู่ใน journal ของคุณแล้วจะยังอยู่"</string>
   <plurals name="m616e64726f69642e666f6c646572732e6f6e636f756e74">
-    <item quantity="one">"⁨%1$s⁩ on"</item>
-    <item quantity="other">"⁨%1$s⁩ on"</item>
+    <item quantity="other">"เปิดอยู่ ⁨%1$s⁩ โฟลเดอร์"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e6f70656e2e666f6c646572">"เปิด ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e626f6479">"ไฟล์ในทั้งสองตำแหน่งอาจเข้า journal ของคุณซ้ำ คุณเลือกโฟลเดอร์อื่นหรือใช้โฟลเดอร์นี้ต่อได้"</string>
@@ -201,13 +200,11 @@
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f76657272696465">"ใช้โฟลเดอร์นี้ต่อ"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473">"โฟลเดอร์ภาพหน้าจอของคุณ (⁨%1$s⁩)"</string>
   <plurals name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74">
-    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ item in your journal"</item>
-    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ items in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ จาก ⁨%2$s⁩ รายการอยู่ใน journal ของคุณ"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e7061757365642e726561736f6e">"คุณพักการซิงก์โฟลเดอร์นี้ไว้ การเปลี่ยนแปลงจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะให้ซิงก์ต่อ"</string>
   <plurals name="m616e64726f69642e666f6c646572732e706175736564636f756e74">
-    <item quantity="one">"⁨%1$s⁩ paused"</item>
-    <item quantity="other">"⁨%1$s⁩ paused"</item>
+    <item quantity="other">"พักอยู่ ⁨%1$s⁩ โฟลเดอร์"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373">"แอป solstone อ่านรูปภาพใน ⁨%1$s⁩ ไม่ได้ในตอนนี้ เลือกโฟลเดอร์อีกครั้งเพื่อทำต่อ"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b">"ตรวจสอบรูปภาพใน ⁨%1$s⁩ ไม่เสร็จ เลือก \"ตรวจสอบตอนนี้\" เพื่อลองอีกครั้ง"</string>
@@ -330,16 +327,14 @@
   <string name="m616e64726f69642e666f6c646572732e736f757263652e6c6162656c">"โฟลเดอร์"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79">"ต้องตรวจสอบ ⁨%1$s⁩ โฟลเดอร์"</string>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74">
-    <item quantity="one">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
-    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ จาก ⁨%3$s⁩ รายการอยู่ใน journal ของคุณ"</item>
   </plurals>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6d616e79">
     <item quantity="other">"โฟลเดอร์ ⁨%1$s⁩ รายการ"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e74696c652e74776f">"⁨%1$s⁩, ⁨%2$s⁩"</string>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67636f756e74">
-    <item quantity="one">"⁨%1$s⁩ waiting to sync"</item>
-    <item quantity="other">"⁨%1$s⁩ waiting to sync"</item>
+    <item quantity="other">"รอซิงก์ ⁨%1$s⁩ รายการ"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6666">"ปิด"</string>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6e">"เปิด"</string>
@@ -754,8 +749,7 @@
   <string name="m616e64726f69642e6f6273696469616e2e616e6f74686572646576696365">"อุปกรณ์อีกเครื่อง"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f7468657264657669636568617373796e636564">"อุปกรณ์อีกเครื่องซิงก์ vault ชื่อนี้แล้ว"</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74">
-    <item quantity="one">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
-    <item quantity="other">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
+    <item quantity="other">"กำลังนำเข้าโน้ต ⁨%1$s⁩ จาก ⁨%2$s⁩ รายการ"</item>
   </plurals>
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
     <item quantity="other">"การเปลี่ยนแปลง ⁨%1$s⁩ รายการ"</item>
@@ -770,8 +764,7 @@
   <string name="m616e64726f69642e6f6273696469616e2e6561726c69657264617465">"วันที่ก่อนหน้านี้"</string>
   <string name="m616e64726f69642e6f6273696469616e2e666972737473796e63">"ซิงก์ครั้งแรก"</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e666972737473796e63636f756e74">
-    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
-    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
+    <item quantity="other">"โน้ต ⁨%1$s⁩ จาก ⁨%2$s⁩ รายการ"</item>
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"โฟลเดอร์นี้ไม่ใช่ vault ของ Obsidian เลือกโฟลเดอร์ของ vault"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"ต้องอัปเดต journal ของคุณก่อนจึงจะเพิ่มโน้ตเหล่านี้ได้ การเปลี่ยนแปลงจะรอในโทรศัพท์นี้"</string>
@@ -887,20 +880,20 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e73656374696f6e">"ประวัติการแจ้งเตือน"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e706169726564">"จับคู่กับ journal ก่อนเพื่ออ่านประวัติการแจ้งเตือน"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6666">"ปิดอยู่ คุณยังอ่านทุกการแจ้งเตือนได้ในประวัติการแจ้งเตือน"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"on. new notifications appear on this phone and clear on your next sync after you read them elsewhere."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"on. new notifications appear on this tablet and clear on your next sync after you read them elsewhere."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"เปิดอยู่ การแจ้งเตือนใหม่จะแสดงบนโทรศัพท์เครื่องนี้และจะล้างออกในการซิงก์ครั้งถัดไปหลังจากคุณอ่านจากที่อื่นแล้ว"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"เปิดอยู่ การแจ้งเตือนใหม่จะแสดงบนแท็บเล็ตเครื่องนี้และจะล้างออกในการซิงก์ครั้งถัดไปหลังจากคุณอ่านจากที่อื่นแล้ว"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65">"การแจ้งเตือนบนโทรศัพท์เครื่องนี้"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"การแจ้งเตือนบนแท็บเล็ตเครื่องนี้"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65">"การแจ้งเตือนจาก journal ของคุณ"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461">"เปิดการตั้งค่า android"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564">"ปิดการแจ้งเตือนบน android สำหรับ solstone อยู่"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e6661696c6564">"ส่งการแจ้งเตือนทดสอบไม่ได้"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"test requested for this phone."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"test requested for this tablet."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"ส่งคำขอทดสอบสำหรับโทรศัพท์เครื่องนี้แล้ว"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"ส่งคำขอทดสอบสำหรับแท็บเล็ตเครื่องนี้แล้ว"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e63686f6f7365">"เลือกแอปส่งการแจ้งเตือน"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e696e736563757265">"ที่อยู่การส่งนี้ไม่ได้ใช้ HTTPS เลือกเซิร์ฟเวอร์ที่ปลอดภัยในแอปส่งการแจ้งเตือนของคุณ"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this phone."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this tablet."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"ติดตั้งแอปส่งการแจ้งเตือนแบบ UnifiedPush เช่น ntfy เพื่อรับการแจ้งเตือนเบื้องหลังบนโทรศัพท์เครื่องนี้"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"ติดตั้งแอปส่งการแจ้งเตือนแบบ UnifiedPush เช่น ntfy เพื่อรับการแจ้งเตือนเบื้องหลังบนแท็บเล็ตเครื่องนี้"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e7265616479">"ส่งโดย ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e73746f70706564">"⁨%1$s⁩ หยุดตอบสนอง เปิดหนึ่งครั้งหรือเลือกแอปส่งการแจ้งเตือนอื่น"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73">"การแจ้งเตือน"</string>
@@ -940,8 +933,7 @@
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c">"ทั้งหมด"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373">"ในหน้าถัดไป ให้ใช้โฟลเดอร์นี้และอนุญาตให้เข้าถึง"</string>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74">
-    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ screenshot in your journal"</item>
-    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ screenshots in your journal"</item>
+    <item quantity="other">"ภาพหน้าจอ ⁨%1$s⁩ จาก ⁨%2$s⁩ ภาพอยู่ใน journal ของคุณ"</item>
   </plurals>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c">
     <item quantity="other">"อยู่ใน journal ของคุณแล้ว ⁨%1$s⁩ จาก ⁨%2$s⁩ รายการ"</item>
