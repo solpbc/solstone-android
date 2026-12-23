@@ -1823,7 +1823,7 @@ android.dashboard.credential = မျက်နှာပြင် လော့ခ
 
 android.deck.running.quietly =
     { $count ->
-       *[other] တိတ်တဆိတ် လည်ပတ်နေသည် ({ $count })
+       *[other] ပုံမှန် လည်ပတ်နေသည် ({ $count })
     }
 
 android.deck.running.quietly.expanded = ဖြန့်ထားသည်

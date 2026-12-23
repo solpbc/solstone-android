@@ -211776,13 +211776,13 @@
       },
       "cardinal": "other",
       "expectation_kind": "resource-golden",
-      "expected": "တိတ်တဆိတ် လည်ပတ်နေသည် (⁨0⁩)",
+      "expected": "ပုံမှန် လည်ပတ်နေသည် (⁨0⁩)",
       "folder": "my",
       "inputs": {
         "count": 0
       },
       "locale": "my",
-      "logical_expected": "တိတ်တဆိတ် လည်ပတ်နေသည် (⁨0⁩)",
+      "logical_expected": "ပုံမှန် လည်ပတ်နေသည် (⁨0⁩)",
       "message_id": "android.deck.running.quietly",
       "own_reader": "android-xml",
       "own_reader_call": "getQuantityString(R.plurals.m616e64726f69642e6465636b2e72756e6e696e672e71756965746c79, 0, 0)",
