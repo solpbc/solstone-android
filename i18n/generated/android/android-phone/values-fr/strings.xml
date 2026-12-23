@@ -115,9 +115,9 @@
   <string name="m616e64726f69642e64617368626f6172642e7475726e6f6666">"désactiver le verrouillage du tableau de bord"</string>
   <string name="m616e64726f69642e64617368626f6172642e756e6c6f636b">"déverrouiller"</string>
   <plurals name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c79">
-    <item quantity="one">"en cours discrètement (⁨%1$s⁩)"</item>
-    <item quantity="many">"en cours discrètement (⁨%1$s⁩)"</item>
-    <item quantity="other">"en cours discrètement (⁨%1$s⁩)"</item>
+    <item quantity="one">"active en arrière-plan (⁨%1$s⁩)"</item>
+    <item quantity="many">"actives en arrière-plan (⁨%1$s⁩)"</item>
+    <item quantity="other">"actives en arrière-plan (⁨%1$s⁩)"</item>
   </plurals>
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e636f6c6c6170736564">"replié"</string>
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e657870616e646564">"déplié"</string>

@@ -1867,9 +1867,9 @@ android.dashboard.credential = utiliser le verrouillage de l’écran
 
 android.deck.running.quietly =
     { $count ->
-        [one] en cours discrètement ({ $count })
-        [many] en cours discrètement ({ $count })
-       *[other] en cours discrètement ({ $count })
+        [one] active en arrière-plan ({ $count })
+        [many] actives en arrière-plan ({ $count })
+       *[other] actives en arrière-plan ({ $count })
     }
 
 android.deck.running.quietly.expanded = déplié

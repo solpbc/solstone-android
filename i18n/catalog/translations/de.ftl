@@ -614,7 +614,7 @@ android.import.review.detail.hour = in deinem Journal gespeichert. prüfe innerh
 
 android.import.review.detail.journal = wartet in deinem Journal. Vorschau anzeigen und bestätigen, um zu starten.
 
-android.import.review.expired.detail = die wartende Kopie in deinem Journal ist abgelaufen. dieses Gerät hält die Datei noch.
+android.import.review.expired.detail = die wartende Kopie in deinem Journal ist abgelaufen. die Datei ist noch auf diesem Gerät.
 
 android.import.review.expired.label = abgelaufen
 
@@ -863,7 +863,7 @@ android.journalmark.cancel.pairing = Kopplung abbrechen
 
 android.journalmark.cancel.pairing.discard.attempt = Kopplung abbrechen und diesen Versuch verwerfen
 
-android.journalmark.check.journal.s.mark.didn = Prüfung der mark deines Journals unvollständig. das heißt nicht, dass die marks abweichen.
+android.journalmark.check.journal.s.mark.didn = Prüfung der mark deines Journals unvollständig. das heißt nicht, dass die marks voneinander abweichen.
 
 android.journalmark.connecting = wird verbunden…
 
@@ -955,7 +955,7 @@ android.migration.couldn.t.load.devices.journal = die Geräte in deinem Journal 
 
 android.migration.device.continues.its.name.history = dieses Gerät übernimmt den Namen und Verlauf des gewählten Geräts in deinem Journal. das gewählte Gerät verliert den Zugriff auf dein Journal.
 
-android.migration.device.couldn.t.open.its = dieses Gerät konnte seine gespeicherte Verbindung zu deinem Journal nicht öffnen. alles, was aufs Senden wartet, ist noch hier. kopple erneut, um wieder zu verbinden.
+android.migration.device.couldn.t.open.its = dieses Gerät konnte seine gespeicherte Verbindung zu deinem Journal nicht öffnen. alles, was aufs Senden wartet, ist noch hier. kopple das Gerät erneut, um die Verbindung wiederherzustellen.
 
 android.migration.device.couldn.t.read.its = dieses Gerät konnte seine gespeicherte Verbindung nicht lesen. was auf das Senden wartet, wurde nicht entfernt.
 
@@ -1032,7 +1032,7 @@ android.obsidian.changes = { $count ->
    *[other] { $count } Änderungen
 }
 
-android.obsidian.checkscontinuechangeswait = die Prüfungen laufen weiter. Änderungen warten auf diesem Telefon, bis du weitermachst.
+android.obsidian.checkscontinuechangeswait = die Prüfungen laufen weiter. Änderungen warten bis zum Fortsetzen auf diesem Telefon.
 
 android.obsidian.choicecouldntsaved = deine Auswahl konnte nicht gespeichert werden. versuch es noch einmal.
 
@@ -1351,7 +1351,7 @@ android.setup.solstone.app.takes.what.share = die solstone-App nimmt entgegen, w
 
 android.setup.sources = Quellen
 
-android.setup.today.journal.lives.computer.own = heute lebt es auf einem Computer, der dir gehört.
+android.setup.today.journal.lives.computer.own = heute liegt es auf einem Computer, der dir gehört.
 
 android.setup.welcome.solstone = willkommen bei solstone.
 
@@ -2617,7 +2617,7 @@ android.wear.glow.note.outside = draußen
 android.wear.glow.note.overwhelmed = überfordert
 android.wear.glow.note.peaceful = friedlich
 android.wear.glow.note.proud = stolz
-android.wear.glow.note.racing = rast
+android.wear.glow.note.racing = auf Hochtouren
 android.wear.glow.note.relieved = erleichtert
 android.wear.glow.note.remember.a.date = ein Datum merken
 android.wear.glow.note.remember.to = daran denken …
@@ -2670,7 +2670,7 @@ android.wear.glow.note.too.little = zu wenig
 android.wear.glow.note.too.much = viel
 android.wear.glow.note.unwell = unwohl …
 android.wear.glow.note.walk = spazieren
-android.wear.glow.note.wandering = schweift ab
+android.wear.glow.note.wandering = woanders
 android.wear.glow.note.well = gut
 android.wear.glow.note.what.s.next = was als Nächstes kommt
 android.wear.glow.note.with.someone = mit jemandem

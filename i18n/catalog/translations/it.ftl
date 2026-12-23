@@ -709,7 +709,7 @@ android.obsidian.turningoffremovesnothing = disattivare questo non rimuove nulla
 
 android.obsidian.turnobsidian = attiva Obsidian
 
-android.obsidian.turnoffbeforechoosing = disattiva questo prima di scegliere un altro vault.
+android.obsidian.turnoffbeforechoosing = disattiva questa fonte prima di scegliere un altro vault.
 
 android.obsidian.turnoffobsidian = disattiva Obsidian
 
@@ -2512,7 +2512,7 @@ android.wear.glow.note.i.didn.t.sleep.enough = non ho dormito abbastanza
 android.wear.glow.note.i.don.t.know.what.i.feel = non so cosa provo
 android.wear.glow.note.i.drank.water = ho bevuto acqua
 android.wear.glow.note.i.feel.anxious = provo ansia
-android.wear.glow.note.i.feel.calm = sento calma
+android.wear.glow.note.i.feel.calm = provo calma
 android.wear.glow.note.i.feel.confused = provo confusione
 android.wear.glow.note.i.feel.dizzy = mi gira la testa
 android.wear.glow.note.i.feel.excited = provo entusiasmo
@@ -2521,11 +2521,11 @@ android.wear.glow.note.i.feel.happy = mi sento felice
 android.wear.glow.note.i.feel.hopeful = provo speranza
 android.wear.glow.note.i.feel.hurt = sento dolore dentro
 android.wear.glow.note.i.feel.let.down = provo delusione
-android.wear.glow.note.i.feel.lonely = sento solitudine
+android.wear.glow.note.i.feel.lonely = provo solitudine
 android.wear.glow.note.i.feel.loved = sento che mi vogliono bene
 android.wear.glow.note.i.feel.mad = provo rabbia
 android.wear.glow.note.i.feel.numb = non provo niente
-android.wear.glow.note.i.feel.overwhelmed = mi sento sopraffare
+android.wear.glow.note.i.feel.overwhelmed = è tutto troppo per me
 android.wear.glow.note.i.feel.proud = provo orgoglio
 android.wear.glow.note.i.feel.relieved = provo sollievo
 android.wear.glow.note.i.feel.restless = provo irrequietezza

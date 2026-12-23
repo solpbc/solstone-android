@@ -557,7 +557,7 @@
   <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e67656e6572616c">"in deinem Journal gespeichert. Vorschau anzeigen und bestätigen, um zu starten."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e686f7572">"in deinem Journal gespeichert. prüfe innerhalb einer Stunde, bevor dein Journal die wartende Kopie entfernt."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e64657461696c2e6a6f75726e616c">"wartet in deinem Journal. Vorschau anzeigen und bestätigen, um zu starten."</string>
-  <string name="m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c">"die wartende Kopie in deinem Journal ist abgelaufen. dieses Gerät hält die Datei noch."</string>
+  <string name="m616e64726f69642e696d706f72742e7265766965772e657870697265642e64657461696c">"die wartende Kopie in deinem Journal ist abgelaufen. die Datei ist noch auf diesem Gerät."</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e657870697265642e6c6162656c">"abgelaufen"</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c">"in deinem Journal prüfen"</string>
   <string name="m616e64726f69642e696d706f72742e7265766965772e696e2e6a6f75726e616c2e61313179">"⁨%1$s⁩ in deinem Journal prüfen"</string>
@@ -717,7 +717,7 @@
   <string name="m616e64726f69642e6a6f75726e616c2e746861742e6c696e6b2e69736e2e742e617661696c61626c65">"dieser Link ist in der App nicht verfügbar."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e63616e63656c2e70616972696e67">"Kopplung abbrechen"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e63616e63656c2e70616972696e672e646973636172642e617474656d7074">"Kopplung abbrechen und diesen Versuch verwerfen"</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636865636b2e6a6f75726e616c2e732e6d61726b2e6469646e">"Prüfung der mark deines Journals unvollständig. das heißt nicht, dass die marks abweichen."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636865636b2e6a6f75726e616c2e732e6d61726b2e6469646e">"Prüfung der mark deines Journals unvollständig. das heißt nicht, dass die marks voneinander abweichen."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e6e656374696e67">"wird verbunden…"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e616e79776179">"trotzdem fortfahren"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e70616972696e672e776974686f75742e766572696679696e672e6a6f75726e616c">"Kopplung fortsetzen, ohne die mark des Journals zu prüfen"</string>
@@ -766,7 +766,7 @@
   <string name="m616e64726f69642e6d6967726174696f6e2e63686f6f73652e646576696365">"Gerät wählen"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e636f756c646e2e742e6c6f61642e646576696365732e6a6f75726e616c">"die Geräte in deinem Journal konnten nicht geladen werden. versuch es noch einmal, wenn dein Journal erreichbar ist."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f6e74696e7565732e6974732e6e616d652e686973746f7279">"dieses Gerät übernimmt den Namen und Verlauf des gewählten Geräts in deinem Journal. das gewählte Gerät verliert den Zugriff auf dein Journal."</string>
-  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e6f70656e2e697473">"dieses Gerät konnte seine gespeicherte Verbindung zu deinem Journal nicht öffnen. alles, was aufs Senden wartet, ist noch hier. kopple erneut, um wieder zu verbinden."</string>
+  <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e6f70656e2e697473">"dieses Gerät konnte seine gespeicherte Verbindung zu deinem Journal nicht öffnen. alles, was aufs Senden wartet, ist noch hier. kopple das Gerät erneut, um die Verbindung wiederherzustellen."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e636f756c646e2e742e726561642e697473">"dieses Gerät konnte seine gespeicherte Verbindung nicht lesen. was auf das Senden wartet, wurde nicht entfernt."</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e6c6173742e72656163686564">"dein Journal zuletzt erreicht ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e6d6967726174696f6e2e6465766963652e6e6f2e6c6f6e6765722e617661696c61626c65">"Gerät nicht mehr verfügbar"</string>
@@ -810,7 +810,7 @@
     <item quantity="one">"⁨%1$s⁩ Änderung"</item>
     <item quantity="other">"⁨%1$s⁩ Änderungen"</item>
   </plurals>
-  <string name="m616e64726f69642e6f6273696469616e2e636865636b73636f6e74696e75656368616e67657377616974">"die Prüfungen laufen weiter. Änderungen warten auf diesem Telefon, bis du weitermachst."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e636865636b73636f6e74696e75656368616e67657377616974">"die Prüfungen laufen weiter. Änderungen warten bis zum Fortsetzen auf diesem Telefon."</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f696365636f756c646e747361766564">"deine Auswahl konnte nicht gespeichert werden. versuch es noch einmal."</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f6f7365616e6f74686572666f6c646572">"einen anderen Ordner wählen"</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f6f7365666f6c646572">"Ordner wählen"</string>
@@ -1081,7 +1081,7 @@
   <string name="m616e64726f69642e73657475702e73657475706a6f75726e616c">"Journal einrichten"</string>
   <string name="m616e64726f69642e73657475702e736f6c73746f6e652e6170702e74616b65732e776861742e7368617265">"die solstone-App nimmt entgegen, was du mit ihr teilst, und all das geht in dein Journal."</string>
   <string name="m616e64726f69642e73657475702e736f7572636573">"Quellen"</string>
-  <string name="m616e64726f69642e73657475702e746f6461792e6a6f75726e616c2e6c697665732e636f6d70757465722e6f776e">"heute lebt es auf einem Computer, der dir gehört."</string>
+  <string name="m616e64726f69642e73657475702e746f6461792e6a6f75726e616c2e6c697665732e636f6d70757465722e6f776e">"heute liegt es auf einem Computer, der dir gehört."</string>
   <string name="m616e64726f69642e73657475702e77656c636f6d652e736f6c73746f6e65">"willkommen bei solstone."</string>
   <string name="m616e64726f69642e73657475702e776861742e73686172652e73746179732e6465766963652e69736e">"was du teilst, bleibt auf diesem Gerät und wird nicht verarbeitet, bis du ein Journal verbindest."</string>
   <string name="m616e64726f69642e7368656c662e61646472657373">"Adresse"</string>

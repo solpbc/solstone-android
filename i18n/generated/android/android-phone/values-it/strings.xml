@@ -901,7 +901,7 @@
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e696e676f666672656d6f7665736e6f7468696e67">"disattivare questo non rimuove nulla dal tuo diario. le modifiche già in attesa restano su questo telefono."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f6273696469616e">"attiva Obsidian"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e7475726e6f66666265666f726563686f6f73696e67">"disattiva questo prima di scegliere un altro vault."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e7475726e6f66666265666f726563686f6f73696e67">"disattiva questa fonte prima di scegliere un altro vault."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f66666f6273696469616e">"disattiva Obsidian"</string>
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74">"vault"</string>
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74636f756c646e74636865636b6564">"non è stato possibile controllare il vault. riprova."</string>
