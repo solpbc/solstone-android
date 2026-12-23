@@ -12,7 +12,7 @@ android.wear.complication.spoken = సెషన్ స్థితి తెల�
 
 android.wear.complication.unknown = ?
 
-android.wear.couldn.t.check = సరిచూడలేకపోయింది
+android.wear.couldn.t.check = తనిఖీ చేయలేకపోయింది
 
 android.wear.count = { $count }
 
@@ -211,27 +211,27 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
 
 android.calendar.calendar.brings.events.phone.can = ఈ ఫోన్ చదివే ఈవెంట్‌లను క్యాలెండర్ తీసుకొస్తుంది, నోట్‌లు, ప్రదేశాలు, ఆహ్వానితులు, సెలవులు, పుట్టినరోజులతో సహా. అవి మీ జర్నల్‌కు వెళ్తాయి.
 
-android.calendar.check.now = ఇప్పుడు సరిచూడండి
+android.calendar.check.now = ఇప్పుడు తనిఖీ చేయండి
 
 android.calendar.counting.events = ఈవెంట్‌లను లెక్కిస్తోంది…
 
 android.calendar.dates.preview = ఈ ప్రివ్యూలో తేదీలు
 
-android.calendar.events.check = ఈ సరిచూపులో ఈవెంట్‌లు
+android.calendar.events.check = ఈ తనిఖీలో ఈవెంట్‌లు
 
 android.calendar.history.with.one.year.ahead = చరిత్రతో పాటు రాబోయే ఒక సంవత్సరం
 
 android.calendar.journal.needs.update.before.these = ఈ ఈవెంట్‌లు వెళ్ళే ముందు మీ జర్నల్‌కు అప్‌డేట్ అవసరం.
 
-android.calendar.last.check.checkedat = చివరి సరిచూపు { $checkedat }
+android.calendar.last.check.checkedat = చివరి తనిఖీ { $checkedat }
 
-android.calendar.last.check.couldn.t.finish = చివరి సరిచూపు పూర్తి కాలేదు. క్యాలెండర్ యాక్సెస్, ఖాళీ చోటు సరిచూసి మళ్ళీ ప్రయత్నించండి.
+android.calendar.last.check.couldn.t.finish = చివరి తనిఖీ పూర్తి కాలేదు. క్యాలెండర్ యాక్సెస్, ఖాళీ చోటు సరిచూసి మళ్ళీ ప్రయత్నించండి.
 
 android.calendar.last.n30.days = గత 30 రోజులు
 
 android.calendar.needs.permission = అనుమతి కావాలి
 
-android.calendar.no.complete.check.yet = పూర్తి సరిచూపు ఇంకా లేదు
+android.calendar.no.complete.check.yet = పూర్తి తనిఖీ ఇంకా లేదు
 
 android.calendar.none.before.today = ఈ రోజుకు ముందు ఏవీ లేవు
 
@@ -253,7 +253,7 @@ android.calendar.six.months = ఆరు నెలలు
 
 android.calendar.what.s.already.journal.stays = క్యాలెండర్‌ను పాజ్ చేసినా, ఆఫ్ చేసినా, మీ జర్నల్‌లో ఇప్పటికే ఉన్నది అలాగే ఉంటుంది.
 
-android.calendar.while.calendar.solstone.app.checks = క్యాలెండర్ ఆన్‌లో ఉంటే solstone యాప్ దాన్ని బ్యాక్‌గ్రౌండ్‌లో సరిచూస్తుంది. android ఆ సరిచూపులను ఆలస్యం చేయవచ్చు.
+android.calendar.while.calendar.solstone.app.checks = క్యాలెండర్ ఆన్‌లో ఉంటే solstone యాప్ దాన్ని బ్యాక్‌గ్రౌండ్‌లో తనిఖీ చేస్తుంది. android ఆ తనిఖీలను ఆలస్యం చేయవచ్చు.
 
 android.gap.camera = కెమెరా
 
@@ -315,7 +315,7 @@ android.import.adds.pdfs.audio.images.text = మీరు ఇక్కడ ఎం
 
 android.import.cancel.row.name = రద్దు చేయండి: { $name }
 
-android.import.checking.journal = మీ జర్నల్‌ను సరిచూస్తోంది.
+android.import.checking.journal = మీ జర్నల్‌ను తనిఖీ చేస్తోంది.
 
 android.import.copy.already.gone.so.only = కాపీ ఇప్పటికే పోయింది, కాబట్టి ఇది దాన్ని ఇక్కడి నుండి మాత్రమే తీసివేస్తుంది.
 
@@ -373,7 +373,7 @@ android.import.nothingwassaved = ఈ పరికరంలో ఏమీ సే�
 
 android.import.notify.channel = జర్నల్‌కు దిగుమతులు పంపుతోంది
 
-android.import.notify.checking = { $filename } · ఫైల్‌ను సరిచూస్తోంది
+android.import.notify.checking = { $filename } · ఫైల్‌ను తనిఖీ చేస్తోంది
 
 android.import.notify.paused = మొత్తం { $total }లో { $sent } వద్ద పాజ్ అయింది · మీ జర్నల్ కోసం వేచి ఉంది
 
@@ -417,7 +417,7 @@ android.import.review.in.journal = మీ జర్నల్‌లో సమీ�
 
 android.import.review.in.journal.a11y = మీ జర్నల్‌లో { $name } సమీక్షించండి
 
-android.import.row.checking = పూర్తి ఫైల్‌ను సరిచూస్తోంది
+android.import.row.checking = పూర్తి ఫైల్‌ను తనిఖీ చేస్తోంది
 
 android.import.row.paused = మొత్తం { $total }లో { $sent } వద్ద పాజ్ అయింది. ఇక్కడి నుండే కొనసాగుతుంది.
 
@@ -471,7 +471,7 @@ android.import.tile.attention.count =
        *[other] { $count } అంశాలు
     }
 
-android.import.tile.checking = ఫైల్‌ను సరిచూస్తోంది
+android.import.tile.checking = ఫైల్‌ను తనిఖీ చేస్తోంది
 
 android.import.tile.paused = పాజ్ అయి ఉంది
 
@@ -637,7 +637,7 @@ android.journalmark.cancel.pairing = పెయిరింగ్ రద్దు
 
 android.journalmark.cancel.pairing.discard.attempt = పెయిరింగ్ రద్దు చేసి ఈ ప్రయత్నం వదలండి
 
-android.journalmark.check.journal.s.mark.didn = మీ జర్నల్ మార్క్‌ను సరిచూడడం పూర్తి కాలేదు. అంతమాత్రాన రెండు మార్క్‌లు సరిపోలడం లేదని కాదు.
+android.journalmark.check.journal.s.mark.didn = మీ జర్నల్ మార్క్ తనిఖీ పూర్తి కాలేదు. అంతమాత్రాన రెండు మార్క్‌లు సరిపోలడం లేదని కాదు.
 
 android.journalmark.connecting = కనెక్ట్ అవుతోంది…
 
@@ -717,9 +717,9 @@ android.migration.can.keep.both.or.choose = రెండింటినీ ఉ�
 
 android.migration.can.t.reach.journal = మీ జర్నల్‌తో కనెక్ట్ కాలేదు
 
-android.migration.check.again = మళ్ళీ సరిచూడండి
+android.migration.check.again = మళ్ళీ తనిఖీ చేయండి
 
-android.migration.checking.choice = మీ ఎంపికను సరిచూస్తోంది
+android.migration.checking.choice = మీ ఎంపికను తనిఖీ చేస్తోంది
 
 android.migration.choice.needs.attention = ఎంపికకు శ్రద్ధ కావాలి
 
@@ -773,7 +773,7 @@ android.migration.try.again = మళ్ళీ ప్రయత్నించం�
 
 android.obsidian.accessvaultlostchoose = ఈ వాల్ట్‌కు యాక్సెస్ పోయింది. వాల్ట్‌ను మళ్ళీ ఎంచుకోండి.
 
-android.obsidian.androidmaydelaybackground = android బ్యాక్‌గ్రౌండ్ సరిచూపులను ఆలస్యం చేయవచ్చు. యాప్‌ను ఫోర్స్ స్టాప్ చేసిన తర్వాత, మళ్ళీ సరిచూడటం మొదలు పెట్టడానికి దాన్ని తెరవండి.
+android.obsidian.androidmaydelaybackground = android బ్యాక్‌గ్రౌండ్ తనిఖీలను ఆలస్యం చేయవచ్చు. యాప్‌ను ఫోర్స్ స్టాప్ చేసిన తర్వాత, మళ్ళీ తనిఖీ చేయడం మొదలు పెట్టడానికి దాన్ని తెరవండి.
 
 android.obsidian.anotherdevice = మరొక పరికరం
 
@@ -791,7 +791,7 @@ android.obsidian.changes =
        *[other] { $count } మార్పులు
     }
 
-android.obsidian.checkscontinuechangeswait = సరిచూపులు కొనసాగుతాయి. మీరు కొనసాగించే వరకు మార్పులు ఈ ఫోన్‌లో వేచి ఉంటాయి.
+android.obsidian.checkscontinuechangeswait = తనిఖీలు కొనసాగుతాయి. మీరు కొనసాగించే వరకు మార్పులు ఈ ఫోన్‌లో వేచి ఉంటాయి.
 
 android.obsidian.choicecouldntsaved = మీ ఎంపికను సేవ్ చేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
 
@@ -813,7 +813,7 @@ android.obsidian.folderisntobsidian = ఈ ఫోల్డర్ Obsidian వా�
 
 android.obsidian.journalneedsupdatebefore = ఈ నోట్‌లు లోపలికి వెళ్లే ముందు మీ జర్నల్‌కు అప్‌డేట్ కావాలి. మార్పులు ఈ ఫోన్‌లో వేచి ఉంటాయి.
 
-android.obsidian.lastchecked = చివరిసారి సరిచూసింది
+android.obsidian.lastchecked = చివరిసారి తనిఖీ చేసింది
 
 android.obsidian.markdownnotesvaultchoose = మీరు ఎంచుకున్న వాల్ట్ నుండి మార్క్‌డౌన్ నోట్‌లు మీ జర్నల్‌లోకి వెళతాయి. వాల్ట్ మారకుండా ఉంటుంది.
 
@@ -833,7 +833,7 @@ android.obsidian.sinitialdonesinitialtotal = { $initialdone } / { $initialtotal 
 
 android.obsidian.somechangescouldnt = కొన్ని మార్పులు మీ జర్నల్‌లోకి వెళ్లలేకపోయాయి. అవి ఈ ఫోన్‌లోనే ఉంటాయి.
 
-android.obsidian.somenotescouldnt = కొన్ని నోట్‌లను చదవలేకపోయింది. అవి మళ్ళీ సరిచూడబడతాయి.
+android.obsidian.somenotescouldnt = కొన్ని నోట్‌లను చదవలేకపోయింది. అవి మళ్ళీ తనిఖీ చేయబడతాయి.
 
 android.obsidian.toolarge =
     { $count ->
@@ -851,7 +851,7 @@ android.obsidian.turnoffobsidian = Obsidian‌ను ఆఫ్ చేయండ�
 
 android.obsidian.vault = వాల్ట్
 
-android.obsidian.vaultcouldntchecked = వాల్ట్‌ను సరిచూడలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
+android.obsidian.vaultcouldntchecked = వాల్ట్‌ను తనిఖీ చేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
 
 android.obsidian.vaultsnamecan = ఈ వాల్ట్ పేరును వాడడం కుదరదు. మరొక వాల్ట్‌ను ఎంచుకోండి.
 
@@ -871,7 +871,7 @@ android.pairing.camera.off.solstone.app.so = solstone యాప్‌కు క�
 
 android.pairing.connect = కనెక్ట్ చేయండి
 
-android.pairing.couldn.t.check.journal.phone = ఈ ఫోన్ ఇప్పటికే కనెక్ట్ అయి ఉన్న జర్నల్‌ను సరిచూడలేకపోయింది, కాబట్టి ఏమీ మారలేదు. మీ జర్నల్ కనెక్ట్ అవ్వగలదని నిర్ధారించుకుని, మళ్ళీ ప్రయత్నించండి.
+android.pairing.couldn.t.check.journal.phone = ఈ ఫోన్ ఇప్పటికే కనెక్ట్ అయి ఉన్న జర్నల్‌ను తనిఖీ చేయలేకపోయింది, కాబట్టి ఏమీ మారలేదు. మీ జర్నల్ కనెక్ట్ అవ్వగలదని నిర్ధారించుకుని, మళ్ళీ ప్రయత్నించండి.
 
 android.pairing.couldn.t.find.journal.at = { $endpointhost } వద్ద మీ జర్నల్‌ను కనుగొనలేకపోయింది. చిరునామా సరిచూసి, కొత్త పెయిరింగ్ కోడ్‌తో మళ్ళీ ప్రయత్నించండి.
 
@@ -1133,9 +1133,9 @@ android.shelf.app.permissions = యాప్ అనుమతులు
 
 android.shelf.app.that.delivers.notifications.uses = నోటిఫికేషన్‌లను చేరవేసే యాప్ { $httpsword } తో మొదలవని సర్వర్ చిరునామాను వాడుతోంది, మరియు మీ జర్నల్ నుండి నోటిఫికేషన్‌లు అలా మొదలయ్యే చిరునామాలకు మాత్రమే వెళతాయి. దాని సర్వర్‌ను { $httpsword } తో మొదలయ్యే దానికి మార్చి, ఇక్కడికి తిరిగి రండి.
 
-android.shelf.check.connection = కనెక్షన్ సరిచూడండి
+android.shelf.check.connection = కనెక్షన్ తనిఖీ చేయండి
 
-android.shelf.checking = సరిచూస్తోంది…
+android.shelf.checking = తనిఖీ చేస్తోంది…
 
 android.shelf.choose.app.deliver.notifications = నోటిఫికేషన్‌లను చేరవేసే యాప్‌ను ఎంచుకోండి
 
@@ -1473,7 +1473,7 @@ android.status.reading.version.last.known =
 
 android.status.syncing.journal = మీ జర్నల్‌కు సింక్ అవుతోంది…
 
-android.status.unfinished.item.couldn.t.be = పూర్తి కాని అంశాన్ని సరిచూడలేకపోయింది
+android.status.unfinished.item.couldn.t.be = పూర్తి కాని అంశాన్ని తనిఖీ చేయలేకపోయింది
 
 android.status.waiting.confirm.journal.s.mark = మీ జర్నల్ మార్క్‌ను మీరు నిర్ధారించేందుకు వేచి ఉంది
 
@@ -1566,7 +1566,7 @@ android.export.notify.title = జర్నల్ కాపీని సేవ్
 
 android.export.notify.saving = { $filename } · మొత్తం { $total }లో { $saved }
 
-android.export.notify.checking = { $filename } · ఫైల్‌ను సరిచూస్తోంది
+android.export.notify.checking = { $filename } · ఫైల్‌ను తనిఖీ చేస్తోంది
 
 android.export.notify.paused = మొత్తం { $total }లో { $saved } వద్ద పాజ్ అయింది
 
@@ -1728,7 +1728,7 @@ android.folders.facet.offline = మీ జర్నల్ ఆఫ్‌లైన�
 
 android.folders.preview.heading = ప్రివ్యూ
 
-android.folders.preview.checking = ఈ ఫోల్డర్‌ను సరిచూస్తోంది…
+android.folders.preview.checking = ఈ ఫోల్డర్‌ను తనిఖీ చేస్తోంది…
 
 android.folders.preview.header.range = { $items } · { $start } నుండి { $end } వరకు
 
@@ -1812,15 +1812,15 @@ android.folders.error.storage.refused = ఆ నిల్వ యాప్ ఈ ఫ
 
 android.folders.android.download.helper = ప్రధాన Download ఫోల్డర్‌నే ఎంచుకోవడానికి android అనుమతించదు. అందులోని ఉపఫోల్డర్‌ను ఎంచుకోండి.
 
-android.folders.android.bg.proven = మీరు solstone యాప్‌ను తెరిచినప్పుడు, అలాగే బ్యాక్‌గ్రౌండ్‌లో అప్పుడప్పుడు అది మార్పులను సరిచూస్తుంది. అందువల్ల మార్పులు మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు. యాప్‌ను ఫోర్స్ స్టాప్ చేసిన తర్వాత మళ్ళీ సరిచూడటం మొదలవడానికి దాన్ని తెరవండి.
+android.folders.android.bg.proven = మీరు solstone యాప్‌ను తెరిచినప్పుడు, అలాగే బ్యాక్‌గ్రౌండ్‌లో అప్పుడప్పుడు అది ఏమైనా మార్పులు ఉన్నాయో తనిఖీ చేస్తుంది. అందువల్ల మార్పులు మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు. యాప్‌ను ఫోర్స్ స్టాప్ చేసిన తర్వాత మళ్ళీ తనిఖీ చేయడం మొదలవడానికి దాన్ని తెరవండి.
 
-android.folders.android.bg.default = మీరు solstone యాప్‌ను తెరిచినప్పుడు అది మార్పులను సరిచూస్తుంది. అందువల్ల మార్పులు మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
+android.folders.android.bg.default = మీరు solstone యాప్‌ను తెరిచినప్పుడు అది ఏమైనా మార్పులు ఉన్నాయో తనిఖీ చేస్తుంది. అందువల్ల మార్పులు మీ జర్నల్‌కు చేరడానికి కొంత సమయం పట్టవచ్చు.
 
 android.folders.android.cant.read.tile = చదవలేకపోయింది: { $folder }.
 
 android.folders.android.cant.read.page = solstone యాప్ ఇక దీన్ని చదవలేకపోతోంది: { $folder }. అది తరలి ఉండవచ్చు. మార్పులు వస్తూ ఉండాలంటే మళ్ళీ ఎంచుకోండి.
 
-android.folders.check.now = ఇప్పుడు సరిచూడండి
+android.folders.check.now = ఇప్పుడు తనిఖీ చేయండి
 
 android.folders.turn.off = ఆఫ్ చేయండి
 
@@ -1840,7 +1840,7 @@ android.addmore.import.from.phone = ఫైళ్లు, ఫోటోలు ల�
 
 android.addmore.import.from.phone.sub = ఈ ఫోన్ నుండి ఎంచుకోండి
 
-android.addmore.loading = మీ జర్నల్‌ను సరిచూస్తోంది…
+android.addmore.loading = మీ జర్నల్‌ను తనిఖీ చేస్తోంది…
 
 android.addmore.offline.note = మీ జర్నల్‌తో ప్రస్తుతం కనెక్ట్ కాలేదు. ఈ ఫోన్‌లోని మూలాలు ఇంకా పనిచేస్తాయి, అది తిరిగి వచ్చాక మీ జర్నల్‌ను తెరవవచ్చు.
 
@@ -1926,7 +1926,7 @@ android.import.review.thoughts = {
 
 android.import.visuals = ఫోటోలు, వీడియోలు
 
-android.journal.join.held.checking = సరిచూస్తోంది…
+android.journal.join.held.checking = తనిఖీ చేస్తోంది…
 
 android.journal.join.held.save.failed = ఈ ఆహ్వానాన్ని సేవ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించడానికి లింక్‌ను తిరిగి తెరవండి.
 
@@ -1946,13 +1946,13 @@ android.journal.join.held.not.ready.title = మీ జర్నల్ ఇంక�
 
 android.journal.join.held.open.journal = మీ జర్నల్ తెరవండి
 
-android.journal.join.held.still.needs.update = ఇప్పుడే సరిచూసింది. మీ జర్నల్ ఈ ఆహ్వానాన్ని ఇంకా తెరవలేకపోతోంది.
+android.journal.join.held.still.needs.update = ఇప్పుడే తనిఖీ చేసింది. మీ జర్నల్ ఈ ఆహ్వానాన్ని ఇంకా తెరవలేకపోతోంది.
 
-android.journal.join.held.still.not.ready = ఇప్పుడే సరిచూసింది. మీ జర్నల్ ఇంకా సెటప్ అవుతోంది లేదా రీస్టోర్ అవుతోంది.
+android.journal.join.held.still.not.ready = ఇప్పుడే తనిఖీ చేసింది. మీ జర్నల్ ఇంకా సెటప్ అవుతోంది లేదా రీస్టోర్ అవుతోంది.
 
 android.journal.join.held.try.again = మళ్ళీ ప్రయత్నించండి
 
-android.journal.join.held.unreachable = ఇప్పుడు మీ జర్నల్‌ను సరిచూడలేకపోయింది. ఆహ్వానం ఇంకా ఈ పరికరంలోనే సేవ్ అయి ఉంది. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
+android.journal.join.held.unreachable = ఇప్పుడు మీ జర్నల్‌ను తనిఖీ చేయలేకపోయింది. ఆహ్వానం ఇంకా ఈ పరికరంలోనే సేవ్ అయి ఉంది. కాసేపట్లో మళ్ళీ ప్రయత్నించండి.
 
 
 android.deck.tile.a11y.kind = టైల్
@@ -1977,7 +1977,7 @@ android.deck.tile.origin.record.nohandle = పబ్లిక్ టైల్
 
 android.folders.photos.attention.access = solstone యాప్ ప్రస్తుతం { $folder } ఫోల్డర్‌లోని ఫోటోలను చదవలేకపోతోంది. కొనసాగించడానికి ఫోల్డర్‌ను మళ్ళీ ఎంచుకోండి.
 
-android.folders.photos.attention.check = { $folder } ఫోల్డర్‌లోని ఫోటోలను సరిచూడటం పూర్తి చేయలేకపోయింది. మళ్ళీ ప్రయత్నించడానికి ఇప్పుడు సరిచూడండి.
+android.folders.photos.attention.check = { $folder } ఫోల్డర్‌లోని ఫోటోలను తనిఖీ చేయడం పూర్తి చేయలేకపోయింది. మళ్ళీ ప్రయత్నించడానికి ఇప్పుడు తనిఖీ చేయండి.
 
 android.folders.photos.choose.in.journal = ఏవి రావాలో ఎంచుకోండి
 
@@ -2057,7 +2057,7 @@ android.folders.photos.personal = వ్యక్తిగత ఫోటో స�
 
 android.folders.photos.row.choose = మీ జర్నల్‌లో ఫోటోలను ఎంచుకోండి
 
-android.folders.photos.row.discovering = ఫోటో వివరాలను సరిచూస్తోంది…
+android.folders.photos.row.discovering = ఫోటో వివరాలను తనిఖీ చేస్తోంది…
 
 android.folders.photos.scan.older = పాత ఫోటోలను స్కాన్ చేయండి
 
@@ -2071,12 +2071,12 @@ android.folders.photos.status.counts =
        *[other] ఎంచుకున్న { $selected } ఫోటోలలో { $inJournal } మీ జర్నల్‌లో
     }
 
-android.folders.photos.status.discovering = ఈ ఫోన్‌లో ఫోటో వివరాలను సరిచూస్తోంది…
+android.folders.photos.status.discovering = ఈ ఫోన్‌లో ఫోటో వివరాలను తనిఖీ చేస్తోంది…
 
 android.folders.photos.status.discovering.count =
     { $count ->
-        [one] ఫోటో వివరాలను సరిచూస్తోంది (ఇప్పటి వరకు { $count } ఫోటో దొరికింది)…
-       *[other] ఫోటో వివరాలను సరిచూస్తోంది (ఇప్పటి వరకు { $count } ఫోటోలు దొరికాయి)…
+        [one] ఫోటో వివరాలను తనిఖీ చేస్తోంది (ఇప్పటి వరకు { $count } ఫోటో దొరికింది)…
+       *[other] ఫోటో వివరాలను తనిఖీ చేస్తోంది (ఇప్పటి వరకు { $count } ఫోటోలు దొరికాయి)…
     }
 
 android.folders.photos.status.in.journal =
@@ -2131,7 +2131,7 @@ android.folders.photos.status.waiting.phone =
        *[other] ఈ ఫోన్‌లో { $count } ఫోటోలు వేచి ఉన్నాయి
     }
 
-android.folders.photos.tile.discovering = { $folder } · ఫోటో వివరాలను సరిచూస్తోంది…
+android.folders.photos.tile.discovering = { $folder } · ఫోటో వివరాలను తనిఖీ చేస్తోంది…
 
 android.folders.photos.tile.receiving =
     { $selected ->
@@ -2191,7 +2191,7 @@ android.pairing.approval.abandonbody = మళ్ళీ మొదలుపెడ�
 
 android.pairing.approval.again = మళ్ళీ పెయిరింగ్ చేయండి
 
-android.pairing.approval.checking = కనెక్షన్‌ను సరిచూస్తోంది…
+android.pairing.approval.checking = కనెక్షన్‌ను తనిఖీ చేస్తోంది…
 
 android.pairing.approval.compare = రెండు చిత్రాలను, వాటి రంగులు, కోణాలను, అలాగే రెండు పదాలను మీ జర్నల్ నెట్‌వర్క్ వీక్షణలోని మార్క్‌తో పోల్చండి.
 
@@ -2380,7 +2380,7 @@ android.phone.notice.up.stopped = { $delivery_app } స్పందించడ�
 android.phone.notifications.earlier = మునుపటి నోటీసులు
 android.phone.notifications.not.ready = మునుపటి నోటీసులను తెరవడం సాధ్యం కాలేదు
 android.phone.notifications.unsupported = ఈ జర్నల్ మునుపటి నోటీసులను చూపలేకపోతుంది
-android.screenshots.check.failed = ప్రస్తుతం మీ స్క్రీన్‌షాట్‌ల ఫోల్డర్‌ను సరిచూడడం సాధ్యం కాలేదు.
+android.screenshots.check.failed = ప్రస్తుతం మీ స్క్రీన్‌షాట్‌ల ఫోల్డర్‌ను తనిఖీ చేయడం సాధ్యం కాలేదు.
 android.setup.computer.linux = linux
 android.setup.computer.mac = mac
 android.setup.computer.openfailed = ఈ పరికరం సెటప్ పేజీని తెరవలేకపోయింది. మీరు కింద ఉన్న లింక్‌ను కాపీ చేయవచ్చు.

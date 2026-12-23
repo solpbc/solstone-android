@@ -1452,9 +1452,9 @@ android.obsidian.anotherdevice = outro dispositivo
 android.obsidian.anotherdevicehassynced = outro dispositivo sincronizou um cofre com este nome.
 
 android.obsidian.bringingnotes = { $done ->
-    [one] importando { $done } de { $total } nota
-    [many] importando { $done } de { $total } de notas
-   *[other] importando { $done } de { $total } notas
+    [one] importando notas: { $done } de { $total }
+    [many] importando notas: { $done } de { $total }
+   *[other] importando notas: { $done } de { $total }
     }
 
 android.obsidian.changes = { $count ->
@@ -1715,7 +1715,7 @@ android.phone.notice.history.unpaired = pareie um diário antes, para ler o hist
 
 android.phone.notice.history.unread = { $count } sem ler no seu diário. funciona mesmo com os alertas desativados.
 
-android.phone.notice.local.off = desativado. você ainda pode ler cada notificação no histórico de notificações.
+android.phone.notice.local.off = desativadas. você ainda pode ler cada notificação no histórico de notificações.
 
 android.phone.notice.local.on = ativadas. { $device } mostra as notificações novas, que somem na próxima sincronização depois que você as lê em outro lugar.
 
@@ -1820,9 +1820,9 @@ android.screenshots.backfillinyourjournal = { $done ->
     }
 
 android.screenshots.backfillscreenshots = { $done ->
-    [one] { $done } de { $total } captura de tela no seu diário
-    [many] { $done } de { $total } de capturas de tela no seu diário
-   *[other] { $done } de { $total } capturas de tela no seu diário
+    [one] capturas de tela no seu diário: { $done } de { $total }
+    [many] capturas de tela no seu diário: { $done } de { $total }
+   *[other] capturas de tela no seu diário: { $done } de { $total }
     }
 
 android.screenshots.beforetoday = de antes de hoje
@@ -2600,7 +2600,7 @@ android.wear.glow.note.come.back.to.this.idea = voltar a esta ideia
 
 android.wear.glow.note.come.back.to.this.place = voltar a este lugar
 
-android.wear.glow.note.confused = confusão
+android.wear.glow.note.confused = mente confusa
 
 android.wear.glow.note.cramps = cólicas
 
