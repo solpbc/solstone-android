@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app, to the owner",
-  "context": "the solstone app, to the owner",
+  "description": "How much a source has taken in so far, and the day it started. Shown on the phone, for example \"240 photos, since march 8\".",
+  "context": "$total is an amount with its unit, for example \"3 hours\", \"240 photos\" or \"less than a minute\". $started is always a calendar date, never \"today\" or \"yesterday\": the day and month for this year, for example \"march 8\", and with the year for an earlier year, for example \"march 8, 2025\". In Italian the date starts with the day number, so it can start with 8 or 11.",
   "surfaces": [
     "phone"
   ],
