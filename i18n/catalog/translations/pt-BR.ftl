@@ -105,7 +105,7 @@ android.addmore.section.import = importar de outro app
 
 android.addmore.section.journal.syncs = conectar ao seu diário
 
-android.addmore.section.other.devices = disponível nos seus outros dispositivos
+android.addmore.section.other.devices = disponíveis nos seus outros dispositivos
 
 android.addmore.section.this.phone = neste celular
 
@@ -115,17 +115,17 @@ android.addmore.unpaired.note = conecte um diário para ver e-mail, sincronizaç
 
 android.addmore.unsupported.note = atualize o diário para ver sincronizações e importadores aqui. você ainda pode abri-los no diário.
 
-android.addmore.used.on = usado em { $devices }
+android.addmore.used.on = em uso em { $devices }
 
 android.agesignal.openplay = abrir o Google Play
 
-android.agesignal.parentapproval = um pai ou mãe, ou um responsável legal, precisa aprovar esta versão do solstone para você continuar usando.
+android.agesignal.parentapproval = um pai ou uma mãe, ou um responsável legal, precisa aprovar esta versão do solstone para você continuar usando.
 
 android.agesignal.playverification = o Google Play precisa confirmar sua idade antes que você possa usar o solstone.
 
 android.agesignal.under13 = o solstone é para pessoas a partir de 13 anos.
 
-android.calendar.add.these.journal = adicionar isto ao seu diário
+android.calendar.add.these.journal = adicionar estes eventos ao seu diário
 
 android.calendar.all.only.history.phone.s = tudo é só o histórico que o calendário deste celular guardou, não tudo o que está na conta.
 
@@ -187,11 +187,11 @@ android.calendar.turn.off = desativar o calendário
 
 android.calendar.what.s.already.journal.stays = o que já está no seu diário permanece quando você pausa ou desativa um calendário.
 
-android.calendar.while.calendar.solstone.app.checks = enquanto o calendário está ativado, o app solstone verifica no segundo plano. o android pode atrasar essas verificações.
+android.calendar.while.calendar.solstone.app.checks = enquanto o calendário está ativado, o app solstone verifica em segundo plano. o android pode atrasar essas verificações.
 
 android.dashboard.cancelled = o desbloqueio não terminou. tente novamente.
 
-android.dashboard.confirm = confirmar que é você
+android.dashboard.confirm = confirme que é você
 
 android.dashboard.credential = usar o bloqueio de tela
 
@@ -223,7 +223,7 @@ android.deck.running.quietly.expanded = expandido
 
 android.deck.tile.a11y.kind = tile
 
-android.deck.tile.a11y.moved = movido para { $position } de { $count }
+android.deck.tile.a11y.moved = movido para a posição { $position } de { $count }
 
 android.deck.tile.menu.earlier = mover para antes
 
@@ -263,11 +263,11 @@ android.folders.already.added = { $folder } já está na lista.
 
 android.folders.android.bg.default = o app solstone procura alterações quando você abre o app, então elas podem demorar a chegar ao seu diário.
 
-android.folders.android.bg.proven = o app solstone procura alterações quando você abre o app e de vez em quando no segundo plano, então elas podem demorar a chegar ao seu diário. depois de forçar a parada do app, abra-o para voltar a verificar.
+android.folders.android.bg.proven = o app solstone procura alterações quando você abre o app e de vez em quando em segundo plano, então elas podem demorar a chegar ao seu diário. depois de forçar a parada do app, abra-o para voltar a verificar.
 
 android.folders.android.cant.read.page = o app solstone não consegue mais ler { $folder }. a pasta pode ter sido movida. escolha a pasta de novo para as alterações continuarem chegando.
 
-android.folders.android.cant.read.tile = não foi possível ler { $folder }.
+android.folders.android.cant.read.tile = não é possível ler { $folder }.
 
 android.folders.android.download.helper = o android não permite escolher a pasta Download principal, então escolha uma subpasta.
 
@@ -331,7 +331,7 @@ android.folders.fact.other.on = para tipos de arquivo que você não escolheu, o
 
 android.folders.fact.stays = o que já está no seu diário permanece se você excluir um arquivo da pasta, pausar ou desativar isto.
 
-android.folders.finish.setup = concluir a configuração de { $folder }.
+android.folders.finish.setup = termine de configurar { $folder }.
 
 android.folders.intro = enquanto isto estiver ativado, o app solstone recebe as alterações das pastas que você escolhe e as adiciona ao seu diário em segmentos de cinco minutos.
 
@@ -425,7 +425,7 @@ android.folders.photos.include.older.count = { $count ->
    *[other] { $count } fotos escolhidas
     }
 
-android.folders.photos.include.older.heading = até onde procurar fotos
+android.folders.photos.include.older.heading = até onde voltar para procurar fotos
 
 android.folders.photos.include.older.none = nenhuma foto escolhida neste intervalo.
 
@@ -441,29 +441,29 @@ android.folders.photos.keep.originals.desc.with.location = prévias pequenas das
 
 android.folders.photos.locations.continue = continuar
 
-android.folders.photos.locations.desc = as fotos continuam entrando sem localização. ative isto para manter onde as fotos foram tiradas.
+android.folders.photos.locations.desc = as fotos continuam entrando sem localização. ative isto para manter o lugar onde as fotos foram tiradas.
 
-android.folders.photos.locations.desc.may.omit = as fotos continuam entrando, embora o android possa deixar a localização de fora. ative isto para manter onde as fotos foram tiradas.
+android.folders.photos.locations.desc.may.omit = as fotos continuam entrando, embora o android possa deixar a localização de fora. ative isto para manter o lugar onde as fotos foram tiradas.
 
 android.folders.photos.locations.heading = localização das fotos
 
 android.folders.photos.locations.open.settings = abrir as configurações do app
 
-android.folders.photos.locations.prompt.body = para manter onde as fotos foram tiradas quando elas entram no seu diário, o android pede permissão. o próximo aviso pede acesso a fotos e vídeos, e escolher "Permitir tudo" mantém a localização das fotos. o app solstone continua lendo só as pastas que você escolhe.
+android.folders.photos.locations.prompt.body = para manter o lugar onde as fotos foram tiradas quando elas entram no seu diário, o android pede permissão. a próxima pergunta pede acesso a fotos e vídeos, e escolher "Permitir tudo" mantém a localização das fotos. o app solstone continua lendo só as pastas que você escolhe.
 
-android.folders.photos.locations.prompt.body.allow = para manter onde as fotos foram tiradas quando elas entram no seu diário, o android pede permissão. o próximo aviso pede acesso a fotos e vídeos, e escolher "Permitir" mantém a localização das fotos. o app solstone continua lendo só as pastas que você escolhe.
+android.folders.photos.locations.prompt.body.allow = para manter o lugar onde as fotos foram tiradas quando elas entram no seu diário, o android pede permissão. a próxima pergunta pede acesso a fotos e vídeos, e escolher "Permitir" mantém a localização das fotos. o app solstone continua lendo só as pastas que você escolhe.
 
-android.folders.photos.locations.prompt.body.photos.media = para manter onde as fotos foram tiradas quando elas entram no seu diário, o android pede permissão. o próximo aviso pede acesso a fotos e mídia, e escolher "Permitir" mantém a localização das fotos. o app solstone continua lendo só as pastas que você escolhe.
+android.folders.photos.locations.prompt.body.photos.media = para manter o lugar onde as fotos foram tiradas quando elas entram no seu diário, o android pede permissão. a próxima pergunta pede acesso a fotos e mídia, e escolher "Permitir" mantém a localização das fotos. o app solstone continua lendo só as pastas que você escolhe.
 
 android.folders.photos.locations.prompt.title = manter a localização das fotos?
 
-android.folders.photos.locations.settings.desc = as fotos continuam entrando sem localização. nas configurações do app, abra permissões, depois fotos e vídeos, e escolha "Sempre permitir tudo" para manter onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
+android.folders.photos.locations.settings.desc = as fotos continuam entrando sem localização. nas configurações do app, abra permissões, depois fotos e vídeos, e escolha "Sempre permitir tudo" para manter o lugar onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
 
-android.folders.photos.locations.settings.desc.allow = as fotos continuam entrando, embora o android possa deixar a localização de fora. nas configurações do app, abra permissões, depois fotos e vídeos, e escolha "Permitir" para manter onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
+android.folders.photos.locations.settings.desc.allow = as fotos continuam entrando, embora o android possa deixar a localização de fora. nas configurações do app, abra permissões, depois fotos e vídeos, e escolha "Permitir" para manter o lugar onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
 
-android.folders.photos.locations.settings.desc.files.media = as fotos continuam entrando, embora o android possa deixar a localização de fora. nas configurações do app, abra permissões, depois arquivos e mídia, e escolha "Permitir acesso somente à mídia" para manter onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
+android.folders.photos.locations.settings.desc.files.media = as fotos continuam entrando, embora o android possa deixar a localização de fora. nas configurações do app, abra permissões, depois arquivos e mídia, e escolha "Permitir acesso apenas a arquivos de mídia" para manter o lugar onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
 
-android.folders.photos.locations.settings.desc.storage = as fotos continuam entrando, embora o android possa deixar a localização de fora. nas configurações do app, abra permissões, depois armazenamento, e escolha "Permitir" para manter onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
+android.folders.photos.locations.settings.desc.storage = as fotos continuam entrando, embora o android possa deixar a localização de fora. nas configurações do app, abra permissões, depois armazenamento, e escolha "Permitir" para manter o lugar onde foram tiradas. o app solstone continua lendo só as pastas que você escolhe.
 
 android.folders.photos.locations.skip = pular por agora
 
@@ -687,7 +687,7 @@ android.gap.some.what.shared.since.yesterday = parte do que você compartilhou d
 
 android.gap.some.what.shared.today.didn = parte do que você compartilhou hoje não chegou até ele.
 
-android.gap.some.what.shared.weekdayname.day = parte do que você compartilhou em { $day } não chegou até ele.
+android.gap.some.what.shared.weekdayname.day = parte do que você compartilhou { $day } não chegou até ele.
 
 android.gap.some.what.shared.yesterday.didn = parte do que você compartilhou ontem não chegou até ele.
 
@@ -729,7 +729,7 @@ android.glow.guide.footer.android = digitar silencia o microfone. volte duas vez
 
 android.glow.guide.footer.cameras.off = com a câmera ativada, arraste a prévia da câmera para movê-la, ou junte os dedos até fechar para desativá-la.
 
-android.glow.guide.footer.shortcuts.android = você também pode pressionar e segurar o ícone do solstone para abrir um glow, ou adicionar o tile de glow nas Configurações rápidas.
+android.glow.guide.footer.shortcuts.android = você também pode pressionar e segurar o ícone do solstone para abrir um glow, ou adicionar o bloco do glow às Configurações rápidas.
 
 android.glow.guide.mobile.body.both = o seu microfone fica ativado no modo de voz, e as duas câmeras ficam ativadas enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam ao seu diário a sua própria voz e o seu rosto.
 
@@ -747,7 +747,7 @@ android.glow.guide.motion.pause.a11y = pausar animações
 
 android.glow.guide.motion.play.a11y = reproduzir animações
 
-android.glow.guide.tile.camera.move.caption = arrastar para mover para qualquer lugar
+android.glow.guide.tile.camera.move.caption = arraste para mover para qualquer lugar
 
 android.glow.guide.tile.camera.move.title = mover a câmera
 
@@ -755,7 +755,7 @@ android.glow.guide.tile.camera.on.caption = toque no botão para ativar
 
 android.glow.guide.tile.camera.on.title = ativar a câmera
 
-android.glow.guide.tile.camera.resize.caption = pinça para redimensionar ou fechar
+android.glow.guide.tile.camera.resize.caption = junte os dedos para redimensionar ou fechar
 
 android.glow.guide.tile.camera.resize.title = redimensionar ou desativar
 
@@ -773,7 +773,7 @@ android.glow.guide.tile.mode.caption.android = toque no meio para digitar · na 
 
 android.glow.guide.tile.mode.title = falar ou digitar
 
-android.glow.guide.tile.open.caption.android = puxar para baixo no início, abaixo da barra de status
+android.glow.guide.tile.open.caption.android = puxe para baixo no início, abaixo da barra de status
 
 android.glow.guide.tile.open.title = abrir um glow
 
@@ -781,7 +781,7 @@ android.glow.home.action.a11y = abrir um glow
 
 android.glow.home.action.hint.mobile = abre um espaço privado para falar, usar as câmeras ou digitar no seu diário
 
-android.glow.mode.type.a11y = mudar para digitar
+android.glow.mode.type.a11y = mudar para a digitação
 
 android.glow.mode.voice.a11y = mudar para voz
 
@@ -897,7 +897,7 @@ android.import.checking.journal = verificando o seu diário.
 
 android.import.copy.already.gone.so.only = a cópia já não está aqui, então isto só a tira daqui.
 
-android.import.copy.device.missing = a cópia neste dispositivo não está aqui
+android.import.copy.device.missing = a cópia neste dispositivo está ausente
 
 android.import.couldn.t.be.read = não foi possível ler isto
 
@@ -933,7 +933,7 @@ android.import.imports.wait.until.journal.updated = as importações aguardam at
 
 android.import.journal = chegou ao seu diário.
 
-android.import.journal.couldn.t.accept = não foi possível aceitar isto no seu diário.
+android.import.journal.couldn.t.accept = o seu diário não conseguiu aceitar isto.
 
 android.import.journal.stopped.accepting.device.imports = o seu diário parou de aceitar este dispositivo. as importações ficam aqui até você parear novamente.
 
@@ -985,11 +985,11 @@ android.import.recent.complete.a11y = { $name }, importação concluída, { $rel
 
 android.import.recent.complete.open.a11y = { $name }, importação concluída, { $relative }. abra no seu diário.
 
-android.import.recent.failed = importação falhou · { $relative }
+android.import.recent.failed = falha na importação · { $relative }
 
-android.import.recent.failed.a11y = { $name }, importação falhou, { $relative }.
+android.import.recent.failed.a11y = { $name }, falha na importação, { $relative }.
 
-android.import.recent.failed.open.a11y = { $name }, importação falhou, { $relative }. abra no seu diário.
+android.import.recent.failed.open.a11y = { $name }, falha na importação, { $relative }. abra no seu diário.
 
 android.import.recent.in.journal = chegou ao seu diário · { $relative }
 
@@ -1041,7 +1041,7 @@ android.import.row.paused = em pausa em { $sent } de { $total }. continua daqui.
 
 android.import.row.progress = { $sent } de { $total } ({ $percent }%)
 
-android.import.row.resuming = retomando de { $sent } de { $total }
+android.import.row.resuming = retomando a partir de { $sent } de { $total }
 
 android.import.row.sending.detail = enviando para o seu diário…
 
@@ -1096,9 +1096,9 @@ android.import.tile.paused = em pausa
 android.import.tile.progress = { $sent } de { $total }
 
 android.import.tile.progress.queued = { $queued ->
-    [one] { $sent } de { $total } · { $queued } a mais aguardando
-    [many] { $sent } de { $total } · { $queued } a mais aguardando
-   *[other] { $sent } de { $total } · { $queued } a mais aguardando
+    [one] { $sent } de { $total } · mais { $queued } aguardando
+    [many] { $sent } de { $total } · mais { $queued } aguardando
+   *[other] { $sent } de { $total } · mais { $queued } aguardando
     }
 
 android.import.tile.ready.count = { $count ->
@@ -1131,7 +1131,7 @@ android.import.waiting = aguardando
 
 android.import.waiting.for.review = aguardando a sua revisão
 
-android.import.waiting.go.journal = aguardando ir para o seu diário.
+android.import.waiting.go.journal = aguardando envio ao seu diário.
 
 android.intake.events = { $count ->
     [one] { $count } evento
@@ -1251,7 +1251,7 @@ android.journal.file.selection.isn.t.available = para adicionar um arquivo aqui,
 
 android.journal.join.held.checking = verificando…
 
-android.journal.join.held.cleanup.failed = não foi possível remover o convite salvo neste celular. ele pode abrir de novo quando você abrir o seu diário.
+android.journal.join.held.cleanup.failed = este celular não conseguiu remover o convite salvo. ele pode abrir de novo quando você abrir o seu diário.
 
 android.journal.join.held.discard = descartar o convite
 
@@ -1285,7 +1285,7 @@ android.journalmark.cancel.pairing = cancelar o pareamento
 
 android.journalmark.cancel.pairing.discard.attempt = cancelar o pareamento e descartar esta tentativa
 
-android.journalmark.check.journal.s.mark.didn = a verificação da marca do seu diário não terminou. isso não significa que as marcas discordam.
+android.journalmark.check.journal.s.mark.didn = a verificação da marca do seu diário não terminou. isso não significa que as marcas sejam diferentes.
 
 android.journalmark.connecting = conectando…
 
@@ -1341,7 +1341,7 @@ android.journalmark.wordpresented = apresentada
 
 android.journalmark.yes.my.journal = sim, este é o meu diário
 
-android.legal.english.notice.support = a política de privacidade está em inglês. se tiver perguntas, pergunte em { $url }.
+android.legal.english.notice.support = a política de privacidade está em inglês. se tiver dúvidas, pergunte em { $url }.
 
 android.licences.agpl30only = AGPL-3.0-only
 
@@ -1353,7 +1353,7 @@ android.licences.efflongwordlist = EFF long wordlist
 
 android.licences.effwordlist = a EFF long wordlist é da Electronic Frontier Foundation, sob { $licenseurl }
 
-android.licences.iscmit = ISC and MIT
+android.licences.iscmit = ISC e MIT
 
 android.licences.lucide = Lucide
 
@@ -1379,13 +1379,13 @@ android.migration.couldn.t.load.devices.journal = não foi possível carregar os
 
 android.migration.device.continues.its.name.history = este dispositivo assume o nome e o histórico do dispositivo selecionado no seu diário. o dispositivo selecionado perde o acesso ao seu diário.
 
-android.migration.device.couldn.t.open.its = não foi possível abrir a conexão salva deste dispositivo com o seu diário. o que aguarda envio continua aqui. pareie novamente para reconectar.
+android.migration.device.couldn.t.open.its = este dispositivo não conseguiu abrir a conexão salva com o seu diário. o que aguarda envio continua aqui. pareie novamente para reconectar.
 
-android.migration.device.couldn.t.read.its = não foi possível ler a conexão salva deste dispositivo. nada do que aguarda envio foi removido.
+android.migration.device.couldn.t.read.its = este dispositivo não conseguiu ler a conexão salva. nada do que aguarda envio foi removido.
 
-android.migration.device.last.reached = alcançou o seu diário pela última vez { $relative }
+android.migration.device.last.reached = conectou ao seu diário pela última vez { $relative }
 
-android.migration.device.no.longer.available = dispositivo não está mais disponível
+android.migration.device.no.longer.available = o dispositivo não está mais disponível
 
 android.migration.device.paired = pareado { $relative }
 
@@ -1393,7 +1393,7 @@ android.migration.devices.unavailable = dispositivos indisponíveis
 
 android.migration.getting.device.ready = preparando este dispositivo
 
-android.migration.journal.couldn.t.apply.choice = não foi possível aplicar esta escolha no seu diário. a sua conexão atual continua funcionando.
+android.migration.journal.couldn.t.apply.choice = o seu diário não conseguiu aplicar esta escolha. a sua conexão atual continua funcionando.
 
 android.migration.journal.doesn.t.support.move = o seu diário ainda não tem suporte para esta mudança. o que aguarda envio fica neste dispositivo. atualize o seu diário e tente novamente.
 
@@ -1409,7 +1409,7 @@ android.migration.replace = substituir "{ $it }"?
 
 android.migration.replace.selected.device = substituir o dispositivo selecionado?
 
-android.migration.replacing.one.devices = isto está substituindo um dos seus dispositivos?
+android.migration.replacing.one.devices = este substitui um dos seus dispositivos?
 
 android.migration.saved.connection.unavailable = conexão salva indisponível
 
@@ -1615,7 +1615,7 @@ android.pairing.couldn.t.reach.journal.at = não foi possível conectar ao seu d
 
 android.pairing.couldn.t.reach.journal.at.n2 = não foi possível conectar ao seu diário em { $outcome }. confira se ele está em execução e na mesma rede wi-fi e tente novamente. algumas redes impedem que os dispositivos se conectem direto. você também pode mudar o seu diário para a rede privada, para parear de qualquer lugar.
 
-android.pairing.device.isn.t.network.get = este dispositivo não está em uma rede. volte a uma rede e tente novamente. o que o app solstone recebeu está neste dispositivo e vai para o seu diário assim que conseguir alcançá-lo.
+android.pairing.device.isn.t.network.get = este dispositivo não está em uma rede. volte a uma rede e tente novamente. o que o app solstone recebeu está neste dispositivo e vai para o seu diário assim que for possível conectar a ele.
 
 android.pairing.different.journal.while.unreachable = esse código é de outro diário, e não foi possível conectar ao seu diário atual, então nada mudou. tente novamente com um código novo do seu diário atual, ou esqueça-o nas configurações para conectar outro.
 
@@ -1645,9 +1645,9 @@ android.pairing.scan.guidance = abra o painel do seu diário no computador em qu
 
 android.pairing.solstone.app.using.camera.right = o app solstone está usando a câmera agora. tente novamente ou desative a fonte da câmera para escanear.
 
-android.pairing.something.answered.at.value.but = algo respondeu em { $endpointport }, mas não foi possível comprovar que é o seu diário. confira se você está conectado à rede do seu diário, direto ou pela sua vpn, e tente novamente.
+android.pairing.something.answered.at.value.but = algo respondeu em { $endpointport }, mas não conseguiu comprovar que é o seu diário. confira se você está conectado à rede do seu diário, diretamente ou pela sua vpn, e tente novamente.
 
-android.pairing.that.pairing.link.isn.t = esse link de pareamento não é um que o app solstone consiga ler. mostre um novo código de pareamento no seu diário e tente novamente.
+android.pairing.that.pairing.link.isn.t = o app solstone não consegue ler esse link de pareamento. mostre um novo código de pareamento no seu diário e tente novamente.
 
 android.phone.about = sobre
 
@@ -1717,7 +1717,7 @@ android.phone.notice.history.unread = { $count } sem ler no seu diário. funcion
 
 android.phone.notice.local.off = desativado. você ainda pode ler cada notificação no histórico de notificações.
 
-android.phone.notice.local.on = ativado. notificações novas aparecem em { $device } e saem na próxima sincronização, depois que você as lê em outro lugar.
+android.phone.notice.local.on = ativado. { $device } mostra as notificações novas, que saem na próxima sincronização, depois que você as lê em outro lugar.
 
 android.phone.notice.local.phone = notificações neste celular
 
@@ -1737,7 +1737,7 @@ android.phone.notice.up.choose = escolher o app de entrega
 
 android.phone.notice.up.insecure = este endereço de entrega não usa HTTPS. escolha um servidor seguro no seu app de entrega.
 
-android.phone.notice.up.missing = instale um app de entrega UnifiedPush, como o ntfy, para receber alertas em segundo plano em { $device }.
+android.phone.notice.up.missing = instale um app de entrega UnifiedPush, como o ntfy, para { $device } receber alertas em segundo plano.
 
 android.phone.notice.up.ready = entregue por { $delivery_app }
 
