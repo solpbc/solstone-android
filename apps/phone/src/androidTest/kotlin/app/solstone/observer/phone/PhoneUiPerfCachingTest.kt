@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,6 +52,7 @@ class PhoneUiPerfCachingTest {
     fun androidPhoneTextCachesResourcesAndInvalidatesOnInPlaceLocaleMutation() {
         val savedReader = PhoneText.reader
         val savedLocale = PhoneText.locale
+        val savedPattern = PhoneText.monthDayPattern
         try {
             // Capture uncached English baseline for comparison without pinning literal copy.
             val enBaselineCtx = app.createConfigurationContext(
@@ -61,23 +63,33 @@ class PhoneUiPerfCachingTest {
             val expectedEnPlural = phoneText("android.intake.photos", "count" to 0)
             val expectedEnRaw = phoneText("android.legal.license.ofl")
 
+            val deBaselineCtx = app.createConfigurationContext(
+                Configuration(app.resources.configuration).apply { setLocale(Locale.GERMAN) },
+            )
+            AndroidPhoneText(deBaselineCtx).install()
+            val expectedDeStatus = phoneText("android.phone.status.unavailable")
+            assertNotEquals(expectedEnStatus, expectedDeStatus)
+
+            // Android can promote a supported second locale before the reader sees the list.
+            // A single private-use language forces the reader to resolve the English fallback.
+            val unsupported = Locale.forLanguageTag("qaa")
             val isolated = app.createConfigurationContext(
                 Configuration(app.resources.configuration).apply {
-                    setLocales(LocaleList.forLanguageTags("bn-BD,en-US"))
+                    setLocale(unsupported)
                 },
             )
             val wrapper = CountingContextWrapper(isolated)
             val rawBefore = wrapper.resources
+            assertEquals(unsupported, rawBefore.configuration.locales[0])
             val phoneTextImpl = AndroidPhoneText(wrapper)
             phoneTextImpl.install()
 
-            // First call resolves bn-BD -> en via createConfigurationContext once.
             val firstStatus = phoneText("android.phone.status.unavailable")
             val firstPlural = phoneText("android.intake.photos", "count" to 0)
             val firstRaw = phoneText("android.legal.license.ofl")
             val firstLocale = phoneLocale()
             val afterFirstCalls = wrapper.createConfigCalls.get()
-            assertEquals("bn-BD fallback should invoke createConfigurationContext once", 1, afterFirstCalls)
+            assertEquals("English fallback should create one context", 1, afterFirstCalls)
             assertEquals(expectedEnStatus, firstStatus)
             assertEquals(expectedEnPlural, firstPlural)
             assertEquals(expectedEnRaw, firstRaw)
@@ -123,13 +135,6 @@ class PhoneUiPerfCachingTest {
             }
 
             // In-place LocaleList mutation on the SAME Resources instance invalidates immediately.
-            val deBaselineCtx = app.createConfigurationContext(
-                Configuration(app.resources.configuration).apply { setLocale(Locale.GERMAN) },
-            )
-            AndroidPhoneText(deBaselineCtx).install()
-            val expectedDeStatus = phoneText("android.phone.status.unavailable")
-            phoneTextImpl.install()
-
             @Suppress("DEPRECATION")
             isolated.resources.updateConfiguration(
                 Configuration(isolated.resources.configuration).apply {
@@ -169,6 +174,7 @@ class PhoneUiPerfCachingTest {
         } finally {
             PhoneText.reader = savedReader
             PhoneText.locale = savedLocale
+            PhoneText.monthDayPattern = savedPattern
         }
     }
 
