@@ -1,6 +1,6 @@
 {
-  "description": "heavy day",
-  "context": "Wear OS glow. Short tap choices and the first-person notes they add, or instructions for leaving a glow.",
+  "description": "Tap choice for heavy menstrual flow today.",
+  "context": "Wear OS glow. This tap choice sits inside \"my period …\", beside \"started\", \"ended\" and \"cramps\". Tapping it adds the note \"my period is heavy today\" to the journal. It means heavy menstrual flow today. It does not mean a hard, busy or emotional day.",
   "surfaces": [
     "wear"
   ],

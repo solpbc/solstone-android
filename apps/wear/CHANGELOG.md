@@ -10,6 +10,7 @@
 
 - in Hindi, a session that has run for one hour now uses the right word for a single hour.
 - in Spanish and Telugu, "heavy day" under "my period…" in glow now means heavy flow. before, it read as a hard day.
+- in German and Hindi, "heavy day" under "my period" in a glow now clearly means heavy flow.
 
 ## [1.0.6] - 2026-12-22
 
