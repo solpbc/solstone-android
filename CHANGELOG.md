@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - the solstone app on android now does much less work while open, updating the screen only when something on it changes.
 - the solstone app no longer wakes your connected wear os watch for glow changes that only affect your phone, and does less work when audio from your watch goes into your journal.
+- the glow scene you pick on your phone is now the one your wear os watch uses too, once solstone on the watch is updated.
 
 ## [2.1.79] - 2026-12-21
 

@@ -6,6 +6,7 @@ import app.solstone.core.watch.courier.WatchCourierHello
 import com.google.android.gms.wearable.ChannelClient
 import app.solstone.core.observer.WatchGlow
 import app.solstone.core.watch.courier.WatchCourierProtocol
+import app.solstone.observer.wear.GlowChoices
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.WearableListenerService
@@ -25,6 +26,10 @@ class WatchCourierListenerService : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path == WatchGlow.CLEAR) {
             if (event.data.size == 16) GlowCourier.clear(this, event.sourceNodeId, event.data)
+            return
+        }
+        if (event.path == WatchGlow.SCENE) {
+            GlowChoices(this).scenePicked(event.data.decodeToString())
             return
         }
         if (event.path == WatchGlow.REFRESH) {

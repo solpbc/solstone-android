@@ -12,7 +12,7 @@ import org.solpbc.smile.Player.Property
 import kotlin.math.max
 
 internal class GlowScene(context: Context, garden: Boolean) : View(context) {
-    private val scene = if (garden) "garden" else "stars"
+    val scene = if (garden) "garden" else "stars"
     private val player = Player(context.assets.open("glow/$scene.svg").use { it.readBytes() })
     private val epoch = SystemClock.uptimeMillis()
     private val animateScene = ValueAnimator.areAnimatorsEnabled()

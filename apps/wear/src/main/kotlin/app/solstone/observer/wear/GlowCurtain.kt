@@ -36,6 +36,7 @@ internal class GlowCurtain(
 ) : FrameLayout(host) {
     private val copy = AndroidWatchCopy.from(host)
     private val prefs = host.getSharedPreferences("glow", 0)
+    private val choices = GlowChoices(host)
     private val root = WatchGlow.root(host.noBackupFilesDir)
     private var scene: GlowScene? = null
     private var menu: GlowMenu? = null
@@ -151,7 +152,7 @@ internal class GlowCurtain(
                 if (event.actionMasked == MotionEvent.ACTION_UP && capture != null && dx <= slop && abs(dy) <= slop) {
                     scene?.ripple(event.x, event.y)
                     if (night && hasMic() && (event.x < width * .10 || event.x > width * .90)) {
-                        switch(true)
+                        choose(true)
                         return true
                     }
                 }
@@ -193,14 +194,15 @@ internal class GlowCurtain(
             snapshotGen = gen
             snapshot = cached
         }
-        scene = GlowScene(host, prefs.getBoolean("garden", false)).also {
+        scene = GlowScene(host, choices.garden).also {
             ViewCompat.addAccessibilityAction(it, copy.text(WatchMessage.GLOW_CLOSE)) { _, _ -> close(); true }
             addView(it, 0, LayoutParams(-1, -1))
         }
         // Paper during the silent pull once the guide has been seen and the microphone is
-        // allowed, matching the phone and Apple Watch. The first open shows the guide on night.
+        // allowed, matching the phone and Apple Watch. The first open shows the guide on night, and
+        // so does a glow that opens on the notes, where the microphone stays off.
         val cached = snapshot
-        if (cached != null && cached.size >= 36 && hasMic() &&
+        if (cached != null && cached.size >= 36 && hasMic() && !choices.tapping &&
             prefs.getString("guided", null) == cached.copyOfRange(0, 36).decodeToString()
         ) scene?.ground(false)
     }
@@ -265,7 +267,7 @@ internal class GlowCurtain(
         face.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         face.animate().translationY(height.toFloat()).setDuration(170).withEndAction {
             if (scene == null || preview || !available()) return@withEndAction close()
-            if (prefs.getString("guided", null) == key) askMic() else guide(key)
+            if (prefs.getString("guided", null) == key) enter() else guide(key)
         }.start()
     }
 
@@ -295,7 +297,7 @@ internal class GlowCurtain(
                 prefs.edit().putString("guided", key).apply()
                 removeView(panel)
                 panelView = null
-                askMic()
+                enter()
             }
         }, LinearLayout.LayoutParams(-1, -2))
         panel.addView(body)
@@ -305,10 +307,18 @@ internal class GlowCurtain(
         panel.requestFocus()
     }
 
+    /** A glow that opens in the notes has no use for the microphone, so it doesn't ask for it. */
+    private fun enter() {
+        askedForMic = false
+        if (choices.tapping) begin() else askMic()
+    }
+
+    private var askedForMic = false
     private fun askMic() {
         if (host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
         else {
             permissionPending = true
+            askedForMic = true
             host.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), PERMISSION)
         }
     }
@@ -334,7 +344,7 @@ internal class GlowCurtain(
             host.getSystemService(KeyguardManager::class.java).isDeviceLocked) return close()
         if (started) {
             if (night) {
-                if (hasMic()) switch(true) else showMenu()
+                if (hasMic()) choose(true) else showMenu()
             }
             return
         }
@@ -344,9 +354,8 @@ internal class GlowCurtain(
             opening = SystemClock.elapsedRealtimeNanos()
             checkpointInFlight = AtomicBoolean(false)
             capture = WatchSessions.open(root)
-            prefs.edit().putBoolean("garden", !prefs.getBoolean("garden", false)).apply()
             WatchTransferWorker.recoverGlow(host.applicationContext)
-            switch(true)
+            switch(!choices.tapping)
             postDelayed(checkpoint, 1000)
         } catch (_: Exception) {
             openFailed()
@@ -371,6 +380,12 @@ internal class GlowCurtain(
             }
             postDelayed(this, 1000)
         }
+    }
+
+    /** The owner's own switch, which the next glow opens in. */
+    private fun choose(voice: Boolean) {
+        choices.tapping = !voice
+        switch(voice)
     }
 
     private fun switch(voice: Boolean, banner: WatchMessage? = null) {
@@ -400,7 +415,7 @@ internal class GlowCurtain(
             art.ground(night)
             if (night) {
                 if (hasMic()) {
-                    art.setOnClickListener { switch(true) }
+                    art.setOnClickListener { choose(true) }
                     art.isClickable = true
                     art.contentDescription = copy.text(WatchMessage.GLOW_SWITCH)
                 } else {
@@ -411,7 +426,7 @@ internal class GlowCurtain(
                 session.typing(elapsed())
                 showMenu()
             } else {
-                art.setOnClickListener { switch(false) }
+                art.setOnClickListener { choose(false) }
                 art.isClickable = true
                 art.contentDescription = copy.text(WatchMessage.GLOW_TAP)
             }
@@ -432,7 +447,8 @@ internal class GlowCurtain(
     private fun showMenu() {
         clearMenu()
         val recent = notes.asReversed().distinct().take(6)
-        val prompt = host.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        // A lapsed one-time grant looks like a refusal here, so ask once before pointing at settings.
+        val prompt = !askedForMic || host.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
         val access = if (hasMic()) null else {
             val label = copy.text(WatchMessage.GLOW_DENIED) + "\n" +
                 copy.text(if (prompt) WatchMessage.GLOW_ALLOW else WatchMessage.OPEN_SETTINGS)
@@ -453,7 +469,7 @@ internal class GlowCurtain(
         } else {
             micBanner?.takeIf { it == WatchMessage.GLOW_MUTE || it == WatchMessage.GLOW_LOST }?.let { copy.text(it) }
         }
-        val choices = GlowMenu(host, words, recent, if (access == null) ({ switch(true) }) else null, access, notice, ::append)
+        val choices = GlowMenu(host, words, recent, if (access == null) ({ choose(true) }) else null, access, notice, ::append)
         menu = choices
         addView(choices)
         choices.requestFocus()

@@ -80,6 +80,11 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         },
     )
 
+    /** A new scene pick. The watch asks for what changed. */
+    fun sceneChanged() {
+        if (supported.value) watches.execute { wearUpdate(app) }
+    }
+
     private fun notifyWatches() {
         if (watchNotifyQueued.compareAndSet(false, true)) {
             watches.execute {

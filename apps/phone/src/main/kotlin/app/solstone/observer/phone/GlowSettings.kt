@@ -314,6 +314,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
             TextButton(onClick = {
                 selected = value
                 prefs.edit().putString(key, value).apply()
+                if (key == "scene") glow.sceneChanged()
             }, modifier = Modifier.fillMaxWidth()) {
                 RadioButton(selected == value, onClick = null)
                 Text(title, Modifier.padding(start = 12.dp).weight(1f))

@@ -26,6 +26,8 @@ object WatchGlow {
     const val ACK = "$PATH/ack"
     const val LIMIT = 262144
     const val TAP = "$PATH/tap"
+    /** The scene picked on the phone, as its plain name. A watch that predates it ignores the path. */
+    const val SCENE = "$PATH/scene"
     private const val BLOCK = 2 * 1024 * 1024
 
     fun root(base: File) = base.resolve("glow")

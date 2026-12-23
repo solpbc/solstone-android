@@ -151,6 +151,11 @@ class PhoneWatchCourierService : WearableListenerService() {
             WearTaskPolicy.await { client.sendMessage(node, WatchGlow.CLEAR, request.copyOfRange(0, 16)) }
             return
         }
+        // The watch draws the scene picked here. A failed send must not hold back the words.
+        runCatching {
+            val picked = app.glow.preferences.getString("scene", null) ?: "stars"
+            WearTaskPolicy.await { client.sendMessage(node, WatchGlow.SCENE, picked.toByteArray()) }
+        }
         val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
         if (request.copyOfRange(16, 48).contentEquals(hash)) return
         val channels = Wearable.getChannelClient(this)

@@ -17,6 +17,7 @@ class GlowFlowTest {
         val key = java.util.UUID.randomUUID().toString()
         val cache = target.noBackupFilesDir.resolve("glow-words")
         cache.writeBytes(java.security.MessageDigest.getInstance("SHA-256").digest("phone".toByteArray()) + key.toByteArray())
+        target.getSharedPreferences("glow-choices", 0).edit().clear().commit()
         run.uiAutomation.grantRuntimePermission(target.packageName, android.Manifest.permission.RECORD_AUDIO)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             run.uiAutomation.grantRuntimePermission(target.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -122,6 +123,26 @@ class GlowFlowTest {
                 assertTrue(glow.members(saved).any { it.extension == "json" })
                 assertTrue(glow.members(saved).any { it.extension == "pcm" && it.length() >= 32000L })
 
+                // The last glow was left in the notes, so this one opens there and never listens.
+                // It draws the scene the phone has picked since, and so does the one after it.
+                GlowChoices(target).scenePicked("garden")
+                swipe(.2f, .8f)
+                android.os.SystemClock.sleep(1400)
+                ui {
+                    assertTrue(it.getChildAt(2) is GlowMenu)
+                    assertEquals("garden", (it.getChildAt(0) as GlowScene).scene)
+                }
+                assertTrue(audio.activeRecordingConfigurations.isEmpty())
+                click(WatchMessage.GLOW_VOICE)
+                android.os.SystemClock.sleep(600)
+                assertTrue(audio.activeRecordingConfigurations.isNotEmpty())
+                swipe(.95f, .3f)
+                assertFalse(GlowChoices(target).tapping)
+                swipe(.2f, .8f)
+                android.os.SystemClock.sleep(600)
+                ui { assertEquals("garden", (it.getChildAt(0) as GlowScene).scene) }
+                swipe(.95f, .3f)
+
                 // If registration fails there must be no always-on mic to abandon.
                 var tried = false
                 scenario.onActivity { activity ->
@@ -142,6 +163,7 @@ class GlowFlowTest {
         } finally {
             cache.delete()
             target.getSharedPreferences("glow", 0).edit().clear().commit()
+            target.getSharedPreferences("glow-choices", 0).edit().clear().commit()
             shell("dumpsys battery reset")
         }
     }
@@ -164,6 +186,22 @@ class GlowFlowTest {
         courier.clear(target, "one", old)
         assertTrue(courier.matches("two", current))
         courier.clear(target, "two", current)
+    }
+
+    @Test fun thePhonesSceneHoldsUntilThePhonePicksAnother() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        target.getSharedPreferences("glow-choices", 0).edit().clear().commit()
+        try {
+            assertFalse(GlowChoices(target).garden)
+            GlowChoices(target).scenePicked("garden")
+            repeat(2) { assertTrue(GlowChoices(target).garden) }
+            GlowChoices(target).scenePicked("a scene from a newer phone")
+            assertTrue(GlowChoices(target).garden)
+            GlowChoices(target).scenePicked("stars")
+            assertFalse(GlowChoices(target).garden)
+        } finally {
+            target.getSharedPreferences("glow-choices", 0).edit().clear().commit()
+        }
     }
 
     @Test fun loweringRequiresTwoSamplesAndIdleNeverCloses() {
