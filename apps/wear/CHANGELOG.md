@@ -10,7 +10,7 @@
 
 ### Fixed
 
-- in hindi, a session that has run for one hour can now use the right word for a single hour.
+- in Hindi, a session that has run for one hour now uses the right word for a single hour.
 
 ## [1.0.5] - 2026-12-21
 
