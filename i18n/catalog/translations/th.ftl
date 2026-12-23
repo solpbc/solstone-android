@@ -1180,7 +1180,7 @@ android.phone.text = ข้อความ
 
 android.phone.try.now = ลองตอนนี้
 
-android.phone.up = ทำงานอยู่
+android.phone.up = ย้อนกลับ
 
 android.phone.watch.start = เริ่มบนนาฬิกาของคุณ
 

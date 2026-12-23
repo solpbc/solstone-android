@@ -974,7 +974,7 @@ android.phone.text = टेक्स्ट
 
 android.phone.try.now = अभी कोशिश करें
 
-android.phone.up = ऊपर
+android.phone.up = वापस
 
 android.push.fallbackbody = आपके पास एक नई सूचना है।
 

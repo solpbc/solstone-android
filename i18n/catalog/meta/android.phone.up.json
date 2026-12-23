@@ -1,6 +1,6 @@
 {
-  "description": "the solstone app, to the owner",
-  "context": "the solstone app, to the owner",
+  "description": "Screen-reader name of the back arrow at the top of a phone screen.",
+  "context": "The phone app. Spoken by the screen reader for the arrow button that returns to the screen before this one. Nobody sees it as text. It means \"go back\", not \"above\" and not \"running\". Same control as android.wear.glow.back on the watch: use the same word.",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 80,
-  "source_revision": "e2f3bee7e702f48727494c27dced53440137c44de78adf7462083268b5fba240",
+  "source_revision": "5d2259118c6fac7884fb6564d810192692bcfaaf767510446a9c4e8b4d9abbf7",
   "risk": "routine",
   "auto_merge": true
 }

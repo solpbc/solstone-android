@@ -974,7 +974,7 @@ android.phone.text = 文本
 
 android.phone.try.now = 立即重试
 
-android.phone.up = 返回上一层
+android.phone.up = 返回
 
 android.push.fallbackbody = 你有一条新通知。
 

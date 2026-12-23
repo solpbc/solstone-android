@@ -1003,7 +1003,7 @@ android.phone.text = texte
 
 android.phone.try.now = essayer maintenant
 
-android.phone.up = remonter
+android.phone.up = retour
 
 android.push.fallbackbody = tu as une nouvelle notification.
 

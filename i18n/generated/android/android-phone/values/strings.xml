@@ -957,7 +957,7 @@
   <string name="m616e64726f69642e70686f6e652e7374617475732e756e617661696c61626c65">"status unavailable"</string>
   <string name="m616e64726f69642e70686f6e652e74657874">"text"</string>
   <string name="m616e64726f69642e70686f6e652e7472792e6e6f77">"try now"</string>
-  <string name="m616e64726f69642e70686f6e652e7570">"up"</string>
+  <string name="m616e64726f69642e70686f6e652e7570">"back"</string>
   <string name="m616e64726f69642e70686f6e652e77617463682e7374617274">"start on your watch"</string>
   <string name="m616e64726f69642e707573682e66616c6c6261636b626f6479">"you have a new notification."</string>
   <string name="m616e64726f69642e707573682e696e74616b65">"intake"</string>

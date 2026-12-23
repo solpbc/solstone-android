@@ -978,7 +978,7 @@ android.phone.text = စာသား
 
 android.phone.try.now = ယခု စမ်းပါ
 
-android.phone.up = အပေါ်
+android.phone.up = နောက်သို့
 
 android.push.fallbackbody = အသိပေးချက်အသစ် ရှိသည်။
 
