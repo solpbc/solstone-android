@@ -119,7 +119,7 @@ android.addmore.used.on = em uso em { $devices }
 
 android.agesignal.openplay = abrir o Google Play
 
-android.agesignal.parentapproval = um pai ou uma mãe, ou um responsável legal, precisa aprovar esta versão do solstone para você continuar usando.
+android.agesignal.parentapproval = um pai ou uma mãe, ou um responsável legal, precisa aprovar esta versão do solstone antes de você continuar usando.
 
 android.agesignal.playverification = o Google Play precisa confirmar sua idade antes que você possa usar o solstone.
 
@@ -159,7 +159,7 @@ android.calendar.last.check.checkedat = última verificação: { $checkedat }
 
 android.calendar.last.check.couldn.t.finish = não foi possível concluir a última verificação. verifique o acesso ao calendário e o espaço disponível e tente novamente.
 
-android.calendar.last.n30.days = os últimos 30 dias
+android.calendar.last.n30.days = últimos 30 dias
 
 android.calendar.needs.permission = precisa de permissão
 
@@ -197,7 +197,7 @@ android.dashboard.credential = usar o bloqueio de tela
 
 android.dashboard.locked = o painel do seu diário está bloqueado
 
-android.dashboard.paused = a trava do painel está ativada, mas este dispositivo não tem bloqueio de tela agora, então este app não consegue bloquear o painel. o PIN do diário ainda bloqueia, se você tiver definido um. configure um bloqueio de tela nas Configurações, ou desative a trava do painel aqui.
+android.dashboard.paused = o bloqueio do painel está ativado, mas este dispositivo não tem bloqueio de tela agora, então este app não consegue bloquear o painel. o PIN do diário ainda bloqueia, se você tiver definido um. configure um bloqueio de tela nas Configurações, ou desative o bloqueio do painel aqui.
 
 android.dashboard.settings = abrir as configurações do dispositivo
 
@@ -205,16 +205,16 @@ android.dashboard.setup = configure um bloqueio de tela nas Configurações do a
 
 android.dashboard.switch = usar o desbloqueio do dispositivo
 
-android.dashboard.title = trava do painel
+android.dashboard.title = bloqueio do painel
 
-android.dashboard.turnoff = desativar a trava do painel
+android.dashboard.turnoff = desativar o bloqueio do painel
 
 android.dashboard.unlock = desbloquear
 
 android.deck.running.quietly = { $count ->
-    [one] em execução em silêncio ({ $count })
-    [many] em execução em silêncio ({ $count })
-   *[other] em execução em silêncio ({ $count })
+    [one] em execução silenciosa ({ $count })
+    [many] em execução silenciosa ({ $count })
+   *[other] em execução silenciosa ({ $count })
     }
 
 android.deck.running.quietly.collapsed = recolhido
@@ -379,11 +379,11 @@ android.folders.open.folder = abrir { $folder }
 
 android.folders.overlap.body = arquivos nos dois lugares podem entrar no seu diário duas vezes. você pode escolher outra pasta ou usar esta mesmo assim.
 
-android.folders.overlap.fact = sobrepõe { $other }.
+android.folders.overlap.fact = sobrepõe-se a { $other }.
 
 android.folders.overlap.folder = sua pasta { $name }
 
-android.folders.overlap.heading = esta pasta sobrepõe { $other }.
+android.folders.overlap.heading = esta pasta se sobrepõe a { $other }.
 
 android.folders.overlap.obsidian = seu cofre do Obsidian ({ $name })
 
@@ -593,7 +593,7 @@ android.folders.preview.estimate.line = { $segments } · { $days } · { $thought
 
 android.folders.preview.failed = não foi possível ler esta pasta para contar o que há dentro.
 
-android.folders.preview.gloss = arquivos alterados dentro de 5 minutos compartilham um segmento. arquivos só de detalhes não usam pensamentos.
+android.folders.preview.gloss = arquivos alterados em até 5 minutos compartilham um segmento. arquivos só de detalhes não consomem pensamentos.
 
 android.folders.preview.header.range = { $items } · { $start } a { $end }
 
@@ -627,7 +627,7 @@ android.folders.preview.work.label = trabalho estimado no seu diário
 
 android.folders.remove = remover pasta
 
-android.folders.remove.body = nada mais desta pasta vai entrar no seu diário. o que já está no seu diário permanece, e nada em { $folder } muda.
+android.folders.remove.body = nada mais desta pasta vai entrar no seu diário. o que já está no seu diário continua lá, e nada em { $folder } muda.
 
 android.folders.remove.title = remover { $folder } do app solstone?
 
@@ -643,7 +643,7 @@ android.folders.tile.many = { $count ->
    *[other] { $count } pastas
     }
 
-android.folders.tile.split = { $on } ativadas · { $paused } em pausa
+android.folders.tile.split = ativadas: { $on } · em pausa: { $paused }
 
 android.folders.tile.two = { $first }, { $second }
 
@@ -731,13 +731,13 @@ android.glow.guide.footer.cameras.off = com a câmera ativada, arraste a prévia
 
 android.glow.guide.footer.shortcuts.android = você também pode pressionar e segurar o ícone do solstone para abrir um glow, ou adicionar o bloco do glow às Configurações rápidas.
 
-android.glow.guide.mobile.body.both = o seu microfone fica ativado no modo de voz, e as duas câmeras ficam ativadas enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam ao seu diário a sua própria voz e o seu rosto.
+android.glow.guide.mobile.body.both = seu microfone está ativado no modo de voz, e as duas câmeras estão ativadas enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer a sua própria voz e o seu rosto.
 
-android.glow.guide.mobile.body.cameras.off = o seu microfone fica ativado no modo de voz, e as suas câmeras ficam desativadas. o que você compartilha vai direto para o seu diário. os glows também ensinam ao seu diário a sua própria voz, e o seu rosto se você ativar a câmera frontal.
+android.glow.guide.mobile.body.cameras.off = seu microfone está ativado no modo de voz, e as suas câmeras estão desativadas. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer a sua própria voz, e o seu rosto se você ativar a câmera frontal.
 
-android.glow.guide.mobile.body.front = o seu microfone fica ativado no modo de voz, e a câmera frontal fica ativada enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam ao seu diário a sua própria voz e o seu rosto.
+android.glow.guide.mobile.body.front = seu microfone está ativado no modo de voz, e a sua câmera frontal está ativada enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer a sua própria voz e o seu rosto.
 
-android.glow.guide.mobile.body.rear = o seu microfone fica ativado no modo de voz, e a câmera traseira fica ativada enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam ao seu diário a sua própria voz, e o seu rosto quando a câmera frontal está ativada.
+android.glow.guide.mobile.body.rear = seu microfone está ativado no modo de voz, e a sua câmera traseira está ativada enquanto um glow está aberto. o que você compartilha vai direto para o seu diário. os glows também ensinam o seu diário a reconhecer a sua própria voz, e o seu rosto quando a câmera frontal está ativada.
 
 android.glow.guide.mobile.cta = entendi
 
@@ -759,7 +759,7 @@ android.glow.guide.tile.camera.resize.caption = junte os dedos para redimensiona
 
 android.glow.guide.tile.camera.resize.title = redimensionar ou desativar
 
-android.glow.guide.tile.camera.switch.caption.dual = toque em uma para dividir · toque na metade para escolher
+android.glow.guide.tile.camera.switch.caption.dual = toque em uma para dividir · toque em uma das metades para escolher
 
 android.glow.guide.tile.camera.switch.caption.single = toque para alternar entre frontal e traseira
 
@@ -829,7 +829,7 @@ android.glow.settings.scene.heading = cena
 
 android.glow.settings.scene.stars = estrelas
 
-android.glow.settings.sensitivity.heading = sensibilidade da voz
+android.glow.settings.sensitivity.heading = sensibilidade à voz
 
 android.glow.settings.sensitivity.help = o quanto a cena reage a uma voz baixa.
 
@@ -897,7 +897,7 @@ android.import.checking.journal = verificando o seu diário.
 
 android.import.copy.already.gone.so.only = a cópia já não está aqui, então isto só a tira daqui.
 
-android.import.copy.device.missing = a cópia neste dispositivo está ausente
+android.import.copy.device.missing = a cópia neste dispositivo não foi encontrada
 
 android.import.couldn.t.be.read = não foi possível ler isto
 
@@ -913,7 +913,7 @@ android.import.done = concluído
 
 android.import.error.expired = esta importação não concluída expirou depois de aguardar tempo demais. tente novamente para recomeçar.
 
-android.import.error.integrity = o arquivo não chegou intacto. tente enviá-lo novamente.
+android.import.error.integrity = o arquivo não chegou intacto. tente enviar de novo.
 
 android.import.error.journal.full = não há espaço suficiente onde o seu diário fica para este arquivo de { $total }. libere espaço lá e tente novamente.
 
@@ -1015,7 +1015,7 @@ android.import.review.days = { $count ->
 
 android.import.review.detail.general = salvo no seu diário. veja a prévia e confirme para começar.
 
-android.import.review.detail.hour = salvo no seu diário. revise dentro de uma hora, antes que o seu diário remova a cópia que aguarda.
+android.import.review.detail.hour = salvo no seu diário. revise em até uma hora, antes que o seu diário remova a cópia que aguarda.
 
 android.import.review.detail.journal = aguardando no seu diário. veja a prévia e confirme para começar.
 
@@ -1129,7 +1129,7 @@ android.import.visuals = fotos e vídeos
 
 android.import.waiting = aguardando
 
-android.import.waiting.for.review = aguardando a sua revisão
+android.import.waiting.for.review = aguardando sua revisão
 
 android.import.waiting.go.journal = aguardando envio ao seu diário.
 
@@ -1301,7 +1301,7 @@ android.journalmark.couldntsaveanswer = não foi possível salvar a sua resposta
 
 android.journalmark.disconnecting.phone = desconectando este celular…
 
-android.journalmark.does.match.journal = este é o seu diário?
+android.journalmark.does.match.journal = corresponde ao seu diário?
 
 android.journalmark.fallbackjournal = diário
 
@@ -1323,7 +1323,7 @@ android.journalmark.notchanged = sem alteração
 
 android.journalmark.notconfirmed = o seu diário, marca ainda não confirmada
 
-android.journalmark.notreadyet = o seu diário, marca ainda não lida
+android.journalmark.notreadyet = seu diário, marca ainda não lida
 
 android.journalmark.pairingstaysnothingwaiting = o seu pareamento continua como estava. nada que aguardava neste celular foi para aquele diário por este link.
 
@@ -1333,7 +1333,7 @@ android.journalmark.phone.no.longer.connected.that = este celular não está mai
 
 android.journalmark.scan.again = escanear de novo
 
-android.journalmark.that.doesn.t.match = não é o seu diário
+android.journalmark.that.doesn.t.match = não corresponde
 
 android.journalmark.wordnot = não
 
@@ -1385,7 +1385,7 @@ android.migration.device.couldn.t.read.its = este dispositivo não conseguiu ler
 
 android.migration.device.last.reached = conectou ao seu diário pela última vez { $relative }
 
-android.migration.device.no.longer.available = o dispositivo não está mais disponível
+android.migration.device.no.longer.available = dispositivo não está mais disponível
 
 android.migration.device.paired = pareado { $relative }
 
@@ -1395,7 +1395,7 @@ android.migration.getting.device.ready = preparando este dispositivo
 
 android.migration.journal.couldn.t.apply.choice = o seu diário não conseguiu aplicar esta escolha. a sua conexão atual continua funcionando.
 
-android.migration.journal.doesn.t.support.move = o seu diário ainda não tem suporte para esta mudança. o que aguarda envio fica neste dispositivo. atualize o seu diário e tente novamente.
+android.migration.journal.doesn.t.support.move = o seu diário ainda não aceita esta mudança. o que aguarda envio fica neste dispositivo. atualize o seu diário e tente novamente.
 
 android.migration.journal.hasn.t.confirmed.result = o seu diário ainda não confirmou o resultado.
 
@@ -1561,7 +1561,7 @@ android.pairing.approval.full = { $color1 } { $picture1 } { $angle1 }° · { $co
 
 android.pairing.approval.held = aguardando você confirmar a marca do seu diário
 
-android.pairing.approval.insecure = este link usa um endereço de retransmissor sem HTTPS. pegue um novo link de pareamento no seu diário.
+android.pairing.approval.insecure = este link usa um endereço de retransmissor sem HTTPS. obtenha um novo link de pareamento no seu diário.
 
 android.pairing.approval.intact = o seu pareamento atual não mudou.
 
@@ -1575,11 +1575,11 @@ android.pairing.approval.keeppaired = continuar pareado
 
 android.pairing.approval.link = usar um link novo
 
-android.pairing.approval.mark = este é o seu diário?
+android.pairing.approval.mark = corresponde ao seu diário?
 
 android.pairing.approval.mismatch = as marcas não correspondem. pegue um novo link de pareamento no seu diário.
 
-android.pairing.approval.no = não é o seu diário
+android.pairing.approval.no = não corresponde
 
 android.pairing.approval.pending = o seu progresso está neste dispositivo. tente novamente para concluir o pareamento.
 
@@ -1633,7 +1633,7 @@ android.pairing.pairing.didn.t.go.through = o pareamento não deu certo. mostre 
 
 android.pairing.pairing.link = link de pareamento
 
-android.pairing.pairing.window.closed.show.new = a janela de pareamento fechou. mostre um novo código de pareamento no seu diário e tente novamente.
+android.pairing.pairing.window.closed.show.new = o tempo para parear acabou. mostre um novo código de pareamento no seu diário e tente novamente.
 
 android.pairing.paste.link = colar um link
 
@@ -1717,7 +1717,7 @@ android.phone.notice.history.unread = { $count } sem ler no seu diário. funcion
 
 android.phone.notice.local.off = desativado. você ainda pode ler cada notificação no histórico de notificações.
 
-android.phone.notice.local.on = ativado. { $device } mostra as notificações novas, que saem na próxima sincronização, depois que você as lê em outro lugar.
+android.phone.notice.local.on = ativadas. { $device } mostra as notificações novas, que somem na próxima sincronização depois que você as lê em outro lugar.
 
 android.phone.notice.local.phone = notificações neste celular
 
@@ -1843,7 +1843,7 @@ android.screenshots.choosefolder = escolher a pasta { $foldername }
 
 android.screenshots.choosefolder2 = escolher a pasta
 
-android.screenshots.choosehowfarback = escolha até onde voltar para começar e depois importe-as.
+android.screenshots.choosehowfarback = escolha até onde voltar e depois importe-as.
 
 android.screenshots.couldntcountscreenshots = não foi possível contar as suas capturas de tela.
 
@@ -1961,7 +1961,7 @@ android.setup.local.injournal = no seu diário
 
 android.setup.local.intro = você pode começar agora. as suas lembranças aguardam neste dispositivo até você conectar o seu diário.
 
-android.setup.local.more = em um celular, comece por "mais".
+android.setup.local.more = num celular, comece por "mais".
 
 android.setup.local.replay = rever a animação
 
@@ -2073,7 +2073,7 @@ android.shelf.pair.new.journal = parear um diário novo
 
 android.shelf.privacy = privacidade
 
-android.shelf.problem.reports = relatos de problemas
+android.shelf.problem.reports = relatórios de problemas
 
 android.shelf.reached.journal = chegou ao seu diário
 
@@ -2081,7 +2081,7 @@ android.shelf.report.problem = relatar um problema
 
 android.shelf.review.send.support.site = revisar e enviar no site de suporte
 
-android.shelf.save.problem.report = salvar um relato de problema
+android.shelf.save.problem.report = salvar um relatório de problema
 
 android.shelf.saved = salvo
 
@@ -2137,7 +2137,7 @@ android.shortcut.glow.unavailable = o glow não está disponível agora.
 
 android.shortcut.journal.long = abrir o seu diário
 
-android.shortcut.journal.short = o seu diário
+android.shortcut.journal.short = seu diário
 
 android.source.about.solstone = sobre o solstone
 
@@ -2227,7 +2227,7 @@ android.source.intake.off.turn.any.time = a recepção está desativada. ative q
 
 android.source.intake.was.stopped.by.system = a recepção foi interrompida pelo sistema
 
-android.source.journal = o seu diário
+android.source.journal = seu diário
 
 android.source.journalconfirmed = diário confirmado
 
@@ -2381,7 +2381,7 @@ android.status.n0.syncing = { $count ->
 
 android.status.nothing.waiting.goes.into.journal = nada do que aguarda entra no seu diário até você fazer isso.
 
-android.status.nothing.waiting.sync = nada aguardando sincronização
+android.status.nothing.waiting.sync = nada aguardando sincronizar
 
 android.status.offline.model.pendingcount.waiting = { $count ->
     [one] offline · { $count } aguardando
@@ -2389,7 +2389,7 @@ android.status.offline.model.pendingcount.waiting = { $count ->
    *[other] offline · { $count } aguardando
     }
 
-android.status.offline.pair.again.detail = confira se o seu diário está em execução e se um firewall não o bloqueia. se você se conecta diretamente, confira se o seu diário está na mesma rede que este dispositivo. se os endereços dele mudaram, parear de novo atualiza esses endereços.
+android.status.offline.pair.again.detail = confira se o seu diário está em execução e não está bloqueado por um firewall. se você se conecta diretamente, confira se o seu diário está na mesma rede que este dispositivo. se os endereços dele mudaram, parear de novo atualiza esses endereços.
 
 android.status.open.import.review.start = abra a importação para revisar e começar.
 
@@ -2426,7 +2426,7 @@ android.status.unfinished.item.couldn.t.be = não foi possível conferir um item
 
 android.status.waiting.confirm.journal.s.mark = aguardando você confirmar a marca do seu diário
 
-android.status.waiting.sync = aguardando sincronização
+android.status.waiting.sync = aguardando sincronizar
 
 android.technical.held.remove.failed = não foi possível remover esta cópia agora.
 
@@ -2492,7 +2492,7 @@ android.wear.glow.finish = abaixe o pulso ou deslize de baixo para cima para con
 
 android.wear.glow.full = não foi possível salvar um glow porque o armazenamento está cheio. libere espaço neste dispositivo e tente novamente.
 
-android.wear.glow.guide = o seu microfone fica ativado no modo de voz. o que você compartilha vai para o seu diário. os glows também ensinam ao seu diário a sua própria voz.
+android.wear.glow.guide = seu microfone está ativado no modo de voz. o que você compartilha vai para o seu diário. os glows também ensinam o seu diário a reconhecer a sua própria voz.
 
 android.wear.glow.help = toque no meio para desativar o microfone e escolher notas no lugar.
 
@@ -2700,7 +2700,7 @@ android.wear.glow.note.i.feel.restless = não consigo sossegar
 
 android.wear.glow.note.i.feel.sad = estou triste
 
-android.wear.glow.note.i.feel.sick = estou passando mal
+android.wear.glow.note.i.feel.sick = estou com enjoo
 
 android.wear.glow.note.i.feel.stressed = estou com estresse
 
@@ -3268,13 +3268,13 @@ android.webtile.menu.unpin = remover do início
 
 android.webtile.notice.android = os tiles precisam de uma versão mais nova do android para abrir.
 
-android.webtile.notice.busy = há tiles demais abertos no seu diário. feche um que você não está usando, ou tente novamente mais tarde.
+android.webtile.notice.busy = há tiles demais abertos no seu diário. feche um que você não esteja usando, ou tente novamente mais tarde.
 
 android.webtile.notice.closed = este tile fechou. abra de novo no início, se ainda estiver lá.
 
 android.webtile.notice.failed = este tile não abriu. tente novamente em instantes.
 
-android.webtile.notice.offline = o seu diário não está acessível agora. reconecte para abrir este tile.
+android.webtile.notice.offline = seu diário não está acessível agora. reconecte para abrir este tile.
 
 android.webtile.notice.webview = os tiles precisam de uma versão mais nova do Android System WebView para abrir.
 
