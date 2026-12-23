@@ -1898,9 +1898,9 @@ android.dashboard.credential = usar bloqueo de pantalla
 
 android.deck.running.quietly =
     { $count ->
-        [one] en curso discretamente (1)
-        [many] en curso discretamente ({ $count })
-       *[other] en curso discretamente ({ $count })
+        [one] funcionando en segundo plano (1)
+        [many] funcionando en segundo plano ({ $count })
+       *[other] funcionando en segundo plano ({ $count })
     }
 
 android.deck.running.quietly.expanded = expandido
@@ -2290,7 +2290,7 @@ android.glow.close.a11y = cerrar glow
 android.glow.editor.placeholder.a11y = pensamiento escrito
 android.glow.guide.footer.android = escribir silencia el micrófono. retrocede dos veces si el teclado está abierto. bloquear la pantalla o salir de la app también termina el glow.
 android.glow.guide.footer.cameras.off = cuando la cámara esté activada, arrastra la vista previa de la cámara para moverla o pellízcala para cerrarla y desactivarla.
-android.glow.guide.footer.shortcuts.android = también puedes mantener presionado el ícono de solstone para abrir un glow o agregar el mosaico de glow en Configuración rápida.
+android.glow.guide.footer.shortcuts.android = también puedes mantener presionado el ícono de solstone para abrir un glow o agregar la tarjeta de glow en Configuración rápida.
 android.glow.guide.mobile.body.both = tu micrófono está activado en el modo de voz y ambas cámaras están activadas mientras un glow está abierto. lo que compartes va directo a tu diario. los glows también le enseñan a tu diario tu propia voz y tu rostro.
 android.glow.guide.mobile.body.cameras.off = tu micrófono está activado en el modo de voz y tus cámaras están desactivadas. lo que compartes va directo a tu diario. los glows también le enseñan a tu diario tu propia voz, y tu rostro si activas la cámara frontal.
 android.glow.guide.mobile.body.front = tu micrófono está activado en el modo de voz y tu cámara frontal está activada mientras un glow está abierto. lo que compartes va directo a tu diario. los glows también le enseñan a tu diario tu propia voz y tu rostro.

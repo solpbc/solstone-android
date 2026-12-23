@@ -637,7 +637,7 @@ android.native.not.selected = Non selezionato
 
 android.native.selected = Selezionato
 
-android.native.state.off = Disattivo
+android.native.state.off = Disattivato
 
 android.native.state.on = Attivo
 
@@ -731,7 +731,7 @@ android.pairing.app.busy.give.moment = l'app è occupata. aspetta un momento.
 
 android.pairing.camera.couldn.t.start.try = non è stato possibile avviare la fotocamera. riprova e, se un'altra app sta usando la fotocamera, chiudila prima.
 
-android.pairing.camera.off.solstone.app.so = la fotocamera è disattiva per l'app di solstone, quindi l'app non può scansionare un codice di abbinamento. attivala nelle impostazioni di android, oppure apri invece su questo telefono il link di abbinamento del tuo diario.
+android.pairing.camera.off.solstone.app.so = la fotocamera è disattivata per l'app di solstone, quindi l'app non può scansionare un codice di abbinamento. attivala nelle impostazioni di android, oppure apri invece su questo telefono il link di abbinamento del tuo diario.
 
 android.pairing.connect = connetti
 
@@ -851,7 +851,7 @@ android.push.intake = ricezione
 
 android.push.needs.attention = richiede attenzione
 
-android.push.off = disattivo
+android.push.off = disattivato
 
 android.push.on = attivo
 
@@ -1063,7 +1063,7 @@ android.shelf.nothing.yet.fills.as.app = ancora niente. questo si riempie mentre
 
 android.shelf.notifications.from.journal.need.separate = per le notifiche del tuo diario serve un'altra app, e qui non ce n'è nessuna. installa ntfy, aprila una volta e torna qui.
 
-android.shelf.off.until.turn.journal.encrypts = disattivo finché non lo attivi. il tuo diario cifra ogni notifica per la chiave di questo telefono.
+android.shelf.off.until.turn.journal.encrypts = disattivato finché non lo attivi. il tuo diario cifra ogni notifica con la chiave di questo telefono.
 
 android.shelf.open.notification.settings = apri le impostazioni delle notifiche
 
@@ -1129,11 +1129,11 @@ android.source.access.journal.was.revoked = l'accesso al tuo diario è stato rev
 
 android.source.android.asks.each.time.turn = android chiede ogni volta che lo attivi. audio e fotocamera hanno i propri interruttori.
 
-android.source.another.app.has.microphone.or = un'altra app usa il microfono o l'accesso è disattivo. l'audio riprende da solo quando il microfono si libera o l'accesso torna attivo.
+android.source.another.app.has.microphone.or = un'altra app usa il microfono o l'accesso è disattivato. l'audio riprende da solo quando il microfono si libera o l'accesso torna attivo.
 
 android.source.audio.intake.may.resume.after = la ricezione dell'audio può riprendere dopo il riavvio
 
-android.source.audio.off.setting.may.not = l'impostazione per tenere l'audio disattivo potrebbe non essere salvata
+android.source.audio.off.setting.may.not = l'impostazione per tenere l'audio disattivato potrebbe non essere stata salvata
 
 android.source.checked = ultimo contatto { $it }
 
@@ -1175,7 +1175,7 @@ android.source.intake.couldn.t.start = non è stato possibile avviare la ricezio
 
 android.source.intake.couldn.t.start.from = non è stato possibile avviare la ricezione in secondo piano
 
-android.source.intake.off.turn.any.time = la ricezione è disattiva. attivala quando vuoi.
+android.source.intake.off.turn.any.time = la ricezione è disattivata. attivala quando vuoi.
 
 android.source.intake.was.stopped.by.system = la ricezione è stata fermata dal sistema
 
@@ -1427,7 +1427,7 @@ android.wear.next.steps = { $session }{ $gap }{ $delivery }
 
 android.wear.not.yet = non ancora
 
-android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = le notifiche sono disattive, quindi solstone potrebbe non mostrarsi sul tuo quadrante mentre è in esecuzione.
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = le notifiche sono disattivate, quindi solstone potrebbe non mostrarsi sul tuo quadrante mentre è in esecuzione.
 
 android.wear.open = apri
 
@@ -1483,7 +1483,7 @@ android.wear.stopped = arrestata
 
 android.wear.stops.the.session = ferma la sessione
 
-android.wear.taking.it.in = sta prendendo
+android.wear.taking.it.in = ricezione in corso
 
 android.wear.the.app.closed.or.your.watch.restarted.the.last.few.minutes.may.be.incomplete = l'app si è chiusa o il tuo orologio si è riavviato. gli ultimi minuti potrebbero essere incompleti.
 
@@ -1617,7 +1617,7 @@ android.folders.finish.setup = completa la configurazione di { $folder }.
 
 android.folders.paused.reason = hai messo in pausa la sincronizzazione di questa cartella. le modifiche aspettano su questo dispositivo finché non riprendi.
 
-android.folders.off.reason = questa cartella è disattiva. quello che è già nel tuo diario resta.
+android.folders.off.reason = questa cartella è disattivata. quello che è già nel tuo diario resta.
 
 android.folders.fact.stays = quello che è già nel tuo diario resta se elimini un file dalla cartella, metti in pausa o disattivi questa fonte.
 
@@ -2136,7 +2136,7 @@ android.folders.photos.use.selection.off = le foto esistenti restano come sono. 
 
 android.folders.photos.use.selection.on = il tuo diario sceglie quali foto importare in base ai dettagli delle foto prima che l'app di solstone legga i file completi.
 
-android.folders.photos.use.selection.setup.off = se questa opzione è disattiva, ogni foto arriva direttamente con gli aggiornamenti di questa cartella. attivarla permette al tuo diario di scegliere quali foto importare come piccole anteprime per impostazione predefinita.
+android.folders.photos.use.selection.setup.off = se questa opzione è disattivata, ogni foto arriva direttamente con gli aggiornamenti di questa cartella. attivarla permette al tuo diario di scegliere quali foto importare come piccole anteprime per impostazione predefinita.
 
 android.folders.photos.use.selection.setup.on = il tuo diario sceglie quali foto importare in base ai dettagli delle foto prima che l'app di solstone legga i file completi. scegliere un intervallo qui sotto lascia intatte le foto meno recenti.
 
@@ -2271,7 +2271,7 @@ android.glow.guide.footer.android = scrivere silenzia il microfono. torna indiet
 android.glow.guide.footer.cameras.off = una volta attiva la fotocamera, trascina l'anteprima per spostarla oppure avvicina le dita per chiuderla e disattivarla.
 android.glow.guide.footer.shortcuts.android = puoi anche tenere premuta l'icona di solstone per aprire un glow o aggiungere il riquadro glow nelle Impostazioni rapide.
 android.glow.guide.mobile.body.both = il microfono è attivo in modalità voce ed entrambe le fotocamere sono attive mentre un glow è aperto. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce e il tuo volto.
-android.glow.guide.mobile.body.cameras.off = il microfono è attivo in modalità voce e le fotocamere sono disattive. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce, e il tuo volto se attivi la fotocamera anteriore.
+android.glow.guide.mobile.body.cameras.off = il microfono è attivo in modalità voce e le fotocamere sono disattivate. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce, e il tuo volto se attivi la fotocamera anteriore.
 android.glow.guide.mobile.body.front = il microfono è attivo in modalità voce e la fotocamera anteriore è attiva mentre un glow è aperto. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce e il tuo volto.
 android.glow.guide.mobile.body.rear = il microfono è attivo in modalità voce e la fotocamera posteriore è attiva mentre un glow è aperto. ciò che condividi va direttamente nel tuo diario. i glow insegnano anche al tuo diario la tua voce, e il tuo volto quando la fotocamera anteriore è attiva.
 android.glow.guide.mobile.cta = ho capito
@@ -2291,7 +2291,7 @@ android.glow.guide.tile.finish.caption.android = scorri verso l'alto o torna ind
 android.glow.guide.tile.finish.title = concludi
 android.glow.guide.tile.mode.caption.android = tocca il centro per scrivere · il bordo per la voce
 android.glow.guide.tile.mode.title = parla o scrivi
-android.glow.guide.tile.open.caption.android = trascina in basso in inizio, sotto la barra di stato
+android.glow.guide.tile.open.caption.android = trascina verso il basso nella schermata di inizio, sotto la barra di stato
 android.glow.guide.tile.open.title = apri un glow
 android.glow.home.action.a11y = apri un glow
 android.glow.home.action.hint.mobile = apre uno spazio privato per parlare, usare le fotocamere o scrivere nel tuo diario
@@ -2299,15 +2299,15 @@ android.glow.mode.type.a11y = passa alla scrittura
 android.glow.mode.voice.a11y = passa alla voce
 android.glow.settings.allow.access = consenti l'accesso
 android.glow.settings.cameras.both = entrambe le fotocamere
-android.glow.settings.cameras.denied = l'accesso alla fotocamera è disattivo
+android.glow.settings.cameras.denied = l'accesso alla fotocamera è disattivato
 android.glow.settings.cameras.front = fotocamera anteriore
 android.glow.settings.cameras.label = fotocamere
-android.glow.settings.cameras.off = disattive
+android.glow.settings.cameras.off = disattivate
 android.glow.settings.cameras.rear = fotocamera posteriore
 android.glow.settings.guide.button = mostra come funziona glow
 android.glow.settings.inputs.heading = ingressi
 android.glow.settings.mic.auto = automatico
-android.glow.settings.mic.denied = l'accesso al microfono è disattivo
+android.glow.settings.mic.denied = l'accesso al microfono è disattivato
 android.glow.settings.mic.label = microfono
 android.glow.settings.open.os.settings = apri impostazioni
 android.glow.settings.scene.garden = giardino
@@ -2321,12 +2321,12 @@ android.glow.state.android.os.floor = glow richiede una versione più recente di
 android.glow.state.android.os.floor.sub = le altre tue fonti continuano a funzionare su questo dispositivo.
 android.glow.state.android.webview.floor = glow richiede una versione più recente di Android System WebView per aprirsi.
 android.glow.state.android.webview.floor.cta = aggiorna WebView
-android.glow.state.both.denied = microfono e fotocamera disattivi · solo scrittura
+android.glow.state.both.denied = microfono e fotocamera disattivati · solo scrittura
 android.glow.state.camera.busy = fotocamera non disponibile · un'altra app la sta usando
-android.glow.state.camera.denied.sheet = l'accesso alla fotocamera è disattivo per solstone. attivalo nelle impostazioni per usare le fotocamere in un glow.
+android.glow.state.camera.denied.sheet = l'accesso alla fotocamera è disattivato per solstone. attivalo nelle impostazioni per usare le fotocamere in un glow.
 android.glow.state.camera.unavailable = fotocamera non disponibile
-android.glow.state.mic.denied.desktop = microfono disattivo · solo scrittura
-android.glow.state.mic.denied.mobile = microfono disattivo · modalità scrittura
+android.glow.state.mic.denied.desktop = microfono disattivato · solo scrittura
+android.glow.state.mic.denied.mobile = microfono disattivato · modalità scrittura
 android.glow.state.mic.lost = microfono disconnesso · passaggio alla scrittura
 android.glow.state.mic.selected.missing = microfono selezionato non connesso · solo scrittura
 android.glow.state.mic.selected.missing.mobile = microfono selezionato non connesso · modalità scrittura
@@ -2340,7 +2340,7 @@ android.glow.state.save.failed.storage.full = non è stato possibile salvare un 
 android.glow.state.send.conflict = non è stato possibile aggiungere un glow al tuo diario ed è rimasto su questo dispositivo.
 android.pairing.different.journal.while.unreachable = quel codice è per un diario diverso e non è stato possibile connettersi al tuo diario attuale, quindi non è cambiato nulla. riprova con un nuovo codice del tuo diario attuale, oppure dimenticalo nelle impostazioni per connetterne uno diverso.
 android.phone.notice.channel.blocked = la categoria di notifiche "dal tuo diario" è silenziata nelle impostazioni di android.
-android.phone.notice.history.caughtup = tutto in pari. funziona anche con gli avvisi disattivi.
+android.phone.notice.history.caughtup = tutto in pari. funziona anche con gli avvisi disattivati.
 android.phone.notice.history.connection = dettagli della connessione
 android.phone.notice.history.failed = non è stato possibile aprire la cronologia delle notifiche.
 android.phone.notice.history.item = non è stato possibile aprire quella notifica.
@@ -2351,12 +2351,12 @@ android.phone.notice.history.open = apri la cronologia delle notifiche
 android.phone.notice.history.pair = abbina un diario
 android.phone.notice.history.section = cronologia delle notifiche
 android.phone.notice.history.unpaired = abbina prima un diario per leggere la cronologia delle notifiche.
-android.phone.notice.local.off = disattivo. puoi comunque leggere ogni notifica nella cronologia delle notifiche.
+android.phone.notice.local.off = disattivato. puoi comunque leggere ogni notifica nella cronologia delle notifiche.
 android.phone.notice.local.phone = notifiche su questo telefono
 android.phone.notice.local.tablet = notifiche su questo tablet
 android.phone.notice.local.toggle = avvisi dal tuo diario
 android.phone.notice.perm.cta = apri le impostazioni di android
-android.phone.notice.perm.denied = le notifiche di android sono disattive per solstone.
+android.phone.notice.perm.denied = le notifiche di android sono disattivate per solstone.
 android.phone.notice.test.failed = non è stato possibile inviare una notifica di prova.
 android.phone.notice.up.choose = scegli l'app di consegna
 android.phone.notice.up.insecure = questo indirizzo di consegna non usa HTTPS. scegli un server sicuro nella tua app di consegna.
@@ -2398,7 +2398,7 @@ android.setup.local.where = mostrami dove
 android.source.camera.capture.failed = la fotocamera non ha potuto scattare una foto.
 android.source.engine.stopped = la ricezione si è interrotta in modo imprevisto.
 android.source.garmin.openconnectiq = apri Connect IQ Store
-android.source.location.services.off = la posizione è disattiva su questo dispositivo.
+android.source.location.services.off = la posizione è disattivata su questo dispositivo.
 android.source.open.location.settings = apri le impostazioni della posizione
 android.source.watch.updateplayservices = aggiorna Google Play services
 android.source.watch.updatesolstone = aggiorna l'app di solstone
@@ -2422,7 +2422,7 @@ android.source.subline.screen = ciò che hai sullo schermo
 android.wear.glow.allow = consenti l'accesso
 android.wear.glow.back = indietro
 android.wear.glow.close = chiudi glow
-android.wear.glow.denied = microfono disattivo · solo tocco
+android.wear.glow.denied = microfono disattivato · solo tocco
 android.wear.glow.entry = per aprire un glow, trascina verso il basso o ruota la corona o la ghiera nell'app di solstone.
 android.wear.glow.finish = abbassa il polso o scorri verso l'alto dal basso per terminare.
 android.wear.glow.full = non è stato possibile salvare un glow perché lo spazio di archiviazione è pieno. libera spazio su questo dispositivo e riprova.

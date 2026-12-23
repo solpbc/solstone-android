@@ -115,9 +115,9 @@
   <string name="m616e64726f69642e64617368626f6172642e7475726e6f6666">"desactivar bloqueo del panel"</string>
   <string name="m616e64726f69642e64617368626f6172642e756e6c6f636b">"desbloquear"</string>
   <plurals name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c79">
-    <item quantity="one">"en curso discretamente (1)"</item>
-    <item quantity="many">"en curso discretamente (⁨%1$s⁩)"</item>
-    <item quantity="other">"en curso discretamente (⁨%1$s⁩)"</item>
+    <item quantity="one">"funcionando en segundo plano (1)"</item>
+    <item quantity="many">"funcionando en segundo plano (⁨%1$s⁩)"</item>
+    <item quantity="other">"funcionando en segundo plano (⁨%1$s⁩)"</item>
   </plurals>
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e636f6c6c6170736564">"contraído"</string>
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e657870616e646564">"expandido"</string>
@@ -442,7 +442,7 @@
   <string name="m616e64726f69642e676c6f772e656469746f722e706c616365686f6c6465722e61313179">"pensamiento escrito"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e616e64726f6964">"escribir silencia el micrófono. retrocede dos veces si el teclado está abierto. bloquear la pantalla o salir de la app también termina el glow."</string>
   <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e63616d657261732e6f6666">"cuando la cámara esté activada, arrastra la vista previa de la cámara para moverla o pellízcala para cerrarla y desactivarla."</string>
-  <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e73686f7274637574732e616e64726f6964">"también puedes mantener presionado el ícono de solstone para abrir un glow o agregar el mosaico de glow en Configuración rápida."</string>
+  <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e73686f7274637574732e616e64726f6964">"también puedes mantener presionado el ícono de solstone para abrir un glow o agregar la tarjeta de glow en Configuración rápida."</string>
   <string name="m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e626f7468">"tu micrófono está activado en el modo de voz y ambas cámaras están activadas mientras un glow está abierto. lo que compartes va directo a tu diario. los glows también le enseñan a tu diario tu propia voz y tu rostro."</string>
   <string name="m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e63616d657261732e6f6666">"tu micrófono está activado en el modo de voz y tus cámaras están desactivadas. lo que compartes va directo a tu diario. los glows también le enseñan a tu diario tu propia voz, y tu rostro si activas la cámara frontal."</string>
   <string name="m616e64726f69642e676c6f772e67756964652e6d6f62696c652e626f64792e66726f6e74">"tu micrófono está activado en el modo de voz y tu cámara frontal está activada mientras un glow está abierto. lo que compartes va directo a tu diario. los glows también le enseñan a tu diario tu propia voz y tu rostro."</string>

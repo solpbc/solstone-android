@@ -14,7 +14,7 @@
   <string name="m616e64726f69642e776561722e676c6f772e616c6c6f77">"consenti l'accesso"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6261636b">"indietro"</string>
   <string name="m616e64726f69642e776561722e676c6f772e636c6f7365">"chiudi glow"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e64656e696564">"microfono disattivo · solo tocco"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e64656e696564">"microfono disattivato · solo tocco"</string>
   <string name="m616e64726f69642e776561722e676c6f772e656e747279">"per aprire un glow, trascina verso il basso o ruota la corona o la ghiera nell'app di solstone."</string>
   <string name="m616e64726f69642e776561722e676c6f772e66696e697368">"abbassa il polso o scorri verso l'alto dal basso per terminare."</string>
   <string name="m616e64726f69642e776561722e676c6f772e66756c6c">"non è stato possibile salvare un glow perché lo spazio di archiviazione è pieno. libera spazio su questo dispositivo e riprova."</string>
@@ -371,7 +371,7 @@
   </plurals>
   <string name="m616e64726f69642e776561722e6e6578742e7374657073">"⁨%1$s⁩\n\n⁨%2$s⁩"</string>
   <string name="m616e64726f69642e776561722e6e6f742e796574">"non ancora"</string>
-  <string name="m616e64726f69642e776561722e6e6f74696669636174696f6e732e6172652e6f66662e736f2e736f6c73746f6e652e6d61792e6e6f742e73686f772e6f6e2e796f75722e77617463682e666163652e7768696c652e69742e72756e73">"le notifiche sono disattive, quindi solstone potrebbe non mostrarsi sul tuo quadrante mentre è in esecuzione."</string>
+  <string name="m616e64726f69642e776561722e6e6f74696669636174696f6e732e6172652e6f66662e736f2e736f6c73746f6e652e6d61792e6e6f742e73686f772e6f6e2e796f75722e77617463682e666163652e7768696c652e69742e72756e73">"le notifiche sono disattivate, quindi solstone potrebbe non mostrarsi sul tuo quadrante mentre è in esecuzione."</string>
   <string name="m616e64726f69642e776561722e6f70656e">"apri"</string>
   <string name="m616e64726f69642e776561722e6f70656e2e73657474696e6773">"apri le impostazioni"</string>
   <string name="m616e64726f69642e776561722e6f70656e2e736f6c73746f6e65">"apri solstone"</string>
@@ -401,7 +401,7 @@
   <string name="m616e64726f69642e776561722e73746f70">"ferma"</string>
   <string name="m616e64726f69642e776561722e73746f70706564">"arrestata"</string>
   <string name="m616e64726f69642e776561722e73746f70732e7468652e73657373696f6e">"ferma la sessione"</string>
-  <string name="m616e64726f69642e776561722e74616b696e672e69742e696e">"sta prendendo"</string>
+  <string name="m616e64726f69642e776561722e74616b696e672e69742e696e">"ricezione in corso"</string>
   <string name="m616e64726f69642e776561722e7468652e6170702e636c6f7365642e6f722e796f75722e77617463682e7265737461727465642e7468652e6c6173742e6665772e6d696e757465732e6d61792e62652e696e636f6d706c657465">"l'app si è chiusa o il tuo orologio si è riavviato. gli ultimi minuti potrebbero essere incompleti."</string>
   <string name="m616e64726f69642e776561722e74696c652e73706f6b656e">"solstone. avvia una sessione. apri"</string>
   <string name="m616e64726f69642e776561722e7570646174652e736f6c73746f6e652e6f6e2e796f75722e70686f6e65">"aggiorna solstone sul tuo telefono"</string>

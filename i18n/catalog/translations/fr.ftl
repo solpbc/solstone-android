@@ -311,7 +311,7 @@ android.import.add.journal = ajouter à ton journal ?
 
 android.import.add.journal.n2 = ajouter à ton journal
 
-android.import.adds.pdfs.audio.images.text = ajoute tout fichier que tu choisis ici ou partages depuis d’autres apps. ton journal détermine ce que c’est.
+android.import.adds.pdfs.audio.images.text = l’app ajoute tout fichier que tu choisis ici ou partages depuis d’autres apps. ton journal détermine ce que c’est.
 
 android.import.cancel.row.name = annuler { $name }
 
@@ -1017,7 +1017,7 @@ android.push.test.notification = notification de test
 
 android.push.title = solstone
 
-android.screenshots.addsscreenshotstakejournal = ajoute à ton journal les captures d’écran que tu prends tant que cette source est activée.
+android.screenshots.addsscreenshotstakejournal = l’app ajoute à ton journal les captures d’écran que tu prends tant que cette source est activée.
 
 android.screenshots.all = tout
 

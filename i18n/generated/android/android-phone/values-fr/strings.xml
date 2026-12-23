@@ -526,7 +526,7 @@
   </plurals>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"ajouter à ton journal ?"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"ajouter à ton journal"</string>
-  <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"ajoute tout fichier que tu choisis ici ou partages depuis d’autres apps. ton journal détermine ce que c’est."</string>
+  <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"l’app ajoute tout fichier que tu choisis ici ou partages depuis d’autres apps. ton journal détermine ce que c’est."</string>
   <string name="m616e64726f69642e696d706f72742e63616e63656c2e726f772e6e616d65">"annuler ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e696d706f72742e636865636b696e672e6a6f75726e616c">"vérification de ton journal en cours."</string>
   <string name="m616e64726f69642e696d706f72742e636f70792e616c72656164792e676f6e652e736f2e6f6e6c79">"la copie a déjà disparu. cela retire seulement l’élément de cette liste."</string>
@@ -1049,7 +1049,7 @@
   <string name="m616e64726f69642e707573682e73746f702e696e74616b65">"arrêter la réception"</string>
   <string name="m616e64726f69642e707573682e746573742e6e6f74696669636174696f6e">"notification de test"</string>
   <string name="m616e64726f69642e707573682e7469746c65">"solstone"</string>
-  <string name="m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c">"ajoute à ton journal les captures d’écran que tu prends tant que cette source est activée."</string>
+  <string name="m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c">"l’app ajoute à ton journal les captures d’écran que tu prends tant que cette source est activée."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c">"tout"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373">"à l’écran suivant, utilise ce dossier et autorise l’accès."</string>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74">
