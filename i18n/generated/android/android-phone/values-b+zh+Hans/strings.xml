@@ -749,7 +749,7 @@
   <string name="m616e64726f69642e6f6273696469616e2e616e6f74686572646576696365">"另一台设备"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f7468657264657669636568617373796e636564">"另一台设备已同步一个同名仓库。"</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74">
-    <item quantity="other">"正在迁入 ⁨%1$s⁩/⁨%2$s⁩ 条笔记"</item>
+    <item quantity="other">"正在导入 ⁨%1$s⁩/⁨%2$s⁩ 条笔记"</item>
   </plurals>
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
     <item quantity="other">"⁨%1$s⁩ 个更改"</item>

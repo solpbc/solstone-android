@@ -952,8 +952,8 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"Test für dieses Tablet angefordert."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e63686f6f7365">"Zustell-App wählen"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e696e736563757265">"diese Zustelladresse nutzt kein HTTPS. wähle einen sicheren Server in deiner Zustell-App."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Telefon zu erhalten."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Tablet zu erhalten."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"installiere eine UnifiedPush-Zustell-App wie ntfy, um Hinweise im Hintergrund auf diesem Telefon zu erhalten."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"installiere eine UnifiedPush-Zustell-App wie ntfy, um Hinweise im Hintergrund auf diesem Tablet zu erhalten."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e7265616479">"zugestellt von ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e73746f70706564">"⁨%1$s⁩ antwortet nicht mehr. öffne sie einmal oder wähle eine andere Zustell-App."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73">"Benachrichtigungen"</string>

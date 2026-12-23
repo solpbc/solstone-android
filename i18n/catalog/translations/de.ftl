@@ -2753,9 +2753,9 @@ android.phone.notice.test.sent.phone = Test für dieses Telefon angefordert.
 
 android.phone.notice.test.sent.tablet = Test für dieses Tablet angefordert.
 
-android.phone.notice.up.missing.phone = installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Telefon zu erhalten.
+android.phone.notice.up.missing.phone = installiere eine UnifiedPush-Zustell-App wie ntfy, um Hinweise im Hintergrund auf diesem Telefon zu erhalten.
 
-android.phone.notice.up.missing.tablet = installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Tablet zu erhalten.
+android.phone.notice.up.missing.tablet = installiere eine UnifiedPush-Zustell-App wie ntfy, um Hinweise im Hintergrund auf diesem Tablet zu erhalten.
 
 android.screenshots.backfillcount = { $total ->
     [one] { $done } von { $total } Bildschirmfoto in deinem Journal

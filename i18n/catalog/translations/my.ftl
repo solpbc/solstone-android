@@ -2715,9 +2715,9 @@ android.phone.notice.test.sent.phone = ဤဖုန်းအတွက် စမ�
 
 android.phone.notice.test.sent.tablet = ဤတက်ဘလက်အတွက် စမ်းသပ် အသိပေးချက် တောင်းဆိုပြီးပါပြီ။
 
-android.phone.notice.up.missing.phone = ဤဖုန်းတွင် နောက်ကွယ် အသိပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့ရေး အက်ပ်တစ်ခု ထည့်သွင်းပါ။
+android.phone.notice.up.missing.phone = ဤဖုန်းတွင် နောက်ကွယ် အချက်ပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့ရေး အက်ပ်တစ်ခု ထည့်သွင်းပါ။
 
-android.phone.notice.up.missing.tablet = ဤတက်ဘလက်တွင် နောက်ကွယ် အသိပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့ရေး အက်ပ်တစ်ခု ထည့်သွင်းပါ။
+android.phone.notice.up.missing.tablet = ဤတက်ဘလက်တွင် နောက်ကွယ် အချက်ပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့ရေး အက်ပ်တစ်ခု ထည့်သွင်းပါ။
 
 android.screenshots.backfillcount = { $total ->
    *[other] မျက်နှာပြင်ပုံ { $total } ပုံအနက် { $done } ပုံ သင့်ဂျာနယ်ထဲတွင် ရှိသည်

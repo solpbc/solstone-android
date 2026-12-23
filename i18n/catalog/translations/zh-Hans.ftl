@@ -2696,7 +2696,7 @@ android.folders.tile.waitingcount = { $count ->
     }
 
 android.obsidian.bringingcount = { $total ->
-   *[other] 正在迁入 { $done }/{ $total } 条笔记
+   *[other] 正在导入 { $done }/{ $total } 条笔记
     }
 
 android.obsidian.firstsynccount = { $total ->
