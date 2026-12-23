@@ -1945,7 +1945,7 @@ android.setup.send.yourself.link = kirim tautannya ke diri Anda
 
 android.setup.setupjournal = siapkan jurnal
 
-android.setup.solstone.app.takes.what.share = aplikasi solstone menerima apa yang Anda bagikan, dan semuanya masuk ke jurnal Anda.
+android.setup.solstone.app.takes.what.share = aplikasi solstone menerima apa yang Anda bagikan dengannya, dan semuanya masuk ke jurnal Anda.
 
 android.setup.sources = sumber
 
@@ -2115,11 +2115,11 @@ android.source.another.app.has.microphone.or = aplikasi lain menggunakan mikrofo
 
 android.source.audio.intake.may.resume.after = penerimaan audio dapat berlanjut setelah dimulai ulang
 
-android.source.audio.off.setting.may.not = pengaturan nonaktif audio mungkin belum tersimpan
+android.source.audio.off.setting.may.not = penonaktifan audio mungkin belum tersimpan
 
 android.source.camera.capture.failed = kamera tidak dapat mengambil foto.
 
-android.source.checked = kontak pada { $it }
+android.source.checked = kontak { $it }
 
 android.source.connected = terhubung
 
@@ -2143,7 +2143,7 @@ android.source.firstreceived = pertama diterima
 
 android.source.garmin.appmissing = solstone sudah tidak ada di jam tangan Anda. instal dari Connect IQ Store untuk menggunakannya lagi.
 
-android.source.garmin.connectmissing = solstone terhubung ke jam tangan Garmin Anda melalui aplikasi Garmin Connect. instal dan masuk untuk melanjutkan pengiriman.
+android.source.garmin.connectmissing = solstone terhubung ke jam tangan Garmin Anda melalui aplikasi Garmin Connect. instal aplikasi itu dan masuk untuk melanjutkan pengiriman.
 
 android.source.garmin.connectold = perbarui Garmin Connect untuk melanjutkan pengiriman.
 
@@ -2226,7 +2226,7 @@ android.source.other.sources.stopped.unexpectedly = sumber lain berhenti tiba-ti
 
 android.source.paused = dijeda
 
-android.source.paused.resume.start.intake.again = Anda menjeda ini. lanjutkan untuk mulai menerima lagi.
+android.source.paused.resume.start.intake.again = Anda menjeda ini. lanjutkan untuk memulai penerimaan lagi.
 
 android.source.permissions.needed = izin diperlukan
 
@@ -2295,11 +2295,11 @@ android.source.watch.updatesolstone = perbarui aplikasi solstone
 
 android.source.while.solstone.app.takes.photo = selama sumber ini aktif, aplikasi solstone mengambil foto dari kamera belakang Anda setiap menit dan menambahkannya ke jurnal Anda.
 
-android.source.while.solstone.app.takes.video = selama sumber ini aktif, aplikasi solstone menerima video dari aplikasi atau layar yang Anda pilih, termasuk saat Anda menggunakan aplikasi lain. video tetap di perangkat ini sampai dapat terhubung ke jurnal Anda.
+android.source.while.solstone.app.takes.video = selama sumber ini aktif, aplikasi solstone menerima video dari aplikasi atau layar yang Anda pilih, termasuk saat Anda menggunakan aplikasi lain. video tetap di perangkat ini sampai jurnal Anda dapat dijangkau.
 
 android.status.all.caught.up = semua sudah terkini
 
-android.status.anythingwaitingstayshere = apa pun yang menunggu tetap di sini sampai Anda memasangkan lagi.
+android.status.anythingwaitingstayshere = apa pun yang menunggu tetap di sini sampai Anda memasangkan perangkat ini lagi.
 
 android.status.calendar.notes.stay.phone.until = acara kalender tetap di ponsel ini sampai jurnal Anda dapat menerimanya.
 
@@ -2326,7 +2326,7 @@ android.status.journalstoppedacceptingdevice = jurnal Anda berhenti menerima per
 
 android.status.model.pendingcount.syncing =
     { $count ->
-       *[other] { $count } menyinkronkan
+       *[other] { $count } sedang disinkronkan
     }
 
 android.status.model.pendingcount.waiting =
@@ -2336,10 +2336,10 @@ android.status.model.pendingcount.waiting =
 
 android.status.n0.syncing =
     { $count ->
-       *[other] { $count } menyinkronkan
+       *[other] { $count } sedang disinkronkan
     }
 
-android.status.nothing.waiting.goes.into.journal = tidak ada yang menunggu yang masuk ke jurnal Anda sampai Anda melakukannya.
+android.status.nothing.waiting.goes.into.journal = yang sedang menunggu tidak akan masuk ke jurnal Anda sampai Anda melakukannya.
 
 android.status.nothing.waiting.sync = tidak ada yang menunggu sinkronisasi
 
@@ -2348,9 +2348,9 @@ android.status.offline.model.pendingcount.waiting =
        *[other] offline · { $count } menunggu
     }
 
-android.status.offline.pair.again.detail = pastikan jurnal Anda berjalan dan tidak diblokir firewall. jika Anda terhubung langsung, pastikan jurnal Anda berada di jaringan yang sama dengan perangkat ini. jika alamatnya berubah, memasangkan lagi akan memperbaruinya.
+android.status.offline.pair.again.detail = pastikan jurnal Anda berjalan dan tidak diblokir firewall. jika Anda terhubung langsung, pastikan jurnal Anda berada di jaringan yang sama dengan perangkat ini. jika alamatnya berubah, pemasangan ulang akan memperbaruinya.
 
-android.status.open.import.review.start = buka impor untuk meninjau dan memulai.
+android.status.open.import.review.start = buka impor untuk meninjau dan memulainya.
 
 android.status.open.import.see.why = buka impor untuk melihat alasannya
 
@@ -2385,13 +2385,13 @@ android.status.waiting.confirm.journal.s.mark = menunggu Anda mengonfirmasi tand
 
 android.status.waiting.sync = menunggu sinkronisasi
 
-android.technical.held.remove.failed = tidak dapat mengeluarkan salinan ini saat ini.
+android.technical.held.remove.failed = tidak dapat menghapus salinan ini saat ini.
 
 android.technical.held.remove.title = keluarkan dari perangkat ini?
 
 android.technical.held.section.note = salinan masih disimpan di perangkat ini. item dengan tombol keluarkan dapat dibersihkan.
 
-android.technical.held.unproven.note = tidak lagi perlu dikirim ke jurnal Anda; salinan ini tidak dapat diverifikasi untuk dikeluarkan.
+android.technical.held.unproven.note = tidak lagi perlu dikirim ke jurnal Anda; salinan ini tidak dapat diverifikasi untuk dihapus.
 
 android.tile.audio.label = audio
 
@@ -2401,11 +2401,11 @@ android.unknownjournal.body.direct = sesuatu merespons perangkat ini di { $addre
 
 android.unknownjournal.bodyrelay = sesuatu merespons perangkat ini melalui relai, dan itu bukan jurnal yang dipasangkan dengan perangkat ini. hal ini kurang pasti dibandingkan koneksi langsung.
 
-android.unknownjournal.claimednotverified = diklaim, tidak lolos verifikasi
+android.unknownjournal.claimednotverified = diklaim, belum diverifikasi
 
 android.unknownjournal.seenat = jurnal tidak dikenal terlihat di { $it }
 
-android.unknownjournal.somethingansweredinsteadjournal = sesuatu merespons menggantikan jurnal Anda
+android.unknownjournal.somethingansweredinsteadjournal = sesuatu selain jurnal Anda yang merespons
 
 android.unknownjournal.unknownjournalseenthrough = jurnal tidak dikenal terlihat melalui relai
 
@@ -2475,9 +2475,9 @@ android.wear.glow.note.a.goodbye = perpisahan
 
 android.wear.glow.note.a.hard.talk = percakapan sulit
 
-android.wear.glow.note.a.kind.moment = momen yang baik
+android.wear.glow.note.a.kind.moment = momen kebaikan
 
-android.wear.glow.note.a.kind.moment.just.now = momen yang baik baru saja
+android.wear.glow.note.a.kind.moment.just.now = momen kebaikan baru saja terjadi
 
 android.wear.glow.note.a.letdown = kekecewaan
 
@@ -2489,17 +2489,17 @@ android.wear.glow.note.a.mistake = kesalahan
 
 android.wear.glow.note.a.nice.surprise = kejutan menyenangkan
 
-android.wear.glow.note.a.nice.surprise.just.now = kejutan menyenangkan baru saja
+android.wear.glow.note.a.nice.surprise.just.now = kejutan menyenangkan baru saja terjadi
 
 android.wear.glow.note.a.scare = momen menegangkan
 
 android.wear.glow.note.a.setback = kemunduran
 
-android.wear.glow.note.a.setback.just.now = kemunduran baru saja
+android.wear.glow.note.a.setback.just.now = kemunduran baru saja terjadi
 
 android.wear.glow.note.a.small.win = kemenangan kecil
 
-android.wear.glow.note.a.small.win.just.now = kemenangan kecil baru saja
+android.wear.glow.note.a.small.win.just.now = kemenangan kecil baru saja terjadi
 
 android.wear.glow.note.a.snack = camilan
 
@@ -2533,7 +2533,7 @@ android.wear.glow.note.breakfast = sarapan
 
 android.wear.glow.note.busy = sibuk
 
-android.wear.glow.note.buy.something = beli sesuatu
+android.wear.glow.note.buy.something = membeli sesuatu
 
 android.wear.glow.note.by.myself = sendirian
 
@@ -2565,7 +2565,7 @@ android.wear.glow.note.dinner = makan malam
 
 android.wear.glow.note.dizzy = pusing
 
-android.wear.glow.note.done.for.the.day = selesai hari ini
+android.wear.glow.note.done.for.the.day = selesai untuk hari ini
 
 android.wear.glow.note.ended = berakhir
 
@@ -2575,7 +2575,7 @@ android.wear.glow.note.family = keluarga
 
 android.wear.glow.note.feel = merasa
 
-android.wear.glow.note.finish.something = selesaikan sesuatu
+android.wear.glow.note.finish.something = menyelesaikan sesuatu
 
 android.wear.glow.note.funny = lucu
 
@@ -2719,9 +2719,9 @@ android.wear.glow.note.i.just.made.a.mistake = saya baru saja membuat kesalahan
 
 android.wear.glow.note.i.just.made.progress = saya baru saja membuat kemajuan
 
-android.wear.glow.note.i.just.moved = saya aktif …
+android.wear.glow.note.i.just.moved = saya tadi beraktivitas …
 
-android.wear.glow.note.i.just.played.a.game = saya baru saja berolahraga
+android.wear.glow.note.i.just.played.a.game = saya baru saja bermain olahraga
 
 android.wear.glow.note.i.just.stretched = saya baru saja peregangan
 
@@ -2735,7 +2735,7 @@ android.wear.glow.note.i.just.went.for.a.walk = saya baru saja berjalan kaki
 
 android.wear.glow.note.i.just.woke.up = saya baru saja bangun
 
-android.wear.glow.note.i.just.worked.out = saya baru saja olahraga
+android.wear.glow.note.i.just.worked.out = saya baru saja berolahraga
 
 android.wear.glow.note.i.m.at = saya di …
 
@@ -2743,7 +2743,7 @@ android.wear.glow.note.i.m.at.home = saya di rumah
 
 android.wear.glow.note.i.m.at.name = saya di { $name }
 
-android.wear.glow.note.i.m.at.the.doctor = saya di dokter
+android.wear.glow.note.i.m.at.the.doctor = saya di tempat praktik dokter
 
 android.wear.glow.note.i.m.at.work = saya di tempat kerja
 
@@ -2751,7 +2751,7 @@ android.wear.glow.note.i.m.back.home = saya sudah kembali ke rumah
 
 android.wear.glow.note.i.m.by.myself = saya sendirian
 
-android.wear.glow.note.i.m.done.for.the.day = saya selesai hari ini
+android.wear.glow.note.i.m.done.for.the.day = saya selesai untuk hari ini
 
 android.wear.glow.note.i.m.going.to.bed = saya mau tidur
 
@@ -2981,11 +2981,11 @@ android.wear.glow.note.someone.just.helped.me = seseorang baru saja membantu say
 
 android.wear.glow.note.someone.just.hurt.me = seseorang baru saja menyakiti saya
 
-android.wear.glow.note.something.healthy = makanan ringan
+android.wear.glow.note.something.healthy = yang ringan
 
 android.wear.glow.note.something.heavy = makanan berat
 
-android.wear.glow.note.something.let.me.down.just.now = sesuatu mengecewakan saya baru saja
+android.wear.glow.note.something.let.me.down.just.now = sesuatu baru saja mengecewakan saya
 
 android.wear.glow.note.something.to.make = sesuatu untuk dibuat
 
@@ -2993,7 +2993,7 @@ android.wear.glow.note.somewhere.new = tempat baru
 
 android.wear.glow.note.sore.throat = sakit tenggorokan
 
-android.wear.glow.note.sport = olahraga
+android.wear.glow.note.sport = cabang olahraga
 
 android.wear.glow.note.started = dimulai
 
@@ -3173,7 +3173,7 @@ android.wear.session.ended.unexpectedly = sesi berakhir tiba-tiba
 
 android.wear.shows.what.happened = menampilkan apa yang terjadi
 
-android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = solstone di ponsel Anda menerima apa yang disimpan jam tangan Anda. instal atau buka di sana.
+android.wear.solstone.on.your.phone.takes.what.your.watch.saves.install.or.open.it.there = solstone di ponsel Anda menerima apa yang disimpan jam tangan Anda. instal atau buka solstone di sana.
 
 android.wear.some.audio.couldn.t.be.prepared.to.send.what.s.saved.stays.on.your.watch = sebagian audio tidak dapat disiapkan untuk dikirim. yang tersimpan tetap di jam tangan Anda.
 
@@ -3211,7 +3211,7 @@ android.wear.update.solstone.on.your.watch.so.what.s.saved.can.move = perbarui s
 
 android.wear.watch.storage.is.full = penyimpanan jam tangan penuh
 
-android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = yang tersimpan tetap di sini sampai ponsel Anda menerimanya. dekatkan ponsel Anda dengan aplikasi solstone.
+android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.nearby.with.solstone.on.it = yang tersimpan tetap di sini sampai ponsel Anda menerimanya. pastikan ponsel dengan aplikasi solstone tetap berada di dekat Anda.
 
 android.webtile.bar.back = kembali
 
