@@ -1540,7 +1540,7 @@ android.source.shared.devices =
         *[other] အခြားစက် { $count } လုံးမှ
     }
 
-android.source.shared.also = ဖွင့်ထားသည့် အခြားစက်များ
+android.source.shared.also = အခြားစက်များတွင်လည်း
 
 android.source.shared.pair = { $first } · { $second }
 
@@ -2334,7 +2334,7 @@ android.setup.local.have = ဂျာနယ် ရှိပြီးပြီ
 android.setup.local.history = မည်မျှ ယခင်အထိ ယူမည်ကို တစ်ကြိမ်သာ ရွေးရန် သင့်ဂျာနယ်ကို အရင် ချိတ်ဆက်ပါ။
 android.setup.local.injournal = သင့်ဂျာနယ်ထဲတွင်
 android.setup.local.intro = ယခု စတင်နိုင်သည်။ သင့်ဂျာနယ်ကို မချိတ်ဆက်မချင်း သင့်အမှတ်တရများ ဤစက်တွင် စောင့်နေမည်။
-android.setup.local.more = ဖုန်းတွင် နောက်ထပ်မှ စတင်ပါ။
+android.setup.local.more = ဖုန်းတွင် "နောက်ထပ်" မှ စတင်ပါ။
 android.setup.local.replay = လှုပ်ရှားမှုပုံ ပြန်ဖွင့်
 android.setup.local.start = စတင်မှတ်ထား
 android.setup.local.where = နေရာ ပြ

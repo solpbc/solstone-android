@@ -14,7 +14,7 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.setup.local.history" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e686973746f7279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal first so you only have to choose how far back to go once."))),
     "android.setup.local.injournal" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e696e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "in your journal"))),
     "android.setup.local.intro" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e696e74726f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "you can start now. your memories wait on this device until you connect your journal."))),
-    "android.setup.local.more" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on a phone, start with more."))),
+    "android.setup.local.more" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e6d6f7265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on a phone, start with \"more\"."))),
     "android.setup.local.replay" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e7265706c6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replay animation"))),
     "android.setup.local.start" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e7374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "let's start remembering"))),
     "android.setup.local.where" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e7768657265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show me where"))),
