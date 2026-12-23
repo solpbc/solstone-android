@@ -24,8 +24,6 @@ android.wear.header.spoken = { $status }၊ { $duration }
 
 android.wear.held.on.your.watch = လက်ပတ်နာရီတွင် သိမ်းထားသည်
 
-android.wear.hours.minutes.short = { $hours } နာရီ { $minutes } မိနစ်
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken =
@@ -788,11 +786,6 @@ android.obsidian.anotherdevice = အခြားစက်
 
 android.obsidian.anotherdevicehassynced = အခြားစက်က ဤအမည်နှင့် vault တစ်ခုကို ထပ်တူညှိပြီးပါပြီ။
 
-android.obsidian.bringingnotes =
-    { $done ->
-        *[other] မှတ်စု { $total } ခုအနက် { $done } ခု လက်ခံနေသည်
-    }
-
 android.obsidian.changes =
     { $count ->
         *[other] ပြောင်းလဲမှု { $count } ခု
@@ -834,8 +827,6 @@ android.obsidian.notes =
 android.obsidian.pauseobsidian = Obsidian ခဏရပ်
 
 android.obsidian.resumeobsidian = Obsidian ပြန်စ
-
-android.obsidian.sinitialdonesinitialtotal = မှတ်စု { $initialtotal } ခုအနက် { $initialdone } ခု
 
 android.obsidian.somechangescouldnt = အချို့ ပြောင်းလဲမှုများ ဂျာနယ်ထဲ မရောက်နိုင်ခဲ့ပါ။ ဤဖုန်းတွင် ဆက်ရှိနေသည်။
 
@@ -1011,11 +1002,6 @@ android.screenshots.allowaccess = နောက်မျက်နှာပြင�
 android.screenshots.backfillinyourjournal =
     { $done ->
         *[other] { $total } ခုအနက် { $done } ခု ဂျာနယ်ထဲတွင် ရှိသည်
-    }
-
-android.screenshots.backfillscreenshots =
-    { $done ->
-        *[other] မျက်နှာပြင်ပုံ { $total } ပုံအနက် { $done } ပုံ ဂျာနယ်ထဲတွင် ရှိသည်
     }
 
 android.screenshots.beforetoday = ယနေ့ မတိုင်မီက
@@ -1615,14 +1601,6 @@ android.folders.tile.many =
     { $count ->
         *[other] ဖိုင်တွဲ { $count } ခု
     }
-
-android.folders.tile.split = { $on } ခု ဖွင့်ထား · { $paused } ခု ခဏရပ်ထား
-
-android.folders.tile.backfill = { $folder } · { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
-
-android.folders.page.backfill = { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
-
-android.folders.tile.waiting = { $count } ခု ထပ်တူညှိရန် စောင့်နေသည်
 
 android.folders.unpaired = ဂျာနယ် မချိတ်ဆက်မချင်း အပြောင်းအလဲများ ဤစက်တွင် စောင့်နေသည်။
 
@@ -2279,8 +2257,6 @@ android.glow.state.save.failed.storage.full = သိုလှောင်မှ�
 android.glow.state.send.conflict = glow ကို သင့်ဂျာနယ်ထဲ ထည့်မရသဖြင့် ဤစက်တွင် ကျန်ရှိနေသည်။
 android.pairing.different.journal.while.unreachable = ထိုကုဒ်သည် အခြားဂျာနယ်အတွက် ဖြစ်ပြီး လက်ရှိ သင့်ဂျာနယ်သို့ ချိတ်ဆက်မရခဲ့သဖြင့် မည်သည့်အရာမျှ မပြောင်းလဲပါ။ လက်ရှိ သင့်ဂျာနယ်မှ ကုဒ်အသစ်ဖြင့် ထပ်စမ်းပါ၊ သို့မဟုတ် အခြားဂျာနယ်ကို ချိတ်ဆက်ရန် ဆက်တင်များတွင် တွဲဖြုတ်ပါ။
 android.phone.notice.channel.blocked = "သင့်ဂျာနယ်မှ" အသိပေးချက် အမျိုးအစားကို android ဆက်တင်များတွင် အသံပိတ်ထားသည်။
-android.phone.notice.device.phone = ဤဖုန်း
-android.phone.notice.device.tablet = ဤတက်ဘလက်
 android.phone.notice.history.caughtup = အားလုံး ပြီးပြီ။ အချက်ပေးချက်များ ပိတ်ထားချိန်တွင်ပင် အလုပ်လုပ်သည်။
 android.phone.notice.history.connection = ချိတ်ဆက်မှု အသေးစိတ်
 android.phone.notice.history.failed = အသိပေးချက် ယခင်မှတ်တမ်းကို ဖွင့်မရပါ။
@@ -2292,19 +2268,15 @@ android.phone.notice.history.open = အသိပေးချက် ယခင်�
 android.phone.notice.history.pair = ဂျာနယ် တွဲချိတ်
 android.phone.notice.history.section = အသိပေးချက် ယခင်မှတ်တမ်း
 android.phone.notice.history.unpaired = အသိပေးချက် ယခင်မှတ်တမ်းကို ဖတ်ရန် ဂျာနယ် အရင် တွဲချိတ်ပါ။
-android.phone.notice.history.unread = သင့်ဂျာနယ်တွင် မဖတ်ရသေးသည့် အသိပေးချက် { $count } ခု ရှိသည်။ အချက်ပေးချက်များ ပိတ်ထားချိန်တွင်ပင် အလုပ်လုပ်သည်။
 android.phone.notice.local.off = ပိတ်ထားသည်။ အသိပေးချက် ယခင်မှတ်တမ်းတွင် အသိပေးချက်တိုင်းကို ဆက်ဖတ်နိုင်သည်။
-android.phone.notice.local.on = ဖွင့်ထားသည်။ အသိပေးချက်အသစ်များ { $device } တွင် ပေါ်မည်ဖြစ်ပြီး အခြားနေရာတွင် ဖတ်ပြီးပါက နောက်တစ်ကြိမ် ထပ်တူညှိချိန်တွင် ရှင်းလင်းမည်။
 android.phone.notice.local.phone = ဤဖုန်းပေါ်ရှိ အသိပေးချက်များ
 android.phone.notice.local.tablet = ဤတက်ဘလက်ပေါ်ရှိ အသိပေးချက်များ
 android.phone.notice.local.toggle = သင့်ဂျာနယ်မှ အချက်ပေးချက်များ
 android.phone.notice.perm.cta = android ဆက်တင်များ ဖွင့်
 android.phone.notice.perm.denied = solstone အတွက် android အသိပေးချက်များ ပိတ်ထားသည်။
 android.phone.notice.test.failed = စမ်းသပ် အသိပေးချက် ပို့မရပါ။
-android.phone.notice.test.sent = { $device } အတွက် စမ်းသပ်ချက် တောင်းဆိုပြီး။
 android.phone.notice.up.choose = ပေးပို့မှု အက်ပ် ရွေး
 android.phone.notice.up.insecure = ဤပေးပို့မှု လိပ်စာသည် HTTPS ကို အသုံးမပြုထားပါ။ သင့်ပေးပို့မှု အက်ပ်တွင် လုံခြုံသည့် ဆာဗာတစ်ခု ရွေးပါ။
-android.phone.notice.up.missing = { $device } တွင် နောက်ကွယ် အချက်ပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့မှု အက်ပ်တစ်ခု ထည့်သွင်းပါ။
 android.phone.notice.up.ready = { $delivery_app } မှ ပေးပို့သည်
 android.phone.notice.up.stopped = { $delivery_app } တုံ့ပြန်ခြင်း ရပ်သွားသည်။ တစ်ကြိမ် ဖွင့်ပါ သို့မဟုတ် အခြားပေးပို့မှု အက်ပ်တစ်ခု ရွေးပါ။
 android.phone.notifications.earlier = အစောပိုင်း အသိပေးချက်များ

@@ -362,8 +362,6 @@ android.folders.overlap.override = diesen Ordner trotzdem verwenden
 
 android.folders.overlap.screenshots = deinem Ordner für Bildschirmfotos ({ $name })
 
-android.folders.page.backfill = { $done } von { $total } Elementen in deinem Journal
-
 android.folders.paused.reason = du hast den Abgleich für diesen Ordner pausiert. Änderungen warten auf diesem Gerät, bis du den Abgleich fortsetzt.
 
 android.folders.preview.already.note = Elemente, die schon in deinem Journal sind, werden nicht erneut übernommen.
@@ -432,19 +430,13 @@ android.folders.source.label = Ordner
 
 android.folders.tile.attention.many = { $count } Ordner brauchen Aufmerksamkeit
 
-android.folders.tile.backfill = { $folder } · { $done } von { $total } in deinem Journal
-
 android.folders.tile.many =
     { $count ->
         [one] 1 Ordner
        *[other] { $count } Ordner
     }
 
-android.folders.tile.split = { $on } an · { $paused } pausiert
-
 android.folders.tile.two = { $first }, { $second }
-
-android.folders.tile.waiting = { $count } auf den Abgleich wartend
 
 android.folders.turn.off = ausschalten
 
@@ -1035,11 +1027,6 @@ android.obsidian.anotherdevice = ein anderes Gerät
 
 android.obsidian.anotherdevicehassynced = ein anderes Gerät hat einen Vault mit diesem Namen abgeglichen.
 
-android.obsidian.bringingnotes = { $done ->
-    [one] hole { $done } von { $total } Notizen herein
-   *[other] hole { $done } von { $total } Notizen herein
-}
-
 android.obsidian.changes = { $count ->
     [one] { $count } Änderung
    *[other] { $count } Änderungen
@@ -1081,8 +1068,6 @@ android.obsidian.notes = { $count ->
 android.obsidian.pauseobsidian = Obsidian pausieren
 
 android.obsidian.resumeobsidian = Obsidian fortsetzen
-
-android.obsidian.sinitialdonesinitialtotal = { $initialdone } von { $initialtotal } Notizen
 
 android.obsidian.somechangescouldnt = einige Änderungen haben es nicht in dein Journal geschafft. sie bleiben auf diesem Telefon.
 
@@ -1264,11 +1249,6 @@ android.screenshots.backfillinyourjournal = { $done ->
     [one] { $done } von { $total } in deinem Journal
    *[other] { $done } von { $total } in deinem Journal
 }
-
-android.screenshots.backfillscreenshots = { $done ->
-        [one] { $done } von { $total } Bildschirmfotos in deinem Journal
-       *[other] { $done } von { $total } Bildschirmfotos in deinem Journal
-    }
 
 android.screenshots.beforetoday = vor heute
 
@@ -1803,8 +1783,6 @@ android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = bleibt auf deiner Uhr
 
-android.wear.hours.minutes.short = { $hours } h { $minutes } min
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken = { $count ->
@@ -2306,8 +2284,6 @@ android.glow.state.save.failed.storage.full = ein Glow konnte nicht gespeichert 
 android.glow.state.send.conflict = ein Glow konnte nicht zu deinem Journal hinzugefügt werden und blieb auf diesem Gerät.
 android.pairing.different.journal.while.unreachable = dieser Code gehört zu einem anderen Journal, und dein aktuelles Journal war nicht erreichbar, daher hat sich nichts geändert. versuch es mit einem neuen Code aus deinem aktuellen Journal noch einmal, oder vergiss dein aktuelles Journal in den Einstellungen, um ein anderes zu verbinden.
 android.phone.notice.channel.blocked = die Benachrichtigungskategorie "aus deinem Journal" ist in den Android-Einstellungen stummgeschaltet.
-android.phone.notice.device.phone = dieses Telefon
-android.phone.notice.device.tablet = dieses Tablet
 android.phone.notice.history.caughtup = alles auf dem neuesten Stand. funktioniert auch, wenn Hinweise aus sind.
 android.phone.notice.history.connection = Verbindungsdetails
 android.phone.notice.history.failed = der Benachrichtigungsverlauf konnte nicht geöffnet werden.
@@ -2319,19 +2295,15 @@ android.phone.notice.history.open = Benachrichtigungsverlauf öffnen
 android.phone.notice.history.pair = Journal koppeln
 android.phone.notice.history.section = Benachrichtigungsverlauf
 android.phone.notice.history.unpaired = kopple zuerst ein Journal, um den Benachrichtigungsverlauf zu lesen.
-android.phone.notice.history.unread = { $count } ungelesen in deinem Journal. funktioniert auch, wenn Hinweise aus sind.
 android.phone.notice.local.off = aus. du kannst trotzdem jede Benachrichtigung im Benachrichtigungsverlauf lesen.
-android.phone.notice.local.on = an. neue Benachrichtigungen erscheinen auf { $device } und verschwinden beim nächsten Abgleich, nachdem du sie anderswo gelesen hast.
 android.phone.notice.local.phone = Benachrichtigungen auf diesem Telefon
 android.phone.notice.local.tablet = Benachrichtigungen auf diesem Tablet
 android.phone.notice.local.toggle = Hinweise aus deinem Journal
 android.phone.notice.perm.cta = Android-Einstellungen öffnen
 android.phone.notice.perm.denied = Android-Benachrichtigungen sind für solstone ausgeschaltet.
 android.phone.notice.test.failed = es konnte keine Testbenachrichtigung gesendet werden.
-android.phone.notice.test.sent = Test für { $device } angefordert.
 android.phone.notice.up.choose = Zustell-App wählen
 android.phone.notice.up.insecure = diese Zustelladresse nutzt kein HTTPS. wähle einen sicheren Server in deiner Zustell-App.
-android.phone.notice.up.missing = installiere eine UnifiedPush-Zustell-App wie ntfy, um Hinweise im Hintergrund auf { $device } zu erhalten.
 android.phone.notice.up.ready = zugestellt von { $delivery_app }
 android.phone.notice.up.stopped = { $delivery_app } antwortet nicht mehr. öffne es einmal oder wähle eine andere Zustell-App.
 android.phone.notifications.earlier = frühere Hinweise

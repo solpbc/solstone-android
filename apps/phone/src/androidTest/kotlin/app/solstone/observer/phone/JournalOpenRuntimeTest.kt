@@ -1336,15 +1336,15 @@ class JournalOpenRuntimeTest {
         ActivityScenario.launch<PhoneShellActivity>(launch).use { scenario ->
             var tablet = false
             scenario.onActivity { tablet = noticeDeviceIsTablet(it.resources.configuration.smallestScreenWidthDp) }
-            val device = phoneText(if (tablet) "android.phone.notice.device.tablet" else "android.phone.notice.device.phone")
-            val sentText = phoneText("android.phone.notice.test.sent", "device" to device)
+            val alertsOnText = phoneText(if (tablet) "android.phone.notice.local.on.tablet" else "android.phone.notice.local.on.phone")
+            val sentText = phoneText(if (tablet) "android.phone.notice.test.sent.tablet" else "android.phone.notice.test.sent.phone")
             val failedText = phoneText("android.phone.notice.test.failed")
             val localFailedText = phoneText("android.shelf.couldn.t.send.test.notification")
 
             // Settings entry auto-populates noticeSupportedScope so the toggle ON subline appears immediately.
             composeRule.waitUntil(10_000) {
                 runCatching {
-                    composeRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to device)).assertIsDisplayed()
+                    composeRule.onNodeWithText(alertsOnText).assertIsDisplayed()
                     true
                 }.getOrDefault(false)
             }
@@ -1452,19 +1452,20 @@ class JournalOpenRuntimeTest {
             ActivityScenario.launch<PhoneShellActivity>(settingsLaunch).use { scenario ->
                 var tablet = false
                 scenario.onActivity { tablet = noticeDeviceIsTablet(it.resources.configuration.smallestScreenWidthDp) }
-                val device = phoneText(if (tablet) "android.phone.notice.device.tablet" else "android.phone.notice.device.phone")
+                val alertsOnText = phoneText(if (tablet) "android.phone.notice.local.on.tablet" else "android.phone.notice.local.on.phone")
+                val sentText = phoneText(if (tablet) "android.phone.notice.test.sent.tablet" else "android.phone.notice.test.sent.phone")
                 val failedText = phoneText("android.phone.notice.test.failed")
                 composeRule.waitUntil(10_000) {
                     composeRule.onAllNodesWithTag("notificationsSendTest").fetchSemanticsNodes().isNotEmpty()
                 }
-                composeRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to device)).assertDoesNotExist()
+                composeRule.onNodeWithText(alertsOnText).assertDoesNotExist()
                 composeRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
 
                 composeRule.onNodeWithTag("notificationsSendTest").performScrollTo().performClick()
                 composeRule.waitUntil(10_000) { localCalls.get() == 1 }
                 composeRule.waitForIdle()
                 assertEquals(0, pairedCalls.get())
-                composeRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to device)).assertDoesNotExist()
+                composeRule.onNodeWithText(sentText).assertDoesNotExist()
                 composeRule.onNodeWithText(failedText).assertDoesNotExist()
 
                 // ApiWithoutPage also keeps local test and leaves the generic journal-mode failure sentence on failure.
@@ -1476,7 +1477,7 @@ class JournalOpenRuntimeTest {
                         runCatching { composeRule.onNodeWithText(failedText).assertIsDisplayed(); true }.getOrDefault(false)
                 }
                 assertEquals(0, pairedCalls.get())
-                composeRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to device)).assertDoesNotExist()
+                composeRule.onNodeWithText(alertsOnText).assertDoesNotExist()
 
                 probeResult = NoticeProbe.Unsupported
                 composeRule.onNodeWithTag("notificationsHistory").performScrollTo().performClick()

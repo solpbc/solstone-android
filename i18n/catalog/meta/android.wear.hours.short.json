@@ -1,0 +1,26 @@
+{
+  "description": "Whole hours a session has been running, in the short form. Shown before the minutes in android.wear.minutes.short, as in '1h 5m'.",
+  "context": "Wear OS owner interface, at the top of the watch face while a session runs. count is 1 or more.",
+  "surfaces": [
+    "wear"
+  ],
+  "bundles": [
+    "android-wear"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 24,
+  "source_revision": "b19495100e7379c7d98ea0ac39f6be635680075b360ca4a3a58834133271aace",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

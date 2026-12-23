@@ -197,6 +197,10 @@
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e68656164696e67">"స్వీకరించేవి"</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e">"తీసుకురావడానికి కనీసం ఒక రకాన్ని ఎంచుకోండి."</string>
   <string name="m616e64726f69642e666f6c646572732e6f66662e726561736f6e">"ఈ ఫోల్డర్ ఆఫ్‌లో ఉంది. ఇప్పటికే మీ జర్నల్‌లో ఉన్నది అక్కడే ఉంటుంది."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e6f6e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ on"</item>
+    <item quantity="other">"⁨%1$s⁩ on"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e6f70656e2e666f6c646572">"తెరవండి: ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e626f6479">"రెండు చోట్లా ఉన్న ఫైళ్లు మీ జర్నల్‌కు రెండుసార్లు చేరవచ్చు. మీరు మరో ఫోల్డర్‌ను ఎంచుకోవచ్చు లేదా దీన్నే వాడవచ్చు."</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e66616374">"⁨%1$s⁩తో ఉమ్మడి భాగం ఉంది."</string>
@@ -205,8 +209,15 @@
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f6273696469616e">"మీ Obsidian వాల్ట్ (⁨%1$s⁩)"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f76657272696465">"ఈ ఫోల్డర్‌నే వాడండి"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473">"మీ స్క్రీన్‌షాట్‌ల ఫోల్డర్ (⁨%1$s⁩)"</string>
-  <string name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c">"మొత్తం ⁨%2$s⁩లో ⁨%1$s⁩ అంశాలు మీ జర్నల్‌లో ఉన్నాయి"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ item in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ items in your journal"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7061757365642e726561736f6e">"ఈ ఫోల్డర్‌కు సింక్‌ను మీరు పాజ్ చేశారు. మీరు కొనసాగించే వరకు మార్పులు ఈ పరికరంలోనే వేచి ఉంటాయి."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706175736564636f756e74">
+    <item quantity="one">"⁨%1$s⁩ paused"</item>
+    <item quantity="other">"⁨%1$s⁩ paused"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373">"solstone యాప్ ప్రస్తుతం ⁨%1$s⁩ ఫోల్డర్‌లోని ఫోటోలను చదవలేకపోతోంది. కొనసాగించడానికి ఫోల్డర్‌ను మళ్ళీ ఎంచుకోండి."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b">"⁨%1$s⁩ ఫోల్డర్‌లోని ఫోటోలను తనిఖీ చేయడం పూర్తి చేయలేకపోయింది. మళ్ళీ ప్రయత్నించడానికి ఇప్పుడు తనిఖీ చేయండి."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e63686f6f73652e696e2e6a6f75726e616c">"ఏవి రావాలో ఎంచుకోండి"</string>
@@ -344,14 +355,19 @@
   <string name="m616e64726f69642e666f6c646572732e72656d6f76652e7469746c65">"solstone యాప్ నుండి ఈ ఫోల్డర్‌ను తీసివేయాలా: ⁨%1$s⁩?"</string>
   <string name="m616e64726f69642e666f6c646572732e736f757263652e6c6162656c">"ఫోల్డర్‌లు"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79">"⁨%1$s⁩ ఫోల్డర్‌లను సరిచూడాలి"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c">"⁨%1$s⁩ · మొత్తం ⁨%3$s⁩లో ⁨%2$s⁩ మీ జర్నల్‌లో ఉన్నాయి"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6d616e79">
     <item quantity="one">"1 ఫోల్డర్"</item>
     <item quantity="other">"⁨%1$s⁩ ఫోల్డర్‌లు"</item>
   </plurals>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e73706c6974">"⁨%1$s⁩ ఆన్‌లో · ⁨%2$s⁩ పాజ్‌లో"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e74776f">"⁨%1$s⁩, ⁨%2$s⁩"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67">"⁨%1$s⁩ సింక్ కోసం వేచి ఉన్నాయి"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67636f756e74">
+    <item quantity="one">"⁨%1$s⁩ waiting to sync"</item>
+    <item quantity="other">"⁨%1$s⁩ waiting to sync"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6666">"ఆఫ్ చేయండి"</string>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6e">"ఆన్ చేయండి"</string>
   <string name="m616e64726f69642e666f6c646572732e756e706169726564">"మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు మార్పులు ఈ పరికరంలోనే వేచి ఉంటాయి."</string>
@@ -786,9 +802,9 @@
   <string name="m616e64726f69642e6f6273696469616e2e616e64726f69646d617964656c61796261636b67726f756e64">"android బ్యాక్‌గ్రౌండ్ తనిఖీలను ఆలస్యం చేయవచ్చు. యాప్‌ను ఫోర్స్ స్టాప్ చేసిన తర్వాత, మళ్ళీ తనిఖీ చేయడం మొదలు పెట్టడానికి దాన్ని తెరవండి."</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f74686572646576696365">"మరొక పరికరం"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f7468657264657669636568617373796e636564">"మరొక పరికరం ఈ పేరుతో ఒక వాల్ట్‌ను సింక్ చేసింది."</string>
-  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e676e6f746573">
-    <item quantity="one">"⁨%2$s⁩ లో ⁨%1$s⁩ నోట్ తీసుకువస్తోంది"</item>
-    <item quantity="other">"⁨%2$s⁩ లో ⁨%1$s⁩ నోట్‌లు తీసుకువస్తోంది"</item>
+  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74">
+    <item quantity="one">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
+    <item quantity="other">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
   </plurals>
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
     <item quantity="one">"⁨%1$s⁩ మార్పు"</item>
@@ -803,6 +819,10 @@
   <string name="m616e64726f69642e6f6273696469616e2e636f6e74696e7565">"కొనసాగించండి"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6561726c69657264617465">"ముందు తేదీ"</string>
   <string name="m616e64726f69642e6f6273696469616e2e666972737473796e63">"మొదటి సింక్"</string>
+  <plurals name="m616e64726f69642e6f6273696469616e2e666972737473796e63636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
+  </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"ఈ ఫోల్డర్ Obsidian వాల్ట్ కాదు. మీ వాల్ట్ ఫోల్డర్‌ను ఎంచుకోండి."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"ఈ నోట్‌లు లోపలికి వెళ్లే ముందు మీ జర్నల్‌కు అప్‌డేట్ కావాలి. మార్పులు ఈ ఫోన్‌లో వేచి ఉంటాయి."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6c617374636865636b6564">"చివరిసారి తనిఖీ చేసింది"</string>
@@ -814,7 +834,6 @@
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e">"Obsidian‌ను పాజ్ చేయండి"</string>
   <string name="m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e">"Obsidian‌ను కొనసాగించండి"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e73696e697469616c646f6e6573696e697469616c746f74616c">"⁨%1$s⁩ / ⁨%2$s⁩ నోట్‌లు"</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"కొన్ని మార్పులు మీ జర్నల్‌లోకి వెళ్లలేకపోయాయి. అవి ఈ ఫోన్‌లోనే ఉంటాయి."</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74">"కొన్ని నోట్‌లను చదవలేకపోయింది. అవి మళ్ళీ తనిఖీ చేయబడతాయి."</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e746f6f6c61726765">
@@ -909,8 +928,6 @@
   <string name="m616e64726f69642e70686f6e652e6e6f742e686f6d65">"హోమ్‌లో లేదు"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f742e6e6f77">"ఇప్పుడు కాదు"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564">"android సెట్టింగ్‌లలో \"మీ జర్నల్ నుండి\" నోటిఫికేషన్ వర్గం మ్యూట్ అయి ఉంది."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65">"ఈ ఫోన్"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e7461626c6574">"ఈ టాబ్లెట్"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6361756768747570">"అన్నీ తాజాగా ఉన్నాయి. అలర్ట్‌లు ఆఫ్‌లో ఉన్నా పనిచేస్తుంది."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e636f6e6e656374696f6e">"కనెక్షన్ వివరాలు"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6661696c6564">"నోటిఫికేషన్ చరిత్ర తెరవడం సాధ్యం కాలేదు."</string>
@@ -922,19 +939,21 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e70616972">"జర్నల్‌ను పెయిరింగ్ చేయండి"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e73656374696f6e">"నోటిఫికేషన్ చరిత్ర"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e706169726564">"నోటిఫికేషన్ చరిత్రను చదవడానికి ముందుగా జర్నల్‌ను పెయిరింగ్ చేయండి."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e72656164">"మీ జర్నల్‌లో ⁨%1$s⁩ చదవనివి ఉన్నాయి. అలర్ట్‌లు ఆఫ్‌లో ఉన్నా పనిచేస్తుంది."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6666">"ఆఫ్. నోటిఫికేషన్ చరిత్రలో మీరు ప్రతి నోటిఫికేషన్‌ను ఇంకా చదవవచ్చు."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e">"ఆన్. కొత్త నోటిఫికేషన్‌లు ⁨%1$s⁩ లో కనిపిస్తాయి, వేరే చోట చదివిన తర్వాత మీ తదుపరి సింక్‌లో క్లియర్ అవుతాయి."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"on. new notifications appear on this phone and clear on your next sync after you read them elsewhere."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"on. new notifications appear on this tablet and clear on your next sync after you read them elsewhere."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65">"ఈ ఫోన్‌లో నోటిఫికేషన్‌లు"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"ఈ టాబ్లెట్‌లో నోటిఫికేషన్‌లు"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65">"మీ జర్నల్ నుండి అలర్ట్‌లు"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461">"android సెట్టింగ్‌లు తెరవండి"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564">"solstone కోసం android నోటిఫికేషన్‌లు ఆఫ్‌లో ఉన్నాయి."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e6661696c6564">"పరీక్ష నోటిఫికేషన్ పంపడం సాధ్యం కాలేదు."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e74">"⁨%1$s⁩ కోసం పరీక్షను అభ్యర్థించారు."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"test requested for this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"test requested for this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e63686f6f7365">"డెలివరీ యాప్ ఎంచుకోండి"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e696e736563757265">"ఈ డెలివరీ చిరునామా HTTPS వాడటం లేదు. మీ డెలివరీ యాప్‌లో సురక్షిత సర్వర్‌ను ఎంచుకోండి."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e67">"⁨%1$s⁩ లో బ్యాక్‌గ్రౌండ్ అలర్ట్‌లు పొందడానికి ntfy వంటి UnifiedPush డెలివరీ యాప్‌ను ఇన్‌స్టాల్ చేయండి."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e7265616479">"⁨%1$s⁩ ద్వారా చేరవేత"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e73746f70706564">"⁨%1$s⁩ స్పందించడం ఆగింది. దాన్ని ఒకసారి తెరవండి లేదా మరో డెలివరీ యాప్ ఎంచుకోండి."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73">"నోటిఫికేషన్‌లు"</string>
@@ -973,13 +992,13 @@
   <string name="m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c">"ఇది ఆన్‌లో ఉన్నప్పుడు మీరు తీసిన స్క్రీన్‌షాట్‌లను మీ జర్నల్‌కు చేరుస్తుంది."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c">"అంతా"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373">"తర్వాతి స్క్రీన్‌లో ఈ ఫోల్డర్‌ను వాడి, యాక్సెస్ అనుమతించండి."</string>
+  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ screenshot in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ screenshots in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c">
     <item quantity="one">"⁨%1$s⁩ / ⁨%2$s⁩ మీ జర్నల్‌లో"</item>
     <item quantity="other">"⁨%1$s⁩ / ⁨%2$s⁩ మీ జర్నల్‌లో"</item>
-  </plurals>
-  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c73637265656e73686f7473">
-    <item quantity="one">"⁨%2$s⁩ స్క్రీన్‌షాట్‌లలో ⁨%1$s⁩ మీ జర్నల్‌లో"</item>
-    <item quantity="other">"⁨%2$s⁩ స్క్రీన్‌షాట్‌లలో ⁨%1$s⁩ మీ జర్నల్‌లో"</item>
   </plurals>
   <string name="m616e64726f69642e73637265656e73686f74732e6265666f7265746f646179">"ఈ రోజుకు ముందు"</string>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6272696e67696e">

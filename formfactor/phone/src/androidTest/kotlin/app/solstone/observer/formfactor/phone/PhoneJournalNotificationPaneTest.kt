@@ -247,7 +247,6 @@ class PhoneJournalNotificationPaneTest {
 
     @Test
     fun toggleSublinesFollowHistorySupportAndDeviceNoun() {
-        val phone = phoneText("android.phone.notice.device.phone")
         show(
             door = PhoneNoticeDoor(historySupported = true),
             tablet = false,
@@ -255,20 +254,19 @@ class PhoneJournalNotificationPaneTest {
             journalNotificationRow = PhoneJournalNotificationRow.On,
             testSent = true,
         )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to phone)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent", "device" to phone)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on.phone")).assertIsDisplayed()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.test.sent.phone")).assertIsDisplayed()
     }
 
     @Test
     fun unsupportedJournalOmitsSpeculativeToggleSubline() {
-        val phone = phoneText("android.phone.notice.device.phone")
         show(
             door = PhoneNoticeDoor(historySupported = false),
             tablet = false,
             journalPushOn = true,
             journalNotificationRow = PhoneJournalNotificationRow.On,
         )
-        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on", "device" to phone)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.on.phone")).assertDoesNotExist()
         composeTestRule.onNodeWithText(phoneText("android.phone.notice.local.off")).assertDoesNotExist()
     }
 

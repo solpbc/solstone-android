@@ -1,0 +1,16 @@
+{
+  "description": "After the owner taps the button that sends a test notification.",
+  "context": "the solstone app, to the owner, on a tablet. a phone has its own message, android.phone.notice.test.sent.phone. 'test' is a test notification.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "e98ae37e304bc9237c3802e6fd66fc0f301b0cafda750792a9da00a4a445ce88",
+  "risk": "routine",
+  "auto_merge": true
+}

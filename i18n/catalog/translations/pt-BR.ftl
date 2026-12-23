@@ -391,8 +391,6 @@ android.folders.overlap.override = usar esta pasta mesmo assim
 
 android.folders.overlap.screenshots = sua pasta de capturas de tela ({ $name })
 
-android.folders.page.backfill = { $done } de { $total } itens no seu diário
-
 android.folders.paused.reason = você pausou a sincronização desta pasta. as alterações esperam neste dispositivo até você retomar.
 
 android.folders.photos.attention.access = o app solstone não consegue ler as fotos em { $folder } agora. escolha a pasta de novo para retomar.
@@ -635,19 +633,13 @@ android.folders.source.label = pastas
 
 android.folders.tile.attention.many = { $count } pastas precisam de atenção
 
-android.folders.tile.backfill = { $folder } · { $done } de { $total } no seu diário
-
 android.folders.tile.many = { $count ->
     [one] { $count } pasta
     [many] { $count } de pastas
    *[other] { $count } pastas
     }
 
-android.folders.tile.split = ativadas: { $on } · em pausa: { $paused }
-
 android.folders.tile.two = { $first }, { $second }
-
-android.folders.tile.waiting = { $count } aguardando sincronizar
 
 android.folders.turn.off = desativar
 
@@ -1451,12 +1443,6 @@ android.obsidian.anotherdevice = outro dispositivo
 
 android.obsidian.anotherdevicehassynced = outro dispositivo sincronizou um cofre com este nome.
 
-android.obsidian.bringingnotes = { $done ->
-    [one] importando notas: { $done } de { $total }
-    [many] importando notas: { $done } de { $total }
-   *[other] importando notas: { $done } de { $total }
-    }
-
 android.obsidian.changes = { $count ->
     [one] { $count } alteração
     [many] { $count } de alterações
@@ -1500,8 +1486,6 @@ android.obsidian.notes = { $count ->
 android.obsidian.pauseobsidian = pausar o Obsidian
 
 android.obsidian.resumeobsidian = retomar o Obsidian
-
-android.obsidian.sinitialdonesinitialtotal = { $initialdone } de { $initialtotal } notas
 
 android.obsidian.somechangescouldnt = não foi possível incluir algumas alterações no seu diário. elas ficam neste celular.
 
@@ -1687,10 +1671,6 @@ android.phone.not.now = agora não
 
 android.phone.notice.channel.blocked = a categoria de notificação "do seu diário" está silenciada nas Configurações do android.
 
-android.phone.notice.device.phone = este celular
-
-android.phone.notice.device.tablet = este tablet
-
 android.phone.notice.history.caughtup = tudo em dia. funciona mesmo com os alertas desativados.
 
 android.phone.notice.history.connection = detalhes da conexão
@@ -1713,11 +1693,7 @@ android.phone.notice.history.section = histórico de notificações
 
 android.phone.notice.history.unpaired = pareie um diário antes, para ler o histórico de notificações.
 
-android.phone.notice.history.unread = { $count } sem ler no seu diário. funciona mesmo com os alertas desativados.
-
 android.phone.notice.local.off = desativadas. você ainda pode ler cada notificação no histórico de notificações.
-
-android.phone.notice.local.on = ativadas. { $device } mostra as notificações novas, que somem na próxima sincronização depois que você as lê em outro lugar.
 
 android.phone.notice.local.phone = notificações neste celular
 
@@ -1731,13 +1707,9 @@ android.phone.notice.perm.denied = as notificações do android estão desativad
 
 android.phone.notice.test.failed = não foi possível enviar uma notificação de teste.
 
-android.phone.notice.test.sent = teste pedido para { $device }.
-
 android.phone.notice.up.choose = escolher o app de entrega
 
 android.phone.notice.up.insecure = este endereço de entrega não usa HTTPS. escolha um servidor seguro no seu app de entrega.
-
-android.phone.notice.up.missing = instale um app de entrega UnifiedPush, como o ntfy, para { $device } receber alertas em segundo plano.
 
 android.phone.notice.up.ready = entregue por { $delivery_app }
 
@@ -1817,12 +1789,6 @@ android.screenshots.backfillinyourjournal = { $done ->
     [one] { $done } de { $total } no seu diário
     [many] { $done } de { $total } no seu diário
    *[other] { $done } de { $total } no seu diário
-    }
-
-android.screenshots.backfillscreenshots = { $done ->
-    [one] capturas de tela no seu diário: { $done } de { $total }
-    [many] capturas de tela no seu diário: { $done } de { $total }
-   *[other] capturas de tela no seu diário: { $done } de { $total }
     }
 
 android.screenshots.beforetoday = de antes de hoje
@@ -3147,8 +3113,6 @@ android.wear.glow.wrist = o glow precisa do movimento do pulso, que não está d
 android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = retido no seu relógio
-
-android.wear.hours.minutes.short = { $hours } h { $minutes } min
 
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 

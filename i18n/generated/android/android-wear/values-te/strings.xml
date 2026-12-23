@@ -346,8 +346,11 @@
   <string name="m616e64726f69642e776561722e676c6f772e7772697374">"గ్లోకు మణికట్టు కదలిక అవసరం; అది ఈ వాచ్‌లో అందుబాటులో లేదు."</string>
   <string name="m616e64726f69642e776561722e6865616465722e73706f6b656e">"⁨%1$s⁩, ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e776561722e68656c642e6f6e2e796f75722e7761746368">"మీ వాచ్‌లో నిలిచి ఉంది"</string>
-  <string name="m616e64726f69642e776561722e686f7572732e6d696e757465732e73686f7274">"⁨%1$s⁩ గం ⁨%2$s⁩ ని"</string>
   <string name="m616e64726f69642e776561722e686f7572732e6d696e757465732e73706f6b656e">"⁨%1$s⁩ ⁨%2$s⁩"</string>
+  <plurals name="m616e64726f69642e776561722e686f7572732e73686f7274">
+    <item quantity="one">"⁨%1$s⁩h"</item>
+    <item quantity="other">"⁨%1$s⁩h"</item>
+  </plurals>
   <plurals name="m616e64726f69642e776561722e686f7572732e73706f6b656e">
     <item quantity="one">"⁨%1$s⁩ గంట"</item>
     <item quantity="other">"⁨%1$s⁩ గంటలు"</item>

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
+    "android.source.garmin.appmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6170706d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone isn't on your watch anymore. install it from the Connect IQ Store to use it again."))),
     "android.source.garmin.connectmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone reaches your Garmin watch through the Garmin Connect app. install it and sign in to continue delivery."))),
     "android.source.garmin.connectold" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746f6c64", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect to continue delivery."))),
     "android.source.garmin.getconnect" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e676574636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get Garmin Connect"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
     "android.source.start.intake.again" to PhoneMessage("m616e64726f69642e736f757263652e73746172742e696e74616b652e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start intake again"))),
     "android.source.state.label" to PhoneMessage("m616e64726f69642e736f757263652e73746174652e6c6162656c", listOf(PhoneArgument("label", "string", ""), PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s: %2\$s"))),
     "android.source.statecopysubline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465636f70797375626c696e65", listOf(PhoneArgument("statecopy", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
-    "android.source.stateword.subline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465776f72642e7375626c696e65", listOf(PhoneArgument("stateword", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
 )

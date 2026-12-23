@@ -77,7 +77,6 @@ class WatchCatalogResourcesTest {
         WatchMessage.HEADER_SPOKEN -> arrayOf("running", "2 minutes")
         WatchMessage.ROW_SPOKEN -> arrayOf("held", "2")
         WatchMessage.NEXT_STEPS -> arrayOf("session", "delivery")
-        WatchMessage.HOURS_MINUTES_SHORT -> arrayOf("1", "5")
         WatchMessage.HOURS_MINUTES_SPOKEN -> arrayOf("1 hour", "5 minutes")
         WatchMessage.COUNT, WatchMessage.MINUTES_AGO, WatchMessage.SECONDS_SHORT, WatchMessage.MINUTES_SHORT -> arrayOf("2")
         WatchMessage.GLOW_NOTE_CALL_NAME,

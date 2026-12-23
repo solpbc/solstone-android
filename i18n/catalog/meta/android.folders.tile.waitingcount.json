@@ -1,0 +1,26 @@
+{
+  "description": "How many files from one folder haven't gone to the journal yet. 'waiting' agrees with 'files'.",
+  "context": "the solstone app, to the owner, on a folder's row, after the folder's state. count is 1 or more.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "count",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 80,
+  "source_revision": "f9d61b7bc1850913f1955d0844cc259e06eb36dcf15f91ce219d933ea91fb812",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "count",
+    "type": "cardinal"
+  }
+}

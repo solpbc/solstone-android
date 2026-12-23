@@ -1,0 +1,35 @@
+{
+  "description": "How far a first sync has got: done files out of total are in the journal. The choice is on done, so a verb can agree with it.",
+  "context": "the solstone app, to the owner, on the folder tile. folder is the folder's own name. done is always less than total.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "folder",
+      "type": "string"
+    },
+    {
+      "name": "done",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    },
+    {
+      "name": "total",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 140,
+  "source_revision": "e10ed242eb98d8e3a9f8fa71896d2ad2a657f73fd6eb4118331d2a3cfb4b51ec",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "done",
+    "type": "cardinal"
+  }
+}

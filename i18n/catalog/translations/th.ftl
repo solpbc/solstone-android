@@ -350,8 +350,6 @@ android.folders.overlap.override = ใช้โฟลเดอร์นี้ต
 
 android.folders.overlap.screenshots = โฟลเดอร์ภาพหน้าจอของคุณ ({ $name })
 
-android.folders.page.backfill = { $done } จาก { $total } รายการอยู่ใน journal ของคุณ
-
 android.folders.paused.reason = คุณพักการซิงก์โฟลเดอร์นี้ไว้ การเปลี่ยนแปลงจะรออยู่บนอุปกรณ์นี้จนกว่าคุณจะให้ซิงก์ต่อ
 
 android.folders.preview.already.note = รายการที่อยู่ใน journal ของคุณแล้วจะไม่ถูกนำเข้าซ้ำ
@@ -410,17 +408,11 @@ android.folders.source.label = โฟลเดอร์
 
 android.folders.tile.attention.many = ต้องตรวจสอบ { $count } โฟลเดอร์
 
-android.folders.tile.backfill = { $folder } · { $done } จาก { $total } รายการอยู่ใน journal ของคุณ
-
 android.folders.tile.many = { $count ->
        *[other] โฟลเดอร์ { $count } รายการ
     }
 
-android.folders.tile.split = เปิด { $on } · พักอยู่ { $paused }
-
 android.folders.tile.two = { $first }, { $second }
-
-android.folders.tile.waiting = รอซิงก์ { $count } รายการ
 
 android.folders.turn.off = ปิด
 
@@ -992,10 +984,6 @@ android.obsidian.anotherdevice = อุปกรณ์อีกเครื่�
 
 android.obsidian.anotherdevicehassynced = อุปกรณ์อีกเครื่องซิงก์ vault ชื่อนี้แล้ว
 
-android.obsidian.bringingnotes = { $done ->
-       *[other] กำลังนำเข้าโน้ต { $done } จาก { $total } รายการ
-    }
-
 android.obsidian.changes = { $count ->
        *[other] การเปลี่ยนแปลง { $count } รายการ
     }
@@ -1035,8 +1023,6 @@ android.obsidian.notes = { $count ->
 android.obsidian.pauseobsidian = พัก Obsidian
 
 android.obsidian.resumeobsidian = ซิงก์ Obsidian ต่อ
-
-android.obsidian.sinitialdonesinitialtotal = โน้ต { $initialdone } จาก { $initialtotal } รายการ
 
 android.obsidian.somechangescouldnt = การเปลี่ยนแปลงบางรายการส่งเข้า journal ของคุณไม่ได้ และยังอยู่ในโทรศัพท์นี้
 
@@ -1214,10 +1200,6 @@ android.screenshots.allowaccess = ในหน้าถัดไป ให้ใ
 
 android.screenshots.backfillinyourjournal = { $done ->
        *[other] อยู่ใน journal ของคุณแล้ว { $done } จาก { $total } รายการ
-    }
-
-android.screenshots.backfillscreenshots = { $done ->
-       *[other] ภาพหน้าจออยู่ใน journal ของคุณแล้ว { $done } จาก { $total } ภาพ
     }
 
 android.screenshots.beforetoday = ก่อนวันนี้
@@ -1742,8 +1724,6 @@ android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = เก็บไว้ในนาฬิกาของคุณ
 
-android.wear.hours.minutes.short = { $hours } ชม. { $minutes } นาที
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken = { $count ->
@@ -2221,8 +2201,6 @@ android.glow.state.save.failed.storage.full = บันทึก glow ไม่�
 android.glow.state.send.conflict = เพิ่ม glow ลงใน journal ของคุณไม่ได้ และยังอยู่บนอุปกรณ์นี้
 android.pairing.different.journal.while.unreachable = รหัสนี้เป็นของ journal อื่น และตอนนี้เชื่อมต่อกับ journal ปัจจุบันไม่ได้ จึงไม่มีอะไรเปลี่ยนแปลง ลองอีกครั้งด้วยรหัสใหม่จาก journal ปัจจุบัน หรือเลิกจับคู่ในการตั้งค่าเพื่อเชื่อมต่อกับ journal อื่น
 android.phone.notice.channel.blocked = หมวดการแจ้งเตือน "จาก journal ของคุณ" ปิดเสียงอยู่ในการตั้งค่า android
-android.phone.notice.device.phone = โทรศัพท์เครื่องนี้
-android.phone.notice.device.tablet = แท็บเล็ตเครื่องนี้
 android.phone.notice.history.caughtup = ตามทันทั้งหมดแล้ว ใช้ได้แม้ปิดการแจ้งเตือนไว้
 android.phone.notice.history.connection = รายละเอียดการเชื่อมต่อ
 android.phone.notice.history.failed = เปิดประวัติการแจ้งเตือนไม่ได้
@@ -2234,19 +2212,15 @@ android.phone.notice.history.open = เปิดประวัติการ�
 android.phone.notice.history.pair = จับคู่กับ journal
 android.phone.notice.history.section = ประวัติการแจ้งเตือน
 android.phone.notice.history.unpaired = จับคู่กับ journal ก่อนเพื่ออ่านประวัติการแจ้งเตือน
-android.phone.notice.history.unread = ยังไม่ได้อ่าน { $count } รายการใน journal ของคุณ ใช้ได้แม้ปิดการแจ้งเตือนไว้
 android.phone.notice.local.off = ปิดอยู่ คุณยังอ่านทุกการแจ้งเตือนได้ในประวัติการแจ้งเตือน
-android.phone.notice.local.on = เปิดอยู่ การแจ้งเตือนใหม่จะแสดงบน { $device } และจะล้างออกในการซิงก์ครั้งถัดไปหลังจากคุณอ่านจากที่อื่นแล้ว
 android.phone.notice.local.phone = การแจ้งเตือนบนโทรศัพท์เครื่องนี้
 android.phone.notice.local.tablet = การแจ้งเตือนบนแท็บเล็ตเครื่องนี้
 android.phone.notice.local.toggle = การแจ้งเตือนจาก journal ของคุณ
 android.phone.notice.perm.cta = เปิดการตั้งค่า android
 android.phone.notice.perm.denied = ปิดการแจ้งเตือนบน android สำหรับ solstone อยู่
 android.phone.notice.test.failed = ส่งการแจ้งเตือนทดสอบไม่ได้
-android.phone.notice.test.sent = ส่งคำขอทดสอบสำหรับ { $device } แล้ว
 android.phone.notice.up.choose = เลือกแอปส่งการแจ้งเตือน
 android.phone.notice.up.insecure = ที่อยู่การส่งนี้ไม่ได้ใช้ HTTPS เลือกเซิร์ฟเวอร์ที่ปลอดภัยในแอปส่งการแจ้งเตือนของคุณ
-android.phone.notice.up.missing = ติดตั้งแอปส่งการแจ้งเตือนแบบ UnifiedPush เช่น ntfy เพื่อรับการแจ้งเตือนเบื้องหลังบน { $device }
 android.phone.notice.up.ready = ส่งโดย { $delivery_app }
 android.phone.notice.up.stopped = { $delivery_app } หยุดตอบสนอง เปิดหนึ่งครั้งหรือเลือกแอปส่งการแจ้งเตือนอื่น
 android.phone.notifications.earlier = การแจ้งเตือนก่อนหน้า

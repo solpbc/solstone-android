@@ -354,8 +354,8 @@ public final class Select {
             case "android.wear.glow.wrist": return "m616e64726f69642e776561722e676c6f772e7772697374";
             case "android.wear.header.spoken": return "m616e64726f69642e776561722e6865616465722e73706f6b656e";
             case "android.wear.held.on.your.watch": return "m616e64726f69642e776561722e68656c642e6f6e2e796f75722e7761746368";
-            case "android.wear.hours.minutes.short": return "m616e64726f69642e776561722e686f7572732e6d696e757465732e73686f7274";
             case "android.wear.hours.minutes.spoken": return "m616e64726f69642e776561722e686f7572732e6d696e757465732e73706f6b656e";
+            case "android.wear.hours.short": return "m616e64726f69642e776561722e686f7572732e73686f7274";
             case "android.wear.hours.spoken": return "m616e64726f69642e776561722e686f7572732e73706f6b656e";
             case "android.wear.if.nothing.moves.update.solstone.and.google.play.services.on.both.devices": return "m616e64726f69642e776561722e69662e6e6f7468696e672e6d6f7665732e7570646174652e736f6c73746f6e652e616e642e676f6f676c652e706c61792e73657276696365732e6f6e2e626f74682e64657669636573";
             case "android.wear.just.now": return "m616e64726f69642e776561722e6a7573742e6e6f77";

@@ -1,0 +1,31 @@
+{
+  "description": "How far a folder's first sync has got: done items out of total are in the journal. The choice is on total, so 'items' has to agree with total, not with done.",
+  "context": "the solstone app, to the owner, on the folders page. done is always less than total, so with a total of 1 it reads 0 of 1.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "done",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    },
+    {
+      "name": "total",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 120,
+  "source_revision": "45b6304ec7926ae1960c0a23812469afdbd7180fb7746bf843db3029e24a84ec",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "total",
+    "type": "cardinal"
+  }
+}

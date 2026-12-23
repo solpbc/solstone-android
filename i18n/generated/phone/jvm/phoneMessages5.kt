@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.camera.front.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e66726f6e742e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "front camera"))),
     "android.glow.camera.rear.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e726561722e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "rear camera"))),
     "android.glow.camera.reopen.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera on"))),
     "android.glow.camera.single.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e73696e676c652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show one camera"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.settings.scene.stars" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e7374617273", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "stars"))),
     "android.glow.settings.sensitivity.heading" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "voice sensitivity"))),
     "android.glow.settings.sensitivity.help" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "how strongly the scene responds to a quiet voice."))),
-    "android.glow.settings.sensitivity.reset" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e7265736574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reset to 3x"))),
 )

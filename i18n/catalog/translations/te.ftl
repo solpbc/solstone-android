@@ -24,8 +24,6 @@ android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = మీ వాచ్‌లో నిలిచి ఉంది
 
-android.wear.hours.minutes.short = { $hours } గం { $minutes } ని
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken =
@@ -779,12 +777,6 @@ android.obsidian.anotherdevice = మరొక పరికరం
 
 android.obsidian.anotherdevicehassynced = మరొక పరికరం ఈ పేరుతో ఒక వాల్ట్‌ను సింక్ చేసింది.
 
-android.obsidian.bringingnotes =
-    { $done ->
-        [one] { $total } లో { $done } నోట్ తీసుకువస్తోంది
-       *[other] { $total } లో { $done } నోట్‌లు తీసుకువస్తోంది
-    }
-
 android.obsidian.changes =
     { $count ->
         [one] { $count } మార్పు
@@ -828,8 +820,6 @@ android.obsidian.notes =
 android.obsidian.pauseobsidian = Obsidian‌ను పాజ్ చేయండి
 
 android.obsidian.resumeobsidian = Obsidian‌ను కొనసాగించండి
-
-android.obsidian.sinitialdonesinitialtotal = { $initialdone } / { $initialtotal } నోట్‌లు
 
 android.obsidian.somechangescouldnt = కొన్ని మార్పులు మీ జర్నల్‌లోకి వెళ్లలేకపోయాయి. అవి ఈ ఫోన్‌లోనే ఉంటాయి.
 
@@ -1008,11 +998,6 @@ android.screenshots.backfillinyourjournal =
     { $done ->
         [one] { $done } / { $total } మీ జర్నల్‌లో
        *[other] { $done } / { $total } మీ జర్నల్‌లో
-    }
-
-android.screenshots.backfillscreenshots = { $done ->
-        [one] { $total } స్క్రీన్‌షాట్‌లలో { $done } మీ జర్నల్‌లో
-       *[other] { $total } స్క్రీన్‌షాట్‌లలో { $done } మీ జర్నల్‌లో
     }
 
 android.screenshots.beforetoday = ఈ రోజుకు ముందు
@@ -1623,14 +1608,6 @@ android.folders.tile.many =
         [one] 1 ఫోల్డర్
        *[other] { $count } ఫోల్డర్‌లు
     }
-
-android.folders.tile.split = { $on } ఆన్‌లో · { $paused } పాజ్‌లో
-
-android.folders.tile.backfill = { $folder } · మొత్తం { $total }లో { $done } మీ జర్నల్‌లో ఉన్నాయి
-
-android.folders.page.backfill = మొత్తం { $total }లో { $done } అంశాలు మీ జర్నల్‌లో ఉన్నాయి
-
-android.folders.tile.waiting = { $count } సింక్ కోసం వేచి ఉన్నాయి
 
 android.folders.unpaired = మీరు జర్నల్‌ను కనెక్ట్ చేసే వరకు మార్పులు ఈ పరికరంలోనే వేచి ఉంటాయి.
 
@@ -2349,8 +2326,6 @@ android.glow.state.save.failed.storage.full = నిల్వ నిండిన
 android.glow.state.send.conflict = గ్లోను మీ జర్నల్‌కు చేర్చడం సాధ్యం కాలేదు, అది ఈ పరికరంలోనే ఉంది.
 android.pairing.different.journal.while.unreachable = ఆ కోడ్ వేరే జర్నల్‌ది, మీ ప్రస్తుత జర్నల్‌తో కనెక్ట్ కాలేదు, కాబట్టి ఏదీ మారలేదు. మీ ప్రస్తుత జర్నల్ నుండి కొత్త కోడ్‌తో మళ్ళీ ప్రయత్నించండి, లేదా వేరే జర్నల్‌ను కనెక్ట్ చేయడానికి సెట్టింగ్‌లలో ప్రస్తుత జర్నల్‌ను మర్చిపోండి.
 android.phone.notice.channel.blocked = android సెట్టింగ్‌లలో "మీ జర్నల్ నుండి" నోటిఫికేషన్ వర్గం మ్యూట్ అయి ఉంది.
-android.phone.notice.device.phone = ఈ ఫోన్
-android.phone.notice.device.tablet = ఈ టాబ్లెట్
 android.phone.notice.history.caughtup = అన్నీ తాజాగా ఉన్నాయి. అలర్ట్‌లు ఆఫ్‌లో ఉన్నా పనిచేస్తుంది.
 android.phone.notice.history.connection = కనెక్షన్ వివరాలు
 android.phone.notice.history.failed = నోటిఫికేషన్ చరిత్ర తెరవడం సాధ్యం కాలేదు.
@@ -2362,19 +2337,15 @@ android.phone.notice.history.open = నోటిఫికేషన్ చరి�
 android.phone.notice.history.pair = జర్నల్‌ను పెయిరింగ్ చేయండి
 android.phone.notice.history.section = నోటిఫికేషన్ చరిత్ర
 android.phone.notice.history.unpaired = నోటిఫికేషన్ చరిత్రను చదవడానికి ముందుగా జర్నల్‌ను పెయిరింగ్ చేయండి.
-android.phone.notice.history.unread = మీ జర్నల్‌లో { $count } చదవనివి ఉన్నాయి. అలర్ట్‌లు ఆఫ్‌లో ఉన్నా పనిచేస్తుంది.
 android.phone.notice.local.off = ఆఫ్. నోటిఫికేషన్ చరిత్రలో మీరు ప్రతి నోటిఫికేషన్‌ను ఇంకా చదవవచ్చు.
-android.phone.notice.local.on = ఆన్. కొత్త నోటిఫికేషన్‌లు { $device } లో కనిపిస్తాయి, వేరే చోట చదివిన తర్వాత మీ తదుపరి సింక్‌లో క్లియర్ అవుతాయి.
 android.phone.notice.local.phone = ఈ ఫోన్‌లో నోటిఫికేషన్‌లు
 android.phone.notice.local.tablet = ఈ టాబ్లెట్‌లో నోటిఫికేషన్‌లు
 android.phone.notice.local.toggle = మీ జర్నల్ నుండి అలర్ట్‌లు
 android.phone.notice.perm.cta = android సెట్టింగ్‌లు తెరవండి
 android.phone.notice.perm.denied = solstone కోసం android నోటిఫికేషన్‌లు ఆఫ్‌లో ఉన్నాయి.
 android.phone.notice.test.failed = పరీక్ష నోటిఫికేషన్ పంపడం సాధ్యం కాలేదు.
-android.phone.notice.test.sent = { $device } కోసం పరీక్షను అభ్యర్థించారు.
 android.phone.notice.up.choose = డెలివరీ యాప్ ఎంచుకోండి
 android.phone.notice.up.insecure = ఈ డెలివరీ చిరునామా HTTPS వాడటం లేదు. మీ డెలివరీ యాప్‌లో సురక్షిత సర్వర్‌ను ఎంచుకోండి.
-android.phone.notice.up.missing = { $device } లో బ్యాక్‌గ్రౌండ్ అలర్ట్‌లు పొందడానికి ntfy వంటి UnifiedPush డెలివరీ యాప్‌ను ఇన్‌స్టాల్ చేయండి.
 android.phone.notice.up.ready = { $delivery_app } ద్వారా చేరవేత
 android.phone.notice.up.stopped = { $delivery_app } స్పందించడం ఆగింది. దాన్ని ఒకసారి తెరవండి లేదా మరో డెలివరీ యాప్ ఎంచుకోండి.
 android.phone.notifications.earlier = మునుపటి నోటీసులు

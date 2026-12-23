@@ -1,0 +1,16 @@
+{
+  "description": "Under the switch for alerts from the journal, while it is on.",
+  "context": "the solstone app, to the owner, on a phone. a tablet has its own message, android.phone.notice.local.on.tablet. 'on' describes the alerts.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 150,
+  "source_revision": "6d2ae89b961ecf2b2a9baf3d0fead09a36db677635a504925cfc258ecbc4021a",
+  "risk": "routine",
+  "auto_merge": true
+}

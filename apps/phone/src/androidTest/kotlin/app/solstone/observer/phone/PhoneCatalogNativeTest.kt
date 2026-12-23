@@ -13,6 +13,7 @@ import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.PushRenderCall
 import app.solstone.core.push.parsePushCatalog
+import app.solstone.core.watch.courier.WatchSourcePageModel
 import app.solstone.observer.formfactor.shared.AndroidPhoneText
 import org.junit.Assert.*
 import org.junit.Test
@@ -59,6 +60,26 @@ class PhoneCatalogNativeTest {
         } finally {
             PhoneText.reader = savedReader
             PhoneText.locale = savedLocale
+        }
+    }
+
+    @Test fun aWatchDateBeforeTodayReadsInTheOrderOfTheLanguage() {
+        val savedReader = PhoneText.reader
+        val savedLocale = PhoneText.locale
+        val savedPattern = PhoneText.monthDayPattern
+        try {
+            val contact = java.time.Instant.parse("2026-12-22T12:00:00Z").toEpochMilli()
+            fun read(locale: Locale): String {
+                AndroidPhoneText(app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(locale) })).install()
+                return WatchSourcePageModel.formatLastContactShort(contact, contact + 3 * 86_400_000L)
+            }
+            assertEquals("Dec 22", read(Locale.US))
+            assertTrue(read(Locale.GERMAN).startsWith("22"))
+            assertEquals("12月22日", read(Locale.forLanguageTag("zh-Hans")))
+        } finally {
+            PhoneText.reader = savedReader
+            PhoneText.locale = savedLocale
+            PhoneText.monthDayPattern = savedPattern
         }
     }
 

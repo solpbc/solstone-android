@@ -27,6 +27,8 @@ object PhoneText {
         String.format(Locale.US, forms[if (quantity == 1) "one" else "other"] ?: forms.getValue("other"), *args)
     }
     @Volatile var locale: () -> Locale = { Locale.US }
+    /** A short month and day in the order a language writes them. The Android application installs Android's own. */
+    @Volatile var monthDayPattern: (Locale) -> String = { "MMM d" }
 }
 
 fun interface PhoneTextReader {

@@ -24,8 +24,6 @@ android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = conservé sur ta montre
 
-android.wear.hours.minutes.short = { $hours } h { $minutes } min
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken = { $count ->
@@ -809,12 +807,6 @@ android.obsidian.anotherdevice = un autre appareil
 
 android.obsidian.anotherdevicehassynced = un autre appareil a synchronisé un coffre portant ce nom.
 
-android.obsidian.bringingnotes = { $done ->
-    [one] importation de notes : { $done } sur { $total }
-    [many] importation de notes : { $done } sur { $total }
-    *[other] importation de notes : { $done } sur { $total }
-}
-
 android.obsidian.changes = { $count ->
     [one] { $count } modification
     [many] { $count } de modifications
@@ -858,8 +850,6 @@ android.obsidian.notes = { $count ->
 android.obsidian.pauseobsidian = mettre Obsidian en pause
 
 android.obsidian.resumeobsidian = reprendre Obsidian
-
-android.obsidian.sinitialdonesinitialtotal = { $initialdone } sur { $initialtotal } notes
 
 android.obsidian.somechangescouldnt = certaines modifications n’ont pas pu entrer dans ton journal. elles restent sur ce téléphone.
 
@@ -1037,12 +1027,6 @@ android.screenshots.backfillinyourjournal = { $done ->
     [one] { $done } sur { $total } dans ton journal
     [many] { $done } sur { $total } dans ton journal
     *[other] { $done } sur { $total } dans ton journal
-}
-
-android.screenshots.backfillscreenshots = { $done ->
-    [one] captures d’écran dans ton journal : { $done } sur { $total }
-    [many] captures d’écran dans ton journal : { $done } sur { $total }
-    *[other] captures d’écran dans ton journal : { $done } sur { $total }
 }
 
 android.screenshots.beforetoday = d’avant aujourd’hui
@@ -1652,14 +1636,6 @@ android.folders.tile.many = { $count ->
     [many] { $count } de dossiers
     *[other] { $count } dossiers
 }
-
-android.folders.tile.split = actifs : { $on } · en pause : { $paused }
-
-android.folders.tile.backfill = { $folder } · { $done } sur { $total } dans ton journal
-
-android.folders.page.backfill = éléments dans ton journal : { $done } sur { $total }
-
-android.folders.tile.waiting = { $count } en attente de synchronisation
 
 android.folders.unpaired = les modifications restent sur cet appareil jusqu’à ce que tu connectes un journal.
 
@@ -2364,8 +2340,6 @@ android.glow.state.save.failed.storage.full = impossible d’enregistrer une lue
 android.glow.state.send.conflict = une lueur n’a pas pu être ajoutée à ton journal et est restée sur cet appareil.
 android.pairing.different.journal.while.unreachable = ce code correspond à un autre journal, et ton journal actuel n’a pas pu être joint ; rien n’a donc changé. réessaie avec un nouveau code de ton journal actuel, ou dissocie-le dans les paramètres pour en connecter un autre.
 android.phone.notice.channel.blocked = la catégorie de notifications "de ton journal" est coupée dans les paramètres android.
-android.phone.notice.device.phone = ce téléphone
-android.phone.notice.device.tablet = cette tablette
 android.phone.notice.history.caughtup = tout est à jour. ça fonctionne même quand les alertes sont désactivées.
 android.phone.notice.history.connection = détails de connexion
 android.phone.notice.history.failed = impossible d’ouvrir l’historique des notifications.
@@ -2377,19 +2351,15 @@ android.phone.notice.history.open = ouvrir l’historique des notifications
 android.phone.notice.history.pair = associer un journal
 android.phone.notice.history.section = historique des notifications
 android.phone.notice.history.unpaired = associe d’abord un journal pour lire l’historique des notifications.
-android.phone.notice.history.unread = { $count } à lire dans ton journal. ça fonctionne même quand les alertes sont désactivées.
 android.phone.notice.local.off = désactivées. tu peux encore lire chaque notification dans l’historique des notifications.
-android.phone.notice.local.on = activées. les nouvelles notifications apparaissent sur { $device } et s’effacent à la prochaine synchronisation après lecture ailleurs.
 android.phone.notice.local.phone = notifications sur ce téléphone
 android.phone.notice.local.tablet = notifications sur cette tablette
 android.phone.notice.local.toggle = alertes de ton journal
 android.phone.notice.perm.cta = ouvrir les paramètres android
 android.phone.notice.perm.denied = les notifications android sont désactivées pour solstone.
 android.phone.notice.test.failed = impossible d’envoyer une notification de test.
-android.phone.notice.test.sent = test demandé pour { $device }.
 android.phone.notice.up.choose = choisir l’app d’acheminement
 android.phone.notice.up.insecure = cette adresse d’acheminement n’utilise pas HTTPS. choisis un serveur sécurisé dans ton app d’acheminement.
-android.phone.notice.up.missing = installe une app d’acheminement UnifiedPush comme ntfy pour recevoir des alertes en arrière-plan sur { $device }.
 android.phone.notice.up.ready = acheminées par { $delivery_app }
 android.phone.notice.up.stopped = { $delivery_app } ne répond plus. ouvre-la une fois ou choisis une autre app d’acheminement.
 android.phone.notifications.earlier = avis précédents

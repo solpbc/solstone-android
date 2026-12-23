@@ -24,8 +24,6 @@ android.wear.header.spoken = { $status }，{ $duration }
 
 android.wear.held.on.your.watch = 暂留在你的手表上
 
-android.wear.hours.minutes.short = { $hours } 小时 { $minutes } 分钟
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken =
@@ -784,11 +782,6 @@ android.obsidian.anotherdevice = 另一台设备
 
 android.obsidian.anotherdevicehassynced = 另一台设备已同步一个同名仓库。
 
-android.obsidian.bringingnotes =
-    { $done ->
-   *[other] 正在导入笔记：{ $done } / { $total } 条
-    }
-
 android.obsidian.changes =
     { $count ->
    *[other] { $count } 个更改
@@ -830,8 +823,6 @@ android.obsidian.notes =
 android.obsidian.pauseobsidian = 暂停 Obsidian
 
 android.obsidian.resumeobsidian = 恢复 Obsidian 同步
-
-android.obsidian.sinitialdonesinitialtotal = { $initialdone } / { $initialtotal } 条笔记
 
 android.obsidian.somechangescouldnt = 有些更改未能进入你的 journal。它们留在这台手机上。
 
@@ -1007,11 +998,6 @@ android.screenshots.allowaccess = 在下一步的界面上点按“使用此文�
 android.screenshots.backfillinyourjournal =
     { $done ->
    *[other] 你的 journal 里已有 { $done } / { $total }
-    }
-
-android.screenshots.backfillscreenshots =
-    { $done ->
-   *[other] 你的 journal 里已有 { $done } / { $total } 张截图
     }
 
 android.screenshots.beforetoday = 今天之前
@@ -1611,14 +1597,6 @@ android.folders.tile.many =
     { $count ->
    *[other] { $count } 个文件夹
     }
-
-android.folders.tile.split = { $on } 个已开启 · { $paused } 个已暂停
-
-android.folders.tile.backfill = { $folder } · 你的 journal 里已有 { $done } / { $total }
-
-android.folders.page.backfill = 你的 journal 里已有 { $done } / { $total } 项
-
-android.folders.tile.waiting = { $count } 项等待同步
 
 android.folders.unpaired = 更改会在这台设备上等待，直到你连接 journal。
 
@@ -2275,8 +2253,6 @@ android.glow.state.save.failed.storage.full = 存储空间已满，无法保存 
 android.glow.state.send.conflict = 无法将 glow 添加到你的 journal，已留在这台设备上。
 android.pairing.different.journal.while.unreachable = 该配对码属于另一个 journal，而且目前连不上你当前的 journal，因此没有任何更改。使用来自当前 journal 的新配对码重试，或在设置中忘记当前 journal 后连接另一个。
 android.phone.notice.channel.blocked = 在 android 设置中，“来自你的 journal”通知类别已静音。
-android.phone.notice.device.phone = 这台手机
-android.phone.notice.device.tablet = 这台平板电脑
 android.phone.notice.history.caughtup = 已全部跟上。即使关闭提醒也可用。
 android.phone.notice.history.connection = 连接详细信息
 android.phone.notice.history.failed = 无法打开通知历史。
@@ -2288,19 +2264,15 @@ android.phone.notice.history.open = 打开通知历史
 android.phone.notice.history.pair = 配对 journal
 android.phone.notice.history.section = 通知历史
 android.phone.notice.history.unpaired = 先配对 journal，再查看通知历史。
-android.phone.notice.history.unread = 你的 journal 里有 { $count } 条未读。即使关闭提醒也可用。
 android.phone.notice.local.off = 已关闭。你仍可在通知历史中查看每条通知。
-android.phone.notice.local.on = 已开启。新通知会显示在 { $device } 上；在别处查看后，下次同步时会清除。
 android.phone.notice.local.phone = 这台手机上的通知
 android.phone.notice.local.tablet = 这台平板电脑上的通知
 android.phone.notice.local.toggle = 来自你的 journal 的提醒
 android.phone.notice.perm.cta = 打开 android 设置
 android.phone.notice.perm.denied = solstone 的 android 通知已关闭。
 android.phone.notice.test.failed = 无法发送测试通知。
-android.phone.notice.test.sent = 已请求向 { $device } 发送测试通知。
 android.phone.notice.up.choose = 选择送达应用
 android.phone.notice.up.insecure = 此送达地址未使用 HTTPS。在你的送达应用中选择安全的服务器。
-android.phone.notice.up.missing = 安装 UnifiedPush 送达应用（例如 ntfy），以便在 { $device } 上接收后台提醒。
 android.phone.notice.up.ready = 由 { $delivery_app } 送达
 android.phone.notice.up.stopped = { $delivery_app } 已停止响应。打开一次，或选择其他送达应用。
 android.phone.notifications.earlier = 较早的通知

@@ -24,8 +24,6 @@ android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = आपकी घड़ी पर सहेजा गया
 
-android.wear.hours.minutes.short = { $hours } घंटे { $minutes } मिनट
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken = { $count ->
@@ -785,11 +783,6 @@ android.obsidian.anotherdevice = दूसरा डिवाइस
 
 android.obsidian.anotherdevicehassynced = किसी दूसरे डिवाइस ने इसी नाम का वॉल्ट सिंक किया है।
 
-android.obsidian.bringingnotes = { $done ->
-    [one] { $total } में से { $done } नोट लिए जा रहे हैं
-   *[other] { $total } में से { $done } नोट लिए जा रहे हैं
-    }
-
 android.obsidian.changes = { $count ->
     [one] { $count } बदलाव
    *[other] { $count } बदलाव
@@ -831,8 +824,6 @@ android.obsidian.notes = { $count ->
 android.obsidian.pauseobsidian = Obsidian रोकें
 
 android.obsidian.resumeobsidian = Obsidian फिर शुरू करें
-
-android.obsidian.sinitialdonesinitialtotal = { $initialtotal } में से { $initialdone } नोट
 
 android.obsidian.somechangescouldnt = कुछ बदलाव आपके जर्नल में नहीं जा सके। वे इसी फ़ोन पर रहते हैं।
 
@@ -1007,11 +998,6 @@ android.screenshots.allowaccess = अगली स्क्रीन पर "इ
 android.screenshots.backfillinyourjournal = { $done ->
     [one] { $total } में से { $done } आपके जर्नल में
    *[other] { $total } में से { $done } आपके जर्नल में
-    }
-
-android.screenshots.backfillscreenshots = { $done ->
-    [one] { $total } में से { $done } स्क्रीनशॉट आपके जर्नल में
-   *[other] { $total } में से { $done } स्क्रीनशॉट आपके जर्नल में
     }
 
 android.screenshots.beforetoday = आज से पहले के
@@ -1612,14 +1598,6 @@ android.folders.tile.many = { $count ->
     [one] 1 फ़ोल्डर
    *[other] { $count } फ़ोल्डर
     }
-
-android.folders.tile.split = { $on } चालू · { $paused } रुके
-
-android.folders.tile.backfill = { $folder } · { $total } में से { $done } आपके जर्नल में
-
-android.folders.page.backfill = { $total } में से { $done } आइटम आपके जर्नल में
-
-android.folders.tile.waiting = { $count } सिंक की प्रतीक्षा में
 
 android.folders.unpaired = जर्नल से कनेक्ट करने तक बदलाव इसी डिवाइस पर इंतज़ार में रहते हैं।
 
@@ -2291,8 +2269,6 @@ android.glow.state.save.failed.storage.full = स्टोरेज भर ज�
 android.glow.state.send.conflict = ग्लो आपके जर्नल में जोड़ा नहीं जा सका और इस डिवाइस पर बना रहा।
 android.pairing.different.journal.while.unreachable = यह कोड किसी दूसरे जर्नल का है और आपके मौजूदा जर्नल से कनेक्शन नहीं बन सका, इसलिए कुछ बदला नहीं है। अपने मौजूदा जर्नल के किसी नए कोड से फिर कोशिश करें, या कोई दूसरा जर्नल कनेक्ट करने के लिए सेटिंग्स में इस जर्नल से जोड़ी हटाएँ।
 android.phone.notice.channel.blocked = android सेटिंग्स में "आपके जर्नल से" सूचना श्रेणी म्यूट है।
-android.phone.notice.device.phone = यह फ़ोन
-android.phone.notice.device.tablet = यह टैबलेट
 android.phone.notice.history.caughtup = सब पूरा है। अलर्ट बंद होने पर भी काम करता है।
 android.phone.notice.history.connection = कनेक्शन का विवरण
 android.phone.notice.history.failed = सूचना इतिहास खुल नहीं सका।
@@ -2304,19 +2280,15 @@ android.phone.notice.history.open = सूचना इतिहास खोल
 android.phone.notice.history.pair = जर्नल की जोड़ी बनाएँ
 android.phone.notice.history.section = सूचना इतिहास
 android.phone.notice.history.unpaired = सूचना इतिहास पढ़ने के लिए पहले जर्नल की जोड़ी बनाएँ।
-android.phone.notice.history.unread = आपके जर्नल में { $count } अपठित हैं। अलर्ट बंद होने पर भी काम करता है।
 android.phone.notice.local.off = बंद है। सूचना इतिहास में हर सूचना अब भी पढ़ी जा सकती है।
-android.phone.notice.local.on = चालू है। नई सूचनाएँ { $device } पर दिखती हैं और कहीं और पढ़े जाने के बाद अगले सिंक पर हट जाती हैं।
 android.phone.notice.local.phone = इस फ़ोन पर सूचनाएँ
 android.phone.notice.local.tablet = इस टैबलेट पर सूचनाएँ
 android.phone.notice.local.toggle = आपके जर्नल से अलर्ट
 android.phone.notice.perm.cta = android सेटिंग्स खोलें
 android.phone.notice.perm.denied = solstone के लिए android सूचनाएँ बंद हैं।
 android.phone.notice.test.failed = जाँच सूचना भेजी नहीं जा सकी।
-android.phone.notice.test.sent = { $device } के लिए जाँच का अनुरोध भेजा गया।
 android.phone.notice.up.choose = डिलीवरी ऐप चुनें
 android.phone.notice.up.insecure = यह डिलीवरी पता HTTPS इस्तेमाल नहीं कर रहा है। अपने डिलीवरी ऐप में सुरक्षित सर्वर चुनें।
-android.phone.notice.up.missing = { $device } पर बैकग्राउंड अलर्ट पाने के लिए ntfy जैसा कोई UnifiedPush डिलीवरी ऐप इंस्टॉल करें।
 android.phone.notice.up.ready = { $delivery_app } से पहुँचाया गया
 android.phone.notice.up.stopped = { $delivery_app } ने जवाब देना बंद कर दिया। इसे एक बार खोलें या कोई दूसरा डिलीवरी ऐप चुनें।
 android.phone.notifications.earlier = पुरानी सूचनाएँ

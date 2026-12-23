@@ -575,7 +575,6 @@ fun PhoneNotificationsPane(
 ) {
     val context = LocalContext.current
     val openNtfy = onGetNtfy ?: { url -> context.openUrl(url) }
-    val device = phoneText(if (tablet) "android.phone.notice.device.tablet" else "android.phone.notice.device.phone")
     val door = LocalPhoneNoticeDoor.current
     if (!door.controlsAvailable) {
         PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.Notifications) }) {
@@ -685,7 +684,7 @@ fun PhoneNotificationsPane(
                 label = phoneText("android.phone.notice.local.toggle"),
                 subLine = if (noticeToggleShowsSupportCopy(paired, door.historySupported)) {
                     if (journalPushOn) {
-                        phoneText("android.phone.notice.local.on", "device" to device)
+                        phoneText(if (tablet) "android.phone.notice.local.on.tablet" else "android.phone.notice.local.on.phone")
                     } else {
                         phoneText("android.phone.notice.local.off")
                     }
@@ -732,7 +731,7 @@ fun PhoneNotificationsPane(
                     PhoneJournalNotificationRow.NeedsDeliveryApp -> {
                         PaneRowDivider()
                         NoticeSentence(
-                            phoneText("android.phone.notice.up.missing", "device" to device),
+                            phoneText(if (tablet) "android.phone.notice.up.missing.tablet" else "android.phone.notice.up.missing.phone"),
                             "notice-up-missing",
                         )
                         PaneRowDivider()
@@ -782,7 +781,7 @@ fun PhoneNotificationsPane(
         if (note.failed) {
             PaneNote(phoneText("android.phone.notice.test.failed"))
         } else if (note.sent) {
-            PaneNote(phoneText("android.phone.notice.test.sent", "device" to device))
+            PaneNote(phoneText(if (tablet) "android.phone.notice.test.sent.tablet" else "android.phone.notice.test.sent.phone"))
         }
         PaneNote(phoneText("android.shelf.when.there.s.something.worth"))
         PaneNote(phoneText("android.push.short.heads.up.never.content"))

@@ -1,0 +1,16 @@
+{
+  "description": "Under the alerts switch when no app that can deliver alerts is installed.",
+  "context": "the solstone app, to the owner, on a tablet. a phone has its own message, android.phone.notice.up.missing.phone. UnifiedPush and ntfy are names.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "ee17b335984c92ecbc218171dfe766ed5ea282c364c74803b1016953ca952b49",
+  "risk": "routine",
+  "auto_merge": true
+}

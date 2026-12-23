@@ -24,7 +24,11 @@ android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = held on your watch
 
-android.wear.hours.minutes.short = { $hours }h { $minutes }m
+android.wear.hours.short =
+    { $count ->
+        [one] { $count }h
+       *[other] { $count }h
+    }
 
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
@@ -527,9 +531,9 @@ android.obsidian.accessvaultlostchoose = access to this vault was lost. choose t
 android.obsidian.androidmaydelaybackground = android may delay background checks. after force-stopping the app, open it to start checking again.
 android.obsidian.anotherdevice = another device
 android.obsidian.anotherdevicehassynced = another device has synced a vault with this name.
-android.obsidian.bringingnotes =
-    { $done ->
-        [one] bringing in { $done } of { $total } notes
+android.obsidian.bringingcount =
+    { $total ->
+        [one] bringing in { $done } of { $total } note
        *[other] bringing in { $done } of { $total } notes
     }
 android.obsidian.changes =
@@ -558,7 +562,11 @@ android.obsidian.notes =
     }
 android.obsidian.pauseobsidian = pause Obsidian
 android.obsidian.resumeobsidian = resume Obsidian
-android.obsidian.sinitialdonesinitialtotal = { $initialdone } of { $initialtotal } notes
+android.obsidian.firstsynccount =
+    { $total ->
+        [one] { $done } of { $total } note
+       *[other] { $done } of { $total } notes
+    }
 android.obsidian.somechangescouldnt = some changes couldn't go into your journal. they stay on this phone.
 android.obsidian.somenotescouldnt = some notes couldn't be read. they will be checked again.
 android.obsidian.toolarge =
@@ -628,7 +636,6 @@ android.phone.notifications.not.ready = couldn't open earlier notices
 android.phone.notifications.unsupported = this journal can't show earlier notices
 android.phone.notice.history.section = notification history
 android.phone.notice.history.open = open notification history
-android.phone.notice.history.unread = { $count } unread in your journal. works even when alerts are off.
 android.phone.notice.history.caughtup = all caught up. works even when alerts are off.
 android.phone.notice.history.unpaired = pair a journal first to read notification history.
 android.phone.notice.history.pair = pair a journal
@@ -641,19 +648,20 @@ android.phone.notice.history.item = couldn't open that notification.
 android.phone.notice.local.phone = notifications on this phone
 android.phone.notice.local.tablet = notifications on this tablet
 android.phone.notice.local.toggle = alerts from your journal
-android.phone.notice.local.on = on. new notifications appear on { $device } and clear on your next sync after you read them elsewhere.
+android.phone.notice.local.on.phone = on. new notifications appear on this phone and clear on your next sync after you read them elsewhere.
+android.phone.notice.local.on.tablet = on. new notifications appear on this tablet and clear on your next sync after you read them elsewhere.
 android.phone.notice.local.off = off. you can still read every notification in notification history.
-android.phone.notice.device.phone = this phone
-android.phone.notice.device.tablet = this tablet
 android.phone.notice.perm.denied = android notifications are turned off for solstone.
 android.phone.notice.channel.blocked = the "from your journal" notification category is muted in android settings.
 android.phone.notice.perm.cta = open android settings
 android.phone.notice.up.ready = delivered by { $delivery_app }
-android.phone.notice.up.missing = install a UnifiedPush delivery app such as ntfy to receive background alerts on { $device }.
+android.phone.notice.up.missing.phone = install a UnifiedPush delivery app such as ntfy to receive background alerts on this phone.
+android.phone.notice.up.missing.tablet = install a UnifiedPush delivery app such as ntfy to receive background alerts on this tablet.
 android.phone.notice.up.choose = choose delivery app
 android.phone.notice.up.stopped = { $delivery_app } stopped responding. open it once or choose another delivery app.
 android.phone.notice.up.insecure = this delivery address isn't using HTTPS. choose a secure server in your delivery app.
-android.phone.notice.test.sent = test requested for { $device }.
+android.phone.notice.test.sent.phone = test requested for this phone.
+android.phone.notice.test.sent.tablet = test requested for this tablet.
 android.phone.notice.test.failed = couldn't send a test notification.
 android.phone.open.any.source.change.what = open any source to change what it does, and to add or remove its tile.
 android.phone.pdf = PDF
@@ -692,9 +700,9 @@ android.screenshots.backfillinyourjournal =
         [one] { $done } of { $total } in your journal
        *[other] { $done } of { $total } in your journal
     }
-android.screenshots.backfillscreenshots =
-    { $done ->
-        [one] { $done } of { $total } screenshots in your journal
+android.screenshots.backfillcount =
+    { $total ->
+        [one] { $done } of { $total } screenshot in your journal
        *[other] { $done } of { $total } screenshots in your journal
     }
 android.screenshots.beforetoday = from before today
@@ -1898,10 +1906,31 @@ android.folders.tile.many =
         [one] 1 folder
        *[other] { $count } folders
     }
-android.folders.tile.split = { $on } on · { $paused } paused
-android.folders.tile.backfill = { $folder } · { $done } of { $total } in your journal
-android.folders.page.backfill = { $done } of { $total } items in your journal
-android.folders.tile.waiting = { $count } waiting to sync
+android.folders.oncount =
+    { $count ->
+        [one] { $count } on
+       *[other] { $count } on
+    }
+android.folders.pausedcount =
+    { $count ->
+        [one] { $count } paused
+       *[other] { $count } paused
+    }
+android.folders.tile.backfillcount =
+    { $done ->
+        [one] { $folder } · { $done } of { $total } in your journal
+       *[other] { $folder } · { $done } of { $total } in your journal
+    }
+android.folders.page.backfillcount =
+    { $total ->
+        [one] { $done } of { $total } item in your journal
+       *[other] { $done } of { $total } items in your journal
+    }
+android.folders.tile.waitingcount =
+    { $count ->
+        [one] { $count } waiting to sync
+       *[other] { $count } waiting to sync
+    }
 android.folders.unpaired = changes wait on this device until you connect a journal.
 android.folders.journal.update = waiting for a journal update. changes wait on this device.
 android.folders.finish.setup = finish setting up { $folder }.

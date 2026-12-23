@@ -197,6 +197,10 @@
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e68656164696e67">"क्या आता है"</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e">"शामिल करने के लिए कम से कम एक प्रकार चुनें।"</string>
   <string name="m616e64726f69642e666f6c646572732e6f66662e726561736f6e">"यह फ़ोल्डर बंद है। आपके जर्नल में पहले से मौजूद डेटा वहीं रहता है।"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e6f6e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ on"</item>
+    <item quantity="other">"⁨%1$s⁩ on"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e6f70656e2e666f6c646572">"⁨%1$s⁩ खोलें"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e626f6479">"दोनों जगह मौजूद फ़ाइलें आपके जर्नल में दो बार आ सकती हैं। कोई दूसरा फ़ोल्डर चुनें या यही फ़ोल्डर इस्तेमाल करें।"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e66616374">"⁨%1$s⁩ से कुछ हिस्सा साझा है।"</string>
@@ -205,8 +209,15 @@
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f6273696469616e">"आपका Obsidian वॉल्ट (⁨%1$s⁩)"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f76657272696465">"फिर भी यह फ़ोल्डर इस्तेमाल करें"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473">"आपका स्क्रीनशॉट फ़ोल्डर (⁨%1$s⁩)"</string>
-  <string name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c">"⁨%2$s⁩ में से ⁨%1$s⁩ आइटम आपके जर्नल में"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ item in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ items in your journal"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7061757365642e726561736f6e">"आपने इस फ़ोल्डर का सिंक रोक दिया है। आपके फिर शुरू करने तक बदलाव इसी डिवाइस पर इंतज़ार में रहते हैं।"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706175736564636f756e74">
+    <item quantity="one">"⁨%1$s⁩ paused"</item>
+    <item quantity="other">"⁨%1$s⁩ paused"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373">"solstone ऐप अभी ⁨%1$s⁩ की फ़ोटो नहीं पढ़ सकता। फिर शुरू करने के लिए फ़ोल्डर दोबारा चुनें।"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b">"⁨%1$s⁩ में फ़ोटो की जाँच पूरी नहीं हो सकी। फिर कोशिश करने के लिए अभी जाँचें।"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e63686f6f73652e696e2e6a6f75726e616c">"चुनें कि क्या आए"</string>
@@ -344,14 +355,19 @@
   <string name="m616e64726f69642e666f6c646572732e72656d6f76652e7469746c65">"⁨%1$s⁩ को solstone ऐप से हटाएँ?"</string>
   <string name="m616e64726f69642e666f6c646572732e736f757263652e6c6162656c">"फ़ोल्डर"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79">"⁨%1$s⁩ फ़ोल्डरों पर ध्यान देने की ज़रूरत"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c">"⁨%1$s⁩ · ⁨%3$s⁩ में से ⁨%2$s⁩ आपके जर्नल में"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6d616e79">
     <item quantity="one">"1 फ़ोल्डर"</item>
     <item quantity="other">"⁨%1$s⁩ फ़ोल्डर"</item>
   </plurals>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e73706c6974">"⁨%1$s⁩ चालू · ⁨%2$s⁩ रुके"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e74776f">"⁨%1$s⁩, ⁨%2$s⁩"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67">"⁨%1$s⁩ सिंक की प्रतीक्षा में"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67636f756e74">
+    <item quantity="one">"⁨%1$s⁩ waiting to sync"</item>
+    <item quantity="other">"⁨%1$s⁩ waiting to sync"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6666">"बंद करें"</string>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6e">"चालू करें"</string>
   <string name="m616e64726f69642e666f6c646572732e756e706169726564">"जर्नल से कनेक्ट करने तक बदलाव इसी डिवाइस पर इंतज़ार में रहते हैं।"</string>
@@ -786,9 +802,9 @@
   <string name="m616e64726f69642e6f6273696469616e2e616e64726f69646d617964656c61796261636b67726f756e64">"android बैकग्राउंड में होने वाली जाँच में देरी कर सकता है। ऐप को ज़बरदस्ती बंद करने के बाद जाँच फिर शुरू करने के लिए उसे खोलें।"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f74686572646576696365">"दूसरा डिवाइस"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f7468657264657669636568617373796e636564">"किसी दूसरे डिवाइस ने इसी नाम का वॉल्ट सिंक किया है।"</string>
-  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e676e6f746573">
-    <item quantity="one">"⁨%2$s⁩ में से ⁨%1$s⁩ नोट लिए जा रहे हैं"</item>
-    <item quantity="other">"⁨%2$s⁩ में से ⁨%1$s⁩ नोट लिए जा रहे हैं"</item>
+  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74">
+    <item quantity="one">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
+    <item quantity="other">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
   </plurals>
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
     <item quantity="one">"⁨%1$s⁩ बदलाव"</item>
@@ -803,6 +819,10 @@
   <string name="m616e64726f69642e6f6273696469616e2e636f6e74696e7565">"जारी रखें"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6561726c69657264617465">"इससे पहले की तारीख"</string>
   <string name="m616e64726f69642e6f6273696469616e2e666972737473796e63">"पहला सिंक"</string>
+  <plurals name="m616e64726f69642e6f6273696469616e2e666972737473796e63636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
+  </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"यह फ़ोल्डर Obsidian वॉल्ट नहीं है। अपने वॉल्ट का फ़ोल्डर चुनें।"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"इन नोट को जोड़ने से पहले आपके जर्नल को अपडेट करना ज़रूरी है। बदलाव इसी फ़ोन पर इंतज़ार में हैं।"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6c617374636865636b6564">"आखिरी जाँच"</string>
@@ -814,7 +834,6 @@
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e">"Obsidian रोकें"</string>
   <string name="m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e">"Obsidian फिर शुरू करें"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e73696e697469616c646f6e6573696e697469616c746f74616c">"⁨%2$s⁩ में से ⁨%1$s⁩ नोट"</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"कुछ बदलाव आपके जर्नल में नहीं जा सके। वे इसी फ़ोन पर रहते हैं।"</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74">"कुछ नोट पढ़े नहीं जा सके। उनकी फिर जाँच होगी।"</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e746f6f6c61726765">
@@ -909,8 +928,6 @@
   <string name="m616e64726f69642e70686f6e652e6e6f742e686f6d65">"होम पर नहीं"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f742e6e6f77">"अभी नहीं"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564">"android सेटिंग्स में \"आपके जर्नल से\" सूचना श्रेणी म्यूट है।"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65">"यह फ़ोन"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e7461626c6574">"यह टैबलेट"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6361756768747570">"सब पूरा है। अलर्ट बंद होने पर भी काम करता है।"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e636f6e6e656374696f6e">"कनेक्शन का विवरण"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6661696c6564">"सूचना इतिहास खुल नहीं सका।"</string>
@@ -922,19 +939,21 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e70616972">"जर्नल की जोड़ी बनाएँ"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e73656374696f6e">"सूचना इतिहास"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e706169726564">"सूचना इतिहास पढ़ने के लिए पहले जर्नल की जोड़ी बनाएँ।"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e72656164">"आपके जर्नल में ⁨%1$s⁩ अपठित हैं। अलर्ट बंद होने पर भी काम करता है।"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6666">"बंद है। सूचना इतिहास में हर सूचना अब भी पढ़ी जा सकती है।"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e">"चालू है। नई सूचनाएँ ⁨%1$s⁩ पर दिखती हैं और कहीं और पढ़े जाने के बाद अगले सिंक पर हट जाती हैं।"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"on. new notifications appear on this phone and clear on your next sync after you read them elsewhere."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"on. new notifications appear on this tablet and clear on your next sync after you read them elsewhere."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65">"इस फ़ोन पर सूचनाएँ"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"इस टैबलेट पर सूचनाएँ"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65">"आपके जर्नल से अलर्ट"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461">"android सेटिंग्स खोलें"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564">"solstone के लिए android सूचनाएँ बंद हैं।"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e6661696c6564">"जाँच सूचना भेजी नहीं जा सकी।"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e74">"⁨%1$s⁩ के लिए जाँच का अनुरोध भेजा गया।"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"test requested for this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"test requested for this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e63686f6f7365">"डिलीवरी ऐप चुनें"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e696e736563757265">"यह डिलीवरी पता HTTPS इस्तेमाल नहीं कर रहा है। अपने डिलीवरी ऐप में सुरक्षित सर्वर चुनें।"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e67">"⁨%1$s⁩ पर बैकग्राउंड अलर्ट पाने के लिए ntfy जैसा कोई UnifiedPush डिलीवरी ऐप इंस्टॉल करें।"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e7265616479">"⁨%1$s⁩ से पहुँचाया गया"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e73746f70706564">"⁨%1$s⁩ ने जवाब देना बंद कर दिया। इसे एक बार खोलें या कोई दूसरा डिलीवरी ऐप चुनें।"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73">"सूचनाएँ"</string>
@@ -973,13 +992,13 @@
   <string name="m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c">"यह चालू रहने पर आप जो स्क्रीनशॉट लेते हैं, उन्हें आपके जर्नल में जोड़ता है।"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c">"सब कुछ"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373">"अगली स्क्रीन पर \"इस फ़ोल्डर का इस्तेमाल करें\" चुनें और अनुमति दें।"</string>
+  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ screenshot in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ screenshots in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c">
     <item quantity="one">"⁨%2$s⁩ में से ⁨%1$s⁩ आपके जर्नल में"</item>
     <item quantity="other">"⁨%2$s⁩ में से ⁨%1$s⁩ आपके जर्नल में"</item>
-  </plurals>
-  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c73637265656e73686f7473">
-    <item quantity="one">"⁨%2$s⁩ में से ⁨%1$s⁩ स्क्रीनशॉट आपके जर्नल में"</item>
-    <item quantity="other">"⁨%2$s⁩ में से ⁨%1$s⁩ स्क्रीनशॉट आपके जर्नल में"</item>
   </plurals>
   <string name="m616e64726f69642e73637265656e73686f74732e6265666f7265746f646179">"आज से पहले के"</string>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6272696e67696e">

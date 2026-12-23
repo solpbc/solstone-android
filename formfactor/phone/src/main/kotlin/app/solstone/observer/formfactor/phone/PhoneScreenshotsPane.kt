@@ -220,7 +220,7 @@ internal fun PhoneScreenshotsPane(
                 TextButton(onClick = binding.onPause) { Text(phoneText("android.screenshots.pause")) }
             }
             if (s.backfillTotal > 0 && s.backfillDone < s.backfillTotal) {
-                PaneNote(phoneText("android.screenshots.backfillscreenshots", "done" to s.backfillDone, "total" to s.backfillTotal))
+                PaneNote(phoneText("android.screenshots.backfillcount", "done" to s.backfillDone, "total" to s.backfillTotal))
             }
             if (s.enabled && s.capability == false) PaneNote(S21)
         }

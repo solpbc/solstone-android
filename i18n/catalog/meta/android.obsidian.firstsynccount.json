@@ -1,0 +1,31 @@
+{
+  "description": "The first sync of the owner's Obsidian notes: done notes out of total so far. The choice is on total, so 'notes' has to agree with total, not with done.",
+  "context": "the solstone app, to the owner, on the Obsidian page, beside the label android.obsidian.firstsync. done is always less than total, so with a total of 1 it reads 0 of 1.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "done",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    },
+    {
+      "name": "total",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 80,
+  "source_revision": "9806746ee8fc466ff238e212d00ce56f8efc764f7ade2837ce6805687410d581",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "total",
+    "type": "cardinal"
+  }
+}

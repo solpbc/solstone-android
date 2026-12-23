@@ -197,6 +197,10 @@
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e68656164696e67">"what comes in"</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e">"choose at least one kind to bring in."</string>
   <string name="m616e64726f69642e666f6c646572732e6f66662e726561736f6e">"this folder is off. what's already in your journal stays."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e6f6e636f756e74">
+    <item quantity="one">"%1$s on"</item>
+    <item quantity="other">"%1$s on"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e6f70656e2e666f6c646572">"open %1$s"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e626f6479">"files in both places may come into your journal twice. you can pick another folder or use this one anyway."</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e66616374">"overlaps with %1$s."</string>
@@ -205,8 +209,15 @@
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f6273696469616e">"your Obsidian vault (%1$s)"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f76657272696465">"use this folder anyway"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473">"your screenshots folder (%1$s)"</string>
-  <string name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c">"%1$s of %2$s items in your journal"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74">
+    <item quantity="one">"%1$s of %2$s item in your journal"</item>
+    <item quantity="other">"%1$s of %2$s items in your journal"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7061757365642e726561736f6e">"you paused syncing for this folder. changes wait on this device until you resume."</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706175736564636f756e74">
+    <item quantity="one">"%1$s paused"</item>
+    <item quantity="other">"%1$s paused"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373">"the solstone app can't read photos in %1$s right now. choose the folder again to resume."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b">"couldn't finish checking photos in %1$s. check now to try again."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e63686f6f73652e696e2e6a6f75726e616c">"choose what comes in"</string>
@@ -344,14 +355,19 @@
   <string name="m616e64726f69642e666f6c646572732e72656d6f76652e7469746c65">"remove %1$s from the solstone app?"</string>
   <string name="m616e64726f69642e666f6c646572732e736f757263652e6c6162656c">"folders"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79">"%1$s folders need attention"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c">"%1$s · %2$s of %3$s in your journal"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74">
+    <item quantity="one">"%1$s · %2$s of %3$s in your journal"</item>
+    <item quantity="other">"%1$s · %2$s of %3$s in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6d616e79">
     <item quantity="one">"1 folder"</item>
     <item quantity="other">"%1$s folders"</item>
   </plurals>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e73706c6974">"%1$s on · %2$s paused"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e74776f">"%1$s, %2$s"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67">"%1$s waiting to sync"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67636f756e74">
+    <item quantity="one">"%1$s waiting to sync"</item>
+    <item quantity="other">"%1$s waiting to sync"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6666">"turn off"</string>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6e">"turn on"</string>
   <string name="m616e64726f69642e666f6c646572732e756e706169726564">"changes wait on this device until you connect a journal."</string>
@@ -786,8 +802,8 @@
   <string name="m616e64726f69642e6f6273696469616e2e616e64726f69646d617964656c61796261636b67726f756e64">"android may delay background checks. after force-stopping the app, open it to start checking again."</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f74686572646576696365">"another device"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f7468657264657669636568617373796e636564">"another device has synced a vault with this name."</string>
-  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e676e6f746573">
-    <item quantity="one">"bringing in %1$s of %2$s notes"</item>
+  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74">
+    <item quantity="one">"bringing in %1$s of %2$s note"</item>
     <item quantity="other">"bringing in %1$s of %2$s notes"</item>
   </plurals>
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
@@ -803,6 +819,10 @@
   <string name="m616e64726f69642e6f6273696469616e2e636f6e74696e7565">"continue"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6561726c69657264617465">"an earlier date"</string>
   <string name="m616e64726f69642e6f6273696469616e2e666972737473796e63">"first sync"</string>
+  <plurals name="m616e64726f69642e6f6273696469616e2e666972737473796e63636f756e74">
+    <item quantity="one">"%1$s of %2$s note"</item>
+    <item quantity="other">"%1$s of %2$s notes"</item>
+  </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"this folder isn't an Obsidian vault. choose your vault's folder."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"your journal needs an update before these notes can go in. changes wait on this phone."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6c617374636865636b6564">"last checked"</string>
@@ -814,7 +834,6 @@
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e">"pause Obsidian"</string>
   <string name="m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e">"resume Obsidian"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e73696e697469616c646f6e6573696e697469616c746f74616c">"%1$s of %2$s notes"</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"some changes couldn't go into your journal. they stay on this phone."</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74">"some notes couldn't be read. they will be checked again."</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e746f6f6c61726765">
@@ -909,8 +928,6 @@
   <string name="m616e64726f69642e70686f6e652e6e6f742e686f6d65">"not on home"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f742e6e6f77">"not now"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564">"the \"from your journal\" notification category is muted in android settings."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65">"this phone"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e7461626c6574">"this tablet"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6361756768747570">"all caught up. works even when alerts are off."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e636f6e6e656374696f6e">"connection details"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6661696c6564">"couldn't open notification history."</string>
@@ -922,19 +939,21 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e70616972">"pair a journal"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e73656374696f6e">"notification history"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e706169726564">"pair a journal first to read notification history."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e72656164">"%1$s unread in your journal. works even when alerts are off."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6666">"off. you can still read every notification in notification history."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e">"on. new notifications appear on %1$s and clear on your next sync after you read them elsewhere."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"on. new notifications appear on this phone and clear on your next sync after you read them elsewhere."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"on. new notifications appear on this tablet and clear on your next sync after you read them elsewhere."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65">"notifications on this phone"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"notifications on this tablet"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65">"alerts from your journal"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461">"open android settings"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564">"android notifications are turned off for solstone."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e6661696c6564">"couldn't send a test notification."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e74">"test requested for %1$s."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"test requested for this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"test requested for this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e63686f6f7365">"choose delivery app"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e696e736563757265">"this delivery address isn't using HTTPS. choose a secure server in your delivery app."</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e67">"install a UnifiedPush delivery app such as ntfy to receive background alerts on %1$s."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e7265616479">"delivered by %1$s"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e73746f70706564">"%1$s stopped responding. open it once or choose another delivery app."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73">"notifications"</string>
@@ -973,13 +992,13 @@
   <string name="m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c">"adds the screenshots you take to your journal while this is on."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c">"all of it"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373">"on the next screen, use this folder and allow access."</string>
+  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74">
+    <item quantity="one">"%1$s of %2$s screenshot in your journal"</item>
+    <item quantity="other">"%1$s of %2$s screenshots in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c">
     <item quantity="one">"%1$s of %2$s in your journal"</item>
     <item quantity="other">"%1$s of %2$s in your journal"</item>
-  </plurals>
-  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c73637265656e73686f7473">
-    <item quantity="one">"%1$s of %2$s screenshots in your journal"</item>
-    <item quantity="other">"%1$s of %2$s screenshots in your journal"</item>
   </plurals>
   <string name="m616e64726f69642e73637265656e73686f74732e6265666f7265746f646179">"from before today"</string>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6272696e67696e">

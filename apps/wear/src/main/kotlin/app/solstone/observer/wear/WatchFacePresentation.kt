@@ -114,7 +114,9 @@ internal object WatchFacePresenter {
         if (s < 60) return copy.text(WatchMessage.SECONDS_SHORT, copy.number(s))
         val m = s / 60
         return if (m < 60) copy.text(WatchMessage.MINUTES_SHORT, copy.number(m))
-        else copy.text(WatchMessage.HOURS_MINUTES_SHORT, copy.number(m / 60), copy.number(m % 60))
+        else copy.text(WatchMessage.HOURS_MINUTES_SPOKEN,
+            copy.quantity(WatchMessage.HOURS_SHORT, (m / 60).toInt(), copy.number(m / 60)),
+            copy.text(WatchMessage.MINUTES_SHORT, copy.number(m % 60)))
     }
 
     fun elapsedSpoken(seconds: Long, copy: WatchCopy): String {

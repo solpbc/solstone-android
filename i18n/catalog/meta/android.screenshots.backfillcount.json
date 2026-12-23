@@ -1,0 +1,31 @@
+{
+  "description": "How far bringing in older screenshots has got: done screenshots out of total are in the journal. The choice is on total, so 'screenshots' has to agree with total, not with done.",
+  "context": "the solstone app, to the owner, on the screenshots page. done is always less than total, so with a total of 1 it reads 0 of 1.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [
+    {
+      "name": "done",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    },
+    {
+      "name": "total",
+      "type": "cardinal",
+      "numeric_style": "ungrouped"
+    }
+  ],
+  "format_intent": "cardinal",
+  "max_length": 138,
+  "source_revision": "d430dfa510a35cc16e223408e07cac3f76d839375f0507a5c477a3ad89d3438a",
+  "risk": "routine",
+  "auto_merge": true,
+  "selector": {
+    "name": "total",
+    "type": "cardinal"
+  }
+}

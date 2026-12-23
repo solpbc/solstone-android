@@ -442,7 +442,7 @@ class PhoneFoldersStateTest {
             phoneText(
                 "android.source.shared.pair",
                 "first" to sourceStateCopy(SourceState.ON),
-                "second" to phoneText("android.folders.tile.waiting", "count" to 5),
+                "second" to phoneText("android.folders.tile.waitingcount", "count" to 5),
             ),
             buildFolderRowSubLine(disjointWaitingFolder, SourceState.ON, paired = true, capability = true, folderPhotosCapability = true),
         )
@@ -450,7 +450,7 @@ class PhoneFoldersStateTest {
             phoneText(
                 "android.source.shared.pair",
                 "first" to sourceStateCopy(SourceState.ON),
-                "second" to phoneText("android.folders.tile.waiting", "count" to 2),
+                "second" to phoneText("android.folders.tile.waitingcount", "count" to 2),
             ),
             buildFolderRowSubLine(disjointWaitingFolder, SourceState.ON, paired = true, capability = true, folderPhotosCapability = false),
         )

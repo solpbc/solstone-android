@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.pairing.approval.connected" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6e6563746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connected to your journal"))),
     "android.pairing.approval.details" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "full mark"))),
     "android.pairing.approval.ended" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e656e646564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this pairing has ended"))),
     "android.pairing.approval.endedbody" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e656e646564626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device needs a new pairing to connect to your journal."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.phone.from.journal" to PhoneMessage("m616e64726f69642e70686f6e652e66726f6d2e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "from your journal"))),
     "android.phone.google.play.services" to PhoneMessage("m616e64726f69642e70686f6e652e676f6f676c652e706c61792e7365727669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "Google Play services"))),
     "android.phone.help" to PhoneMessage("m616e64726f69642e70686f6e652e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "help"))),
-    "android.phone.image" to PhoneMessage("m616e64726f69642e70686f6e652e696d616765", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "image"))),
 )

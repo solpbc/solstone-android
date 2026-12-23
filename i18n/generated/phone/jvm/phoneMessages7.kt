@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
+    "android.import.notify.channel" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e6368616e6e656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending imports"))),
     "android.import.notify.checking" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e636865636b696e67", listOf(PhoneArgument("filename", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · checking file"))),
     "android.import.notify.paused" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e706175736564", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "paused at %1\$s of %2\$s · waiting for your journal"))),
     "android.import.notify.sending" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e73656e64696e67", listOf(PhoneArgument("filename", "string", ""), PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s of %3\$s"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
     "android.import.tile.paused" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e706175736564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "paused"))),
     "android.import.tile.progress" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e70726f6772657373", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s of %2\$s"))),
     "android.import.tile.progress.queued" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e70726f67726573732e717565756564", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", ""), PhoneArgument("queued", "cardinal", "ungrouped")), "queued", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s · %3\$s more waiting", "other" to "%1\$s of %2\$s · %3\$s more waiting"))),
-    "android.import.tile.ready.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e72656164792e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s ready in your journal", "other" to "%1\$s ready in your journal"))),
 )

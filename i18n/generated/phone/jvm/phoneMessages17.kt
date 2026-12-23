@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
+    "android.source.stateword.subline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465776f72642e7375626c696e65", listOf(PhoneArgument("stateword", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
     "android.source.storage.full" to PhoneMessage("m616e64726f69642e736f757263652e73746f726167652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "storage is full"))),
     "android.source.subline.audio" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e617564696f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sound from your microphone"))),
     "android.source.subline.location" to PhoneMessage("m616e64726f69642e736f757263652e7375626c696e652e6c6f636174696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "where you go"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
     "android.unknownjournal.viewdetails" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e7669657764657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "view details"))),
     "android.unknownjournal.whatanswered" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e77686174616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what answered"))),
     "android.wear.not.yet" to PhoneMessage("m616e64726f69642e776561722e6e6f742e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not yet"))),
-    "android.wear.relay.notice.full" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch → your phone → your journal. Google documents end-to-end encryption for its relay."))),
 )

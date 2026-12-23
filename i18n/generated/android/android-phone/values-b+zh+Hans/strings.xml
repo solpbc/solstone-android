@@ -188,6 +188,10 @@
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e68656164696e67">"会进来的内容"</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e64732e76616c69646174696f6e">"至少选择一种要导入的文件类型。"</string>
   <string name="m616e64726f69642e666f6c646572732e6f66662e726561736f6e">"这个文件夹已关闭。已经在你的 journal 里的内容会留着。"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e6f6e636f756e74">
+    <item quantity="one">"⁨%1$s⁩ on"</item>
+    <item quantity="other">"⁨%1$s⁩ on"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e6f70656e2e666f6c646572">"打开 ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e626f6479">"两处都有的文件可能会进入你的 journal 两次。你可以另选一个文件夹，或仍然使用这个。"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e66616374">"与 ⁨%1$s⁩ 重叠。"</string>
@@ -196,8 +200,15 @@
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f6273696469616e">"你的 Obsidian 仓库（⁨%1$s⁩）"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e6f76657272696465">"仍然使用这个文件夹"</string>
   <string name="m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473">"你的截图文件夹（⁨%1$s⁩）"</string>
-  <string name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c">"你的 journal 里已有 ⁨%1$s⁩ / ⁨%2$s⁩ 项"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ item in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ items in your journal"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7061757365642e726561736f6e">"你已暂停这个文件夹的同步。更改会在这台设备上等待，直到你继续。"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e706175736564636f756e74">
+    <item quantity="one">"⁨%1$s⁩ paused"</item>
+    <item quantity="other">"⁨%1$s⁩ paused"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e616363657373">"solstone 应用目前无法读取 ⁨%1$s⁩ 中的照片。重新选择这个文件夹即可继续。"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e617474656e74696f6e2e636865636b">"未能检查完 ⁨%1$s⁩ 中的照片。点按“立即检查”重试。"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e63686f6f73652e696e2e6a6f75726e616c">"选择要导入的内容"</string>
@@ -318,13 +329,18 @@
   <string name="m616e64726f69642e666f6c646572732e72656d6f76652e7469746c65">"从 solstone 应用移除 ⁨%1$s⁩？"</string>
   <string name="m616e64726f69642e666f6c646572732e736f757263652e6c6162656c">"文件夹"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e617474656e74696f6e2e6d616e79">"⁨%1$s⁩ 个文件夹需要处理"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c">"⁨%1$s⁩ · 你的 journal 里已有 ⁨%2$s⁩ / ⁨%3$s⁩"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ · ⁨%2$s⁩ of ⁨%3$s⁩ in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e666f6c646572732e74696c652e6d616e79">
     <item quantity="other">"⁨%1$s⁩ 个文件夹"</item>
   </plurals>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e73706c6974">"⁨%1$s⁩ 个已开启 · ⁨%2$s⁩ 个已暂停"</string>
   <string name="m616e64726f69642e666f6c646572732e74696c652e74776f">"⁨%1$s⁩、⁨%2$s⁩"</string>
-  <string name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67">"⁨%1$s⁩ 项等待同步"</string>
+  <plurals name="m616e64726f69642e666f6c646572732e74696c652e77616974696e67636f756e74">
+    <item quantity="one">"⁨%1$s⁩ waiting to sync"</item>
+    <item quantity="other">"⁨%1$s⁩ waiting to sync"</item>
+  </plurals>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6666">"关闭"</string>
   <string name="m616e64726f69642e666f6c646572732e7475726e2e6f6e">"打开"</string>
   <string name="m616e64726f69642e666f6c646572732e756e706169726564">"更改会在这台设备上等待，直到你连接 journal。"</string>
@@ -737,8 +753,9 @@
   <string name="m616e64726f69642e6f6273696469616e2e616e64726f69646d617964656c61796261636b67726f756e64">"android 可能会延迟后台检查。强制停止应用后，打开它以重新开始检查。"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f74686572646576696365">"另一台设备"</string>
   <string name="m616e64726f69642e6f6273696469616e2e616e6f7468657264657669636568617373796e636564">"另一台设备已同步一个同名仓库。"</string>
-  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e676e6f746573">
-    <item quantity="other">"正在导入笔记：⁨%1$s⁩ / ⁨%2$s⁩ 条"</item>
+  <plurals name="m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74">
+    <item quantity="one">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
+    <item quantity="other">"bringing in ⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
   </plurals>
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
     <item quantity="other">"⁨%1$s⁩ 个更改"</item>
@@ -752,6 +769,10 @@
   <string name="m616e64726f69642e6f6273696469616e2e636f6e74696e7565">"继续"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6561726c69657264617465">"更早的日期"</string>
   <string name="m616e64726f69642e6f6273696469616e2e666972737473796e63">"首次同步"</string>
+  <plurals name="m616e64726f69642e6f6273696469616e2e666972737473796e63636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ note"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ notes"</item>
+  </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"这个文件夹不是 Obsidian 仓库。选择你的仓库文件夹。"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"更新你的 journal 后，才能导入这些笔记。更改会留在这台手机上。"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6c617374636865636b6564">"上次检查"</string>
@@ -762,7 +783,6 @@
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e">"暂停 Obsidian"</string>
   <string name="m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e">"恢复 Obsidian 同步"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e73696e697469616c646f6e6573696e697469616c746f74616c">"⁨%1$s⁩ / ⁨%2$s⁩ 条笔记"</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"有些更改未能进入你的 journal。它们留在这台手机上。"</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74">"有些笔记未能读取。会再次检查。"</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e746f6f6c61726765">
@@ -855,8 +875,6 @@
   <string name="m616e64726f69642e70686f6e652e6e6f742e686f6d65">"不在主页"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f742e6e6f77">"暂不"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6368616e6e656c2e626c6f636b6564">"在 android 设置中，“来自你的 journal”通知类别已静音。"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65">"这台手机"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e7461626c6574">"这台平板电脑"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6361756768747570">"已全部跟上。即使关闭提醒也可用。"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e636f6e6e656374696f6e">"连接详细信息"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e6661696c6564">"无法打开通知历史。"</string>
@@ -868,19 +886,21 @@
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e70616972">"配对 journal"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e73656374696f6e">"通知历史"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e706169726564">"先配对 journal，再查看通知历史。"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e72656164">"你的 journal 里有 ⁨%1$s⁩ 条未读。即使关闭提醒也可用。"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6666">"已关闭。你仍可在通知历史中查看每条通知。"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e">"已开启。新通知会显示在 ⁨%1$s⁩ 上；在别处查看后，下次同步时会清除。"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65">"on. new notifications appear on this phone and clear on your next sync after you read them elsewhere."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574">"on. new notifications appear on this tablet and clear on your next sync after you read them elsewhere."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e70686f6e65">"这台手机上的通知"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e7461626c6574">"这台平板电脑上的通知"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e746f67676c65">"来自你的 journal 的提醒"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e637461">"打开 android 设置"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e7065726d2e64656e696564">"solstone 的 android 通知已关闭。"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e6661696c6564">"无法发送测试通知。"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e74">"已请求向 ⁨%1$s⁩ 发送测试通知。"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65">"test requested for this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574">"test requested for this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e63686f6f7365">"选择送达应用"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e696e736563757265">"此送达地址未使用 HTTPS。在你的送达应用中选择安全的服务器。"</string>
-  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e67">"安装 UnifiedPush 送达应用（例如 ntfy），以便在 ⁨%1$s⁩ 上接收后台提醒。"</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this phone."</string>
+  <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574">"install a UnifiedPush delivery app such as ntfy to receive background alerts on this tablet."</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e7265616479">"由 ⁨%1$s⁩ 送达"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f746963652e75702e73746f70706564">"⁨%1$s⁩ 已停止响应。打开一次，或选择其他送达应用。"</string>
   <string name="m616e64726f69642e70686f6e652e6e6f74696669636174696f6e73">"通知"</string>
@@ -919,11 +939,12 @@
   <string name="m616e64726f69642e73637265656e73686f74732e6164647373637265656e73686f747374616b656a6f75726e616c">"开启后，会把你截取的截图添加到你的 journal。"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c">"全部"</string>
   <string name="m616e64726f69642e73637265656e73686f74732e616c6c6f77616363657373">"在下一步的界面上点按“使用此文件夹”，然后点按“允许”。"</string>
+  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74">
+    <item quantity="one">"⁨%1$s⁩ of ⁨%2$s⁩ screenshot in your journal"</item>
+    <item quantity="other">"⁨%1$s⁩ of ⁨%2$s⁩ screenshots in your journal"</item>
+  </plurals>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c">
     <item quantity="other">"你的 journal 里已有 ⁨%1$s⁩ / ⁨%2$s⁩"</item>
-  </plurals>
-  <plurals name="m616e64726f69642e73637265656e73686f74732e6261636b66696c6c73637265656e73686f7473">
-    <item quantity="other">"你的 journal 里已有 ⁨%1$s⁩ / ⁨%2$s⁩ 张截图"</item>
   </plurals>
   <string name="m616e64726f69642e73637265656e73686f74732e6265666f7265746f646179">"今天之前"</string>
   <plurals name="m616e64726f69642e73637265656e73686f74732e6272696e67696e">

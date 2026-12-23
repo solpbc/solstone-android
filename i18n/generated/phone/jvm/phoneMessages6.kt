@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.settings.sensitivity.reset" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e7265736574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "reset to 3x"))),
     "android.glow.settings.title" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow"))),
     "android.glow.state.android.os.floor" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e6f732e666c6f6f72", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow needs a newer version of android to open."))),
     "android.glow.state.android.os.floor.sub" to PhoneMessage("m616e64726f69642e676c6f772e73746174652e616e64726f69642e6f732e666c6f6f722e737562", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your other sources keep working on this device."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.import.nothing.changed.may.have.moved" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f7468696e672e6368616e6765642e6d61792e686176652e6d6f766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing changed. it may have moved on; check the list."))),
     "android.import.nothing.yet" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f7468696e672e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing yet."))),
     "android.import.nothingwassaved" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f7468696e677761737361766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing was saved on this device."))),
-    "android.import.notify.channel" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f746966792e6368616e6e656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "sending imports"))),
 )

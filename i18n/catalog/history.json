@@ -2692,6 +2692,31 @@
       "selector": null
     },
     {
+      "id": "android.folders.oncount",
+      "resource": "m616e64726f69642e666f6c646572732e6f6e636f756e74",
+      "namespace": "android.folders",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "count",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "count",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
+    },
+    {
       "id": "android.folders.open.folder",
       "resource": "m616e64726f69642e666f6c646572732e6f70656e2e666f6c646572",
       "namespace": "android.folders.open",
@@ -2840,8 +2865,8 @@
       "resource": "m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c",
       "namespace": "android.folders.page",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.folders.page.backfillcount",
       "format_intent": "text",
       "arguments": [
         {
@@ -2863,6 +2888,38 @@
       "selector": null
     },
     {
+      "id": "android.folders.page.backfillcount",
+      "resource": "m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74",
+      "namespace": "android.folders.page",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "done",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "total",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "total",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
+    },
+    {
       "id": "android.folders.paused.reason",
       "resource": "m616e64726f69642e666f6c646572732e7061757365642e726561736f6e",
       "namespace": "android.folders.paused",
@@ -2873,6 +2930,31 @@
       "arguments": [],
       "protected_slots": [],
       "selector": null
+    },
+    {
+      "id": "android.folders.pausedcount",
+      "resource": "m616e64726f69642e666f6c646572732e706175736564636f756e74",
+      "namespace": "android.folders",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "count",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "count",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
     },
     {
       "id": "android.folders.photos.attention.access",
@@ -4274,8 +4356,8 @@
       "resource": "m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c",
       "namespace": "android.folders.tile",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.folders.tile.backfillcount",
       "format_intent": "text",
       "arguments": [
         {
@@ -4302,6 +4384,45 @@
       ],
       "protected_slots": [],
       "selector": null
+    },
+    {
+      "id": "android.folders.tile.backfillcount",
+      "resource": "m616e64726f69642e666f6c646572732e74696c652e6261636b66696c6c636f756e74",
+      "namespace": "android.folders.tile",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "folder",
+          "type": "string",
+          "numeric_style": null,
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "done",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "total",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "done",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
     },
     {
       "id": "android.folders.tile.many",
@@ -4333,8 +4454,8 @@
       "resource": "m616e64726f69642e666f6c646572732e74696c652e73706c6974",
       "namespace": "android.folders.tile",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.folders.oncount",
       "format_intent": "text",
       "arguments": [
         {
@@ -4387,8 +4508,8 @@
       "resource": "m616e64726f69642e666f6c646572732e74696c652e77616974696e67",
       "namespace": "android.folders.tile",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.folders.tile.waitingcount",
       "format_intent": "text",
       "arguments": [
         {
@@ -4401,6 +4522,31 @@
       ],
       "protected_slots": [],
       "selector": null
+    },
+    {
+      "id": "android.folders.tile.waitingcount",
+      "resource": "m616e64726f69642e666f6c646572732e74696c652e77616974696e67636f756e74",
+      "namespace": "android.folders.tile",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "count",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "count",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
     },
     {
       "id": "android.folders.turn.off",
@@ -10375,12 +10521,44 @@
       "selector": null
     },
     {
-      "id": "android.obsidian.bringingnotes",
-      "resource": "m616e64726f69642e6f6273696469616e2e6272696e67696e676e6f746573",
+      "id": "android.obsidian.bringingcount",
+      "resource": "m616e64726f69642e6f6273696469616e2e6272696e67696e67636f756e74",
       "namespace": "android.obsidian",
       "owner": "solstone-android",
       "tombstone": false,
       "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "done",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "total",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "total",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
+    },
+    {
+      "id": "android.obsidian.bringingnotes",
+      "resource": "m616e64726f69642e6f6273696469616e2e6272696e67696e676e6f746573",
+      "namespace": "android.obsidian",
+      "owner": "solstone-android",
+      "tombstone": true,
+      "replacement": "android.obsidian.bringingcount",
       "format_intent": "cardinal",
       "arguments": [
         {
@@ -10540,6 +10718,38 @@
       "selector": null
     },
     {
+      "id": "android.obsidian.firstsynccount",
+      "resource": "m616e64726f69642e6f6273696469616e2e666972737473796e63636f756e74",
+      "namespace": "android.obsidian",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "done",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "total",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "total",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
+    },
+    {
       "id": "android.obsidian.folderisntobsidian",
       "resource": "m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e",
       "namespace": "android.obsidian",
@@ -10653,8 +10863,8 @@
       "resource": "m616e64726f69642e6f6273696469616e2e73696e697469616c646f6e6573696e697469616c746f74616c",
       "namespace": "android.obsidian",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.obsidian.firstsynccount",
       "format_intent": "text",
       "arguments": [
         {
@@ -11956,8 +12166,8 @@
       "resource": "m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e70686f6e65",
       "namespace": "android.phone.notice.device",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.phone.notice.local.on.phone",
       "format_intent": "text",
       "arguments": [],
       "protected_slots": [],
@@ -11968,8 +12178,8 @@
       "resource": "m616e64726f69642e70686f6e652e6e6f746963652e6465766963652e7461626c6574",
       "namespace": "android.phone.notice.device",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.phone.notice.local.on.tablet",
       "format_intent": "text",
       "arguments": [],
       "protected_slots": [],
@@ -12112,7 +12322,7 @@
       "resource": "m616e64726f69642e70686f6e652e6e6f746963652e686973746f72792e756e72656164",
       "namespace": "android.phone.notice.history",
       "owner": "solstone-android",
-      "tombstone": false,
+      "tombstone": true,
       "replacement": null,
       "format_intent": "text",
       "arguments": [
@@ -12144,8 +12354,8 @@
       "resource": "m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e",
       "namespace": "android.phone.notice.local",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.phone.notice.local.on.phone",
       "format_intent": "text",
       "arguments": [
         {
@@ -12156,6 +12366,30 @@
           "max": null
         }
       ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notice.local.on.phone",
+      "resource": "m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e70686f6e65",
+      "namespace": "android.phone.notice.local.on",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notice.local.on.tablet",
+      "resource": "m616e64726f69642e70686f6e652e6e6f746963652e6c6f63616c2e6f6e2e7461626c6574",
+      "namespace": "android.phone.notice.local.on",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
       "protected_slots": [],
       "selector": null
     },
@@ -12236,8 +12470,8 @@
       "resource": "m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e74",
       "namespace": "android.phone.notice.test",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.phone.notice.test.sent.phone",
       "format_intent": "text",
       "arguments": [
         {
@@ -12248,6 +12482,30 @@
           "max": null
         }
       ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notice.test.sent.phone",
+      "resource": "m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e70686f6e65",
+      "namespace": "android.phone.notice.test.sent",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notice.test.sent.tablet",
+      "resource": "m616e64726f69642e70686f6e652e6e6f746963652e746573742e73656e742e7461626c6574",
+      "namespace": "android.phone.notice.test.sent",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
       "protected_slots": [],
       "selector": null
     },
@@ -12280,8 +12538,8 @@
       "resource": "m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e67",
       "namespace": "android.phone.notice.up",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.phone.notice.up.missing.phone",
       "format_intent": "text",
       "arguments": [
         {
@@ -12292,6 +12550,30 @@
           "max": null
         }
       ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notice.up.missing.phone",
+      "resource": "m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e70686f6e65",
+      "namespace": "android.phone.notice.up.missing",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.phone.notice.up.missing.tablet",
+      "resource": "m616e64726f69642e70686f6e652e6e6f746963652e75702e6d697373696e672e7461626c6574",
+      "namespace": "android.phone.notice.up.missing",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
       "protected_slots": [],
       "selector": null
     },
@@ -12800,6 +13082,38 @@
       "selector": null
     },
     {
+      "id": "android.screenshots.backfillcount",
+      "resource": "m616e64726f69642e73637265656e73686f74732e6261636b66696c6c636f756e74",
+      "namespace": "android.screenshots",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "done",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        },
+        {
+          "name": "total",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "total",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
+    },
+    {
       "id": "android.screenshots.backfillinyourjournal",
       "resource": "m616e64726f69642e73637265656e73686f74732e6261636b66696c6c696e796f75726a6f75726e616c",
       "namespace": "android.screenshots",
@@ -12836,8 +13150,8 @@
       "resource": "m616e64726f69642e73637265656e73686f74732e6261636b66696c6c73637265656e73686f7473",
       "namespace": "android.screenshots",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.screenshots.backfillcount",
       "format_intent": "cardinal",
       "arguments": [
         {
@@ -21207,8 +21521,8 @@
       "resource": "m616e64726f69642e776561722e686f7572732e6d696e757465732e73686f7274",
       "namespace": "android.wear.hours.minutes",
       "owner": "solstone-android",
-      "tombstone": false,
-      "replacement": null,
+      "tombstone": true,
+      "replacement": "android.wear.hours.short",
       "format_intent": "text",
       "arguments": [
         {
@@ -21255,6 +21569,31 @@
       ],
       "protected_slots": [],
       "selector": null
+    },
+    {
+      "id": "android.wear.hours.short",
+      "resource": "m616e64726f69642e776561722e686f7572732e73686f7274",
+      "namespace": "android.wear.hours",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "cardinal",
+      "arguments": [
+        {
+          "name": "count",
+          "type": "cardinal",
+          "numeric_style": "ungrouped",
+          "min": null,
+          "max": null
+        }
+      ],
+      "protected_slots": [],
+      "selector": {
+        "name": "count",
+        "type": "cardinal",
+        "enum_values": [],
+        "enum_default": null
+      }
     },
     {
       "id": "android.wear.hours.spoken",

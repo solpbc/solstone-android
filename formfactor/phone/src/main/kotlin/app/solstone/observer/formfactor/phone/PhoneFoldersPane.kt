@@ -119,7 +119,7 @@ fun foldersSourceSubLine(state: PhoneFoldersState, paired: Boolean): String? {
         val backfilling = onFolders.firstOrNull { it.backfillTotal > 0L && it.backfillDone < it.backfillTotal }
         if (backfilling != null) {
             return phoneText(
-                "android.folders.tile.backfill",
+                "android.folders.tile.backfillcount",
                 "folder" to backfilling.name,
                 "done" to backfilling.backfillDone,
                 "total" to backfilling.backfillTotal,
@@ -146,7 +146,11 @@ fun foldersSourceSubLine(state: PhoneFoldersState, paired: Boolean): String? {
             }
         }
         if (pausedFolders.isNotEmpty()) {
-            return phoneText("android.folders.tile.split", "on" to onFolders.size, "paused" to pausedFolders.size)
+            return phoneText(
+                "android.source.shared.pair",
+                "first" to phoneText("android.folders.oncount", "count" to onFolders.size),
+                "second" to phoneText("android.folders.pausedcount", "count" to pausedFolders.size),
+            )
         }
         return when (onFolders.size) {
             1 -> onFolders.single().name
@@ -364,7 +368,7 @@ internal fun buildFolderRowSubLine(
         folder.mode == FolderMode.ON && !paired -> phoneText("android.folders.unpaired")
         folder.mode == FolderMode.ON && capability == false -> phoneText("android.folders.journal.update")
         folder.mode == FolderMode.ON && folder.backfillTotal > 0L && folder.backfillDone < folder.backfillTotal ->
-            phoneText("android.folders.page.backfill", "done" to folder.backfillDone, "total" to folder.backfillTotal)
+            phoneText("android.folders.page.backfillcount", "done" to folder.backfillDone, "total" to folder.backfillTotal)
         photoActive && isPhotoDiscovering(folder) ->
             phoneText("android.folders.photos.row.discovering")
         photoActive && photoStatus?.state == PhotoCollectionState.SETTING_UP && photoStatus.substate == "choose" ->
@@ -376,7 +380,7 @@ internal fun buildFolderRowSubLine(
                 "selected" to photoStatus.counts.selected,
             )
         folder.mode == FolderMode.ON && totalWaiting > 0 ->
-            phoneText("android.folders.tile.waiting", "count" to totalWaiting)
+            phoneText("android.folders.tile.waitingcount", "count" to totalWaiting)
         facet != null -> facet.title
         else -> null
     }
@@ -822,7 +826,7 @@ internal fun PhoneFolderDetailPane(
                 folder.backfillTotal > 0L && folder.backfillDone < folder.backfillTotal -> {
                     PaneNote(
                         phoneText(
-                            "android.folders.page.backfill",
+                            "android.folders.page.backfillcount",
                             "done" to folder.backfillDone,
                             "total" to folder.backfillTotal,
                         ),

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
+    "android.import.tile.ready.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e72656164792e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s ready in your journal", "other" to "%1\$s ready in your journal"))),
     "android.import.tile.ready.to.review" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e72656164792e746f2e726576696577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ready to review"))),
     "android.import.tile.sending.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e73656e64696e672e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s file", "other" to "%1\$s files"))),
     "android.import.tile.waiting.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e77616974696e672e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s waiting", "other" to "%1\$s waiting"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.journalmark.couldn.t.disconnect.phone.try" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't disconnect this phone. try again."))),
     "android.journalmark.couldn.t.verify" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e766572696679", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't verify"))),
     "android.journalmark.couldntsaveanswer" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e7473617665616e73776572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save your answer. try again."))),
-    "android.journalmark.disconnecting.phone" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e646973636f6e6e656374696e672e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "disconnecting this phone…"))),
 )

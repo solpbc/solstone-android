@@ -55,8 +55,8 @@ Android selects quantity forms through `getQuantityString`. Numbers use the
 configuration's locale without grouping; times retain the platform formatter.
 Compact durations and relative-time thresholds retain their existing English
 presentation. The portable profile allows one plural selector per message.
-Spoken hours and minutes therefore use two quantity messages and a complete
-joining message; a language that needs agreement across both will require a
+Hours and minutes therefore use one message each and a complete joining
+message; a language that needs agreement across both will require a
 wider profile. The two optional explanation paragraphs also have a catalog
 joining message and a protected paragraph break.
 

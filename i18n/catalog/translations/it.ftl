@@ -651,12 +651,6 @@ android.obsidian.anotherdevice = un altro dispositivo
 
 android.obsidian.anotherdevicehassynced = un altro dispositivo ha sincronizzato un vault con questo nome.
 
-android.obsidian.bringingnotes = { $done ->
-    [one] portando dentro { $done } di { $total } note
-    [many] portando dentro { $done } di { $total } note
-   *[other] portando dentro { $done } di { $total } note
-    }
-
 android.obsidian.changes = { $count ->
     [one] { $count } modifica
     [many] { $count } di modifiche
@@ -700,8 +694,6 @@ android.obsidian.notes = { $count ->
 android.obsidian.pauseobsidian = metti in pausa Obsidian
 
 android.obsidian.resumeobsidian = riprendi Obsidian
-
-android.obsidian.sinitialdonesinitialtotal = { $initialdone } di { $initialtotal } note
 
 android.obsidian.somechangescouldnt = non è stato possibile far arrivare alcune modifiche nel tuo diario. restano su questo telefono.
 
@@ -885,12 +877,6 @@ android.screenshots.backfillinyourjournal = { $done ->
     [one] { $done } di { $total } nel tuo diario
     [many] { $done } di { $total } nel tuo diario
    *[other] { $done } di { $total } nel tuo diario
-    }
-
-android.screenshots.backfillscreenshots = { $done ->
-    [one] { $done } di { $total } screenshot nel tuo diario
-    [many] { $done } di { $total } screenshot nel tuo diario
-   *[other] { $done } di { $total } screenshot nel tuo diario
     }
 
 android.screenshots.beforetoday = da prima di oggi
@@ -1409,8 +1395,6 @@ android.wear.header.spoken = { $status }, { $duration }
 
 android.wear.held.on.your.watch = resta sul tuo orologio
 
-android.wear.hours.minutes.short = { $hours } h { $minutes } min
-
 android.wear.hours.minutes.spoken = { $hours } { $minutes }
 
 android.wear.hours.spoken = { $count ->
@@ -1624,14 +1608,6 @@ android.folders.tile.many = { $count ->
     [many] { $count } di cartelle
    *[other] { $count } cartelle
     }
-
-android.folders.tile.split = { $on } attive · { $paused } in pausa
-
-android.folders.tile.backfill = { $folder } · { $done } su { $total } nel tuo diario
-
-android.folders.page.backfill = { $done } elementi su { $total } nel tuo diario
-
-android.folders.tile.waiting = { $count } in attesa di sincronizzazione
 
 android.folders.unpaired = le modifiche restano in attesa su questo dispositivo finché non connetti un diario.
 
@@ -2364,8 +2340,6 @@ android.glow.state.save.failed.storage.full = non è stato possibile salvare un 
 android.glow.state.send.conflict = non è stato possibile aggiungere un glow al tuo diario ed è rimasto su questo dispositivo.
 android.pairing.different.journal.while.unreachable = quel codice è per un diario diverso e non è stato possibile connettersi al tuo diario attuale, quindi non è cambiato nulla. riprova con un nuovo codice del tuo diario attuale, oppure dimenticalo nelle impostazioni per connetterne uno diverso.
 android.phone.notice.channel.blocked = la categoria di notifiche "dal tuo diario" è silenziata nelle impostazioni di android.
-android.phone.notice.device.phone = questo telefono
-android.phone.notice.device.tablet = questo tablet
 android.phone.notice.history.caughtup = tutto in pari. funziona anche con gli avvisi disattivi.
 android.phone.notice.history.connection = dettagli della connessione
 android.phone.notice.history.failed = non è stato possibile aprire la cronologia delle notifiche.
@@ -2377,19 +2351,15 @@ android.phone.notice.history.open = apri la cronologia delle notifiche
 android.phone.notice.history.pair = abbina un diario
 android.phone.notice.history.section = cronologia delle notifiche
 android.phone.notice.history.unpaired = abbina prima un diario per leggere la cronologia delle notifiche.
-android.phone.notice.history.unread = { $count } non letti nel tuo diario. funziona anche con gli avvisi disattivi.
 android.phone.notice.local.off = disattivo. puoi comunque leggere ogni notifica nella cronologia delle notifiche.
-android.phone.notice.local.on = attivo. le nuove notifiche compaiono su { $device } e scompaiono alla sincronizzazione successiva dopo che le leggi altrove.
 android.phone.notice.local.phone = notifiche su questo telefono
 android.phone.notice.local.tablet = notifiche su questo tablet
 android.phone.notice.local.toggle = avvisi dal tuo diario
 android.phone.notice.perm.cta = apri le impostazioni di android
 android.phone.notice.perm.denied = le notifiche di android sono disattive per solstone.
 android.phone.notice.test.failed = non è stato possibile inviare una notifica di prova.
-android.phone.notice.test.sent = prova richiesta per { $device }.
 android.phone.notice.up.choose = scegli l'app di consegna
 android.phone.notice.up.insecure = questo indirizzo di consegna non usa HTTPS. scegli un server sicuro nella tua app di consegna.
-android.phone.notice.up.missing = installa un'app di consegna UnifiedPush come ntfy per ricevere avvisi in secondo piano su { $device }.
 android.phone.notice.up.ready = consegnato da { $delivery_app }
 android.phone.notice.up.stopped = { $delivery_app } non risponde più. aprila una volta o scegli un'altra app di consegna.
 android.phone.notifications.earlier = avvisi precedenti

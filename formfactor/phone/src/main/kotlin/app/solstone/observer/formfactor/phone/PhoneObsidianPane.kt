@@ -54,7 +54,7 @@ fun obsidianSourceSubLine(state: PhoneObsidianState): String? = when {
     state.paused && state.enabled -> phoneText("android.obsidian.checkscontinuechangeswait")
     state.enabled && state.capability == false -> phoneText("android.obsidian.waitingjournalupdate")
     state.enabled && state.warningVault != null -> phoneText("android.obsidian.anotherdevicehassynced")
-    state.enabled && state.initialTotal > state.initialDone -> phoneText("android.obsidian.bringingnotes", "done" to (state.initialDone), "total" to (state.initialTotal))
+    state.enabled && state.initialTotal > state.initialDone -> phoneText("android.obsidian.bringingcount", "done" to (state.initialDone), "total" to (state.initialTotal))
     else -> null
 }
 
@@ -76,7 +76,7 @@ internal fun PhoneObsidianPane(modifier: Modifier = Modifier, verdict: SourceSta
         s.vault?.let { PaneFactRow(phoneText("android.obsidian.vault"), it) }
         s.lastChecked?.let { PaneFactRow(phoneText("android.obsidian.lastchecked"), formatRelative(it, now, ZoneId.systemDefault())) }
         if (s.pending > 0) PaneFactRow(phoneText("android.status.waiting.sync"), phoneText("android.obsidian.changes", "count" to (s.pending)))
-        if (s.initialTotal > s.initialDone) PaneFactRow(phoneText("android.obsidian.firstsync"), phoneText("android.obsidian.sinitialdonesinitialtotal" , "initialdone" to (s.initialDone), "initialtotal" to (s.initialTotal)))
+        if (s.initialTotal > s.initialDone) PaneFactRow(phoneText("android.obsidian.firstsync"), phoneText("android.obsidian.firstsynccount", "done" to s.initialDone, "total" to s.initialTotal))
         PhoneIntakeFactRows("obsidian")
         SharedSourceFacts("obsidian", verdict)
         if (s.tooLarge > 0) PaneNote(phoneText("android.obsidian.toolarge", "count" to (s.tooLarge)))

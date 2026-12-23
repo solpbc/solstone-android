@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.local.connecttitle" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f6e6e6563747469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal"))),
     "android.setup.local.count" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f756e74", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s memory waiting", "other" to "%1\$s memories waiting"))),
     "android.setup.local.create" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e637265617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "create your journal"))),
     "android.setup.local.dashboard" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e64617368626f617264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open your journal's dashboard on the computer where it runs or on any device already paired with it."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.microphone.location.camera.android.settings" to PhoneMessage("m616e64726f69642e7368656c662e6d6963726f70686f6e652e6c6f636174696f6e2e63616d6572612e616e64726f69642e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone, location and camera, in android settings"))),
     "android.shelf.more.than.one.app.phone" to PhoneMessage("m616e64726f69642e7368656c662e6d6f72652e7468616e2e6f6e652e6170702e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more than one app on this phone can deliver notifications"))),
     "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
-    "android.shelf.not.answered" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not answered"))),
 )

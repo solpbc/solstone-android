@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
+import android.text.format.DateFormat
 import app.solstone.core.i18n.PhoneText
 import app.solstone.core.i18n.PhoneTextReader
 import app.solstone.core.i18n.sanitizeLocalesForAndroidCatalog
@@ -94,5 +95,6 @@ class AndroidPhoneText(private val context: Context) : PhoneTextReader {
     fun install() {
         PhoneText.reader = this
         PhoneText.locale = { primaryLocaleOrDefault(resources()) }
+        PhoneText.monthDayPattern = { DateFormat.getBestDateTimePattern(it, "MMMd") }
     }
 }

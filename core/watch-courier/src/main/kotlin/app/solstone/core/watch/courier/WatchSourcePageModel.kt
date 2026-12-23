@@ -2,6 +2,7 @@
 // Copyright (c) 2026 sol pbc
 package app.solstone.core.watch.courier
 
+import app.solstone.core.i18n.PhoneText
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.i18n.phoneLocale
 
@@ -52,8 +53,9 @@ data class WatchSourcePageModel(
             val zone = ZoneId.systemDefault()
             val at = Instant.ofEpochMilli(lastContactEpochMs).atZone(zone)
             val sameDay = at.toLocalDate() == Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate()
-            return if (sameDay) DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(phoneLocale()).format(at)
-            else DateTimeFormatter.ofPattern("MMM d", phoneLocale()).format(at)
+            val locale = phoneLocale()
+            return if (sameDay) DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
+            else DateTimeFormatter.ofPattern(PhoneText.monthDayPattern(locale), locale).format(at)
         }
         fun formatLastContact(lastContactEpochMs: Long?, nowEpochMs: Long): String {
             if (lastContactEpochMs == null) return phoneText("android.wear.not.yet")

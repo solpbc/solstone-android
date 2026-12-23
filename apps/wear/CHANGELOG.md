@@ -8,6 +8,10 @@
 - glow on your watch now uses the scene you picked on your phone. before, it switched between stars and garden each time. it needs the latest solstone on your phone.
 - glow on your watch now opens the way you left it, in voice or in notes. when it opens in notes, the microphone stays off.
 
+### Fixed
+
+- in hindi, a session that has run for one hour can now use the right word for a single hour.
+
 ## [1.0.5] - 2026-12-21
 
 ### Changed
