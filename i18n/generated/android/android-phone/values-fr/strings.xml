@@ -250,7 +250,7 @@
     <item quantity="other">"⁨%1$s⁩ photos choisies"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e68656164696e67">"jusqu’où remonter pour chercher des photos"</string>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e6e6f6e65">"aucune photo choisie dans cette plage."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e636c7564652e6f6c6465722e6e6f6e65">"aucune photo choisie pour cette période."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e">"type de dossier"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e696e746572707265746174696f6e2e6e6f7465">"les collections personnelles de photos permettent à ton journal de choisir parmi les photos datées de ce dossier. les dossiers mixtes excluent les photos, sauf si elles sont datées et dans un dossier d’appareil photo, ou datées avec une note positive, une légende ou des mots-clés. dans ton journal, tu peux examiner les photos exclues et inclure celles qui sont éligibles. les captures d’écran restent hors de la sélection de photos."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e6b6565702e6f726967696e616c73">"conserver les fichiers photo en taille réelle"</string>
@@ -277,7 +277,7 @@
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e726f772e63686f6f7365">"choisir les photos dans ton journal"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e726f772e646973636f766572696e67">"vérification des détails des photos en cours…"</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7363616e2e6f6c646572">"analyser les photos plus anciennes"</string>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7370616e2e61637469766974792e6f6e6c79">"cette plage couvre tout le reste dans ce dossier. les photos plus anciennes restent telles quelles."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7370616e2e61637469766974792e6f6e6c79">"cette période couvre tout le reste dans ce dossier. les photos plus anciennes restent telles quelles."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e63686f6f7365">"analyse terminée. ouvre ton journal pour choisir ce qui entre."</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e636f756e7473">
     <item quantity="one">"⁨%1$s⁩ sur ⁨%2$s⁩ photo choisie dans ton journal"</item>
@@ -340,7 +340,7 @@
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6666">"les photos existantes restent telles quelles. activer cette option s’applique uniquement aux nouvelles photos ajoutées à partir de maintenant."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6e">"ton journal choisit quelles photos importer à partir de leurs détails avant que l’app solstone ne lise les fichiers complets."</string>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6666">"lorsque cette option est désactivée, chaque photo arrive directement avec les mises à jour de ce dossier. activer cette option permet à ton journal de choisir quelles photos importer sous forme de petits aperçus par défaut."</string>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6e">"ton journal choisit quelles photos importer à partir de leurs détails avant que l’app solstone ne lise les fichiers complets. choisir une plage ci-dessous ne touche pas aux photos plus anciennes."</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e73657475702e6f6e">"ton journal choisit quelles photos importer à partir de leurs détails avant que l’app solstone ne lise les fichiers complets. choisir une période ci-dessous ne touche pas aux photos plus anciennes."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e616c72656164792e6e6f7465">"les éléments déjà dans ton journal ne sont pas réimportés."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e6265666f72652e636f6e6669726d">"l’app ne reçoit rien de ce dossier tant que tu ne confirmes pas."</string>
   <string name="m616e64726f69642e666f6c646572732e707265766965772e626f7468">"⁨%1$s⁩ · ⁨%2$s⁩"</string>

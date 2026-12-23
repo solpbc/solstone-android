@@ -1988,7 +1988,7 @@ android.folders.photos.include.older.count =
 
 android.folders.photos.include.older.heading = jusqu’où remonter pour chercher des photos
 
-android.folders.photos.include.older.none = aucune photo choisie dans cette plage.
+android.folders.photos.include.older.none = aucune photo choisie pour cette période.
 
 android.folders.photos.interpretation = type de dossier
 
@@ -2042,7 +2042,7 @@ android.folders.photos.row.discovering = vérification des détails des photos e
 
 android.folders.photos.scan.older = analyser les photos plus anciennes
 
-android.folders.photos.span.activity.only = cette plage couvre tout le reste dans ce dossier. les photos plus anciennes restent telles quelles.
+android.folders.photos.span.activity.only = cette période couvre tout le reste dans ce dossier. les photos plus anciennes restent telles quelles.
 
 android.folders.photos.status.choose = analyse terminée. ouvre ton journal pour choisir ce qui entre.
 
@@ -2138,7 +2138,7 @@ android.folders.photos.use.selection.on = ton journal choisit quelles photos imp
 
 android.folders.photos.use.selection.setup.off = lorsque cette option est désactivée, chaque photo arrive directement avec les mises à jour de ce dossier. activer cette option permet à ton journal de choisir quelles photos importer sous forme de petits aperçus par défaut.
 
-android.folders.photos.use.selection.setup.on = ton journal choisit quelles photos importer à partir de leurs détails avant que l’app solstone ne lise les fichiers complets. choisir une plage ci-dessous ne touche pas aux photos plus anciennes.
+android.folders.photos.use.selection.setup.on = ton journal choisit quelles photos importer à partir de leurs détails avant que l’app solstone ne lise les fichiers complets. choisir une période ci-dessous ne touche pas aux photos plus anciennes.
 
 android.webtile.bar.back = retour
 

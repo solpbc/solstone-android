@@ -146,7 +146,7 @@
   <string name="m616e64726f69642e666f6c646572732e616e64726f69642e63616e742e726561642e70616765">"l'app di solstone non riesce più a leggere la cartella ⁨%1$s⁩. potrebbe essere stata spostata. sceglila di nuovo per continuare a ricevere le modifiche."</string>
   <string name="m616e64726f69642e666f6c646572732e616e64726f69642e63616e742e726561642e74696c65">"impossibile leggere ⁨%1$s⁩."</string>
   <string name="m616e64726f69642e666f6c646572732e616e64726f69642e646f776e6c6f61642e68656c706572">"android non permette di scegliere la cartella principale Download. scegli una sottocartella."</string>
-  <string name="m616e64726f69642e666f6c646572732e6261636b66696c6c2e6e6f7465">"i giorni meno recenti vengono elaborati dopo quelli recenti. segui l'avanzamento nello stato del tuo diario."</string>
+  <string name="m616e64726f69642e666f6c646572732e6261636b66696c6c2e6e6f7465">"i giorni meno recenti vengono elaborati dopo quelli recenti. segui l'avanzamento nella pagina stato del tuo diario."</string>
   <string name="m616e64726f69642e666f6c646572732e6272696e672e6f6c646572">"importa i file meno recenti"</string>
   <string name="m616e64726f69642e666f6c646572732e636865636b2e6e6f77">"controlla ora"</string>
   <string name="m616e64726f69642e666f6c646572732e63686f6f7365">"scegli una cartella"</string>
@@ -746,7 +746,7 @@
   <string name="m616e64726f69642e696e74616b652e7374617274656479656172_v6f63746f626572">"⁨%2$s⁩ ottobre ⁨%3$s⁩"</string>
   <string name="m616e64726f69642e696e74616b652e7374617274656479656172_v6e6f76656d626572">"⁨%2$s⁩ novembre ⁨%3$s⁩"</string>
   <string name="m616e64726f69642e696e74616b652e7374617274656479656172_v646563656d626572">"⁨%2$s⁩ dicembre ⁨%3$s⁩"</string>
-  <string name="m616e64726f69642e696e74616b652e746f74616c73696e6365">"⁨%1$s⁩, dal ⁨%2$s⁩"</string>
+  <string name="m616e64726f69642e696e74616b652e746f74616c73696e6365">"⁨%1$s⁩, dal giorno ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e696e74616b652e796573746572646179">"ieri"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e636c6f7365">"chiudi"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e72656163682e6a6f75726e616c2e6b656570">"non è stato possibile connettersi al tuo diario. tieni aperta l'app di solstone e riprova."</string>
@@ -1289,7 +1289,7 @@
   <string name="m616e64726f69642e736f757263652e7061757365642e726573756d652e73746172742e696e74616b652e616761696e">"hai messo in pausa la ricezione. riprendi per riavviarla."</string>
   <string name="m616e64726f69642e736f757263652e7065726d697373696f6e732e6e6565646564">"permessi necessari"</string>
   <string name="m616e64726f69642e736f757263652e70686f6e6573746f72616765616c6d6f737466756c6c">"spazio quasi esaurito. liberane un po' nelle impostazioni del telefono."</string>
-  <string name="m616e64726f69642e736f757263652e72656164792e7365742e7570">"pronto per configurare"</string>
+  <string name="m616e64726f69642e736f757263652e72656164792e7365742e7570">"pronta da configurare"</string>
   <string name="m616e64726f69642e736f757263652e726561736f6e2e636f756c646e2e742e72656163682e6a6f75726e616c">"il motivo non è chiaro."</string>
   <string name="m616e64726f69642e736f757263652e7265636f7264696e672e636f756c646e2e742e62652e7361766564">"non è stato possibile salvare la registrazione"</string>
   <string name="m616e64726f69642e736f757263652e726573756d652e696e74616b65">"riprendi la ricezione"</string>

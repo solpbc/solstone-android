@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- in German, Spanish and Italian, some of the choices you tap in glow, and the notes they save, are reworded to read more naturally.
+
 ### Fixed
 
 - in Hindi, a session that has run for one hour now uses the right word for a single hour.
+- in Spanish and Telugu, "heavy day" under "my period…" in glow now means heavy flow. before, it read as a hard day.
 
 ## [1.0.6] - 2026-12-22
 

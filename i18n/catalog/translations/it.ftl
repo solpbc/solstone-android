@@ -465,7 +465,7 @@ android.intake.startedyear = { $month ->
     [december] { $day } dicembre { $year }
     }
 
-android.intake.totalsince = { $total }, dal { $started }
+android.intake.totalsince = { $total }, dal giorno { $started }
 
 android.intake.yesterday = ieri
 
@@ -1215,7 +1215,7 @@ android.source.permissions.needed = permessi necessari
 
 android.source.phonestoragealmostfull = spazio quasi esaurito. liberane un po' nelle impostazioni del telefono.
 
-android.source.ready.set.up = pronto per configurare
+android.source.ready.set.up = pronta da configurare
 
 android.source.reason.couldn.t.reach.journal = il motivo non è chiaro.
 
@@ -1769,7 +1769,7 @@ android.folders.preview.failed = impossibile leggere questa cartella per contare
 
 android.folders.bring.older = importa i file meno recenti
 
-android.folders.backfill.note = i giorni meno recenti vengono elaborati dopo quelli recenti. segui l'avanzamento nello stato del tuo diario.
+android.folders.backfill.note = i giorni meno recenti vengono elaborati dopo quelli recenti. segui l'avanzamento nella pagina stato del tuo diario.
 
 android.folders.error.cant.read.files = { $count ->
     [one] impossibile leggere 1 file.

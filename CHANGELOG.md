@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- in Spanish, French, German and Italian, wording across the solstone app on android is corrected and reads more naturally.
+
 ### Fixed
 
 - in other languages, the day your watch last checked in now follows your language's order, with the day before the month where that's how it's written.

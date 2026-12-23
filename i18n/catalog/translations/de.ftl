@@ -823,7 +823,7 @@ android.journal.couldn.t.reach.journal.keep = dein Journal war nicht erreichbar.
 
 android.journal.couldn.t.save.that.try = das konnte nicht gespeichert werden. versuch es noch einmal.
 
-android.journal.dismiss = verwerfen
+android.journal.dismiss = schließen
 
 android.journal.file.selection.isn.t.available = um hier eine Datei hinzuzufügen, nimm die Import-Kachel oder teile sie mit deinem Journal.
 
@@ -2689,10 +2689,10 @@ android.wear.glow.permission = erlaube den Mikrofonzugriff in den Einstellungen 
 android.wear.glow.recent = zuletzt
 android.wear.glow.save = ein Glow konnte auf diesem Gerät nicht gespeichert werden. versuch es in einem Moment noch einmal.
 android.wear.glow.setup = Glow ist auf dieser Uhr noch nicht bereit. öffne solstone auf deinem Telefon, damit die Einrichtung abgeschlossen werden kann.
-android.wear.glow.switch = zur Stimme wechseln
+android.wear.glow.switch = zum Sprechen wechseln
 android.wear.glow.tap = zum Tippen wechseln
 android.wear.glow.title = so funktioniert Glow
-android.wear.glow.voice = zurück zur Stimme
+android.wear.glow.voice = zurück zum Sprechen
 android.wear.glow.wrist = Glow braucht Handgelenkbewegung, die auf dieser Uhr nicht verfügbar ist.
 
 android.glow.remove.body = damit wird er von diesem Gerät entfernt und erreicht dein Journal nicht. das lässt sich nicht rückgängig machen.
