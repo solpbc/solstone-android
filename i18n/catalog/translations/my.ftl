@@ -2678,3 +2678,51 @@ android.glow.state.send.conflict.count = { $count ->
 android.legal.english.notice.support = ကိုယ်ရေးကိုယ်တာ လုံခြုံမှု မူဝါဒသည် အင်္ဂလိပ်ဘာသာဖြင့် ဖြစ်သည်။ မေးခွန်းများ ရှိပါက { $url } တွင် မေးမြန်းနိုင်သည်။
 android.status.glows.stay.phone.until = သင့်ဂျာနယ်က လက်ခံနိုင်သည်အထိ လက်ပတ်နာရီမှ glow များသည် ဤဖုန်းတွင် ရှိနေမည်။
 android.unknownjournal.body.direct = { $address } တွင် ဤစက်ကို တစ်ခုခုက တုံ့ပြန်ခဲ့ပြီး တွဲချိတ်ထားသည့် ဂျာနယ် မဟုတ်ပါ။ ထိုလိပ်စာ သုံးနေသည့် အခြားစက် သို့မဟုတ် အထောက်အထား ပြန်သတ်မှတ်ထားသော သင့်ဂျာနယ် ဖြစ်နိုင်သည်။ "{ $heading }" အောက်ရှိ အမှတ်အသားက သင့်ဂျာနယ်ပြသည်နှင့် ကိုက်ညီပါက ပြန်တွဲချိတ်ပါ။
+
+android.folders.oncount = { $count ->
+   *[other] { $count } ခု ဖွင့်ထားသည်
+    }
+
+android.folders.page.backfillcount = { $total ->
+   *[other] { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
+    }
+
+android.folders.pausedcount = { $count ->
+   *[other] { $count } ခု ခဏရပ်ထားသည်
+    }
+
+android.folders.tile.backfillcount = { $done ->
+   *[other] { $folder } · { $total } ခုအနက် { $done } ခု သင့်ဂျာနယ်ထဲတွင် ရှိသည်
+    }
+
+android.folders.tile.waitingcount = { $count ->
+   *[other] { $count } ခု ထပ်တူညှိရန် စောင့်နေသည်
+    }
+
+android.obsidian.bringingcount = { $total ->
+   *[other] မှတ်စု { $total } ခုအနက် { $done } ခု ထည့်သွင်းနေသည်
+    }
+
+android.obsidian.firstsynccount = { $total ->
+   *[other] မှတ်စု { $total } ခုအနက် { $done } ခု
+    }
+
+android.phone.notice.local.on.phone = ဖွင့်ထားသည်။ အသိပေးချက်အသစ်များ ဤဖုန်းပေါ်တွင် ပေါ်လာပြီး အခြားနေရာတွင် ဖတ်ပြီးပါက နောက်တစ်ကြိမ် ထပ်တူညှိချိန်တွင် ရှင်းလင်းသွားမည်။
+
+android.phone.notice.local.on.tablet = ဖွင့်ထားသည်။ အသိပေးချက်အသစ်များ ဤတက်ဘလက်ပေါ်တွင် ပေါ်လာပြီး အခြားနေရာတွင် ဖတ်ပြီးပါက နောက်တစ်ကြိမ် ထပ်တူညှိချိန်တွင် ရှင်းလင်းသွားမည်။
+
+android.phone.notice.test.sent.phone = ဤဖုန်းအတွက် စမ်းသပ် အသိပေးချက် တောင်းဆိုပြီးပါပြီ။
+
+android.phone.notice.test.sent.tablet = ဤတက်ဘလက်အတွက် စမ်းသပ် အသိပေးချက် တောင်းဆိုပြီးပါပြီ။
+
+android.phone.notice.up.missing.phone = ဤဖုန်းတွင် နောက်ကွယ် အသိပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့ရေး အက်ပ်တစ်ခု ထည့်သွင်းပါ။
+
+android.phone.notice.up.missing.tablet = ဤတက်ဘလက်တွင် နောက်ကွယ် အသိပေးချက်များ လက်ခံရန် ntfy ကဲ့သို့ UnifiedPush ပေးပို့ရေး အက်ပ်တစ်ခု ထည့်သွင်းပါ။
+
+android.screenshots.backfillcount = { $total ->
+   *[other] မျက်နှာပြင်ပုံ { $total } ပုံအနက် { $done } ပုံ သင့်ဂျာနယ်ထဲတွင် ရှိသည်
+    }
+
+android.wear.hours.short = { $count ->
+   *[other] { $count } နာရီ
+    }

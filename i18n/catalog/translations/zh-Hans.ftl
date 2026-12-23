@@ -2674,3 +2674,51 @@ android.glow.state.send.conflict.count = { $count ->
 android.legal.english.notice.support = 隐私政策为英文版。如有疑问，可在 { $url } 提问。
 android.status.glows.stay.phone.until = 来自手表的 glow 会留在这台手机上，直到你的 journal 能收下。
 android.unknownjournal.body.direct = 有东西在 { $address } 应答了这台设备，它不是这台设备已配对的 journal。这可能是现在使用该地址的另一台设备，也可能是你的 journal（如果它的身份已重置）。如果“{ $heading }”下方的标记与你的 journal 现在显示的一致，重新配对这台设备。
+
+android.folders.oncount = { $count ->
+   *[other] { $count } 个已开启
+    }
+
+android.folders.page.backfillcount = { $total ->
+   *[other] 你的 journal 中已有 { $done }/{ $total } 项
+    }
+
+android.folders.pausedcount = { $count ->
+   *[other] { $count } 个已暂停
+    }
+
+android.folders.tile.backfillcount = { $done ->
+   *[other] { $folder } · 你的 journal 中已有 { $done }/{ $total }
+    }
+
+android.folders.tile.waitingcount = { $count ->
+   *[other] { $count } 项等待同步
+    }
+
+android.obsidian.bringingcount = { $total ->
+   *[other] 正在迁入 { $done }/{ $total } 条笔记
+    }
+
+android.obsidian.firstsynccount = { $total ->
+   *[other] { $done }/{ $total } 条笔记
+    }
+
+android.phone.notice.local.on.phone = 已开启。新通知会显示在这台手机上；你在其他地方阅读后，会在下次同步时清除。
+
+android.phone.notice.local.on.tablet = 已开启。新通知会显示在这台平板电脑上；你在其他地方阅读后，会在下次同步时清除。
+
+android.phone.notice.test.sent.phone = 已为这台手机请求发送测试通知。
+
+android.phone.notice.test.sent.tablet = 已为这台平板电脑请求发送测试通知。
+
+android.phone.notice.up.missing.phone = 安装 UnifiedPush 推送应用（如 ntfy），以在这台手机上接收后台提醒。
+
+android.phone.notice.up.missing.tablet = 安装 UnifiedPush 推送应用（如 ntfy），以在这台平板电脑上接收后台提醒。
+
+android.screenshots.backfillcount = { $total ->
+   *[other] 你的 journal 中已有 { $done }/{ $total } 张截图
+    }
+
+android.wear.hours.short = { $count ->
+   *[other] { $count } 小时
+    }

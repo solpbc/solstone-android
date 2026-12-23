@@ -3245,3 +3245,69 @@ android.webtile.notice.webview = os tiles precisam de uma versão mais nova do A
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.folders.oncount = { $count ->
+    [one] { $count } ativada
+    [many] { $count } ativadas
+   *[other] { $count } ativadas
+    }
+
+android.folders.page.backfillcount = { $total ->
+    [one] { $done } de { $total } item no seu diário
+    [many] { $done } de { $total } de itens no seu diário
+   *[other] { $done } de { $total } itens no seu diário
+    }
+
+android.folders.pausedcount = { $count ->
+    [one] { $count } em pausa
+    [many] { $count } em pausa
+   *[other] { $count } em pausa
+    }
+
+android.folders.tile.backfillcount = { $done ->
+    [one] { $folder } · { $done } de { $total } no seu diário
+    [many] { $folder } · { $done } de { $total } no seu diário
+   *[other] { $folder } · { $done } de { $total } no seu diário
+    }
+
+android.folders.tile.waitingcount = { $count ->
+    [one] { $count } aguardando sincronizar
+    [many] { $count } aguardando sincronizar
+   *[other] { $count } aguardando sincronizar
+    }
+
+android.obsidian.bringingcount = { $total ->
+    [one] importando { $done } de { $total } nota
+    [many] importando { $done } de { $total } de notas
+   *[other] importando { $done } de { $total } notas
+    }
+
+android.obsidian.firstsynccount = { $total ->
+    [one] { $done } de { $total } nota
+    [many] { $done } de { $total } de notas
+   *[other] { $done } de { $total } notas
+    }
+
+android.phone.notice.local.on.phone = ativadas. este celular mostra as notificações novas, que somem na próxima sincronização depois que você as lê em outro lugar.
+
+android.phone.notice.local.on.tablet = ativadas. este tablet mostra as notificações novas, que somem na próxima sincronização depois que você as lê em outro lugar.
+
+android.phone.notice.test.sent.phone = teste pedido para este celular.
+
+android.phone.notice.test.sent.tablet = teste pedido para este tablet.
+
+android.phone.notice.up.missing.phone = instale um app de entrega UnifiedPush, como o ntfy, para este celular receber alertas em segundo plano.
+
+android.phone.notice.up.missing.tablet = instale um app de entrega UnifiedPush, como o ntfy, para este tablet receber alertas em segundo plano.
+
+android.screenshots.backfillcount = { $total ->
+    [one] { $done } de { $total } captura de tela no seu diário
+    [many] { $done } de { $total } de capturas de tela no seu diário
+   *[other] { $done } de { $total } capturas de tela no seu diário
+    }
+
+android.wear.hours.short = { $count ->
+    [one] { $count } h
+    [many] { $count } h
+   *[other] { $count } h
+    }

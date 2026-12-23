@@ -2622,3 +2622,51 @@ android.glow.state.send.conflict.count = { $count ->
 android.legal.english.notice.support = นโยบายความเป็นส่วนตัวเป็นภาษาอังกฤษ หากมีคำถาม สอบถามได้ที่ { $url }
 android.status.glows.stay.phone.until = glow จากนาฬิกาของคุณจะอยู่บนโทรศัพท์เครื่องนี้จนกว่า journal จะรับได้
 android.unknownjournal.body.direct = มีบางอย่างตอบอุปกรณ์นี้ที่ { $address } แต่ไม่ใช่ journal ที่จับคู่กับอุปกรณ์นี้ อาจเป็นอุปกรณ์อื่นที่ใช้ที่อยู่นี้ หรือ journal ของคุณหากมีการรีเซ็ตตัวตน หากเครื่องหมายใต้ "{ $heading }" ตรงกับเครื่องหมายที่ journal ของคุณแสดงตอนนี้ ให้จับคู่อุปกรณ์นี้อีกครั้ง
+
+android.folders.oncount = { $count ->
+   *[other] เปิดอยู่ { $count } โฟลเดอร์
+    }
+
+android.folders.page.backfillcount = { $total ->
+   *[other] { $done } จาก { $total } รายการอยู่ใน journal ของคุณ
+    }
+
+android.folders.pausedcount = { $count ->
+   *[other] พักอยู่ { $count } โฟลเดอร์
+    }
+
+android.folders.tile.backfillcount = { $done ->
+   *[other] { $folder } · { $done } จาก { $total } รายการอยู่ใน journal ของคุณ
+    }
+
+android.folders.tile.waitingcount = { $count ->
+   *[other] รอซิงก์ { $count } รายการ
+    }
+
+android.obsidian.bringingcount = { $total ->
+   *[other] กำลังนำเข้าโน้ต { $done } จาก { $total } รายการ
+    }
+
+android.obsidian.firstsynccount = { $total ->
+   *[other] โน้ต { $done } จาก { $total } รายการ
+    }
+
+android.phone.notice.local.on.phone = เปิดอยู่ การแจ้งเตือนใหม่จะแสดงบนโทรศัพท์เครื่องนี้และจะล้างออกในการซิงก์ครั้งถัดไปหลังจากคุณอ่านจากที่อื่นแล้ว
+
+android.phone.notice.local.on.tablet = เปิดอยู่ การแจ้งเตือนใหม่จะแสดงบนแท็บเล็ตเครื่องนี้และจะล้างออกในการซิงก์ครั้งถัดไปหลังจากคุณอ่านจากที่อื่นแล้ว
+
+android.phone.notice.test.sent.phone = ส่งคำขอทดสอบสำหรับโทรศัพท์เครื่องนี้แล้ว
+
+android.phone.notice.test.sent.tablet = ส่งคำขอทดสอบสำหรับแท็บเล็ตเครื่องนี้แล้ว
+
+android.phone.notice.up.missing.phone = ติดตั้งแอปส่งการแจ้งเตือนแบบ UnifiedPush เช่น ntfy เพื่อรับการแจ้งเตือนเบื้องหลังบนโทรศัพท์เครื่องนี้
+
+android.phone.notice.up.missing.tablet = ติดตั้งแอปส่งการแจ้งเตือนแบบ UnifiedPush เช่น ntfy เพื่อรับการแจ้งเตือนเบื้องหลังบนแท็บเล็ตเครื่องนี้
+
+android.screenshots.backfillcount = { $total ->
+   *[other] ภาพหน้าจอ { $done } จาก { $total } ภาพอยู่ใน journal ของคุณ
+    }
+
+android.wear.hours.short = { $count ->
+   *[other] { $count } ชม.
+    }

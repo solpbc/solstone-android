@@ -2694,3 +2694,60 @@ android.glow.state.send.conflict.count = { $count ->
 android.legal.english.notice.support = निजता नीति अंग्रेज़ी में है। कोई सवाल हो, तो { $url } पर पूछें।
 android.status.glows.stay.phone.until = आपकी घड़ी से आए ग्लो इस फ़ोन पर रहते हैं, जब तक आपका जर्नल उन्हें ले न सके।
 android.unknownjournal.body.direct = { $address } पर इस डिवाइस को जवाब मिला, जो जोड़ी बने जर्नल से नहीं है। यह उस पते वाला कोई दूसरा डिवाइस हो सकता है, या पहचान रीसेट होने पर आपका जर्नल। अगर "{ $heading }" के नीचे का निशान आपके जर्नल के मौजूदा निशान से मेल खाता है, तो इस डिवाइस की फिर जोड़ी बनाएँ।
+
+android.folders.oncount = { $count ->
+    [one] { $count } चालू
+   *[other] { $count } चालू
+    }
+
+android.folders.page.backfillcount = { $total ->
+    [one] { $total } में से { $done } आइटम आपके जर्नल में
+   *[other] { $total } में से { $done } आइटम आपके जर्नल में
+    }
+
+android.folders.pausedcount = { $count ->
+    [one] { $count } रुका है
+   *[other] { $count } रुके हैं
+    }
+
+android.folders.tile.backfillcount = { $done ->
+    [one] { $folder } · { $total } में से { $done } आपके जर्नल में
+   *[other] { $folder } · { $total } में से { $done } आपके जर्नल में
+    }
+
+android.folders.tile.waitingcount = { $count ->
+    [one] { $count } सिंक होने की प्रतीक्षा में
+   *[other] { $count } सिंक होने की प्रतीक्षा में
+    }
+
+android.obsidian.bringingcount = { $total ->
+    [one] { $total } में से { $done } नोट लाया जा रहा है
+   *[other] { $total } में से { $done } नोट लाए जा रहे हैं
+    }
+
+android.obsidian.firstsynccount = { $total ->
+    [one] { $total } में से { $done } नोट
+   *[other] { $total } में से { $done } नोट
+    }
+
+android.phone.notice.local.on.phone = चालू है। नई सूचनाएँ इस फ़ोन पर दिखती हैं और कहीं और पढ़ने के बाद आपके अगले सिंक पर हट जाती हैं।
+
+android.phone.notice.local.on.tablet = चालू है। नई सूचनाएँ इस टैबलेट पर दिखती हैं और कहीं और पढ़ने के बाद आपके अगले सिंक पर हट जाती हैं।
+
+android.phone.notice.test.sent.phone = इस फ़ोन के लिए जाँच का अनुरोध किया गया।
+
+android.phone.notice.test.sent.tablet = इस टैबलेट के लिए जाँच का अनुरोध किया गया।
+
+android.phone.notice.up.missing.phone = इस फ़ोन पर बैकग्राउंड अलर्ट पाने के लिए UnifiedPush डिलीवरी ऐप, जैसे ntfy, इंस्टॉल करें।
+
+android.phone.notice.up.missing.tablet = इस टैबलेट पर बैकग्राउंड अलर्ट पाने के लिए UnifiedPush डिलीवरी ऐप, जैसे ntfy, इंस्टॉल करें।
+
+android.screenshots.backfillcount = { $total ->
+    [one] { $total } में से { $done } स्क्रीनशॉट आपके जर्नल में
+   *[other] { $total } में से { $done } स्क्रीनशॉट आपके जर्नल में
+    }
+
+android.wear.hours.short = { $count ->
+    [one] { $count } घंटा
+   *[other] { $count } घंटे
+    }

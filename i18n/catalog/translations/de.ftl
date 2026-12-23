@@ -2709,3 +2709,60 @@ android.glow.state.send.conflict.count = { $count ->
 android.legal.english.notice.support = die Datenschutzerklärung ist auf Englisch. bei Fragen wende dich an { $url }.
 android.status.glows.stay.phone.until = Glows von deiner Uhr bleiben auf diesem Telefon, bis dein Journal sie entgegennehmen kann.
 android.unknownjournal.body.direct = etwas unter { $address } hat diesem Gerät geantwortet – nicht das gekoppelte Journal. das könnte ein anderes Gerät mit dieser Adresse sein oder dein Journal nach einem Identitäts-Reset. stimmt die mark unter "{ $heading }" mit der überein, die dein Journal jetzt zeigt, kopple dieses Gerät erneut.
+
+android.folders.oncount = { $count ->
+    [one] { $count } an
+   *[other] { $count } an
+    }
+
+android.folders.page.backfillcount = { $total ->
+    [one] { $done } von { $total } Element in deinem Journal
+   *[other] { $done } von { $total } Elementen in deinem Journal
+    }
+
+android.folders.pausedcount = { $count ->
+    [one] { $count } pausiert
+   *[other] { $count } pausiert
+    }
+
+android.folders.tile.backfillcount = { $done ->
+    [one] { $folder } · { $done } von { $total } in deinem Journal
+   *[other] { $folder } · { $done } von { $total } in deinem Journal
+    }
+
+android.folders.tile.waitingcount = { $count ->
+    [one] { $count } wartet auf den Abgleich
+   *[other] { $count } warten auf den Abgleich
+    }
+
+android.obsidian.bringingcount = { $total ->
+    [one] Übernahme: { $done } von { $total } Notiz
+   *[other] Übernahme: { $done } von { $total } Notizen
+    }
+
+android.obsidian.firstsynccount = { $total ->
+    [one] { $done } von { $total } Notiz
+   *[other] { $done } von { $total } Notizen
+    }
+
+android.phone.notice.local.on.phone = an. neue Benachrichtigungen erscheinen auf diesem Telefon und verschwinden beim nächsten Abgleich, nachdem du sie anderswo gelesen hast.
+
+android.phone.notice.local.on.tablet = an. neue Benachrichtigungen erscheinen auf diesem Tablet und verschwinden beim nächsten Abgleich, nachdem du sie anderswo gelesen hast.
+
+android.phone.notice.test.sent.phone = Test für dieses Telefon angefordert.
+
+android.phone.notice.test.sent.tablet = Test für dieses Tablet angefordert.
+
+android.phone.notice.up.missing.phone = installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Telefon zu erhalten.
+
+android.phone.notice.up.missing.tablet = installiere eine UnifiedPush-App wie ntfy, um Hinweise im Hintergrund auf diesem Tablet zu erhalten.
+
+android.screenshots.backfillcount = { $total ->
+    [one] { $done } von { $total } Bildschirmfoto in deinem Journal
+   *[other] { $done } von { $total } Bildschirmfotos in deinem Journal
+    }
+
+android.wear.hours.short = { $count ->
+    [one] { $count } h
+   *[other] { $count } h
+    }

@@ -2769,3 +2769,69 @@ android.glow.state.send.conflict.count = { $count ->
 android.legal.english.notice.support = l'informativa sulla privacy è in inglese. se hai domande, chiedi su { $url }.
 android.status.glows.stay.phone.until = i glow del tuo orologio restano su questo telefono finché il tuo diario non può prenderli.
 android.unknownjournal.body.direct = qualcosa ha risposto a { $address } e non è il diario abbinato. potrebbe essere un altro dispositivo con quell'indirizzo o il tuo diario, se la sua identità è stata reimpostata. se la marca sotto "{ $heading }" corrisponde a quella che mostra ora il tuo diario, abbina di nuovo questo dispositivo.
+
+android.folders.oncount = { $count ->
+    [one] { $count } attiva
+    [many] { $count } attive
+   *[other] { $count } attive
+    }
+
+android.folders.page.backfillcount = { $total ->
+    [one] { $done } su { $total } elemento nel tuo diario
+    [many] { $done } su { $total } di elementi nel tuo diario
+   *[other] { $done } su { $total } elementi nel tuo diario
+    }
+
+android.folders.pausedcount = { $count ->
+    [one] { $count } in pausa
+    [many] { $count } in pausa
+   *[other] { $count } in pausa
+    }
+
+android.folders.tile.backfillcount = { $done ->
+    [one] { $folder } · { $done } su { $total } nel tuo diario
+    [many] { $folder } · { $done } su { $total } nel tuo diario
+   *[other] { $folder } · { $done } su { $total } nel tuo diario
+    }
+
+android.folders.tile.waitingcount = { $count ->
+    [one] { $count } in attesa di sincronizzazione
+    [many] { $count } in attesa di sincronizzazione
+   *[other] { $count } in attesa di sincronizzazione
+    }
+
+android.obsidian.bringingcount = { $total ->
+    [one] importazione di { $done } su { $total } nota
+    [many] importazione di { $done } su { $total } di note
+   *[other] importazione di { $done } su { $total } note
+    }
+
+android.obsidian.firstsynccount = { $total ->
+    [one] { $done } su { $total } nota
+    [many] { $done } su { $total } di note
+   *[other] { $done } su { $total } note
+    }
+
+android.phone.notice.local.on.phone = attivo. le nuove notifiche compaiono su questo telefono e scompaiono alla sincronizzazione successiva dopo che le leggi altrove.
+
+android.phone.notice.local.on.tablet = attivo. le nuove notifiche compaiono su questo tablet e scompaiono alla sincronizzazione successiva dopo che le leggi altrove.
+
+android.phone.notice.test.sent.phone = prova richiesta per questo telefono.
+
+android.phone.notice.test.sent.tablet = prova richiesta per questo tablet.
+
+android.phone.notice.up.missing.phone = installa un'app di consegna UnifiedPush come ntfy per ricevere avvisi in secondo piano su questo telefono.
+
+android.phone.notice.up.missing.tablet = installa un'app di consegna UnifiedPush come ntfy per ricevere avvisi in secondo piano su questo tablet.
+
+android.screenshots.backfillcount = { $total ->
+    [one] { $done } su { $total } screenshot nel tuo diario
+    [many] { $done } su { $total } di screenshot nel tuo diario
+   *[other] { $done } su { $total } screenshot nel tuo diario
+    }
+
+android.wear.hours.short = { $count ->
+    [one] { $count } h
+    [many] { $count } h
+   *[other] { $count } h
+    }

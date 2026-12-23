@@ -2751,3 +2751,60 @@ android.glow.state.send.conflict.count = { $count ->
 android.legal.english.notice.support = గోప్యతా విధానం ఇంగ్లీష్‌లో ఉంది. మీకు ఏవైనా ప్రశ్నలు ఉంటే, { $url } వద్ద అడగండి.
 android.status.glows.stay.phone.until = మీ జర్నల్ వాటిని స్వీకరించే వరకు మీ వాచ్ నుండి వచ్చిన గ్లోలు ఈ ఫోన్‌లోనే ఉంటాయి.
 android.unknownjournal.body.direct = ఈ పరికరానికి { $address } వద్ద ఏదో సమాధానం ఇచ్చింది, అది పెయిర్ అయిన జర్నల్ కాదు. ఇది ఆ చిరునామా వాడుతున్న మరో పరికరం కావచ్చు, లేదా గుర్తింపు రీసెట్ అయి ఉంటే మీ జర్నల్ కావచ్చు. "{ $heading }" కింద మార్క్ మీ జర్నల్ చూపే మార్క్‌తో సరిపోతే, మళ్ళీ పెయిరింగ్ చేయండి.
+
+android.folders.oncount = { $count ->
+    [one] { $count } ఆన్‌లో
+   *[other] { $count } ఆన్‌లో
+    }
+
+android.folders.page.backfillcount = { $total ->
+    [one] { $total } అంశంలో { $done } మీ జర్నల్‌లో
+   *[other] { $total } అంశాలలో { $done } మీ జర్నల్‌లో
+    }
+
+android.folders.pausedcount = { $count ->
+    [one] { $count } పాజ్‌లో
+   *[other] { $count } పాజ్‌లో
+    }
+
+android.folders.tile.backfillcount = { $done ->
+    [one] { $folder } · మొత్తం { $total } లో { $done } మీ జర్నల్‌లో ఉంది
+   *[other] { $folder } · మొత్తం { $total } లో { $done } మీ జర్నల్‌లో ఉన్నాయి
+    }
+
+android.folders.tile.waitingcount = { $count ->
+    [one] { $count } సింక్ కోసం వేచి ఉంది
+   *[other] { $count } సింక్ కోసం వేచి ఉన్నాయి
+    }
+
+android.obsidian.bringingcount = { $total ->
+    [one] { $total } నోట్‌లో { $done } తీసుకువస్తోంది
+   *[other] { $total } నోట్‌లలో { $done } తీసుకువస్తోంది
+    }
+
+android.obsidian.firstsynccount = { $total ->
+    [one] { $total } నోట్‌లో { $done }
+   *[other] { $total } నోట్‌లలో { $done }
+    }
+
+android.phone.notice.local.on.phone = ఆన్. కొత్త నోటిఫికేషన్‌లు ఈ ఫోన్‌లో కనిపిస్తాయి, వేరే చోట చదివిన తర్వాత మీ తదుపరి సింక్‌లో క్లియర్ అవుతాయి.
+
+android.phone.notice.local.on.tablet = ఆన్. కొత్త నోటిఫికేషన్‌లు ఈ టాబ్లెట్‌లో కనిపిస్తాయి, వేరే చోట చదివిన తర్వాత మీ తదుపరి సింక్‌లో క్లియర్ అవుతాయి.
+
+android.phone.notice.test.sent.phone = ఈ ఫోన్ కోసం పరీక్షను అభ్యర్థించారు.
+
+android.phone.notice.test.sent.tablet = ఈ టాబ్లెట్ కోసం పరీక్షను అభ్యర్థించారు.
+
+android.phone.notice.up.missing.phone = ఈ ఫోన్‌లో బ్యాక్‌గ్రౌండ్ అలర్ట్‌లు పొందడానికి ntfy వంటి UnifiedPush డెలివరీ యాప్‌ను ఇన్‌స్టాల్ చేయండి.
+
+android.phone.notice.up.missing.tablet = ఈ టాబ్లెట్‌లో బ్యాక్‌గ్రౌండ్ అలర్ట్‌లు పొందడానికి ntfy వంటి UnifiedPush డెలివరీ యాప్‌ను ఇన్‌స్టాల్ చేయండి.
+
+android.screenshots.backfillcount = { $total ->
+    [one] { $total } స్క్రీన్‌షాట్‌లో { $done } మీ జర్నల్‌లో
+   *[other] { $total } స్క్రీన్‌షాట్‌లలో { $done } మీ జర్నల్‌లో
+    }
+
+android.wear.hours.short = { $count ->
+    [one] { $count } గం
+   *[other] { $count } గం
+    }
