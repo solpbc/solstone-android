@@ -287,7 +287,7 @@ android.gap.some.what.shared.since.yesterday = une partie de ce que tu as partag
 
 android.gap.some.what.shared.today.didn = une partie de ce que tu as partagé aujourd’hui n’est pas arrivée dans ton journal.
 
-android.gap.some.what.shared.weekdayname.day = une partie de ce que tu as partagé le { $day } n’est pas arrivée dans ton journal.
+android.gap.some.what.shared.weekdayname.day = une partie de ce que tu as partagé { $day } n’est pas arrivée dans ton journal.
 
 android.gap.some.what.shared.yesterday.didn = une partie de ce que tu as partagé hier n’est pas arrivée dans ton journal.
 
@@ -635,11 +635,11 @@ android.journal.that.link.isn.t.available = ce lien n’est pas disponible dans 
 
 android.journal.join.held.checking = vérification en cours…
 
-android.journal.join.held.save.failed = impossible d'enregistrer cette invitation. ouvre à nouveau le lien pour réessayer.
+android.journal.join.held.save.failed = impossible d’enregistrer cette invitation. ouvre à nouveau le lien pour réessayer.
 
-android.journal.join.held.discard.failed = impossible d'abandonner cette invitation.
+android.journal.join.held.discard.failed = impossible d’abandonner cette invitation.
 
-android.journal.join.held.cleanup.failed = ce téléphone n'a pas pu supprimer l'invitation enregistrée. elle pourrait s'ouvrir à nouveau quand tu ouvriras ton journal.
+android.journal.join.held.cleanup.failed = ce téléphone n’a pas pu supprimer l’invitation enregistrée. elle pourrait s’ouvrir à nouveau quand tu ouvriras ton journal.
 
 android.journal.join.held.discard = abandonner l’invitation
 
@@ -1223,7 +1223,7 @@ android.shelf.privacy = confidentialité
 
 android.shelf.problem.reports = rapports de problèmes
 
-android.shelf.reached.journal = arrivé dans ton journal
+android.shelf.reached.journal = ton journal est joignable
 
 android.shelf.report.problem = signaler un problème
 
@@ -1253,7 +1253,7 @@ android.shellactivity.confirmjournalsmark = confirme la marque de ton journal po
 
 android.shellactivity.connectagain = reconnecter
 
-android.shellactivity.copyfulllinkchat = copie le lien complet de ta conversation et rouvre-le.
+android.shellactivity.copyfulllinkchat = copie le lien complet depuis ta discussion et rouvre-le.
 
 android.shellactivity.googleplayservicesneeds = les Services Google Play sont à vérifier. active-les ou mets-les à jour dans les paramètres du téléphone pour reprendre l’acheminement depuis la montre.
 
@@ -1459,7 +1459,7 @@ android.status.offline.model.pendingcount.waiting = { $count ->
 
 android.status.open.import.review.start = ouvre "importation" pour vérifier et commencer.
 
-android.status.open.import.see.why = ouvre les importations pour voir pourquoi
+android.status.open.import.see.why = ouvre "importation" pour voir pourquoi
 
 android.status.pairagainwaiting = { $count ->
     [one] associer à nouveau · { $count } en attente
@@ -1551,7 +1551,7 @@ android.native.selected = Sélectionné
 
 android.native.not.selected = Non sélectionné
 
-android.native.default.popup.window.title = Fenêtre Pop-up
+android.native.default.popup.window.title = Fenêtre pop-up
 
 android.source.shared.devices = { $count ->
     [one] depuis un autre appareil
@@ -1649,9 +1649,9 @@ android.folders.off.reason = ce dossier est désactivé. ce qui est déjà dans 
 
 android.folders.fact.stays = ce qui est déjà dans ton journal y reste si tu supprimes un fichier du dossier, si tu mets cette source en pause ou si tu la désactives.
 
-android.folders.fact.other.on = pour les types de fichiers que tu ne choisis pas ou que l’appli ne reconnaît pas, seuls les noms et les détails vont dans ton journal. si un fichier est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails.
+android.folders.fact.other.on = pour les types de fichiers que tu ne choisis pas ou que l’app ne reconnaît pas, seuls les noms et les détails vont dans ton journal. si un fichier est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails.
 
-android.folders.fact.other.off = seuls les types de fichiers que tu choisis vont dans ton journal. l’appli ignore les fichiers qu’elle ne reconnaît pas, comme une transcription illisible. si un fichier d’un type que tu as choisi est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails.
+android.folders.fact.other.off = seuls les types de fichiers que tu choisis vont dans ton journal. l’app ignore les fichiers qu’elle ne reconnaît pas, comme une transcription illisible. si un fichier d’un type que tu as choisi est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails.
 
 android.folders.items.count = { $count ->
     [one] { $count } élément
@@ -1855,7 +1855,7 @@ android.dashboard.unlock = déverrouiller
 
 android.dashboard.setup = configure un verrouillage de l’écran dans les paramètres android pour utiliser le déverrouillage de l’appareil ici.
 
-android.dashboard.paused = le verrouillage du tableau de bord est activé, mais cet appareil n’a pas de verrouillage d’écran pour l’instant, cette app ne peut donc pas verrouiller ton tableau de bord. ton code PIN du journal fonctionne toujours, si tu en as défini un. configure un verrouillage d’écran dans Paramètres, ou désactive le verrouillage du tableau de bord ici.
+android.dashboard.paused = le verrouillage du tableau de bord est activé, mais cet appareil n’a pas de verrouillage d’écran pour l’instant, cette app ne peut donc pas verrouiller ton tableau de bord. ton code PIN du journal, lui, le verrouille toujours, si tu en as défini un. configure un verrouillage d’écran dans Paramètres, ou désactive le verrouillage du tableau de bord ici.
 
 android.dashboard.turnoff = désactiver le verrouillage du tableau de bord
 
@@ -1936,7 +1936,7 @@ android.import.review.detail.journal = en attente dans ton journal. consulte l�
 
 android.deck.tile.a11y.kind = tuile
 
-android.deck.tile.a11y.moved = déplacée en { $position } sur { $count }
+android.deck.tile.a11y.moved = déplacée à la position { $position } sur { $count }
 
 android.deck.tile.menu.earlier = déplacer vers l’avant
 
@@ -2428,7 +2428,7 @@ android.wear.glow.finish = baisse ton poignet ou balaie vers le haut depuis le b
 android.wear.glow.full = impossible d’enregistrer une lueur, car l’espace de stockage est plein. libère de l’espace sur cet appareil et réessaie.
 android.wear.glow.guide = ton microphone est activé en mode voix. ce que tu partages va dans ton journal. les lueurs apprennent aussi à ton journal ta propre voix.
 android.wear.glow.help = appuie au milieu pour désactiver le microphone et choisir des notes à la place.
-android.wear.glow.lost = microphone arrêté · passage à l’appui
+android.wear.glow.lost = microphone arrêté · saisie par appui
 android.wear.glow.mute = microphone indisponible · appui uniquement
 android.wear.glow.note.a.crowd = une foule
 android.wear.glow.note.a.date = une date

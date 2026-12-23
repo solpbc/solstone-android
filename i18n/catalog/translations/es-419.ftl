@@ -289,11 +289,11 @@ android.gap.some.what.shared.didn.t = parte de lo que compartiste no llegó a tu
 
 android.gap.some.what.shared.since.weekdayname = parte de lo que compartiste desde el { $earliest } no llegó a tu diario.
 
-android.gap.some.what.shared.since.yesterday = parte de lo que compartiste desde ayer no le llegó.
+android.gap.some.what.shared.since.yesterday = parte de lo que compartiste desde ayer no llegó a tu diario.
 
 android.gap.some.what.shared.today.didn = parte de lo que compartiste hoy no llegó a tu diario.
 
-android.gap.some.what.shared.weekdayname.day = parte de lo que compartiste el { $day } no le llegó.
+android.gap.some.what.shared.weekdayname.day = parte de lo que compartiste el { $day } no llegó a tu diario.
 
 android.gap.some.what.shared.yesterday.didn = parte de lo que compartiste ayer no llegó a tu diario.
 
@@ -639,7 +639,7 @@ android.intake.startedyear =
         [december] { $day } de diciembre de { $year }
     }
 
-android.intake.totalsince = { $total }, desde { $started }
+android.intake.totalsince = { $total }, desde el { $started }
 
 android.intake.yesterday = ayer
 
@@ -904,7 +904,7 @@ android.obsidian.vaultsnamecan = no se puede usar el nombre de esta bóveda. eli
 
 android.obsidian.waitingjournalupdate = en espera de una actualización del diario
 
-android.obsidian.warningvault = una bóveda llamada "{ $warningvault }" se sincronizó por última vez desde { $warningdevice } el { $date }. ¿continuar también desde este teléfono?
+android.obsidian.warningvault = una bóveda llamada "{ $warningvault }" se sincronizó por última vez desde { $warningdevice } ({ $date }). ¿continuar también desde este teléfono?
 
 android.ownerfacts.line = —
 
@@ -942,7 +942,7 @@ android.pairing.pairing.didn.t.go.through = la vinculación no se completó. mue
 
 android.pairing.pairing.link = enlace de vinculación
 
-android.pairing.pairing.window.closed.show.new = la ventana de vinculación se cerró. muestra un código de vinculación nuevo en tu diario y luego vuelve a intentarlo.
+android.pairing.pairing.window.closed.show.new = se acabó el tiempo para vincular. muestra un código de vinculación nuevo en tu diario y luego vuelve a intentarlo.
 
 android.pairing.paste.link = pegar un enlace
 
@@ -1166,7 +1166,7 @@ android.setup.today.journal.lives.computer.own = hoy está en una computadora tu
 
 android.setup.welcome.solstone = te damos la bienvenida a solstone.
 
-android.setup.what.share.stays.device.isn = lo que compartes se queda en este dispositivo y no se procesa hasta que conectas un diario.
+android.setup.what.share.stays.device.isn = lo que compartes se queda en este dispositivo y no se procesa hasta que conectes un diario.
 
 android.shelf.address = dirección
 
@@ -1254,7 +1254,7 @@ android.shelf.privacy = privacidad
 
 android.shelf.problem.reports = informes de problemas
 
-android.shelf.reached.journal = llegó a tu diario
+android.shelf.reached.journal = se pudo conectar con tu diario
 
 android.shelf.report.problem = informar un problema
 
@@ -1316,7 +1316,7 @@ android.source.audio.intake.may.resume.after = la recepción de audio puede rean
 
 android.source.audio.off.setting.may.not = puede que no se haya guardado el ajuste de audio desactivado
 
-android.source.checked = hubo contacto { $it }
+android.source.checked = último contacto: { $it }
 
 android.source.connected = conectado
 
@@ -1408,7 +1408,7 @@ android.source.right.now = ahora mismo
 
 android.source.session.ended.turn.again.choose = esta sesión terminó. vuelve a activar esto para elegir qué compartir.
 
-android.source.sessioncontrolswatchphone = los controles están en tu reloj. este teléfono no sabe si su micrófono recibe audio.
+android.source.sessioncontrolswatchphone = los controles están en tu reloj. este teléfono no sabe si el micrófono del reloj recibe audio.
 
 android.source.setting = tu ajuste
 
@@ -1490,7 +1490,7 @@ android.status.offline.model.pendingcount.waiting = { $count ->
 
 android.status.open.import.review.start = abre la importación para revisar y empezar.
 
-android.status.open.import.see.why = abrir la importación para ver por qué
+android.status.open.import.see.why = abre la importación para ver por qué
 
 android.status.pairagainwaiting = { $count ->
         [one] vincular de nuevo · { $count } en espera
@@ -1692,7 +1692,7 @@ android.folders.items.count = { $count ->
 
 android.folders.tile.attention.many = { $count } carpetas requieren atención
 
-android.folders.already.added = { $folder } ya está agregada.
+android.folders.already.added = la carpeta { $folder } ya está agregada.
 
 android.folders.open.folder = abrir { $folder }
 
@@ -1720,7 +1720,7 @@ android.folders.kinds.heading = qué se recibe
 
 android.folders.kind.notes = notas
 
-android.folders.kind.notes.desc = notas en markdown y texto. los cambios se reciben a medida que editas.
+android.folders.kind.notes.desc = notas en markdown y texto. los cambios se reciben a medida que las editas.
 
 android.folders.kind.documents = documentos
 
@@ -1854,7 +1854,7 @@ android.folders.android.bg.default = la app de solstone busca cambios cuando la 
 
 android.folders.android.cant.read.tile = no se puede leer { $folder }.
 
-android.folders.android.cant.read.page = la app de solstone ya no puede leer { $folder }. es posible que se haya movido. vuelve a elegirla para seguir recibiendo cambios.
+android.folders.android.cant.read.page = la app de solstone ya no puede leer la carpeta { $folder }. es posible que se haya movido. vuelve a elegirla para seguir recibiendo cambios.
 
 android.folders.check.now = revisar ahora
 
@@ -1965,7 +1965,7 @@ android.import.review.scope.pair = { $days } · { $thoughts }
 
 android.import.review.detail.journal = en espera en tu diario. previsualiza y confirma para empezar.
 android.deck.tile.a11y.kind = mosaico
-android.deck.tile.a11y.moved = pasó al { $position } de { $count }
+android.deck.tile.a11y.moved = se movió a la posición { $position } de { $count }
 android.deck.tile.menu.earlier = mover antes
 android.deck.tile.menu.later = mover después
 android.deck.tile.menu.unpin = quitar de inicio
@@ -2285,7 +2285,7 @@ android.glow.camera.rear.a11y = cámara trasera
 android.glow.camera.reopen.a11y = activar cámara
 android.glow.camera.single.a11y = mostrar una cámara
 android.glow.camera.split.a11y = mostrar ambas cámaras
-android.glow.camera.switch.a11y = cambiar cámara
+android.glow.camera.switch.a11y = cambiar de cámara
 android.glow.close.a11y = cerrar glow
 android.glow.editor.placeholder.a11y = pensamiento escrito
 android.glow.guide.footer.android = escribir silencia el micrófono. retrocede dos veces si el teclado está abierto. bloquear la pantalla o salir de la app también termina el glow.
@@ -2307,12 +2307,12 @@ android.glow.guide.tile.camera.resize.caption = pellizca para cambiar tamaño o 
 android.glow.guide.tile.camera.resize.title = cambiar tamaño o desactivar
 android.glow.guide.tile.camera.switch.caption.dual = presiona una para dividir · presiona una mitad para elegir
 android.glow.guide.tile.camera.switch.caption.single = presiona para cambiar entre frontal y trasera
-android.glow.guide.tile.camera.switch.title = cambiar cámaras
+android.glow.guide.tile.camera.switch.title = cambiar de cámara
 android.glow.guide.tile.finish.caption.android = desliza hacia arriba o retrocede
 android.glow.guide.tile.finish.title = terminar
 android.glow.guide.tile.mode.caption.android = presiona el centro para escribir · el borde para voz
 android.glow.guide.tile.mode.title = hablar o escribir
-android.glow.guide.tile.open.caption.android = desliza abajo en inicio, bajo la barra de estado
+android.glow.guide.tile.open.caption.android = desliza hacia abajo en inicio, bajo la barra de estado
 android.glow.guide.tile.open.title = abrir un glow
 android.glow.home.action.a11y = abrir un glow
 android.glow.home.action.hint.mobile = abre un espacio privado para hablar, usar tus cámaras o escribir en tu diario
@@ -2348,7 +2348,7 @@ android.glow.state.camera.denied.sheet = el acceso a la cámara está desactivad
 android.glow.state.camera.unavailable = cámara no disponible
 android.glow.state.mic.denied.desktop = micrófono desactivado · solo escritura
 android.glow.state.mic.denied.mobile = micrófono desactivado · modo de escritura
-android.glow.state.mic.lost = micrófono desconectado · cambió a escritura
+android.glow.state.mic.lost = micrófono desconectado · se cambió a escritura
 android.glow.state.mic.selected.missing = el micrófono elegido no está conectado · solo escritura
 android.glow.state.mic.selected.missing.mobile = el micrófono elegido no está conectado · modo de escritura
 android.glow.state.mic.unavailable.alone = el micrófono no está disponible · solo escritura
@@ -2522,7 +2522,7 @@ android.wear.glow.note.happy = feliz
 android.wear.glow.note.hard = algo difícil…
 android.wear.glow.note.headache = dolor de cabeza
 android.wear.glow.note.heading.out = saliendo
-android.wear.glow.note.heavy.day = día pesado
+android.wear.glow.note.heavy.day = flujo abundante
 android.wear.glow.note.high = alta
 android.wear.glow.note.home = casa
 android.wear.glow.note.hopeful = con esperanza
@@ -2553,7 +2553,7 @@ android.wear.glow.note.i.feel.restless = siento inquietud
 android.wear.glow.note.i.feel.sad = me siento triste
 android.wear.glow.note.i.feel.sick = tengo náuseas
 android.wear.glow.note.i.feel.stressed = tengo estrés
-android.wear.glow.note.i.had.an.idea.about.home = tuve una idea sobre casa
+android.wear.glow.note.i.had.an.idea.about.home = tuve una idea sobre la casa
 android.wear.glow.note.i.had.an.idea.about.name = tuve una idea sobre { $name }
 android.wear.glow.note.i.had.an.idea.about.someone = tuve una idea sobre alguien
 android.wear.glow.note.i.had.an.idea.about.work = tuve una idea sobre el trabajo
@@ -2615,7 +2615,7 @@ android.wear.glow.note.i.m.stuck.on.a.task = no logro avanzar en una tarea
 android.wear.glow.note.i.m.stuck.with.someone = la situación con alguien está estancada
 android.wear.glow.note.i.m.taking.a.break = estoy tomando un descanso
 android.wear.glow.note.i.m.thinking.about.family = estoy pensando en la familia
-android.wear.glow.note.i.m.thinking.about.home = estoy pensando en casa
+android.wear.glow.note.i.m.thinking.about.home = estoy pensando en la casa
 android.wear.glow.note.i.m.thinking.about.money = estoy pensando en el dinero
 android.wear.glow.note.i.m.thinking.about.my.health = estoy pensando en mi salud
 android.wear.glow.note.i.m.thinking.about.name = estoy pensando en { $name }
@@ -2650,13 +2650,13 @@ android.wear.glow.note.i.slept = dormí…
 android.wear.glow.note.i.slept.a.lot = dormí mucho
 android.wear.glow.note.i.slept.badly = dormí mal
 android.wear.glow.note.i.slept.well = dormí bien
-android.wear.glow.note.i.think.i.have.a.cold.or.the.flu = creo que tengo resfriado o gripe
+android.wear.glow.note.i.think.i.have.a.cold.or.the.flu = creo que tengo un resfriado o gripe
 android.wear.glow.note.i.took.my.medicine = tomé mi medicina
 android.wear.glow.note.i.woke.up.a.lot.last.night = me desperté mucho anoche
 android.wear.glow.note.in.a.feeling = en un sentimiento
 android.wear.glow.note.in.pain = con dolor
 android.wear.glow.note.let.down = con decepción
-android.wear.glow.note.lonely = en soledad
+android.wear.glow.note.lonely = soledad
 android.wear.glow.note.loved = me quieren
 android.wear.glow.note.low = baja
 android.wear.glow.note.lunch = almuerzo
@@ -2665,7 +2665,7 @@ android.wear.glow.note.made.progress = avancé
 android.wear.glow.note.mind = mente
 android.wear.glow.note.moment = momento
 android.wear.glow.note.money = dinero
-android.wear.glow.note.my.allergies.are.bad = mis alergias están mal
+android.wear.glow.note.my.allergies.are.bad = mis alergias están fuertes
 android.wear.glow.note.my.back.hurts = me duele la espalda
 android.wear.glow.note.my.day = mi día…
 android.wear.glow.note.my.energy.is = mi energía está…
@@ -2685,7 +2685,7 @@ android.wear.glow.note.my.period.ended = terminó mi periodo
 android.wear.glow.note.my.period.is.heavy.today = mi periodo está fuerte hoy
 android.wear.glow.note.my.period.started = empezó mi periodo
 android.wear.glow.note.my.stomach.is.upset = tengo malestar estomacal
-android.wear.glow.note.myself = mí
+android.wear.glow.note.myself = yo
 android.wear.glow.note.nauseous = con náuseas
 android.wear.glow.note.numb = sin sentir nada
 android.wear.glow.note.okay = bien

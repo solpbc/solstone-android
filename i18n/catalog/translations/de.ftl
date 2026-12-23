@@ -131,8 +131,8 @@ android.calendar.allow.calendar = Kalender erlauben
 android.calendar.allow.calendar.access.preview.events = Kalenderzugriff für die Vorschau erlauben. hinzugefügt wird erst nach Bestätigung.
 
 android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
-    [one] es werden { $done } von { $total } hereingeholt
-   *[other] es werden { $done } von { $total } hereingeholt
+    [one] { $done } von { $total } wird übernommen
+   *[other] { $done } von { $total } werden übernommen
 }
 
 android.calendar.calendar.brings.events.phone.can = der Kalender übernimmt Termine, die dieses Telefon lesen kann, einschließlich Notizen, Orten, Eingeladenen, Feiertagen und Geburtstagen. sie gehen in dein Journal.
@@ -147,7 +147,7 @@ android.calendar.events.check = Termine in dieser Prüfung
 
 android.calendar.history.with.one.year.ahead = Verlauf plus ein Jahr im Voraus
 
-android.calendar.journal.needs.update.before.these = dein Journal braucht eine Aktualisierung, bevor diese Ereignisse hineinkönnen.
+android.calendar.journal.needs.update.before.these = dein Journal braucht eine Aktualisierung, bevor diese Termine hineinkönnen.
 
 android.calendar.last.check.checkedat = letzte Prüfung { $checkedat }
 
@@ -499,7 +499,7 @@ android.import.add.journal = zu deinem Journal hinzufügen?
 
 android.import.add.journal.n2 = zu deinem Journal hinzufügen
 
-android.import.adds.pdfs.audio.images.text = fügt jede Datei hinzu, die du hier wählst oder aus anderen Apps teilst. dein Journal erkennt, was sie ist.
+android.import.adds.pdfs.audio.images.text = jede Datei, die du hier wählst oder aus anderen Apps teilst, wird hinzugefügt. dein Journal erkennt, was sie ist.
 
 android.import.cancel.row.name = { $name } abbrechen
 
@@ -521,13 +521,13 @@ android.import.device.not.paired.with.journal = Gerät nicht mit deinem Journal 
 
 android.import.done = fertig
 
-android.import.error.expired = dieser unvollständige Import ist nach zu langer Wartezeit abgelaufen. Versuchs erneut, um von vorn zu beginnen.
+android.import.error.expired = dieser unvollständige Import ist nach zu langer Wartezeit abgelaufen. versuch es noch einmal, um von vorn zu beginnen.
 
-android.import.error.integrity = die Datei ist nicht unversehrt angekommen. Versuche, sie erneut zu senden.
+android.import.error.integrity = die Datei ist nicht unversehrt angekommen. versuche, sie erneut zu senden.
 
-android.import.error.journal.full = am Speicherort deines Journals reicht der Platz für diese Datei mit { $total } nicht aus. Gib dort Speicherplatz frei und versuch es erneut.
+android.import.error.journal.full = am Speicherort deines Journals reicht der Platz für diese Datei mit { $total } nicht aus. gib dort Speicherplatz frei und versuch es erneut.
 
-android.import.error.unreadable = diese Datei konnte auf diesem Gerät nicht mehr gelesen werden. Entferne sie und wähle die Datei erneut aus.
+android.import.error.unreadable = diese Datei konnte auf diesem Gerät nicht mehr gelesen werden. entferne sie und wähle die Datei erneut aus.
 
 android.import.export.folder = Export-Ordner importieren
 
@@ -567,7 +567,7 @@ android.import.nothing.yet = noch nichts.
 
 android.import.nothingwassaved = nichts wurde auf diesem Gerät gespeichert.
 
-android.import.notify.channel = Importe werden gesendet
+android.import.notify.channel = Senden von Importen
 
 android.import.notify.checking = { $filename } · Datei wird geprüft
 
@@ -631,7 +631,7 @@ android.import.review.thoughts = { $count ->
 
 android.import.row.checking = die vollständige Datei wird geprüft
 
-android.import.row.paused = bei { $sent } von { $total } pausiert. Hier geht es weiter.
+android.import.row.paused = bei { $sent } von { $total } pausiert. ab hier wird es fortgesetzt.
 
 android.import.row.progress = { $sent } von { $total } ({ $percent } %)
 
@@ -650,8 +650,8 @@ android.import.s.larger.than.journal.takes = zu groß für dein Journal
 android.import.s.sending.now.so.nothing = es wird gerade gesendet, also hat sich nichts geändert.
 
 android.import.saving.device.line.done.n1 = { $done ->
-    [one] speichern auf diesem Gerät: { $done } von { $total }
-   *[other] speichern auf diesem Gerät: { $done } von { $total }
+    [one] wird auf diesem Gerät gespeichert: { $done } von { $total }
+   *[other] wird auf diesem Gerät gespeichert: { $done } von { $total }
 }
 
 android.import.screenshotscometheirown = Bildschirmfotos, die du machst
@@ -669,8 +669,8 @@ android.import.setupscreenshots = Bildschirmfotos einrichten
 android.import.something.were.adding.didn.t = etwas wurde nicht ganz gespeichert. füge es erneut hinzu.
 
 android.import.state.items.size.share.sheet = { $count ->
-    [one] und { $count } mehr
-   *[other] und { $count } mehr
+    [one] und { $count } weitere
+   *[other] und { $count } weitere
 }
 
 android.import.there.isn.t.enough.room = auf diesem Gerät ist nicht genug Platz
@@ -829,11 +829,11 @@ android.journal.file.selection.isn.t.available = um hier eine Datei hinzuzufüge
 
 android.journal.join.held.checking = wird geprüft…
 
-android.journal.join.held.save.failed = diese Einladung konnte nicht gespeichert werden. öffne den Link für einen neuen Versuch erneut.
+android.journal.join.held.save.failed = diese Einladung konnte nicht gespeichert werden. öffne den Link noch einmal.
 
 android.journal.join.held.discard.failed = diese Einladung konnte nicht verworfen werden.
 
-android.journal.join.held.cleanup.failed = dieses Smartphone konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest.
+android.journal.join.held.cleanup.failed = dieses Telefon konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest.
 
 android.journal.join.held.discard = Einladung verwerfen
 
@@ -893,7 +893,7 @@ android.journalmark.journal.not.set.up.yet = dein Journal, noch nicht eingericht
 
 android.journalmark.journal.s.mark.unavailable.right = die mark deines Journals, gerade nicht verfügbar
 
-android.journalmark.journal.shows.same.mark.its = dein Journal zeigt dieselbe mark in seiner Ansicht Netzwerk. sie sollte genau übereinstimmen.
+android.journalmark.journal.shows.same.mark.its = dein Journal zeigt dieselbe mark in seiner Netzwerkansicht. sie sollte genau übereinstimmen.
 
 android.journalmark.noidentity = keine Identität angegeben
 
@@ -925,7 +925,7 @@ android.licences.cc30us = CC BY 3.0 US
 
 android.licences.comfortaa = Comfortaa
 
-android.licences.efflongwordlist = EFF-Langwortliste
+android.licences.efflongwordlist = lange Wortliste der EFF
 
 android.licences.effwordlist = die lange Wortliste der EFF stammt von der Electronic Frontier Foundation, unter { $licenseurl }
 
@@ -969,7 +969,7 @@ android.migration.devices.unavailable = Geräte nicht verfügbar
 
 android.migration.getting.device.ready = dieses Gerät wird bereit gemacht
 
-android.migration.journal.couldn.t.apply.choice = dein Journal konnte das nicht übernehmen. die Verbindung bleibt.
+android.migration.journal.couldn.t.apply.choice = dein Journal konnte das nicht übernehmen. die Verbindung funktioniert weiter.
 
 android.migration.journal.doesn.t.support.move = dein Journal unterstützt diesen Umzug noch nicht. alles, was aufs Senden wartet, bleibt auf diesem Gerät. aktualisiere dein Journal und versuch es dann noch einmal.
 
@@ -1021,7 +1021,7 @@ android.native.switch.role = Schalter
 
 android.obsidian.accessvaultlostchoose = der Zugriff auf diesen Vault ist verloren gegangen. wähle ihn erneut.
 
-android.obsidian.androidmaydelaybackground = Android kann Prüfungen im Hintergrund verzögern. öffne die App nach Beenden erzwingen, damit wieder geprüft wird.
+android.obsidian.androidmaydelaybackground = Android kann Prüfungen im Hintergrund verzögern. öffne die App nach "Beenden erzwingen", damit wieder geprüft wird.
 
 android.obsidian.anotherdevice = ein anderes Gerät
 
@@ -1032,7 +1032,7 @@ android.obsidian.changes = { $count ->
    *[other] { $count } Änderungen
 }
 
-android.obsidian.checkscontinuechangeswait = die Prüfungen laufen weiter. Änderungen warten auf diesem Telefon, bis du fortsetzt.
+android.obsidian.checkscontinuechangeswait = die Prüfungen laufen weiter. Änderungen warten auf diesem Telefon, bis du weitermachst.
 
 android.obsidian.choicecouldntsaved = deine Auswahl konnte nicht gespeichert werden. versuch es noch einmal.
 
@@ -1094,7 +1094,7 @@ android.obsidian.vaultsnamecan = der Name dieses Vaults kann nicht verwendet wer
 
 android.obsidian.waitingjournalupdate = wartet auf eine Aktualisierung des Journals
 
-android.obsidian.warningvault = Vault "{ $warningvault }": letzter Abgleich am { $date } von { $warningdevice }. auch von diesem Telefon fortfahren?
+android.obsidian.warningvault = Vault "{ $warningvault }": letzter Abgleich durch { $warningdevice } ({ $date }). auch von diesem Telefon fortfahren?
 
 android.ownerfacts.line = —
 
@@ -1108,31 +1108,31 @@ android.pairing.camera.off.solstone.app.so = die Kamera ist für die solstone-Ap
 
 android.pairing.connect = verbinden
 
-android.pairing.couldn.t.check.journal.phone = das Journal, mit dem dieses Telefon schon verbunden ist, konnte nicht geprüft werden, deshalb hat sich nichts geändert. sieh nach, dass dein Journal erreichbar ist, und versuch es noch einmal.
+android.pairing.couldn.t.check.journal.phone = das Journal, mit dem dieses Telefon schon verbunden ist, konnte nicht geprüft werden, deshalb hat sich nichts geändert. stell sicher, dass dein Journal erreichbar ist, und versuch es noch einmal.
 
 android.pairing.couldn.t.find.journal.at = dein Journal war unter { $endpointhost } nicht zu finden. prüfe die Adresse und versuch es noch einmal mit einem neuen Kopplungscode.
 
-android.pairing.couldn.t.reach.journal.at = dein Journal war unter { $outcome } nicht erreichbar. sieh nach, dass es läuft, und versuch es noch einmal.
+android.pairing.couldn.t.reach.journal.at = dein Journal war unter { $outcome } nicht erreichbar. stell sicher, dass es läuft, und versuch es noch einmal.
 
-android.pairing.couldn.t.reach.journal.at.n2 = dein Journal war unter { $outcome } nicht erreichbar. sieh nach, dass es läuft und im selben WLAN ist, und versuch es noch einmal. manche Netzwerke verhindern, dass Geräte sich direkt verbinden. du kannst dein Journal auch auf das private Netzwerk umstellen, um von überall zu koppeln.
+android.pairing.couldn.t.reach.journal.at.n2 = dein Journal war unter { $outcome } nicht erreichbar. stell sicher, dass es läuft und im selben WLAN ist, und versuch es noch einmal. manche Netzwerke verhindern, dass Geräte sich direkt verbinden. du kannst dein Journal auch auf das private Netzwerk umstellen, um von überall zu koppeln.
 
-android.pairing.device.isn.t.network.get = dieses Gerät ist in keinem Netzwerk. geh wieder in ein Netzwerk und versuch es noch einmal. was die solstone-App entgegengenommen hat, ist auf diesem Gerät und geht in dein Journal, sobald sie es erreichen kann.
+android.pairing.device.isn.t.network.get = dieses Gerät ist in keinem Netzwerk. verbinde das Gerät wieder mit einem Netzwerk und versuch es noch einmal. was die solstone-App entgegengenommen hat, ist auf diesem Gerät und geht in dein Journal, sobald sie es erreichen kann.
 
 android.pairing.enter.valid.pairing.link.from = gib einen gültigen Kopplungslink aus deinem Journal ein.
 
 android.pairing.journal.s.computer.open.network = öffne auf dem Computer deines Journals "{ $networklabel }" und wähle "{ $pairadevice }". scanne dann den Code, den es zeigt.
 
-android.pairing.looking.code = sucht einen Code
+android.pairing.looking.code = Code wird gesucht
 
 android.pairing.open.android.settings = Android-Einstellungen öffnen
 
 android.pairing.paired = gekoppelt
 
-android.pairing.pairing.didn.t.go.through = die Kopplung ist nicht gelungen. zeige einen neuen Kopplungscode auf deinem Journal und versuch es noch einmal.
+android.pairing.pairing.didn.t.go.through = die Kopplung ist nicht gelungen. zeige einen neuen Kopplungscode in deinem Journal und versuch es noch einmal.
 
 android.pairing.pairing.link = Kopplungslink
 
-android.pairing.pairing.window.closed.show.new = das Kopplungsfenster ist geschlossen. zeige einen neuen Kopplungscode auf deinem Journal, dann versuch es noch einmal.
+android.pairing.pairing.window.closed.show.new = das Kopplungsfenster ist geschlossen. zeige einen neuen Kopplungscode in deinem Journal, dann versuch es noch einmal.
 
 android.pairing.paste.link = einen Link einfügen
 
@@ -1142,7 +1142,7 @@ android.pairing.scan.code = einen Code scannen
 
 android.pairing.solstone.app.using.camera.right = die solstone-App nutzt die Kamera gerade. versuch es noch einmal, oder schalte die Kamera-Quelle aus, um zu scannen.
 
-android.pairing.something.answered.at.value.but = unter { $endpointport } hat etwas geantwortet, konnte aber nicht nachweisen, dass es dein Journal ist. sieh nach, dass du mit dem Netzwerk deines Journals verbunden bist, direkt oder über dein VPN, und versuch es noch einmal.
+android.pairing.something.answered.at.value.but = unter { $endpointport } hat etwas geantwortet, konnte aber nicht nachweisen, dass es dein Journal ist. stell sicher, dass du mit dem Netzwerk deines Journals verbunden bist, direkt oder über dein VPN, und versuch es noch einmal.
 
 android.pairing.that.pairing.link.isn.t = diesen Kopplungslink kann die solstone-App nicht lesen. zeige einen neuen Kopplungscode in deinem Journal und versuch es noch einmal.
 
@@ -1243,7 +1243,7 @@ android.screenshots.addsscreenshotstakejournal = fügt die Bildschirmfotos, die 
 
 android.screenshots.all = alles
 
-android.screenshots.allowaccess = nutze auf dem nächsten Bildschirm diesen Ordner und erlaube den Zugriff.
+android.screenshots.allowaccess = verwende auf dem nächsten Bildschirm diesen Ordner und lass den Zugriff zu.
 
 android.screenshots.backfillinyourjournal = { $done ->
     [one] { $done } von { $total } in deinem Journal
@@ -1427,7 +1427,7 @@ android.shelf.not.answered = nicht beantwortet
 
 android.shelf.not.reaching.phone = erreicht dieses Telefon nicht
 
-android.shelf.nothing.more.from.device.goes = von diesem Gerät geht nichts mehr in dein Journal. was es schon erreicht hat, bleibt dort, und was noch wartet, geht in das Journal, das du als Nächstes koppelst.
+android.shelf.nothing.more.from.device.goes = von diesem Gerät geht nichts mehr in dein Journal. was schon angekommen ist, bleibt dort, und was noch wartet, geht in das Journal, das du als Nächstes koppelst.
 
 android.shelf.nothing.yet.fills.as.app = noch nichts. das füllt sich, während die App läuft.
 
@@ -1443,7 +1443,7 @@ android.shelf.privacy = Datenschutz
 
 android.shelf.problem.reports = Problemberichte
 
-android.shelf.reached.journal = hat dein Journal erreicht
+android.shelf.reached.journal = dein Journal war erreichbar
 
 android.shelf.report.problem = Problem melden
 
@@ -1495,7 +1495,7 @@ android.shellactivity.updatesolstonewatchcontinue = aktualisiere solstone auf de
 
 android.source.about.solstone = über solstone
 
-android.source.access.journal.was.revoked = der Zugriff auf dein Journal wurde widerrufen.
+android.source.access.journal.was.revoked = der Zugriff auf dein Journal wurde widerrufen
 
 android.source.android.asks.each.time.turn = Android fragt jedes Mal, wenn du das einschaltest. Audio und Kamera haben eigene Schalter.
 
@@ -1503,13 +1503,13 @@ android.source.another.app.has.microphone.or = eine andere App hat das Mikrofon,
 
 android.source.audio.intake.may.resume.after = Audio-Annahme kann nach einem Neustart weitergehen
 
-android.source.audio.off.setting.may.not = die Einstellung Audio aus wurde vielleicht nicht gespeichert
+android.source.audio.off.setting.may.not = die Einstellung "Audio aus" wurde vielleicht nicht gespeichert
 
 android.source.checked = letzter Kontakt { $it }
 
 android.source.connected = verbunden
 
-android.source.couldn.t.confirm.stop.was = konnte nicht bestätigen, dass das Beenden gespeichert wurde
+android.source.couldn.t.confirm.stop.was = es konnte nicht bestätigt werden, dass das Beenden gespeichert wurde
 
 android.source.couldn.t.save.journal.access = der Journal-Zugriff auf diesem Telefon konnte nicht gespeichert werden
 
@@ -1523,11 +1523,11 @@ android.source.device.not.processed.until.connect = auf diesem Gerät und nicht 
 
 android.source.device.restarted.intake.didn.t = dieses Gerät wurde neu gestartet, und die Annahme lief nicht von selbst weiter
 
-android.source.firstreceived = zuerst empfangen
+android.source.firstreceived = erstmals empfangen
 
-android.source.garmin.appmissing = solstone ist nicht mehr auf deiner Uhr. Installiere es aus dem Connect IQ Store, um es wieder zu nutzen.
+android.source.garmin.appmissing = solstone ist nicht mehr auf deiner Uhr. installiere es aus dem Connect IQ Store, um es wieder zu nutzen.
 
-android.source.garmin.connectmissing = solstone erreicht deine Garmin-Uhr über Garmin Connect. Installiere die App und melde dich an, damit die Übertragung weitergehen kann.
+android.source.garmin.connectmissing = solstone erreicht deine Garmin-Uhr über Garmin Connect. installiere die App und melde dich an, damit die Übertragung weitergehen kann.
 
 android.source.garmin.connectold = aktualisiere Garmin Connect, damit die Übertragung weitergehen kann.
 
@@ -1541,7 +1541,7 @@ android.source.garmin.heldminutes =
 
 android.source.garmin.hop = Audio gelangt von deiner Uhr über Garmin Connect auf diesem Telefon in dein Journal.
 
-android.source.garmin.norecent = deine Uhr hat sich länger nicht gemeldet. Halte sie in der Nähe dieses Telefons, lass Garmin Connect laufen und öffne solstone auf deiner Uhr. Zurückgehaltenes Material bleibt auf deinen Geräten.
+android.source.garmin.norecent = deine Uhr hat sich länger nicht gemeldet. halte sie in der Nähe dieses Telefons, lass Garmin Connect laufen und öffne solstone auf deiner Uhr. zurückgehaltenes Material bleibt auf deinen Geräten.
 
 android.source.garmin.notpaired = melde dich bei Garmin Connect an und kopple dort deine Uhr, damit die Übertragung weitergehen kann.
 
@@ -1549,7 +1549,7 @@ android.source.garmin.openconnect = Garmin Connect öffnen
 
 android.source.garmin.updateconnect = Garmin Connect aktualisieren
 
-android.source.garmin.watchfull = der Speicher deiner Uhr ist voll. Halte sie in der Nähe dieses Telefons, damit gespeichertes Audio übertragen werden kann.
+android.source.garmin.watchfull = der Speicher deiner Uhr ist voll. halte sie in der Nähe dieses Telefons, damit gespeichertes Audio übertragen werden kann.
 
 android.source.getting.ready = wird vorbereitet…
 
@@ -1898,7 +1898,7 @@ android.folders.photos.choose.in.journal = wählen, was hereinkommt
 
 android.folders.photos.export.generic = das sieht nach einem Fotoexport aus. öffne dein Journal für Details.
 
-android.folders.photos.export.takeout = das sieht nach einem Google Takeout-Export aus. öffne dein Journal für Details.
+android.folders.photos.export.takeout = das sieht nach einem Google-Takeout-Export aus. öffne dein Journal für Details.
 
 android.folders.photos.future.only.held.out.note = gilt für neue Fotos ab jetzt. ältere Fotos bleiben, wie sie sind, außer du prüfst sie, um zu wählen, welche hereinkommen.
 
@@ -2128,7 +2128,7 @@ android.pairing.approval.again = erneut koppeln
 
 android.pairing.approval.checking = Verbindung wird geprüft…
 
-android.pairing.approval.compare = vergleiche beide Bilder, ihre Farben und Winkel sowie beide Wörter mit der mark in der Ansicht Netzwerk deines Journals.
+android.pairing.approval.compare = vergleiche beide Bilder, ihre Farben und Winkel sowie beide Wörter mit der mark in der Netzwerkansicht deines Journals.
 
 android.pairing.approval.confirm = die mark bestätigen
 
@@ -2231,16 +2231,16 @@ android.glow.guide.tile.camera.resize.title = Größe ändern oder ausschalten
 android.glow.guide.tile.camera.switch.caption.dual = eine tippen zum Aufteilen · Hälfte tippen zum Wählen
 android.glow.guide.tile.camera.switch.caption.single = tippen für Front- oder Rückkamera
 android.glow.guide.tile.camera.switch.title = Kameras wechseln
-android.glow.guide.tile.finish.caption.android = nach oben wischen oder zurück
-android.glow.guide.tile.finish.title = fertig
-android.glow.guide.tile.mode.caption.android = Mitte zum Tippen · Rand für Sprache
+android.glow.guide.tile.finish.caption.android = nach oben wischen oder zurückgehen
+android.glow.guide.tile.finish.title = beenden
+android.glow.guide.tile.mode.caption.android = Mitte zum Tippen · Rand zum Sprechen
 android.glow.guide.tile.mode.title = sprechen oder tippen
 android.glow.guide.tile.open.caption.android = auf Start unter der Statusleiste herunterziehen
 android.glow.guide.tile.open.title = Glow öffnen
 android.glow.home.action.a11y = Glow öffnen
 android.glow.home.action.hint.mobile = öffnet einen privaten Bereich, um zu sprechen, deine Kameras zu nutzen oder in dein Journal zu tippen
 android.glow.mode.type.a11y = zum Tippen wechseln
-android.glow.mode.voice.a11y = zur Sprache wechseln
+android.glow.mode.voice.a11y = zum Sprechen wechseln
 android.glow.settings.allow.access = Zugriff erlauben
 android.glow.settings.cameras.both = beide Kameras
 android.glow.settings.cameras.denied = Kamerazugriff ist aus
@@ -2266,7 +2266,7 @@ android.glow.state.android.os.floor.sub = deine anderen Quellen funktionieren au
 android.glow.state.android.webview.floor = ein Glow braucht zum Öffnen eine neuere Version von Android System WebView.
 android.glow.state.android.webview.floor.cta = WebView aktualisieren
 android.glow.state.both.denied = Mikrofon und Kamera sind aus · nur Tippen
-android.glow.state.camera.busy = Kamera nicht verfügbar · andere App nutzt sie
+android.glow.state.camera.busy = Kamera nicht verfügbar · eine andere App nutzt sie
 android.glow.state.camera.denied.sheet = Kamerazugriff ist für solstone aus. schalte ihn in den Einstellungen ein, um Kameras in einem Glow zu nutzen.
 android.glow.state.camera.unavailable = Kamera nicht verfügbar
 android.glow.state.mic.denied.desktop = Mikrofon ist aus · nur Tippen
@@ -2305,7 +2305,7 @@ android.phone.notice.test.failed = es konnte keine Testbenachrichtigung gesendet
 android.phone.notice.up.choose = Zustell-App wählen
 android.phone.notice.up.insecure = diese Zustelladresse nutzt kein HTTPS. wähle einen sicheren Server in deiner Zustell-App.
 android.phone.notice.up.ready = zugestellt von { $delivery_app }
-android.phone.notice.up.stopped = { $delivery_app } antwortet nicht mehr. öffne es einmal oder wähle eine andere Zustell-App.
+android.phone.notice.up.stopped = { $delivery_app } antwortet nicht mehr. öffne sie einmal oder wähle eine andere Zustell-App.
 android.phone.notifications.earlier = frühere Hinweise
 android.phone.notifications.not.ready = frühere Hinweise konnten nicht geöffnet werden
 android.phone.notifications.unsupported = dieses Journal kann keine früheren Hinweise anzeigen
@@ -2353,7 +2353,7 @@ android.status.offline.pair.again.detail = prüfe, ob dein Journal läuft und ni
 android.status.pill.syncing = wird abgeglichen
 android.technical.held.remove.failed = diese Kopie konnte gerade nicht entfernt werden.
 android.technical.held.remove.title = von diesem Gerät entfernen?
-android.technical.held.section.note = Kopien, die noch auf diesem Gerät zurückgehalten werden. Elemente mit einer Entfernen-Schaltfläche können geleert werden.
+android.technical.held.section.note = Kopien, die noch auf diesem Gerät zurückgehalten werden. Elemente mit einer Entfernen-Schaltfläche können entfernt werden.
 android.technical.held.unproven.note = muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Entfernen überprüft werden.
 
 android.addmore.needsjournal = braucht ein Journal
@@ -2370,7 +2370,7 @@ android.wear.glow.finish = senke dein Handgelenk oder wische von unten nach oben
 android.wear.glow.full = ein Glow konnte nicht gespeichert werden, weil der Speicher voll ist. gib auf diesem Gerät Speicherplatz frei und versuch es noch einmal.
 android.wear.glow.guide = dein Mikrofon ist im Sprachmodus an. was du teilst, geht in dein Journal. Glows bringen deinem Journal auch deine eigene Stimme bei.
 android.wear.glow.help = tippe in die Mitte, um das Mikrofon auszuschalten und stattdessen Notizen zu wählen.
-android.wear.glow.lost = Mikrofon gestoppt · zu Tippen gewechselt
+android.wear.glow.lost = Mikrofon gestoppt · zum Tippen gewechselt
 android.wear.glow.mute = Mikrofon nicht verfügbar · nur Tippen
 android.wear.glow.note.a.crowd = Menschenmenge
 android.wear.glow.note.a.date = ein Datum
@@ -2466,7 +2466,7 @@ android.wear.glow.note.i.feel.let.down = ich fühle mich enttäuscht
 android.wear.glow.note.i.feel.lonely = ich fühle mich einsam
 android.wear.glow.note.i.feel.loved = ich fühle mich geliebt
 android.wear.glow.note.i.feel.mad = ich bin wütend
-android.wear.glow.note.i.feel.numb = ich fühle mich taub
+android.wear.glow.note.i.feel.numb = ich fühle mich wie betäubt
 android.wear.glow.note.i.feel.overwhelmed = ich fühle mich überfordert
 android.wear.glow.note.i.feel.proud = ich bin stolz
 android.wear.glow.note.i.feel.relieved = ich bin erleichtert
@@ -2535,7 +2535,7 @@ android.wear.glow.note.i.m.stuck.on.a.decision = ich hänge bei einer Entscheidu
 android.wear.glow.note.i.m.stuck.on.a.task = ich hänge bei einer Aufgabe fest
 android.wear.glow.note.i.m.stuck.with.someone = mit jemandem geht es nicht weiter
 android.wear.glow.note.i.m.taking.a.break = ich mache eine Pause
-android.wear.glow.note.i.m.thinking.about.family = ich denke an Familie
+android.wear.glow.note.i.m.thinking.about.family = ich denke an die Familie
 android.wear.glow.note.i.m.thinking.about.home = ich denke an mein Zuhause
 android.wear.glow.note.i.m.thinking.about.money = ich denke an Geld
 android.wear.glow.note.i.m.thinking.about.my.health = ich denke an meine Gesundheit
@@ -2546,13 +2546,13 @@ android.wear.glow.note.i.m.thinking.about.what.s.next = ich denke an das, was al
 android.wear.glow.note.i.m.thinking.about.work = ich denke an die Arbeit
 android.wear.glow.note.i.m.tired = ich bin müde
 android.wear.glow.note.i.m.with = ich bin mit …
-android.wear.glow.note.i.m.with.a.friend = ich bin mit einem Freund zusammen
-android.wear.glow.note.i.m.with.family = ich bin mit Familie zusammen
-android.wear.glow.note.i.m.with.my.partner = ich bin mit meinem Partner zusammen
-android.wear.glow.note.i.m.with.name = ich bin mit { $name } zusammen
+android.wear.glow.note.i.m.with.a.friend = ich bin gerade mit einer befreundeten Person hier
+android.wear.glow.note.i.m.with.family = ich bin gerade mit meiner Familie hier
+android.wear.glow.note.i.m.with.my.partner = ich bin gerade mit meinem Partner hier
+android.wear.glow.note.i.m.with.name = ich bin gerade mit { $name } hier
 android.wear.glow.note.i.m.with.people.from.work = ich bin mit Kolleginnen und Kollegen zusammen
 android.wear.glow.note.i.m.worried.about.a.deadline = ich mache mir Sorgen wegen einer Frist
-android.wear.glow.note.i.m.worried.about.family = ich mache mir Sorgen um Familie
+android.wear.glow.note.i.m.worried.about.family = ich mache mir Sorgen um die Familie
 android.wear.glow.note.i.m.worried.about.money = ich mache mir Sorgen wegen Geld
 android.wear.glow.note.i.m.worried.about.my.health = ich mache mir Sorgen um meine Gesundheit
 android.wear.glow.note.i.m.worried.about.name = ich mache mir Sorgen um { $name }
@@ -2608,7 +2608,7 @@ android.wear.glow.note.my.period.started = meine Periode hat begonnen
 android.wear.glow.note.my.stomach.is.upset = mein Magen ist verstimmt
 android.wear.glow.note.myself = ich selbst
 android.wear.glow.note.nauseous = übel
-android.wear.glow.note.numb = taub
+android.wear.glow.note.numb = innerlich taub
 android.wear.glow.note.okay = okay
 android.wear.glow.note.on.a.choice = bei einer Auswahl
 android.wear.glow.note.on.a.task = bei einer Aufgabe

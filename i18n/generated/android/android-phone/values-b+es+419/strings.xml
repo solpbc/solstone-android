@@ -122,7 +122,7 @@
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e636f6c6c6170736564">"contraído"</string>
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e657870616e646564">"expandido"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e613131792e6b696e64">"mosaico"</string>
-  <string name="m616e64726f69642e6465636b2e74696c652e613131792e6d6f766564">"pasó al ⁨%1$s⁩ de ⁨%2$s⁩"</string>
+  <string name="m616e64726f69642e6465636b2e74696c652e613131792e6d6f766564">"se movió a la posición ⁨%1$s⁩ de ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e6d656e752e6561726c696572">"mover antes"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e6d656e752e6c61746572">"mover después"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e6d656e752e756e70696e">"quitar de inicio"</string>
@@ -140,10 +140,10 @@
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e7374617274696e67">"preparando el guardado…"</string>
   <string name="m616e64726f69642e6578706f72742e6e6f746966792e7469746c65">"guardando una copia del diario"</string>
   <string name="m616e64726f69642e666f6c646572732e616464">"agregar una carpeta"</string>
-  <string name="m616e64726f69642e666f6c646572732e616c72656164792e6164646564">"⁨%1$s⁩ ya está agregada."</string>
+  <string name="m616e64726f69642e666f6c646572732e616c72656164792e6164646564">"la carpeta ⁨%1$s⁩ ya está agregada."</string>
   <string name="m616e64726f69642e666f6c646572732e616e64726f69642e62672e64656661756c74">"la app de solstone busca cambios cuando la abres, así que pueden tardar en llegar a tu diario."</string>
   <string name="m616e64726f69642e666f6c646572732e616e64726f69642e62672e70726f76656e">"la app de solstone busca cambios cuando la abres y de vez en cuando en segundo plano, así que pueden tardar en llegar a tu diario. si fuerzas la detención de la app, ábrela para que vuelva a revisar."</string>
-  <string name="m616e64726f69642e666f6c646572732e616e64726f69642e63616e742e726561642e70616765">"la app de solstone ya no puede leer ⁨%1$s⁩. es posible que se haya movido. vuelve a elegirla para seguir recibiendo cambios."</string>
+  <string name="m616e64726f69642e666f6c646572732e616e64726f69642e63616e742e726561642e70616765">"la app de solstone ya no puede leer la carpeta ⁨%1$s⁩. es posible que se haya movido. vuelve a elegirla para seguir recibiendo cambios."</string>
   <string name="m616e64726f69642e666f6c646572732e616e64726f69642e63616e742e726561642e74696c65">"no se puede leer ⁨%1$s⁩."</string>
   <string name="m616e64726f69642e666f6c646572732e616e64726f69642e646f776e6c6f61642e68656c706572">"android no permite elegir la carpeta principal Descargas. elige una subcarpeta."</string>
   <string name="m616e64726f69642e666f6c646572732e6261636b66696c6c2e6e6f7465">"los días más antiguos se procesan después de los recientes. sigue el progreso en la página de estado de tu diario."</string>
@@ -193,7 +193,7 @@
   <string name="m616e64726f69642e666f6c646572732e6b696e642e646f63756d656e7473">"documentos"</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e642e646f63756d656e74732e64657363">"archivos PDF y documentos más largos. las revisiones se reciben después de una hora sin guardar cambios."</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e642e6e6f746573">"notas"</string>
-  <string name="m616e64726f69642e666f6c646572732e6b696e642e6e6f7465732e64657363">"notas en markdown y texto. los cambios se reciben a medida que editas."</string>
+  <string name="m616e64726f69642e666f6c646572732e6b696e642e6e6f7465732e64657363">"notas en markdown y texto. los cambios se reciben a medida que las editas."</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e642e6f74686572">"otros archivos (solo nombres y detalles)"</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e642e6f746865722e64657363">"instaladores, audio, video y otros archivos. solo se reciben los nombres, tamaños y detalles de los archivos, nunca su contenido."</string>
   <string name="m616e64726f69642e666f6c646572732e6b696e642e70686f746f73">"fotos"</string>
@@ -419,9 +419,9 @@
   <string name="m616e64726f69642e6761702e7365656e">"visto"</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e6469646e2e74">"parte de lo que compartiste no llegó a tu diario."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e7765656b6461796e616d65">"parte de lo que compartiste desde el ⁨%1$s⁩ no llegó a tu diario."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179">"parte de lo que compartiste desde ayer no le llegó."</string>
+  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179">"parte de lo que compartiste desde ayer no llegó a tu diario."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e">"parte de lo que compartiste hoy no llegó a tu diario."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"parte de lo que compartiste el ⁨%1$s⁩ no le llegó."</string>
+  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"parte de lo que compartiste el ⁨%1$s⁩ no llegó a tu diario."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e">"parte de lo que compartiste ayer no llegó a tu diario."</string>
   <string name="m616e64726f69642e6761702e73756e646179">"domingo"</string>
   <string name="m616e64726f69642e6761702e74686572652e732e6761702e6a6f75726e616c">"hay un hueco en tu diario"</string>
@@ -437,7 +437,7 @@
   <string name="m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179">"activar cámara"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e73696e676c652e61313179">"mostrar una cámara"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179">"mostrar ambas cámaras"</string>
-  <string name="m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179">"cambiar cámara"</string>
+  <string name="m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179">"cambiar de cámara"</string>
   <string name="m616e64726f69642e676c6f772e636c6f73652e61313179">"cerrar glow"</string>
   <string name="m616e64726f69642e676c6f772e656469746f722e706c616365686f6c6465722e61313179">"pensamiento escrito"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e616e64726f6964">"escribir silencia el micrófono. retrocede dos veces si el teclado está abierto. bloquear la pantalla o salir de la app también termina el glow."</string>
@@ -459,12 +459,12 @@
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e63616d6572612e726573697a652e7469746c65">"cambiar tamaño o desactivar"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e63616d6572612e7377697463682e63617074696f6e2e6475616c">"presiona una para dividir · presiona una mitad para elegir"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e63616d6572612e7377697463682e63617074696f6e2e73696e676c65">"presiona para cambiar entre frontal y trasera"</string>
-  <string name="m616e64726f69642e676c6f772e67756964652e74696c652e63616d6572612e7377697463682e7469746c65">"cambiar cámaras"</string>
+  <string name="m616e64726f69642e676c6f772e67756964652e74696c652e63616d6572612e7377697463682e7469746c65">"cambiar de cámara"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e66696e6973682e63617074696f6e2e616e64726f6964">"desliza hacia arriba o retrocede"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e66696e6973682e7469746c65">"terminar"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e6d6f64652e63617074696f6e2e616e64726f6964">"presiona el centro para escribir · el borde para voz"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e6d6f64652e7469746c65">"hablar o escribir"</string>
-  <string name="m616e64726f69642e676c6f772e67756964652e74696c652e6f70656e2e63617074696f6e2e616e64726f6964">"desliza abajo en inicio, bajo la barra de estado"</string>
+  <string name="m616e64726f69642e676c6f772e67756964652e74696c652e6f70656e2e63617074696f6e2e616e64726f6964">"desliza hacia abajo en inicio, bajo la barra de estado"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e74696c652e6f70656e2e7469746c65">"abrir un glow"</string>
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e61313179">"abrir un glow"</string>
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65">"abre un espacio privado para hablar, usar tus cámaras o escribir en tu diario"</string>
@@ -508,7 +508,7 @@
   <string name="m616e64726f69642e676c6f772e73746174652e63616d6572612e756e617661696c61626c65">"cámara no disponible"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e64656e6965642e6465736b746f70">"micrófono desactivado · solo escritura"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e64656e6965642e6d6f62696c65">"micrófono desactivado · modo de escritura"</string>
-  <string name="m616e64726f69642e676c6f772e73746174652e6d69632e6c6f7374">"micrófono desconectado · cambió a escritura"</string>
+  <string name="m616e64726f69642e676c6f772e73746174652e6d69632e6c6f7374">"micrófono desconectado · se cambió a escritura"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e67">"el micrófono elegido no está conectado · solo escritura"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e73656c65637465642e6d697373696e672e6d6f62696c65">"el micrófono elegido no está conectado · modo de escritura"</string>
   <string name="m616e64726f69642e676c6f772e73746174652e6d69632e756e617661696c61626c652e616c6f6e65">"el micrófono no está disponible · solo escritura"</string>
@@ -746,7 +746,7 @@
   <string name="m616e64726f69642e696e74616b652e7374617274656479656172_v6f63746f626572">"⁨%2$s⁩ de octubre de ⁨%3$s⁩"</string>
   <string name="m616e64726f69642e696e74616b652e7374617274656479656172_v6e6f76656d626572">"⁨%2$s⁩ de noviembre de ⁨%3$s⁩"</string>
   <string name="m616e64726f69642e696e74616b652e7374617274656479656172_v646563656d626572">"⁨%2$s⁩ de diciembre de ⁨%3$s⁩"</string>
-  <string name="m616e64726f69642e696e74616b652e746f74616c73696e6365">"⁨%1$s⁩, desde ⁨%2$s⁩"</string>
+  <string name="m616e64726f69642e696e74616b652e746f74616c73696e6365">"⁨%1$s⁩, desde el ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e696e74616b652e796573746572646179">"ayer"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e636c6f7365">"cerrar"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e636f756c646e2e742e72656163682e6a6f75726e616c2e6b656570">"no se pudo conectar con tu diario. mantén abierta la app de solstone y vuelve a intentarlo."</string>
@@ -907,7 +907,7 @@
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74636f756c646e74636865636b6564">"no se pudo revisar la bóveda. vuelve a intentarlo."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74736e616d6563616e">"no se puede usar el nombre de esta bóveda. elige otra bóveda."</string>
   <string name="m616e64726f69642e6f6273696469616e2e77616974696e676a6f75726e616c757064617465">"en espera de una actualización del diario"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74">"una bóveda llamada \"⁨%1$s⁩\" se sincronizó por última vez desde ⁨%2$s⁩ el ⁨%3$s⁩. ¿continuar también desde este teléfono?"</string>
+  <string name="m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74">"una bóveda llamada \"⁨%1$s⁩\" se sincronizó por última vez desde ⁨%2$s⁩ (⁨%3$s⁩). ¿continuar también desde este teléfono?"</string>
   <string name="m616e64726f69642e6f776e657266616374732e6c696e65">"—"</string>
   <string name="m616e64726f69642e70616972696e672e616c72656164792e70616972696e672e676976652e6d6f6d656e74">"la vinculación ya está en curso. espera un momento."</string>
   <string name="m616e64726f69642e70616972696e672e6170702e627573792e676976652e6d6f6d656e74">"la app está ocupada. dale un momento."</string>
@@ -959,7 +959,7 @@
   <string name="m616e64726f69642e70616972696e672e706169726564">"vinculado"</string>
   <string name="m616e64726f69642e70616972696e672e70616972696e672e6469646e2e742e676f2e7468726f756768">"la vinculación no se completó. muestra un código de vinculación nuevo en tu diario y vuelve a intentarlo."</string>
   <string name="m616e64726f69642e70616972696e672e70616972696e672e6c696e6b">"enlace de vinculación"</string>
-  <string name="m616e64726f69642e70616972696e672e70616972696e672e77696e646f772e636c6f7365642e73686f772e6e6577">"la ventana de vinculación se cerró. muestra un código de vinculación nuevo en tu diario y luego vuelve a intentarlo."</string>
+  <string name="m616e64726f69642e70616972696e672e70616972696e672e77696e646f772e636c6f7365642e73686f772e6e6577">"se acabó el tiempo para vincular. muestra un código de vinculación nuevo en tu diario y luego vuelve a intentarlo."</string>
   <string name="m616e64726f69642e70616972696e672e70617374652e6c696e6b">"pegar un enlace"</string>
   <string name="m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c">"este teléfono ya está conectado a un diario en funcionamiento. desvincula este teléfono y luego vuelve a intentarlo para conectar un diario distinto."</string>
   <string name="m616e64726f69642e70616972696e672e7363616e2e636f6465">"escanear un código"</string>
@@ -1147,7 +1147,7 @@
   <string name="m616e64726f69642e73657475702e736f7572636573">"fuentes"</string>
   <string name="m616e64726f69642e73657475702e746f6461792e6a6f75726e616c2e6c697665732e636f6d70757465722e6f776e">"hoy está en una computadora tuya."</string>
   <string name="m616e64726f69642e73657475702e77656c636f6d652e736f6c73746f6e65">"te damos la bienvenida a solstone."</string>
-  <string name="m616e64726f69642e73657475702e776861742e73686172652e73746179732e6465766963652e69736e">"lo que compartes se queda en este dispositivo y no se procesa hasta que conectas un diario."</string>
+  <string name="m616e64726f69642e73657475702e776861742e73686172652e73746179732e6465766963652e69736e">"lo que compartes se queda en este dispositivo y no se procesa hasta que conectes un diario."</string>
   <string name="m616e64726f69642e7368656c662e61646472657373">"dirección"</string>
   <string name="m616e64726f69642e7368656c662e616e64726f69642e646563696465732e776865746865722e736f6c73746f6e652e617070">"android decide si la app de solstone puede notificarte"</string>
   <string name="m616e64726f69642e7368656c662e6170702e696e7374616c6c65642e6275742e6e656564732e6265">"⁨%1$s⁩ está instalada, pero hay que abrirla antes de que pueda entregar notificaciones de tu diario. ábrela una vez y luego vuelve aquí."</string>
@@ -1191,7 +1191,7 @@
   <string name="m616e64726f69642e7368656c662e706169722e6e65772e6a6f75726e616c">"vincular un diario nuevo"</string>
   <string name="m616e64726f69642e7368656c662e70726976616379">"privacidad"</string>
   <string name="m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473">"informes de problemas"</string>
-  <string name="m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c">"llegó a tu diario"</string>
+  <string name="m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c">"se pudo conectar con tu diario"</string>
   <string name="m616e64726f69642e7368656c662e7265706f72742e70726f626c656d">"informar un problema"</string>
   <string name="m616e64726f69642e7368656c662e7265766965772e73656e642e737570706f72742e73697465">"revisar y enviar en el sitio de soporte"</string>
   <string name="m616e64726f69642e7368656c662e736176652e70726f626c656d2e7265706f7274">"guardar un informe de problema"</string>
@@ -1230,7 +1230,7 @@
   <string name="m616e64726f69642e736f757263652e617564696f2e696e74616b652e6d61792e726573756d652e6166746572">"la recepción de audio puede reanudarse después de reiniciar"</string>
   <string name="m616e64726f69642e736f757263652e617564696f2e6f66662e73657474696e672e6d61792e6e6f74">"puede que no se haya guardado el ajuste de audio desactivado"</string>
   <string name="m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564">"la cámara no pudo tomar una foto."</string>
-  <string name="m616e64726f69642e736f757263652e636865636b6564">"hubo contacto ⁨%1$s⁩"</string>
+  <string name="m616e64726f69642e736f757263652e636865636b6564">"último contacto: ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e636f6e6e6563746564">"conectado"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173">"no se pudo confirmar que se guardó la orden de detener"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373">"no se pudo guardar el acceso al diario en este teléfono"</string>
@@ -1295,7 +1295,7 @@
   <string name="m616e64726f69642e736f757263652e726573756d652e696e74616b65">"reanudar la recepción"</string>
   <string name="m616e64726f69642e736f757263652e72696768742e6e6f77">"ahora mismo"</string>
   <string name="m616e64726f69642e736f757263652e73657373696f6e2e656e6465642e7475726e2e616761696e2e63686f6f7365">"esta sesión terminó. vuelve a activar esto para elegir qué compartir."</string>
-  <string name="m616e64726f69642e736f757263652e73657373696f6e636f6e74726f6c73776174636870686f6e65">"los controles están en tu reloj. este teléfono no sabe si su micrófono recibe audio."</string>
+  <string name="m616e64726f69642e736f757263652e73657373696f6e636f6e74726f6c73776174636870686f6e65">"los controles están en tu reloj. este teléfono no sabe si el micrófono del reloj recibe audio."</string>
   <string name="m616e64726f69642e736f757263652e73657474696e67">"tu ajuste"</string>
   <string name="m616e64726f69642e736f757263652e7368617265642e616c736f">"también en"</string>
   <plurals name="m616e64726f69642e736f757263652e7368617265642e64657669636573">
@@ -1364,7 +1364,7 @@
   </plurals>
   <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"revisa que tu diario esté funcionando y que no lo bloquee un firewall. si te conectas directamente, revisa que tu diario esté en la misma red que este dispositivo. si sus direcciones cambiaron, volver a vincular las actualiza."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"abre la importación para revisar y empezar."</string>
-  <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"abrir la importación para ver por qué"</string>
+  <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"abre la importación para ver por qué"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">
     <item quantity="one">"vincular de nuevo · ⁨%1$s⁩ en espera"</item>
     <item quantity="many">"vincular de nuevo · ⁨%1$s⁩ en espera"</item>

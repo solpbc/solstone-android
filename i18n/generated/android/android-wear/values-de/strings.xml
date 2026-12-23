@@ -20,7 +20,7 @@
   <string name="m616e64726f69642e776561722e676c6f772e66756c6c">"ein Glow konnte nicht gespeichert werden, weil der Speicher voll ist. gib auf diesem Gerät Speicherplatz frei und versuch es noch einmal."</string>
   <string name="m616e64726f69642e776561722e676c6f772e6775696465">"dein Mikrofon ist im Sprachmodus an. was du teilst, geht in dein Journal. Glows bringen deinem Journal auch deine eigene Stimme bei."</string>
   <string name="m616e64726f69642e776561722e676c6f772e68656c70">"tippe in die Mitte, um das Mikrofon auszuschalten und stattdessen Notizen zu wählen."</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6c6f7374">"Mikrofon gestoppt · zu Tippen gewechselt"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6c6f7374">"Mikrofon gestoppt · zum Tippen gewechselt"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6d757465">"Mikrofon nicht verfügbar · nur Tippen"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e612e63726f7764">"Menschenmenge"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e612e64617465">"ein Datum"</string>
@@ -116,7 +116,7 @@
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e6c6f6e656c79">"ich fühle mich einsam"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e6c6f766564">"ich fühle mich geliebt"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e6d6164">"ich bin wütend"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e6e756d62">"ich fühle mich taub"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e6e756d62">"ich fühle mich wie betäubt"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e6f7665727768656c6d6564">"ich fühle mich überfordert"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e70726f7564">"ich bin stolz"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6665656c2e72656c6965766564">"ich bin erleichtert"</string>
@@ -185,7 +185,7 @@
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e737475636b2e6f6e2e612e7461736b">"ich hänge bei einer Aufgabe fest"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e737475636b2e776974682e736f6d656f6e65">"mit jemandem geht es nicht weiter"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e74616b696e672e612e627265616b">"ich mache eine Pause"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e7468696e6b696e672e61626f75742e66616d696c79">"ich denke an Familie"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e7468696e6b696e672e61626f75742e66616d696c79">"ich denke an die Familie"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e7468696e6b696e672e61626f75742e686f6d65">"ich denke an mein Zuhause"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e7468696e6b696e672e61626f75742e6d6f6e6579">"ich denke an Geld"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e7468696e6b696e672e61626f75742e6d792e6865616c7468">"ich denke an meine Gesundheit"</string>
@@ -196,13 +196,13 @@
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e7468696e6b696e672e61626f75742e776f726b">"ich denke an die Arbeit"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e7469726564">"ich bin müde"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e77697468">"ich bin mit …"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e612e667269656e64">"ich bin mit einem Freund zusammen"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e66616d696c79">"ich bin mit Familie zusammen"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e6d792e706172746e6572">"ich bin mit meinem Partner zusammen"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e6e616d65">"ich bin mit ⁨%1$s⁩ zusammen"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e612e667269656e64">"ich bin gerade mit einer befreundeten Person hier"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e66616d696c79">"ich bin gerade mit meiner Familie hier"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e6d792e706172746e6572">"ich bin gerade mit meinem Partner hier"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e6e616d65">"ich bin gerade mit ⁨%1$s⁩ hier"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776974682e70656f706c652e66726f6d2e776f726b">"ich bin mit Kolleginnen und Kollegen zusammen"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776f72726965642e61626f75742e612e646561646c696e65">"ich mache mir Sorgen wegen einer Frist"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776f72726965642e61626f75742e66616d696c79">"ich mache mir Sorgen um Familie"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776f72726965642e61626f75742e66616d696c79">"ich mache mir Sorgen um die Familie"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776f72726965642e61626f75742e6d6f6e6579">"ich mache mir Sorgen wegen Geld"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776f72726965642e61626f75742e6d792e6865616c7468">"ich mache mir Sorgen um meine Gesundheit"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e692e6d2e776f72726965642e61626f75742e6e616d65">"ich mache mir Sorgen um ⁨%1$s⁩"</string>
@@ -258,7 +258,7 @@
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6d792e73746f6d6163682e69732e7570736574">"mein Magen ist verstimmt"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6d7973656c66">"ich selbst"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6e617573656f7573">"übel"</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6e756d62">"taub"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6e756d62">"innerlich taub"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6f6b6179">"okay"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6f6e2e612e63686f696365">"bei einer Auswahl"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e6f6e2e612e7461736b">"bei einer Aufgabe"</string>

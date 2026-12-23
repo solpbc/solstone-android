@@ -20,7 +20,7 @@
   <string name="m616e64726f69642e776561722e676c6f772e66756c6c">"impossible d’enregistrer une lueur, car l’espace de stockage est plein. libère de l’espace sur cet appareil et réessaie."</string>
   <string name="m616e64726f69642e776561722e676c6f772e6775696465">"ton microphone est activé en mode voix. ce que tu partages va dans ton journal. les lueurs apprennent aussi à ton journal ta propre voix."</string>
   <string name="m616e64726f69642e776561722e676c6f772e68656c70">"appuie au milieu pour désactiver le microphone et choisir des notes à la place."</string>
-  <string name="m616e64726f69642e776561722e676c6f772e6c6f7374">"microphone arrêté · passage à l’appui"</string>
+  <string name="m616e64726f69642e776561722e676c6f772e6c6f7374">"microphone arrêté · saisie par appui"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6d757465">"microphone indisponible · appui uniquement"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e612e63726f7764">"une foule"</string>
   <string name="m616e64726f69642e776561722e676c6f772e6e6f74652e612e64617465">"une date"</string>

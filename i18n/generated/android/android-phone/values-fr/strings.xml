@@ -107,7 +107,7 @@
   <string name="m616e64726f69642e64617368626f6172642e636f6e6669726d">"confirme ton identité"</string>
   <string name="m616e64726f69642e64617368626f6172642e63726564656e7469616c">"utiliser le verrouillage de l’écran"</string>
   <string name="m616e64726f69642e64617368626f6172642e6c6f636b6564">"le tableau de bord de ton journal est verrouillé"</string>
-  <string name="m616e64726f69642e64617368626f6172642e706175736564">"le verrouillage du tableau de bord est activé, mais cet appareil n’a pas de verrouillage d’écran pour l’instant, cette app ne peut donc pas verrouiller ton tableau de bord. ton code PIN du journal fonctionne toujours, si tu en as défini un. configure un verrouillage d’écran dans Paramètres, ou désactive le verrouillage du tableau de bord ici."</string>
+  <string name="m616e64726f69642e64617368626f6172642e706175736564">"le verrouillage du tableau de bord est activé, mais cet appareil n’a pas de verrouillage d’écran pour l’instant, cette app ne peut donc pas verrouiller ton tableau de bord. ton code PIN du journal, lui, le verrouille toujours, si tu en as défini un. configure un verrouillage d’écran dans Paramètres, ou désactive le verrouillage du tableau de bord ici."</string>
   <string name="m616e64726f69642e64617368626f6172642e73657474696e6773">"ouvrir les paramètres de l’appareil"</string>
   <string name="m616e64726f69642e64617368626f6172642e7365747570">"configure un verrouillage de l’écran dans les paramètres android pour utiliser le déverrouillage de l’appareil ici."</string>
   <string name="m616e64726f69642e64617368626f6172642e737769746368">"utiliser le déverrouillage de l’appareil"</string>
@@ -122,7 +122,7 @@
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e636f6c6c6170736564">"replié"</string>
   <string name="m616e64726f69642e6465636b2e72756e6e696e672e71756965746c792e657870616e646564">"déplié"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e613131792e6b696e64">"tuile"</string>
-  <string name="m616e64726f69642e6465636b2e74696c652e613131792e6d6f766564">"déplacée en ⁨%1$s⁩ sur ⁨%2$s⁩"</string>
+  <string name="m616e64726f69642e6465636b2e74696c652e613131792e6d6f766564">"déplacée à la position ⁨%1$s⁩ sur ⁨%2$s⁩"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e6d656e752e6561726c696572">"déplacer vers l’avant"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e6d656e752e6c61746572">"déplacer vers l’arrière"</string>
   <string name="m616e64726f69642e6465636b2e74696c652e6d656e752e756e70696e">"retirer de l’accueil"</string>
@@ -179,8 +179,8 @@
   <string name="m616e64726f69642e666f6c646572732e66616365742e6f66666c696e65">"les facettes sont indisponibles tant que ton journal est hors ligne."</string>
   <string name="m616e64726f69642e666f6c646572732e66616365742e73657475702e68656c70">"chaque segment de ce dossier est associé à ⁨%1$s⁩."</string>
   <string name="m616e64726f69642e666f6c646572732e66616365742e756e706169726564">"connecte un journal pour choisir une facette."</string>
-  <string name="m616e64726f69642e666f6c646572732e666163742e6f746865722e6f6666">"seuls les types de fichiers que tu choisis vont dans ton journal. l’appli ignore les fichiers qu’elle ne reconnaît pas, comme une transcription illisible. si un fichier d’un type que tu as choisi est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails."</string>
-  <string name="m616e64726f69642e666f6c646572732e666163742e6f746865722e6f6e">"pour les types de fichiers que tu ne choisis pas ou que l’appli ne reconnaît pas, seuls les noms et les détails vont dans ton journal. si un fichier est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails."</string>
+  <string name="m616e64726f69642e666f6c646572732e666163742e6f746865722e6f6666">"seuls les types de fichiers que tu choisis vont dans ton journal. l’app ignore les fichiers qu’elle ne reconnaît pas, comme une transcription illisible. si un fichier d’un type que tu as choisi est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails."</string>
+  <string name="m616e64726f69642e666f6c646572732e666163742e6f746865722e6f6e">"pour les types de fichiers que tu ne choisis pas ou que l’app ne reconnaît pas, seuls les noms et les détails vont dans ton journal. si un fichier est trop volumineux ou si ton journal ne peut pas lire son contenu, la mise à jour du dossier ne comprend que son nom et ses détails."</string>
   <string name="m616e64726f69642e666f6c646572732e666163742e7374617973">"ce qui est déjà dans ton journal y reste si tu supprimes un fichier du dossier, si tu mets cette source en pause ou si tu la désactives."</string>
   <string name="m616e64726f69642e666f6c646572732e66696e6973682e7365747570">"termine de configurer ⁨%1$s⁩."</string>
   <string name="m616e64726f69642e666f6c646572732e696e74726f">"tant que cette source est activée, l’app solstone reçoit les modifications des dossiers que tu choisis et les ajoute à ton journal par segments de cinq minutes."</string>
@@ -421,7 +421,7 @@
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e7765656b6461796e616d65">"une partie de ce que tu as partagé depuis ⁨%1$s⁩ n’est pas arrivée dans ton journal."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179">"une partie de ce que tu as partagé depuis hier n’est pas arrivée dans ton journal."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e">"une partie de ce que tu as partagé aujourd’hui n’est pas arrivée dans ton journal."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"une partie de ce que tu as partagé le ⁨%1$s⁩ n’est pas arrivée dans ton journal."</string>
+  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"une partie de ce que tu as partagé ⁨%1$s⁩ n’est pas arrivée dans ton journal."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e">"une partie de ce que tu as partagé hier n’est pas arrivée dans ton journal."</string>
   <string name="m616e64726f69642e6761702e73756e646179">"dimanche"</string>
   <string name="m616e64726f69642e6761702e74686572652e732e6761702e6a6f75726e616c">"il y a un intervalle manquant dans ton journal"</string>
@@ -754,15 +754,15 @@
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"fermer"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"pour ajouter un fichier ici, utilise la tuile d’importation ou partage le fichier avec ton journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"vérification en cours…"</string>
-  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"ce téléphone n'a pas pu supprimer l'invitation enregistrée. elle pourrait s'ouvrir à nouveau quand tu ouvriras ton journal."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"ce téléphone n’a pas pu supprimer l’invitation enregistrée. elle pourrait s’ouvrir à nouveau quand tu ouvriras ton journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"abandonner l’invitation"</string>
-  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"impossible d'abandonner cette invitation."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"impossible d’abandonner cette invitation."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"cette invitation nécessite une version plus récente de ton journal prenant en charge le partage. l’invitation reste enregistrée sur cet appareil ; inutile de te la renvoyer. une fois ton journal mis à jour, réessaie."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e7469746c65">"ton journal ne peut pas encore ouvrir cette invitation"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e626f6479">"ton journal est encore en cours de configuration ou de restauration. l’invitation reste enregistrée sur cet appareil ; inutile de te la renvoyer. termine dans ton journal, puis réessaie."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e6f742e72656164792e7469746c65">"ton journal n’est pas encore prêt"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6f70656e2e6a6f75726e616c">"ouvrir ton journal"</string>
-  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564">"impossible d'enregistrer cette invitation. ouvre à nouveau le lien pour réessayer."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e736176652e6661696c6564">"impossible d’enregistrer cette invitation. ouvre à nouveau le lien pour réessayer."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e656564732e757064617465">"vérifié à l’instant. ton journal ne peut toujours pas ouvrir cette invitation."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7374696c6c2e6e6f742e7265616479">"vérifié à l’instant. ton journal est encore en cours de configuration ou de restauration."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e7472792e616761696e">"réessayer"</string>
@@ -843,7 +843,7 @@
   <string name="m616e64726f69642e6d6967726174696f6e2e7472792e616761696e">"réessayer"</string>
   <string name="m616e64726f69642e6e61746976652e636c6f73652e647261776572">"Fermer le menu de navigation"</string>
   <string name="m616e64726f69642e6e61746976652e636c6f73652e7368656574">"Fermer la feuille"</string>
-  <string name="m616e64726f69642e6e61746976652e64656661756c742e706f7075702e77696e646f772e7469746c65">"Fenêtre Pop-up"</string>
+  <string name="m616e64726f69642e6e61746976652e64656661756c742e706f7075702e77696e646f772e7469746c65">"Fenêtre pop-up"</string>
   <string name="m616e64726f69642e6e61746976652e696e2e70726f6772657373">"En cours"</string>
   <string name="m616e64726f69642e6e61746976652e6d33632e6469616c6f67">"Boîte de dialogue"</string>
   <string name="m616e64726f69642e6e61746976652e6e617669676174696f6e2e6d656e75">"Menu de navigation"</string>
@@ -1191,7 +1191,7 @@
   <string name="m616e64726f69642e7368656c662e706169722e6e65772e6a6f75726e616c">"associer un nouveau journal"</string>
   <string name="m616e64726f69642e7368656c662e70726976616379">"confidentialité"</string>
   <string name="m616e64726f69642e7368656c662e70726f626c656d2e7265706f727473">"rapports de problèmes"</string>
-  <string name="m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c">"arrivé dans ton journal"</string>
+  <string name="m616e64726f69642e7368656c662e726561636865642e6a6f75726e616c">"ton journal est joignable"</string>
   <string name="m616e64726f69642e7368656c662e7265706f72742e70726f626c656d">"signaler un problème"</string>
   <string name="m616e64726f69642e7368656c662e7265766965772e73656e642e737570706f72742e73697465">"vérifier et envoyer sur le site d’assistance"</string>
   <string name="m616e64726f69642e7368656c662e736176652e70726f626c656d2e7265706f7274">"enregistrer un rapport de problème"</string>
@@ -1206,7 +1206,7 @@
   <string name="m616e64726f69642e7368656c662e7768656e2e74686572652e732e736f6d657468696e672e776f727468">"quand il y a quelque chose à voir"</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e636f6e6669726d6a6f75726e616c736d61726b">"confirme la marque de ton journal pour envoyer les éléments en attente."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e636f6e6e656374616761696e">"reconnecter"</string>
-  <string name="m616e64726f69642e7368656c6c61637469766974792e636f707966756c6c6c696e6b63686174">"copie le lien complet de ta conversation et rouvre-le."</string>
+  <string name="m616e64726f69642e7368656c6c61637469766974792e636f707966756c6c6c696e6b63686174">"copie le lien complet depuis ta discussion et rouvre-le."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e676f6f676c65706c617973657276696365736e65656473">"les Services Google Play sont à vérifier. active-les ou mets-les à jour dans les paramètres du téléphone pour reprendre l’acheminement depuis la montre."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e68656c646d6174657269616c636f756c646e6f74">"impossible de lire l’état de la montre pour le moment."</string>
   <string name="m616e64726f69642e7368656c6c61637469766974792e6a6f75726e616c64656c697665727977616974696e67636865636b">"l’acheminement vers ton journal est en attente. vérifie la connexion depuis la fiche de ton journal. les éléments restent sur ce téléphone."</string>
@@ -1364,7 +1364,7 @@
   </plurals>
   <string name="m616e64726f69642e7374617475732e6f66666c696e652e706169722e616761696e2e64657461696c">"vérifie que ton journal est en cours d’exécution et n’est pas bloqué par un pare-feu. si tu te connectes directement, vérifie que ton journal est sur le même réseau que cet appareil. si ses adresses ont changé, une nouvelle association les met à jour."</string>
   <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7265766965772e7374617274">"ouvre \"importation\" pour vérifier et commencer."</string>
-  <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"ouvre les importations pour voir pourquoi"</string>
+  <string name="m616e64726f69642e7374617475732e6f70656e2e696d706f72742e7365652e776879">"ouvre \"importation\" pour voir pourquoi"</string>
   <plurals name="m616e64726f69642e7374617475732e70616972616761696e77616974696e67">
     <item quantity="one">"associer à nouveau · ⁨%1$s⁩ en attente"</item>
     <item quantity="many">"associer à nouveau · ⁨%1$s⁩ en attente"</item>
