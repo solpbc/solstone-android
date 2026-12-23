@@ -464,7 +464,7 @@ android.folders.photos.locations.settings.desc = foto tetap masuk tanpa lokasi. 
 
 android.folders.photos.locations.settings.desc.allow = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu foto dan video, dan pilih "Izinkan" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
-android.folders.photos.locations.settings.desc.files.media = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu file dan media, dan pilih "Izinkan akses hanya ke media" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
+android.folders.photos.locations.settings.desc.files.media = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu file dan media, dan pilih "Izinkan akses ke media saja" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
 android.folders.photos.locations.settings.desc.storage = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu penyimpanan, dan pilih "Izinkan" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
