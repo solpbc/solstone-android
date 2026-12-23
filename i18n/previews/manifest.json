@@ -9,6 +9,7 @@
     "hi": "ab097b87dd777745ab62af38687f32d2d9953731e732c8f36b21a434c9a84d26",
     "it": "22608bd1d8735c7dc9de85439512f6b4f0405b6dbdbbcd80ff8d21315b1777db",
     "my": "5bbd6adcc23fe204ecf7553ecc747a8efac80a6c33a7117e4f9a632b6d3f6a04",
+    "pt-BR": "fda7731a7efe26435c90da62a717e5eea03f90bfedc797f2e839c4973d0c4893",
     "te": "447b2f6310dbe74c84d7903636adb48dbbd9101140de027989290276d9acb780",
     "th": "0f386aee8e8b31f71c5ef2f62db1c90fc4a94d5e736288b0083b2cda855e1c20"
   },
@@ -22,6 +23,7 @@
     "res/drawable-hi-nodpi/wear_tile_preview.png": "b4f02f62050caadd393727689a3542f90b4beafabd645eb403fb952141c197f7",
     "res/drawable-it-nodpi/wear_tile_preview.png": "138a8d5266ecf1e2001ff3ba59e374ae49ce5c5337bcbbe8081f9d458a6165b8",
     "res/drawable-my-nodpi/wear_tile_preview.png": "28df1992e458a4ac1ff96208d15c9d89895ddaed1b00d337a7dcf859a240dae7",
+    "res/drawable-pt-rBR-nodpi/wear_tile_preview.png": "e28536c5e87d59f89cc65bfff1176c43fc285c9db42a154406ff6bc26eaf0b22",
     "res/drawable-te-nodpi/wear_tile_preview.png": "128a27a1125caf3aba07d0598a76bf60745426199166d5bab22879d0ae66d208",
     "res/drawable-th-nodpi/wear_tile_preview.png": "8e3b162d0f894ee86b93663d9a51f569bca370b1bcb76241875bfe50ad980b0b"
   },

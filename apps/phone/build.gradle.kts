@@ -363,7 +363,7 @@ tasks.register("checkPushPresentationPackaging") {
             if (pushDump.contains("en-rGB") || pushDump.contains("en-GB")) {
                 throw GradleException("Found forbidden 'en-rGB' in push presentation resources of ${apk.name}")
             }
-            for (qualifier in listOf("de", "en-rUS", "es-r419", "fr", "hi", "it", "my", "te", "th", "b+zh+Hans")) {
+            for (qualifier in listOf("de", "en-rUS", "es-r419", "fr", "hi", "it", "my", "pt-rBR", "te", "th", "b+zh+Hans")) {
                 if (!pushDump.contains("($qualifier)")) {
                     throw GradleException("Expected '$qualifier' configuration missing from push presentation resources of ${apk.name}")
                 }

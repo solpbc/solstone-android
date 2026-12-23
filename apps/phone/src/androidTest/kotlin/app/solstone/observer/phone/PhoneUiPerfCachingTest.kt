@@ -63,7 +63,7 @@ class PhoneUiPerfCachingTest {
 
             val isolated = app.createConfigurationContext(
                 Configuration(app.resources.configuration).apply {
-                    setLocales(LocaleList.forLanguageTags("pt-BR,en-US"))
+                    setLocales(LocaleList.forLanguageTags("bn-BD,en-US"))
                 },
             )
             val wrapper = CountingContextWrapper(isolated)
@@ -71,13 +71,13 @@ class PhoneUiPerfCachingTest {
             val phoneTextImpl = AndroidPhoneText(wrapper)
             phoneTextImpl.install()
 
-            // First call resolves pt-BR -> en via createConfigurationContext once.
+            // First call resolves bn-BD -> en via createConfigurationContext once.
             val firstStatus = phoneText("android.phone.status.unavailable")
             val firstPlural = phoneText("android.intake.photos", "count" to 0)
             val firstRaw = phoneText("android.legal.license.ofl")
             val firstLocale = phoneLocale()
             val afterFirstCalls = wrapper.createConfigCalls.get()
-            assertEquals("pt-BR fallback should invoke createConfigurationContext once", 1, afterFirstCalls)
+            assertEquals("bn-BD fallback should invoke createConfigurationContext once", 1, afterFirstCalls)
             assertEquals(expectedEnStatus, firstStatus)
             assertEquals(expectedEnPlural, firstPlural)
             assertEquals(expectedEnRaw, firstRaw)

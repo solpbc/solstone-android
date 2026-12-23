@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- the solstone app on your watch now comes in Brazilian Portuguese.
+
 ### Changed
 
 - in German, Spanish and Italian, some of the choices you tap in glow, and the notes they save, are reworded to read more naturally.

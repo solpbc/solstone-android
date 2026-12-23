@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- the solstone app on android now comes in Brazilian Portuguese.
+
 ### Changed
 
 - in Spanish, French, German and Italian, wording across the solstone app on android is corrected and reads more naturally.

@@ -172,11 +172,11 @@ class PushPresentationResourceTest {
         val expectedTitle = (titleCase["expected"] as? String) ?: (titleCase["logical_expected"] as String)
         val expectedCount0 = (count0Case["expected"] as? String) ?: (count0Case["logical_expected"] as String)
 
-        // pt-BR is unpackaged and selects `one` for zero in CLDR; fallback English must still use `other`.
-        val ptConfig = Configuration(targetContext.resources.configuration)
-        ptConfig.setLocale(Locale.forLanguageTag("pt-BR"))
-        val ptContext = targetContext.createConfigurationContext(ptConfig)
-        val ptRenderer = PushPresentationRenderer(ptContext, catalog)
+        // bn-BD is unpackaged and selects `one` for zero in CLDR; fallback English must still use `other`.
+        val bnConfig = Configuration(targetContext.resources.configuration)
+        bnConfig.setLocale(Locale.forLanguageTag("bn-BD"))
+        val bnContext = targetContext.createConfigurationContext(bnConfig)
+        val bnRenderer = PushPresentationRenderer(bnContext, catalog)
 
         val titlePres = mapOf(
             "title" to mapOf(
@@ -187,7 +187,7 @@ class PushPresentationResourceTest {
                 "fallback_en" to "FALLBACK_SENTINEL",
             ),
         )
-        assertEquals(expectedTitle, ptRenderer.renderPresentation("T", "B", titlePres).first)
+        assertEquals(expectedTitle, bnRenderer.renderPresentation("T", "B", titlePres).first)
 
         val count0Pres = mapOf(
             "body" to mapOf(
@@ -198,7 +198,7 @@ class PushPresentationResourceTest {
                 "fallback_en" to "FALLBACK_SENTINEL",
             ),
         )
-        assertEquals(expectedCount0, ptRenderer.renderPresentation("T", "B", count0Pres).second)
+        assertEquals(expectedCount0, bnRenderer.renderPresentation("T", "B", count0Pres).second)
     }
 
     @Test
