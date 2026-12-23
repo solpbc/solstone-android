@@ -99,10 +99,11 @@ English presentation and allow another language to reorder dates. Optional
 about-line clauses and their meaningful spaces remain catalog messages;
 English is unchanged. Complete license texts stay `legal` and verbatim in
 English. License notices, attributions, warranty lines and age-signal messages
-are `consent` messages with `auto_merge: false` that require human review before
-a translation ships. Templates too large for Android’s string pool use generated
-UTF-8 raw resources and the same single formatting pass; this avoids AAPT
-replacing a long license with `STRING_TOO_LARGE`.
+are `consent` messages with `auto_merge: false`. A translation ships only after
+a model from a different family than the one that drafted it has checked its
+meaning against the English, and sol pbc keeps a record of that check. Templates
+too large for Android’s string pool use generated UTF-8 raw resources and the
+same single formatting pass; this avoids AAPT replacing a long license with `STRING_TOO_LARGE`.
 Shared sentences name exact iPhone message identities in translator context.
 
 Presenter unit tests use a generated English reader and retain their existing
