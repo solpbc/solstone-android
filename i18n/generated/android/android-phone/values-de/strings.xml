@@ -386,9 +386,9 @@
   <string name="m616e64726f69642e6761702e7365656e">"gesehen"</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e6469646e2e74">"nicht alles kam im Journal an."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e7765656b6461796e616d65">"seit ⁨%1$s⁩ kam nicht alles im Journal an."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179">"einiges von dem, was du seit gestern geteilt hast, hat es nicht erreicht."</string>
+  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e73696e63652e796573746572646179">"einiges, was du seit gestern geteilt hast, kam nicht in deinem Journal an."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e746f6461792e6469646e">"heute kam nicht alles im Journal an."</string>
-  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"einiges von dem, was du am ⁨%1$s⁩ geteilt hast, hat es nicht erreicht."</string>
+  <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7765656b6461796e616d652e646179">"einiges, was du am ⁨%1$s⁩ geteilt hast, kam nicht in deinem Journal an."</string>
   <string name="m616e64726f69642e6761702e736f6d652e776861742e7368617265642e7965737465726461792e6469646e">"gestern kam nicht alles im Journal an."</string>
   <string name="m616e64726f69642e6761702e73756e646179">"Sonntag"</string>
   <string name="m616e64726f69642e6761702e74686572652e732e6761702e6a6f75726e616c">"in deinem Journal ist eine Lücke"</string>

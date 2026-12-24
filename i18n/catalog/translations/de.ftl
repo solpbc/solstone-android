@@ -471,11 +471,11 @@ android.gap.some.what.shared.didn.t = nicht alles kam im Journal an.
 
 android.gap.some.what.shared.since.weekdayname = seit { $earliest } kam nicht alles im Journal an.
 
-android.gap.some.what.shared.since.yesterday = einiges von dem, was du seit gestern geteilt hast, hat es nicht erreicht.
+android.gap.some.what.shared.since.yesterday = einiges, was du seit gestern geteilt hast, kam nicht in deinem Journal an.
 
 android.gap.some.what.shared.today.didn = heute kam nicht alles im Journal an.
 
-android.gap.some.what.shared.weekdayname.day = einiges von dem, was du am { $day } geteilt hast, hat es nicht erreicht.
+android.gap.some.what.shared.weekdayname.day = einiges, was du am { $day } geteilt hast, kam nicht in deinem Journal an.
 
 android.gap.some.what.shared.yesterday.didn = gestern kam nicht alles im Journal an.
 
