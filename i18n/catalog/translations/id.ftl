@@ -3140,7 +3140,7 @@ android.wear.next.steps = { $session }{ $gap }{ $delivery }
 
 android.wear.not.yet = belum
 
-android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = notifikasi nonaktif, jadi solstone mungkin tidak tampil di wajah jam Anda selama sesi berjalan.
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = notifikasi nonaktif, jadi solstone mungkin tidak muncul di tampilan jam Anda selama sesi berjalan.
 
 android.wear.open = buka
 
