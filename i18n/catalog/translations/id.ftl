@@ -1,6 +1,6 @@
-android.about.android = Android
+android.about.android = android
 
-android.about.android.app = aplikasi Android
+android.about.android.app = aplikasi android
 
 android.about.appline.journalline =
     { $appline }
@@ -14,7 +14,7 @@ android.about.copy = salin
 
 android.about.copyright.n2026.sol.pbc.fixed = hak cipta © 2026 { $company }
 
-android.about.couldn.t.copy.select.text = tidak dapat menyalin. pilih teksnya, lalu salin.
+android.about.couldn.t.copy.select.text = tidak dapat menyalin. pilih teks lalu salin.
 
 android.about.freshnessdays =
     { $count ->
@@ -75,7 +75,7 @@ android.about.what.app = isi aplikasi ini
 
 android.addmore.best.on.computer = paling mudah di komputer
 
-android.addmore.browse.all.importers = telusuri semua pengimpor di jurnal Anda
+android.addmore.browse.all.importers = jelajahi semua pengimpor di jurnal Anda
 
 android.addmore.devices.unavailable = saat ini tidak dapat membaca perangkat lain yang dipasangkan.
 
@@ -103,7 +103,7 @@ android.addmore.section.import = impor dari aplikasi lain
 
 android.addmore.section.journal.syncs = hubungkan ke jurnal Anda
 
-android.addmore.section.other.devices = tersedia di perangkat Anda lainnya
+android.addmore.section.other.devices = tersedia di perangkat Anda yang lain
 
 android.addmore.section.this.phone = di ponsel ini
 
@@ -121,7 +121,7 @@ android.agesignal.parentapproval = orang tua atau wali perlu menyetujui versi so
 
 android.agesignal.playverification = Google Play perlu mengonfirmasi usia Anda sebelum Anda dapat menggunakan solstone.
 
-android.agesignal.under13 = solstone ditujukan bagi orang berusia 13 tahun ke atas.
+android.agesignal.under13 = solstone ditujukan untuk orang berusia 13 tahun ke atas.
 
 android.calendar.add.these.journal = tambahkan ke jurnal Anda
 
@@ -184,7 +184,7 @@ android.calendar.turn.off = nonaktifkan kalender
 
 android.calendar.what.s.already.journal.stays = yang sudah ada di jurnal Anda tetap ada saat Anda menjeda atau menonaktifkan kalender.
 
-android.calendar.while.calendar.solstone.app.checks = selama kalender aktif, aplikasi solstone memeriksanya di latar belakang. Android dapat menunda pemeriksaan tersebut.
+android.calendar.while.calendar.solstone.app.checks = selama kalender aktif, aplikasi solstone memeriksanya di latar belakang. android dapat menunda pemeriksaan tersebut.
 
 android.dashboard.cancelled = pembukaan kunci tidak selesai. coba lagi.
 
@@ -198,7 +198,7 @@ android.dashboard.paused = kunci dasbor aktif, tetapi perangkat ini sedang tidak
 
 android.dashboard.settings = buka Setelan perangkat
 
-android.dashboard.setup = atur kunci layar di Setelan Android untuk menggunakan buka kunci perangkat di sini.
+android.dashboard.setup = atur kunci layar di Setelan android untuk menggunakan buka kunci perangkat di sini.
 
 android.dashboard.switch = gunakan buka kunci perangkat
 
@@ -265,9 +265,9 @@ android.folders.android.cant.read.page = aplikasi solstone tidak dapat membaca {
 
 android.folders.android.cant.read.tile = tidak dapat membaca { $folder }.
 
-android.folders.android.download.helper = Android tidak mengizinkan memilih folder utama Download itu sendiri, jadi pilih subfolder.
+android.folders.android.download.helper = android tidak mengizinkan memilih folder utama Download itu sendiri, jadi pilih subfolder.
 
-android.folders.backfill.note = hari yang lebih lama diproses setelah hari terbaru. ikuti progresnya di Status jurnal Anda.
+android.folders.backfill.note = hari-hari sebelumnya diproses setelah hari-hari terakhir. ikuti progresnya di status pada jurnal Anda.
 
 android.folders.bring.older = masukkan file lama
 
@@ -318,11 +318,11 @@ android.folders.facet.setup.help = setiap segmen dari folder ini masuk ke { $fac
 
 android.folders.facet.unpaired = hubungkan jurnal untuk memilih faset.
 
-android.folders.fact.other.off = hanya jenis yang Anda pilih yang masuk ke jurnal Anda. aplikasi melewati file yang tidak dapat dikenali, seperti transkrip yang tidak terbaca. jika file dari jenis yang Anda pilih terlalu besar atau jurnal Anda tidak dapat membaca isinya, pembaruan folder hanya menyertakan nama dan detailnya.
+android.folders.fact.other.off = hanya jenis yang Anda pilih yang masuk ke jurnal Anda. aplikasi melewati file yang tidak dapat dikenali, seperti transkrip yang tidak dapat dibaca. jika file dari jenis yang Anda pilih terlalu besar atau jurnal Anda tidak dapat membaca isinya, pembaruan folder hanya menyertakan nama dan detailnya.
 
-android.folders.fact.other.on = untuk jenis file yang belum Anda pilih atau tidak dikenali aplikasi, hanya nama dan detail yang masuk ke jurnal Anda. jika file terlalu besar atau jurnal Anda tidak dapat membaca isinya, pembaruan folder hanya menyertakan nama dan detailnya.
+android.folders.fact.other.on = untuk jenis file yang belum Anda pilih atau tidak dapat dikenali aplikasi, hanya nama dan detail yang masuk ke jurnal Anda. jika file terlalu besar atau jurnal Anda tidak dapat membaca isinya, pembaruan folder hanya menyertakan nama dan detailnya.
 
-android.folders.fact.stays = yang sudah ada di jurnal Anda tetap ada jika Anda menghapus file dari folder, menjeda, atau menonaktifkan sumber ini.
+android.folders.fact.stays = yang sudah ada di jurnal Anda tetap ada jika Anda menghapus file dari folder, menjeda, atau menonaktifkan ini.
 
 android.folders.finish.setup = selesaikan penyiapan { $folder }.
 
@@ -343,9 +343,9 @@ android.folders.kind.notes = catatan
 
 android.folders.kind.notes.desc = catatan Markdown dan teks. perubahan masuk saat Anda mengeditnya.
 
-android.folders.kind.other = file lainnya (hanya nama dan detail)
+android.folders.kind.other = file lain (hanya nama dan detail)
 
-android.folders.kind.other.desc = penginstal, audio, video, dan file lainnya. hanya nama, ukuran, dan detail file yang masuk, isi file tidak pernah masuk.
+android.folders.kind.other.desc = penginstal, audio, video, dan file lainnya. hanya nama, ukuran, dan detail file yang masuk, tidak pernah isi file.
 
 android.folders.kind.photos = foto
 
@@ -353,11 +353,11 @@ android.folders.kind.photos.desc = foto dan gambar lainnya.
 
 android.folders.kind.screenshots = tangkapan layar
 
-android.folders.kind.screenshots.desc = tangkapan layar yang tersimpan di folder ini.
+android.folders.kind.screenshots.desc = tangkapan layar yang disimpan di folder ini.
 
 android.folders.kind.transcripts = transkrip
 
-android.folders.kind.transcripts.desc = subtitel dan transkrip yang tersimpan.
+android.folders.kind.transcripts.desc = subtitel dan transkrip yang disimpan.
 
 android.folders.kinds.edit.note = perubahan pada jenis ini berlaku ke depannya. yang sudah ada di jurnal Anda tetap ada.
 
@@ -404,11 +404,11 @@ android.folders.photos.attention.access = aplikasi solstone tidak dapat membaca 
 
 android.folders.photos.attention.check = tidak dapat menyelesaikan pemeriksaan foto di { $folder }. periksa sekarang untuk mencoba lagi.
 
-android.folders.photos.choose.in.journal = pilih yang masuk
+android.folders.photos.choose.in.journal = pilih apa yang masuk
 
-android.folders.photos.export.generic = ini tampak seperti ekspor foto. buka jurnal Anda untuk detail.
+android.folders.photos.export.generic = ini terlihat seperti ekspor foto. buka jurnal Anda untuk detailnya.
 
-android.folders.photos.export.takeout = ini tampak seperti ekspor Google Takeout. buka jurnal Anda untuk detail.
+android.folders.photos.export.takeout = ini terlihat seperti ekspor Google Takeout. buka jurnal Anda untuk detailnya.
 
 android.folders.photos.future.only.held.out.note = berlaku untuk foto baru yang ditambahkan ke depannya. foto lama tetap seperti semula kecuali Anda memindainya untuk memilih mana yang masuk.
 
@@ -438,7 +438,7 @@ android.folders.photos.interpretation.note = koleksi foto pribadi memungkinkan j
 
 android.folders.photos.keep.originals = simpan file foto ukuran penuh
 
-android.folders.photos.keep.originals.desc = pratinjau kecil dari foto yang dipilih masuk secara default. mengaktifkan opsi ini menyimpan file ukuran penuh yang disediakan Android (maksimal 64 MB dalam format yang didukung) untuk foto baru yang dipilih ke depannya. Android dapat menghapus lokasi, dan aplikasi solstone tidak dapat memverifikasi bahwa file tersebut cocok dengan file aslinya. foto yang sudah ada di jurnal Anda tetap seperti semula.
+android.folders.photos.keep.originals.desc = pratinjau kecil dari foto yang dipilih masuk secara default. mengaktifkan opsi ini menyimpan file ukuran penuh yang disediakan android (maksimal 64 MB dalam format yang didukung) untuk foto baru yang dipilih ke depannya. android dapat menghapus lokasi, dan aplikasi solstone tidak dapat memverifikasi bahwa file tersebut cocok dengan file aslinya. foto yang sudah ada di jurnal Anda tetap seperti semula.
 
 android.folders.photos.keep.originals.desc.with.location = pratinjau kecil dari foto yang dipilih masuk secara default. mengaktifkan opsi ini menyimpan file asli ukuran penuh (maksimal 64 MB dalam format yang didukung) untuk foto baru yang dipilih ke depannya. foto yang sudah ada di jurnal Anda tetap seperti semula.
 
@@ -446,29 +446,29 @@ android.folders.photos.locations.continue = lanjutkan
 
 android.folders.photos.locations.desc = foto tetap masuk tanpa lokasi. aktifkan ini untuk menyimpan lokasi pengambilan foto.
 
-android.folders.photos.locations.desc.may.omit = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. aktifkan ini untuk menyimpan lokasi pengambilan foto.
+android.folders.photos.locations.desc.may.omit = foto tetap masuk, meski android mungkin tidak menyertakan lokasi. aktifkan ini untuk menyimpan lokasi pengambilan foto.
 
 android.folders.photos.locations.heading = lokasi foto
 
 android.folders.photos.locations.open.settings = buka Setelan aplikasi
 
-android.folders.photos.locations.prompt.body = untuk menyimpan lokasi pengambilan foto saat masuk ke jurnal Anda, Android meminta izin. permintaan berikutnya meminta akses ke foto dan video, dan memilih "Izinkan semua" menyimpan lokasi foto. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
+android.folders.photos.locations.prompt.body = untuk menyimpan lokasi pengambilan foto saat masuk ke jurnal Anda, android meminta izin. permintaan berikutnya meminta akses ke foto dan video, dan memilih "Izinkan semua" menyimpan lokasi foto. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
-android.folders.photos.locations.prompt.body.allow = untuk menyimpan lokasi pengambilan foto saat masuk ke jurnal Anda, Android meminta izin. permintaan berikutnya meminta akses ke foto dan video, dan memilih "Izinkan" menyimpan lokasi foto. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
+android.folders.photos.locations.prompt.body.allow = untuk menyimpan lokasi pengambilan foto saat masuk ke jurnal Anda, android meminta izin. permintaan berikutnya meminta akses ke foto dan video, dan memilih "Izinkan" menyimpan lokasi foto. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
-android.folders.photos.locations.prompt.body.photos.media = untuk menyimpan lokasi pengambilan foto saat masuk ke jurnal Anda, Android meminta izin. permintaan berikutnya meminta akses ke foto dan media, dan memilih "Izinkan" menyimpan lokasi foto. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
+android.folders.photos.locations.prompt.body.photos.media = untuk menyimpan lokasi pengambilan foto saat masuk ke jurnal Anda, android meminta izin. permintaan berikutnya meminta akses ke foto dan media, dan memilih "Izinkan" menyimpan lokasi foto. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
 android.folders.photos.locations.prompt.title = simpan lokasi foto?
 
 android.folders.photos.locations.settings.desc = foto tetap masuk tanpa lokasi. di Setelan aplikasi, buka izin, lalu foto dan video, dan pilih "Selalu izinkan semua" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
-android.folders.photos.locations.settings.desc.allow = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu foto dan video, dan pilih "Izinkan" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
+android.folders.photos.locations.settings.desc.allow = foto tetap masuk, meski android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu foto dan video, dan pilih "Izinkan" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
-android.folders.photos.locations.settings.desc.files.media = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu file dan media, dan pilih "Izinkan akses ke media saja" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
+android.folders.photos.locations.settings.desc.files.media = foto tetap masuk, meski android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu file dan media, dan pilih "Izinkan akses hanya ke media" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
-android.folders.photos.locations.settings.desc.storage = foto tetap masuk, meski Android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu penyimpanan, dan pilih "Izinkan" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
+android.folders.photos.locations.settings.desc.storage = foto tetap masuk, meski android mungkin tidak menyertakan lokasi. di Setelan aplikasi, buka izin, lalu penyimpanan, dan pilih "Izinkan" untuk menyimpan lokasi pengambilannya. aplikasi solstone tetap hanya membaca folder yang Anda pilih.
 
-android.folders.photos.locations.skip = lewati dulu
+android.folders.photos.locations.skip = lewati untuk saat ini
 
 android.folders.photos.locations.turn.on = aktifkan lokasi foto
 
@@ -484,7 +484,7 @@ android.folders.photos.row.discovering = memeriksa detail foto…
 
 android.folders.photos.scan.older = pindai foto lama
 
-android.folders.photos.span.activity.only = rentang ini mencakup semua yang lain di folder ini. foto lama tetap seperti semula.
+android.folders.photos.span.activity.only = rentang ini mencakup semua hal lain di folder ini. foto lama tetap seperti semula.
 
 android.folders.photos.status.choose = pemindaian selesai. buka jurnal Anda untuk memilih yang masuk.
 
@@ -584,7 +584,7 @@ android.folders.preview.estimate.line = { $segments } · { $days } · { $thought
 
 android.folders.preview.failed = tidak dapat membaca folder ini untuk menghitung isinya.
 
-android.folders.preview.gloss = file yang diubah dalam rentang 5 menit berbagi satu segmen. file yang hanya menyertakan detail tidak memerlukan pemikiran.
+android.folders.preview.gloss = file yang diubah dalam rentang 5 menit berbagi satu segmen. file yang masuk hanya sebagai detail tidak memerlukan pemikiran.
 
 android.folders.preview.header.range = { $items } · { $start } sampai { $end }
 
@@ -669,17 +669,17 @@ android.gap.saturday = Sabtu
 
 android.gap.seen = terlihat
 
-android.gap.some.what.shared.didn.t = sebagian yang Anda bagikan tidak masuk ke jurnal Anda.
+android.gap.some.what.shared.didn.t = sebagian dari yang Anda bagikan tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.since.weekdayname = sebagian yang Anda bagikan sejak { $earliest } tidak masuk ke jurnal Anda.
+android.gap.some.what.shared.since.weekdayname = sebagian dari yang Anda bagikan sejak { $earliest } tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.since.yesterday = sebagian yang Anda bagikan sejak kemarin tidak masuk ke jurnal Anda.
+android.gap.some.what.shared.since.yesterday = sebagian dari yang Anda bagikan sejak kemarin tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.today.didn = sebagian yang Anda bagikan hari ini tidak masuk ke jurnal Anda.
+android.gap.some.what.shared.today.didn = sebagian dari yang Anda bagikan hari ini tidak sampai ke jurnal Anda.
 
 android.gap.some.what.shared.weekdayname.day = sebagian yang Anda bagikan pada { $day } tidak masuk ke jurnal Anda.
 
-android.gap.some.what.shared.yesterday.didn = sebagian yang Anda bagikan kemarin tidak masuk ke jurnal Anda.
+android.gap.some.what.shared.yesterday.didn = sebagian dari yang Anda bagikan kemarin tidak sampai ke jurnal Anda.
 
 android.gap.sunday = Minggu
 
@@ -721,13 +721,13 @@ android.glow.guide.footer.cameras.off = setelah kamera aktif, seret pratinjau ka
 
 android.glow.guide.footer.shortcuts.android = Anda juga dapat menekan dan menahan ikon solstone untuk membuka glow, atau menambahkan kartu Setelan Cepat glow.
 
-android.glow.guide.mobile.body.both = mikrofon Anda aktif di mode suara, dan kedua kamera aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara dan wajah Anda sendiri.
+android.glow.guide.mobile.body.both = mikrofon Anda aktif dalam mode suara, dan kedua kamera aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara dan wajah Anda sendiri.
 
-android.glow.guide.mobile.body.cameras.off = mikrofon Anda aktif di mode suara, dan kamera Anda nonaktif. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara Anda sendiri, dan wajah Anda jika Anda mengaktifkan kamera depan.
+android.glow.guide.mobile.body.cameras.off = mikrofon Anda aktif dalam mode suara, dan kamera Anda nonaktif. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara Anda sendiri, dan wajah Anda jika Anda mengaktifkan kamera depan.
 
-android.glow.guide.mobile.body.front = mikrofon Anda aktif di mode suara, dan kamera depan Anda aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara dan wajah Anda sendiri.
+android.glow.guide.mobile.body.front = mikrofon Anda aktif dalam mode suara, dan kamera depan aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara dan wajah Anda sendiri.
 
-android.glow.guide.mobile.body.rear = mikrofon Anda aktif di mode suara, dan kamera belakang Anda aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara Anda sendiri, dan wajah Anda saat kamera depan aktif.
+android.glow.guide.mobile.body.rear = mikrofon Anda aktif dalam mode suara, dan kamera belakang aktif selama glow terbuka. apa yang Anda bagikan langsung masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara Anda sendiri, dan wajah Anda saat kamera depan aktif.
 
 android.glow.guide.mobile.cta = mengerti
 
@@ -741,7 +741,7 @@ android.glow.guide.tile.camera.move.caption = seret untuk memindahkan ke mana sa
 
 android.glow.guide.tile.camera.move.title = pindahkan kamera
 
-android.glow.guide.tile.camera.on.caption = ketuk tombol untuk mengaktifkan
+android.glow.guide.tile.camera.on.caption = ketuk tombol untuk mengaktifkannya
 
 android.glow.guide.tile.camera.on.title = aktifkan kamera
 
@@ -779,11 +779,11 @@ android.glow.remove.body = ini menghapusnya dari perangkat ini, sehingga tidak a
 
 android.glow.remove.body.many = ini menghapusnya dari perangkat ini, sehingga tidak akan sampai ke jurnal Anda. tindakan ini tidak dapat diurungkan.
 
-android.glow.remove.title = keluarkan glow ini?
+android.glow.remove.title = hapus glow ini?
 
 android.glow.remove.title.count =
     { $count ->
-       *[other] keluarkan { $count } glow?
+       *[other] hapus { $count } glow?
     }
 
 android.glow.settings.allow.access = izinkan akses
@@ -826,7 +826,7 @@ android.glow.settings.sensitivity.reset = atur ulang ke 3x
 
 android.glow.settings.title = glow
 
-android.glow.state.android.os.floor = glow memerlukan versi Android yang lebih baru untuk dibuka.
+android.glow.state.android.os.floor = glow memerlukan versi android yang lebih baru untuk dibuka.
 
 android.glow.state.android.os.floor.sub = sumber Anda yang lain tetap berfungsi di perangkat ini.
 
@@ -846,7 +846,7 @@ android.glow.state.mic.denied.desktop = mikrofon nonaktif · hanya mengetik
 
 android.glow.state.mic.denied.mobile = mikrofon nonaktif · mode mengetik
 
-android.glow.state.mic.lost = mikrofon terputus · beralih ke pengetikan
+android.glow.state.mic.lost = mikrofon terputus · beralih ke mengetik
 
 android.glow.state.mic.selected.missing = mikrofon yang dipilih tidak terhubung · hanya mengetik
 
@@ -864,7 +864,7 @@ android.glow.state.open.failed = glow tidak dapat dibuka saat ini. coba lagi seb
 
 android.glow.state.save.failed.generic = glow tidak dapat disimpan di perangkat ini. coba lagi sebentar lagi.
 
-android.glow.state.save.failed.storage.full = glow tidak dapat disimpan karena penyimpanan penuh. kosongkan ruang di perangkat ini dan coba lagi.
+android.glow.state.save.failed.storage.full = glow tidak dapat disimpan karena penyimpanan penuh. kosongkan ruang di perangkat ini lalu coba lagi.
 
 android.glow.state.send.conflict = glow tidak dapat ditambahkan ke jurnal Anda dan tetap di perangkat ini.
 
@@ -889,7 +889,7 @@ android.import.copy.device.missing = salinan di perangkat ini tidak ada
 
 android.import.couldn.t.be.read = tidak dapat dibaca
 
-android.import.couldn.t.be.read.add = tidak dapat dibaca. tambahkan lagi
+android.import.couldn.t.be.read.add = ini tidak dapat dibaca. tambahkan lagi
 
 android.import.device = di perangkat ini
 
@@ -919,11 +919,11 @@ android.import.imports.wait.until.confirm.journal = impor menunggu sampai Anda m
 
 android.import.imports.wait.until.journal.updated = impor menunggu sampai jurnal Anda diperbarui.
 
-android.import.journal = sudah sampai di jurnal Anda.
+android.import.journal = sampai di jurnal Anda.
 
 android.import.journal.couldn.t.accept = jurnal Anda tidak dapat menerima ini.
 
-android.import.journal.stopped.accepting.device.imports = jurnal Anda berhenti menerima perangkat ini. impor menunggu di sini sampai Anda memasangkannya lagi.
+android.import.journal.stopped.accepting.device.imports = jurnal Anda berhenti menerima perangkat ini. impor menunggu di sini sampai Anda memasangkan perangkat ini lagi.
 
 android.import.keeps.saving.if.close = proses penyimpanan tetap berjalan jika Anda menutup ini.
 
@@ -937,9 +937,9 @@ android.import.note.incomplete = catatan ini memiliki lampiran yang hilang atau 
 
 android.import.note.update = catatan ini tersimpan di ponsel Anda. perbarui jurnal Anda untuk mengimpornya beserta lampirannya.
 
-android.import.notgoingjournalright = tidak sedang menuju jurnal Anda. setiap item menjelaskan alasannya.
+android.import.notgoingjournalright = tidak masuk ke jurnal Anda saat ini. masing-masing menyebutkan alasannya.
 
-android.import.nothing.changed.may.have.moved = tidak ada perubahan. item mungkin sudah berlanjut; periksa daftar.
+android.import.nothing.changed.may.have.moved = tidak ada yang berubah. prosesnya mungkin sudah berlanjut; periksa daftarnya.
 
 android.import.nothing.yet = belum ada.
 
@@ -955,7 +955,7 @@ android.import.notify.sending = { $filename } · { $sent } dari { $total }
 
 android.import.notify.title = mengirim ke jurnal Anda
 
-android.import.ok = OK
+android.import.ok = ok
 
 android.import.openscreenshots = buka tangkapan layar
 
@@ -989,9 +989,9 @@ android.import.remove.row.name = keluarkan { $name }?
 
 android.import.remove.row.name.n2 = keluarkan { $name }
 
-android.import.removes.copy.device.journal.may = ini menghapus salinan di perangkat ini. salinan yang menunggu di jurnal Anda tetap ada di sana sampai Anda membuangnya atau salinan itu kedaluwarsa.
+android.import.removes.copy.device.journal.may = ini menghapus salinan di perangkat ini. salinan yang menunggu di jurnal Anda tetap di sana sampai Anda membuangnya atau salinan itu kedaluwarsa.
 
-android.import.removes.copy.device.so.won = ini menghapus salinan di perangkat ini, sehingga tidak akan sampai ke jurnal Anda.
+android.import.removes.copy.device.so.won = ini menghapus salinan di perangkat ini, jadi tidak akan sampai ke jurnal Anda.
 
 android.import.rendition.unavailable = jurnal Anda tidak dapat membaca format ini. buka dokumen di aplikasi aslinya dan ekspor salinan sebagai PDF atau file lain yang didukung.
 
@@ -1006,7 +1006,7 @@ android.import.review.detail.hour = disimpan di jurnal Anda. tinjau dalam satu j
 
 android.import.review.detail.journal = menunggu di jurnal Anda. pratinjau dan konfirmasi untuk memulai.
 
-android.import.review.expired.detail = salinan yang menunggu di jurnal Anda kedaluwarsa. perangkat ini masih menyimpan file tersebut.
+android.import.review.expired.detail = salinan yang menunggu di jurnal Anda sudah kedaluwarsa. perangkat ini masih menyimpan file tersebut.
 
 android.import.review.expired.label = kedaluwarsa
 
@@ -1039,7 +1039,7 @@ android.import.s.already.journal = sudah ada di jurnal Anda.
 
 android.import.s.larger.than.journal.takes = ukurannya lebih besar daripada yang diterima jurnal Anda
 
-android.import.s.sending.now.so.nothing = sedang dikirim, jadi tidak ada perubahan.
+android.import.s.sending.now.so.nothing = sedang dikirim sekarang, jadi tidak ada yang berubah.
 
 android.import.saving.device.line.done.n1 =
     { $done ->
@@ -1080,7 +1080,7 @@ android.import.tile.progress = { $sent } dari { $total }
 
 android.import.tile.progress.queued =
     { $queued ->
-       *[other] { $sent } dari { $total } · { $queued } lagi menunggu
+       *[other] { $sent } dari { $total } · { $queued } lainnya menunggu
     }
 
 android.import.tile.ready.count =
@@ -1214,7 +1214,7 @@ android.journal.close = tutup
 
 android.journal.couldn.t.reach.journal.keep = tidak dapat terhubung ke jurnal Anda. biarkan aplikasi solstone terbuka dan coba lagi.
 
-android.journal.couldn.t.save.that.try = tidak dapat menyimpan. coba lagi.
+android.journal.couldn.t.save.that.try = tidak dapat menyimpannya. coba lagi.
 
 android.journal.dismiss = tutup
 
@@ -1228,11 +1228,11 @@ android.journal.join.held.discard = buang undangan
 
 android.journal.join.held.discard.failed = tidak dapat membuang undangan ini.
 
-android.journal.join.held.needs.update.body = undangan ini memerlukan versi jurnal Anda yang lebih baru yang mendukung berbagi. undangan tetap tersimpan di perangkat ini, sehingga tidak perlu dikirim ulang. setelah jurnal Anda diperbarui, coba lagi.
+android.journal.join.held.needs.update.body = undangan ini memerlukan versi jurnal Anda yang lebih baru yang mendukung berbagi. undangan tetap tersimpan di perangkat ini, sehingga Anda tidak perlu meminta dikirim ulang. setelah jurnal Anda diperbarui, coba lagi.
 
 android.journal.join.held.needs.update.title = jurnal Anda belum dapat membuka undangan ini
 
-android.journal.join.held.not.ready.body = jurnal Anda masih disiapkan atau dipulihkan. undangan tetap tersimpan di perangkat ini, sehingga tidak perlu dikirim ulang. selesaikan di jurnal Anda, lalu coba lagi.
+android.journal.join.held.not.ready.body = jurnal Anda masih disiapkan atau dipulihkan. undangan tetap tersimpan di perangkat ini, sehingga Anda tidak perlu meminta dikirim ulang. selesaikan prosesnya di jurnal Anda, lalu coba lagi.
 
 android.journal.join.held.not.ready.title = jurnal Anda belum siap
 
@@ -1240,7 +1240,7 @@ android.journal.join.held.open.journal = buka jurnal Anda
 
 android.journal.join.held.save.failed = tidak dapat menyimpan undangan ini. buka tautannya lagi.
 
-android.journal.join.held.still.needs.update = baru saja diperiksa. jurnal Anda tetap belum dapat membuka undangan ini.
+android.journal.join.held.still.needs.update = baru saja diperiksa. jurnal Anda masih belum dapat membuka undangan ini.
 
 android.journal.join.held.still.not.ready = baru saja diperiksa. jurnal Anda masih disiapkan atau dipulihkan.
 
@@ -1284,9 +1284,9 @@ android.journalmark.fallbackyour = jurnal
 
 android.journalmark.journal.not.set.up.yet = jurnal Anda, belum disiapkan
 
-android.journalmark.journal.s.mark.unavailable.right = tanda jurnal Anda, sedang tidak tersedia
+android.journalmark.journal.s.mark.unavailable.right = tanda jurnal Anda, tidak tersedia saat ini
 
-android.journalmark.journal.shows.same.mark.its = jurnal Anda menampilkan tanda yang sama di tampilan jaringan. keduanya harus cocok persis.
+android.journalmark.journal.shows.same.mark.its = jurnal Anda menampilkan tanda yang sama ini di tampilan jaringannya. keduanya harus cocok persis.
 
 android.journalmark.noidentity = tidak ada identitas yang diberikan
 
@@ -1334,7 +1334,7 @@ android.migration.anything.waiting.send.stays.device = apa pun yang menunggu dik
 
 android.migration.anything.waiting.send.stays.device.n2 = apa pun yang menunggu dikirim tetap di perangkat ini. coba lagi saat jurnal Anda dapat dijangkau.
 
-android.migration.can.keep.both.or.choose = Anda dapat mempertahankan keduanya, atau memilih perangkat yang akan digantikan perangkat ini.
+android.migration.can.keep.both.or.choose = Anda dapat mempertahankan keduanya, atau memilih perangkat yang akan digantikan oleh perangkat ini.
 
 android.migration.can.t.reach.journal = tidak dapat terhubung ke jurnal Anda
 
@@ -1350,7 +1350,7 @@ android.migration.couldn.t.load.devices.journal = tidak dapat memuat perangkat d
 
 android.migration.device.continues.its.name.history = perangkat ini mengambil alih nama dan riwayat perangkat yang dipilih di jurnal Anda. perangkat yang dipilih akan kehilangan akses ke jurnal Anda.
 
-android.migration.device.couldn.t.open.its = perangkat ini tidak dapat membuka koneksi tersimpan ke jurnal Anda. apa pun yang menunggu dikirim tetap ada di sini. pasangkan lagi untuk menghubungkan kembali.
+android.migration.device.couldn.t.open.its = perangkat ini tidak dapat membuka koneksi tersimpannya ke jurnal Anda. apa pun yang menunggu dikirim masih ada di sini. pasangkan perangkat ini lagi agar terhubung kembali.
 
 android.migration.device.couldn.t.read.its = perangkat ini tidak dapat membaca koneksi tersimpannya. apa pun yang menunggu dikirim tidak dihapus.
 
@@ -1416,7 +1416,7 @@ android.native.switch.role = Sakelar
 
 android.obsidian.accessvaultlostchoose = akses ke vault ini terputus. pilih vault lagi.
 
-android.obsidian.androidmaydelaybackground = Android dapat menunda pemeriksaan latar belakang. setelah aplikasi dipaksa berhenti, buka lagi untuk mulai memeriksa kembali.
+android.obsidian.androidmaydelaybackground = android dapat menunda pemeriksaan latar belakang. setelah aplikasi dipaksa berhenti, buka lagi untuk mulai memeriksa kembali.
 
 android.obsidian.anotherdevice = perangkat lain
 
@@ -1515,7 +1515,7 @@ android.pairing.approval.again = pasangkan lagi
 
 android.pairing.approval.checking = memeriksa koneksi…
 
-android.pairing.approval.compare = bandingkan kedua gambar, warna serta sudutnya, dan kedua kata dengan tanda di tampilan jaringan jurnal Anda.
+android.pairing.approval.compare = bandingkan kedua gambar, warna dan sudutnya, serta kedua kata dengan tanda di tampilan jaringan jurnal Anda.
 
 android.pairing.approval.confirm = konfirmasi tanda
 
@@ -1523,7 +1523,7 @@ android.pairing.approval.connected = terhubung ke jurnal Anda
 
 android.pairing.approval.details = tanda lengkap
 
-android.pairing.approval.ended = pemasangan ini telah berakhir
+android.pairing.approval.ended = pemasangan ini sudah berakhir
 
 android.pairing.approval.endedbody = perangkat ini memerlukan pemasangan baru untuk terhubung ke jurnal Anda.
 
@@ -1537,9 +1537,9 @@ android.pairing.approval.intact = pemasangan Anda saat ini tidak berubah.
 
 android.pairing.approval.interrupted = pemasangan berhenti sebelum Anda dapat memeriksa tanda. buka tautan baru dari jurnal Anda.
 
-android.pairing.approval.invalid = tautan pemasangan ini tidak berfungsi. dapatkan yang baru dari jurnal Anda.
+android.pairing.approval.invalid = tautan pemasangan ini tidak akan berfungsi. dapatkan tautan baru dari jurnal Anda.
 
-android.pairing.approval.keep = simpan upaya ini
+android.pairing.approval.keep = pertahankan upaya ini
 
 android.pairing.approval.keeppaired = tetap dipasangkan
 
@@ -1559,7 +1559,7 @@ android.pairing.approval.replace = perangkat ini sudah dipasangkan. lupakan jurn
 
 android.pairing.approval.restart = mulai ulang pemasangan
 
-android.pairing.approval.retained = pemasangan Anda masih di perangkat ini. pastikan jurnal Anda berjalan dan coba lagi.
+android.pairing.approval.retained = pemasangan Anda masih ada di perangkat ini. pastikan jurnal Anda berjalan, lalu coba lagi.
 
 android.pairing.approval.retry = coba lagi
 
@@ -1567,13 +1567,13 @@ android.pairing.approval.unfinished = pemasangan belum dikonfirmasi
 
 android.pairing.approval.unknown = tidak dapat memverifikasi koneksi
 
-android.pairing.approval.unreadable = tidak dapat menampilkan tanda jurnal Anda. coba lagi sebelum memasangkan perangkat.
+android.pairing.approval.unreadable = tidak dapat menampilkan tanda jurnal Anda. coba lagi sebelum memasangkan.
 
 android.pairing.approval.yes = ya, ini jurnal saya
 
 android.pairing.camera.couldn.t.start.try = kamera tidak dapat dimulai. coba lagi, dan jika aplikasi lain sedang menggunakan kamera, tutup aplikasi tersebut terlebih dahulu.
 
-android.pairing.camera.off.solstone.app.so = kamera nonaktif untuk aplikasi solstone, jadi tidak dapat memindai kode pemasangan. aktifkan di Setelan Android, atau buka tautan pemasangan jurnal Anda di ponsel ini.
+android.pairing.camera.off.solstone.app.so = kamera nonaktif untuk aplikasi solstone, jadi tidak dapat memindai kode pemasangan. aktifkan di Setelan android, atau buka tautan pemasangan jurnal Anda di ponsel ini.
 
 android.pairing.connect = hubungkan
 
@@ -1595,7 +1595,7 @@ android.pairing.journal.s.computer.open.network = di komputer jurnal Anda, buka 
 
 android.pairing.looking.code = mencari kode
 
-android.pairing.open.android.settings = buka Setelan Android
+android.pairing.open.android.settings = buka Setelan android
 
 android.pairing.paired = dipasangkan
 
@@ -1654,7 +1654,7 @@ android.phone.not.home = tidak di beranda
 
 android.phone.not.now = jangan sekarang
 
-android.phone.notice.channel.blocked = kategori notifikasi "dari jurnal Anda" dibisukan di Setelan Android.
+android.phone.notice.channel.blocked = kategori notifikasi "dari jurnal Anda" dibisukan di Setelan android.
 
 android.phone.notice.history.caughtup = semua sudah terkini. tetap berfungsi meski peringatan nonaktif.
 
@@ -1690,9 +1690,9 @@ android.phone.notice.local.tablet = notifikasi di tablet ini
 
 android.phone.notice.local.toggle = peringatan dari jurnal Anda
 
-android.phone.notice.perm.cta = buka Setelan Android
+android.phone.notice.perm.cta = buka Setelan android
 
-android.phone.notice.perm.denied = notifikasi Android dinonaktifkan untuk solstone.
+android.phone.notice.perm.denied = notifikasi android dinonaktifkan untuk solstone.
 
 android.phone.notice.test.failed = tidak dapat mengirim notifikasi uji.
 
@@ -1720,7 +1720,7 @@ android.phone.notifications.not.ready = tidak dapat membuka pemberitahuan sebelu
 
 android.phone.notifications.unsupported = jurnal ini tidak dapat menampilkan pemberitahuan sebelumnya
 
-android.phone.open.any.source.change.what = buka sumber mana pun untuk mengubah cara kerjanya, serta menambah atau mengeluarkan petaknya.
+android.phone.open.any.source.change.what = buka sumber mana pun untuk mengubah fungsinya, serta menambahkan atau mengeluarkan petaknya.
 
 android.phone.pdf = PDF
 
@@ -1828,7 +1828,7 @@ android.screenshots.lastyear = setahun terakhir
 
 android.screenshots.llseehowmany = Anda akan melihat jumlah tangkapan layar sebelum ada yang masuk.
 
-android.screenshots.nothingbeforetoday = tidak ada sebelum hari ini
+android.screenshots.nothingbeforetoday = tidak ada dari sebelum hari ini
 
 android.screenshots.onlywhatsolstoneapp = hanya yang dapat dikenali aplikasi solstone sebagai tangkapan layar yang masuk.
 
@@ -1838,7 +1838,7 @@ android.screenshots.pausedscreenshotstakewhile = Anda menjeda sumber ini. tangka
 
 android.screenshots.resume = lanjutkan
 
-android.screenshots.screenshotalreadyjournalstays = tangkapan layar yang sudah ada di jurnal Anda tetap berada di sana jika Anda menghapusnya dari folder.
+android.screenshots.screenshotalreadyjournalstays = tangkapan layar yang sudah ada di jurnal Anda tetap di sana jika Anda menghapusnya dari folder.
 
 android.screenshots.screenshotcouldntcome = tangkapan layar ini tidak dapat masuk, jadi tetap berada di folder.
 
@@ -1864,23 +1864,23 @@ android.screenshots.waitinggojournal = menunggu dikirim ke jurnal Anda
 
 android.screenshots.waitingjournalupdatescreenshots = menunggu pembaruan jurnal. tangkapan layar Anda menunggu di perangkat ini.
 
-android.screenshots.whatsalreadyjournal = yang sudah ada di jurnal Anda tetap ada saat Anda menjeda atau menonaktifkan sumber ini.
+android.screenshots.whatsalreadyjournal = yang sudah ada di jurnal Anda tetap ada saat Anda menjeda atau menonaktifkan ini.
 
 android.screenshots.whilesolstoneapptakes = selama sumber ini aktif, aplikasi solstone menerima tangkapan layar yang Anda ambil, dan jurnal Anda menyimpannya pada menit saat Anda mengambilnya.
 
 android.setup.add.more = tambahkan lagi
 
-android.setup.computer.linux = Linux
+android.setup.computer.linux = linux
 
-android.setup.computer.mac = Mac
+android.setup.computer.mac = mac
 
 android.setup.computer.openfailed = perangkat ini tidak dapat membuka halaman penyiapan. Anda dapat menyalin tautan di bawah.
 
-android.setup.computer.prompt = di komputer mana jurnal Anda akan disimpan?
+android.setup.computer.prompt = di komputer mana jurnal Anda akan berada?
 
 android.setup.computer.sharefailed = perangkat ini tidak dapat membuka menu berbagi. Anda dapat menyalin tautan di bawah.
 
-android.setup.computer.windows = Windows
+android.setup.computer.windows = windows
 
 android.setup.good.afternoon = selamat siang
 
@@ -1907,7 +1907,7 @@ android.setup.local.count =
 
 android.setup.local.create = buat jurnal Anda
 
-android.setup.local.dashboard = buka dasbor jurnal Anda di komputer tempat jurnal berjalan atau di perangkat mana pun yang sudah dipasangkan.
+android.setup.local.dashboard = buka dasbor jurnal Anda di komputer tempat jurnal itu berjalan atau di perangkat mana pun yang sudah dipasangkan dengannya.
 
 android.setup.local.demodevices = perangkat
 
@@ -1921,7 +1921,7 @@ android.setup.local.devices = di tampilan jaringan, gulir ke bagian perangkat da
 
 android.setup.local.have = saya sudah punya jurnal
 
-android.setup.local.history = hubungkan jurnal Anda terlebih dahulu agar Anda hanya perlu memilih seberapa jauh ke belakang sekali saja.
+android.setup.local.history = hubungkan jurnal Anda terlebih dahulu agar Anda hanya perlu memilih seberapa jauh ke belakang satu kali.
 
 android.setup.local.injournal = di jurnal Anda
 
@@ -1933,7 +1933,7 @@ android.setup.local.replay = putar ulang animasi
 
 android.setup.local.start = mari mulai mengingat
 
-android.setup.local.where = tunjukkan tempatnya
+android.setup.local.where = tunjukkan di mana
 
 android.setup.opensetuppage = buka halaman penyiapan
 
@@ -1941,7 +1941,7 @@ android.setup.photos.files = foto dan file
 
 android.setup.scanpairingcode = tempel tautan pemasangan atau pindai kode
 
-android.setup.send.yourself.link = kirim tautannya ke diri Anda
+android.setup.send.yourself.link = kirim tautannya ke diri Anda sendiri
 
 android.setup.setupjournal = siapkan jurnal
 
@@ -1949,7 +1949,7 @@ android.setup.solstone.app.takes.what.share = aplikasi solstone menerima apa yan
 
 android.setup.sources = sumber
 
-android.setup.today.journal.lives.computer.own = saat ini, jurnal Anda berjalan di komputer milik Anda sendiri.
+android.setup.today.journal.lives.computer.own = saat ini, jurnal tersimpan di komputer milik Anda.
 
 android.setup.welcome.solstone = selamat datang di solstone.
 
@@ -1957,7 +1957,7 @@ android.setup.what.share.stays.device.isn = apa yang Anda bagikan tetap di peran
 
 android.shelf.address = alamat
 
-android.shelf.android.decides.whether.solstone.app = Android menentukan apakah aplikasi solstone dapat memberi Anda notifikasi
+android.shelf.android.decides.whether.solstone.app = android menentukan apakah aplikasi solstone dapat memberi Anda notifikasi
 
 android.shelf.app.installed.but.needs.be = { $app } sudah diinstal tetapi perlu dibuka sebelum dapat mengirim notifikasi dari jurnal Anda. buka sekali, lalu kembali ke sini.
 
@@ -2015,7 +2015,7 @@ android.shelf.journal.holds.what.share.with = jurnal Anda menyimpan apa yang And
 
 android.shelf.manufacturer.model = { $manufacturer } { $model }
 
-android.shelf.microphone.location.camera.android.settings = mikrofon, lokasi, dan kamera, di Setelan Android
+android.shelf.microphone.location.camera.android.settings = mikrofon, lokasi, dan kamera, di Setelan android
 
 android.shelf.more.than.one.app.phone = lebih dari satu aplikasi di ponsel ini dapat mengirim notifikasi
 
@@ -2049,7 +2049,7 @@ android.shelf.review.send.support.site = tinjau dan kirim di situs dukungan
 
 android.shelf.save.problem.report = simpan laporan masalah
 
-android.shelf.saved = disimpan
+android.shelf.saved = tersimpan
 
 android.shelf.saved.device = disimpan di perangkat ini
 
@@ -2109,7 +2109,7 @@ android.source.about.solstone = tentang solstone
 
 android.source.access.journal.was.revoked = akses ke jurnal Anda dicabut
 
-android.source.android.asks.each.time.turn = Android bertanya setiap kali Anda mengaktifkan ini. audio dan kamera memiliki sakelar masing-masing.
+android.source.android.asks.each.time.turn = android bertanya setiap kali Anda mengaktifkan ini. audio dan kamera memiliki sakelar masing-masing.
 
 android.source.another.app.has.microphone.or = aplikasi lain menggunakan mikrofon, atau akses nonaktif. audio dilanjutkan dengan sendirinya setelah mikrofon tersedia atau akses mikrofon aktif kembali.
 
@@ -2310,7 +2310,7 @@ android.status.confirm.mark.model.pendingcount.waiting =
        *[other] konfirmasi tanda · { $count } menunggu
     }
 
-android.status.everything.journal = semuanya sudah ada di jurnal Anda
+android.status.everything.journal = semuanya ada di jurnal Anda
 
 android.status.glows.stay.phone.until = glow dari jam tangan Anda tetap di ponsel ini sampai jurnal Anda dapat menerimanya.
 
@@ -2350,7 +2350,7 @@ android.status.offline.model.pendingcount.waiting =
 
 android.status.offline.pair.again.detail = pastikan jurnal Anda berjalan dan tidak diblokir firewall. jika Anda terhubung langsung, pastikan jurnal Anda berada di jaringan yang sama dengan perangkat ini. jika alamatnya berubah, pemasangan ulang akan memperbaruinya.
 
-android.status.open.import.review.start = buka impor untuk meninjau dan memulainya.
+android.status.open.import.review.start = buka impor untuk meninjau dan memulai.
 
 android.status.open.import.see.why = buka impor untuk melihat alasannya
 
@@ -2399,13 +2399,13 @@ android.tile.glow.label = glow
 
 android.unknownjournal.body.direct = sesuatu merespons perangkat ini di { $address }, dan itu bukan jurnal yang dipasangkan dengan perangkat ini. ini mungkin perangkat lain yang kini menggunakan alamat tersebut, atau jurnal Anda, jika identitasnya diatur ulang. jika tanda di bawah "{ $heading }" cocok dengan yang ditampilkan jurnal Anda sekarang, pasangkan perangkat ini lagi.
 
-android.unknownjournal.bodyrelay = sesuatu merespons perangkat ini melalui relai, dan itu bukan jurnal yang dipasangkan dengan perangkat ini. hal ini kurang pasti dibandingkan koneksi langsung.
+android.unknownjournal.bodyrelay = sesuatu menjawab perangkat ini melalui relai, dan itu bukan jurnal yang dipasangkan dengan perangkat ini. ini kurang pasti dibandingkan koneksi langsung.
 
 android.unknownjournal.claimednotverified = diklaim, belum diverifikasi
 
 android.unknownjournal.seenat = jurnal tidak dikenal terlihat di { $it }
 
-android.unknownjournal.somethingansweredinsteadjournal = sesuatu selain jurnal Anda yang merespons
+android.unknownjournal.somethingansweredinsteadjournal = sesuatu selain jurnal Anda yang menjawab
 
 android.unknownjournal.unknownjournalseenthrough = jurnal tidak dikenal terlihat melalui relai
 
@@ -2447,11 +2447,11 @@ android.wear.glow.entry = untuk membuka glow, tarik ke bawah atau putar crown at
 
 android.wear.glow.finish = turunkan pergelangan tangan atau geser ke atas dari bawah untuk selesai.
 
-android.wear.glow.full = glow tidak dapat disimpan karena penyimpanan penuh. kosongkan ruang di perangkat ini dan coba lagi.
+android.wear.glow.full = glow tidak dapat disimpan karena penyimpanan penuh. kosongkan ruang di perangkat ini lalu coba lagi.
 
-android.wear.glow.guide = mikrofon Anda aktif di mode suara. apa yang Anda bagikan masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara Anda sendiri.
+android.wear.glow.guide = mikrofon Anda aktif dalam mode suara. apa yang Anda bagikan masuk ke jurnal Anda. glow juga mengajarkan jurnal Anda mengenali suara Anda sendiri.
 
-android.wear.glow.help = ketuk tengah untuk menonaktifkan mikrofon dan memilih catatan saja.
+android.wear.glow.help = ketuk bagian tengah untuk menonaktifkan mikrofon dan memilih catatan sebagai gantinya.
 
 android.wear.glow.lost = mikrofon berhenti · beralih ke ketukan
 
@@ -2469,11 +2469,11 @@ android.wear.glow.note.a.first = pengalaman pertama
 
 android.wear.glow.note.a.friend = teman
 
-android.wear.glow.note.a.good.laugh = tawa yang lepas
+android.wear.glow.note.a.good.laugh = tertawa lepas
 
 android.wear.glow.note.a.goodbye = perpisahan
 
-android.wear.glow.note.a.hard.talk = percakapan sulit
+android.wear.glow.note.a.hard.talk = percakapan berat
 
 android.wear.glow.note.a.kind.moment = momen kebaikan
 
@@ -2481,7 +2481,7 @@ android.wear.glow.note.a.kind.moment.just.now = momen kebaikan baru saja terjadi
 
 android.wear.glow.note.a.letdown = kekecewaan
 
-android.wear.glow.note.a.lot = banyak
+android.wear.glow.note.a.lot = lama
 
 android.wear.glow.note.a.milestone = pencapaian penting
 
@@ -2533,7 +2533,7 @@ android.wear.glow.note.breakfast = sarapan
 
 android.wear.glow.note.busy = sibuk
 
-android.wear.glow.note.buy.something = membeli sesuatu
+android.wear.glow.note.buy.something = beli sesuatu
 
 android.wear.glow.note.by.myself = sendirian
 
@@ -2573,9 +2573,9 @@ android.wear.glow.note.excited = bersemangat
 
 android.wear.glow.note.family = keluarga
 
-android.wear.glow.note.feel = merasa
+android.wear.glow.note.feel = perasaan
 
-android.wear.glow.note.finish.something = menyelesaikan sesuatu
+android.wear.glow.note.finish.something = selesaikan sesuatu
 
 android.wear.glow.note.funny = lucu
 
@@ -2589,23 +2589,23 @@ android.wear.glow.note.good.news = kabar baik
 
 android.wear.glow.note.grateful = bersyukur
 
-android.wear.glow.note.had.a.nap = tidur siang sebentar
+android.wear.glow.note.had.a.nap = tidur siang
 
 android.wear.glow.note.happy = senang
 
-android.wear.glow.note.hard = sulit …
+android.wear.glow.note.hard = berat …
 
 android.wear.glow.note.headache = sakit kepala
 
 android.wear.glow.note.heading.out = mau keluar
 
-android.wear.glow.note.heavy.day = menstruasi deras
+android.wear.glow.note.heavy.day = aliran deras
 
 android.wear.glow.note.high = tinggi
 
 android.wear.glow.note.home = rumah
 
-android.wear.glow.note.hopeful = optimistis
+android.wear.glow.note.hopeful = penuh harapan
 
 android.wear.glow.note.hurt = terluka
 
@@ -2633,7 +2633,7 @@ android.wear.glow.note.i.feel.grateful = saya merasa bersyukur
 
 android.wear.glow.note.i.feel.happy = saya merasa senang
 
-android.wear.glow.note.i.feel.hopeful = saya merasa optimistis
+android.wear.glow.note.i.feel.hopeful = saya merasa penuh harapan
 
 android.wear.glow.note.i.feel.hurt = saya merasa terluka
 
@@ -2657,7 +2657,7 @@ android.wear.glow.note.i.feel.restless = saya merasa gelisah
 
 android.wear.glow.note.i.feel.sad = saya merasa sedih
 
-android.wear.glow.note.i.feel.sick = saya merasa sakit
+android.wear.glow.note.i.feel.sick = saya merasa mual
 
 android.wear.glow.note.i.feel.stressed = saya merasa stres
 
@@ -2677,7 +2677,7 @@ android.wear.glow.note.i.have.a.fever = saya demam
 
 android.wear.glow.note.i.have.a.headache = saya sakit kepala
 
-android.wear.glow.note.i.have.a.sore.throat = saya sakit tenggorokan
+android.wear.glow.note.i.have.a.sore.throat = tenggorokan saya sakit
 
 android.wear.glow.note.i.have.cramps = saya mengalami kram
 
@@ -2697,9 +2697,9 @@ android.wear.glow.note.i.just.got.good.news = saya baru saja mendapat kabar baik
 
 android.wear.glow.note.i.just.had.a.good.laugh = saya baru saja tertawa lepas
 
-android.wear.glow.note.i.just.had.a.hard.conversation = saya baru saja mengalami percakapan sulit
+android.wear.glow.note.i.just.had.a.hard.conversation = saya baru saja menjalani percakapan berat
 
-android.wear.glow.note.i.just.had.a.nap = saya baru saja tidur siang sebentar
+android.wear.glow.note.i.just.had.a.nap = saya baru saja tidur siang
 
 android.wear.glow.note.i.just.had.a.scare = saya baru saja mengalami momen menegangkan
 
@@ -2723,7 +2723,7 @@ android.wear.glow.note.i.just.moved = saya tadi beraktivitas …
 
 android.wear.glow.note.i.just.played.a.game = saya baru saja bermain olahraga
 
-android.wear.glow.note.i.just.stretched = saya baru saja peregangan
+android.wear.glow.note.i.just.stretched = saya baru saja melakukan peregangan
 
 android.wear.glow.note.i.just.went.for.a.ride = saya baru saja bersepeda
 
@@ -2831,25 +2831,25 @@ android.wear.glow.note.i.m.worried.about.the.future = saya khawatir tentang masa
 
 android.wear.glow.note.i.m.worried.about.work = saya khawatir tentang pekerjaan
 
-android.wear.glow.note.i.made.a.decision.about.home = saya membuat keputusan tentang rumah
+android.wear.glow.note.i.made.a.decision.about.home = saya mengambil keputusan tentang rumah
 
-android.wear.glow.note.i.made.a.decision.about.money = saya membuat keputusan tentang uang
+android.wear.glow.note.i.made.a.decision.about.money = saya mengambil keputusan tentang uang
 
-android.wear.glow.note.i.made.a.decision.about.my.health = saya membuat keputusan tentang kesehatan saya
+android.wear.glow.note.i.made.a.decision.about.my.health = saya mengambil keputusan tentang kesehatan saya
 
-android.wear.glow.note.i.made.a.decision.about.myself = saya membuat keputusan tentang diri saya sendiri
+android.wear.glow.note.i.made.a.decision.about.myself = saya mengambil keputusan tentang diri sendiri
 
-android.wear.glow.note.i.made.a.decision.about.someone = saya membuat keputusan tentang seseorang
+android.wear.glow.note.i.made.a.decision.about.someone = saya mengambil keputusan tentang seseorang
 
-android.wear.glow.note.i.made.a.decision.about.work = saya membuat keputusan tentang pekerjaan
+android.wear.glow.note.i.made.a.decision.about.work = saya mengambil keputusan tentang pekerjaan
 
-android.wear.glow.note.i.need.a.moment = saya butuh waktu sebentar
+android.wear.glow.note.i.need.a.moment = saya butuh waktu sejenak
 
 android.wear.glow.note.i.skipped.a.meal = saya melewatkan makan
 
 android.wear.glow.note.i.slept = saya tidur …
 
-android.wear.glow.note.i.slept.a.lot = saya tidur banyak
+android.wear.glow.note.i.slept.a.lot = saya tidur lama
 
 android.wear.glow.note.i.slept.badly = saya tidur kurang nyenyak
 
@@ -2877,7 +2877,7 @@ android.wear.glow.note.lunch = makan siang
 
 android.wear.glow.note.mad = marah
 
-android.wear.glow.note.made.progress = membuat kemajuan
+android.wear.glow.note.made.progress = ada kemajuan
 
 android.wear.glow.note.mind = pikiran
 
@@ -2925,7 +2925,7 @@ android.wear.glow.note.my.period.started = menstruasi saya dimulai
 
 android.wear.glow.note.my.stomach.is.upset = perut saya tidak enak
 
-android.wear.glow.note.myself = diri saya sendiri
+android.wear.glow.note.myself = diri sendiri
 
 android.wear.glow.note.nauseous = mual
 
@@ -2933,7 +2933,7 @@ android.wear.glow.note.numb = mati rasa
 
 android.wear.glow.note.okay = cukup baik
 
-android.wear.glow.note.on.a.choice = pada suatu keputusan
+android.wear.glow.note.on.a.choice = pada suatu pilihan
 
 android.wear.glow.note.on.a.task = pada suatu tugas
 
@@ -2943,7 +2943,7 @@ android.wear.glow.note.outside = di luar
 
 android.wear.glow.note.overwhelmed = kewalahan
 
-android.wear.glow.note.peaceful = tenang dan damai
+android.wear.glow.note.peaceful = damai
 
 android.wear.glow.note.proud = bangga
 
@@ -2965,7 +2965,7 @@ android.wear.glow.note.remember.to.finish.something = ingat untuk menyelesaikan 
 
 android.wear.glow.note.restless = gelisah
 
-android.wear.glow.note.run = berlari
+android.wear.glow.note.run = lari
 
 android.wear.glow.note.sad = sedih
 
@@ -3005,7 +3005,7 @@ android.wear.glow.note.stressed = stres
 
 android.wear.glow.note.stretch = peregangan
 
-android.wear.glow.note.swim = berenang
+android.wear.glow.note.swim = renang
 
 android.wear.glow.note.taking.a.break = sedang beristirahat
 
@@ -3035,23 +3035,23 @@ android.wear.glow.note.this.is.beautiful = ini indah
 
 android.wear.glow.note.this.is.funny = ini lucu
 
-android.wear.glow.note.this.is.peaceful = ini tenang dan damai
+android.wear.glow.note.this.is.peaceful = ini damai
 
 android.wear.glow.note.this.place = tempat ini
 
 android.wear.glow.note.this.talk = percakapan ini
 
-android.wear.glow.note.today.is.a.good.day = hari ini hari yang baik
+android.wear.glow.note.today.is.a.good.day = hari ini menyenangkan
 
-android.wear.glow.note.today.is.a.hard.day = hari ini hari yang berat
+android.wear.glow.note.today.is.a.hard.day = hari ini berat
 
-android.wear.glow.note.too.little = terlalu sedikit
+android.wear.glow.note.too.little = kurang
 
 android.wear.glow.note.too.much = banyak
 
 android.wear.glow.note.unwell = kurang sehat …
 
-android.wear.glow.note.walk = berjalan kaki
+android.wear.glow.note.walk = jalan kaki
 
 android.wear.glow.note.wandering = melayang
 
@@ -3059,9 +3059,9 @@ android.wear.glow.note.well = nyenyak
 
 android.wear.glow.note.what.s.next = langkah berikutnya
 
-android.wear.glow.note.with.someone = bersama seseorang
+android.wear.glow.note.with.someone = dengan seseorang
 
-android.wear.glow.note.woke.up = bangun
+android.wear.glow.note.woke.up = baru bangun
 
 android.wear.glow.note.woke.up.a.lot = sering terbangun
 
@@ -3223,7 +3223,7 @@ android.webtile.menu.reload = muat ulang petak
 
 android.webtile.menu.unpin = keluarkan dari beranda
 
-android.webtile.notice.android = petak memerlukan versi Android yang lebih baru untuk dibuka.
+android.webtile.notice.android = petak memerlukan versi android yang lebih baru untuk dibuka.
 
 android.webtile.notice.busy = terlalu banyak petak yang terbuka di jurnal Anda. tutup salah satu yang tidak Anda gunakan, atau coba lagi nanti.
 
