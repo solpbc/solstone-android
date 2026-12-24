@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.81] - 2026-12-24
+
 ### Added
 
 - the solstone app on android now comes in Brazilian Portuguese.
@@ -16,9 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- in other languages, the day your watch last checked in now follows your language's order, with the day before the month where that's how it's written.
-- in other languages, lines that count folders, notes and screenshots now read right when there is only one, and lines about alerts now read as one natural sentence on a phone and on a tablet.
-- with a single note, screenshot or folder item to bring in, progress now says "0 of 1 note" instead of "0 of 1 notes".
+- in other languages, the date your watch last checked in is now written in your language's order.
+- in other languages, lines that count folders, notes and screenshots now read right when there is only one, and alert settings that mention your phone or tablet now read correctly.
+- with a single note to bring in, progress now says "0 of 1 note" instead of "0 of 1 notes".
 
 ## [2.1.80] - 2026-12-22
 
