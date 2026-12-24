@@ -2,19 +2,20 @@
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-24
+
 ### Added
 
 - the solstone app on your watch now comes in Brazilian Portuguese.
 
 ### Changed
 
-- in German, Spanish and Italian, some of the choices you tap in glow, and the notes they save, are reworded to read more naturally.
+- in German, Spanish, Italian and some other languages, some of the choices you tap in glow, and the notes they save, are reworded to read more naturally.
 
 ### Fixed
 
 - in Hindi, a session that has run for one hour now uses the right word for a single hour.
-- in Spanish and Telugu, "heavy day" under "my period…" in glow now means heavy flow. before, it read as a hard day.
-- in German and Hindi, "heavy day" under "my period" in a glow now clearly means heavy flow.
+- in German, Spanish, Hindi and Telugu, "heavy day" under "my period…" in glow now means heavy flow.
 
 ## [1.0.6] - 2026-12-22
 
