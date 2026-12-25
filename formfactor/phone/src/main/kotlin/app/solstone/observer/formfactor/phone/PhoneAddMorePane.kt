@@ -425,7 +425,7 @@ private fun AddMoreSearchBar(
                     text = phoneText("android.addmore.search.placeholder"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = shellSecondaryInk,
-                    maxLines = 1,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
