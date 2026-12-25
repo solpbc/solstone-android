@@ -29,7 +29,6 @@ class JournalRenderRecoveryTest {
 
         // Evicted while backgrounded -> deferred (never mounts replacement in background).
         val decision = recovery.onRenderProcessGone(
-            didCrash = false,
             hasLiveSession = true,
             origin = origin,
             fallbackLoadTarget = origin,
@@ -79,7 +78,6 @@ class JournalRenderRecoveryTest {
         recovery.onVisitedUrl(origin, "${origin}app/agents")
 
         val decision = recovery.onRenderProcessGone(
-            didCrash = false,
             hasLiveSession = true,
             origin = origin,
             fallbackLoadTarget = origin,
@@ -106,7 +104,6 @@ class JournalRenderRecoveryTest {
         val recovery = newRecovery()
         recovery.onVisitedUrl(origin, "${origin}app/old")
         recovery.onRenderProcessGone(
-            didCrash = false,
             hasLiveSession = true,
             origin = origin,
             fallbackLoadTarget = origin,
@@ -119,7 +116,6 @@ class JournalRenderRecoveryTest {
         assertNull(recovery.pendingRecoveryUrl)
 
         val next = recovery.onRenderProcessGone(
-            didCrash = false,
             hasLiveSession = true,
             origin = origin,
             fallbackLoadTarget = "${origin}app/new-deep-link",
@@ -130,7 +126,7 @@ class JournalRenderRecoveryTest {
     }
 
     @Test
-    fun boundedToOneRecoveryPerCommitAndFailsOnCrashOrDeadSession() {
+    fun boundedToOneRecoveryPerCommitAndFailsOnDeadSession() {
         val recovery = newRecovery()
         recovery.onVisitedUrl(origin, "${origin}app/notes")
 
@@ -138,7 +134,6 @@ class JournalRenderRecoveryTest {
         assertEquals(
             RenderEvictionDecision.RecoverNow("${origin}app/notes"),
             recovery.onRenderProcessGone(
-                didCrash = false,
                 hasLiveSession = true,
                 origin = origin,
                 fallbackLoadTarget = origin,
@@ -151,7 +146,6 @@ class JournalRenderRecoveryTest {
         assertEquals(
             RenderEvictionDecision.Fail,
             recovery.onRenderProcessGone(
-                didCrash = false,
                 hasLiveSession = true,
                 origin = origin,
                 fallbackLoadTarget = origin,
@@ -165,7 +159,6 @@ class JournalRenderRecoveryTest {
         assertEquals(
             RenderEvictionDecision.RecoverNow("${origin}app/notes"),
             recovery.onRenderProcessGone(
-                didCrash = false,
                 hasLiveSession = true,
                 origin = origin,
                 fallbackLoadTarget = origin,
@@ -175,24 +168,10 @@ class JournalRenderRecoveryTest {
         )
         recovery.onPageCommitted()
 
-        // Crash (didCrash == true) always fails.
-        assertEquals(
-            RenderEvictionDecision.Fail,
-            recovery.onRenderProcessGone(
-                didCrash = true,
-                hasLiveSession = true,
-                origin = origin,
-                fallbackLoadTarget = origin,
-                isForegroundStarted = true,
-                isDeviceLocked = false,
-            ),
-        )
-
         // No live session always fails.
         assertEquals(
             RenderEvictionDecision.Fail,
             recovery.onRenderProcessGone(
-                didCrash = false,
                 hasLiveSession = false,
                 origin = origin,
                 fallbackLoadTarget = origin,

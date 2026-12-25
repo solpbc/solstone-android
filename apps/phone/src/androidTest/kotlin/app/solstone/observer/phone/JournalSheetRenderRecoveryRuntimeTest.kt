@@ -170,7 +170,7 @@ class JournalSheetRenderRecoveryRuntimeTest {
     }
 
     @Test
-    fun crashRendererEvictionShowsFailureRetryState() {
+    fun crashRestoresTheSamePage() {
         ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
             composeRule.onNodeWithTag("journalMarkPill").performClick()
@@ -189,10 +189,10 @@ class JournalSheetRenderRecoveryRuntimeTest {
             }
 
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("journalSheetFailed").fetchSemanticsNodes().isNotEmpty()
+                createdWebViews.last() !== firstWebView && history.size > 1
             }
-            composeRule.onNodeWithTag("journalSheetFailed").assertExists()
-            composeRule.onNodeWithTag("journalSheetFailedRetry").assertExists()
+            assertEquals("/a", URI(history.last().url).path)
+            assertEquals(1, sessions.size)
             composeRule.onNodeWithText("close").performClick()
         }
     }

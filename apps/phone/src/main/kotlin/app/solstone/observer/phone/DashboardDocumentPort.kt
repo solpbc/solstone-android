@@ -10,6 +10,7 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
 internal class DashboardDocumentPort(val webView: WebView, private val lock: DashboardDeviceLock) {
+    var continuity: DashboardContinuity? = null
     private var document: JavaScriptReplyProxy? = null
     /** The document reporting its cover and activity; it can report before it sends a policy. */
     private var page: JavaScriptReplyProxy? = null
@@ -18,6 +19,7 @@ internal class DashboardDocumentPort(val webView: WebView, private val lock: Das
 
     fun documentStarted() {
         if (lock.activePort !== this) return
+        continuity?.documentStarted()
         document?.let(retired::add)
         page?.let(retired::add)
         document = null
@@ -31,6 +33,11 @@ internal class DashboardDocumentPort(val webView: WebView, private val lock: Das
         val message = data?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
         if (message.opt("version") != 1 || message.opt("id") !is String) return
         when (message.opt("type")) {
+            "continuity.ready", "continuity.settled", "continuity.wake" -> {
+                if (page != null && page !== reply) return
+                page = reply
+                continuity?.receive(message, reply)
+            }
             "dashboardLock.policy" -> {
                 val pin = message.opt("pinEnabled") as? Boolean ?: return
                 val seconds = message.opt("timeoutSeconds") as? Int ?: return

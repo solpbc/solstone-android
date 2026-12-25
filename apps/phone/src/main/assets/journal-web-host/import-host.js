@@ -49,6 +49,15 @@
       ]
     : [];
   const dashboard = window.solstoneDashboardPort;
+  const words = __CONTINUITY_CONTRACT__;
+  let continuity = __CONTINUITY_STATE__;
+  if (continuity) {
+    Object.freeze(continuity);
+    document.addEventListener('play', event => {
+      if (continuity.visibility !== 'visible' && event.target instanceof HTMLMediaElement) event.target.pause();
+    }, true);
+  }
+  const continuityTypes = dashboard && continuity ? [words.ready, words.settled, words.wake] : [];
   const dashboardTypes = dashboard ? ['dashboardLock.policy', 'dashboardLock.lock', 'dashboardLock.openSettings'] : [];
   if (dashboard) dashboard.onmessage = event => {
     const lock = window.solDashboardLock;
@@ -58,7 +67,14 @@
         dashboard.postMessage(JSON.stringify({type:'dashboardLock.pinCovered', id:String(++sequence), version:1}));
       }
     }
-    else lock?.deviceState(JSON.parse(event.data));
+    else {
+      const data = JSON.parse(event.data);
+      if (data.continuity && continuity && data.continuity.session === continuity.session) {
+        continuity = Object.freeze(data.continuity);
+        window.dispatchEvent(new CustomEvent(words.event, {detail:continuity}));
+        if (continuity.visibility === 'visible' && items.size && !timer) timer = setTimeout(update, 0);
+      } else lock?.deviceState(data);
+    }
   };
   if (dashboard) {
     // The app's open tile follows this page's lock: it learns when the page is covered (a hidden page
@@ -98,10 +114,15 @@
     const restate = () => { reported = undefined; reportCover(); };
     document.addEventListener('DOMContentLoaded', restate);
     window.addEventListener('load', restate);
+    // The sheet resets its own admission even if the page's PIN cover never changed.
+    if (continuity) window.addEventListener(words.event, () => {
+      if (continuity.visibility === 'visible') restate();
+    });
   }
   const items = new Map();
   let timer;
   async function update() {
+    if (continuity && continuity.visibility !== 'visible') { timer = undefined; return; }
     let hasFast = false;
     for (const [item, record] of items) {
       try {
@@ -126,14 +147,21 @@
     }
     timer = items.size ? setTimeout(update, hasFast ? 400 : 2000) : undefined;
   }
-  const baseTypes = Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes]);
+  const baseTypes = Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes, ...continuityTypes]);
   const withTileTypes = Object.freeze([...baseTypes, ...tileTypes]);
   const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
   Object.defineProperty(window, contract.capability, {value:Object.freeze({
     version:contract.version,
+    get continuity() { return continuity; },
     get types() { return tilesOn ? withTileTypes : baseTypes; },
     async send(message) {
       if (!message || typeof message.id !== 'string' || typeof message.type !== 'string') throw new TypeError();
+      if (continuityTypes.includes(message.type)) {
+        dashboard.postMessage(JSON.stringify(message));
+        if (message.type === words.ready) return continuity;
+        if (message.type === words.wake) return {accepted:continuity.visibility === 'visible', restored:false};
+        return {};
+      }
       if (dashboardTypes.includes(message.type)) {
         dashboard.postMessage(JSON.stringify(message));
         return;

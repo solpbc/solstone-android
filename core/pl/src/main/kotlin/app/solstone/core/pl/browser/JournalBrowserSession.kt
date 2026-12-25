@@ -149,6 +149,9 @@ class JournalBrowserSession(
         diag = diag,
     )
 
+    /** Before an unseen document can execute, require the journal's own opt-in on that response. */
+    @Volatile var preparingDashboard = false
+
     private val lock = ReentrantLock()
     private var pool: UpstreamPool? = null
 
@@ -301,6 +304,11 @@ class JournalBrowserSession(
         ln.handler = handler
 
         return origin
+    }
+
+    /** Acquire before constructing the WebView. A retired origin may no longer be loaded. */
+    fun holdPage(url: String, onRetire: () -> Unit): AutoCloseable? = lock.withLock {
+        if (activeOrigin?.url == url && running) listener?.holdPage(onRetire) else null
     }
 
     fun stop() = lock.withLock {
@@ -669,6 +677,12 @@ class JournalBrowserSession(
                     if (finalGen == null || finalGen != expectedGen || !accessStillCurrent()) {
                         triggerTerminalForEpoch(expectedEpoch, eventClass = "pairing", outcome = "invalidated")
                         throw JournalBrowserIdentityException()
+                    }
+                    if (preparingDashboard && targetPath.substringBefore('?') == "/") {
+                        val type = resHeaders.filter { it.first.equals("content-type", true) }.singleOrNull()?.second
+                        if (status !in 200..299 || !supportsDashboardPreparation(type)) {
+                            throw IOException("Document cannot be prepared")
+                        }
                     }
                     val (formatted, fallbackAppended) = filterAndFormatResponseHeaders(
                         upstreamHeaders = resHeaders,
@@ -1084,4 +1098,11 @@ class JournalBrowserSession(
         val DISALLOWED_METHODS = setOf("TRACE", "CONNECT")
         val IDEMPOTENT_METHODS = setOf("GET", "HEAD", "OPTIONS")
     }
+}
+
+internal fun supportsDashboardPreparation(type: String?): Boolean {
+    val parts = type?.split(';')?.map { it.trim() } ?: return false
+    return parts.first().equals("text/html", true) && parts.drop(1)
+        .filter { it.substringBefore('=').trim().equals("solstone-continuity", true) }
+        .singleOrNull()?.substringAfter('=')?.trim() == "1"
 }

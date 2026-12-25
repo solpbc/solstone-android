@@ -14,6 +14,8 @@ import app.solstone.core.pl.browser.JournalBrowserSession
 internal interface JournalSheetSession {
     fun addLifecycleListener(listener: JournalBrowserLifecycleListener)
     fun removeLifecycleListener(listener: JournalBrowserLifecycleListener)
+    fun holdPage(origin: String, onRetire: () -> Unit): AutoCloseable? = AutoCloseable {}
+    fun preparing(value: Boolean) {}
     fun start(): JournalBrowserOrigin
     fun stop()
 }
@@ -23,6 +25,8 @@ internal class LiveJournalSheetSession(
 ) : JournalSheetSession {
     override fun addLifecycleListener(listener: JournalBrowserLifecycleListener) = session.addLifecycleListener(listener)
     override fun removeLifecycleListener(listener: JournalBrowserLifecycleListener) = session.removeLifecycleListener(listener)
+    override fun holdPage(origin: String, onRetire: () -> Unit) = session.holdPage(origin, onRetire)
+    override fun preparing(value: Boolean) { session.preparingDashboard = value }
     override fun start(): JournalBrowserOrigin = session.start()
     override fun stop() = session.stop()
 }

@@ -175,6 +175,10 @@ internal val JoinHeldButtonRoleKey = SemanticsPropertyKey<JoinHeldButtonRole>(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JournalSheet(
+    shown: Boolean = true,
+    mayPrepare: Boolean = false,
+    online: Boolean = true,
+    wake: () -> Unit = {},
     deviceLock: DashboardDeviceLock? = null,
     presentation: JournalMarkPresentation,
     sessionFactory: () -> JournalSheetSession,
@@ -201,8 +205,95 @@ internal fun JournalSheet(
     noticeWatchRetry: Boolean = false,
     onNoticeRetry: () -> Unit = {},
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current.applicationContext
+    val hold = remember { DashboardPreparation(context) }
+    val port = deviceLock?.activePort?.continuity
     var retryGeneration by remember { mutableIntStateOf(0) }
+    DisposableEffect(hold) {
+        context.registerComponentCallbacks(hold)
+        onDispose { context.unregisterComponentCallbacks(hold) }
+    }
+    LaunchedEffect(shown) {
+        if (shown) hold.opened()
+    }
+    val quiet = mayPrepare && deviceLock?.resumed == true && !shown && !hold.retained && !hold.pressure
+    LaunchedEffect(quiet) {
+        if (!quiet || DashboardPreparation.spent) return@LaunchedEffect
+        kotlinx.coroutines.delay(3_000)
+        if (!DashboardPreparation.spent && hold.eligible()) {
+            DashboardPreparation.spent = true
+            hold.start = System.currentTimeMillis()
+        }
+    }
+    val started = hold.start
+    val ready = port?.prepared == true
+    val usable = started != null && ready && (System.currentTimeMillis() / 900_000 == started / 900_000) &&
+        hold.eligible()
+    LaunchedEffect(started, quiet, ready, port?.prepared, shown) {
+        if (started == null) return@LaunchedEffect
+        if (!shown && quiet && port?.prepared != false) {
+            val limit = if (ready) 300_000L else 15_000L
+            while (hold.eligible() && System.currentTimeMillis() - started in 0 until limit) {
+                kotlinx.coroutines.delay(1_000)
+            }
+        }
+        hold.start = null
+    }
+    if (shown) DashboardPreparation.spent = true
+    if (!shown && (hold.pressure || (!hold.retained && started == null))) return
+    val usePrepared = usable && target == JournalSheetTarget.Normal()
+    if (shown && started != null && !usePrepared) {
+        return
+    }
+    key(retryGeneration) {
+        JournalBrowserPane(
+            frame = { body ->
+                if (shown) JournalFrame(deviceLock, presentation, onClose, body)
+            },
+            shown = shown,
+            preparing = !shown && hold.start != null,
+            online = online,
+            wake = wake,
+            onRetain = { hold.retained = it },
+            deviceLock = deviceLock,
+            sessionFactory = sessionFactory,
+            target = target,
+            navigationSequence = navigationSequence,
+            onRetry = {
+                onNoticeInlineRetry()
+                retryGeneration += 1
+            },
+            onPairingRepair = onPairingRepair,
+            onVisitedUrl = onVisitedUrl,
+            openAuthBrowser = openAuthBrowser,
+            probeSocialStatus = probeSocialStatus,
+            isCurrentInvite = isCurrentInvite,
+            onSocialJoinHandedOff = onSocialJoinHandedOff,
+            onOpenedJournalRoot = onOpenedJournalRoot,
+            onDiscardHeldInvite = onDiscardHeldInvite,
+            noticeIntent = noticeIntent,
+            noticePath = noticePath,
+            noticeWatchEpoch = noticeWatchEpoch,
+            onNoticeReading = onNoticeReading,
+            onNoticePageFailed = onNoticePageFailed,
+            onNoticeRetired = onNoticeRetired,
+            onNoticeDeparted = onNoticeDeparted,
+            onNoticeWatchTimedOut = onNoticeWatchTimedOut,
+            noticeWatchRetry = noticeWatchRetry,
+            onNoticeRetry = onNoticeRetry,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JournalFrame(
+    deviceLock: DashboardDeviceLock?,
+    presentation: JournalMarkPresentation,
+    onClose: () -> Unit,
+    body: @Composable () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     DisposableEffect(deviceLock) {
         deviceLock?.setSheet(true)
         onDispose { deviceLock?.setSheet(false) }
@@ -226,7 +317,7 @@ internal fun JournalSheet(
     }
     val holdsTile = !covered || deviceLock?.prompting == true
     // Either lock's cover, the page's own included: a tile hidden behind it comes back only through the unlock.
-    val sheetCovered = covered || deviceLock?.pageCovered != false
+    val sheetCovered = covered || deviceLock?.pageCovered != false || deviceLock.activePort?.continuity?.fenced == true
     DisposableEffect(sheetTiles, holdsTile, sheetCovered) {
         sheetTiles?.onSheetShown(holdsTile, sheetCovered)
         onDispose { sheetTiles?.onSheetShown(false, sheetCovered) }
@@ -295,36 +386,7 @@ internal fun JournalSheet(
                 canFocus = false
             } else Modifier
             Box(content) {
-                key(retryGeneration) {
-                    JournalBrowserPane(
-                        deviceLock = deviceLock,
-                        sessionFactory = sessionFactory,
-                        target = target,
-                        navigationSequence = navigationSequence,
-                        onRetry = {
-                            onNoticeInlineRetry()
-                            retryGeneration += 1
-                        },
-                        onPairingRepair = onPairingRepair,
-                        onVisitedUrl = onVisitedUrl,
-                        openAuthBrowser = openAuthBrowser,
-                        probeSocialStatus = probeSocialStatus,
-                        isCurrentInvite = isCurrentInvite,
-                        onSocialJoinHandedOff = onSocialJoinHandedOff,
-                        onOpenedJournalRoot = onOpenedJournalRoot,
-                        onDiscardHeldInvite = onDiscardHeldInvite,
-                        noticeIntent = noticeIntent,
-                        noticePath = noticePath,
-                        noticeWatchEpoch = noticeWatchEpoch,
-                        onNoticeReading = onNoticeReading,
-                        onNoticePageFailed = onNoticePageFailed,
-                        onNoticeRetired = onNoticeRetired,
-                        onNoticeDeparted = onNoticeDeparted,
-                        onNoticeWatchTimedOut = onNoticeWatchTimedOut,
-                        noticeWatchRetry = noticeWatchRetry,
-                        onNoticeRetry = onNoticeRetry,
-                    )
-                }
+                body()
             }
             if (covered && deviceLock != null) DashboardCover(deviceLock)
         }
@@ -378,6 +440,12 @@ private class ActiveSessionHolder {
 
 @Composable
 private fun JournalBrowserPane(
+    frame: @Composable (@Composable () -> Unit) -> Unit,
+    shown: Boolean,
+    preparing: Boolean,
+    online: Boolean,
+    wake: () -> Unit,
+    onRetain: (Boolean) -> Unit,
     deviceLock: DashboardDeviceLock?,
     sessionFactory: () -> JournalSheetSession,
     target: JournalSheetTarget = JournalSheetTarget.Normal(),
@@ -438,14 +506,16 @@ private fun JournalBrowserPane(
             liveNoticePort = null
         }
     }
-    val coveredForNotice = deviceLock?.covered == true || deviceLock?.pageCovered != false
+    val continuity = deviceLock?.activePort?.continuity
+    val foreground = shown && isForegroundStarted && deviceLock?.resumed != false
+    val coveredForNotice = !foreground || continuity?.fenced == true || deviceLock?.covered == true || deviceLock?.pageCovered != false
     val showingForNotice = state as? BrowserPaneState.Showing
     val activeNoticeUrl = visitedUrl ?: showingForNotice?.loadTarget
     val shownPath = showingForNotice?.let { showing ->
         noticePath?.takeIf { journalTargetUrl(showing.origin, it) == activeNoticeUrl }
     }
     val host = noticeHostSnapshot(
-        sheetForeground = isForegroundStarted,
+        sheetForeground = foreground,
         covered = coveredForNotice,
         pendingNonce = noticeIntent,
         pendingPath = noticePath,
@@ -486,6 +556,21 @@ private fun JournalBrowserPane(
     }
     val sessionHolder = remember { ActiveSessionHolder() }
     val alive = remember { AtomicBoolean(true) }
+    val shownNow = rememberUpdatedState(shown)
+    val awake = rememberUpdatedState(wake)
+    val retain = !preparing && (continuity?.participating == true || pendingRenderRecoveryUrl != null)
+    androidx.compose.runtime.SideEffect { onRetain(retain) }
+    LaunchedEffect(continuity, foreground, preparing, online, deviceLock?.covered, continuity?.fenced,
+        deviceLock?.resumeGeneration) {
+        if (!preparing) {
+            sessionHolder.session?.preparing(false)
+            if (foreground) {
+                liveWebView?.settings?.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                continuity?.present(online, deviceLock?.covered == true)
+                    ?: liveWebView?.let { shieldDashboard(it, deviceLock?.covered == true) }
+            } else continuity?.hide()
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, _ ->
@@ -640,10 +725,13 @@ private fun JournalBrowserPane(
             pendingRenderRecoveryUrl = null
             state = current.copy(loadTarget = nextTarget)
             val webView = liveWebView
-            if (webView != null && !hadDeferredRecovery) {
+            // A new destination may be served by an older journal or an error page.
+            // Never make it inherit the old document's outstanding lock challenge.
+            val replace = deviceLock?.activePort?.continuity?.fenced == true
+            if (webView != null && !hadDeferredRecovery && !replace) {
                 PhoneJournalTestHooks.onLoadUrl?.invoke(nextTarget)
                 webView.loadJournalUrl(nextTarget, journalLocaleHeaderValue())
-            } else if (hadDeferredRecovery) {
+            } else if (hadDeferredRecovery || replace) {
                 committed = false
                 observedCanGoBack = false
                 webViewRecoveryKey += 1
@@ -669,7 +757,22 @@ private fun JournalBrowserPane(
                     BrowserTerminalClass.PAIRING_UNCERTAIN,
                     BrowserTerminalClass.TRUST_REFUSAL,
                     BrowserTerminalClass.IDENTITY_AUTH_REFUSAL,
-                    -> onPairingRepair()
+                    -> {
+                        stopActiveSession()
+                        state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                        onPairingRepair()
+                    }
+                    BrowserTerminalClass.SESSION_CARRIER_LOSS -> {
+                        val showing = state as? BrowserPaneState.Showing
+                        if (deviceLock?.activePort?.continuity?.participating == true &&
+                            showing != null && runCatching { session.start().url }.getOrNull() == showing.origin
+                        ) {
+                            if (shownNow.value) awake.value()
+                        } else {
+                            stopActiveSession()
+                            state = BrowserPaneState.Failed(LOST_CONNECTION)
+                        }
+                    }
                     else -> {
                         val wasCommitted = committed
                         stopActiveSession()
@@ -684,6 +787,7 @@ private fun JournalBrowserPane(
         sessionHolder.listener = listener
         session.addLifecycleListener(listener)
         return try {
+            session.preparing(preparing)
             val origin = session.start().url
             val targetUrl = journalTargetUrl(origin, validatedPath)
             notice = null
@@ -722,8 +826,9 @@ private fun JournalBrowserPane(
         }
     }
 
-    LaunchedEffect(isForegroundStarted, deviceLock?.covered, pendingRenderRecoveryUrl) {
+    LaunchedEffect(foreground, deviceLock?.covered, pendingRenderRecoveryUrl) {
         val current = state as? BrowserPaneState.Showing ?: return@LaunchedEffect
+        if (!foreground) return@LaunchedEffect
         val recoveryUrl = renderRecovery.consumeDeferredIfReady(
             isForegroundStarted = isForegroundStarted,
             isDeviceLocked = deviceLock?.covered == true,
@@ -740,6 +845,11 @@ private fun JournalBrowserPane(
     // Resolve the current target whenever the pane opens, retries, or receives a new navigation
     // sequence. Explicit non-social paths navigate an open WebView in place without recreating it.
     LaunchedEffect(navigationSequence) {
+        if (preparing) {
+            if (!openSessionAndShow(null)) state = BrowserPaneState.Failed(INITIAL_FAILURE)
+            return@LaunchedEffect
+        }
+        if (!shown) return@LaunchedEffect
         when (val currentTarget = target) {
             is JournalSheetTarget.Path -> {
                 probeGeneration += 1
@@ -760,6 +870,7 @@ private fun JournalBrowserPane(
                 val joinPath = heldRef?.let(::socialJoinPathForSpaceRef)
                 if (heldRef == null || joinPath == null) {
                     probeGeneration += 1
+                    if (state is BrowserPaneState.Showing && sessionHolder.session != null) return@LaunchedEffect
                     if (!openSessionAndShow(null)) {
                         state = BrowserPaneState.Failed(INITIAL_FAILURE)
                     }
@@ -834,347 +945,389 @@ private fun JournalBrowserPane(
         }
     }
 
-    val journalCanGoBack = liveWebView != null && observedCanGoBack
-    BackHandler(enabled = journalCanGoBack) {
-        liveWebView?.goBack()
-    }
-
-    when (val current = state) {
-        BrowserPaneState.Loading -> Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("journalSheetLoading"),
-            contentAlignment = Alignment.Center,
-        ) { CircularProgressIndicator() }
-        is BrowserPaneState.Failed -> Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp)
-                .testTag("journalSheetFailed"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(current.message)
-            Button(
-                onClick = onRetry,
-                modifier = Modifier.testTag("journalSheetFailedRetry"),
-            ) { Text(phoneText("android.migration.try.again")) }
+    // The activity owns the document. Only its parent view belongs to the dialog.
+    val current = state as? BrowserPaneState.Showing
+    if (current != null && pendingRenderRecoveryUrl == null) {
+        DisposableEffect(webViewRecoveryKey, current.origin) {
+            // A stopped activity may not recompose. Retire on the main queue independently.
+            var dispose: (() -> Unit)? = null
+            val port = sessionHolder.session?.holdPage(current.origin) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    dispose?.let { destroy ->
+                        destroy()
+                        stopActiveSession()
+                        state = BrowserPaneState.Failed(LOST_CONNECTION)
+                    }
+                }
+            }
+            if (port == null) {
+                state = BrowserPaneState.Failed(LOST_CONNECTION)
+                return@DisposableEffect onDispose {}
+            }
+            val webView = createJournalWebView(
+                preparing = preparing,
+                wake = { if (shownNow.value) awake.value() },
+                deviceLock = deviceLock,
+                context = context,
+                origin = current.origin,
+                loadTarget = current.loadTarget,
+                textZoom = (density.fontScale * 100).roundToInt().coerceIn(50, 300),
+                onLiveView = { view -> liveWebView = view },
+                onNoticePortForView = { view, port ->
+                    detachNoticePort(view)
+                    if (port != null) {
+                        noticePorts[view] = port
+                        if (view === liveWebView) liveNoticePort = port
+                    }
+                },
+                onPageStartedForView = { view, url ->
+                    if (alive.get() && view === liveWebView) {
+                        val showing = state as? BrowserPaneState.Showing
+                        val intent = noticeIntentNow.value
+                        val path = noticePathNow.value
+                        if (showing != null && intent != null && path != null &&
+                            url == journalTargetUrl(showing.origin, path)
+                        ) {
+                            armedNoticeIntent = intent
+                        }
+                    }
+                },
+                onVisitedHistory = { view, url, currentCanGoBack ->
+                    // alive stays true on the failure screen, so a late history callback is
+                    // accepted only for the current live view, which is cleared before destroy.
+                    if (view === liveWebView) {
+                        observedCanGoBack = currentCanGoBack
+                        renderRecovery.onVisitedUrl(current.origin, url)
+                        val showing = state as? BrowserPaneState.Showing
+                        if (showing != null && JournalWebPolicy(showing.origin).allows(url)) {
+                            visitedUrl = url
+                            val intent = noticeIntentNow.value
+                            val path = noticePathNow.value
+                            if (intent != null && path != null) {
+                                val expected = journalTargetUrl(showing.origin, path)
+                                if (url == expected) {
+                                    reachedNoticeIntent = intent
+                                } else if (showing.loadTarget == expected && reachedNoticeIntent == intent) {
+                                    onNoticeDepartedNow.value(intent)
+                                }
+                            }
+                            noticePorts[view]?.requestVisibleSync()
+                        }
+                        onVisitedUrl(url)
+                        PhoneJournalTestHooks.onVisitedHistory?.invoke(url, currentCanGoBack)
+                    }
+                },
+                onPageCommitted = {},
+                onPageCommittedForView = { view, committedUrl ->
+                    if (alive.get() && view === liveWebView) {
+                        committed = true
+                        renderRecovery.onPageCommitted()
+                        val showing = state as? BrowserPaneState.Showing
+                        val activeUrl = committedUrl
+                            .takeIf { showing != null && JournalWebPolicy(showing.origin).allows(it) }
+                            ?: view.url?.takeIf { showing != null && JournalWebPolicy(showing.origin).allows(it) }
+                            ?: visitedUrl
+                            ?: showing?.loadTarget
+                        if (showing != null && activeUrl != null && JournalWebPolicy(showing.origin).allows(activeUrl)) {
+                            visitedUrl = activeUrl
+                        }
+                        val intent = noticeIntentNow.value
+                        val path = noticePathNow.value
+                        val expectedUrl = if (showing != null && path != null) {
+                            journalTargetUrl(showing.origin, path)
+                        } else {
+                            null
+                        }
+                        if (intent != null && expectedUrl != null && activeUrl == expectedUrl) {
+                            reachedNoticeIntent = intent
+                        }
+                        val departed = intent != null && path != null &&
+                            showing != null && expectedUrl != null &&
+                            showing.loadTarget == expectedUrl &&
+                            (reachedNoticeIntent == intent || armedNoticeIntent == intent) &&
+                            activeUrl != null && activeUrl != expectedUrl
+                        if (departed) {
+                            onNoticeDepartedNow.value(intent!!)
+                        }
+                        val port = noticePorts[view]
+                        if (path != null && expectedUrl != null && activeUrl == expectedUrl) {
+                            if (noticeItemId(path) == null) {
+                                onNoticeRetiredNow.value(path)
+                            } else if (port == null && intent != null) {
+                                // WebViews lacking WebMessageListener/document-start support
+                                // retire cleanly on commit instead of showing an unwinnable retry banner.
+                                onNoticeDepartedNow.value(intent)
+                            }
+                        }
+                        val matchesPending = !departed && expectedUrl != null && activeUrl == expectedUrl
+                        val activeIntent = if (matchesPending && noticeItemPath(path)) intent else null
+                        val activeId = if (activeIntent != null) noticeItemId(path) else null
+                        port?.pushHost(
+                            visible = hostNow.value.visible,
+                            intent = activeIntent,
+                            id = activeId,
+                            onReading = onNoticeReadingNow.value,
+                            onTimeout = onNoticeWatchTimedOutNow.value,
+                        )
+                        port?.requestVisibleSync()
+                    }
+                },
+                onRetryableFailure = {},
+                onRetryableFailureForView = { view ->
+                    if (alive.get() && view === liveWebView) {
+                        val path = noticePathNow.value
+                        val showing = state as? BrowserPaneState.Showing
+                        val activeUrl = visitedUrl ?: showing?.loadTarget
+                        if (path != null && showing != null &&
+                            activeUrl == journalTargetUrl(showing.origin, path)
+                        ) {
+                            onNoticePageFailedNow.value()
+                        }
+                        val wasCommitted = committed
+                        stopActiveSession()
+                        state = BrowserPaneState.Failed(
+                            if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
+                        )
+                    }
+                },
+                onRenderProcessGone = { view, _ ->
+                    if (alive.get() && view === liveWebView) {
+                        detachNoticePort(view)
+                        detachImportHost(view)
+                        val showing = state as? BrowserPaneState.Showing
+                        val foregroundStarted = shownNow.value && deviceLock?.resumed != false && lifecycleOwner.lifecycle.currentState
+                            .isAtLeast(Lifecycle.State.STARTED)
+                        when (
+                            val decision = renderRecovery.onRenderProcessGone(
+                                hasLiveSession = sessionHolder.session != null,
+                                origin = showing?.origin,
+                                fallbackLoadTarget = showing?.loadTarget,
+                                isForegroundStarted = foregroundStarted,
+                                isDeviceLocked = deviceLock?.covered == true,
+                            )
+                        ) {
+                            is RenderEvictionDecision.RecoverNow -> {
+                                liveWebView = null
+                                observedCanGoBack = false
+                                committed = false
+                                visitedUrl = null
+                                reachedNoticeIntent = null
+                                armedNoticeIntent = null
+                                pendingRenderRecoveryUrl = null
+                                state = showing!!.copy(loadTarget = decision.targetUrl)
+                                webViewRecoveryKey += 1
+                            }
+                            is RenderEvictionDecision.DeferUntilForegroundUnlocked -> {
+                                liveWebView = null
+                                observedCanGoBack = false
+                                committed = false
+                                visitedUrl = null
+                                reachedNoticeIntent = null
+                                armedNoticeIntent = null
+                                pendingRenderRecoveryUrl = decision.targetUrl
+                            }
+                            RenderEvictionDecision.Fail -> {
+                                val wasCommitted = committed
+                                stopActiveSession()
+                                state = BrowserPaneState.Failed(
+                                    if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
+                                )
+                            }
+                        }
+                    }
+                },
+                onUnsupportedTransfer = {
+                    if (alive.get()) notice = SAVE_FAILURE
+                },
+                onUnsupportedFileSelection = {
+                    if (alive.get()) notice = FILE_SELECTION_UNAVAILABLE
+                },
+                onUnsupportedNavigation = {
+                    if (alive.get()) notice = LINK_UNAVAILABLE
+                },
+                openPicker = openPicker,
+                pickExportDestination = pickExportDestination,
+                onSameOriginDownload = onSameOriginDownload,
+                openAuthBrowser = openAuthBrowser,
+                onImportHostForView = { view, host ->
+                    detachImportHost(view)
+                    if (host != null) {
+                        importHosts[view] = host
+                        host.authHost?.let(JournalAuthCallbackBus::register)
+                    }
+                },
+            )
+            dispose = {
+                dispose = null
+                detachNoticePort(webView)
+                deviceLock?.releaseView(webView)
+                if (liveWebView === webView) {
+                    liveWebView = null
+                    observedCanGoBack = false
+                }
+                detachImportHost(webView)
+                (webView.parent as? ViewGroup)?.removeView(webView)
+                webView.destroy()
+                port.close()
+            }
+            onDispose { dispose?.invoke() }
         }
-        is BrowserPaneState.JoinHeld -> JournalJoinHeldPane(
-            reason = current.reason,
-            rechecking = current.rechecking,
-            statusLine = current.statusLine,
-            onTryAgain = {
-                val held = state as? BrowserPaneState.JoinHeld ?: return@JournalJoinHeldPane
-                if (held.rechecking) return@JournalJoinHeldPane
-                val joinPath = socialJoinPathForSpaceRef(held.spaceRef) ?: return@JournalJoinHeldPane
-                val gen = ++probeGeneration
-                state = held.copy(
-                    rechecking = true,
-                    statusLine = JoinHeldStatusLine.Checking,
-                )
-                paneScope.launch {
-                    val result = withContext(Dispatchers.IO) { probeSocialStatus() }
-                    if (!probeStillCurrent(gen, held.spaceRef)) return@launch
-                    when (result) {
-                        SocialStatusProbeResult.Supported -> {
-                            if (openSessionAndShow(joinPath)) {
-                                finishHandoff(held.spaceRef, joinPath)
-                            } else {
+    }
+    frame {
+        val fenced = continuity?.fenced == true
+        val journalCanGoBack = foreground && !fenced && deviceLock?.covered != true &&
+            liveWebView != null && observedCanGoBack
+        BackHandler(enabled = journalCanGoBack) {
+            liveWebView?.goBack()
+        }
+
+        when (val current = state) {
+            BrowserPaneState.Loading -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("journalSheetLoading"),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+            is BrowserPaneState.Failed -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+                    .testTag("journalSheetFailed"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(current.message)
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier.testTag("journalSheetFailedRetry"),
+                ) { Text(phoneText("android.migration.try.again")) }
+            }
+            is BrowserPaneState.JoinHeld -> JournalJoinHeldPane(
+                reason = current.reason,
+                rechecking = current.rechecking,
+                statusLine = current.statusLine,
+                onTryAgain = {
+                    val held = state as? BrowserPaneState.JoinHeld ?: return@JournalJoinHeldPane
+                    if (held.rechecking) return@JournalJoinHeldPane
+                    val joinPath = socialJoinPathForSpaceRef(held.spaceRef) ?: return@JournalJoinHeldPane
+                    val gen = ++probeGeneration
+                    state = held.copy(
+                        rechecking = true,
+                        statusLine = JoinHeldStatusLine.Checking,
+                    )
+                    paneScope.launch {
+                        val result = withContext(Dispatchers.IO) { probeSocialStatus() }
+                        if (!probeStillCurrent(gen, held.spaceRef)) return@launch
+                        when (result) {
+                            SocialStatusProbeResult.Supported -> {
+                                if (openSessionAndShow(joinPath)) {
+                                    finishHandoff(held.spaceRef, joinPath)
+                                } else {
+                                    state = held.copy(
+                                        rechecking = false,
+                                        statusLine = JoinHeldStatusLine.Unreachable,
+                                    )
+                                }
+                            }
+                            is SocialStatusProbeResult.Held -> {
+                                val nextStatus = when (result.reason) {
+                                    JoinHeldReason.NeedsUpdate -> JoinHeldStatusLine.StillNeedsUpdate
+                                    JoinHeldReason.NotReady -> JoinHeldStatusLine.StillNotReady
+                                }
+                                state = held.copy(
+                                    reason = result.reason,
+                                    rechecking = false,
+                                    statusLine = nextStatus,
+                                )
+                            }
+                            SocialStatusProbeResult.Unreachable -> {
                                 state = held.copy(
                                     rechecking = false,
                                     statusLine = JoinHeldStatusLine.Unreachable,
                                 )
                             }
-                        }
-                        is SocialStatusProbeResult.Held -> {
-                            val nextStatus = when (result.reason) {
-                                JoinHeldReason.NeedsUpdate -> JoinHeldStatusLine.StillNeedsUpdate
-                                JoinHeldReason.NotReady -> JoinHeldStatusLine.StillNotReady
+                            SocialStatusProbeResult.PairingStopped -> {
+                                onPairingRepair()
                             }
-                            state = held.copy(
-                                reason = result.reason,
-                                rechecking = false,
-                                statusLine = nextStatus,
-                            )
-                        }
-                        SocialStatusProbeResult.Unreachable -> {
-                            state = held.copy(
-                                rechecking = false,
-                                statusLine = JoinHeldStatusLine.Unreachable,
-                            )
-                        }
-                        SocialStatusProbeResult.PairingStopped -> {
-                            onPairingRepair()
                         }
                     }
+                },
+                onOpenJournal = {
+                    if (state !is BrowserPaneState.JoinHeld) return@JournalJoinHeldPane
+                    probeGeneration += 1
+                    onOpenedJournalRoot()
+                    if (!openSessionAndShow(null)) {
+                        state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                    }
+                },
+                onDiscardInvite = {
+                    val held = state as? BrowserPaneState.JoinHeld ?: return@JournalJoinHeldPane
+                    probeGeneration += 1
+                    when (onDiscardHeldInvite(held.spaceRef)) {
+                        HeldInviteClear.Cleared -> Unit
+                        HeldInviteClear.Mismatch -> state = held.copy(rechecking = false, statusLine = null)
+                        HeldInviteClear.Failed -> state = held.copy(
+                            rechecking = false,
+                            statusLine = JoinHeldStatusLine.DiscardFailed,
+                        )
+                    }
+                },
+            )
+            is BrowserPaneState.Showing -> Box(Modifier.fillMaxSize()) {
+                liveWebView?.let { web ->
+                    key(web) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize().then(
+                                if (fenced || !foreground) Modifier.clearAndSetSemantics {} else Modifier,
+                            ),
+                            factory = { android.widget.FrameLayout(it) },
+                            update = { parent ->
+                                if (web.parent !== parent) {
+                                    (web.parent as? ViewGroup)?.removeView(web)
+                                    parent.addView(web)
+                                }
+                                val hidden = !foreground || deviceLock?.covered == true || continuity?.fenced == true
+                                shieldDashboard(web, hidden)
+                            },
+                            onRelease = { it.removeAllViews() },
+                        )
+                    }
                 }
-            },
-            onOpenJournal = {
-                if (state !is BrowserPaneState.JoinHeld) return@JournalJoinHeldPane
-                probeGeneration += 1
-                onOpenedJournalRoot()
-                if (!openSessionAndShow(null)) {
-                    state = BrowserPaneState.Failed(INITIAL_FAILURE)
+                var waiting by remember(continuity, foreground, fenced) { mutableStateOf(false) }
+                if (foreground && fenced) {
+                    LaunchedEffect(continuity) {
+                        kotlinx.coroutines.delay(5_000)
+                        waiting = true
+                    }
                 }
-            },
-            onDiscardInvite = {
-                val held = state as? BrowserPaneState.JoinHeld ?: return@JournalJoinHeldPane
-                probeGeneration += 1
-                when (onDiscardHeldInvite(held.spaceRef)) {
-                    HeldInviteClear.Cleared -> Unit
-                    HeldInviteClear.Mismatch -> state = held.copy(rechecking = false, statusLine = null)
-                    HeldInviteClear.Failed -> state = held.copy(
-                        rechecking = false,
-                        statusLine = JoinHeldStatusLine.DiscardFailed,
+                if (waiting) {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(LOST_CONNECTION)
+                        Button(onClick = {
+                            if (continuity?.participating == true) continuity.retry() else onRetry()
+                        }) { Text(phoneText("android.migration.try.again")) }
+                    }
+                } else if (!committed || fenced) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+                notice?.let { message ->
+                    JournalSheetNoticeBanner(
+                        message = message,
+                        onDismiss = { notice = null },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     )
                 }
-            },
-        )
-        is BrowserPaneState.Showing -> Box(Modifier.fillMaxSize()) {
-            if (pendingRenderRecoveryUrl == null) {
-                key(webViewRecoveryKey) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = {
-                            createJournalWebView(
-                                deviceLock = deviceLock,
-                                context = context,
-                                origin = current.origin,
-                                loadTarget = current.loadTarget,
-                                textZoom = (density.fontScale * 100).roundToInt().coerceIn(50, 300),
-                                onLiveView = { view -> liveWebView = view },
-                                onNoticePortForView = { view, port ->
-                                    detachNoticePort(view)
-                                    if (port != null) {
-                                        noticePorts[view] = port
-                                        if (view === liveWebView) liveNoticePort = port
-                                    }
-                                },
-                                onPageStartedForView = { view, url ->
-                                    if (alive.get() && view === liveWebView) {
-                                        val showing = state as? BrowserPaneState.Showing
-                                        val intent = noticeIntentNow.value
-                                        val path = noticePathNow.value
-                                        if (showing != null && intent != null && path != null &&
-                                            url == journalTargetUrl(showing.origin, path)
-                                        ) {
-                                            armedNoticeIntent = intent
-                                        }
-                                    }
-                                },
-                                onVisitedHistory = { view, url, currentCanGoBack ->
-                                    // alive stays true on the failure screen, so a late history callback is
-                                    // accepted only for the current live view, which is cleared before destroy.
-                                    if (view === liveWebView) {
-                                        observedCanGoBack = currentCanGoBack
-                                        renderRecovery.onVisitedUrl(current.origin, url)
-                                        val showing = state as? BrowserPaneState.Showing
-                                        if (showing != null && JournalWebPolicy(showing.origin).allows(url)) {
-                                            visitedUrl = url
-                                            val intent = noticeIntentNow.value
-                                            val path = noticePathNow.value
-                                            if (intent != null && path != null) {
-                                                val expected = journalTargetUrl(showing.origin, path)
-                                                if (url == expected) {
-                                                    reachedNoticeIntent = intent
-                                                } else if (showing.loadTarget == expected && reachedNoticeIntent == intent) {
-                                                    onNoticeDepartedNow.value(intent)
-                                                }
-                                            }
-                                            noticePorts[view]?.requestVisibleSync()
-                                        }
-                                        onVisitedUrl(url)
-                                        PhoneJournalTestHooks.onVisitedHistory?.invoke(url, currentCanGoBack)
-                                    }
-                                },
-                                onPageCommitted = {},
-                                onPageCommittedForView = { view, committedUrl ->
-                                    if (alive.get() && view === liveWebView) {
-                                        committed = true
-                                        renderRecovery.onPageCommitted()
-                                        val showing = state as? BrowserPaneState.Showing
-                                        val activeUrl = committedUrl
-                                            .takeIf { showing != null && JournalWebPolicy(showing.origin).allows(it) }
-                                            ?: view.url?.takeIf { showing != null && JournalWebPolicy(showing.origin).allows(it) }
-                                            ?: visitedUrl
-                                            ?: showing?.loadTarget
-                                        if (showing != null && activeUrl != null && JournalWebPolicy(showing.origin).allows(activeUrl)) {
-                                            visitedUrl = activeUrl
-                                        }
-                                        val intent = noticeIntentNow.value
-                                        val path = noticePathNow.value
-                                        val expectedUrl = if (showing != null && path != null) {
-                                            journalTargetUrl(showing.origin, path)
-                                        } else {
-                                            null
-                                        }
-                                        if (intent != null && expectedUrl != null && activeUrl == expectedUrl) {
-                                            reachedNoticeIntent = intent
-                                        }
-                                        val departed = intent != null && path != null &&
-                                            showing != null && expectedUrl != null &&
-                                            showing.loadTarget == expectedUrl &&
-                                            (reachedNoticeIntent == intent || armedNoticeIntent == intent) &&
-                                            activeUrl != null && activeUrl != expectedUrl
-                                        if (departed) {
-                                            onNoticeDepartedNow.value(intent!!)
-                                        }
-                                        val port = noticePorts[view]
-                                        if (path != null && expectedUrl != null && activeUrl == expectedUrl) {
-                                            if (noticeItemId(path) == null) {
-                                                onNoticeRetiredNow.value(path)
-                                            } else if (port == null && intent != null) {
-                                                // WebViews lacking WebMessageListener/document-start support
-                                                // retire cleanly on commit instead of showing an unwinnable retry banner.
-                                                onNoticeDepartedNow.value(intent)
-                                            }
-                                        }
-                                        val matchesPending = !departed && expectedUrl != null && activeUrl == expectedUrl
-                                        val activeIntent = if (matchesPending && noticeItemPath(path)) intent else null
-                                        val activeId = if (activeIntent != null) noticeItemId(path) else null
-                                        port?.pushHost(
-                                            visible = hostNow.value.visible,
-                                            intent = activeIntent,
-                                            id = activeId,
-                                            onReading = onNoticeReadingNow.value,
-                                            onTimeout = onNoticeWatchTimedOutNow.value,
-                                        )
-                                        port?.requestVisibleSync()
-                                    }
-                                },
-                                onRetryableFailure = {},
-                                onRetryableFailureForView = { view ->
-                                    if (alive.get() && view === liveWebView) {
-                                        val path = noticePathNow.value
-                                        val showing = state as? BrowserPaneState.Showing
-                                        val activeUrl = visitedUrl ?: showing?.loadTarget
-                                        if (path != null && showing != null &&
-                                            activeUrl == journalTargetUrl(showing.origin, path)
-                                        ) {
-                                            onNoticePageFailedNow.value()
-                                        }
-                                        val wasCommitted = committed
-                                        stopActiveSession()
-                                        state = BrowserPaneState.Failed(
-                                            if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
-                                        )
-                                    }
-                                },
-                                onRenderProcessGone = { view, detail ->
-                                    if (alive.get() && view === liveWebView) {
-                                        detachNoticePort(view)
-                                        detachImportHost(view)
-                                        val showing = state as? BrowserPaneState.Showing
-                                        val foregroundStarted = lifecycleOwner.lifecycle.currentState
-                                            .isAtLeast(Lifecycle.State.STARTED)
-                                        when (
-                                            val decision = renderRecovery.onRenderProcessGone(
-                                                didCrash = detail.didCrash(),
-                                                hasLiveSession = sessionHolder.session != null,
-                                                origin = showing?.origin,
-                                                fallbackLoadTarget = showing?.loadTarget,
-                                                isForegroundStarted = foregroundStarted,
-                                                isDeviceLocked = deviceLock?.covered == true,
-                                            )
-                                        ) {
-                                            is RenderEvictionDecision.RecoverNow -> {
-                                                liveWebView = null
-                                                observedCanGoBack = false
-                                                committed = false
-                                                visitedUrl = null
-                                                reachedNoticeIntent = null
-                                                armedNoticeIntent = null
-                                                pendingRenderRecoveryUrl = null
-                                                state = showing!!.copy(loadTarget = decision.targetUrl)
-                                                webViewRecoveryKey += 1
-                                            }
-                                            is RenderEvictionDecision.DeferUntilForegroundUnlocked -> {
-                                                liveWebView = null
-                                                observedCanGoBack = false
-                                                committed = false
-                                                visitedUrl = null
-                                                reachedNoticeIntent = null
-                                                armedNoticeIntent = null
-                                                pendingRenderRecoveryUrl = decision.targetUrl
-                                            }
-                                            RenderEvictionDecision.Fail -> {
-                                                val wasCommitted = committed
-                                                stopActiveSession()
-                                                state = BrowserPaneState.Failed(
-                                                    if (wasCommitted) LOST_CONNECTION else INITIAL_FAILURE,
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                onUnsupportedTransfer = {
-                                    if (alive.get()) notice = SAVE_FAILURE
-                                },
-                                onUnsupportedFileSelection = {
-                                    if (alive.get()) notice = FILE_SELECTION_UNAVAILABLE
-                                },
-                                onUnsupportedNavigation = {
-                                    if (alive.get()) notice = LINK_UNAVAILABLE
-                                },
-                                openPicker = openPicker,
-                                pickExportDestination = pickExportDestination,
-                                onSameOriginDownload = onSameOriginDownload,
-                                openAuthBrowser = openAuthBrowser,
-                                onImportHostForView = { view, host ->
-                                    detachImportHost(view)
-                                    if (host != null) {
-                                        importHosts[view] = host
-                                        host.authHost?.let(JournalAuthCallbackBus::register)
-                                    }
-                                },
-                            )
-                        },
-                        update = { webView ->
-                            val hidden = deviceLock?.covered == true
-                            webView.importantForAccessibility = if (hidden) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                                else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                            webView.isFocusable = !hidden
-                            webView.isFocusableInTouchMode = !hidden
-                            if (hidden && webView.hasFocus()) webView.clearFocus()
-                        },
-                        onRelease = { webView ->
-                            detachNoticePort(webView)
-                            deviceLock?.releaseView(webView)
-                            if (liveWebView === webView) {
-                                liveWebView = null
-                                observedCanGoBack = false
-                            }
-                            detachImportHost(webView)
-                            webView.stopLoading()
-                            webView.webChromeClient = null
-                            webView.webViewClient = WebViewClient()
-                            webView.removeAllViews()
-                            webView.destroy()
-                        },
+                if (noticeWatchRetry) {
+                    NoticeWatchRetryBanner(
+                        onRetry = onNoticeRetry,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     )
                 }
-            }
-            if (!committed) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center))
-            }
-            notice?.let { message ->
-                JournalSheetNoticeBanner(
-                    message = message,
-                    onDismiss = { notice = null },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                )
-            }
-            if (noticeWatchRetry) {
-                NoticeWatchRetryBanner(
-                    onRetry = onNoticeRetry,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                )
             }
         }
     }
@@ -1426,6 +1579,8 @@ internal fun createJournalWebView(
     onRetryableFailureForView: ((WebView) -> Unit)? = null,
     onRenderProcessGone: ((WebView, RenderProcessGoneDetail) -> Unit)? = null,
     deviceLock: DashboardDeviceLock? = null,
+    preparing: Boolean = false,
+    wake: () -> Unit = {},
     localeTagProvider: () -> String? = { journalLocaleHeaderValue() },
     tilePinsOverride: PhoneTilePins? = null,
     tileOpenOverride: ((tileId: String, result: (WebTileOpenResult) -> Unit) -> Unit)? = null,
@@ -1446,7 +1601,10 @@ internal fun createJournalWebView(
     var dashboardPort: DashboardDocumentPort? = null
     var importHost: JournalImportHost<Uri>? = null
     var noticePort: NoticeDocumentPort? = null
-    return WebView(journalWebViewContext(context)).apply {
+    return object : WebView(journalWebViewContext(context)) {
+        override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+            alpha == 0f || super.dispatchTouchEvent(event)
+    }.apply {
         onLiveView(this)
         noticePort = installNoticeDocumentPort(this, origin)
         onNoticePortForView?.invoke(this, noticePort)
@@ -1654,13 +1812,17 @@ internal fun createJournalWebView(
                 onUnsupportedTransfer()
             }
         }
+        deviceLock?.activeView = this
         dashboardPort = deviceLock?.let { installDashboardPort(this, origin, it) }
+        dashboardPort?.continuity = DashboardContinuity(this, preparing, wake)
+        if (preparing) settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
         applyJournalWebHostUserAgent(context, settings)
         importHost = openPicker?.let {
             installJournalImportHost(
                 context = context,
                 view = this,
                 url = origin,
+                continuity = dashboardPort?.continuity,
                 openPicker = it,
                 pickExportDestination = pickExportDestination,
                 openAuthBrowser = openAuthBrowser,
@@ -1669,6 +1831,7 @@ internal fun createJournalWebView(
             )
         }
         if (onImportHostForView != null) onImportHostForView(this, importHost) else onImportHost?.invoke(importHost)
+        if (preparing && (dashboardPort?.continuity == null || importHost == null)) return@apply
         PhoneJournalTestHooks.onLoadUrl?.invoke(loadTarget)
         loadJournalUrl(loadTarget, localeTagProvider())
     }
@@ -1798,6 +1961,7 @@ internal fun installJournalImportHost(
     context: android.content.Context,
     view: WebView,
     url: String,
+    continuity: DashboardContinuity? = null,
     openPicker: (Boolean, (List<Uri>?) -> Unit) -> Unit,
     pickExportDestination: ((String, (ExportDestination?) -> Unit) -> Unit)? = null,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
@@ -1902,6 +2066,9 @@ internal fun installJournalImportHost(
             view,
             journalImportHostScript(
                 template = template,
+                continuityContract = context.assets.open("journal-web-host/continuity-host-contract.json")
+                    .bufferedReader().use { it.readText() },
+                initialState = continuity?.initial(),
                 contract = contract,
                 origin = origin,
                 authContract = authContract,

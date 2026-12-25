@@ -47,6 +47,7 @@ class JournalBrowserHeaderFilterHostTest {
         val request = "GET /test HTTP/1.1\r\n" +
             "Host: $host:$port\r\n" +
             "User-Agent: TestAgent\r\n" +
+            "X-Solstone-Change: save-one\r\n" +
             "Accept: text/html\r\n" +
             "Cookie: session=abc\r\n" +
             "Cookie: theme=dark\r\n" +
@@ -59,6 +60,7 @@ class JournalBrowserHeaderFilterHostTest {
 
         assertNotNull(capturedHeaders)
         assertEquals("text/html", capturedHeaders!!["accept"])
+        assertEquals("save-one", capturedHeaders!!["x-solstone-change"])
         assertEquals("session=abc; theme=dark", capturedHeaders!!["cookie"])
         assertEquals("TestAgent", capturedHeaders!!["user-agent"])
         assertFalse(capturedHeaders!!.containsKey("authorization"))
@@ -66,6 +68,15 @@ class JournalBrowserHeaderFilterHostTest {
         assertFalse(capturedHeaders!!.containsKey("connection"))
 
         session.stop()
+    }
+
+    @Test
+    fun onlyMarkedDashboardHtmlMayBePrepared() {
+        assertTrue(supportsDashboardPreparation("text/html; charset=utf-8; solstone-continuity=1"))
+        assertFalse(supportsDashboardPreparation(null))
+        assertFalse(supportsDashboardPreparation("text/html"))
+        assertFalse(supportsDashboardPreparation("text/html; solstone-continuity=0; solstone-continuity=1"))
+        assertFalse(supportsDashboardPreparation("text/plain; solstone-continuity=1"))
     }
 
     @Test

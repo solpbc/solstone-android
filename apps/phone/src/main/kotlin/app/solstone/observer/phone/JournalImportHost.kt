@@ -49,8 +49,12 @@ internal fun journalImportHostScript(
     tileContract: TileHostContract? = null,
     /** Initial live availability; subsequent flips push over the bridge without reload. */
     tilesOn: Boolean = tileContract != null,
+    continuityContract: String? = null,
+    initialState: String? = null,
 ): String =
     template.replace("__CONTRACT__", contract.json)
+        .replace("__CONTINUITY_CONTRACT__", continuityContract ?: "null")
+        .replace("__CONTINUITY_STATE__", initialState ?: "null")
         .replace("__AUTH_CONTRACT__", authContract?.json ?: "null")
         .replace("__EXPORT_CONTRACT__", exportContract?.json ?: "null")
         .replace("__TILE_CONTRACT__", tileContract?.json ?: "null")

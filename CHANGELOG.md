@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- security fix. if the connection ended with the dashboard open, another app on your phone could receive a pending dashboard request. the old address couldn't give it access to your journal. your journal can't tell if this happened.
+- a change could go through twice if the connection dropped while you saved it. your phone now keeps the same identifier on a retry.
+
+### Changed
+
+- when you reopen the dashboard, you can pick up where you left off, including what you were typing.
+
 ## [2.1.81] - 2026-12-24
 
 ### Added

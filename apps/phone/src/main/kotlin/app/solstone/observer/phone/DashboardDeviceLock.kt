@@ -55,7 +55,9 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
      */
     var pageCovered by mutableStateOf(true)
         private set
-    var activePort: DashboardDocumentPort? = null
+    var activePort by mutableStateOf<DashboardDocumentPort?>(null)
+    // Some WebViews lack the document port. Pause must still cover them before the next frame.
+    var activeView: android.webkit.WebView? = null
     private var cancellation: CancellationSignal? = null
     private var credentialResult: ((Boolean) -> Unit)? = null
     private var send: ((String) -> Unit)? = null
@@ -65,6 +67,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         callback?.invoke(it.resultCode == Activity.RESULT_OK)
     }
     val covered: Boolean get() = view.isCovered(enabled, available)
+    val canRevealTile: Boolean get() = resumed && !covered && !pageCovered && activePort?.continuity?.fenced != true
     val settingsUiMode: DashboardSettingsUiMode get() = view.settingsUiMode(enabled, available)
 
     fun shouldApplySecureFlag(sdkInt: Int): Boolean =
@@ -72,7 +75,9 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) screenLocked()
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                onScreenOff(activity.getSystemService(android.os.PowerManager::class.java).isInteractive)
+            }
         }
     }
 
@@ -84,9 +89,12 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     fun setSheet(open: Boolean) {
         sheetOpen = open
         pageCovered = true
-        activePort = null
-        send = null
-        view.endView()
+        if (!open) {
+            activePort?.continuity?.hide()
+            send?.invoke("screenLocked")
+        }
+        if (activePort == null) view.endView() else view.setAdmission(false)
+        state()
         documentStarted = false
         invalidatePrompt()
         failed = false
@@ -100,7 +108,9 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     }
 
     fun releaseView(webView: android.webkit.WebView) {
+        if (activeView === webView) activeView = null
         if (activePort?.webView === webView) {
+            activePort?.continuity?.retire()
             activePort = null
             newDocument()
         }
@@ -130,7 +140,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     }
 
     fun policy(pin: Boolean, seconds: Int, reply: (String) -> Unit) {
-        if (!sheetOpen || !view.setPolicy(pin, seconds)) return
+        if (!view.setPolicy(pin, seconds)) return
         onPolicy?.invoke(seconds)
         send = reply
         if (pendingScreenLock || (enabled && !available && pin && view.pinHandoffPending)) reply("screenLocked")
@@ -147,12 +157,29 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             .put("enabled", enabled && available).put("unlocked", enabled && available && view.admitted).toString())
     }
 
+    private fun hidePage() {
+        activePort?.continuity?.hide() ?: activeView?.let { shieldDashboard(it, true) }
+    }
+
+    internal fun onScreenOff(interactive: Boolean) {
+        screenLocked()
+        // A queued broadcast can reach us after the next resume. Recheck both locks
+        // for a new showing instead of waiting for a resume that already happened.
+        if (interactive && resumed) resumeGeneration++ else resumed = false
+    }
+
     fun onPause() {
+        hidePage()
         resumed = false
         if (sheetOpen && view.leave(SystemClock.elapsedRealtime())) expireAdmission()
     }
 
+    // Android can pause and resume between two Compose frames.
+    var resumeGeneration by mutableStateOf(0L)
+        private set
+
     fun onResume() {
+        resumeGeneration++
         resumed = true
         tileUnlockAwaitingResume?.let { attempt ->
             activity.window.decorView.post {
@@ -211,6 +238,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     }
 
     private fun screenLocked() {
+        hidePage()
         lock()
         pendingScreenLock = true
         send?.invoke("screenLocked")

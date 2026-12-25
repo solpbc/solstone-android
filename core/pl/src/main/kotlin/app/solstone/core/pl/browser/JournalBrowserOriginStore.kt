@@ -168,7 +168,25 @@ internal class JournalBrowserListener(private val socket: ServerSocket) {
     val port: Int = socket.localPort
     val isClosed: Boolean get() = socket.isClosed
 
+    private var retiring = false
+    private val pages = mutableMapOf<AutoCloseable, () -> Unit>()
     @Volatile var handler: ((Socket) -> Unit)? = null
+        @Synchronized set(value) { field = if (retiring) null else value }
+
+    // Admission can end on a worker before the UI disposes its WebView. Stop serving
+    // immediately, but keep the old address bound until the last view is destroyed.
+    @Synchronized
+    fun holdPage(onRetire: () -> Unit): AutoCloseable? {
+        if (retiring) return null
+        val page = object : AutoCloseable {
+            override fun close() = synchronized(this@JournalBrowserListener) {
+                pages.remove(this)
+                if (retiring && pages.isEmpty()) closeSocket()
+            }
+        }
+        pages[page] = onRetire
+        return page
+    }
 
     init {
         Thread({ acceptLoop() }, "JournalBrowser-listener").apply {
@@ -197,7 +215,16 @@ internal class JournalBrowserListener(private val socket: ServerSocket) {
         }
     }
 
+    @Synchronized
     fun close() {
+        if (retiring) return
+        retiring = true
+        handler = null
+        if (pages.isEmpty()) closeSocket()
+        else pages.values.toList().forEach { it() }
+    }
+
+    private fun closeSocket() {
         try { socket.close() } catch (_: Exception) {}
     }
 

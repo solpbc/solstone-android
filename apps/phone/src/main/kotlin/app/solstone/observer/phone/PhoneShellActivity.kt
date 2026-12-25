@@ -336,7 +336,7 @@ class PhoneShellActivity : ComponentActivity() {
                 if (!journalOpen || !::dashboardLock.isInitialized || dashboardLock.covered) return false
                 // A page that never reported its cover reads covered, and every tile.open then takes the PIN path.
                 if (dashboardLock.pageCovered) PhoneDiagLog.appendRaw("tiles: dashboard open with the page covered")
-                return !dashboardLock.pageCovered
+                return dashboardLock.canRevealTile
             }
             override fun lockEpoch(): Long = webTiles().lockEpoch
             override fun epochAfterRead(start: Long, fresh: TilesFresh?) = webTiles().epochAfterRead(start, fresh)
@@ -3142,14 +3142,39 @@ class PhoneShellActivity : ComponentActivity() {
                     )
                 }
             }
-            if (journalSheetOpenState) {
+            val dashboardViewer = admitted?.takeIf { it === journal?.observed?.value }
+            val dashboardPairing = dashboardViewer?.pairing ?: if (legacyViewer) {
+                (pairingSnapshot as PairingGraphSnapshot.Committed).pairing
+            } else null
+            if (dashboardPairing != null && !AgeSignalGate.closed()) {
+                val viewer = dashboardViewer
+                val tilesClient = (application as PhoneApplication).tilePins
+                val activeOnline = admitted != null || snapshot?.status?.online == true
+                val capable by tilesClient.continuityPairing.collectAsState()
                 // 🔴 The theme is applied INSIDE `PhoneShell`, and this sheet is a sibling of it
                 // rather than a child — so it had been drawing on Material's stock scheme: a
                 // lavender header, a purple `close`, a purple `try again`. The journal is the
                 // app's content half and cannot be the one surface in a different palette.
-                androidx.compose.runtime.key(viewer ?: (pairingSnapshot as PairingGraphSnapshot.Committed).pairing) {
+                androidx.compose.runtime.key(viewer ?: dashboardPairing) {
+                    val checkScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val check = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
                     PhoneTheme {
                         JournalSheet(
+                            shown = journalSheetOpenState,
+                            mayPrepare = capable == dashboardPairing && activeOnline && !pairingOpen &&
+                                !dashboardLock.settingsOpen && !journalOpen && pendingNotice == null,
+                            online = activeOnline,
+                            wake = {
+                                if (check[0]?.isActive != true) {
+                                    check[0] = checkScope.launch {
+                                        if (viewer == null) withContext(Dispatchers.IO) {
+                                            runCatching { container.controller.probePlStatus() }
+                                        }
+                                        statusViewModel.refresh()
+                                        tilesClient.refresh()
+                                    }
+                                }
+                            },
                             deviceLock = dashboardLock,
                             presentation = currentMarkPresentation,
                             sessionFactory = {
@@ -3179,7 +3204,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 if (viewer != null) {
                                     if (keyedViewer === viewer) {
                                         val fromTile = journalTarget is JournalSheetTarget.TileRecord
-                                        val reveal = ::dashboardLock.isInitialized && !dashboardLock.covered && !dashboardLock.pageCovered
+                                        val reveal = dashboardLock.canRevealTile
                                         journalOpen = false
                                         keyedViewer = null
                                         if (!(noticeHoldForRetry && pendingNotice?.navigated == false)) {
@@ -3195,7 +3220,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 // Only the owner's own close of a sheet a tile handed off to brings the tile back,
                                 // and only when neither the app's lock nor the page's own covers that sheet.
                                 val fromTile = journalTarget is JournalSheetTarget.TileRecord
-                                val reveal = ::dashboardLock.isInitialized && !dashboardLock.covered && !dashboardLock.pageCovered
+                                val reveal = dashboardLock.canRevealTile
                                 journalOpen = false
                                 if (!(noticeHoldForRetry && pendingNotice?.navigated == false)) {
                                     clearPendingNotice()
@@ -3624,8 +3649,8 @@ class PhoneShellActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        NoticeLiveBridge.onResume?.invoke()
         if (::dashboardLock.isInitialized) dashboardLock.onResume()
+        NoticeLiveBridge.onResume?.invoke()
         if (ageHeld) return
         PhoneShortcuts.refresh(this)
         if (::pairingViewModel.isInitialized && ::stores.isInitialized) {

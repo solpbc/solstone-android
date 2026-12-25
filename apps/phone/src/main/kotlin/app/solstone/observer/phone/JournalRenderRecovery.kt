@@ -10,8 +10,7 @@ internal sealed interface RenderEvictionDecision {
 }
 
 /**
- * Pure state machine for recovering from Android OS background WebView renderer eviction
- * (`onRenderProcessGone(didCrash = false)`) without losing the owner's visited same-origin
+ * Pure state machine for recovering from a lost WebView renderer without losing the owner's visited same-origin
  * page or thrashing in the background / cancelling an active device-lock prompt.
  */
 internal class JournalRenderRecoveryState(
@@ -47,14 +46,13 @@ internal class JournalRenderRecoveryState(
     }
 
     fun onRenderProcessGone(
-        didCrash: Boolean,
         hasLiveSession: Boolean,
         origin: String?,
         fallbackLoadTarget: String?,
         isForegroundStarted: Boolean,
         isDeviceLocked: Boolean,
     ): RenderEvictionDecision {
-        if (didCrash || !hasLiveSession || origin == null || fallbackLoadTarget == null) {
+        if (!hasLiveSession || origin == null || fallbackLoadTarget == null) {
             return RenderEvictionDecision.Fail
         }
         if (autoRecoveredWithoutCommit) {

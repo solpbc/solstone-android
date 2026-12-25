@@ -53,6 +53,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -276,6 +277,154 @@ class JournalSheetOriginRuntimeTest {
     }
 
     @Test
+    fun keepsTheSameDocumentAcrossSheetDismissal() {
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            openAndAwaitLiveChannel()
+            val web = requireNotNull(findDialogWebView())
+            val script = """(() => {
+                const h = window.solstoneJournalHost;
+                let n = 0;
+                const send = (type, s) => h.send({type, id:String(++n), version:1,
+                    sequence:n, session:s?.session, answers:s?.sequence, state:'content'});
+                function settle(s) {
+                    if (s?.visibility === 'hidden') window.hiddenOnce = true;
+                    if (s?.visibility === 'visible') {
+                        if (window.hiddenOnce) {
+                            window.prove = () => send('continuity.settled',h.continuity);
+                            send('continuity.settled',{...s, sequence:s.sequence - 1});
+                            document.title = 'fenced';
+                            return;
+                        }
+                        send('continuity.settled',s);
+                    }
+                    document.title = s?.visibility || 'unsupported';
+                }
+                window.addEventListener('solstone-journal-continuity',e => settle(e.detail));
+                send('continuity.ready',h.continuity).then(settle);
+                document.body.innerHTML = '<details open><summary>A</summary><input value="draft"></details><div style="height:3000px"></div>';
+                scrollTo(0,200);
+            })()"""
+            scenario.onActivity { web.evaluateJavascript(script, null) }
+            composeRule.waitUntil(10_000) {
+                var ready = false
+                scenario.onActivity { ready = web.title in listOf("visible", "unsupported") }
+                ready
+            }
+            closeSheet()
+            composeRule.onNodeWithTag("journalMarkPill").performClick()
+            composeRule.waitUntil(10_000) { findDialogWebView() != null }
+            assertEquals(web, findDialogWebView())
+            assertEquals(1, loadedUrls.size)
+            composeRule.waitUntil(10_000) {
+                var waiting = false
+                scenario.onActivity { waiting = web.title == "fenced" }
+                waiting
+            }
+            scenario.onActivity {
+                assertEquals(0f, web.alpha)
+                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, web.importantForAccessibility)
+                web.evaluateJavascript("window.prove()", null)
+            }
+            val intact = java.util.concurrent.atomic.AtomicBoolean()
+            composeRule.waitUntil(10_000) {
+                scenario.onActivity {
+                    web.evaluateJavascript(
+                        "document.querySelector('details').open && " +
+                            "document.querySelector('input').value === 'draft' && scrollY > 0",
+                    ) { intact.set(it == "true" && web.alpha == 1f) }
+                }
+                intact.get()
+            }
+            scenario.onActivity {
+                assertTrue(it.dashboardLock.canRevealTile)
+                it.dashboardLock.onScreenOff(interactive = true)
+                assertTrue(it.dashboardLock.resumed)
+                assertFalse(it.dashboardLock.canRevealTile)
+            }
+            composeRule.waitUntil(10_000) {
+                var checking = false
+                scenario.onActivity {
+                    web.evaluateJavascript("window.prove()", null)
+                    checking = it.dashboardLock.canRevealTile && web.alpha == 1f
+                }
+                checking
+            }
+            closeSheet()
+            // A link wins over the retained document, even if the target has no continuity script.
+            scenario.onActivity { assertTrue(it.openJournalAt("/app/sources/#add")) }
+            composeRule.waitUntil(10_000) {
+                val next = findDialogWebView() ?: return@waitUntil false
+                var opened = false
+                scenario.onActivity {
+                    opened = next !== web && next.alpha == 1f && next.url?.endsWith("/app/sources/#add") == true
+                }
+                opened
+            }
+            closeSheet()
+        }
+    }
+
+    @Test
+    fun pauseShieldsTheViewEvenWithoutADocumentPort() {
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            openAndAwaitLiveChannel()
+            val web = requireNotNull(findDialogWebView())
+            scenario.onActivity {
+                val lock = it.dashboardLock
+                lock.activePort = null
+                lock.onPause()
+                assertEquals(0f, web.alpha)
+                assertFalse(web.isFocusable)
+                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, web.importantForAccessibility)
+                lock.onResume()
+            }
+            closeSheet()
+        }
+    }
+
+    @Test
+    fun joiningWhilePausedNeedsProofOnResume() {
+        ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
+            openAndAwaitLiveChannel()
+            val web = requireNotNull(findDialogWebView())
+            scenario.onActivity {
+                it.dashboardLock.onPause()
+                web.evaluateJavascript("""(() => {
+                    const h = window.solstoneJournalHost;
+                    let n = 0;
+                    const send = (type, state) => h.send({type, id:String(++n), version:1,
+                        sequence:n, session:h.continuity.session, answers:h.continuity.sequence, state});
+                    window.addEventListener('solstone-journal-continuity',e => {
+                        if (e.detail.visibility === 'visible') send('continuity.settled','unverified');
+                        document.title = e.detail.visibility;
+                    });
+                    window.prove = () => send('continuity.settled','locked');
+                    send('continuity.ready');
+                })()""", null)
+            }
+            fun awaitTitle(title: String) = composeRule.waitUntil(10_000) {
+                var found = false
+                scenario.onActivity { found = web.title == title }
+                found
+            }
+            awaitTitle("hidden")
+            scenario.onActivity { it.dashboardLock.onResume() }
+            awaitTitle("visible")
+            scenario.onActivity {
+                assertEquals(0f, web.alpha)
+                assertFalse(web.isFocusable)
+                web.evaluateJavascript("window.prove()", null)
+            }
+            composeRule.waitUntil(10_000) {
+                var revealed = false
+                scenario.onActivity { revealed = web.alpha == 1f }
+                revealed
+            }
+            closeSheet()
+        }
+    }
+
+    @Test
     fun theOriginIsKeptWhenTheSheetClosesAndOpensAgain() {
         ActivityScenario.launch(PhoneShellActivity::class.java).use {
             val first = openAndAwaitLiveChannel()
@@ -321,6 +470,25 @@ class JournalSheetOriginRuntimeTest {
                 assertEquals("handed: ${squatter.heads}", 0, squatter.received.get())
             }
             closeSheet()
+        }
+    }
+
+    @Test
+    fun retiringAdmissionKeepsThePortUntilThePageIsDisposed() {
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            val origin = openAndAwaitLiveChannel()
+            // Hold disposal back until the listener has been checked. The release must
+            // then happen without a sheet dismissal or another frame from Compose.
+            Squatter(origin.port).use { squatter ->
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    keeper.retire()
+                    Thread.sleep(500)
+                    assertFalse("there is still a page on this port", squatter.bound.get())
+                }
+                composeRule.waitUntil(15_000) { squatter.bound.get() }
+                Thread.sleep(2_000)
+                assertEquals("handed: ${squatter.heads}", 0, squatter.received.get())
+            }
         }
     }
 

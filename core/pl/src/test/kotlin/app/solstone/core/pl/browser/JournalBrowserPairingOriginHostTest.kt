@@ -125,6 +125,24 @@ class JournalBrowserPairingOriginHostTest {
     }
 
     @Test
+    fun pairingAgainDoesNotWaitForTheOldPage() {
+        val store = MemoryOriginStore()
+        val keeper = process(store)
+        val first = keeper.acquire(pairingA)
+        var retired = false
+        val page = checkNotNull(first.listener.holdPage { retired = true })
+        keeper.clear()
+        assertTrue(retired)
+        assertNull(bindJournalBrowserLoopback(first.record.port))
+        val second = URI(openAndClose(keeper, pairingB))
+        assertNotEquals(first.record.port, second.port)
+        assertNotEquals(first.record.token + ".localhost", second.host)
+        page.close()
+        assertTrue(first.listener.isClosed)
+        assertEquals(second, URI(openAndClose(keeper, pairingB)))
+    }
+
+    @Test
     fun unpairingDeletesTheOrigin() {
         val store = MemoryOriginStore()
         val keeper = process(store)
