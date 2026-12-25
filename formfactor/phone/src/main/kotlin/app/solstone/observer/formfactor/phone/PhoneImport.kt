@@ -709,6 +709,7 @@ fun PhoneImportPane(
                         row.kind == ImportRowKind.READY_TO_REVIEW || row.savedAtJournal -> phoneText("android.import.removes.copy.device.journal.may")
                         else -> phoneText("android.import.removes.copy.device.so.won")
                     },
+                    Modifier.verticalScroll(rememberScrollState()),
                 )
             },
             confirmButton = {

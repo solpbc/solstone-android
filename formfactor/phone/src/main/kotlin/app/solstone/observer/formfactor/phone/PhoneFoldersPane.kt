@@ -1145,7 +1145,9 @@ internal fun PhoneFolderDetailPane(
         AlertDialog(
             onDismissRequest = { showRemoveDialog = false },
             title = { Text(phoneText("android.folders.remove.title", "folder" to folder.name)) },
-            text = { Text(phoneText("android.folders.remove.body", "folder" to folder.name)) },
+            text = {
+                Text(phoneText("android.folders.remove.body", "folder" to folder.name), Modifier.verticalScroll(rememberScrollState()))
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

@@ -291,7 +291,7 @@ private fun GlowConflicts(refused: Set<String>, discard: (Set<String>) -> Unit) 
     confirming?.let { asked -> AlertDialog(
         onDismissRequest = { confirming = null },
         title = { Text(if (asked.size == 1) glowText("remove.title") else phoneText("android.glow.remove.title.count", "count" to asked.size)) },
-        text = { Text(glowText(if (asked.size == 1) "remove.body" else "remove.body.many")) },
+        text = { Text(glowText(if (asked.size == 1) "remove.body" else "remove.body.many"), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = {
                 confirming = null

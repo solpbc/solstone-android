@@ -3,6 +3,8 @@
 
 package app.solstone.observer.formfactor.phone
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.NOTICE_STATE_LOCKED
 import app.solstone.core.push.NOTICE_STATE_NOT_READY
@@ -125,7 +127,7 @@ fun PhoneYourJournalPane(
         AlertDialog(
             onDismissRequest = { confirmingForget = false },
             title = { Text(phoneText("android.shelf.forget.journal.n2")) },
-            text = { Text(FORGET_JOURNAL_BODY) },
+            text = { Text(FORGET_JOURNAL_BODY, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(modifier = Modifier.testTag("phoneRemovalConfirm"), enabled = removal.enabled, onClick = {
                     confirmingForget = false
@@ -217,7 +219,7 @@ fun PhoneThisDevicePane(
             // The row says `unpair`, so the question and the button say `unpair` too. Titling it
             // `forget this journal?` over an `unpair` button gave one action three words.
             title = { Text(phoneText("android.shelf.unpair.device")) },
-            text = { Text(FORGET_JOURNAL_BODY) },
+            text = { Text(FORGET_JOURNAL_BODY, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(modifier = Modifier.testTag("phoneRemovalConfirm"), enabled = removal.enabled, onClick = {
                     confirmingUnpair = false
@@ -273,7 +275,7 @@ fun PhoneTechnicalDetailsPane(
         AlertDialog(
             onDismissRequest = { pendingConfirm = null },
             title = { Text(phoneText("android.technical.held.remove.title")) },
-            text = { Text(phoneText("android.import.removes.copy.device.so.won")) },
+            text = { Text(phoneText("android.import.removes.copy.device.so.won"), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(
                     onClick = {
