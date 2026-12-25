@@ -25,6 +25,15 @@ class PhoneLargeTextTest {
     }
 
     @Test
+    fun aValueThatWrapsLeavesItsLabelALineAndOneThatFitsKeepsItsOwn() {
+        assertEquals(180, valueWidth(startMinPx = 100, startMaxPx = 260, endMinPx = 80, endMaxPx = 180, sharedPx = 400))
+        assertEquals(240, valueWidth(startMinPx = 100, startMaxPx = 160, endMinPx = 80, endMaxPx = 600, sharedPx = 400))
+        assertEquals(200, valueWidth(startMinPx = 100, startMaxPx = 500, endMinPx = 80, endMaxPx = 600, sharedPx = 400))
+        assertEquals(120, valueWidth(startMinPx = 280, startMaxPx = 500, endMinPx = 80, endMaxPx = 600, sharedPx = 400))
+        assertEquals(230, valueWidth(startMinPx = 100, startMaxPx = 300, endMinPx = 230, endMaxPx = 600, sharedPx = 400))
+    }
+
+    @Test
     fun theJournalPillBandFollowsTheMeasuredPillAndNeverShrinksBelowItsSlot() {
         assertEquals(56.dp, journalPillBand(measured = 44.dp, slot = 56.dp))
         assertEquals(130.dp, journalPillBand(measured = 130.dp, slot = 56.dp))

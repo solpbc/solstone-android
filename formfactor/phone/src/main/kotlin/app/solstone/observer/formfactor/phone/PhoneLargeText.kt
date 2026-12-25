@@ -37,6 +37,17 @@ internal fun rowFit(startMinPx: Int, endMinPx: Int, gapPx: Int, availablePx: Int
     if (startMinPx + gapPx + endMinPx > availablePx) RowFit.STACKED else RowFit.SIDE_BY_SIDE
 
 /**
+ * The width a value gets beside its label. A value that fits on one line keeps it. One that has to
+ * wrap anyway leaves the label its own line, or half the row when both are long: the label used to
+ * be squeezed to its longest word (`so / far`) for a value that took two lines all the same.
+ */
+internal fun valueWidth(startMinPx: Int, startMaxPx: Int, endMinPx: Int, endMaxPx: Int, sharedPx: Int): Int {
+    val room = sharedPx - startMinPx
+    if (endMaxPx <= room) return endMaxPx
+    return maxOf(endMinPx, minOf(room, maxOf(sharedPx - startMaxPx, sharedPx / 2)))
+}
+
+/**
  * True when a laid-out text broke a word across lines, or, with no wrapping, ran past its width.
  * [lineEnds] are each line's end offsets as the layout reports them.
  */
@@ -132,7 +143,8 @@ internal fun LabelValueRow(
         } else {
             val eMax = e?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
             val width = if (available == Constraints.Infinity) (s?.maxIntrinsicWidth(Constraints.Infinity) ?: 0) + gapPx + eMax else available
-            val endWidth = maxOf(eMin, minOf(eMax, width - gapPx - sMin))
+            val sMax = s?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
+            val endWidth = valueWidth(sMin, sMax, eMin, eMax, width - gapPx)
             val ep = e?.measure(loose.copy(maxWidth = endWidth))
             val sp = s?.measure(loose.copy(maxWidth = maxOf(0, width - gapPx - (ep?.width ?: 0))))
             val height = maxOf(sp?.height ?: 0, ep?.height ?: 0, constraints.minHeight)
