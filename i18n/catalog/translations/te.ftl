@@ -185,7 +185,7 @@ android.about.sil.open.font.license.n1 = SIL Open Font License 1.1
 
 android.about.solpbc.org.privacy = { $url }
 
-android.about.solstone.comes.with.no.warranty = solstone‌కు హామీ లేదు, చట్టం అనుమతించిన మేరకు.
+android.about.solstone.comes.with.no.warranty = solstone‌కు వారంటీ లేదు, చట్టం అనుమతించిన మేరకు.
 
 android.about.solstone.open.source.under.agpl = solstone ఓపెన్ సోర్స్, AGPL కింద.
 
@@ -1098,7 +1098,7 @@ android.setup.send.yourself.link = లింక్‌ను మీకు మీ�
 
 android.setup.setupjournal = జర్నల్‌ను సెటప్ చేయండి
 
-android.setup.solstone.app.takes.what.share = solstone యాప్ మీరు పంచుకున్నదాన్ని స్వీకరిస్తుంది. అదంతా మీ జర్నల్‌లోకి వెళ్తుంది.
+android.setup.solstone.app.takes.what.share = solstone యాప్ మీరు దానితో పంచుకున్నదాన్ని స్వీకరిస్తుంది. అదంతా మీ జర్నల్‌లోకి వెళ్తుంది.
 
 android.setup.sources = మూలాలు
 
