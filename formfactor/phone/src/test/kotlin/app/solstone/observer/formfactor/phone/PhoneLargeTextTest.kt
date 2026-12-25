@@ -31,6 +31,7 @@ class PhoneLargeTextTest {
         assertEquals(200, valueWidth(startMinPx = 100, startMaxPx = 500, endMinPx = 80, endMaxPx = 600, sharedPx = 400))
         assertEquals(120, valueWidth(startMinPx = 280, startMaxPx = 500, endMinPx = 80, endMaxPx = 600, sharedPx = 400))
         assertEquals(230, valueWidth(startMinPx = 100, startMaxPx = 300, endMinPx = 230, endMaxPx = 600, sharedPx = 400))
+        assertEquals(200, valueWidth(startMinPx = 100, startMaxPx = 300, endMinPx = 80, endMaxPx = 260, sharedPx = 400), "a label of three lines")
     }
 
     @Test

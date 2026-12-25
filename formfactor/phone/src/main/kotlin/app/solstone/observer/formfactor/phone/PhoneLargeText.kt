@@ -43,7 +43,8 @@ internal fun rowFit(startMinPx: Int, endMinPx: Int, gapPx: Int, availablePx: Int
  */
 internal fun valueWidth(startMinPx: Int, startMaxPx: Int, endMinPx: Int, endMaxPx: Int, sharedPx: Int): Int {
     val room = sharedPx - startMinPx
-    if (endMaxPx <= room) return endMaxPx
+    // A value that fits still shares the row when it would leave its label three lines or more.
+    if (endMaxPx <= room && startMaxPx <= 2 * (sharedPx - endMaxPx)) return endMaxPx
     return maxOf(endMinPx, minOf(room, maxOf(sharedPx - startMaxPx, sharedPx / 2)))
 }
 
