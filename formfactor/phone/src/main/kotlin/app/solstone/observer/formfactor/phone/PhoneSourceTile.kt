@@ -188,7 +188,6 @@ fun PhoneSourceTile(
             text = label,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            softWrap = false,
             modifier = Modifier
                 .padding(top = 6.dp)
                 .testTag("sourceLabel-${status.sourceId}"),

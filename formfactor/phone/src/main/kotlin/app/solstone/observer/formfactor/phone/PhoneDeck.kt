@@ -902,7 +902,6 @@ private fun PhoneWatchAttentionTile(
                 .testTag("sourceLabel-${WatchCourierStrings.WATCH}"),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            softWrap = false,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             PhoneTileDot(SourceState.NEEDS_ATTENTION)
