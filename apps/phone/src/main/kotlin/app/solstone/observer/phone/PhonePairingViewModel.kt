@@ -26,8 +26,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.solstone.observer.formfactor.phone.PairingMismatchResult
 
+/** The app owners install offers the newer pairing; the mock flavor pairs with fakes. */
 internal val keyedPairingEnabled: Boolean
-    get() = BuildConfig.SPL2 && BuildConfig.FLAVOR == "real"
+    get() = BuildConfig.FLAVOR == "real"
 
 internal fun PhonePairingSession.blocksIncomingLink() =
     this is PhonePairingSession.Attempting || (this is PhonePairingSession.Held && !disconnected)

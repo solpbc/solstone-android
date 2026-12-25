@@ -23,12 +23,17 @@ class ApprovalLaunchTest {
         assertFalse(quietLaunch(KeyedSetup.Revoked))
     }
 
+    /** Without the first the app can't make a newer pairing; without the second it makes one and never syncs over it. */
+    @Test fun theInstalledAppOffersTheNewerPairingAndSyncsOverIt() {
+        val installed = BuildConfig.FLAVOR == "real"
+        val approval = PhonePairingViewModel().approval
+        assertEquals(installed, approval != null)
+        assertNull(approval?.panel)
+        assertEquals(installed, PhoneApplication().keyedSyncEnabled)
+    }
+
     @Test fun olderDirectAndRelayLinksStillStageFromLaunchOrScanner() {
         val initial = PhonePairingState()
-        if (BuildConfig.SPL2 && BuildConfig.FLAVOR == "real") {
-            assertTrue(keyedPairingEnabled)
-            assertNull(PhonePairingViewModel().approval!!.panel)
-        }
         val scan = reducePhonePairing(initial, PhonePairingEvent.OpenScan)
         assertTrue(scan.state.session is PhonePairingSession.Scanning)
         for (fragment in listOf(

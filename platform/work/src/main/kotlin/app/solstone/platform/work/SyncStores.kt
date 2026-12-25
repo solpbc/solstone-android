@@ -66,7 +66,7 @@ data class SyncStores(
     val handshakeGuard: HandshakeGuard? = null,
     /** The in-app journal's origin for the current pairing, and the port it holds. One per process. */
     val journalBrowserOrigins: JournalBrowserOriginKeeper? = null,
-    /** True only when the host enables opt-in keyed pairing (debug + SPL2 + real flavor). */
+    /** True when the host app offers the newer, keyed pairing. */
     val keyedEnabled: Boolean = false,
     internal val keyedJournalOverride: KeyedJournal? = null,
 ) {
