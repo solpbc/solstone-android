@@ -473,6 +473,25 @@ class JournalSheetOriginRuntimeTest {
         }
     }
 
+    /** The page is still asking as its connection ends. None of that may reach whoever takes the port next. */
+    @Test
+    fun aBusyPageReachesNobodyOnceItsConnectionEnds() {
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            val origin = openAndAwaitLiveChannel()
+            val web = checkNotNull(findDialogWebView())
+            // Several at a time, so that some are always on their way.
+            val ask = "setInterval(() => { for (let i = 0; i < 4; i++) fetch('/x').catch(() => {}); }, 20)"
+            it.onActivity { web.evaluateJavascript(ask, null) }
+            Thread.sleep(1_000)
+            Squatter(origin.port).use { squatter ->
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { keeper.retire() }
+                composeRule.waitUntil(15_000) { squatter.bound.get() }
+                Thread.sleep(3_000)
+                assertEquals("handed: ${squatter.heads}", 0, squatter.received.get())
+            }
+        }
+    }
+
     @Test
     fun retiringAdmissionKeepsThePortUntilThePageIsDisposed() {
         ActivityScenario.launch(PhoneShellActivity::class.java).use {

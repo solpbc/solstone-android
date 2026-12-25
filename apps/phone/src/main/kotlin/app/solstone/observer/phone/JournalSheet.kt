@@ -130,6 +130,7 @@ import kotlin.math.roundToInt
 import app.solstone.core.pl.validInAppJournalOpenPath
 
 private val INITIAL_FAILURE get() = phoneText("android.journal.couldn.t.reach.journal.keep")
+private const val LAST_REQUESTS_MS = 5_000L
 private val LOST_CONNECTION get() = phoneText("android.journal.lost.connection.journal.keep.solstone")
 private val SAVE_FAILURE get() = phoneText("android.journal.couldn.t.save.that.try")
 private val FILE_SELECTION_UNAVAILABLE get() = phoneText("android.journal.file.selection.isn.t.available")
@@ -1168,7 +1169,9 @@ private fun JournalBrowserPane(
                 detachImportHost(webView)
                 (webView.parent as? ViewGroup)?.removeView(webView)
                 webView.destroy()
-                port.close()
+                // destroy() returns with the page's last requests still on their way, and another app can
+                // have the port the moment we let it go.
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ port.close() }, LAST_REQUESTS_MS)
             }
             onDispose { dispose?.invoke() }
         }
