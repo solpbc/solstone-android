@@ -208,11 +208,11 @@ internal fun PhoneWebTileCard(
                 .testTag("tileTitle-${pin.tileId}"),
         )
         if (subLine != null) {
-            Text(
+            WholeWordText(
                 text = subLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
-                maxLines = if (offline) 2 else 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("tileSubLine-${pin.tileId}"),
             )
