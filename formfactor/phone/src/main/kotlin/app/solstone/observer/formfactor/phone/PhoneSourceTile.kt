@@ -213,7 +213,7 @@ fun PhoneSourceTile(
                 text = subLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
-                maxLines = 3,
+                maxLines = tileDescriptionLines(),
                 // A sub-line longer than the tile shows its cut; the source's own page shows all of it.
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),

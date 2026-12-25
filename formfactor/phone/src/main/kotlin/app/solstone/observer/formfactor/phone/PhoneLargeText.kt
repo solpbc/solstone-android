@@ -116,6 +116,13 @@ internal fun WholeWordText(
 }
 
 /**
+ * How many lines a tile's description may take before it is cut. A phrase that fits three lines at
+ * the everyday size needs more under large text, and a grid row grows with its tallest tile.
+ */
+@Composable
+internal fun tileDescriptionLines(): Int = if (LocalDensity.current.fontScale >= 1.3f) 5 else 3
+
+/**
  * A label and its value or control: side by side while both fit, otherwise the label takes its own
  * line and the end part goes on the next, at the start ([stackedEndAtEnd] false, a value) or at the
  * end (true, a control such as a switch, as the shell places a tile's switch).

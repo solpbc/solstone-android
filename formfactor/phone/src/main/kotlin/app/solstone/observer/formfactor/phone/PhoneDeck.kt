@@ -916,7 +916,7 @@ private fun PhoneWatchAttentionTile(
             text = subLine,
             style = MaterialTheme.typography.bodySmall,
             color = shellSecondaryInk,
-            maxLines = 3,
+            maxLines = tileDescriptionLines(),
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
         )
