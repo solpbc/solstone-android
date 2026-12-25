@@ -593,6 +593,7 @@ private fun isPhotoAccessAttentionCode(code: String?): Boolean {
         lower.contains("revoked")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PhoneFolderDetailPane(
     folderId: String,
@@ -684,7 +685,10 @@ internal fun PhoneFolderDetailPane(
                         style = MaterialTheme.typography.bodyMedium,
                         color = shellSecondaryInk,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         OutlinedButton(
                             onClick = {
                                 binding.onRemove(folder.id)
@@ -867,7 +871,10 @@ internal fun PhoneFolderDetailPane(
 
             // Controls row
             Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 when (folder.mode) {
                     FolderMode.ON -> {
                         OutlinedButton(
@@ -933,7 +940,10 @@ internal fun PhoneFolderDetailPane(
                         onRetry = { binding.onRefreshPreview(folder.id, folder.selectedSpan) },
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Button(
                             onClick = {
                                 bringOlderOpen = false
