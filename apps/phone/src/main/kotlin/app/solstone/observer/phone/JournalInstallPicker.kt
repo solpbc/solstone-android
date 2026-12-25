@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.solstone.core.i18n.phoneText
 import app.solstone.observer.formfactor.phone.SolstoneColors
@@ -218,7 +219,7 @@ internal fun JournalInstallPicker(
                             .heightIn(min = 48.dp)
                             .testTag("journalInstallShare"),
                     ) {
-                        Text(phoneText("android.setup.send.yourself.link"))
+                        Text(phoneText("android.setup.send.yourself.link"), textAlign = TextAlign.Center)
                     }
                     OutlinedButton(
                         onClick = { trigger(computer, JournalInstallAction.Open) },
