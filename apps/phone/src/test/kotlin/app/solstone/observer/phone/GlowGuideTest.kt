@@ -134,6 +134,8 @@ class GlowGuideTest {
         assertEquals(3, glowGuideColumns(widthDp = 561, tileCount = 6))
         assertEquals(3, glowGuideColumns(widthDp = 800, tileCount = 5))
         assertEquals(2, glowGuideColumns(widthDp = 800, tileCount = 4))
+        assertEquals(1, glowGuideColumns(widthDp = 390, tileCount = 6, fontScale = 2f))
+        assertEquals(2, glowGuideColumns(widthDp = 800, tileCount = 6, fontScale = 2f))
 
         assertTrue(glowGuideUseBottomSheet(GlowGuide.Preview, widthDp = 412))
         assertTrue(glowGuideUseBottomSheet(GlowGuide.Preview, widthDp = 560))

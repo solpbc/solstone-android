@@ -201,8 +201,11 @@ internal fun glowGuideFooterKeys(camera: GlowGuideCamera): List<String> = buildL
     add("guide.footer.android")
 }
 
-internal fun glowGuideColumns(widthDp: Int, tileCount: Int): Int =
-    if (widthDp > GLOW_GUIDE_WIDE_BREAKPOINT_DP && tileCount >= 5) 3 else 2
+/** One column fewer under large text, where a tile is narrower than the longest words in it. */
+internal fun glowGuideColumns(widthDp: Int, tileCount: Int, fontScale: Float = 1f): Int {
+    val columns = if (widthDp > GLOW_GUIDE_WIDE_BREAKPOINT_DP && tileCount >= 5) 3 else 2
+    return if (fontScale >= 1.5f) columns - 1 else columns
+}
 
 internal fun glowGuideUseBottomSheet(mode: GlowGuide, widthDp: Int): Boolean =
     mode == GlowGuide.Preview && widthDp <= GLOW_GUIDE_WIDE_BREAKPOINT_DP
@@ -386,7 +389,7 @@ internal fun GlowGuideHost(
     val camera = remember(layout) { glowGuideCamera(layout) }
     val tiles = remember(camera, dual) { glowGuideTiles(camera, dual) }
     val footerKeys = remember(camera) { glowGuideFooterKeys(camera) }
-    val columns = glowGuideColumns(windowWidthDp, tiles.size)
+    val columns = glowGuideColumns(windowWidthDp, tiles.size, density.fontScale)
 
     var reducedMotion by remember(context) { mutableStateOf(isGlowReducedMotion(context)) }
     LaunchedEffect(hostResumed, context) {
