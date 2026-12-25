@@ -187,9 +187,9 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         }
         val copy = AndroidWatchCopy.from(context)
         model.rows.forEachIndexed { i, (label, value) ->
-            val line = rows.getChildAt(i) as LinearLayout
-            setIfChanged(line.getChildAt(0) as TextView, label)
-            setIfChanged(line.getChildAt(1) as TextView, value)
+            val line = rows.getChildAt(i) as FactRow
+            setIfChanged(line.label, label)
+            setIfChanged(line.value, value)
             line.contentDescription = copy.text(WatchMessage.ROW_SPOKEN, label, value)
         }
 
@@ -228,16 +228,37 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         sky.invalidate()
     }
 
-    private fun row() = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        isFocusable = true
-        addView(text(13f, CALM).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(text(13f, CREAM).apply {
+    private fun row() = FactRow(
+        label = text(13f, CALM).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
+        value = text(13f, CREAM).apply {
             gravity = Gravity.END
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             fontFeatureSettings = "tnum"
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        },
+        gap = dp(8),
+    ).apply { isFocusable = true }
+
+    /** A label beside its value. A long value wraps to leave the label whole words, or goes under it when it can't. */
+    private inner class FactRow(val label: TextView, val value: TextView, private val gap: Int) : LinearLayout(context) {
+        init {
+            addView(label, LayoutParams(0, -2, 1f))
+            addView(value, LayoutParams(-2, -2).apply { marginStart = gap })
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val room = MeasureSpec.getSize(widthMeasureSpec) - gap - longestWord(label)
+            val stacked = longestWord(value) > room
+            orientation = if (stacked) VERTICAL else HORIZONTAL
+            (label.layoutParams as LayoutParams).apply { width = if (stacked) -1 else 0; weight = if (stacked) 0f else 1f }
+            value.layoutParams.width = if (stacked) -1 else -2
+            val most = if (stacked) Int.MAX_VALUE else room
+            if (value.maxWidth != most) value.maxWidth = most
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+
+        private fun longestWord(view: TextView) =
+            view.text.split(' ').maxOf { kotlin.math.ceil(view.paint.measureText(it)).toInt() }
     }
     private fun rule() = View(context).apply { setBackgroundColor(HAIRLINE); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     private fun ruleParams() = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(9); bottomMargin = dp(7) }
