@@ -77,6 +77,9 @@ internal fun WholeWordText(
     val resolved = LocalTextStyle.current.merge(style)
     val fontScale = LocalDensity.current.fontScale
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    // At the largest sizes 0.5 is about the everyday size, which already steps down for a long word
+    // in a tile, so there is room to go a little further before a word breaks.
+    val smallest = if (fontScale > 1.5f) 0.4f else 0.5f
     var factor by remember(text, resolved, preferSingleLineMinFactor, screenWidthDp) { mutableFloatStateOf(1f) }
     val fitted = if (factor < 1f && resolved.fontSize.isSpecified) {
         resolved.copy(
@@ -96,8 +99,8 @@ internal fun WholeWordText(
         overflow = overflow,
         onTextLayout = { layout ->
             val ends = (0 until layout.lineCount).map { layout.getLineEnd(it) }
-            if (factor > 0.5f && resolved.fontSize.isSpecified && breaksInsideAWord(text, ends, layout.didOverflowWidth)) {
-                factor = (factor * 0.9f).coerceAtLeast(0.5f)
+            if (factor > smallest && resolved.fontSize.isSpecified && breaksInsideAWord(text, ends, layout.didOverflowWidth)) {
+                factor = (factor * 0.9f).coerceAtLeast(smallest)
             } else if (
                 preferSingleLineMinFactor != null &&
                 fontScale <= 1.25f &&
