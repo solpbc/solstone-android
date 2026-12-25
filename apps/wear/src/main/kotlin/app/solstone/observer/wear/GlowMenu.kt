@@ -58,7 +58,8 @@ internal class GlowMenu(
     }
 
     private fun button(label: String, action: () -> Unit) = TextView(context).apply {
-        text = label
+        // The mark that more follows stays on its word's line.
+        text = label.replace(" …", "\u00A0…")
         textSize = 12f
         setTextColor(Color.WHITE)
         setPadding(margin * 2, margin, margin * 2, margin)
@@ -113,12 +114,19 @@ internal class GlowMenu(
                 showChoices()
             }
         }
+        // Two to a row while every word fits its tile, so none is broken; otherwise a line each.
+        val wordRoom = side / 2 - inset - margin * 6
         for ((index, pair) in list.take(4).chunked(2).withIndex()) {
+            val tiles = pair.mapIndexed { i, item ->
+                choice(item).apply { if (parent == null) setCompoundDrawablesWithIntrinsicBounds(0, icons[index * 2 + i], 0, 0) }
+            }
+            if (tiles.any { tile -> tile.text.split(' ').any { tile.paint.measureText(it) > wordRoom } }) {
+                tiles.forEach(::line)
+                continue
+            }
             val row = LinearLayout(context)
             column.addView(row, LinearLayout.LayoutParams(-1, -2).apply { setMargins(inset, 0, inset, 0) })
-            pair.forEachIndexed { i, item ->
-                val tile = choice(item)
-                if (parent == null) tile.setCompoundDrawablesWithIntrinsicBounds(0, icons[index * 2 + i], 0, 0)
+            tiles.forEach { tile ->
                 tile.minimumHeight = rowHeight
                 row.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply {
                     setMargins(margin, margin, margin, margin)
