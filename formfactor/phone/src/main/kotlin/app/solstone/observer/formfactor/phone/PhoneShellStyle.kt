@@ -95,6 +95,12 @@ object ShellMetrics {
     val cardRadius = 18.dp
     val cardShape: Shape = RoundedCornerShape(cardRadius)
 
+    /**
+     * For a button whose label can wrap. On one line it is the usual pill; at three lines the usual
+     * pill's ends curve in far enough to cut the first and last letters.
+     */
+    val wrappingButtonShape: Shape = RoundedCornerShape(24.dp)
+
     /** The floor a source tile never falls below, so a short row still reads as a band. */
     val tileMinHeight = 122.dp
 

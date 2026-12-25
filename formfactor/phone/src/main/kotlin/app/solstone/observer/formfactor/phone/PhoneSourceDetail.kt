@@ -284,6 +284,7 @@ private fun WatchSourceDetailTemplate(
         Spacer(Modifier.height(ShellMetrics.sectionSpacing))
         Button(
             onClick = requireNotNull(pageModel.onAction),
+            shape = ShellMetrics.wrappingButtonShape,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ACTION_TEST_TAG),
         ) {
             Text(requireNotNull(pageModel.actionLabel))
@@ -293,6 +294,7 @@ private fun WatchSourceDetailTemplate(
         Spacer(Modifier.height(ShellMetrics.sectionGap))
         OutlinedButton(
             onClick = requireNotNull(pageModel.onSecondaryAction),
+            shape = ShellMetrics.wrappingButtonShape,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sourceDetailSecondaryAction"),
         ) {
             Text(requireNotNull(pageModel.secondaryActionLabel))
@@ -300,7 +302,11 @@ private fun WatchSourceDetailTemplate(
     }
     if (pageModel.storageLow) {
         Spacer(Modifier.height(ShellMetrics.sectionGap))
-        OutlinedButton(onClick = onManageLocalStorage, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(phoneText("android.source.managephonestorage")) }
+        OutlinedButton(
+            onClick = onManageLocalStorage,
+            shape = ShellMetrics.wrappingButtonShape,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(phoneText("android.source.managephonestorage")) }
     }
 
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
@@ -518,6 +524,7 @@ private fun SourceDetailActionControl(
     Button(
         onClick = onClick,
         enabled = enabled,
+        shape = ShellMetrics.wrappingButtonShape,
         modifier = Modifier
             .fillMaxWidth()
             .testTag(ACTION_TEST_TAG),

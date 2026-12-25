@@ -219,6 +219,7 @@ internal fun PhoneFoldersListPane(
                     }
                     TextButton(
                         onClick = onManageLocalStorage,
+                        shape = ShellMetrics.wrappingButtonShape,
                         modifier = Modifier.testTag("foldersManageLocalStorage"),
                     ) {
                         Text(phoneText("android.source.manage.local.storage"))
