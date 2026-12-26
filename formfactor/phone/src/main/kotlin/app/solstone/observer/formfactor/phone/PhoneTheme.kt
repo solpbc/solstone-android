@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
@@ -36,9 +37,12 @@ fun PhoneTheme(variant: ThemeVariant, content: @Composable () -> Unit) {
         // through, for the same reason iOS applies its ground at the single shell
         // destination container: a pane added later cannot then quietly arrive in the
         // platform default face.
+        val korean = remember(LocalConfiguration.current.locales) {
+            app.solstone.core.i18n.phoneLocale().language == "ko"
+        }
         MaterialTheme(
             colorScheme = scheme,
-            typography = solstoneTypography(LocalConfiguration.current.locales[0]?.language == "ko"),
+            typography = solstoneTypography(korean),
             content = content,
         )
     }

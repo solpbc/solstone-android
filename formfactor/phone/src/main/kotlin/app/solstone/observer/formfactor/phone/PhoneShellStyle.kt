@@ -274,7 +274,11 @@ private val SOLSTONE_TYPOGRAPHY: Typography = run {
 
 private val koreanTypography by lazy {
     val base = SOLSTONE_TYPOGRAPHY
-    fun TextStyle.keepWords() = copy(lineBreak = LineBreak.Simple.copy(wordBreak = LineBreak.WordBreak.Phrase))
+    val korean = androidx.compose.ui.text.intl.LocaleList("ko")
+    fun TextStyle.keepWords() = copy(
+        localeList = korean,
+        lineBreak = LineBreak.Simple.copy(wordBreak = LineBreak.WordBreak.Phrase),
+    )
     base.copy(
         displayLarge = base.displayLarge.keepWords(),
         displayMedium = base.displayMedium.keepWords(),

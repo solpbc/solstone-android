@@ -677,7 +677,10 @@ class GlowActivity : Activity(), ServiceConnection {
 }
 
 internal fun TextView.keepKoreanWords() {
-    if (android.os.Build.VERSION.SDK_INT >= 33 && textLocale.language == "ko") {
+    val locale = app.solstone.core.i18n.phoneLocale()
+    if (locale.language != "ko") return
+    textLocale = locale
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
         lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
     }
 }

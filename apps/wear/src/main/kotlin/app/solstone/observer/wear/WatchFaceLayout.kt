@@ -381,7 +381,10 @@ internal fun headlineSize(full: Float, least: Float, room: Int, longestWord: Flo
     if (longestWord <= room) full else (full * room / longestWord).coerceIn(minOf(least, full), full)
 
 internal fun TextView.keepKoreanWords() {
-    if (android.os.Build.VERSION.SDK_INT >= 33 && textLocale.language == "ko") {
+    val locale = watchLocalizedResources(context).configuration.locales[0] ?: return
+    if (locale.language != "ko") return
+    textLocale = locale
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
         lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
     }
 }

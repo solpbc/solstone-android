@@ -76,6 +76,7 @@ class WebTileActivity : SolstoneTileActivity() {
     private lateinit var content: FrameLayout
     private lateinit var spinner: ProgressBar
     private lateinit var noticeView: TextView
+    private var noticeWordStyle = 0
     private lateinit var titleView: TextView
     private lateinit var originView: TextView
     private lateinit var moreButton: ImageButton
@@ -467,7 +468,7 @@ class WebTileActivity : SolstoneTileActivity() {
         content = FrameLayout(this)
         spinner = ProgressBar(this)
         noticeView = TextView(this).apply {
-            keepKoreanWords()
+            if (android.os.Build.VERSION.SDK_INT >= 33) noticeWordStyle = lineBreakWordStyle
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             val pad = (32 * dp).toInt()
@@ -555,6 +556,9 @@ class WebTileActivity : SolstoneTileActivity() {
         originView.visibility = View.GONE
         moreButton.visibility = View.GONE
         spinner.visibility = View.GONE
+        if (android.os.Build.VERSION.SDK_INT >= 33) noticeView.lineBreakWordStyle = noticeWordStyle
+        noticeView.textLocales = resources.configuration.locales
+        noticeView.keepKoreanWords()
         noticeView.text = phoneText(
             when (notice) {
                 WebTileNotice.OFFLINE -> "android.webtile.notice.offline"
