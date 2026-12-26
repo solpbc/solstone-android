@@ -376,7 +376,8 @@ class PairingMigrationOwner(
         if (!isCurrent(record.generation)) return PairingMigrationResult.StaleGeneration
         when (result) {
             is MigrationApiResult.Refused -> {
-                if (!isDefiniteMigrationPrecommitRefusal(result.reasonCode)) return PairingMigrationResult.Pending(record)
+                // A refusal rules out commitment of this attempt only.
+                if (!firstSend || !isDefiniteMigrationPrecommitRefusal(result.reasonCode)) return PairingMigrationResult.Pending(record)
                 val refused = record.copy(
                     stage = PairingMigrationStage.TERMINAL_REFUSED,
                     echoMismatch = false,

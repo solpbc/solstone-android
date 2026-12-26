@@ -412,6 +412,36 @@ class PairingMigrationOwnerTest {
     }
 
     @Test
+    fun resumedFirstAttemptMustPersistUnknownBeforeSendingAndCannotSurviveAPairingChange() {
+        val publisher = Publisher()
+        val store = MemoryStore().apply { failStage = PairingMigrationStage.SUBMITTED_UNKNOWN }
+        val client = ScriptClient { _, _, _, body ->
+            val saved = store.value!!
+            assertEquals(PairingMigrationStage.SUBMITTED_UNKNOWN, saved.stage)
+            assertEquals(saved.canonicalPutPayload, body!!.decodeToString())
+            publisher.switchGeneration()
+            HttpResponse(400, emptyMap(), """{"reason_code":"migration_protocol_unsupported"}""".toByteArray())
+        }
+        val owner = owner(publisher, store, client)
+        val generation = assertIs<PairingMigrationResult.Offer>(owner.currentOffer()).record.generation
+        assertIs<PairingMigrationResult.Unavailable>(owner.keepBoth(generation))
+        assertIs<PairingMigrationResult.Unavailable>(owner.resume(generation))
+        assertEquals(PairingMigrationStage.READY_TO_SUBMIT, store.value?.stage)
+        assertTrue(client.requests.isEmpty())
+        store.failStage = null
+        val pending = assertIs<PairingMigrationResult.Pending>(owner.resume(generation)).record
+        assertEquals(generation, pending.generation)
+        assertEquals(pending, store.value)
+        assertEquals(listOf("PUT"), client.requests.map { it.method })
+        assertEquals(PairingMigrationStage.SUBMITTED_UNKNOWN, store.value?.stage)
+        assertIs<PairingMigrationResult.Unavailable>(owner.retryUnsupported(generation))
+        val next = assertIs<PairingMigrationResult.Offer>(owner.currentOffer()).record
+        assertEquals(PairingMigrationStage.OFFER_NOT_SHOWN, next.stage)
+        assertNull(next.operationId)
+        assertNull(next.refusalReason)
+    }
+
+    @Test
     fun unsupportedRefusalCanOnlyRetryAfterAnExplicitNewAttempt() {
         val publisher = Publisher()
         val store = MemoryStore()
@@ -511,7 +541,7 @@ class PairingMigrationOwnerTest {
     }
 
     @Test
-    fun wrongEchoAndUnverifiableGetStayUnresolvedBeforeExactReplay() {
+    fun wrongEchoStaysUnresolvedThroughRefusedReplayUntilExactEcho() {
         val publisher = Publisher()
         val store = MemoryStore()
         var puts = 0
@@ -520,6 +550,7 @@ class PairingMigrationOwnerTest {
                 "PUT" to "/app/network/api/clients/self/migration" -> {
                     puts++
                     if (puts == 1) putSuccess(body!!, other, op = "123e4567-e89b-42d3-a456-426614174005")
+                    else if (puts == 2) HttpResponse(400, emptyMap(), """{"reason_code":"migration_request_invalid"}""".toByteArray())
                     else putSuccess(body!!, caller)
                 }
                 "GET" to "/app/network/api/clients/self/migration" -> state("new_device", null, null, null)
@@ -530,9 +561,11 @@ class PairingMigrationOwnerTest {
         val generation = assertIs<PairingMigrationResult.Offer>(owner.currentOffer()).record.generation
         val pending = assertIs<PairingMigrationResult.Pending>(owner.keepBoth(generation)).record
         assertTrue(pending.echoMismatch)
+        assertEquals(PairingMigrationResult.Pending(pending), owner.resume(generation))
+        assertEquals(pending, store.value)
         assertIs<PairingMigrationResult.Terminal>(owner.resume(generation))
-        assertEquals(listOf("PUT", "GET", "PUT"), client.requests.map { it.method })
-        assertEquals(2, puts)
+        assertEquals(listOf("PUT", "GET", "PUT", "GET", "PUT"), client.requests.map { it.method })
+        assertEquals(3, puts)
     }
 
     @Test

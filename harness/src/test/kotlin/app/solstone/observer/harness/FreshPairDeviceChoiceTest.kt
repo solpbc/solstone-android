@@ -25,6 +25,22 @@ class FreshPairDeviceChoiceTest {
     )
 
     @Test
+    fun phoneAndGlassesKeepRecoveryAvailableForUnknownAndUnsupportedOnly() {
+        for ((saved, available) in listOf(
+            record(PairingMigrationStage.SUBMITTED_UNKNOWN) to true,
+            record(PairingMigrationStage.TERMINAL_REFUSED).copy(refusalReason = "migration_protocol_unsupported") to true,
+            record(PairingMigrationStage.TERMINAL_REFUSED).copy(refusalReason = "migration_request_invalid") to false,
+        )) {
+            val offer = PairingMigrationResult.Offer(saved)
+            val existing = InitialClientDecision.NotUnseen(offer)
+            assertEquals(available, phoneDeviceChoicePending(true, PairingProvenance.FRESH_LINK, true, false, saved))
+            assertEquals(GlassesFreshPairMenuPlan.SetPending(available), planGlassesFreshPairMenu(existing))
+            assertEquals(PhoneFreshPairPlan.FollowExisting(offer), planPhoneFreshPair(true, existing))
+            assertEquals(GlassesFreshPairChoicePlan.FollowExisting(offer), planGlassesFreshPairChoice(existing))
+        }
+    }
+
+    @Test
     fun phonePendingFormulaTreatsUnsettledAndNullRecordAndSkippedAsNotPending() {
         val shown = record(PairingMigrationStage.SHOWN_DEFERRED)
         val skipped = record(PairingMigrationStage.SKIPPED_NO_OTHER_CLIENT)

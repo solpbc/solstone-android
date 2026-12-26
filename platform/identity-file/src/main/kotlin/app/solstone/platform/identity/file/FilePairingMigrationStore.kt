@@ -32,8 +32,12 @@ class FilePairingMigrationStore(private val file: File) : PairingMigrationStore 
             if (generation.instanceId.isBlank()) return unreadable("migration instance")
             val callerCid = root.string("caller_cid") ?: return unreadable("migration caller")
             if (callerCid != generation.clientCertFingerprint || !CID.matches(callerCid)) return unreadable("migration generation mismatch")
-            val stage = root.string("stage")?.let { runCatching { PairingMigrationStage.valueOf(it) }.getOrNull() }
-                ?: return unreadable("migration stage")
+            val storedStage = root.string("stage") ?: return unreadable("migration stage")
+            val stage = when (storedStage) {
+                FIRST_SEND_REFUSED -> PairingMigrationStage.TERMINAL_REFUSED
+                else -> runCatching { PairingMigrationStage.valueOf(storedStage) }.getOrNull()
+                    ?: return unreadable("migration stage")
+            }
             val choice = root.nullableString("choice")?.let { runCatching { PairingMigrationChoice.valueOf(it) }.getOrNull() }
             if (root.nullableString("choice") != null && choice == null) return unreadable("migration choice")
             val sequence = (root["request_sequence"] as? Number)?.toString()?.toLongOrNull()?.takeIf { it >= 0 }
@@ -45,8 +49,9 @@ class FilePairingMigrationStore(private val file: File) : PairingMigrationStore 
             val echoMismatch = root["echo_mismatch"] as? Boolean ?: return unreadable("migration echo state")
             val refusal = root.nullableString("refusal_reason")
             when {
-                stage == PairingMigrationStage.TERMINAL_REFUSED && !isDefiniteMigrationPrecommitRefusal(refusal) ->
-                    return unreadable("migration refusal")
+                stage == PairingMigrationStage.TERMINAL_REFUSED -> {
+                    if (!isDefiniteMigrationPrecommitRefusal(refusal)) return unreadable("migration refusal")
+                }
                 refusal == TARGET_UNAVAILABLE_REASON && stage == PairingMigrationStage.SHOWN_DEFERRED &&
                     choice == null && operationId == null && payload == null && !echoMismatch && target == null -> Unit
                 refusal == null -> Unit
@@ -80,18 +85,20 @@ class FilePairingMigrationStore(private val file: File) : PairingMigrationStore 
                 (choice != PairingMigrationChoice.REPLACE || target == null || echoMismatch)
             ) return unreadable("migration replacement terminal")
             if (echoMismatch && stage != PairingMigrationStage.SUBMITTED_UNKNOWN) return unreadable("migration echo state")
+            // Older writers also recorded refusals on replay. The original PUT may have committed.
+            val ambiguous = storedStage == PairingMigrationStage.TERMINAL_REFUSED.name
             StoreInspectResult.Ready(
                 PairingMigrationRecord(
                     generation = generation,
                     callerCid = callerCid,
-                    stage = stage,
+                    stage = if (ambiguous) PairingMigrationStage.SUBMITTED_UNKNOWN else stage,
                     requestSequence = sequence,
                     selectedCid = target,
                     choice = choice,
                     operationId = operationId,
                     canonicalPutPayload = payload,
                     echoMismatch = echoMismatch,
-                    refusalReason = refusal,
+                    refusalReason = if (ambiguous) null else refusal,
                 ),
             )
         } catch (t: Throwable) {
@@ -104,7 +111,10 @@ class FilePairingMigrationStore(private val file: File) : PairingMigrationStore 
         require(record.requestSequence >= 0)
         if (record.stage == PairingMigrationStage.AWAITING_SELECTION) require(record.selectedCid?.let(CID::matches) == true)
         when {
-            record.stage == PairingMigrationStage.TERMINAL_REFUSED -> require(isDefiniteMigrationPrecommitRefusal(record.refusalReason))
+            record.stage == PairingMigrationStage.TERMINAL_REFUSED -> {
+                require(isDefiniteMigrationPrecommitRefusal(record.refusalReason) && !record.echoMismatch)
+                require(record.operationId != null && record.canonicalPutPayload != null && record.choice != null)
+            }
             record.refusalReason == TARGET_UNAVAILABLE_REASON -> require(
                 record.stage == PairingMigrationStage.SHOWN_DEFERRED && record.selectedCid == null &&
                     record.choice == null && record.operationId == null && record.canonicalPutPayload == null &&
@@ -128,7 +138,7 @@ class FilePairingMigrationStore(private val file: File) : PairingMigrationStore 
                 "instance_id" to record.generation.instanceId,
                 "client_cert_fingerprint" to record.generation.clientCertFingerprint,
                 "caller_cid" to record.callerCid,
-                "stage" to record.stage.name,
+                "stage" to if (record.stage == PairingMigrationStage.TERMINAL_REFUSED) FIRST_SEND_REFUSED else record.stage.name,
                 "request_sequence" to record.requestSequence,
                 "selected_cid" to record.selectedCid,
                 "choice" to record.choice?.name,
@@ -157,6 +167,7 @@ class FilePairingMigrationStore(private val file: File) : PairingMigrationStore 
     }
 
     private companion object {
+        const val FIRST_SEND_REFUSED = "FIRST_SEND_REFUSED"
         val CID = Regex("sha256:[0-9a-f]{64}")
         val KEYS = setOf(
             "version",
