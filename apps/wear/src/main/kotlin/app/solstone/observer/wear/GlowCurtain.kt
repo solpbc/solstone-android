@@ -59,7 +59,6 @@ internal class GlowCurtain(
     private var suspended = false
     private var micBanner: WatchMessage? = null
     private var showDeniedHelp = false
-    private var lastSetupToastAt = 0L
     private var x0 = 0f
     private var y0 = 0f
     private var intercept = false
@@ -172,7 +171,7 @@ internal class GlowCurtain(
             if (amount < 0 && scene == null && face.atTop() && available()) {
                 val (gen, cached) = GlowCourier.cachedWithGeneration(host)
                 if (cached == null) {
-                    toastSetupOnce()
+                    notice(WatchMessage.GLOW_SETUP)
                     return true
                 }
                 reveal(gen, cached)
@@ -194,6 +193,7 @@ internal class GlowCurtain(
             snapshotGen = gen
             snapshot = cached
         }
+        face.setGlowOpen(true)
         scene = GlowScene(host, choices.garden).also {
             ViewCompat.addAccessibilityAction(it, copy.text(WatchMessage.GLOW_CLOSE)) { _, _ -> close(); true }
             addView(it, 0, LayoutParams(-1, -1))
@@ -224,7 +224,7 @@ internal class GlowCurtain(
         val data = snapshot
         if (data == null) {
             close()
-            toastSetupOnce()
+            notice(WatchMessage.GLOW_SETUP)
             return
         }
         if (!snapshotStillCurrent(data)) return close()
@@ -233,7 +233,7 @@ internal class GlowCurtain(
         val key: String
         try {
             if (!registerWrist(wrist)) {
-                toast(if (wrist.hasSensor) WatchMessage.GLOW_OPEN_FAILED else WatchMessage.GLOW_WRIST)
+                notice(if (wrist.hasSensor) WatchMessage.GLOW_OPEN_FAILED else WatchMessage.GLOW_WRIST)
                 return close()
             }
             WearCaptureForegroundService.enterGlow()
@@ -523,25 +523,26 @@ internal class GlowCurtain(
         if (!permissionPending && !suspended) close()
     }
 
-    private fun toast(message: WatchMessage) = Toast.makeText(host, copy.text(message), Toast.LENGTH_SHORT).show()
-    private fun toastSetupOnce() {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastSetupToastAt >= 4_000L || lastSetupToastAt == 0L) {
-            lastSetupToastAt = now
-            toast(WatchMessage.GLOW_SETUP)
+    private fun notice(message: WatchMessage) {
+        if (face.isAttachedToWindow) {
+            face.showGlowNotice(message)
+        } else {
+            // Sealing can finish after the activity has gone away.
+            Toast.makeText(host.applicationContext, copy.text(message), Toast.LENGTH_LONG).show()
         }
     }
+
     private fun saveError() = if (host.noBackupFilesDir.usableSpace < WatchCourierProtocol.STORAGE_FLOOR_BYTES) {
         WatchMessage.GLOW_FULL
     } else {
         WatchMessage.GLOW_SAVE
     }
     private fun openFailed() {
-        toast(WatchMessage.GLOW_OPEN_FAILED)
+        notice(WatchMessage.GLOW_OPEN_FAILED)
         close()
     }
     private fun failed() {
-        toast(saveError())
+        notice(saveError())
         close()
     }
 
@@ -554,7 +555,7 @@ internal class GlowCurtain(
         wrist.stop()
         removeCallbacks(checkpoint)
         val end = elapsed()
-        runCatching { mic?.close() }.onFailure { toast(saveError()) }
+        runCatching { mic?.close() }.onFailure { notice(saveError()) }
         mic = null
         if (session != null) {
             val ctx = host.applicationContext
@@ -562,7 +563,7 @@ internal class GlowCurtain(
                 executor = WatchSessions.seal,
                 finish = { session.finish(end) },
                 seal = { session.seal() },
-                onError = { mainHandler.post { toast(saveError()) } },
+                onError = { mainHandler.post { notice(saveError()) } },
                 onRelease = { sealedOk -> WatchSessions.release(session, root, sealedOk, ctx) },
                 onEnqueue = { WatchTransferWorker.enqueue(ctx, urgent = true) },
             )
@@ -587,6 +588,7 @@ internal class GlowCurtain(
         showDeniedHelp = false
         back.isEnabled = false
         face.requestFocus()
+        face.setGlowOpen(false)
     }
 
     companion object {

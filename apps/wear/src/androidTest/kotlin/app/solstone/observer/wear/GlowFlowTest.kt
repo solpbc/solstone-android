@@ -159,6 +159,89 @@ class GlowFlowTest {
                     assertFalse(it.keepScreenOn)
                     assertEquals(1, it.childCount)
                 }
+                val copy = AndroidWatchCopy.from(target)
+                fun labels(view: View): List<TextView> = when (view) {
+                    is TextView -> listOf(view)
+                    is ViewGroup -> (0 until view.childCount).flatMap { labels(view.getChildAt(it)) }
+                    else -> emptyList()
+                }
+                fun find(view: View, message: WatchMessage): TextView? =
+                    labels(view).firstOrNull { it.isShown && it.text.toString() == copy.text(message) }
+                ui {
+                    val issue = if (it.wrist.hasSensor) WatchMessage.GLOW_OPEN_FAILED else WatchMessage.GLOW_WRIST
+                    assertNotNull("registration warning missing: $issue", find(it, issue))
+                }
+                fun acknowledge(next: WatchMessage? = null) {
+                    // Bring the actual button into the round viewport and tap through the curtain.
+                    run.waitForIdleSync()
+                    ui {
+                        val button = requireNotNull(find(it, WatchMessage.GLOW_OK))
+                        val scroll = (it.getChildAt(0) as WatchFaceLayout).getChildAt(1) as ScrollView
+                        val rect = android.graphics.Rect()
+                        button.getDrawingRect(rect)
+                        it.offsetDescendantRectToMyCoords(button, rect)
+                        scroll.scrollBy(0, rect.centerY() - scroll.height / 2)
+                        button.getDrawingRect(rect)
+                        it.offsetDescendantRectToMyCoords(button, rect)
+                        assertTrue("button outside viewport: $rect", rect.centerY() in 1 until scroll.height)
+                        val t = android.os.SystemClock.uptimeMillis()
+                        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                            val event = MotionEvent.obtain(t, t, action, rect.exactCenterX(), rect.exactCenterY(), 0)
+                            it.dispatchTouchEvent(event)
+                            event.recycle()
+                        }
+                    }
+                    run.waitForIdleSync()
+                    ui {
+                        if (next == null) {
+                            assertNull("notice still showing after tap", find(it, WatchMessage.GLOW_OK))
+                            assertTrue("acknowledgement should return to the top", (it.getChildAt(0) as WatchFaceLayout).atTop())
+                        } else {
+                            assertNotNull("retry failure missing", find(it, next))
+                        }
+                        assertFalse(it.keepScreenOn)
+                    }
+                }
+                acknowledge()
+                cache.delete()
+                val guided = target.getSharedPreferences("glow", 0).getString("guided", null)
+                swipe(.25f, .38f)
+                ui { assertNull(find(it, WatchMessage.GLOW_SETUP)) }
+                repeat(2) {
+                    swipe(.2f, .8f)
+                    run.waitForIdleSync()
+                    ui {
+                        val body = requireNotNull(find(it, WatchMessage.GLOW_SETUP))
+                        assertEquals(body.text.length, body.layout.getLineEnd(body.lineCount - 1))
+                        assertEquals(0, body.layout.getEllipsisCount(body.lineCount - 1))
+                        assertFalse("setup did not scroll", (it.getChildAt(0) as WatchFaceLayout).atTop())
+                    }
+                    acknowledge()
+                }
+                assertEquals(guided, target.getSharedPreferences("glow", 0).getString("guided", null))
+                ui {
+                    val face = it.getChildAt(0) as WatchFaceLayout
+                    face.setAmbient(true)
+                    face.setGlowOpen(true)
+                    face.showGlowNotice(WatchMessage.GLOW_SAVE)
+                    face.setAmbient(false)
+                    assertNull(find(it, WatchMessage.GLOW_SAVE))
+                    face.setGlowOpen(false)
+                    val old = requireNotNull(find(it, WatchMessage.GLOW_OK))
+                    face.showGlowNotice(WatchMessage.GLOW_FULL)
+                    old.performClick()
+                    assertNotNull("old tap dismissed a newer message", find(it, WatchMessage.GLOW_FULL))
+                }
+                run.waitForIdleSync()
+                ui { ((it.getChildAt(0) as WatchFaceLayout).getChildAt(1) as ScrollView).scrollTo(0, 0) }
+                swipe(.2f, .8f)
+                run.waitForIdleSync()
+                ui {
+                    assertFalse("retry did not reveal the panel", (it.getChildAt(0) as WatchFaceLayout).atTop())
+                    assertNotNull("entry error hid save failure", find(it, WatchMessage.GLOW_FULL))
+                }
+                acknowledge(WatchMessage.GLOW_SETUP)
+                acknowledge()
             }
         } finally {
             cache.delete()

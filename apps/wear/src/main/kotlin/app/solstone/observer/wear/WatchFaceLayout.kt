@@ -74,7 +74,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
     }
     private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val nextStep = text(13f, CALM)
-    private val detailAction = Button(context).apply {
+    private fun panelButton() = Button(context).apply {
         isAllCaps = false
         textSize = 14f
         setTextColor(CREAM)
@@ -96,6 +96,16 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         stateListAnimator = null
         setOnClickListener { onAction() }
     }
+    private val detailAction = panelButton()
+    private val glowNotice = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = GONE
+    }
+    private var saveWarning: WatchMessage? = null
+    private var entryWarning: WatchMessage? = null
+    private val warning get() = saveWarning ?: entryWarning
+    private var glowOpen = false
+    private var revealWarning = false
     private var ambient = false
     private var style: WatchControlStyle? = null
     private var lastModel: WatchFaceModel? = null
@@ -109,6 +119,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         scroll.addView(column, FrameLayout.LayoutParams(-1, -2))
         column.addView(overview, LinearLayout.LayoutParams(-1, 0))
         overview.addView(pill, LayoutParams(-2, -2, Gravity.CENTER))
+        panel.addView(glowNotice, LinearLayout.LayoutParams(-1, -2))
         panel.addView(headerBox, LinearLayout.LayoutParams(-1, -2))
         panel.addView(rule(), ruleParams())
         panel.addView(rows, LinearLayout.LayoutParams(-1, -2))
@@ -223,7 +234,70 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         updateAmbient()
         action.visibility = if (value) View.GONE else View.VISIBLE
         scroll.visibility = if (value) View.GONE else View.VISIBLE
+        revealIfReady()
     }
+
+    // A save may finish in ambient mode or behind a later glow. Never move the
+    // face while covered, or reset the reading position on a status refresh.
+    internal fun setGlowOpen(open: Boolean) {
+        glowOpen = open
+        revealIfReady()
+    }
+
+    internal fun showGlowNotice(message: WatchMessage) {
+        // Keep both failures if a retry fails before a save is acknowledged.
+        when (message) {
+            WatchMessage.GLOW_SAVE, WatchMessage.GLOW_FULL -> saveWarning = message
+            else -> entryWarning = message
+        }
+        revealWarning = true
+        revealIfReady()
+    }
+
+    private fun revealIfReady() {
+        // The visible watch activity can lack window focus, including
+        // just after closing a scene. Render for the next look regardless.
+        if (!revealWarning || ambient || glowOpen) return
+        val message = warning ?: return
+        revealWarning = false
+        val copy = AndroidWatchCopy.from(context)
+        // Replace the button too. A tap begun on a previous warning must
+        // never dismiss a save error that arrived while the finger was down.
+        glowNotice.removeAllViews()
+        val body = text(14f, ALERT).apply {
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+            text = copy.text(message)
+            gravity = Gravity.CENTER
+        }
+        val ok = panelButton().apply {
+            visibility = VISIBLE
+            text = copy.text(WatchMessage.GLOW_OK)
+            setOnClickListener {
+                if (parent !== glowNotice || warning != message) return@setOnClickListener
+                if (saveWarning != null) saveWarning = null else entryWarning = null
+                if (warning != null) {
+                    revealWarning = true
+                    revealIfReady()
+                    return@setOnClickListener
+                }
+                glowNotice.visibility = GONE
+                glowNotice.removeAllViews()
+                scroll.requestFocus()
+                scroll.scrollTo(0, 0)
+            }
+        }
+        glowNotice.addView(body, LinearLayout.LayoutParams(-1, -2))
+        glowNotice.addView(ok, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        glowNotice.addView(rule(), ruleParams())
+        glowNotice.visibility = VISIBLE
+        glowNotice.post {
+            if (ok.parent === glowNotice) {
+                // Keep the opening line below the narrow top of a round screen.
+                scroll.scrollTo(0, overview.height - (height * .12f).toInt())
+            }
+        }
+    }
+
     fun atTop() = scroll.scrollY == 0
     fun openDetails() {
         scroll.smoothScrollTo(0, overview.height)
