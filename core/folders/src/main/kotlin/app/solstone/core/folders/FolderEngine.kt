@@ -15,7 +15,7 @@ internal const val BACKGROUND_UNREADABLE_THRESHOLD = 2
 /** Android stops a sync after ten minutes, so an upload's receipt can't come later than that. */
 private const val MAX_SEND_MS = 600_000L
 
-private const val LEFT_NAMES_KEPT = 1_000
+private const val LEFT_NAMES_KEPT = 10_000
 
 sealed class BeginSetupResult {
     data class Started(val folderId: String, val overlap: OverlapTarget?) : BeginSetupResult()
@@ -129,22 +129,38 @@ private fun FolderRecord.applyKindChoices(sharedPhotoPathLocal: Boolean) {
     }
 }
 
+/** Once nothing from the import is waiting, its progress is over. */
+private fun FolderRecord.endImportIfDone(): FolderRecord =
+    if (pending.none { it.backfill }) copy(backfillDone = 0L, backfillTotal = 0L) else this
+
 /**
- * Earlier versions could leave a change waiting for a longer version of a file that is a note now.
- * Those bytes are gone, so it could never go, and held everything else in its window. Some were
- * marked as notes, but a note's change carries its text.
+ * Earlier versions kept changes that wait for bytes their file no longer has. One could never go, and
+ * held everything else in its window.
  */
 private fun FolderRecord.withoutStaleContent(): FolderRecord {
     files.replaceAll { _, file ->
-        if (file.kind == FileKind.NOTE) file.copy(pendingRevisionSaveMs = null, pendingRevisionHash = null) else file
+        val text = file.lastNoteText
+        when {
+            file.kind == FileKind.NOTE -> file.copy(pendingRevisionSaveMs = null, pendingRevisionHash = null)
+            // The journal has had the file as a document since, so it no longer holds this text.
+            text != null && file.lastSentHash != sha256Hex(text.toByteArray()) -> file.copy(lastNoteText = null)
+            else -> file
+        }
     }
     val dropped = pending.removeAll { ev ->
         val file = files[ev.relPath]
-        ev.kind.isTextKind() && ev.delivery == DeliveryMode.CONTENT && ev.notePayload == null &&
-            ev.contentHash != null && file != null && file.kind == FileKind.NOTE &&
-            file.contentHash != ev.contentHash
+        if (!ev.needsItsFile() || ev.contentHash == null || file == null) return@removeAll false
+        // Some were marked as notes, but a note's change carries its text.
+        if (file.kind == FileKind.NOTE) return@removeAll file.contentHash != ev.contentHash
+        if (file.contentHash != ev.contentHash || file.sizeBytes != ev.metadata.sizeBytes ||
+            file.modifiedMs != ev.metadata.modifiedMs
+        ) {
+            // The file may have other bytes now, so the next look reads it.
+            files[ev.relPath] = file.copy(contentHash = ev.contentHash, modifiedMs = 0L)
+        }
+        false
     }
-    return if (dropped && pending.none { it.backfill }) copy(backfillDone = 0L, backfillTotal = 0L) else this
+    return if (dropped) endImportIfDone() else this
 }
 
 private fun FileKind.isTextKind(): Boolean =
@@ -156,9 +172,12 @@ private fun PendingEvent.paths(): List<String> = listOfNotNull(relPath, previous
 /** The name a removal or a rename leaves. */
 private fun PendingEvent.leftPath(): String? = if (verb == ActivityVerb.REMOVED) relPath else previousPath
 
-/** Whether a change has to go in order with others at its name. A document's removal does too. */
+/** Whether a change has to go in order with others at its name. Any file's removal or rename does. */
 private fun PendingEvent.isOrdered(): Boolean =
-    kind == FileKind.NOTE || (verb == ActivityVerb.REMOVED && kind.isTextKind())
+    kind == FileKind.NOTE || verb == ActivityVerb.REMOVED || verb == ActivityVerb.RENAMED
+
+/** Whether a change reads its file when it goes, so the file has to have the same bytes still. */
+private fun PendingEvent.needsItsFile(): Boolean = delivery == DeliveryMode.CONTENT && notePayload == null
 
 /** Whether a change brings a note's text. */
 private fun PendingEvent.hasNoteText(): Boolean = kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT
@@ -173,11 +192,11 @@ private fun PendingEvent.followsNote(): Boolean =
 /** Whether the journal may have a waiting change: it was tried, or its window closed so it could go. */
 private fun PendingEvent.maybeSent(nowMs: Long): Boolean = tries > 0 || windowEndMs <= nowMs
 
-/** Keep when the journal saw a name left, until something is there again. */
-private fun MutableMap<String, Long>.recordLeft(ev: PendingEvent) {
+/** Keep when the journal saw a name a note can have left, until something is there again. */
+private fun MutableMap<String, Long>.recordLeft(ev: PendingEvent, noteExtensions: Set<String>) {
     if (ev.verb != ActivityVerb.REMOVED) remove(ev.relPath)
     val path = ev.leftPath() ?: return
-    if (!ev.kind.isTextKind()) return
+    if (extensionLower(path) !in noteExtensions) return
     put(path, ev.eventMs)
     if (size > LEFT_NAMES_KEPT) entries.minByOrNull { it.value }?.let { remove(it.key) }
 }
@@ -227,6 +246,7 @@ class FolderEngine(
     private val folders: MutableList<FolderRecord> = loadedLedger.folders.mapTo(ArrayList()) {
         it.copy(name = boundedFolderName(it.name)).also { record ->
             record.applyKindChoices(record.usesSharedPhotoPathLocally(null))
+            dateAfterRemovals(record)
         }.withoutStaleContent()
     }
     private val pendingPhotoTurnOffs: MutableSet<String> = loadedLedger.pendingPhotoTurnOffs
@@ -376,7 +396,7 @@ class FolderEngine(
     }
 
     private fun PendingEvent.hasLiveContentAt(path: String): Boolean =
-        relPath == path && notePayload == null && delivery == DeliveryMode.CONTENT
+        relPath == path && needsItsFile()
 
     private fun readClassification(tree: String, id: String?, path: String, ext: String?, size: Long): ByteArray? {
         val limit = classificationLimit(ext, supported) ?: return null
@@ -1449,6 +1469,7 @@ class FolderEngine(
         val sharedPhotoLocal = current.sharedPhotoPathLocal()
         photoSettlingDeadlinesMs.remove(current.id)
         var changed = true // lastCheckedMs updated
+        followNewIds(current, walk.files)
         dropLeftBehind(current)
         val seenPaths = HashSet<String>(walk.files.size)
         val newCandidates = ArrayList<WalkedFile>()
@@ -1678,15 +1699,15 @@ class FolderEngine(
             }
         }
 
-        // The last change at each path a note has had, or a document left.
+        // The last change at each path a note has had, or another file left.
         val lastNoteMs = HashMap<String, Long>(current.leftNames)
         for (ev in current.pending) {
-            if (!ev.kind.isTextKind()) continue
             val paths = if (ev.kind == FileKind.NOTE) ev.paths() else listOfNotNull(ev.leftPath())
             for (path in paths) lastNoteMs[path] = maxOf(ev.eventMs, lastNoteMs[path] ?: ev.eventMs)
         }
 
         var extraUnreadable = 0L
+        var importItemDropped = false
         try {
             // Newly appeared files
             for (file in remainingNew) {
@@ -1781,8 +1802,13 @@ class FolderEngine(
                     continue
                 }
                 val delivery = current.effectiveDelivery(kind, rawDelivery)
-                if (delivery != DeliveryMode.CONTENT && supported.needsTranscriptProbe(file.metadata.extension, file.sizeBytes)) {
-                    current.pending.removeAll { it.hasLiveContentAt(file.relPath) }
+                // Without content, nothing that waits to read the file can go any more.
+                val stranded = current.pending.filter {
+                    delivery != DeliveryMode.CONTENT && it.hasLiveContentAt(file.relPath)
+                }
+                current.pending.removeAll(stranded)
+                val needsProbe = supported.needsTranscriptProbe(file.metadata.extension, file.sizeBytes)
+                if (stranded.isNotEmpty() || (delivery != DeliveryMode.CONTENT && needsProbe)) {
                     current.files[file.relPath]?.let {
                         // The superseded hash no longer has a queued copy. Keep lastSentHash
                         // so reverting to an acknowledged version still cancels a revision.
@@ -1791,7 +1817,10 @@ class FolderEngine(
                         )
                     }
                 }
-                if (delivery == DeliveryMode.IGNORE) continue
+                if (delivery == DeliveryMode.IGNORE) {
+                    importItemDropped = importItemDropped || stranded.any { it.backfill }
+                    continue
+                }
 
                 val newHash = if (delivery == DeliveryMode.CONTENT) {
                     noteBytes?.let(::sha256Hex)
@@ -1842,9 +1871,13 @@ class FolderEngine(
                         current.files[file.relPath] = updatedTracked
                         changed = true
                     }
-                    (kind == FileKind.DOCUMENT || kind == FileKind.TRANSCRIPT) &&
-                        delivery == DeliveryMode.CONTENT && !oldTracked.deliveredToJournal -> {
-                        current.pending.removeAll { it.relPath == file.relPath && it.verb != ActivityVerb.REMOVED }
+                    // Not sent yet, so it goes as it is now. A picture that was sent isn't sent again.
+                    delivery == DeliveryMode.CONTENT &&
+                        (kind.isTextKind() || current.pending.any { it.hasLiveContentAt(file.relPath) }) -> {
+                        val replaced = current.pending.filter {
+                            it.relPath == file.relPath && it.verb != ActivityVerb.REMOVED
+                        }
+                        current.pending.removeAll(replaced)
                         current.pending.add(
                             PendingEvent(
                                 id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs),
@@ -1860,13 +1893,15 @@ class FolderEngine(
                                 windowEndMs = evWindowEnd,
                                 metadata = file.metadata,
                                 contentHash = newHash,
+                                backfill = replaced.any { it.backfill },
                             ),
                         )
                         current.files[file.relPath] = updatedTracked
                         changed = true
                     }
                     delivery == DeliveryMode.METADATA_ONLY -> {
-                        current.pending.removeAll { it.isReplacedAt(file.relPath, evWindow) }
+                        val replaced = current.pending.filter { it.isReplacedAt(file.relPath, evWindow) }
+                        current.pending.removeAll(replaced)
                         current.pending.add(
                             PendingEvent(
                                 id = eventIdFor(current.id, file.relPath, ActivityVerb.EDITED, evMs),
@@ -1881,6 +1916,7 @@ class FolderEngine(
                                 window = evWindow,
                                 windowEndMs = evWindowEnd,
                                 metadata = file.metadata,
+                                backfill = (stranded + replaced).any { it.backfill },
                             ),
                         )
                         current.files[file.relPath] = updatedTracked
@@ -1895,11 +1931,10 @@ class FolderEngine(
             fs.flushScreenshotCache()
         }
 
-        val latest = if (extraUnreadable > 0L) {
-            current.copy(cantRead = current.cantRead + extraUnreadable).also { folders[idx] = it }
-        } else {
-            current
-        }
+        var latest = current
+        if (extraUnreadable > 0L) latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
+        if (importItemDropped) latest = latest.endImportIfDone()
+        folders[idx] = latest
         if (latest.sharedPhotoPathLocal()) {
             recordPendingPhotoWalk(latest, walk, screenshotVerdicts, settlingPaths, nowMs)
         }
@@ -1907,14 +1942,63 @@ class FolderEngine(
     }
 
     /**
-     * Earlier versions left waiting changes at a name a note or document no longer has. They can
-     * never go, and would hold every later change there. Text among them may not have gone under the
-     * file's new name, so this look reads that file again.
+     * Earlier versions gave a note put back with its old time that time, even with its removal still
+     * waiting. It goes after the removal, so it gets a later time, and so does any text after it.
+     */
+    private fun dateAfterRemovals(folder: FolderRecord) {
+        val lastMs = HashMap<String, Long>()
+        folder.pending.replaceAll { ev ->
+            val last = lastMs[ev.relPath]
+            when {
+                ev.verb == ActivityVerb.REMOVED -> {
+                    lastMs[ev.relPath] = ev.eventMs
+                    ev
+                }
+                last == null || ev.notePayload == null || ev.verb == ActivityVerb.RENAMED -> ev
+                ev.eventMs > last -> {
+                    lastMs[ev.relPath] = ev.eventMs
+                    ev
+                }
+                else -> {
+                    val stamp = clock.stampAt(last + 1L)
+                    lastMs[ev.relPath] = stamp.epochMs
+                    ev.copy(
+                        id = eventIdFor(folder.id, ev.relPath, ev.verb, stamp.epochMs),
+                        eventMs = stamp.epochMs,
+                        offsetSeconds = stamp.offsetSeconds,
+                        window = stamp.window(),
+                        windowEndMs = stamp.windowEndMs(),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * A file replaced by another app can have a new document id. Its waiting changes need that id to
+     * be found, and later ones wait behind them.
+     */
+    private fun followNewIds(folder: FolderRecord, walked: List<WalkedFile>) {
+        val ids = HashMap<String, String>()
+        for (file in walked) {
+            val tracked = folder.files[file.relPath] ?: continue
+            val id = file.documentId ?: continue
+            ids[file.relPath] = id
+            if (tracked.documentId != id) folder.files[file.relPath] = tracked.copy(documentId = id)
+        }
+        folder.pending.replaceAll { ev ->
+            val id = ids[ev.relPath]
+            if (id == null || id == ev.documentId || ev.verb == ActivityVerb.REMOVED) ev else ev.copy(documentId = id)
+        }
+    }
+
+    /**
+     * Earlier versions left waiting changes at a name their file no longer has. They can never go, and
+     * a rename would hold every later change there. Text among them may not have gone under the file's
+     * new name, so this look reads that file again.
      */
     private fun dropLeftBehind(folder: FolderRecord) {
-        val left = folder.pending.filter {
-            it.kind.isTextKind() && it.verb != ActivityVerb.REMOVED && it.relPath !in folder.files
-        }
+        val left = folder.pending.filter { it.verb != ActivityVerb.REMOVED && it.relPath !in folder.files }
         if (left.isEmpty()) return
         folder.pending.removeAll(left)
         val hashes = left.filter { it.delivery == DeliveryMode.CONTENT }.mapNotNull { it.contentHash }
@@ -2126,8 +2210,9 @@ class FolderEngine(
     /**
      * A folder's changes that can go now, oldest first. The journal ignores a note change older than
      * the one it holds, so a change waits until the one before it on each of its paths can go in the
-     * same upload. A removal has no such check, so a document's has its place too. A document's content
-     * goes after any note text waiting at its name.
+     * same upload. A removal has no such check, and takes away whatever note is there, so any file's has
+     * its place too, and so does the rename that says which name to remove. A document's content goes
+     * after any note text waiting at its name.
      */
     private fun readyChanges(folder: FolderRecord, nowMs: Long): List<PendingEvent> {
         if (!folder.canDeliverPending() || folder.attention != null) return emptyList()
@@ -2202,7 +2287,7 @@ class FolderEngine(
         val inWindow = ready.filter { it.window == bestWindow }
         val candidates = stuckNote(folder, inWindow)?.let { listOf(it) } ?: inWindow
 
-        // Paths of notes with a change left out here: their newer ones wait too.
+        // Paths with an ordered change left out here: their newer ones wait too.
         val leftOut = HashSet<String>()
         val droppedIds = HashSet<String>()
         val missingPaths = LinkedHashSet<String>()
@@ -2243,7 +2328,7 @@ class FolderEngine(
                         folder.pending[index] = ev.copy(retryAtMs = nowMs + RETRY_MS.first())
                         dirty = true
                     }
-                    if (ev.kind == FileKind.NOTE) leftOut.addAll(ev.paths())
+                    if (ev.isOrdered()) leftOut.addAll(ev.paths())
                     continue
                 }
                 if (existence != FileExistence.Present) {
@@ -2361,7 +2446,7 @@ class FolderEngine(
                         )
                         continue
                     }
-                    folder.leftNames.recordLeft(ev)
+                    folder.leftNames.recordLeft(ev, supported.noteExtensions)
                     if (ev.backfill) completedBackfill++
                     itemsTaken++
                     lastTaken = nowMs

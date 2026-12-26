@@ -420,8 +420,8 @@ data class FolderRecord(
     val files: MutableMap<String, TrackedFile> = LinkedHashMap(),
     val pending: MutableList<PendingEvent> = ArrayList(),
     /**
-     * When a note or document last left a name, for the names the journal has seen one leave. The
-     * journal skips a change with a time it has already had.
+     * When a file last left a name that a note can have, for the names the journal has seen one leave.
+     * The journal skips a change with a time it has already had.
      */
     val leftNames: MutableMap<String, Long> = LinkedHashMap(),
     val photoPathOptedIn: Boolean? = null,
