@@ -77,6 +77,7 @@ class PhoneTwoSidesTest {
     private var crease: Pair<Float, Float>? = null
     private lateinit var inputMode: InputModeManager
     private var paired by mutableStateOf(true)
+    private var waiting by mutableStateOf(false)
     private var journalOpen by mutableStateOf(false)
     private var asked by mutableStateOf(0L)
     private var sent by mutableStateOf<Pair<Long, PhoneRoute>?>(null)
@@ -124,7 +125,8 @@ class PhoneTwoSidesTest {
             defaultDetailStatus = if (paired) {
                 PhoneDefaultDetailStatus.Paired(PhoneStatusSnapshot(status, emptyList()))
             } else {
-                PhoneDefaultDetailStatus.Unpaired()
+                val sources = if (waiting) listOf(audioOn()) else emptyList()
+                PhoneDefaultDetailStatus.Unpaired(PhoneStatusSnapshot(status, sources))
             },
             onToggle = { _, _ -> },
             onStartObserving = {},
@@ -482,6 +484,44 @@ class PhoneTwoSidesTest {
         tag("phoneHideHome").performClick()
         tag("phoneShowHome").assertIsDisplayed()
         tag("phoneDefaultDetail").assertIsDisplayed()
+    }
+
+    /** Without a journal but with memories waiting, status is what the right side rests on. */
+    @Test
+    fun statusAtRestStandsWhereStatusOnTopDoes() {
+        waiting = true
+        start()
+        for (width in listOf(660, 1280)) {
+            resize(DpSize(width.dp, 800.dp))
+            tag("statusPill").performClick()
+            val onTop = tag("intakeRow-audio").getBoundsInRoot()
+            tag("phoneCloseTop").performClick()
+            paired = false
+            composeRule.waitForIdle()
+            tag("phoneOnTop").assertDoesNotExist()
+            val heading = tag("phoneDefaultStatusHeading").getBoundsInRoot()
+            assertEquals("left at $width", onTop.left.value, heading.left.value, 1f)
+            val row = tag("waitingRow-audio").getBoundsInRoot()
+            assertEquals("right at $width", onTop.right.value, row.right.value, 1f)
+            val create = tag("statusPaneCreate").getBoundsInRoot()
+            assertEquals("button at $width", onTop.left.value, create.left.value, 1f)
+            assertEquals(minOf(372f, (onTop.right - onTop.left).value), (create.right - create.left).value, 1f)
+            val connect = tag("statusPaneConnect").getBoundsInRoot()
+            assertEquals(create.left.value, connect.left.value, 1f)
+            assertEquals(create.right.value, connect.right.value, 1f)
+            paired = true
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun thePageAboutHavingNoJournalKeepsTheWholeRightSide() {
+        size = DpSize(1280.dp, 800.dp)
+        paired = false
+        start()
+        val side = tag("phoneRightSide").getBoundsInRoot()
+        val page = tag("phoneDefaultDetail").getBoundsInRoot()
+        assertEquals(page.left.value - side.left.value, side.right.value - page.right.value, 1f)
     }
 
     @Test

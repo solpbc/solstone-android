@@ -130,7 +130,10 @@ private fun WelcomeActions(
             style = MaterialTheme.typography.bodyLarge,
             fontSize = if (compactVertical) 15.sp else 17.sp,
         )
-        val action = Modifier.widthIn(max = 372.dp).fillMaxWidth().heightIn(min = if (compactVertical) 48.dp else 50.dp)
+        val action = Modifier
+            .widthIn(max = ShellMetrics.journalActionMaxWidth)
+            .fillMaxWidth()
+            .heightIn(min = if (compactVertical) 48.dp else 50.dp)
         val label = MaterialTheme.typography.bodyLarge.copy(
             fontSize = if (compactVertical) 16.sp else 17.sp,
             fontWeight = FontWeight.SemiBold,

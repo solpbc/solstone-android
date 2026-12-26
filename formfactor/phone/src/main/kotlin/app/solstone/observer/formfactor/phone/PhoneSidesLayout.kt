@@ -352,6 +352,17 @@ private fun pageIndent(side: Dp): Dp {
     return if (side - BAR_TITLE_START - margin >= PAGE_COLUMN_MIN) BAR_TITLE_START - margin else 0.dp
 }
 
+/** Where a page's rows go on the right side, the same on top of it and at rest. */
+@Composable
+internal fun PhonePageColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(start = pageIndent(maxWidth)).widthIn(max = PAGE_MAX_WIDTH).fillMaxHeight(),
+            content = content,
+        )
+    }
+}
+
 /** A page open on top of the right side: its bar holds the X and, where the page has none, its title. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -384,10 +395,8 @@ internal fun PhonePageOnTop(
                 },
                 windowInsets = WindowInsets.statusBars,
             )
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.padding(start = pageIndent(maxWidth)).widthIn(max = PAGE_MAX_WIDTH).fillMaxHeight()) {
-                    CompositionLocalProvider(LocalTitleInBar provides (title != null)) { content() }
-                }
+            PhonePageColumn(Modifier.weight(1f)) {
+                CompositionLocalProvider(LocalTitleInBar provides (title != null)) { content() }
             }
         }
     }

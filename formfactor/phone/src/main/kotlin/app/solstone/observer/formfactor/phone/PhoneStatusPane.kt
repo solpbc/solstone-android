@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -191,6 +192,7 @@ internal fun PhoneUnpairedStatusContent(
             onClick = onCreateJournal,
             colors = solstonePrimaryButtonColors(),
             modifier = Modifier
+                .widthIn(max = ShellMetrics.journalActionMaxWidth)
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .testTag("statusPaneCreate"),
@@ -203,6 +205,7 @@ internal fun PhoneUnpairedStatusContent(
         onClick = onConnectJournal,
         colors = solstoneWarmTextButtonColors(),
         modifier = Modifier
+            .widthIn(max = ShellMetrics.journalActionMaxWidth)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag("statusPaneConnect"),

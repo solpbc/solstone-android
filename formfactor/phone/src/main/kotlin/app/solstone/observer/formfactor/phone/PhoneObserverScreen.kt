@@ -646,6 +646,8 @@ private fun PhoneObserverSides(
         hiddenBefore = homeHidden
     }
     val hasImportWaiting = importState.rows.isNotEmpty() || importState.interrupted
+    val statusAtRest = !(defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired &&
+        !defaultDetailStatus.hasWaiting && !hasImportWaiting)
     val statusContentVisible = phoneStatusContentVisible(
         sheetOpen = statusOpen && (!two || top == null),
         pairingOpen = pairingOpen,
@@ -1093,7 +1095,10 @@ private fun PhoneObserverSides(
                     showHomeFocus = showHomeFocusRequester,
                     onShowHome = withHaptic { memory = memory.copy(homeHidden = false) },
                 ) {
-                    if (two && !journalRests) detailPane(null, modifier)
+                    if (two && !journalRests) {
+                        // Status stands where every page on top does. The page about having no journal centers itself.
+                        if (statusAtRest) PhonePageColumn { detailPane(null, modifier) } else detailPane(null, modifier)
+                    }
                     journal(journalPlace)
                 }
             },

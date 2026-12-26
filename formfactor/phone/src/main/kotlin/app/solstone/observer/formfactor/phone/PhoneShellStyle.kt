@@ -64,6 +64,9 @@ object ShellMetrics {
     val statusPaneMinWidth = 240.dp
     val statusPaneMaxWidth = 400.dp
 
+    /** The widest a button for creating or connecting a journal gets, so it stays a button on a wide page. */
+    val journalActionMaxWidth = 372.dp
+
     /** Between two tiles, and between two cards. */
     val gutter = 12.dp
 
