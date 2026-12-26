@@ -10,6 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - security fix. if the connection ended with the dashboard open, another app on your phone could receive a pending dashboard request. the old address couldn't give it access to your journal. your journal can't tell if this happened.
 - a change could go through twice if the connection dropped while you saved it. your phone now keeps the same identifier on a retry.
+- on a small phone or with large text, buttons and labels now move to a new line instead of breaking inside a word or being cut off.
+- in Thai, Burmese and Chinese, the description on a source's tile now keeps the size you chose. before, it could shrink to about half that size.
 
 ### Changed
 

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- the message about what needs attention can now take three lines instead of two. before, in languages with longer words, such as German, its end could be cut off.
+- a label such as "phone checked in" now stays readable. before, it could be squeezed to a letter or two per line.
+
 ## [1.0.7] - 2026-12-24
 
 ### Added
