@@ -872,6 +872,10 @@ android.glow.state.send.conflict.count =
        *[other] glow { $count }개를 내 저널에 추가하지 못해 이 기기에 남아 있습니다.
     }
 
+android.home.hide = 홈 숨기기
+
+android.home.show = 홈 보기
+
 android.import.add.journal = 내 저널에 추가하시겠습니까?
 
 android.import.add.journal.n2 = 내 저널에 추가
