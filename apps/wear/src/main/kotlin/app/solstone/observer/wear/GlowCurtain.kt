@@ -281,6 +281,7 @@ internal class GlowCurtain(
         }
         for (label in listOf(WatchMessage.GLOW_TITLE, WatchMessage.GLOW_GUIDE, WatchMessage.GLOW_HELP, WatchMessage.GLOW_FINISH, WatchMessage.GLOW_ENTRY)) {
             body.addView(TextView(host).apply {
+                keepKoreanWords()
                 text = copy.text(label)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -289,6 +290,7 @@ internal class GlowCurtain(
             })
         }
         body.addView(Button(host).apply {
+            keepKoreanWords()
             text = copy.text(WatchMessage.GLOW_OK)
             isAllCaps = false
             backgroundTintList = android.content.res.ColorStateList.valueOf(0xffffcc80.toInt())
@@ -494,6 +496,7 @@ internal class GlowCurtain(
             scene?.landed(text)
             if (text.length > 24 || !ValueAnimator.areAnimatorsEnabled()) {
                 panelView = TextView(host).also {
+                    it.keepKoreanWords()
                     it.gravity = Gravity.CENTER
                     it.setTextColor(Color.WHITE)
                     it.setPadding(width / 7, 0, width / 7, 0)

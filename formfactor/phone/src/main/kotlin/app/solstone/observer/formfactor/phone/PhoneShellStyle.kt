@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -270,4 +272,27 @@ private val SOLSTONE_TYPOGRAPHY: Typography = run {
     )
 }
 
-fun solstoneTypography(): Typography = SOLSTONE_TYPOGRAPHY
+private val koreanTypography by lazy {
+    val base = SOLSTONE_TYPOGRAPHY
+    fun TextStyle.keepWords() = copy(lineBreak = LineBreak.Simple.copy(wordBreak = LineBreak.WordBreak.Phrase))
+    base.copy(
+        displayLarge = base.displayLarge.keepWords(),
+        displayMedium = base.displayMedium.keepWords(),
+        displaySmall = base.displaySmall.keepWords(),
+        headlineLarge = base.headlineLarge.keepWords(),
+        headlineMedium = base.headlineMedium.keepWords(),
+        headlineSmall = base.headlineSmall.keepWords(),
+        titleLarge = base.titleLarge.keepWords(),
+        titleMedium = base.titleMedium.keepWords(),
+        titleSmall = base.titleSmall.keepWords(),
+        bodyLarge = base.bodyLarge.keepWords(),
+        bodyMedium = base.bodyMedium.keepWords(),
+        bodySmall = base.bodySmall.keepWords(),
+        labelLarge = base.labelLarge.keepWords(),
+        labelMedium = base.labelMedium.keepWords(),
+        labelSmall = base.labelSmall.keepWords(),
+    )
+}
+
+fun solstoneTypography(korean: Boolean = false): Typography =
+    if (korean) koreanTypography else SOLSTONE_TYPOGRAPHY

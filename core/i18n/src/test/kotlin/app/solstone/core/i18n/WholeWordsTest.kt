@@ -21,6 +21,12 @@ class WholeWordsTest {
     }
 
     @Test
+    fun koreanMeasurementsKeepTheCountAndItsSuffixTogether() {
+        assertEquals(listOf("지난", "5개월", "동안"), words("지난 5개월 동안", "ko-KR"))
+        assertEquals(listOf("지난", "\u20685\u2069개월"), words("지난 \u20685\u2069개월", "ko"))
+    }
+
+    @Test
     fun aHyphenatedWordStaysWhole() {
         assertEquals(listOf("berhenti", "tiba-tiba"), words("berhenti tiba-tiba", "id"))
         assertEquals(listOf("a", "last-minute", "change"), words("a last-minute change", "en"))

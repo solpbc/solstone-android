@@ -467,6 +467,7 @@ class WebTileActivity : SolstoneTileActivity() {
         content = FrameLayout(this)
         spinner = ProgressBar(this)
         noticeView = TextView(this).apply {
+            keepKoreanWords()
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             val pad = (32 * dp).toInt()

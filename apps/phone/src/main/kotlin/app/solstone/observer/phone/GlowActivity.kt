@@ -383,6 +383,7 @@ class GlowActivity : Activity(), ServiceConnection {
         val input = if (key.startsWith("state.camera")) "camera" else "mic"
         dismissNotice(input)
         val view = TextView(this).apply {
+            keepKoreanWords()
             tag = input
             text = noticeText(key)
             setTextColor(Color.WHITE)
@@ -460,6 +461,7 @@ class GlowActivity : Activity(), ServiceConnection {
         }
         root.addView(touch)
         editor = EditText(this).apply {
+            keepKoreanWords()
             isSaveEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
@@ -671,5 +673,11 @@ class GlowActivity : Activity(), ServiceConnection {
     companion object {
         private const val REQ_INITIAL_PERMISSIONS = 101
         private const val REQ_VOICE_PERMISSION = 102
+    }
+}
+
+internal fun TextView.keepKoreanWords() {
+    if (android.os.Build.VERSION.SDK_INT >= 33 && textLocale.language == "ko") {
+        lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
     }
 }

@@ -38,6 +38,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val pillText = TextView(context).apply {
+        keepKoreanWords()
         textSize = 13f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(ALERT)
@@ -75,6 +76,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
     private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val nextStep = text(13f, CALM)
     private fun panelButton() = Button(context).apply {
+        keepKoreanWords()
         isAllCaps = false
         textSize = 14f
         setTextColor(CREAM)
@@ -87,6 +89,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
     private val notes = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     private val action = Button(context).apply {
+        keepKoreanWords()
         isAllCaps = false
         textSize = 16f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -345,7 +348,11 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         wholeWords(text.toString(), paint.textLocale).maxOfOrNull { kotlin.math.ceil(paint.measureText(it)) } ?: 0f
     private fun rule() = View(context).apply { setBackgroundColor(HAIRLINE); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     private fun ruleParams() = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(9); bottomMargin = dp(7) }
-    private fun text(size: Float, color: Int) = TextView(context).apply { textSize = size; setTextColor(color) }
+    private fun text(size: Float, color: Int) = TextView(context).apply {
+        keepKoreanWords()
+        textSize = size
+        setTextColor(color)
+    }
     private fun setIfChanged(view: TextView, value: String) { if (view.text.toString() != value) view.text = value }
     private fun dp(value: Int) = kotlin.math.ceil(value * resources.displayMetrics.density).toInt()
     private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
@@ -372,3 +379,9 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
  */
 internal fun headlineSize(full: Float, least: Float, room: Int, longestWord: Float): Float =
     if (longestWord <= room) full else (full * room / longestWord).coerceIn(minOf(least, full), full)
+
+internal fun TextView.keepKoreanWords() {
+    if (android.os.Build.VERSION.SDK_INT >= 33 && textLocale.language == "ko") {
+        lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+    }
+}

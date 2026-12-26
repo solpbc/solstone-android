@@ -13,7 +13,10 @@ import java.util.Locale
 fun wordSafeBreaks(text: String, locale: Locale): List<Int> {
     val lines = BreakIterator.getLineInstance(locale).apply { setText(text) }
     return generateSequence { lines.next().takeIf { it != BreakIterator.DONE } }
-        .filter { it == text.length || text[it - 1] != '-' }
+        .filter { end ->
+            end == text.length || (text[end - 1] != '-' &&
+                (locale.language != "ko" || text[end - 1].isWhitespace()))
+        }
         .toList()
 }
 

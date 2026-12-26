@@ -59,6 +59,7 @@ internal class GlowMenu(
     }
 
     private fun button(label: String, action: () -> Unit) = TextView(context).apply {
+        keepKoreanWords()
         // The mark that more follows stays on its word's line.
         text = label.replace(" …", "\u00A0…")
         textSize = 12f
@@ -75,6 +76,7 @@ internal class GlowMenu(
     }
 
     private fun pill(label: String) = TextView(context).apply {
+        keepKoreanWords()
         text = label
         textSize = 11f
         setTextColor(0xffd5dbe5.toInt())
@@ -165,6 +167,7 @@ internal class GlowMenu(
         list.drop(4).forEach { line(choice(it)) }
         if (parent == null && recent.isNotEmpty()) {
             column.addView(TextView(context).apply {
+                keepKoreanWords()
                 text = copy.text(WatchMessage.GLOW_RECENT)
                 textSize = 11f
                 gravity = Gravity.CENTER

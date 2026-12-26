@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -37,7 +38,7 @@ fun PhoneTheme(variant: ThemeVariant, content: @Composable () -> Unit) {
         // platform default face.
         MaterialTheme(
             colorScheme = scheme,
-            typography = solstoneTypography(),
+            typography = solstoneTypography(LocalConfiguration.current.locales[0]?.language == "ko"),
             content = content,
         )
     }
