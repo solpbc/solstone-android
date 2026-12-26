@@ -671,13 +671,13 @@ android.gap.seen = terlihat
 
 android.gap.some.what.shared.didn.t = sebagian dari yang Anda bagikan tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.since.weekdayname = sebagian dari yang Anda bagikan sejak { $earliest } tidak sampai ke jurnal Anda.
+android.gap.some.what.shared.since.weekdayname = sebagian dari yang Anda bagikan sejak hari { $earliest } tidak sampai ke jurnal Anda.
 
 android.gap.some.what.shared.since.yesterday = sebagian dari yang Anda bagikan sejak kemarin tidak sampai ke jurnal Anda.
 
 android.gap.some.what.shared.today.didn = sebagian dari yang Anda bagikan hari ini tidak sampai ke jurnal Anda.
 
-android.gap.some.what.shared.weekdayname.day = sebagian yang Anda bagikan pada { $day } tidak masuk ke jurnal Anda.
+android.gap.some.what.shared.weekdayname.day = sebagian dari yang Anda bagikan pada hari { $day } tidak sampai ke jurnal Anda.
 
 android.gap.some.what.shared.yesterday.didn = sebagian dari yang Anda bagikan kemarin tidak sampai ke jurnal Anda.
 
@@ -1921,7 +1921,7 @@ android.setup.local.devices = di tampilan jaringan, gulir ke bagian perangkat da
 
 android.setup.local.have = saya sudah punya jurnal
 
-android.setup.local.history = hubungkan jurnal Anda terlebih dahulu agar Anda hanya perlu memilih seberapa jauh ke belakang satu kali.
+android.setup.local.history = hubungkan jurnal Anda terlebih dahulu agar Anda cukup satu kali memilih seberapa jauh ke belakang.
 
 android.setup.local.injournal = di jurnal Anda
 
@@ -2003,7 +2003,7 @@ android.shelf.forget.journal.n2 = lupakan jurnal ini?
 
 android.shelf.free.open.source.from.f = bebas dan sumber terbuka, dari F-Droid
 
-android.shelf.gap.record = item bagian yang kosong
+android.shelf.gap.record = daftar bagian yang kosong
 
 android.shelf.get.help = dapatkan bantuan
 
@@ -2226,7 +2226,7 @@ android.source.other.sources.stopped.unexpectedly = sumber lain berhenti tiba-ti
 
 android.source.paused = dijeda
 
-android.source.paused.resume.start.intake.again = Anda menjeda ini. lanjutkan untuk memulai penerimaan lagi.
+android.source.paused.resume.start.intake.again = Anda menjeda ini. lanjutkan untuk menerima lagi.
 
 android.source.permissions.needed = izin diperlukan
 
@@ -2277,7 +2277,7 @@ android.source.subline.location = tempat yang Anda kunjungi
 
 android.source.subline.screen = yang ada di layar Anda
 
-android.source.taking = sedang menerima
+android.source.taking = menerima
 
 android.source.taking.tile.off.home.does = mengeluarkan petak dari beranda tidak menonaktifkan sumbernya. ini hanya membuat beranda berisi yang benar-benar Anda lihat.
 
@@ -3150,7 +3150,7 @@ android.wear.open.solstone = buka solstone
 
 android.wear.open.watch.settings = buka Setelan jam tangan
 
-android.wear.phone.checked.in = ponsel sudah kontak
+android.wear.phone.checked.in = kontak terakhir ponsel
 
 android.wear.ready = siap
 
