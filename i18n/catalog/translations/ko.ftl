@@ -76,7 +76,7 @@ android.addmore.best.on.computer = 컴퓨터에서 하는 것이 가장 좋음
 
 android.addmore.browse.all.importers = 내 저널의 모든 가져오기 도구 둘러보기
 
-android.addmore.devices.unavailable = 지금은 페어링된 다른 기기를 읽지 못했습니다.
+android.addmore.devices.unavailable = 지금은 페어링된 다른 기기 목록을 읽지 못했습니다.
 
 android.addmore.fallback.import = 내 저널의 가져오기
 
@@ -90,11 +90,11 @@ android.addmore.loading = 내 저널을 확인하는 중…
 
 android.addmore.needsjournal = 저널 필요
 
-android.addmore.offline.note = 지금은 내 저널에 연결할 수 없습니다. 이 휴대전화의 소스는 여전히 작동하며, 연결이 돌아오면 내 저널을 열 수 있습니다.
+android.addmore.offline.note = 지금은 내 저널에 연결할 수 없습니다. 이 휴대전화의 소스는 여전히 작동하며, 다시 연결되면 내 저널을 열 수 있습니다.
 
 android.addmore.search.clear = 검색 지우기
 
-android.addmore.search.empty = "{ $query }"에 일치하는 항목이 없습니다.
+android.addmore.search.empty = "{ $query }" 검색어와 일치하는 항목이 없습니다.
 
 android.addmore.search.placeholder = 소스, 앱 또는 형식 검색
 
@@ -407,7 +407,7 @@ android.folders.photos.choose.in.journal = 가져올 내용 선택
 
 android.folders.photos.export.generic = 사진 내보내기인 것 같습니다. 자세한 내용은 내 저널을 여세요.
 
-android.folders.photos.export.takeout = Google Takeout 내보내기인 것 같습니다. 자세한 내용은 내 저널을 여세요.
+android.folders.photos.export.takeout = Google 테이크아웃 내보내기인 것 같습니다. 자세한 내용은 내 저널을 여세요.
 
 android.folders.photos.future.only.held.out.note = 앞으로 추가되는 새 사진에 적용됩니다. 이전 사진은 직접 스캔해 들어올 사진을 선택하지 않으면 그대로 유지됩니다.
 
@@ -433,7 +433,7 @@ android.folders.photos.include.older.none = 이 범위에는 선택된 사진이
 
 android.folders.photos.interpretation = 이 폴더의 종류
 
-android.folders.photos.interpretation.note = 개인 사진 모음에서는 내 저널이 이 폴더에 있는 촬영 날짜가 있는 사진 중에서 선택합니다. 혼합 폴더에서는 촬영 날짜가 있고 카메라 폴더에 있거나, 촬영 날짜와 함께 긍정적인 평점, 캡션 또는 키워드가 있는 사진이 아니면 제외합니다. 내 저널에서 제외된 사진을 검토하고 조건에 맞는 사진을 포함할 수 있습니다. 스크린샷은 사진 선택에서 제외됩니다.
+android.folders.photos.interpretation.note = 개인 사진 모음에서는 내 저널이 이 폴더에 있는 사진 중 촬영 날짜가 있는 사진에서 선택합니다. 혼합 폴더에서는 촬영 날짜가 있고 카메라 폴더에 있거나, 촬영 날짜와 함께 긍정적인 평점, 캡션 또는 키워드가 있는 사진이 아니면 제외합니다. 내 저널에서 제외된 사진을 검토하고 조건에 맞는 사진을 포함할 수 있습니다. 스크린샷은 사진 선택에서 제외됩니다.
 
 android.folders.photos.keep.originals = 전체 크기 사진 파일 보관
 
@@ -778,11 +778,11 @@ android.glow.remove.body = 이 glow를 이 기기에서 삭제하므로 내 저�
 
 android.glow.remove.body.many = 이 glow들을 이 기기에서 삭제하므로 내 저널에 도착하지 않습니다. 되돌릴 수 없습니다.
 
-android.glow.remove.title = 이 glow를 제거하시겠습니까?
+android.glow.remove.title = 이 glow를 삭제하시겠습니까?
 
 android.glow.remove.title.count =
     { $count ->
-       *[other] glow { $count }개를 제거하시겠습니까?
+       *[other] glow { $count }개를 삭제하시겠습니까?
     }
 
 android.glow.settings.allow.access = 접근 허용
@@ -920,7 +920,7 @@ android.import.imports.wait.until.journal.updated = 내 저널이 업데이트�
 
 android.import.journal = 내 저널에 도착했습니다.
 
-android.import.journal.couldn.t.accept = 내 저널이 이 항목을 받을 수 없었습니다.
+android.import.journal.couldn.t.accept = 내 저널이 이 항목을 받지 못했습니다.
 
 android.import.journal.stopped.accepting.device.imports = 내 저널이 이 기기를 더 이상 허용하지 않습니다. 다시 페어링할 때까지 가져오기는 여기에서 대기합니다.
 
