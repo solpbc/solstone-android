@@ -5,6 +5,7 @@ package app.solstone.observer.formfactor.phone
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.NOTICE_STATE_LOCKED
 import app.solstone.core.push.NOTICE_STATE_NOT_READY
@@ -250,9 +251,6 @@ data class PhoneHeldSegmentsBinding(
 
 val LocalPhoneHeldSegments = compositionLocalOf { PhoneHeldSegmentsBinding() }
 
-private val heldSegmentDateFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-
 internal const val HELD_DELETE_ACTION_KEY = "android.technical.held.delete"
 internal const val HELD_DELETE_TITLE_KEY = "android.technical.held.remove.title"
 internal const val HELD_DELETE_BODY_KEY = "android.technical.held.delete.body"
@@ -342,12 +340,14 @@ fun PhoneTechnicalDetailsPane(
                             .testTag("technicalHeldRemoveError"),
                     )
                 }
+                val locale = phoneLocale()
                 effectiveHeld.forEachIndexed { index, item ->
                     if (index > 0) PaneRowDivider()
-                    val formattedTime = remember(item.capturedEpochMs) {
-                        Instant.ofEpochMilli(item.capturedEpochMs)
-                            .atZone(ZoneId.systemDefault())
-                            .format(heldSegmentDateFormatter)
+                    val formattedTime = remember(item.capturedEpochMs, locale) {
+                        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+                            .withLocale(locale)
+                            .withZone(ZoneId.systemDefault())
+                            .format(Instant.ofEpochMilli(item.capturedEpochMs))
                     }
                     val detailLine = buildList {
                         add(formattedTime)

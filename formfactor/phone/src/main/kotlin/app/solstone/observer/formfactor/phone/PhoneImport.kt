@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
 
 import android.content.Context
@@ -1212,8 +1213,11 @@ private fun ImportItemRow(row: PhoneImportRow, actions: PhoneImportActions, onAs
         if (!LocalJournalConfirmed.current && (row.kind == ImportRowKind.WAITING || row.kind == ImportRowKind.GOING_AGAIN)) {
             val details = listOfNotNull(
                 row.savedAtMs?.takeIf { it > 0L }?.let {
-                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-                        .format(java.util.Date(it))
+                    java.text.DateFormat.getDateTimeInstance(
+                        java.text.DateFormat.SHORT,
+                        java.text.DateFormat.SHORT,
+                        phoneLocale(),
+                    ).format(java.util.Date(it))
                 },
                 row.bytesTotal.takeIf { it > 0L }?.let { formatPhoneByteSize(it, context) },
             )
