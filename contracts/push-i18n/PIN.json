@@ -1,7 +1,7 @@
 {
   "repository": "solpbc/solstone-journal",
-  "commit": "72ea644ac98a535d92208380aedb4263028b6583",
-  "path": "contracts/push-i18n/r5",
-  "manifest_sha256": "1d9bd61e993a4adbe57cf5871265cfcde1b92f21d10fe04dd7f229f317192b9c",
-  "catalog_revision": 5
+  "commit": "7fd5878c36beeb1d6463e10eeae4ae36e065fdb2",
+  "path": "contracts/push-i18n/r6",
+  "manifest_sha256": "95e58a91d98144f27e1cce40cea0ffc31f4819cfebe022a3ea7eda3ac701e3e6",
+  "catalog_revision": 6
 }

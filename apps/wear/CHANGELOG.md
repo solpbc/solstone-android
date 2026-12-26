@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- the solstone app on your watch now comes in Indonesian.
+
 ## [1.0.8] - 2026-12-26
 
 ### Fixed

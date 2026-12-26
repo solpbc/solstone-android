@@ -359,7 +359,13 @@ tasks.register("checkPushPresentationPackaging") {
             if (pushDump.contains("en-rGB") || pushDump.contains("en-GB")) {
                 throw GradleException("Found forbidden 'en-rGB' in push presentation resources of ${apk.name}")
             }
-            for (qualifier in listOf("de", "en-rUS", "es-r419", "fr", "hi", "it", "my", "pt-rBR", "te", "th", "b+zh+Hans")) {
+            // The renderer reads this string to choose the language. Without a language's copy, its pushes show in English.
+            val localeDump = resourceDump.split("resource ").firstOrNull { it.contains("string/push_catalog_locale") }
+                ?: throw GradleException("push_catalog_locale missing from ${apk.name}")
+            for (qualifier in listOf("de", "en-rUS", "es-r419", "fr", "hi", "in", "it", "my", "pt-rBR", "te", "th", "b+zh+Hans")) {
+                if (!localeDump.contains("($qualifier)")) {
+                    throw GradleException("Expected '$qualifier' configuration missing from push_catalog_locale of ${apk.name}")
+                }
                 if (!pushDump.contains("($qualifier)")) {
                     throw GradleException("Expected '$qualifier' configuration missing from push presentation resources of ${apk.name}")
                 }

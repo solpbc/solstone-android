@@ -8,12 +8,23 @@ def string_pool_size(text):
     # Android's modified UTF-8 encodes supplementary code points in six bytes.
     return max(len(text.encode('utf-8'))+2*sum(ord(c)>0xffff for c in text),len(text.encode('utf-16-le'))//2)
 
+def locale_tag(qualifier):
+    tag=qualifier[2:].replace('+','-') if qualifier.startswith('b+') else qualifier.replace('-r','-')
+    # Android names Indonesian resource folders with the older code.
+    return 'id' if tag=='in' else tag
+
+def locale_qualifier(tag):
+    if tag=='id':return 'in'
+    parts=tag.split('-')
+    if len(parts)>2 or (len(parts)>1 and (parts[1].isdigit() or len(parts[1])==4)):return 'b+'+'+'.join(parts)
+    return parts[0]+('-r'+parts[1] if len(parts)>1 else '')
+
 def generate(root, native_text, quote):
     generated=root/'i18n/generated';res=generated/'android/android-phone'
     if not res.exists():return
     for folder in res.glob('values*'):
         if not folder.is_dir():continue
-        qualifier=folder.name[7:]; tag=qualifier[2:].replace('+','-') if qualifier.startswith('b+') else qualifier.replace('-r','-')
+        tag=locale_tag(folder.name[7:])
         if folder.name in ('values','values-en-rUS'):
             p=folder/'strings.xml';p.write_text(p.read_text().replace('\u2068','').replace('\u2069',''))
         aliases=json.loads((root/'i18n/native-aliases.json').read_text())
@@ -23,15 +34,14 @@ def generate(root, native_text, quote):
         (folder/'catalog_locale.xml').write_text('<resources><string name="phone_catalog_locale" translatable="false">'+(tag or 'en-US')+'</string></resources>\n')
     locales=[]
     for folder in sorted(res.glob('values-*')):
-        q=folder.name[7:];locales.append(q[2:].replace('+','-') if q.startswith('b+') else q.replace('-r','-'))
+        locales.append(locale_tag(folder.name[7:]))
     (res/'xml').mkdir(exist_ok=True)
     (res/'xml/phone_locales_config.xml').write_text('<locale-config xmlns:android="http://schemas.android.com/apk/res/android">'+''.join('<locale android:name="'+tag+'" />' for tag in locales)+'</locale-config>\n')
     (generated/'phone-locales.json').write_text(json.dumps(locales,indent=2)+'\n')
     push=generated/'push-locales/res'
     source=json.loads((root/'contracts/push-i18n/production/ir.json').read_text())
     for tag in source['locales']:
-        parts=tag.split('-');q='b+'+'+'.join(parts) if len(parts)>2 or (len(parts)>1 and (parts[1].isdigit() or len(parts[1])==4)) else parts[0]+('-r'+parts[1] if len(parts)>1 else '')
-        for folder in (['values'] if tag==source['source_locale'] else [])+['values-'+q]:
+        for folder in (['values'] if tag==source['source_locale'] else [])+['values-'+locale_qualifier(tag)]:
             d=push/folder;d.mkdir(parents=True,exist_ok=True)
             (d/'push_catalog_locale.xml').write_text('<resources><string name="push_catalog_locale" translatable="false">'+tag+'</string></resources>\n')
     elements={el.attrib['name']:el for el in ET.parse(res/'values/strings.xml').getroot()}

@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- the solstone app on android now comes in Indonesian.
+
 ### Changed
 
 - on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. status, settings and your sources open over your journal, and closing them brings you back to where you were.

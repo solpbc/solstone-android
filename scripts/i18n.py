@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from i18n_phone import locale_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = ROOT / 'i18n/catalog'
@@ -37,7 +38,7 @@ def preview_inputs():
     inputs={}
     for folder in sorted(res.glob('values-*')):
         qualifier=folder.name[7:]
-        tag=qualifier[2:].replace('+','-') if qualifier.startswith('b+') else qualifier.replace('-r','-')
+        tag=locale_tag(qualifier)
         table={el.attrib['name']:native_text(el.text or '') for el in ET.parse(folder/'strings.xml').getroot() if el.tag=='string'}
         strings={id:table['m'+id.encode().hex()] for id in ['android.wear.app.name','android.wear.start.a.session','android.wear.open']}
         value={'strings':strings,'tile_source_sha256':hashlib.sha256((ROOT/'apps/wear/src/main/kotlin/app/solstone/observer/wear/WatchTileService.kt').read_bytes()).hexdigest()}
@@ -90,8 +91,7 @@ def main():
         p.write_text(p.read_text().replace('\u2068','').replace('\u2069',''))
     locales=[]
     for folder in sorted(res.glob('values-*')):
-        qualifier=folder.name[7:]
-        locales.append(qualifier[2:].replace('+','-') if qualifier.startswith('b+') else qualifier.replace('-r','-'))
+        locales.append(locale_tag(folder.name[7:]))
     (res/'xml').mkdir(exist_ok=True)
     (res/'xml/locales_config.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n'+''.join(f'    <locale android:name="{tag}" />\n' for tag in locales)+'</locale-config>\n')
     (GENERATED/'locales.json').write_text(json.dumps(locales,indent=2)+'\n')

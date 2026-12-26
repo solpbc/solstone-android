@@ -269,7 +269,7 @@ class HomeBarInEveryLanguageTest {
     )
 
     private companion object {
-        val LANGUAGES = setOf("de", "en-US", "es-419", "fr", "hi", "it", "my", "pt-BR", "te", "th", "zh-Hans")
+        val LANGUAGES = setOf("de", "en-US", "es-419", "fr", "hi", "id", "it", "my", "pt-BR", "te", "th", "zh-Hans")
 
         /** Where two sides start, and the largest text that keeps them, on a small tablet and a large one. */
         val WINDOWS = listOf(Window(660, 1f), Window(756, 1.3f), Window(1280, 1.3f))
