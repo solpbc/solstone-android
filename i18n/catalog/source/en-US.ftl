@@ -172,8 +172,8 @@ android.about.solstone.comes.with.no.warranty = solstone comes with no warranty,
 android.about.solstone.open.source.under.agpl = solstone is open source, under the AGPL.
 android.about.what.app = what is in this app
 android.calendar.add.these.journal = add these to your journal
-android.calendar.all.only.history.phone.s = all is only the history this phone's calendar has stored, not everything in the account.
-android.calendar.all.phone = all on this phone
+android.calendar.all.only.history.phone.s = all is only the history this device's calendar has stored, not everything in the account.
+android.calendar.all.phone = all on this device
 android.calendar.allow.calendar = allow calendar
 android.calendar.allow.calendar.access.preview.events = allow calendar access to preview your events. nothing is added until you confirm.
 android.calendar.bringing.state.importcompleted.state.importtotal =
@@ -181,7 +181,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
         [one] bringing in { $done } of { $total }
        *[other] bringing in { $done } of { $total }
     }
-android.calendar.calendar.brings.events.phone.can = calendar brings in events this phone can read, including notes, places, invitees, holidays, and birthdays. they go to your journal.
+android.calendar.calendar.brings.events.phone.can = calendar brings in events this device can read, including notes, places, invitees, holidays, and birthdays. they go to your journal.
 android.calendar.check.now = check now
 android.calendar.counting.events = counting events…
 android.calendar.dates.preview = dates in this preview
@@ -198,7 +198,7 @@ android.calendar.note.needs.attention.before.can = this note needs attention bef
 android.calendar.one.year = one year
 android.calendar.open.app.settings = open app settings
 android.calendar.pause.calendar = pause calendar
-android.calendar.phone.has.no.calendars.solstone = this phone has no calendars the solstone app can read.
+android.calendar.phone.has.no.calendars.solstone = this device has no calendars the solstone app can read.
 android.calendar.preview.couldn.t.finish.check = the preview couldn't finish. check calendar access and available space, then try again.
 android.calendar.resume.calendar = resume calendar
 android.calendar.six.months = six months
@@ -447,7 +447,7 @@ android.journal.that.link.isn.t.available = that link isn't available in the app
 android.journal.join.held.checking = checking…
 android.journal.join.held.save.failed = couldn't save this invite. open the link again.
 android.journal.join.held.discard.failed = couldn't discard this invite.
-android.journal.join.held.cleanup.failed = this phone couldn't remove the saved invite. it may open again when you open your journal.
+android.journal.join.held.cleanup.failed = this device couldn't remove the saved invite. it may open again when you open your journal.
 android.journal.join.held.discard = discard invite
 android.journal.join.held.needs.update.body = this invite needs a newer version of your journal that supports sharing. the invite stays saved on this device, so you won't need it re-sent. once your journal is updated, try again.
 android.journal.join.held.needs.update.title = your journal can't open this invite yet
@@ -464,10 +464,10 @@ android.journalmark.check.journal.s.mark.didn = the check of your journal's mark
 android.journalmark.connecting = connecting…
 android.journalmark.continue.anyway = continue anyway
 android.journalmark.continue.pairing.without.verifying.journal = continue pairing without verifying the journal mark
-android.journalmark.couldn.t.disconnect.phone.try = couldn't disconnect this phone. try again.
+android.journalmark.couldn.t.disconnect.phone.try = couldn't disconnect this device. try again.
 android.journalmark.couldn.t.verify = couldn't verify
 android.journalmark.couldntsaveanswer = couldn't save your answer. try again.
-android.journalmark.disconnecting.phone = disconnecting this phone…
+android.journalmark.disconnecting.phone = disconnecting this device…
 android.journalmark.does.match.journal = does this match your journal?
 android.journalmark.fallbackjournal = journal
 android.journalmark.fallbackmark = mark
@@ -480,9 +480,9 @@ android.journalmark.noidentity = no identity presented
 android.journalmark.notchanged = not changed
 android.journalmark.notconfirmed = your journal, mark not confirmed yet
 android.journalmark.notreadyet = your journal, mark not read yet
-android.journalmark.pairingstaysnothingwaiting = your pairing stays as it was. nothing waiting on this phone went to that journal through this link.
-android.journalmark.phone.connected.journal = this phone is connected to your journal.
-android.journalmark.phone.no.longer.connected.that = this phone is no longer connected to that journal.
+android.journalmark.pairingstaysnothingwaiting = your pairing stays as it was. nothing waiting on this device went to that journal through this link.
+android.journalmark.phone.connected.journal = this device is connected to your journal.
+android.journalmark.phone.no.longer.connected.that = this device is no longer connected to that journal.
 android.journalmark.scan.again = scan again
 android.journalmark.that.doesn.t.match = that doesn't match
 android.journalmark.wordnot = not
@@ -541,7 +541,7 @@ android.obsidian.changes =
         [one] { $count } change
        *[other] { $count } changes
     }
-android.obsidian.checkscontinuechangeswait = checks continue. changes wait on this phone until you resume.
+android.obsidian.checkscontinuechangeswait = checks continue. changes wait on this device until you resume.
 android.obsidian.choicecouldntsaved = your choice couldn't be saved. try again.
 android.obsidian.chooseanotherfolder = choose another folder
 android.obsidian.choosefolder = choose a folder
@@ -551,7 +551,7 @@ android.obsidian.continue = continue
 android.obsidian.earlierdate = an earlier date
 android.obsidian.firstsync = first sync
 android.obsidian.folderisntobsidian = this folder isn't an Obsidian vault. choose your vault's folder.
-android.obsidian.journalneedsupdatebefore = your journal needs an update before these notes can go in. changes wait on this phone.
+android.obsidian.journalneedsupdatebefore = your journal needs an update before these notes can go in. changes wait on this device.
 android.obsidian.lastchecked = last checked
 android.obsidian.markdownnotesvaultchoose = markdown notes from the vault you choose go into your journal. the vault stays unchanged.
 android.obsidian.notavailable = not available
@@ -574,7 +574,7 @@ android.obsidian.toolarge =
         [one] { $count } note is too large to bring in.
        *[other] { $count } notes are too large to bring in.
     }
-android.obsidian.turningoffremovesnothing = turning this off removes nothing from your journal. changes already waiting stay on this phone.
+android.obsidian.turningoffremovesnothing = turning this off removes nothing from your journal. changes already waiting stay on this device.
 android.obsidian.turnobsidian = turn on Obsidian
 android.obsidian.turnoffbeforechoosing = turn this off before choosing another vault.
 android.obsidian.turnoffobsidian = turn off Obsidian
@@ -582,14 +582,14 @@ android.obsidian.vault = vault
 android.obsidian.vaultcouldntchecked = the vault couldn't be checked. try again.
 android.obsidian.vaultsnamecan = this vault's name can't be used. choose another vault.
 android.obsidian.waitingjournalupdate = waiting for a journal update
-android.obsidian.warningvault = a vault named "{ $warningvault }" was last synced from { $warningdevice } on { $date }. continue from this phone too?
+android.obsidian.warningvault = a vault named "{ $warningvault }" last went into your journal from { $warningdevice } on { $date }. continue from this device too?
 android.ownerfacts.line = —
 android.pairing.already.pairing.give.moment = already pairing. give it a moment.
 android.pairing.app.busy.give.moment = the app is busy. give it a moment.
 android.pairing.camera.couldn.t.start.try = the camera couldn't start. try again, and if another app is using the camera, close it first.
-android.pairing.camera.off.solstone.app.so = the camera is off for the solstone app, so it can't scan a pairing code. turn it on in android settings, or open your journal's pairing link on this phone instead.
+android.pairing.camera.off.solstone.app.so = the camera is off for the solstone app, so it can't scan a pairing code. turn it on in android settings, or open your journal's pairing link on this device instead.
 android.pairing.connect = connect
-android.pairing.couldn.t.check.journal.phone = couldn't check the journal this phone is already connected to, so nothing changed. make sure your journal is reachable, then try again.
+android.pairing.couldn.t.check.journal.phone = couldn't check the journal this device is already connected to, so nothing changed. make sure your journal is reachable, then try again.
 android.pairing.couldn.t.find.journal.at = couldn't find your journal at { $endpointhost }. check the address, then try again with a new pairing code.
 android.pairing.couldn.t.reach.journal.at = couldn't reach your journal at { $outcome }. make sure it's running, then try again.
 android.pairing.couldn.t.reach.journal.at.n2 = couldn't reach your journal at { $outcome }. make sure it's running and on the same wi-fi, then try again. some networks block devices from connecting directly. you can also switch your journal to private network to pair from anywhere.
@@ -604,7 +604,7 @@ android.pairing.pairing.didn.t.go.through = pairing didn't go through. show a ne
 android.pairing.pairing.link = pairing link
 android.pairing.pairing.window.closed.show.new = the pairing window closed. show a new pairing code on your journal, then try again.
 android.pairing.paste.link = paste a link
-android.pairing.phone.already.connected.working.journal = this phone is already connected to a working journal. unpair this phone, then try again to connect a different journal.
+android.pairing.phone.already.connected.working.journal = this device is already connected to a working journal. unpair this device, then try again to connect a different journal.
 android.pairing.scan.code = scan a code
 android.pairing.scan.guidance = open your journal's dashboard on the computer where it runs or on any device already paired with it. in the network view, scroll to devices and choose pair a device, then scan the code it shows.
 android.pairing.solstone.app.using.camera.right = the solstone app is using the camera right now. try again, or turn the camera source off to scan.
@@ -872,7 +872,7 @@ android.source.audio.off.setting.may.not = audio off setting may not have saved
 android.source.checked = checked in { $it }
 android.source.connected = connected
 android.source.couldn.t.confirm.stop.was = couldn't confirm the stop was saved
-android.source.couldn.t.save.journal.access = couldn't save journal access on this phone
+android.source.couldn.t.save.journal.access = couldn't save journal access on this device
 android.source.details = details
 android.source.device = this device
 android.source.device.low.storage.free.up = this device is low on storage. free up space before turning this on again.
@@ -936,7 +936,7 @@ android.source.while.solstone.app.takes.photo = while this is on, the solstone a
 android.source.while.solstone.app.takes.video = while this is on, the solstone app takes in video of the app or screen you choose, including while you use other apps. it stays on this device until it can reach your journal.
 android.status.all.caught.up = all caught up
 android.status.anythingwaitingstayshere = anything waiting stays here until you pair again.
-android.status.calendar.notes.stay.phone.until = calendar events stay on this phone until your journal can take them.
+android.status.calendar.notes.stay.phone.until = calendar events stay on this device until your journal can take them.
 android.status.confirm.mark = confirm the mark
 android.status.confirm.mark.model.pendingcount.waiting =
     { $count ->
@@ -960,10 +960,10 @@ android.status.model.pendingcount.waiting =
        *[other] { $count } waiting
     }
 android.status.pill.syncing = syncing
-android.technical.held.remove.title = remove from this device?
-android.technical.held.section.note = copies still held on this device. items with a remove button can be cleared.
-android.technical.held.unproven.note = no longer needs to go to your journal; this copy couldn't be verified for removal.
-android.technical.held.remove.failed = couldn't remove this copy right now.
+android.technical.held.remove.title = delete from this device?
+android.technical.held.section.note = copies still held on this device. items with a delete button can be cleared.
+android.technical.held.unproven.note = no longer needs to go to your journal; this copy couldn't be verified for deletion.
+android.technical.held.remove.failed = couldn't delete this copy right now.
 android.status.n0.syncing =
     { $count ->
         [one] { $count } syncing
@@ -2050,7 +2050,7 @@ android.import.visuals = photos and videos
 android.import.export.folder = import an export folder
 android.import.folder.individual = choose individual files to import from this folder. for ongoing updates, open folders in the solstone app.
 android.import.note.incomplete = this note has missing or unreadable attachments. include all the attachments and try again.
-android.import.note.update = this note is saved on your phone. update your journal to import it with its attachments.
+android.import.note.update = this note is saved on this device. update your journal to import it with its attachments.
 android.import.rendition.unavailable = your journal can't read this format. open the document in its original app and export a copy as a PDF or another supported file.
 android.dashboard.title = dashboard lock
 android.dashboard.switch = use device unlock
@@ -2106,7 +2106,7 @@ android.addmore.used.on = used on { $devices }
 android.addmore.devices.unavailable = couldn't read your other paired devices right now.
 android.addmore.loading = checking your journal…
 android.addmore.stale.note = showing your last saved list while your journal is offline.
-android.addmore.offline.note = your journal isn't reachable right now. sources on this phone still work, and you can open your journal when it's back.
+android.addmore.offline.note = your journal isn't reachable right now. sources on this device still work, and you can open your journal when it's back.
 android.addmore.unsupported.note = update your journal to browse syncs and importers here. you can still open them in your journal.
 android.addmore.unpaired.note = connect a journal to browse email, app syncs, and imports from other apps.
 android.addmore.fallback.sources = sources in your journal
@@ -2170,7 +2170,7 @@ android.folders.photos.include.older.confirm =
         [one] bring in { $count } photo
        *[other] bring in { $count } photos
     }
-android.folders.photos.status.discovering = checking photo details on this phone…
+android.folders.photos.status.discovering = checking photo details on this device…
 android.folders.photos.status.discovering.count =
     { $count ->
         [one] checking photo details ({ $count } photo found so far)…
@@ -2197,11 +2197,10 @@ android.folders.photos.status.in.journal =
     }
 android.folders.photos.status.waiting.new = waiting for new photos.
 android.folders.photos.status.none = no chosen photos yet.
-android.folders.photos.status.waiting.phone =
-    { $count ->
-        [one] { $count } photo waiting on this phone
-       *[other] { $count } photos waiting on this phone
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+    [one] { $count } photo waiting on this device
+   *[other] { $count } photos waiting on this device
+}
 android.folders.photos.status.pending.journal =
     { $count ->
         [one] { $count } received, waiting to be processed in your journal
@@ -2769,14 +2768,27 @@ android.glow.state.send.conflict.count =
         [one] { $count } glow couldn't be added to your journal and stayed on this device.
        *[other] { $count } glows couldn't be added to your journal and stayed on this device.
     }
-android.glow.remove.title = remove this glow?
-android.glow.remove.title.count =
-    { $count ->
-        [one] remove { $count } glow?
-       *[other] remove { $count } glows?
-    }
-android.glow.remove.body = this removes it from this device, so it won't reach your journal. you can't undo this.
-android.glow.remove.body.many = this removes them from this device, so they won't reach your journal. you can't undo this.
+android.glow.remove.title = delete this glow?
+android.glow.remove.title.count = { $count ->
+    [one] delete { $count } glow?
+   *[other] delete { $count } glows?
+}
+android.glow.remove.body = this deletes it from this device, so it won't reach your journal. you can't undo this.
+android.glow.remove.body.many = this deletes them from this device, so they won't reach your journal. you can't undo this.
 android.status.glows.stay.phone.until = glows from your watch stay on this phone until your journal can take them.
 android.home.hide = hide home
 android.home.show = show home
+
+android.glow.delete = delete
+
+android.technical.held.delete = delete
+
+android.technical.held.delete.body = this deletes the copy on this device, so it won't reach your journal.
+
+android.setup.good.late.afternoon = good afternoon
+
+android.status.how.tablet.connects = how your tablet connects
+
+android.addmore.section.this.tablet = on this tablet
+
+android.addmore.import.from.tablet.sub = pick from this tablet

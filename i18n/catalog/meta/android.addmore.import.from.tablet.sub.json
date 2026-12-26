@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, in add more (tablet)",
+  "context": "Sub-line under the local import row in add more on Android tablets. Phone counterpart: android.addmore.import.from.phone.sub.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "ed1396ef5dc714767815a1f8639483b6b561b30d66f3249e7dc06bdc3a92b72c",
+  "risk": "routine",
+  "auto_merge": true
+}

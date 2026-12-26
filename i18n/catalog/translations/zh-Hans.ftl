@@ -187,9 +187,9 @@ android.about.what.app = 这个应用里有什么
 
 android.calendar.add.these.journal = 将这些添加到你的 journal
 
-android.calendar.all.only.history.phone.s = 全部只是这台手机日历已保存的历史，不是账户里的全部。
+android.calendar.all.only.history.phone.s = 全部只是这台设备日历已保存的历史，不是账户里的全部。
 
-android.calendar.all.phone = 这台手机上的全部
+android.calendar.all.phone = 这台设备上的全部
 
 android.calendar.allow.calendar = 允许访问日历
 
@@ -200,7 +200,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
    *[other] 正在导入 { $done } / { $total }
     }
 
-android.calendar.calendar.brings.events.phone.can = 日历功能会导入这台手机能读取的日程，包括备注、地点、受邀人、假日和生日，并送到你的 journal。
+android.calendar.calendar.brings.events.phone.can = 日历功能会导入这台设备能读取的日程，包括备注、地点、受邀人、假日和生日，并送到你的 journal。
 
 android.calendar.check.now = 立即检查
 
@@ -234,7 +234,7 @@ android.calendar.open.app.settings = 打开应用设置
 
 android.calendar.pause.calendar = 暂停日历
 
-android.calendar.phone.has.no.calendars.solstone = 这台手机没有 solstone 应用可以读取的日历。
+android.calendar.phone.has.no.calendars.solstone = 这台设备没有 solstone 应用可以读取的日历。
 
 android.calendar.preview.couldn.t.finish.check = 预览未能完成。检查日历权限和可用空间，然后重试。
 
@@ -614,7 +614,7 @@ android.journal.join.held.save.failed = 无法保存这份邀请。重新打开�
 
 android.journal.join.held.discard.failed = 无法丢弃这份邀请。
 
-android.journal.join.held.cleanup.failed = 这台手机无法移除已保存的邀请。打开你的 journal 时，这份邀请可能会再次打开。
+android.journal.join.held.cleanup.failed = 这台设备无法移除已保存的邀请。打开你的 journal 时，这份邀请可能会再次打开。
 
 android.journal.join.held.discard = 丢弃邀请
 
@@ -648,13 +648,13 @@ android.journalmark.continue.anyway = 仍要继续
 
 android.journalmark.continue.pairing.without.verifying.journal = 继续配对，但不验证 journal 标记
 
-android.journalmark.couldn.t.disconnect.phone.try = 未能断开这台手机的连接。再试一次。
+android.journalmark.couldn.t.disconnect.phone.try = 未能断开这台设备的连接。再试一次。
 
 android.journalmark.couldn.t.verify = 无法验证
 
 android.journalmark.couldntsaveanswer = 无法保存你的答案。重试。
 
-android.journalmark.disconnecting.phone = 正在断开这台手机的连接…
+android.journalmark.disconnecting.phone = 正在断开这台设备的连接…
 
 android.journalmark.does.match.journal = 这和你的 journal 一致吗？
 
@@ -680,11 +680,11 @@ android.journalmark.notconfirmed = 你的 journal，标记尚未确认
 
 android.journalmark.notreadyet = 你的 journal，标记尚未读取
 
-android.journalmark.pairingstaysnothingwaiting = 现有配对保持原样。这台手机上等待发送的内容没有通过此链接送到那个 journal。
+android.journalmark.pairingstaysnothingwaiting = 现有配对保持原样。这台设备上等待发送的内容没有通过此链接送到那个 journal。
 
-android.journalmark.phone.connected.journal = 这台手机已连接到你的 journal。
+android.journalmark.phone.connected.journal = 这台设备已连接到你的 journal。
 
-android.journalmark.phone.no.longer.connected.that = 这台手机已不再连接到那个 journal。
+android.journalmark.phone.no.longer.connected.that = 这台设备已不再连接到那个 journal。
 
 android.journalmark.scan.again = 再次扫描
 
@@ -787,7 +787,7 @@ android.obsidian.changes =
    *[other] { $count } 个更改
     }
 
-android.obsidian.checkscontinuechangeswait = 检查会继续。恢复同步之前，更改会留在这台手机上。
+android.obsidian.checkscontinuechangeswait = 检查会继续。恢复同步之前，更改会留在这台设备上。
 
 android.obsidian.choicecouldntsaved = 未能保存你的选择。再试一次。
 
@@ -807,7 +807,7 @@ android.obsidian.firstsync = 首次同步
 
 android.obsidian.folderisntobsidian = 这个文件夹不是 Obsidian 仓库。选择你的仓库文件夹。
 
-android.obsidian.journalneedsupdatebefore = 更新你的 journal 后，才能导入这些笔记。更改会留在这台手机上。
+android.obsidian.journalneedsupdatebefore = 更新你的 journal 后，才能导入这些笔记。更改会留在这台设备上。
 
 android.obsidian.lastchecked = 上次检查
 
@@ -833,7 +833,7 @@ android.obsidian.toolarge =
    *[other] 有 { $count } 条笔记因太大而无法导入。
     }
 
-android.obsidian.turningoffremovesnothing = 关闭此项不会从你的 journal 移除任何内容。已在等待的更改仍留在这台手机上。
+android.obsidian.turningoffremovesnothing = 关闭此项不会从你的 journal 移除任何内容。已在等待的更改仍留在这台设备上。
 
 android.obsidian.turnobsidian = 打开 Obsidian
 
@@ -849,7 +849,7 @@ android.obsidian.vaultsnamecan = 这个仓库的名称无法使用。选择另�
 
 android.obsidian.waitingjournalupdate = 等待 journal 更新
 
-android.obsidian.warningvault = 名为“{ $warningvault }”的仓库上次于{ $date }从{ $warningdevice }同步。也要从这台手机同步吗？
+android.obsidian.warningvault = 名为“{ $warningvault }”的仓库上次于{ $date }从{ $warningdevice }进入你的 journal。也要从这台设备继续吗？
 
 android.ownerfacts.line = —
 
@@ -859,11 +859,11 @@ android.pairing.app.busy.give.moment = 应用正忙。稍等一下。
 
 android.pairing.camera.couldn.t.start.try = 相机未能启动。再试一次，如果另一个应用正在使用相机，先关闭它。
 
-android.pairing.camera.off.solstone.app.so = solstone 应用没有相机权限，无法扫描配对码。在 android 设置中允许使用相机，或在这台手机上打开你的 journal 的配对链接。
+android.pairing.camera.off.solstone.app.so = solstone 应用没有相机权限，无法扫描配对码。在 android 设置中允许使用相机，或在这台设备上打开你的 journal 的配对链接。
 
 android.pairing.connect = 连接
 
-android.pairing.couldn.t.check.journal.phone = 未能检查这台手机已经连接的 journal，所以什么都没变。确认你的 journal 能连上，然后再试一次。
+android.pairing.couldn.t.check.journal.phone = 未能检查这台设备已经连接的 journal，所以什么都没变。确认你的 journal 能连上，然后再试一次。
 
 android.pairing.couldn.t.find.journal.at = 在 { $endpointhost } 找不到你的 journal。检查地址，然后用新的配对码再试一次。
 
@@ -891,7 +891,7 @@ android.pairing.pairing.window.closed.show.new = 可配对的时间已结束。�
 
 android.pairing.paste.link = 粘贴链接
 
-android.pairing.phone.already.connected.working.journal = 这台手机已经连接到一个正常运行的 journal。解除这台手机的配对，然后再试着连接另一个 journal。
+android.pairing.phone.already.connected.working.journal = 这台设备已经连接到一个正常运行的 journal。解除这台设备的配对，然后再试着连接另一个 journal。
 
 android.pairing.scan.code = 扫描配对码
 
@@ -1261,7 +1261,7 @@ android.source.connected = 已连接
 
 android.source.couldn.t.confirm.stop.was = 无法确认停止已保存
 
-android.source.couldn.t.save.journal.access = 无法在这台手机上保存 journal 访问权限
+android.source.couldn.t.save.journal.access = 无法在这台设备上保存 journal 访问权限
 
 android.source.details = 详细信息
 
@@ -1383,7 +1383,7 @@ android.status.all.caught.up = 已全部跟上
 
 android.status.anythingwaitingstayshere = 等待中的内容会留在这里，直到你再次配对。
 
-android.status.calendar.notes.stay.phone.until = 在你的 journal 可以接收前，日程会留在这台手机上。
+android.status.calendar.notes.stay.phone.until = 在你的 journal 可以接收前，日程会留在这台设备上。
 
 android.status.confirm.mark = 确认标记
 
@@ -1791,7 +1791,7 @@ android.import.folder.individual = 从这个文件夹中选择单个文件进行
 
 android.import.note.incomplete = 这条笔记有缺失或无法读取的附件。附上全部附件后再试一次。
 
-android.import.note.update = 这条笔记已保存在你的手机上。更新你的 journal，即可连同附件一起导入。
+android.import.note.update = 这条笔记已保存在这台设备上。更新你的 journal，即可连同附件一起导入。
 
 android.import.rendition.unavailable = 你的 journal 无法读取这种格式。在原应用中打开文档，并把一份副本导出为 PDF 或其他受支持的文件。
 
@@ -1856,7 +1856,7 @@ android.addmore.loading = 正在检查你的 journal…
 
 android.addmore.stale.note = 你的 journal 离线时，显示上次保存的列表。
 
-android.addmore.offline.note = 目前无法连上你的 journal。这台手机上的来源仍会继续工作，等它重新连接后即可打开你的 journal。
+android.addmore.offline.note = 目前无法连上你的 journal。这台设备上的来源仍会继续工作，等它重新连接后即可打开你的 journal。
 
 android.addmore.unsupported.note = 更新你的 journal，即可在这里浏览同步和导入器。你仍可以在你的 journal 里打开它们。
 
@@ -1984,7 +1984,7 @@ android.folders.photos.status.counts =
    *[other] 所选 { $selected } 张照片中已有 { $inJournal } 张在你的 journal 里
     }
 
-android.folders.photos.status.discovering = 正在这台手机上检查照片详细信息…
+android.folders.photos.status.discovering = 正在这台设备上检查照片详细信息…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -2031,10 +2031,9 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = 等待新照片。
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-   *[other] { $count } 张照片在这台手机上等待
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+   *[other] { $count } 张照片在这台设备上等待
+}
 
 android.folders.photos.tile.discovering = { $folder } · 正在检查照片详细信息…
 
@@ -2318,10 +2317,10 @@ android.status.model.pendingcount.waiting = { $count ->
 }
 android.status.offline.pair.again.detail = 检查你的 journal 是否正在运行，且未被防火墙拦截。如果直接连接，确认你的 journal 和这台设备在同一个网络中。如果地址已更改，重新配对会更新地址。
 android.status.pill.syncing = 正在同步
-android.technical.held.remove.failed = 目前无法移除这份副本。
-android.technical.held.remove.title = 从这台设备移除？
-android.technical.held.section.note = 仍留在这台设备上的副本。带有移除按钮的项可以清除。
-android.technical.held.unproven.note = 不再需要送到你的 journal；未能验证这份副本可以移除。
+android.technical.held.remove.failed = 目前无法删除这份副本。
+android.technical.held.remove.title = 从这台设备删除？
+android.technical.held.section.note = 仍留在这台设备上的副本。带有删除按钮的项可以清除。
+android.technical.held.unproven.note = 不再需要送到你的 journal；未能验证这份副本可以删除。
 
 android.addmore.needsjournal = 需要 journal
 android.pairing.scan.guidance = 在运行 journal 的电脑上，或任何已与它配对的设备上打开你的 journal 仪表盘。在“网络”视图中滚动到“设备”，选择“配对设备”，然后扫描它显示的码。
@@ -2662,11 +2661,11 @@ android.wear.glow.title = glow 如何运作
 android.wear.glow.voice = 返回语音
 android.wear.glow.wrist = glow 需要手腕动作，但这块手表不支持。
 
-android.glow.remove.body = 这会从这台设备移除这个 glow，它不会送到你的 journal。此操作无法撤销。
-android.glow.remove.body.many = 这会从这台设备移除这些 glow，它们不会送到你的 journal。此操作无法撤销。
-android.glow.remove.title = 移除这个 glow？
+android.glow.remove.body = 这会从这台设备删除这个 glow，它不会送到你的 journal。此操作无法撤销。
+android.glow.remove.body.many = 这会从这台设备删除这些 glow，它们不会送到你的 journal。此操作无法撤销。
+android.glow.remove.title = 删除这个 glow？
 android.glow.remove.title.count = { $count ->
-    *[other] 移除 { $count } 个 glow？
+   *[other] 删除 { $count } 个 glow？
 }
 android.glow.state.send.conflict.count = { $count ->
     *[other] { $count } 个 glow 无法添加到你的 journal，已留在这台设备上。
@@ -2724,3 +2723,17 @@ android.wear.hours.short = { $count ->
     }
 android.home.hide = 隐藏主页
 android.home.show = 显示主页
+
+android.glow.delete = 删除
+
+android.technical.held.delete = 删除
+
+android.technical.held.delete.body = 这会删除这台设备上的副本，因此它不会送到你的 journal。
+
+android.setup.good.late.afternoon = 下午好
+
+android.status.how.tablet.connects = 你的平板电脑如何连接
+
+android.addmore.section.this.tablet = 在这台平板电脑上
+
+android.addmore.import.from.tablet.sub = 从这台平板电脑选择

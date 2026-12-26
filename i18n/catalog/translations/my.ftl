@@ -191,9 +191,9 @@ android.about.what.app = ဤအက်ပ်ထဲတွင် ပါဝင်သ
 
 android.calendar.add.these.journal = ယင်းတို့ကို ဂျာနယ်ထဲ ထည့်
 
-android.calendar.all.only.history.phone.s = အားလုံးဆိုသည်မှာ ဤဖုန်းပြက္ခဒိန်တွင် သိမ်းထားသမျှသာ ဖြစ်သည်။ အကောင့်ထဲရှိ အားလုံး မပါပါ။
+android.calendar.all.only.history.phone.s = အားလုံးဆိုသည်မှာ ဤစက်ပြက္ခဒိန်တွင် သိမ်းထားသမျှသာ ဖြစ်သည်။ အကောင့်ထဲရှိ အားလုံး မပါပါ။
 
-android.calendar.all.phone = ဤဖုန်းပေါ်ရှိ အားလုံး
+android.calendar.all.phone = ဤစက်ပေါ်ရှိ အားလုံး
 
 android.calendar.allow.calendar = ပြက္ခဒိန် သုံးခွင့်ပေး
 
@@ -204,7 +204,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
         *[other] { $total } ခုအနက် { $done } ခု လက်ခံပြီး · ဆက်လက်ခံနေသည်
     }
 
-android.calendar.calendar.brings.events.phone.can = ပြက္ခဒိန်က ဤဖုန်း ဖတ်နိုင်သည့် ဖြစ်ရပ်များကို လက်ခံသည်။ မှတ်စုများ၊ နေရာများ၊ ဖိတ်ထားသူများ၊ အားလပ်ရက်များနှင့် မွေးနေ့များ ပါဝင်သည်။ အားလုံး ဂျာနယ်ထဲ ရောက်သည်။
+android.calendar.calendar.brings.events.phone.can = ပြက္ခဒိန်က ဤစက် ဖတ်နိုင်သည့် ဖြစ်ရပ်များကို လက်ခံသည်။ မှတ်စုများ၊ နေရာများ၊ ဖိတ်ထားသူများ၊ အားလပ်ရက်များနှင့် မွေးနေ့များ ပါဝင်သည်။ အားလုံး ဂျာနယ်ထဲ ရောက်သည်။
 
 android.calendar.check.now = ယခု စစ်ဆေးပါ
 
@@ -238,7 +238,7 @@ android.calendar.open.app.settings = အက်ပ်ဆက်တင်မျာ�
 
 android.calendar.pause.calendar = ပြက္ခဒိန် ခဏရပ်
 
-android.calendar.phone.has.no.calendars.solstone = ဤဖုန်းတွင် solstone အက်ပ် ဖတ်နိုင်သည့် ပြက္ခဒိန် မရှိပါ။
+android.calendar.phone.has.no.calendars.solstone = ဤစက်တွင် solstone အက်ပ် ဖတ်နိုင်သည့် ပြက္ခဒိန် မရှိပါ။
 
 android.calendar.preview.couldn.t.finish.check = အစမ်းကြည့်မှု မပြီးပါ။ ပြက္ခဒိန် သုံးခွင့်နှင့် နေရာလွတ်ကို စစ်ပြီး ထပ်စမ်းပါ။
 
@@ -618,7 +618,7 @@ android.journal.join.held.save.failed = ဒီဖိတ်ကြားချက�
 
 android.journal.join.held.discard.failed = ဒီဖိတ်ကြားချက်ကို မဖယ်ရှားနိုင်ပါ။
 
-android.journal.join.held.cleanup.failed = ဒီဖုန်းက သိမ်းထားတဲ့ ဖိတ်ကြားချက်ကို မဖယ်ရှားနိုင်ပါ။ သင့်ဂျာနယ်ကို ဖွင့်တဲ့အခါ ဖိတ်ကြားချက် ပြန်ပွင့်လာနိုင်ပါတယ်။
+android.journal.join.held.cleanup.failed = ဤစက်သည် သိမ်းထားသည့် ဖိတ်ကြားချက်ကို မဖယ်ရှားနိုင်ပါ။ သင့်ဂျာနယ်ကို ဖွင့်သည့်အခါ ဖိတ်ကြားချက် ပြန်ပွင့်လာနိုင်သည်။
 
 android.journal.join.held.discard = ဖိတ်ကြားချက် ဖယ်ပစ်
 
@@ -652,13 +652,13 @@ android.journalmark.continue.anyway = မည်သို့ပင်ဖြစ်
 
 android.journalmark.continue.pairing.without.verifying.journal = ဂျာနယ်အမှတ်အသားကို အတည်မပြုဘဲ ဆက်တွဲချိတ်
 
-android.journalmark.couldn.t.disconnect.phone.try = ဤဖုန်းကို ချိတ်ဆက်ဖြုတ်၍ မရခဲ့ပါ။ ထပ်စမ်းပါ။
+android.journalmark.couldn.t.disconnect.phone.try = ဤစက်ကို ချိတ်ဆက်ဖြုတ်၍ မရခဲ့ပါ။ ထပ်စမ်းပါ။
 
 android.journalmark.couldn.t.verify = အတည်ပြုမရပါ
 
 android.journalmark.couldntsaveanswer = အဖြေ သိမ်းမရပါ။ ထပ်စမ်းပါ။
 
-android.journalmark.disconnecting.phone = ဤဖုန်းကို ချိတ်ဆက်ဖြုတ်နေသည်…
+android.journalmark.disconnecting.phone = ဤစက်ကို ချိတ်ဆက်ဖြုတ်နေသည်…
 
 android.journalmark.does.match.journal = သင့်ဂျာနယ်နှင့် ကိုက်ညီပါသလား။
 
@@ -684,11 +684,11 @@ android.journalmark.notconfirmed = သင့်ဂျာနယ်၊ အမှ�
 
 android.journalmark.notreadyet = သင့်ဂျာနယ်၊ အမှတ်အသား မဖတ်ရသေးပါ
 
-android.journalmark.pairingstaysnothingwaiting = တွဲချိတ်ထားသည့်အတိုင်း ရှိနေသည်။ ဤဖုန်းတွင် စောင့်နေသည့်အရာ တစ်ခုမှ ဤလင့်ခ်မှတစ်ဆင့် ထိုဂျာနယ်သို့ မရောက်ခဲ့ပါ။
+android.journalmark.pairingstaysnothingwaiting = တွဲချိတ်ထားသည့်အတိုင်း ရှိနေသည်။ ဤစက်တွင် စောင့်နေသည့်အရာ တစ်ခုမှ ဤလင့်ခ်မှတစ်ဆင့် ထိုဂျာနယ်သို့ မရောက်ခဲ့ပါ။
 
-android.journalmark.phone.connected.journal = ဤဖုန်းက ဂျာနယ်နှင့် ချိတ်ဆက်ထားသည်။
+android.journalmark.phone.connected.journal = ဤစက်က ဂျာနယ်နှင့် ချိတ်ဆက်ထားသည်။
 
-android.journalmark.phone.no.longer.connected.that = ဤဖုန်းက ထိုဂျာနယ်နှင့် ချိတ်ဆက်မထားတော့ပါ။
+android.journalmark.phone.no.longer.connected.that = ဤစက်က ထိုဂျာနယ်နှင့် ချိတ်ဆက်မထားတော့ပါ။
 
 android.journalmark.scan.again = ထပ်စကင်ဖတ်
 
@@ -791,7 +791,7 @@ android.obsidian.changes =
         *[other] ပြောင်းလဲမှု { $count } ခု
     }
 
-android.obsidian.checkscontinuechangeswait = ဆက်စစ်ဆေးနေမည်။ ပြန်မစမချင်း ပြောင်းလဲမှုများ ဤဖုန်းတွင် စောင့်နေမည်။
+android.obsidian.checkscontinuechangeswait = ဆက်စစ်ဆေးနေမည်။ ပြန်မစမချင်း ပြောင်းလဲမှုများ ဤစက်တွင် စောင့်နေမည်။
 
 android.obsidian.choicecouldntsaved = ရွေးချယ်မှုကို မသိမ်းနိုင်ခဲ့ပါ။ ထပ်စမ်းပါ။
 
@@ -811,7 +811,7 @@ android.obsidian.firstsync = ပထမဆုံး ထပ်တူညှိမ�
 
 android.obsidian.folderisntobsidian = ဤဖိုင်တွဲက Obsidian vault မဟုတ်ပါ။ vault ရှိရာ ဖိုင်တွဲကို ရွေးပါ။
 
-android.obsidian.journalneedsupdatebefore = ဤမှတ်စုများ ထည့်နိုင်ရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ရန် လိုသည်။ ပြောင်းလဲမှုများ ဤဖုန်းတွင် စောင့်နေမည်။
+android.obsidian.journalneedsupdatebefore = ဤမှတ်စုများ ထည့်နိုင်ရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ရန် လိုသည်။ ပြောင်းလဲမှုများ ဤစက်တွင် စောင့်နေမည်။
 
 android.obsidian.lastchecked = နောက်ဆုံး စစ်ဆေးချိန်
 
@@ -837,7 +837,7 @@ android.obsidian.toolarge =
         *[other] မှတ်စု { $count } ခုက လက်ခံရန် ကြီးလွန်းသည်။
     }
 
-android.obsidian.turningoffremovesnothing = ယင်းကို ပိတ်လိုက်လျှင် ဂျာနယ်ထဲရှိ ဘာမှ မဖယ်ရှားပါ။ စောင့်နေပြီးသား ပြောင်းလဲမှုများ ဤဖုန်းတွင်သာ ရှိနေမည်။
+android.obsidian.turningoffremovesnothing = ယင်းကို ပိတ်လိုက်လျှင် ဂျာနယ်ထဲရှိ ဘာမှ မဖယ်ရှားပါ။ စောင့်နေပြီးသား ပြောင်းလဲမှုများ ဤစက်တွင်သာ ရှိနေမည်။
 
 android.obsidian.turnobsidian = Obsidian ဖွင့်
 
@@ -853,7 +853,7 @@ android.obsidian.vaultsnamecan = ဤ vault အမည်ကို မသုံး
 
 android.obsidian.waitingjournalupdate = ဂျာနယ် အပ်ဒိတ်ကို စောင့်နေသည်
 
-android.obsidian.warningvault = "{ $warningvault }" အမည်ရှိ vault ကို { $date } နေ့က { $warningdevice } မှ နောက်ဆုံး ထပ်တူညှိခဲ့သည်။ ဤဖုန်းမှလည်း ဆက်လုပ်မည်လား။
+android.obsidian.warningvault = "{ $warningvault }" အမည်ရှိ vault သည် { $date } နေ့က { $warningdevice } မှ သင့်ဂျာနယ်ထဲသို့ နောက်ဆုံး ဝင်ခဲ့သည်။ ဤစက်မှလည်း ဆက်လုပ်မည်လား။
 
 android.ownerfacts.line = —
 
@@ -863,11 +863,11 @@ android.pairing.app.busy.give.moment = အက်ပ် အလုပ်လုပ�
 
 android.pairing.camera.couldn.t.start.try = ကင်မရာ စတင်မရခဲ့ပါ။ ထပ်စမ်းပါ။ အခြားအက်ပ်က ကင်မရာသုံးနေပါက ထိုအက်ပ်ကို ဦးစွာ ပိတ်ပါ။
 
-android.pairing.camera.off.solstone.app.so = solstone အက်ပ်အတွက် ကင်မရာ ပိတ်ထားသဖြင့် တွဲချိတ်ကုဒ်ကို စကင်ဖတ်မရပါ။ android ဆက်တင်များတွင် ဖွင့်ပါ၊ သို့မဟုတ် ဤဖုန်းတွင် ဂျာနယ်၏ တွဲချိတ်လင့်ခ်ကို ဖွင့်ပါ။
+android.pairing.camera.off.solstone.app.so = solstone အက်ပ်အတွက် ကင်မရာ ပိတ်ထားသဖြင့် တွဲချိတ်ကုဒ်ကို စကင်ဖတ်မရပါ။ android ဆက်တင်များတွင် ဖွင့်ပါ၊ သို့မဟုတ် ဤစက်တွင် ဂျာနယ်၏ တွဲချိတ်လင့်ခ်ကို ဖွင့်ပါ။
 
 android.pairing.connect = ချိတ်ဆက်
 
-android.pairing.couldn.t.check.journal.phone = ဤဖုန်း ချိတ်ဆက်ထားပြီးသား ဂျာနယ်ကို မစစ်ဆေးနိုင်ခဲ့ပါ။ ဘာမှ မပြောင်းလဲခဲ့ပါ။ ဂျာနယ်သို့ ချိတ်ဆက်နိုင်ကြောင်း စစ်ပြီး ထပ်စမ်းပါ။
+android.pairing.couldn.t.check.journal.phone = ဤစက် ချိတ်ဆက်ထားပြီးသား ဂျာနယ်ကို မစစ်ဆေးနိုင်ခဲ့ပါ။ ဘာမှ မပြောင်းလဲခဲ့ပါ။ ဂျာနယ်သို့ ချိတ်ဆက်နိုင်ကြောင်း စစ်ပြီး ထပ်စမ်းပါ။
 
 android.pairing.couldn.t.find.journal.at = { $endpointhost } တွင် ဂျာနယ်ကို ရှာမတွေ့ခဲ့ပါ။ လိပ်စာကို စစ်ပြီး တွဲချိတ်ကုဒ်အသစ်နှင့် ထပ်စမ်းပါ။
 
@@ -895,7 +895,7 @@ android.pairing.pairing.window.closed.show.new = တွဲချိတ်နိ�
 
 android.pairing.paste.link = လင့်ခ်တစ်ခု ကူးထည့်
 
-android.pairing.phone.already.connected.working.journal = ဤဖုန်းက အလုပ်လုပ်နေသည့် ဂျာနယ်တစ်ခုနှင့် ချိတ်ဆက်ထားပြီးသား ဖြစ်သည်။ ဤဖုန်းကို တွဲဖြုတ်ပြီး အခြားဂျာနယ်နှင့် ချိတ်ဆက်ရန် ထပ်စမ်းပါ။
+android.pairing.phone.already.connected.working.journal = ဤစက်က အလုပ်လုပ်နေသည့် ဂျာနယ်တစ်ခုနှင့် ချိတ်ဆက်ထားပြီးသား ဖြစ်သည်။ ဤစက်ကို တွဲဖြုတ်ပြီး အခြားဂျာနယ်နှင့် ချိတ်ဆက်ရန် ထပ်စမ်းပါ။
 
 android.pairing.scan.code = ကုဒ်တစ်ခု စကင်ဖတ်
 
@@ -1265,7 +1265,7 @@ android.source.connected = ချိတ်ဆက်ထားသည်
 
 android.source.couldn.t.confirm.stop.was = ရပ်ထားမှုကို သိမ်းခဲ့ကြောင်း အတည်မပြုနိုင်ခဲ့ပါ
 
-android.source.couldn.t.save.journal.access = ဤဖုန်းတွင် ဂျာနယ် ဝင်သုံးခွင့်ကို မသိမ်းနိုင်ခဲ့ပါ
+android.source.couldn.t.save.journal.access = ဤစက်တွင် ဂျာနယ် ဝင်သုံးခွင့်ကို မသိမ်းနိုင်ခဲ့ပါ
 
 android.source.details = အသေးစိတ်
 
@@ -1387,7 +1387,7 @@ android.status.all.caught.up = ပို့ရန် ကျန်သည် မ�
 
 android.status.anythingwaitingstayshere = ပြန်မတွဲချိတ်မချင်း စောင့်နေသမျှ ဤနေရာတွင်သာ ရှိနေမည်။
 
-android.status.calendar.notes.stay.phone.until = သင့်ဂျာနယ်က လက်ခံနိုင်သည်အထိ ပြက္ခဒိန် အစီအစဉ်များသည် ဤဖုန်းပေါ်တွင် ရှိနေမည်။
+android.status.calendar.notes.stay.phone.until = သင့်ဂျာနယ်က လက်ခံနိုင်သည်အထိ ပြက္ခဒိန် အစီအစဉ်များသည် ဤစက်ပေါ်တွင် ရှိနေမည်။
 
 android.status.confirm.mark = အမှတ်အသား အတည်ပြု
 
@@ -1795,7 +1795,7 @@ android.import.folder.individual = ဤဖိုင်တွဲမှ ထည့�
 
 android.import.note.incomplete = ဤမှတ်စုတွင် ပျောက်ဆုံးနေသော သို့မဟုတ် ဖတ်၍မရသည့် ပူးတွဲဖိုင်များ ပါနေသည်။ ပူးတွဲဖိုင် အားလုံး ထည့်သွင်းပြီး ထပ်စမ်းပါ။
 
-android.import.note.update = ဤမှတ်စုကို ဖုန်းပေါ်တွင် သိမ်းထားသည်။ ပူးတွဲဖိုင်များနှင့်အတူ ထည့်သွင်းရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။
+android.import.note.update = ဤမှတ်စုကို ဤစက်ပေါ်တွင် သိမ်းထားသည်။ ပူးတွဲဖိုင်များနှင့်အတူ ထည့်သွင်းရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။
 
 android.import.rendition.unavailable = ဂျာနယ်က ဤဖိုင်ပုံစံကို မဖတ်နိုင်ပါ။ စာရွက်စာတမ်းကို မူရင်းအက်ပ်တွင် ဖွင့်ပြီး PDF သို့မဟုတ် ပံ့ပိုးထားသည့် အခြားဖိုင်တစ်ခုအဖြစ် မိတ္တူ ထုတ်ယူပါ။
 
@@ -1860,7 +1860,7 @@ android.addmore.loading = ဂျာနယ်ကို စစ်ဆေးနေ�
 
 android.addmore.stale.note = ဂျာနယ် အော့ဖ်လိုင်း ဖြစ်နေစဉ် နောက်ဆုံး သိမ်းထားသည့် စာရင်းကို ပြသနေသည်။
 
-android.addmore.offline.note = ဂျာနယ်ကို ယခု ချိတ်ဆက်မရပါ။ ဤဖုန်းပေါ်ရှိ ရင်းမြစ်များ ဆက်လက် အလုပ်လုပ်နေပြီး ပြန်ချိတ်ဆက်နိုင်သည့်အခါ ဂျာနယ်ကို ဖွင့်နိုင်သည်။
+android.addmore.offline.note = ဂျာနယ်ကို ယခု ချိတ်ဆက်မရပါ။ ဤစက်ပေါ်ရှိ ရင်းမြစ်များ ဆက်လက် အလုပ်လုပ်နေပြီး ပြန်ချိတ်ဆက်နိုင်သည့်အခါ ဂျာနယ်ကို ဖွင့်နိုင်သည်။
 
 android.addmore.unsupported.note = ထပ်တူညှိမှုများနှင့် ထည့်သွင်းကိရိယာများကို ဤနေရာတွင် ကြည့်ရန် ဂျာနယ်ကို အပ်ဒိတ်လုပ်ပါ။ ဂျာနယ်ထဲတွင် ဆက်လက် ဖွင့်နိုင်သေးသည်။
 
@@ -1988,7 +1988,7 @@ android.folders.photos.status.counts =
         *[other] ရွေးထားသည့် ဓာတ်ပုံ { $selected } ပုံအနက် { $inJournal } ပုံ သင့်ဂျာနယ်ထဲတွင် ရှိသည်
     }
 
-android.folders.photos.status.discovering = ဤဖုန်းတွင် ဓာတ်ပုံ အသေးစိတ်များ စစ်ဆေးနေသည်…
+android.folders.photos.status.discovering = ဤစက်တွင် ဓာတ်ပုံ အသေးစိတ်များ စစ်ဆေးနေသည်…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -2035,10 +2035,9 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = ဓာတ်ပုံအသစ်များကို စောင့်နေသည်။
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-        *[other] ဤဖုန်းတွင် ဓာတ်ပုံ { $count } ပုံ စောင့်နေသည်
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+   *[other] ဤစက်တွင် ဓာတ်ပုံ { $count } ပုံ စောင့်နေသည်
+}
 
 android.folders.photos.tile.discovering = { $folder } · ဓာတ်ပုံ အသေးစိတ်များ စစ်ဆေးနေသည်…
 
@@ -2322,10 +2321,10 @@ android.status.model.pendingcount.waiting = { $count ->
 }
 android.status.offline.pair.again.detail = သင့်ဂျာနယ် လည်ပတ်နေပြီး firewall က ပိတ်ဆို့မထားကြောင်း စစ်ဆေးပါ။ တိုက်ရိုက် ချိတ်ဆက်ပါက သင့်ဂျာနယ်သည် ဤစက်နှင့် ကွန်ရက်တစ်ခုတည်းပေါ်တွင် ရှိကြောင်း စစ်ဆေးပါ။ လိပ်စာများ ပြောင်းသွားပါက ပြန်တွဲချိတ်ခြင်းက အပ်ဒိတ်လုပ်ပေးမည်။
 android.status.pill.syncing = ထပ်တူညှိနေသည်
-android.technical.held.remove.failed = ဤမိတ္တူကို ယခု ဖယ်ရှားမရပါ။
-android.technical.held.remove.title = ဤစက်မှ ဖယ်ရှားမည်လား။
-android.technical.held.section.note = ဤစက်ပေါ်တွင် ဆိုင်းထားဆဲ ဖြစ်သည့် မိတ္တူများ။ ဖယ်ရှားခလုတ် ပါသည့် အရာများကို ရှင်းလင်းနိုင်သည်။
-android.technical.held.unproven.note = သင့်ဂျာနယ်သို့ ပို့ရန် မလိုတော့ပါ။ ဤမိတ္တူကို ဖယ်ရှားရန် အတည်ပြုမရပါ။
+android.technical.held.remove.failed = ဤမိတ္တူကို ယခု ဖျက်မရပါ။
+android.technical.held.remove.title = ဤစက်မှ ဖျက်မည်လား။
+android.technical.held.section.note = ဤစက်ပေါ်တွင် ဆိုင်းထားဆဲ ဖြစ်သည့် မိတ္တူများ။ ဖျက်ခလုတ် ပါသည့် အရာများကို ရှင်းလင်းနိုင်သည်။
+android.technical.held.unproven.note = သင့်ဂျာနယ်သို့ ပို့ရန် မလိုတော့ပါ။ ဤမိတ္တူကို ဖျက်ရန် အတည်ပြုမရပါ။
 
 android.addmore.needsjournal = ဂျာနယ် လိုအပ်သည်
 android.pairing.scan.guidance = သင့်ဂျာနယ် လည်ပတ်နေသည့် ကွန်ပျူတာတွင် သို့မဟုတ် သင့်ဂျာနယ်နှင့် တွဲချိတ်ပြီးသား စက်တစ်လုံးပေါ်တွင် သင့်ဂျာနယ်၏ ဒက်ရှ်ဘုတ်ကို ဖွင့်ပါ။ ကွန်ရက် မြင်ကွင်းတွင် စက်များအထိ ဆင်း၍ "စက် တွဲချိတ်" ကို ရွေးပြီး ပြထားသည့် ကုဒ်ကို စကင်ဖတ်ပါ။
@@ -2666,11 +2665,11 @@ android.wear.glow.title = glow အလုပ်လုပ်ပုံ
 android.wear.glow.voice = အသံသို့ ပြန်သွား
 android.wear.glow.wrist = glow သည် လက်ကောက်ဝတ် လှုပ်ရှားမှု လိုအပ်ပြီး ထိုလှုပ်ရှားမှုကို ဤလက်ပတ်နာရီတွင် မရနိုင်ပါ။
 
-android.glow.remove.body = ဤ glow ကို ဤစက်မှ ဖယ်ရှားမည်ဖြစ်၍ သင့်ဂျာနယ်သို့ မရောက်ပါ။ ဤလုပ်ဆောင်ချက်ကို ပြန်ရုပ်သိမ်းမရပါ။
-android.glow.remove.body.many = ဤ glow များကို ဤစက်မှ ဖယ်ရှားမည်ဖြစ်၍ သင့်ဂျာနယ်သို့ မရောက်ပါ။ ဤလုပ်ဆောင်ချက်ကို ပြန်ရုပ်သိမ်းမရပါ။
-android.glow.remove.title = ဤ glow ကို ဖယ်ရှားပါမလား။
+android.glow.remove.body = ဤ glow ကို ဤစက်မှ ဖျက်မည်ဖြစ်၍ သင့်ဂျာနယ်သို့ မရောက်ပါ။ ဤလုပ်ဆောင်ချက်ကို ပြန်ရုပ်သိမ်းမရပါ။
+android.glow.remove.body.many = ဤ glow များကို ဤစက်မှ ဖျက်မည်ဖြစ်၍ သင့်ဂျာနယ်သို့ မရောက်ပါ။ ဤလုပ်ဆောင်ချက်ကို ပြန်ရုပ်သိမ်းမရပါ။
+android.glow.remove.title = ဤ glow ကို ဖျက်ပါမလား။
 android.glow.remove.title.count = { $count ->
-    *[other] glow { $count } ခုကို ဖယ်ရှားပါမလား။
+   *[other] glow { $count } ခုကို ဖျက်ပါမလား။
 }
 android.glow.state.send.conflict.count = { $count ->
     *[other] glow { $count } ခုကို သင့်ဂျာနယ်ထဲ ထည့်မရသဖြင့် ဤစက်တွင် ကျန်ရှိနေသည်။
@@ -2728,3 +2727,17 @@ android.wear.hours.short = { $count ->
     }
 android.home.hide = ပင်မကို ဝှက်ရန်
 android.home.show = ပင်မကို ပြရန်
+
+android.glow.delete = ဖျက်
+
+android.technical.held.delete = ဖျက်
+
+android.technical.held.delete.body = ဤစက်ပေါ်ရှိ မိတ္တူကို ဖျက်မည်။ ထို့ကြောင့် သင့်ဂျာနယ်ထဲ မရောက်ပါ။
+
+android.setup.good.late.afternoon = နေ့လယ်ခင်း မင်္ဂလာပါ
+
+android.status.how.tablet.connects = တက်ဘလက် ချိတ်ဆက်ပုံ
+
+android.addmore.section.this.tablet = ဤတက်ဘလက်ပေါ်တွင်
+
+android.addmore.import.from.tablet.sub = ဤတက်ဘလက်မှ ရွေးချယ်

@@ -1,6 +1,6 @@
 {
   "description": "inline error when removing a held local copy fails in technical details",
-  "context": "inline error shown in technical details if removing a local copy cannot finish",
+  "context": "inline error when permanently deleting a held local copy in technical details fails",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 120,
-  "source_revision": "e9d11699c720eb260c99585cf2c440c28c8444b3bdace3832f3d0424f62deba3",
+  "source_revision": "9dcb95bddb082c747ef123ad41eb8799eef047c8e8066319e3fd681528cfc2fb",
   "risk": "routine",
   "auto_merge": true
 }

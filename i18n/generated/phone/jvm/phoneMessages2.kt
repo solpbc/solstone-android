@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
+    "android.export.notify.title" to PhoneMessage("m616e64726f69642e6578706f72742e6e6f746966792e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saving journal copy"))),
+    "android.folders.add" to PhoneMessage("m616e64726f69642e666f6c646572732e616464", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "add a folder"))),
     "android.folders.already.added" to PhoneMessage("m616e64726f69642e666f6c646572732e616c72656164792e6164646564", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s is already added."))),
     "android.folders.android.bg.default" to PhoneMessage("m616e64726f69642e666f6c646572732e616e64726f69642e62672e64656661756c74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for changes when you open it, so changes can take a while to reach your journal."))),
     "android.folders.android.bg.proven" to PhoneMessage("m616e64726f69642e666f6c646572732e616e64726f69642e62672e70726f76656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the solstone app looks for changes when you open it and from time to time in the background, so changes can take a while to reach your journal. after force-stopping the app, open it to start checking again."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages2(): Map<String, PhoneMessage> = mapOf(
     "android.folders.overlap.heading" to PhoneMessage("m616e64726f69642e666f6c646572732e6f7665726c61702e68656164696e67", listOf(PhoneArgument("other", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "this folder overlaps with %1\$s."))),
     "android.folders.overlap.obsidian" to PhoneMessage("m616e64726f69642e666f6c646572732e6f7665726c61702e6f6273696469616e", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "your Obsidian vault (%1\$s)"))),
     "android.folders.overlap.override" to PhoneMessage("m616e64726f69642e666f6c646572732e6f7665726c61702e6f76657272696465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "use this folder anyway"))),
-    "android.folders.overlap.screenshots" to PhoneMessage("m616e64726f69642e666f6c646572732e6f7665726c61702e73637265656e73686f7473", listOf(PhoneArgument("name", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "your screenshots folder (%1\$s)"))),
-    "android.folders.page.backfillcount" to PhoneMessage("m616e64726f69642e666f6c646572732e706167652e6261636b66696c6c636f756e74", listOf(PhoneArgument("done", "cardinal", "ungrouped"), PhoneArgument("total", "cardinal", "ungrouped")), "total", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s item in your journal", "other" to "%1\$s of %2\$s items in your journal"))),
 )

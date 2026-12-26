@@ -1,6 +1,6 @@
 {
   "description": "diagnostic note for a local copy already in the journal that could not be verified for removal",
-  "context": "technical details read-only note for an unproven local copy already saved in the journal",
+  "context": "note shown on a held item in technical details when deletion could not be verified",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 160,
-  "source_revision": "a6e7755d0a1e534cdf0a850b65a2f9f6427e1f73c823b298da3f3035b89ef622",
+  "source_revision": "e742740b7a09b7bdecab56e41eb128822e3fd1953376593d1f3984468bf86494",
   "risk": "routine",
   "auto_merge": true
 }

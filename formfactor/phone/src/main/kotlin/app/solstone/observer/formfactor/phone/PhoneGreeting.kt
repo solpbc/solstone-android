@@ -3,10 +3,25 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.phoneText
+import java.util.Locale
 
-fun greetingFor(hour: Int): String = when (hour) {
-    in 5..11 -> phoneText("android.setup.good.morning")
-    in 12..16 -> phoneText("android.setup.good.afternoon")
-    else -> phoneText("android.setup.good.evening")
+internal fun isIndonesianLocale(locale: Locale): Boolean {
+    val language = locale.language.lowercase(Locale.ROOT)
+    return language == "id" || language == "in"
 }
+
+fun greetingMessageId(hour: Int, locale: Locale = phoneLocale()): String = when {
+    hour in 5..11 -> "android.setup.good.morning"
+    isIndonesianLocale(locale) -> when (hour) {
+        in 12..14 -> "android.setup.good.afternoon"
+        in 15..17 -> "android.setup.good.late.afternoon"
+        else -> "android.setup.good.evening"
+    }
+    hour in 12..16 -> "android.setup.good.afternoon"
+    else -> "android.setup.good.evening"
+}
+
+fun greetingFor(hour: Int, locale: Locale = phoneLocale()): String =
+    phoneText(greetingMessageId(hour, locale))

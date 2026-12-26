@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app to the owner, section heading in add more (tablet)",
+  "context": "First section heading in add more listing local Android sources on this tablet. Phone counterpart: android.addmore.section.this.phone.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 60,
+  "source_revision": "58847c08c168f033c542665af3e43aa4cb57c946b9880a06d51c2172ea74ecf4",
+  "risk": "routine",
+  "auto_merge": true
+}

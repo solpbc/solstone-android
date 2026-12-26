@@ -453,6 +453,9 @@ internal fun queueHoldLine(state: PhoneImportPaneState): String? = when (state.r
 }
 
 /** `import`: what it adds, file picker & journal handoff, review card, device queue, and 24h recent receipts. */
+internal const val IMPORT_REMOVE_ACTION_KEY = "android.import.remove"
+internal const val IMPORT_REMOVE_LOCAL_BODY_KEY = "android.import.removes.copy.device.so.won"
+
 @Composable
 fun PhoneImportPane(
     modifier: Modifier = Modifier,
@@ -707,7 +710,7 @@ fun PhoneImportPane(
                     when {
                         row.kind == ImportRowKind.MISSING_COPY -> phoneText("android.import.copy.already.gone.so.only")
                         row.kind == ImportRowKind.READY_TO_REVIEW || row.savedAtJournal -> phoneText("android.import.removes.copy.device.journal.may")
-                        else -> phoneText("android.import.removes.copy.device.so.won")
+                        else -> phoneText(IMPORT_REMOVE_LOCAL_BODY_KEY)
                     },
                     Modifier.verticalScroll(rememberScrollState()),
                 )
@@ -719,7 +722,7 @@ fun PhoneImportPane(
                         actions.onRemove(row.id)
                     },
                     modifier = Modifier.testTag("importRemove-confirm"),
-                ) { Text(phoneText("android.import.remove")) }
+                ) { Text(phoneText(IMPORT_REMOVE_ACTION_KEY)) }
             },
             dismissButton = {
                 TextButton(
@@ -855,7 +858,7 @@ private fun ImportStagedReviewRow(
                             contentDescription = phoneText("android.import.remove.row.name.n2", "name" to review.displayName)
                         },
                 ) {
-                    Text(phoneText("android.import.remove"))
+                    Text(phoneText(IMPORT_REMOVE_ACTION_KEY))
                 }
             }
         }
@@ -962,7 +965,7 @@ private fun ImportReviewRow(
                         contentDescription = phoneText("android.import.remove.row.name.n2", "name" to row.name)
                     },
             ) {
-                Text(phoneText("android.import.remove"))
+                Text(phoneText(IMPORT_REMOVE_ACTION_KEY))
             }
         }
     }
@@ -1288,7 +1291,7 @@ private fun ImportItemRow(row: PhoneImportRow, actions: PhoneImportActions, onAs
                     modifier = Modifier
                         .testTag("importItem-${row.id}-remove")
                         .semantics { contentDescription = phoneText("android.import.remove.row.name.n2", "name" to (row.name)) },
-                ) { Text(phoneText("android.import.remove")) }
+                ) { Text(phoneText(IMPORT_REMOVE_ACTION_KEY)) }
             }
         }
     }

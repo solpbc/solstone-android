@@ -284,22 +284,32 @@ internal fun glowBinding(
 private fun glowRefusedText(count: Int) = if (count == 1) glowText("state.send.conflict")
     else phoneText("android.glow.state.send.conflict.count", "count" to count)
 
+internal const val GLOW_DELETE_ACTION_KEY = "android.glow.delete"
+
+internal fun glowDeleteActionText(): String = phoneText(GLOW_DELETE_ACTION_KEY)
+
+internal fun glowDeleteConfirmTitle(count: Int): String =
+    if (count == 1) glowText("remove.title") else phoneText("android.glow.remove.title.count", "count" to count)
+
+internal fun glowDeleteConfirmBody(count: Int): String =
+    glowText(if (count == 1) "remove.body" else "remove.body.many")
+
 /** No retry: the journal has already answered, and sending the same glow again gets the same answer. */
 @Composable
 private fun GlowConflicts(refused: Set<String>, discard: (Set<String>) -> Unit) {
     // The glows the question was asked about. One refused while it is open is not part of the answer.
     var confirming by remember { mutableStateOf<Set<String>?>(null) }
     Text(glowRefusedText(refused.size))
-    TextButton(onClick = { confirming = refused }) { Text(phoneText("android.import.remove")) }
+    TextButton(onClick = { confirming = refused }) { Text(glowDeleteActionText()) }
     confirming?.let { asked -> AlertDialog(
         onDismissRequest = { confirming = null },
-        title = { Text(if (asked.size == 1) glowText("remove.title") else phoneText("android.glow.remove.title.count", "count" to asked.size)) },
-        text = { Text(glowText(if (asked.size == 1) "remove.body" else "remove.body.many"), Modifier.verticalScroll(rememberScrollState())) },
+        title = { Text(glowDeleteConfirmTitle(asked.size)) },
+        text = { Text(glowDeleteConfirmBody(asked.size), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = {
                 confirming = null
                 discard(asked)
-            }) { Text(phoneText("android.import.remove"), color = MaterialTheme.colorScheme.error) }
+            }) { Text(glowDeleteActionText(), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = {
             TextButton(onClick = { confirming = null }) { Text(phoneText("android.phone.cancel")) }

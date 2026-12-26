@@ -190,6 +190,6 @@ class HarnessFactsTest {
 
         assertEquals(SourceState.NEEDS_ATTENTION, diagnostics.state)
         assertEquals(ReasonCode.PERSISTENCE_FAILED, diagnostics.reason)
-        assertEquals("needs attention: couldn't save journal access on this phone", diagnostics.display)
+        assertEquals("needs attention: couldn't save journal access on this device", diagnostics.display)
     }
 }

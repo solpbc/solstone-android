@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.push.noticeDeviceIsTablet
 import app.solstone.core.i18n.phoneText
 
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -244,8 +246,9 @@ internal fun PhonePairedStatusContent(
     PhoneIntakeStatusRows(onOpenSource, onOpenImport)
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
     val inset = if (LocalStatusFillsPage.current) 0.dp else ShellMetrics.surfacePadding
+    val tablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp)
     PaneFactRow(label = phoneText("android.status.journal.version"), value = journalFacts.version, inset = inset)
-    PaneFactRow(label = phoneText("android.status.how.phone.connects"), value = journalFacts.location, inset = inset)
+    PaneFactRow(label = phoneText(statusConnectionLabelKey(tablet)), value = journalFacts.location, inset = inset)
     PhoneUnknownJournalRows(model.unknownJournals, onOpenUnknownJournal, inset)
     TextButton(
         onClick = onOpenTechnicalDetails,
@@ -254,6 +257,9 @@ internal fun PhonePairedStatusContent(
         Text(phoneText("android.migration.technical.details"))
     }
 }
+
+internal fun statusConnectionLabelKey(tablet: Boolean): String =
+    if (tablet) "android.status.how.tablet.connects" else "android.status.how.phone.connects"
 
 @Composable
 private fun PhonePairedStatusSummary(

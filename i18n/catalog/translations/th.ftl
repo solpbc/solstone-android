@@ -85,7 +85,7 @@ android.addmore.import.from.phone.sub = เลือกจากโทรศั�
 
 android.addmore.loading = กำลังตรวจสอบ journal ของคุณ…
 
-android.addmore.offline.note = เชื่อมต่อกับ journal ของคุณไม่ได้ในตอนนี้ แหล่งข้อมูลบนโทรศัพท์เครื่องนี้ยังทำงานได้ และคุณเปิด journal ได้เมื่อกลับมาเชื่อมต่ออีกครั้ง
+android.addmore.offline.note = เชื่อมต่อกับ journal ของคุณไม่ได้ในตอนนี้ แหล่งข้อมูลบนอุปกรณ์นี้ยังทำงานได้ และคุณเปิด journal ได้เมื่อกลับมาเชื่อมต่ออีกครั้ง
 
 android.addmore.search.clear = ล้างการค้นหา
 
@@ -119,9 +119,9 @@ android.agesignal.under13 = solstone สำหรับผู้ที่มี�
 
 android.calendar.add.these.journal = เพิ่มรายการเหล่านี้ลงใน journal ของคุณ
 
-android.calendar.all.only.history.phone.s = ทั้งหมดหมายถึงเฉพาะประวัติที่ปฏิทินในโทรศัพท์นี้เก็บไว้ ไม่ใช่ทั้งบัญชี
+android.calendar.all.only.history.phone.s = ทั้งหมดหมายถึงเฉพาะประวัติที่ปฏิทินในอุปกรณ์นี้เก็บไว้ ไม่ใช่ทั้งบัญชี
 
-android.calendar.all.phone = ทั้งหมดในโทรศัพท์นี้
+android.calendar.all.phone = ทั้งหมดในอุปกรณ์นี้
 
 android.calendar.allow.calendar.access.preview.events = ให้สิทธิ์เข้าถึงปฏิทินเพื่อดูตัวอย่างกิจกรรม จะยังไม่เพิ่มอะไรจนกว่าคุณจะยืนยัน
 
@@ -131,7 +131,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
        *[other] กำลังนำเข้า { $done } จาก { $total }
     }
 
-android.calendar.calendar.brings.events.phone.can = ปฏิทินนำเข้ากิจกรรมที่โทรศัพท์นี้อ่านได้ รวมถึงโน้ต สถานที่ ผู้ได้รับเชิญ วันหยุด และวันเกิด ข้อมูลทั้งหมดจะไปยัง journal ของคุณ
+android.calendar.calendar.brings.events.phone.can = ปฏิทินนำเข้ากิจกรรมที่อุปกรณ์นี้อ่านได้ รวมถึงโน้ต สถานที่ ผู้ได้รับเชิญ วันหยุด และวันเกิด ข้อมูลทั้งหมดจะไปยัง journal ของคุณ
 
 android.calendar.check.now = ตรวจสอบตอนนี้
 
@@ -165,7 +165,7 @@ android.calendar.open.app.settings = เปิดการตั้งค่า�
 
 android.calendar.pause.calendar = พักปฏิทิน
 
-android.calendar.phone.has.no.calendars.solstone = โทรศัพท์นี้ไม่มีปฏิทินที่แอป solstone อ่านได้
+android.calendar.phone.has.no.calendars.solstone = อุปกรณ์นี้ไม่มีปฏิทินที่แอป solstone อ่านได้
 
 android.calendar.preview.couldn.t.finish.check = แสดงตัวอย่างไม่สำเร็จ ตรวจสิทธิ์เข้าถึงปฏิทินและพื้นที่ว่าง แล้วลองอีกครั้ง
 
@@ -532,7 +532,7 @@ android.import.moreimports.subline = คู่มือ ตัวเลือก
 
 android.import.note.incomplete = โน้ตนี้มีไฟล์แนบที่ขาดหายไปหรืออ่านไม่ได้ ใส่ไฟล์แนบให้ครบแล้วลองอีกครั้ง
 
-android.import.note.update = โน้ตนี้บันทึกอยู่บนโทรศัพท์ของคุณ อัปเดต journal ของคุณเพื่อนำเข้าพร้อมไฟล์แนบ
+android.import.note.update = โน้ตนี้บันทึกอยู่บนอุปกรณ์นี้ อัปเดต journal ของคุณเพื่อนำเข้าพร้อมไฟล์แนบ
 
 android.import.notgoingjournalright = ตอนนี้ยังไม่ส่งเข้า journal ของคุณ ดูเหตุผลได้ในแต่ละรายการ
 
@@ -790,7 +790,7 @@ android.journal.join.held.save.failed = บันทึกคำเชิญน�
 
 android.journal.join.held.discard.failed = ละทิ้งคำเชิญนี้ไม่ได้
 
-android.journal.join.held.cleanup.failed = โทรศัพท์เครื่องนี้นำคำเชิญที่บันทึกไว้ออกไม่ได้ คำเชิญอาจเปิดขึ้นอีกครั้งเมื่อคุณเปิดบันทึกของคุณ
+android.journal.join.held.cleanup.failed = อุปกรณ์นี้นำคำเชิญที่บันทึกไว้ออกไม่ได้ คำเชิญอาจเปิดขึ้นอีกครั้งเมื่อคุณเปิด journal ของคุณ
 
 android.journal.join.held.discard = ละทิ้งคำเชิญ
 
@@ -828,13 +828,13 @@ android.journalmark.continue.anyway = จับคู่ต่อแม้ยั
 
 android.journalmark.continue.pairing.without.verifying.journal = จับคู่ต่อโดยไม่ยืนยันเครื่องหมายของ journal
 
-android.journalmark.couldn.t.disconnect.phone.try = ตัดการเชื่อมต่อโทรศัพท์นี้ไม่ได้ ลองอีกครั้ง
+android.journalmark.couldn.t.disconnect.phone.try = ตัดการเชื่อมต่ออุปกรณ์นี้ไม่ได้ ลองอีกครั้ง
 
 android.journalmark.couldn.t.verify = ยืนยันไม่ได้
 
 android.journalmark.couldntsaveanswer = บันทึกคำตอบของคุณไม่ได้ ลองอีกครั้ง
 
-android.journalmark.disconnecting.phone = กำลังตัดการเชื่อมต่อโทรศัพท์นี้…
+android.journalmark.disconnecting.phone = กำลังตัดการเชื่อมต่ออุปกรณ์นี้…
 
 android.journalmark.does.match.journal = ตรงกับ journal ของคุณไหม?
 
@@ -860,11 +860,11 @@ android.journalmark.notconfirmed = journal ของคุณ ยังไม่
 
 android.journalmark.notreadyet = journal ของคุณ ยังไม่ได้อ่านเครื่องหมาย
 
-android.journalmark.pairingstaysnothingwaiting = การจับคู่ยังเหมือนเดิม ไม่มีข้อมูลที่รอส่งบนโทรศัพท์นี้ถูกส่งไปยัง journal นั้นผ่านลิงก์นี้
+android.journalmark.pairingstaysnothingwaiting = การจับคู่ยังเหมือนเดิม ไม่มีข้อมูลที่รอส่งบนอุปกรณ์นี้ถูกส่งไปยัง journal นั้นผ่านลิงก์นี้
 
-android.journalmark.phone.connected.journal = โทรศัพท์นี้เชื่อมต่อกับ journal ของคุณแล้ว
+android.journalmark.phone.connected.journal = อุปกรณ์นี้เชื่อมต่อกับ journal ของคุณแล้ว
 
-android.journalmark.phone.no.longer.connected.that = โทรศัพท์นี้ไม่ได้เชื่อมต่อกับ journal นั้นแล้ว
+android.journalmark.phone.no.longer.connected.that = อุปกรณ์นี้ไม่ได้เชื่อมต่อกับ journal นั้นแล้ว
 
 android.journalmark.scan.again = สแกนอีกครั้ง
 
@@ -988,7 +988,7 @@ android.obsidian.changes = { $count ->
        *[other] การเปลี่ยนแปลง { $count } รายการ
     }
 
-android.obsidian.checkscontinuechangeswait = ระบบจะตรวจต่อ การเปลี่ยนแปลงจะรอในโทรศัพท์นี้จนกว่าคุณจะให้ซิงก์ต่อ
+android.obsidian.checkscontinuechangeswait = ระบบจะตรวจต่อ การเปลี่ยนแปลงจะรอในอุปกรณ์นี้จนกว่าคุณจะให้ซิงก์ต่อ
 
 android.obsidian.choicecouldntsaved = บันทึกตัวเลือกของคุณไม่ได้ ลองอีกครั้ง
 
@@ -1008,7 +1008,7 @@ android.obsidian.firstsync = ซิงก์ครั้งแรก
 
 android.obsidian.folderisntobsidian = โฟลเดอร์นี้ไม่ใช่ vault ของ Obsidian เลือกโฟลเดอร์ของ vault
 
-android.obsidian.journalneedsupdatebefore = ต้องอัปเดต journal ของคุณก่อนจึงจะเพิ่มโน้ตเหล่านี้ได้ การเปลี่ยนแปลงจะรอในโทรศัพท์นี้
+android.obsidian.journalneedsupdatebefore = ต้องอัปเดต journal ของคุณก่อนจึงจะเพิ่มโน้ตเหล่านี้ได้ การเปลี่ยนแปลงจะรอในอุปกรณ์นี้
 
 android.obsidian.lastchecked = ตรวจสอบล่าสุด
 
@@ -1032,7 +1032,7 @@ android.obsidian.toolarge = { $count ->
        *[other] โน้ต { $count } รายการใหญ่เกินกว่าจะนำเข้าได้
     }
 
-android.obsidian.turningoffremovesnothing = การปิดจะไม่นำอะไรออกจาก journal ของคุณ การเปลี่ยนแปลงที่รออยู่จะยังอยู่ในโทรศัพท์นี้
+android.obsidian.turningoffremovesnothing = การปิดจะไม่นำอะไรออกจาก journal ของคุณ การเปลี่ยนแปลงที่รออยู่จะยังอยู่ในอุปกรณ์นี้
 
 android.obsidian.turnobsidian = เปิดใช้ Obsidian
 
@@ -1048,7 +1048,7 @@ android.obsidian.vaultsnamecan = ใช้ชื่อ vault นี้ไม่�
 
 android.obsidian.waitingjournalupdate = กำลังรอการอัปเดต journal
 
-android.obsidian.warningvault = vault ชื่อ "{ $warningvault }" ซิงก์ล่าสุดจาก { $warningdevice } เมื่อ { $date } ต้องการซิงก์ต่อจากโทรศัพท์นี้ด้วยไหม?
+android.obsidian.warningvault = vault ชื่อ "{ $warningvault }" เข้า journal ของคุณล่าสุดจาก { $warningdevice } เมื่อ { $date } ต้องการดำเนินการต่อจากอุปกรณ์นี้ด้วยไหม?
 
 android.ownerfacts.line = —
 
@@ -1058,11 +1058,11 @@ android.pairing.app.busy.give.moment = แอปกำลังทำงาน�
 
 android.pairing.camera.couldn.t.start.try = เปิดกล้องไม่สำเร็จ ลองอีกครั้ง หากแอปอื่นกำลังใช้กล้อง ให้ปิดแอปนั้นก่อน
 
-android.pairing.camera.off.solstone.app.so = แอป solstone ไม่มีสิทธิ์ใช้กล้อง จึงสแกนรหัสจับคู่ไม่ได้ ให้สิทธิ์ในการตั้งค่า android หรือเปิดลิงก์จับคู่ของ journal บนโทรศัพท์นี้
+android.pairing.camera.off.solstone.app.so = แอป solstone ไม่มีสิทธิ์ใช้กล้อง จึงสแกนรหัสจับคู่ไม่ได้ ให้สิทธิ์ในการตั้งค่า android หรือเปิดลิงก์จับคู่ของ journal บนอุปกรณ์นี้
 
 android.pairing.connect = เชื่อมต่อ
 
-android.pairing.couldn.t.check.journal.phone = ตรวจสอบ journal ที่โทรศัพท์นี้เชื่อมต่ออยู่ไม่ได้ จึงไม่มีอะไรเปลี่ยนแปลง ตรวจว่า journal ของคุณติดต่อได้ แล้วลองอีกครั้ง
+android.pairing.couldn.t.check.journal.phone = ตรวจสอบ journal ที่อุปกรณ์นี้เชื่อมต่ออยู่ไม่ได้ จึงไม่มีอะไรเปลี่ยนแปลง ตรวจว่า journal ของคุณติดต่อได้ แล้วลองอีกครั้ง
 
 android.pairing.couldn.t.find.journal.at = ไม่พบ journal ของคุณที่ { $endpointhost } ตรวจสอบที่อยู่ แล้วลองอีกครั้งด้วยรหัสจับคู่ใหม่
 
@@ -1090,7 +1090,7 @@ android.pairing.pairing.window.closed.show.new = ช่วงเวลาที�
 
 android.pairing.paste.link = วางลิงก์
 
-android.pairing.phone.already.connected.working.journal = โทรศัพท์นี้เชื่อมต่อกับ journal ที่ใช้งานได้อยู่แล้ว เลิกจับคู่โทรศัพท์นี้ แล้วลองเชื่อมต่อกับ journal อื่นอีกครั้ง
+android.pairing.phone.already.connected.working.journal = อุปกรณ์นี้เชื่อมต่อกับ journal ที่ใช้งานได้อยู่แล้ว เลิกจับคู่อุปกรณ์นี้ แล้วลองเชื่อมต่อกับ journal อื่นอีกครั้ง
 
 android.pairing.scan.code = สแกนรหัส
 
@@ -1462,7 +1462,7 @@ android.source.connected = เชื่อมต่อแล้ว
 
 android.source.couldn.t.confirm.stop.was = ยืนยันไม่ได้ว่าบันทึกการหยุดแล้ว
 
-android.source.couldn.t.save.journal.access = บันทึกสิทธิ์เข้าถึง journal บนโทรศัพท์นี้ไม่ได้
+android.source.couldn.t.save.journal.access = บันทึกสิทธิ์เข้าถึง journal บนอุปกรณ์นี้ไม่ได้
 
 android.source.details = รายละเอียด
 
@@ -1618,7 +1618,7 @@ android.status.all.caught.up = ซิงก์ครบแล้ว
 
 android.status.anythingwaitingstayshere = สิ่งที่รอจะอยู่ที่นี่จนกว่าคุณจะจับคู่อีกครั้ง
 
-android.status.calendar.notes.stay.phone.until = กิจกรรมในปฏิทินจะอยู่ในโทรศัพท์เครื่องนี้จนกว่า journal ของคุณจะรับได้
+android.status.calendar.notes.stay.phone.until = กิจกรรมในปฏิทินจะอยู่ในอุปกรณ์นี้จนกว่า journal ของคุณจะรับได้
 
 android.status.confirm.mark = ยืนยันเครื่องหมาย
 
@@ -1932,7 +1932,7 @@ android.folders.photos.status.counts =
        *[other] รูปภาพที่เลือก { $inJournal } จาก { $selected } รูปอยู่ใน journal ของคุณ
     }
 
-android.folders.photos.status.discovering = กำลังตรวจสอบรายละเอียดรูปภาพบนโทรศัพท์เครื่องนี้…
+android.folders.photos.status.discovering = กำลังตรวจสอบรายละเอียดรูปภาพบนอุปกรณ์นี้…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -1979,10 +1979,9 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = กำลังรอรูปภาพใหม่
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-       *[other] รูปภาพ { $count } รูปรออยู่บนโทรศัพท์เครื่องนี้
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+   *[other] รูปภาพ { $count } รูปรออยู่บนอุปกรณ์นี้
+}
 
 android.folders.photos.tile.discovering = { $folder } · กำลังตรวจสอบรายละเอียดรูปภาพ…
 
@@ -2266,10 +2265,10 @@ android.status.model.pendingcount.waiting = { $count ->
 }
 android.status.offline.pair.again.detail = ตรวจว่า journal ของคุณทำงานอยู่และไม่ถูกไฟร์วอลล์บล็อก หากเชื่อมต่อโดยตรง ให้ตรวจว่า journal อยู่ในเครือข่ายเดียวกับอุปกรณ์นี้ หากที่อยู่เปลี่ยนไป การจับคู่อีกครั้งจะอัปเดตที่อยู่ให้
 android.status.pill.syncing = กำลังซิงก์
-android.technical.held.remove.failed = ตอนนี้นำสำเนานี้ออกไม่ได้
-android.technical.held.remove.title = นำออกจากอุปกรณ์นี้ไหม?
-android.technical.held.section.note = สำเนาที่ยังพักไว้บนอุปกรณ์นี้ ล้างรายการที่มีปุ่มนำออกได้
-android.technical.held.unproven.note = ไม่จำเป็นต้องไปที่ journal ของคุณอีกแล้ว ยืนยันสำเนานี้เพื่อนำออกไม่ได้
+android.technical.held.remove.failed = ตอนนี้ลบสำเนานี้ไม่ได้
+android.technical.held.remove.title = ลบออกจากอุปกรณ์นี้ไหม?
+android.technical.held.section.note = สำเนาที่ยังพักไว้บนอุปกรณ์นี้ ล้างรายการที่มีปุ่มลบได้
+android.technical.held.unproven.note = ไม่จำเป็นต้องไปที่ journal ของคุณอีกแล้ว ยืนยันสำเนานี้เพื่อลบไม่ได้
 
 android.addmore.needsjournal = ต้องมี journal
 android.pairing.scan.guidance = เปิดแดชบอร์ดของ journal บนคอมพิวเตอร์ที่รัน journal อยู่หรือบนอุปกรณ์ใดก็ได้ที่จับคู่ไว้แล้ว ในหน้าเครือข่าย เลื่อนไปที่อุปกรณ์ แล้วเลือกจับคู่อุปกรณ์ จากนั้นสแกนรหัสที่แสดง
@@ -2610,11 +2609,11 @@ android.wear.glow.title = วิธีทำงานของ glow
 android.wear.glow.voice = กลับไปใช้เสียง
 android.wear.glow.wrist = glow ต้องใช้การเคลื่อนไหวข้อมือ ซึ่งนาฬิกาเรือนนี้ไม่รองรับ
 
-android.glow.remove.body = การดำเนินการนี้จะนำรายการนี้ออกจากอุปกรณ์นี้ จึงจะส่งไม่ถึง journal ของคุณ และเลิกทำไม่ได้
-android.glow.remove.body.many = การดำเนินการนี้จะนำรายการเหล่านี้ออกจากอุปกรณ์นี้ จึงจะส่งไม่ถึง journal ของคุณ และเลิกทำไม่ได้
-android.glow.remove.title = นำ glow นี้ออกไหม?
+android.glow.remove.body = การดำเนินการนี้จะลบรายการนี้ออกจากอุปกรณ์นี้ จึงจะส่งไม่ถึง journal ของคุณ และเลิกทำไม่ได้
+android.glow.remove.body.many = การดำเนินการนี้จะลบรายการเหล่านี้ออกจากอุปกรณ์นี้ จึงจะส่งไม่ถึง journal ของคุณ และเลิกทำไม่ได้
+android.glow.remove.title = ลบ glow นี้ไหม?
 android.glow.remove.title.count = { $count ->
-   *[other] นำ glow { $count } รายการออกไหม?
+   *[other] ลบ glow { $count } รายการไหม?
 }
 android.glow.state.send.conflict.count = { $count ->
    *[other] เพิ่ม glow { $count } รายการลงใน journal ของคุณไม่ได้ และยังอยู่บนอุปกรณ์นี้
@@ -2672,3 +2671,17 @@ android.wear.hours.short = { $count ->
     }
 android.home.hide = ซ่อนหน้าหลัก
 android.home.show = แสดงหน้าหลัก
+
+android.glow.delete = ลบ
+
+android.technical.held.delete = ลบ
+
+android.technical.held.delete.body = การดำเนินการนี้จะลบสำเนาบนอุปกรณ์นี้ รายการจึงจะส่งไม่ถึง journal ของคุณ
+
+android.setup.good.late.afternoon = สวัสดีตอนบ่าย
+
+android.status.how.tablet.connects = วิธีที่แท็บเล็ตของคุณเชื่อมต่อ
+
+android.addmore.section.this.tablet = บนแท็บเล็ตเครื่องนี้
+
+android.addmore.import.from.tablet.sub = เลือกจากแท็บเล็ตเครื่องนี้

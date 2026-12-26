@@ -126,7 +126,7 @@ class QrPairingRendererTest {
         )
         assertEquals(
             "the camera is off for the solstone app, so it can't scan a pairing code. turn it on " +
-                "in android settings, or open your journal's pairing link on this phone instead.",
+                "in android settings, or open your journal's pairing link on this device instead.",
             CAMERA_OFF_FOR_SCAN,
         )
         assertEquals("open android settings", OPEN_ANDROID_SETTINGS)

@@ -190,9 +190,9 @@ android.about.what.app = इस ऐप में क्या है
 
 android.calendar.add.these.journal = इन्हें अपने जर्नल में जोड़ें
 
-android.calendar.all.only.history.phone.s = "सभी" में सिर्फ़ इस फ़ोन के कैलेंडर में सहेजा गया इतिहास है, खाते में मौजूद सारी जानकारी नहीं।
+android.calendar.all.only.history.phone.s = "सभी" में सिर्फ़ इस डिवाइस के कैलेंडर में सहेजा गया इतिहास है, खाते में मौजूद सारी जानकारी नहीं।
 
-android.calendar.all.phone = इस फ़ोन पर मौजूद सभी इवेंट
+android.calendar.all.phone = इस डिवाइस पर मौजूद सभी इवेंट
 
 android.calendar.allow.calendar = कैलेंडर की अनुमति दें
 
@@ -203,7 +203,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
    *[other] { $total } में से { $done } लिए जा रहे हैं
     }
 
-android.calendar.calendar.brings.events.phone.can = कैलेंडर से वे इवेंट लिए जाते हैं जिन्हें यह फ़ोन पढ़ सकता है। इनमें नोट, जगहें, आमंत्रित लोग, छुट्टियाँ और जन्मदिन शामिल हैं। ये आपके जर्नल में जाते हैं।
+android.calendar.calendar.brings.events.phone.can = कैलेंडर से वे इवेंट लिए जाते हैं जिन्हें यह डिवाइस पढ़ सकता है। इनमें नोट, जगहें, आमंत्रित लोग, छुट्टियाँ और जन्मदिन शामिल हैं। ये आपके जर्नल में जाते हैं।
 
 android.calendar.check.now = अभी जाँचें
 
@@ -237,7 +237,7 @@ android.calendar.open.app.settings = ऐप की सेटिंग खोल�
 
 android.calendar.pause.calendar = कैलेंडर रोकें
 
-android.calendar.phone.has.no.calendars.solstone = इस फ़ोन पर ऐसा कोई कैलेंडर नहीं है जिसे solstone ऐप पढ़ सके।
+android.calendar.phone.has.no.calendars.solstone = इस डिवाइस पर ऐसा कोई कैलेंडर नहीं है जिसे solstone ऐप पढ़ सके।
 
 android.calendar.preview.couldn.t.finish.check = प्रीव्यू पूरा नहीं हो सका। कैलेंडर की अनुमति और खाली जगह जाँचें, फिर कोशिश करें।
 
@@ -615,7 +615,7 @@ android.journal.join.held.save.failed = यह न्योता सहेज�
 
 android.journal.join.held.discard.failed = यह न्योता हटाया नहीं जा सका।
 
-android.journal.join.held.cleanup.failed = यह फ़ोन सहेजे गए न्योते को हटा नहीं सका। आपका जर्नल खोलने पर यह न्योता फिर से खुल सकता है।
+android.journal.join.held.cleanup.failed = यह डिवाइस सहेजे गए न्योते को हटा नहीं सका। आपका जर्नल खोलने पर यह न्योता फिर से खुल सकता है।
 
 android.journal.join.held.discard = न्योता हटाएँ
 
@@ -649,13 +649,13 @@ android.journalmark.continue.anyway = फिर भी जारी रखें
 
 android.journalmark.continue.pairing.without.verifying.journal = जर्नल के निशान की पुष्टि किए बिना जोड़ी बनाना जारी रखें
 
-android.journalmark.couldn.t.disconnect.phone.try = इस फ़ोन का कनेक्शन नहीं टूट सका। फिर कोशिश करें।
+android.journalmark.couldn.t.disconnect.phone.try = इस डिवाइस का कनेक्शन नहीं टूट सका। फिर कोशिश करें।
 
 android.journalmark.couldn.t.verify = पुष्टि नहीं हो सकी
 
 android.journalmark.couldntsaveanswer = आपका जवाब सहेजा नहीं जा सका। फिर कोशिश करें।
 
-android.journalmark.disconnecting.phone = इस फ़ोन का कनेक्शन काटा जा रहा है…
+android.journalmark.disconnecting.phone = इस डिवाइस का कनेक्शन काटा जा रहा है…
 
 android.journalmark.does.match.journal = क्या यह आपके जर्नल से मेल खाता है?
 
@@ -681,11 +681,11 @@ android.journalmark.notconfirmed = आपका जर्नल, निशान
 
 android.journalmark.notreadyet = आपका जर्नल, निशान अभी पढ़ा नहीं गया
 
-android.journalmark.pairingstaysnothingwaiting = आपकी जोड़ी जैसी थी वैसी ही है। इस फ़ोन पर इंतज़ार में मौजूद कुछ भी इस लिंक से उस जर्नल तक नहीं गया।
+android.journalmark.pairingstaysnothingwaiting = आपकी जोड़ी जैसी थी वैसी ही है। इस डिवाइस पर इंतज़ार में मौजूद कुछ भी इस लिंक से उस जर्नल तक नहीं गया।
 
-android.journalmark.phone.connected.journal = यह फ़ोन आपके जर्नल से जुड़ा है।
+android.journalmark.phone.connected.journal = यह डिवाइस आपके जर्नल से जुड़ा है।
 
-android.journalmark.phone.no.longer.connected.that = यह फ़ोन अब उस जर्नल से जुड़ा नहीं है।
+android.journalmark.phone.no.longer.connected.that = यह डिवाइस अब उस जर्नल से जुड़ा नहीं है।
 
 android.journalmark.scan.again = फिर स्कैन करें
 
@@ -788,7 +788,7 @@ android.obsidian.changes = { $count ->
    *[other] { $count } बदलाव
     }
 
-android.obsidian.checkscontinuechangeswait = जाँच जारी रहती है। आपके फिर शुरू करने तक बदलाव इसी फ़ोन पर इंतज़ार में रहते हैं।
+android.obsidian.checkscontinuechangeswait = जाँच जारी रहती है। आपके फिर शुरू करने तक बदलाव इसी डिवाइस पर इंतज़ार में रहते हैं।
 
 android.obsidian.choicecouldntsaved = आपकी पसंद सहेजी नहीं जा सकी। फिर कोशिश करें।
 
@@ -808,7 +808,7 @@ android.obsidian.firstsync = पहला सिंक
 
 android.obsidian.folderisntobsidian = यह फ़ोल्डर Obsidian वॉल्ट नहीं है। अपने वॉल्ट का फ़ोल्डर चुनें।
 
-android.obsidian.journalneedsupdatebefore = इन नोट को जोड़ने से पहले आपके जर्नल को अपडेट करना ज़रूरी है। बदलाव इसी फ़ोन पर इंतज़ार में हैं।
+android.obsidian.journalneedsupdatebefore = इन नोटों को जोड़ने से पहले आपके जर्नल को अपडेट करना ज़रूरी है। बदलाव इसी डिवाइस पर इंतज़ार में हैं।
 
 android.obsidian.lastchecked = आखिरी जाँच
 
@@ -834,7 +834,7 @@ android.obsidian.toolarge = { $count ->
    *[other] आकार की सीमा के कारण { $count } नोट नहीं लिए जा सके।
     }
 
-android.obsidian.turningoffremovesnothing = इसे बंद करने से आपके जर्नल से कुछ नहीं हटता। इंतज़ार में मौजूद बदलाव इसी फ़ोन पर रहते हैं।
+android.obsidian.turningoffremovesnothing = इसे बंद करने से आपके जर्नल से कुछ नहीं हटता। इंतज़ार में मौजूद बदलाव इसी डिवाइस पर रहते हैं।
 
 android.obsidian.turnobsidian = Obsidian चालू करें
 
@@ -850,7 +850,7 @@ android.obsidian.vaultsnamecan = इस वॉल्ट का नाम इस�
 
 android.obsidian.waitingjournalupdate = जर्नल के अपडेट की प्रतीक्षा
 
-android.obsidian.warningvault = "{ $warningvault }" नाम का वॉल्ट पिछली बार { $date } को { $warningdevice } से सिंक हुआ था। इस फ़ोन से भी जारी रखें?
+android.obsidian.warningvault = "{ $warningvault }" नाम का वॉल्ट पिछली बार { $date } को { $warningdevice } से आपके जर्नल में गया था। इस डिवाइस से भी जारी रखें?
 
 android.ownerfacts.line = —
 
@@ -860,11 +860,11 @@ android.pairing.app.busy.give.moment = ऐप अभी व्यस्त ह�
 
 android.pairing.camera.couldn.t.start.try = कैमरा शुरू नहीं हो सका। अगर कोई दूसरा ऐप कैमरा इस्तेमाल कर रहा है, तो उसे बंद करें, फिर कोशिश करें।
 
-android.pairing.camera.off.solstone.app.so = solstone ऐप के लिए कैमरा बंद है, इसलिए वह जोड़ी बनाने का कोड स्कैन नहीं कर सकता। android की सेटिंग में कैमरा चालू करें, या इसी फ़ोन पर अपने जर्नल का जोड़ी बनाने वाला लिंक खोलें।
+android.pairing.camera.off.solstone.app.so = solstone ऐप के लिए कैमरा बंद है, इसलिए वह जोड़ी बनाने का कोड स्कैन नहीं कर सकता। android की सेटिंग में कैमरा चालू करें, या इसी डिवाइस पर अपने जर्नल का जोड़ी बनाने वाला लिंक खोलें।
 
 android.pairing.connect = कनेक्ट करें
 
-android.pairing.couldn.t.check.journal.phone = जिस जर्नल से यह फ़ोन पहले से जुड़ा है, उसकी जाँच नहीं हो सकी, इसलिए कुछ नहीं बदला। देखें कि जर्नल तक पहुँच है, फिर कोशिश करें।
+android.pairing.couldn.t.check.journal.phone = जिस जर्नल से यह डिवाइस पहले से जुड़ा है, उसकी जाँच नहीं हो सकी, इसलिए कुछ नहीं बदला। देखें कि जर्नल तक पहुँच है, फिर कोशिश करें।
 
 android.pairing.couldn.t.find.journal.at = { $endpointhost } पर आपका जर्नल नहीं मिला। पता जाँचें, फिर जोड़ी बनाने के नए कोड से कोशिश करें।
 
@@ -892,7 +892,7 @@ android.pairing.pairing.window.closed.show.new = जोड़ी बनाने
 
 android.pairing.paste.link = लिंक पेस्ट करें
 
-android.pairing.phone.already.connected.working.journal = यह फ़ोन पहले से एक चालू जर्नल से जुड़ा है। किसी दूसरे जर्नल से कनेक्ट करने के लिए इस फ़ोन की जोड़ी हटाएँ, फिर कोशिश करें।
+android.pairing.phone.already.connected.working.journal = यह डिवाइस पहले से एक चालू जर्नल से जुड़ा है। किसी दूसरे जर्नल से कनेक्ट करने के लिए इस डिवाइस की जोड़ी हटाएँ, फिर कोशिश करें।
 
 android.pairing.scan.code = कोड स्कैन करें
 
@@ -1261,7 +1261,7 @@ android.source.connected = कनेक्शन है
 
 android.source.couldn.t.confirm.stop.was = रुकने की सेटिंग सहेजी गई या नहीं, इसकी पुष्टि नहीं हो सकी
 
-android.source.couldn.t.save.journal.access = इस फ़ोन पर जर्नल तक पहुँच सहेजी नहीं जा सकी
+android.source.couldn.t.save.journal.access = इस डिवाइस पर जर्नल तक पहुँच सहेजी नहीं जा सकी
 
 android.source.details = विवरण
 
@@ -1383,7 +1383,7 @@ android.status.all.caught.up = सिंक पूरा है
 
 android.status.anythingwaitingstayshere = फिर से जोड़ी बनाने तक इंतज़ार में मौजूद डेटा यहीं रहता है।
 
-android.status.calendar.notes.stay.phone.until = कैलेंडर इवेंट तब तक इस फ़ोन पर रहते हैं जब तक आपका जर्नल उन्हें ले नहीं सकता।
+android.status.calendar.notes.stay.phone.until = कैलेंडर इवेंट तब तक इस डिवाइस पर रहते हैं जब तक आपका जर्नल उन्हें ले नहीं सकता।
 
 android.status.confirm.mark = निशान की पुष्टि करें
 
@@ -1792,7 +1792,7 @@ android.import.folder.individual = इस फ़ोल्डर से अलग
 
 android.import.note.incomplete = इस नोट में कुछ अटैचमेंट गायब हैं या पढ़े नहीं जा सकते। सभी अटैचमेंट शामिल करें और फिर कोशिश करें।
 
-android.import.note.update = यह नोट आपके फ़ोन पर सहेजा गया है। इसे इसके अटैचमेंट के साथ इंपोर्ट करने के लिए अपना जर्नल अपडेट करें।
+android.import.note.update = यह नोट इस डिवाइस पर सहेजा गया है। इसे इसके अटैचमेंट के साथ इंपोर्ट करने के लिए अपना जर्नल अपडेट करें।
 
 android.import.rendition.unavailable = आपका जर्नल यह फ़ॉर्मैट नहीं पढ़ सकता। दस्तावेज़ को उसके मूल ऐप में खोलें और PDF या किसी दूसरे समर्थित फ़ॉर्मैट में कॉपी एक्सपोर्ट करें।
 
@@ -1858,7 +1858,7 @@ android.addmore.loading = आपके जर्नल की जाँच ज�
 
 android.addmore.stale.note = जब तक आपका जर्नल ऑफ़लाइन है, आपकी पिछली सहेजी गई सूची दिख रही है।
 
-android.addmore.offline.note = अभी आपके जर्नल से संपर्क नहीं हो पा रहा है। इस फ़ोन के डेटा स्रोत अब भी काम करते हैं, और दोबारा जुड़ने पर आप अपना जर्नल खोल सकते हैं।
+android.addmore.offline.note = अभी आपके जर्नल से संपर्क नहीं हो पा रहा है। इस डिवाइस के डेटा स्रोत अब भी काम करते हैं, और दोबारा जुड़ने पर आप अपना जर्नल खोल सकते हैं।
 
 android.addmore.unsupported.note = यहाँ सिंक और इंपोर्टर देखने के लिए अपना जर्नल अपडेट करें। आप इन्हें अब भी अपने जर्नल में खोल सकते हैं।
 
@@ -1991,7 +1991,7 @@ android.folders.photos.status.counts =
        *[other] चुनी गई { $selected } फ़ोटो में से { $inJournal } आपके जर्नल में
     }
 
-android.folders.photos.status.discovering = इस फ़ोन पर फ़ोटो विवरण की जाँच जारी है…
+android.folders.photos.status.discovering = इस डिवाइस पर फ़ोटो विवरण की जाँच जारी है…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -2045,11 +2045,10 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = नई फ़ोटो की प्रतीक्षा है।
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-        [one] इस फ़ोन पर { $count } फ़ोटो प्रतीक्षा में
-       *[other] इस फ़ोन पर { $count } फ़ोटो प्रतीक्षा में
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+    [one] इस डिवाइस पर { $count } फ़ोटो प्रतीक्षा में
+   *[other] इस डिवाइस पर { $count } फ़ोटो प्रतीक्षा में
+}
 
 android.folders.photos.tile.discovering = { $folder } · फ़ोटो विवरण की जाँच जारी है…
 
@@ -2336,10 +2335,10 @@ android.status.model.pendingcount.waiting = { $count ->
 }
 android.status.offline.pair.again.detail = जाँचें कि आपका जर्नल चल रहा है और किसी फ़ायरवॉल से रुका नहीं है। सीधे कनेक्ट करने पर जाँचें कि आपका जर्नल और यह डिवाइस एक ही नेटवर्क पर हैं। अगर उसके पते बदल गए हैं, तो फिर से जोड़ी बनाने पर वे अपडेट हो जाते हैं।
 android.status.pill.syncing = सिंक हो रहा है
-android.technical.held.remove.failed = अभी यह कॉपी हटाई नहीं जा सकी।
-android.technical.held.remove.title = इस डिवाइस से हटाएँ?
-android.technical.held.section.note = इस डिवाइस पर अब भी रखी हुई कॉपियाँ। हटाने के बटन वाले आइटम हटाए जा सकते हैं।
-android.technical.held.unproven.note = अब आपके जर्नल में भेजना ज़रूरी नहीं है; हटाने के लिए इस कॉपी की पुष्टि नहीं हो सकी।
+android.technical.held.remove.failed = अभी यह कॉपी मिटाई नहीं जा सकी।
+android.technical.held.remove.title = इस डिवाइस से मिटाएँ?
+android.technical.held.section.note = इस डिवाइस पर अब भी रखी हुई कॉपियाँ। मिटाने के बटन वाले आइटम साफ़ किए जा सकते हैं।
+android.technical.held.unproven.note = अब आपके जर्नल में भेजना ज़रूरी नहीं है; मिटाने के लिए इस कॉपी की पुष्टि नहीं हो सकी।
 
 android.addmore.needsjournal = जर्नल चाहिए
 android.pairing.scan.guidance = जिस कंप्यूटर पर आपका जर्नल चलता है, उस पर या पहले से जोड़ी बने किसी भी डिवाइस पर अपने जर्नल का डैशबोर्ड खोलें। नेटवर्क व्यू में "डिवाइस" तक स्क्रॉल करें और "डिवाइस की जोड़ी बनाएँ" चुनें, फिर वहाँ दिखने वाला कोड स्कैन करें।
@@ -2680,12 +2679,12 @@ android.wear.glow.title = ग्लो कैसे काम करता ह�
 android.wear.glow.voice = आवाज़ पर लौटें
 android.wear.glow.wrist = ग्लो के लिए कलाई की हलचल ज़रूरी है, जो इस घड़ी पर उपलब्ध नहीं है।
 
-android.glow.remove.body = इससे यह इस डिवाइस से हट जाता है, इसलिए आपके जर्नल तक नहीं पहुँचेगा। यह कार्रवाई पहले जैसी नहीं की जा सकती।
-android.glow.remove.body.many = इससे ये इस डिवाइस से हट जाते हैं, इसलिए आपके जर्नल तक नहीं पहुँचेंगे। यह कार्रवाई पहले जैसी नहीं की जा सकती।
-android.glow.remove.title = यह ग्लो हटाएँ?
+android.glow.remove.body = इससे यह इस डिवाइस से मिट जाता है, इसलिए आपके जर्नल तक नहीं पहुँचेगा। यह कार्रवाई पहले जैसी नहीं की जा सकती।
+android.glow.remove.body.many = इससे ये इस डिवाइस से मिट जाते हैं, इसलिए आपके जर्नल तक नहीं पहुँचेंगे। यह कार्रवाई पहले जैसी नहीं की जा सकती।
+android.glow.remove.title = यह ग्लो मिटाएँ?
 android.glow.remove.title.count = { $count ->
-    [one] { $count } ग्लो हटाएँ?
-   *[other] { $count } ग्लो हटाएँ?
+    [one] { $count } ग्लो मिटाएँ?
+   *[other] { $count } ग्लो मिटाएँ?
 }
 android.glow.state.send.conflict.count = { $count ->
     [one] { $count } ग्लो आपके जर्नल में जोड़ा नहीं जा सका और इस डिवाइस पर रह गया।
@@ -2753,3 +2752,17 @@ android.wear.hours.short = { $count ->
     }
 android.home.hide = होम छिपाएँ
 android.home.show = होम दिखाएँ
+
+android.glow.delete = मिटाएँ
+
+android.technical.held.delete = मिटाएँ
+
+android.technical.held.delete.body = इससे इस डिवाइस पर रखी कॉपी मिट जाती है, इसलिए यह आपके जर्नल तक नहीं पहुँचेगी।
+
+android.setup.good.late.afternoon = शुभ दोपहर
+
+android.status.how.tablet.connects = आपका टैबलेट कैसे जुड़ता है
+
+android.addmore.section.this.tablet = इस टैबलेट पर
+
+android.addmore.import.from.tablet.sub = इस टैबलेट से चुनें

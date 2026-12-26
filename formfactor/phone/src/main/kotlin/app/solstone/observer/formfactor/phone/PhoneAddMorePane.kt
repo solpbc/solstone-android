@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.push.noticeDeviceIsTablet
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -150,8 +152,9 @@ fun PhoneAddMorePane(
         )
     }
 
+    val tablet = noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp)
     val pickerLabel = phoneText("android.addmore.import.from.phone")
-    val pickerSub = phoneText("android.addmore.import.from.phone.sub")
+    val pickerSub = phoneText(addMoreImportSubKey(tablet))
     val showNativePickerRow = !searching || catalogSearchMatches(
         query = query,
         fields = listOf(pickerLabel, pickerSub, "files", "photos", "videos", "pdf", "folder", "export", "import"),
@@ -257,7 +260,7 @@ fun PhoneAddMorePane(
         // Section 1: local Android sources (always instant, never blocked by journal catalog).
         if (matchingLocalIds.isNotEmpty()) {
             PaneSectionTitle(
-                text = phoneText("android.addmore.section.this.phone"),
+                text = phoneText(addMoreLocalSectionTitleKey(tablet)),
                 modifier = Modifier.testTag("addMoreSection-thisPhone"),
             )
             PaneCard(Modifier.testTag("addMoreLocalCard")) {
@@ -742,3 +745,9 @@ private fun localSourceSearchTerms(sourceId: String): List<String> = when (sourc
     WatchCourierStrings.WATCH -> listOf("wear", "garmin", "wrist")
     else -> emptyList()
 }
+
+internal fun addMoreLocalSectionTitleKey(tablet: Boolean): String =
+    if (tablet) "android.addmore.section.this.tablet" else "android.addmore.section.this.phone"
+
+internal fun addMoreImportSubKey(tablet: Boolean): String =
+    if (tablet) "android.addmore.import.from.tablet.sub" else "android.addmore.import.from.phone.sub"

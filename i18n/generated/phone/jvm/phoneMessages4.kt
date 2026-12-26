@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
+    "android.folders.photos.tile.discovering" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e74696c652e646973636f766572696e67", listOf(PhoneArgument("folder", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · checking photo details…"))),
+    "android.folders.photos.tile.receiving" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e74696c652e726563656976696e67", listOf(PhoneArgument("folder", "string", ""), PhoneArgument("received", "cardinal", "locale-formatted"), PhoneArgument("selected", "cardinal", "locale-formatted")), "selected", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s · %2\$s of %3\$s photo received", "other" to "%1\$s · %2\$s of %3\$s photos received"))),
     "android.folders.photos.use.selection" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "choose photos with your journal"))),
     "android.folders.photos.use.selection.off" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "existing photos stay as they are. turning this on applies only to new photos added going forward."))),
     "android.folders.photos.use.selection.on" to PhoneMessage("m616e64726f69642e666f6c646572732e70686f746f732e7573652e73656c656374696f6e2e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal chooses which photos to bring in from their photo details before the solstone app reads full files."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages4(): Map<String, PhoneMessage> = mapOf(
     "android.gap.unknown" to PhoneMessage("m616e64726f69642e6761702e756e6b6e6f776e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unknown"))),
     "android.gap.unseen" to PhoneMessage("m616e64726f69642e6761702e756e7365656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "unseen"))),
     "android.gap.value.row.kind.row.source" to PhoneMessage("m616e64726f69642e6761702e76616c75652e726f772e6b696e642e726f772e736f75726365", listOf(PhoneArgument("zone", "string", ""), PhoneArgument("kind", "string", ""), PhoneArgument("source", "string", ""), PhoneArgument("reason", "string", ""), PhoneArgument("material", "string", ""), PhoneArgument("captured", "string", ""), PhoneArgument("seen", "string", ""), PhoneArgument("count", "cardinal", "ungrouped"), PhoneArgument("marked", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s %3\$s %4\$s %5\$s captured %6\$s %7\$s count %8\$s%9\$s"))),
-    "android.gap.wednesday" to PhoneMessage("m616e64726f69642e6761702e7765646e6573646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "wednesday"))),
-    "android.glow.camera.close.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e636c6f73652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera off"))),
 )

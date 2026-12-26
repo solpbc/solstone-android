@@ -364,7 +364,7 @@ class PhoneJournalMarkConfirmationComposeTest {
 
         assertEquals("sha256:cert-a", confirmStore.confirmedFingerprint)
         assertTrue(confirmedCalled)
-        composeRule.onNodeWithText("this phone is connected to your journal.").assertExists()
+        composeRule.onNodeWithText("this device is connected to your journal.").assertExists()
         coordinator.close()
     }
 
@@ -396,7 +396,7 @@ class PhoneJournalMarkConfirmationComposeTest {
 
         assertTrue(onYesCalled)
         assertTrue(confirmedCalled)
-        composeRule.onNodeWithText("this phone is connected to your journal.").assertExists()
+        composeRule.onNodeWithText("this device is connected to your journal.").assertExists()
         coordinator.close()
     }
 
@@ -435,7 +435,7 @@ class PhoneJournalMarkConfirmationComposeTest {
         assertTrue(onYesCalled)
         assertEquals(0, mismatchCount)
         assertTrue(confirmedCalled)
-        composeRule.onNodeWithText("this phone is connected to your journal.").assertExists()
+        composeRule.onNodeWithText("this device is connected to your journal.").assertExists()
         coordinator.close()
     }
 
@@ -463,7 +463,7 @@ class PhoneJournalMarkConfirmationComposeTest {
             composeRule.onAllNodesWithTag(PAIRING_NOT_CHANGED_TAG).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("journalMarkCard").assertDoesNotExist()
-        composeRule.onNodeWithText("this phone is no longer connected to that journal.").assertDoesNotExist()
+        composeRule.onNodeWithText("this device is no longer connected to that journal.").assertDoesNotExist()
         assertEquals(1, clearedCount)
         coordinator.close()
     }
@@ -499,7 +499,7 @@ class PhoneJournalMarkConfirmationComposeTest {
         assertFalse(onYesCalled)
         assertEquals(1, mismatchCount)
         assertEquals(1, confirmedCount)
-        composeRule.onNodeWithText("this phone is no longer connected to that journal.").assertExists()
+        composeRule.onNodeWithText("this device is no longer connected to that journal.").assertExists()
         coordinator.close()
     }
 
@@ -533,8 +533,8 @@ class PhoneJournalMarkConfirmationComposeTest {
         assertFalse(confirmedCalled)
         composeRule.onNodeWithTag(PAIRING_CONTINUE_ANYWAY_TAG).assertExists()
         composeRule.onNodeWithText("does this match your journal?").assertDoesNotExist()
-        composeRule.onNodeWithText("this phone is connected to your journal.").assertDoesNotExist()
-        composeRule.onNodeWithText("couldn't disconnect this phone. try again.").assertDoesNotExist()
+        composeRule.onNodeWithText("this device is connected to your journal.").assertDoesNotExist()
+        composeRule.onNodeWithText("couldn't disconnect this device. try again.").assertDoesNotExist()
         coordinator.close()
     }
 
@@ -598,7 +598,7 @@ class PhoneJournalMarkConfirmationComposeTest {
         assertFalse(onYesCalled)
         assertEquals(1, mismatchCount)
         assertEquals(1, confirmedCount)
-        composeRule.onNodeWithText("this phone is no longer connected to that journal.").assertExists()
+        composeRule.onNodeWithText("this device is no longer connected to that journal.").assertExists()
         coordinator.close()
     }
 

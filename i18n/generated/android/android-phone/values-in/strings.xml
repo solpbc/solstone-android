@@ -45,9 +45,10 @@
   <string name="m616e64726f69642e6164646d6f72652e66616c6c6261636b2e736f7572636573">"sumber di jurnal Anda"</string>
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65">"file, foto, atau folder ekspor"</string>
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562">"pilih dari ponsel ini"</string>
+  <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e7461626c65742e737562">"pilih dari tablet ini"</string>
   <string name="m616e64726f69642e6164646d6f72652e6c6f6164696e67">"memeriksa jurnal Anda…"</string>
   <string name="m616e64726f69642e6164646d6f72652e6e656564736a6f75726e616c">"perlu jurnal"</string>
-  <string name="m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465">"jurnal Anda tidak dapat dijangkau saat ini. sumber di ponsel ini tetap berfungsi, dan Anda dapat membuka jurnal Anda setelah jurnal itu dapat dijangkau lagi."</string>
+  <string name="m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465">"jurnal Anda tidak dapat dijangkau saat ini. sumber di perangkat ini tetap berfungsi, dan Anda dapat membuka jurnal Anda setelah jurnal itu dapat dijangkau lagi."</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e636c656172">"bersihkan pencarian"</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e656d707479">"tidak ada yang cocok dengan \"⁨%1$s⁩\"."</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e706c616365686f6c646572">"cari sumber, aplikasi, atau format"</string>
@@ -55,6 +56,7 @@
   <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e6a6f75726e616c2e73796e6373">"hubungkan ke jurnal Anda"</string>
   <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e6f746865722e64657669636573">"tersedia di perangkat Anda yang lain"</string>
   <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e746869732e70686f6e65">"di ponsel ini"</string>
+  <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e746869732e7461626c6574">"di tablet ini"</string>
   <string name="m616e64726f69642e6164646d6f72652e7374616c652e6e6f7465">"menampilkan daftar tersimpan terakhir selama jurnal Anda offline."</string>
   <string name="m616e64726f69642e6164646d6f72652e756e7061697265642e6e6f7465">"hubungkan jurnal untuk menelusuri email, sinkronisasi aplikasi, dan impor dari aplikasi lain."</string>
   <string name="m616e64726f69642e6164646d6f72652e756e737570706f727465642e6e6f7465">"perbarui jurnal Anda untuk menelusuri sinkronisasi dan pengimpor di sini. Anda tetap dapat membukanya di jurnal Anda."</string>
@@ -64,14 +66,14 @@
   <string name="m616e64726f69642e6167657369676e616c2e706c6179766572696669636174696f6e">"Google Play perlu mengonfirmasi usia Anda sebelum Anda dapat menggunakan solstone."</string>
   <string name="m616e64726f69642e6167657369676e616c2e756e6465723133">"solstone ditujukan untuk orang berusia 13 tahun ke atas."</string>
   <string name="m616e64726f69642e63616c656e6461722e6164642e74686573652e6a6f75726e616c">"tambahkan ke jurnal Anda"</string>
-  <string name="m616e64726f69642e63616c656e6461722e616c6c2e6f6e6c792e686973746f72792e70686f6e652e73">"semua hanya mencakup riwayat yang disimpan kalender ponsel ini, bukan seluruh isi akun."</string>
-  <string name="m616e64726f69642e63616c656e6461722e616c6c2e70686f6e65">"semua di ponsel ini"</string>
+  <string name="m616e64726f69642e63616c656e6461722e616c6c2e6f6e6c792e686973746f72792e70686f6e652e73">"semua hanya mencakup riwayat yang disimpan kalender perangkat ini, bukan seluruh isi akun."</string>
+  <string name="m616e64726f69642e63616c656e6461722e616c6c2e70686f6e65">"semua di perangkat ini"</string>
   <string name="m616e64726f69642e63616c656e6461722e616c6c6f772e63616c656e646172">"izinkan kalender"</string>
   <string name="m616e64726f69642e63616c656e6461722e616c6c6f772e63616c656e6461722e6163636573732e707265766965772e6576656e7473">"izinkan akses kalender untuk mempratinjau acara Anda. tidak ada yang ditambahkan sampai Anda mengonfirmasi."</string>
   <plurals name="m616e64726f69642e63616c656e6461722e6272696e67696e672e73746174652e696d706f7274636f6d706c657465642e73746174652e696d706f7274746f74616c">
     <item quantity="other">"memasukkan ⁨%1$s⁩ dari ⁨%2$s⁩"</item>
   </plurals>
-  <string name="m616e64726f69642e63616c656e6461722e63616c656e6461722e6272696e67732e6576656e74732e70686f6e652e63616e">"kalender memasukkan acara yang dapat dibaca ponsel ini, termasuk catatan, tempat, orang yang diundang, hari libur, dan ulang tahun. semuanya masuk ke jurnal Anda."</string>
+  <string name="m616e64726f69642e63616c656e6461722e63616c656e6461722e6272696e67732e6576656e74732e70686f6e652e63616e">"kalender memasukkan acara yang dapat dibaca perangkat ini, termasuk catatan, tempat, orang yang diundang, hari libur, dan ulang tahun. semuanya masuk ke jurnal Anda."</string>
   <string name="m616e64726f69642e63616c656e6461722e636865636b2e6e6f77">"periksa sekarang"</string>
   <string name="m616e64726f69642e63616c656e6461722e636f756e74696e672e6576656e7473">"menghitung acara…"</string>
   <string name="m616e64726f69642e63616c656e6461722e64617465732e70726576696577">"tanggal dalam pratinjau ini"</string>
@@ -88,7 +90,7 @@
   <string name="m616e64726f69642e63616c656e6461722e6f6e652e79656172">"satu tahun"</string>
   <string name="m616e64726f69642e63616c656e6461722e6f70656e2e6170702e73657474696e6773">"buka Setelan aplikasi"</string>
   <string name="m616e64726f69642e63616c656e6461722e70617573652e63616c656e646172">"jeda kalender"</string>
-  <string name="m616e64726f69642e63616c656e6461722e70686f6e652e6861732e6e6f2e63616c656e646172732e736f6c73746f6e65">"ponsel ini tidak memiliki kalender yang dapat dibaca aplikasi solstone."</string>
+  <string name="m616e64726f69642e63616c656e6461722e70686f6e652e6861732e6e6f2e63616c656e646172732e736f6c73746f6e65">"perangkat ini tidak memiliki kalender yang dapat dibaca aplikasi solstone."</string>
   <string name="m616e64726f69642e63616c656e6461722e707265766965772e636f756c646e2e742e66696e6973682e636865636b">"pratinjau tidak dapat diselesaikan. periksa akses kalender dan ruang yang tersedia, lalu coba lagi."</string>
   <string name="m616e64726f69642e63616c656e6461722e726573756d652e63616c656e646172">"lanjutkan kalender"</string>
   <string name="m616e64726f69642e63616c656e6461722e7369782e6d6f6e746873">"enam bulan"</string>
@@ -254,7 +256,7 @@
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e636f756e7473">
     <item quantity="other">"⁨%1$s⁩ dari ⁨%2$s⁩ foto pilihan di jurnal Anda"</item>
   </plurals>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e67">"memeriksa detail foto di ponsel ini…"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e67">"memeriksa detail foto di perangkat ini…"</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e672e636f756e74">
     <item quantity="other">"memeriksa detail foto (⁨%1$s⁩ foto ditemukan sejauh ini)…"</item>
   </plurals>
@@ -282,7 +284,7 @@
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e77616974696e672e6e6577">"menunggu foto baru."</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e77616974696e672e70686f6e65">
-    <item quantity="other">"⁨%1$s⁩ foto menunggu di ponsel ini"</item>
+    <item quantity="other">"⁨%1$s⁩ foto menunggu di perangkat ini"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e74696c652e646973636f766572696e67">"⁨%1$s⁩ · memeriksa detail foto…"</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e74696c652e726563656976696e67">
@@ -373,6 +375,7 @@
   <string name="m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179">"tampilkan kedua kamera"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179">"ganti kamera"</string>
   <string name="m616e64726f69642e676c6f772e636c6f73652e61313179">"tutup glow"</string>
+  <string name="m616e64726f69642e676c6f772e64656c657465">"hapus"</string>
   <string name="m616e64726f69642e676c6f772e656469746f722e706c616365686f6c6465722e61313179">"pikiran yang diketik"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e616e64726f6964">"mengetik membisukan mikrofon. kembali dua kali jika papan ketik terbuka. mengunci layar atau meninggalkan aplikasi juga mengakhiri glow."</string>
   <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e63616d657261732e6f6666">"setelah kamera aktif, seret pratinjau kamera untuk memindahkannya, atau cubit hingga tertutup untuk menonaktifkannya."</string>
@@ -487,7 +490,7 @@
   <string name="m616e64726f69642e696d706f72742e6d6f7265696d706f727473">"impor lainnya"</string>
   <string name="m616e64726f69642e696d706f72742e6d6f7265696d706f7274732e7375626c696e65">"panduan, opsi, dan riwayat impor di jurnal Anda"</string>
   <string name="m616e64726f69642e696d706f72742e6e6f74652e696e636f6d706c657465">"catatan ini memiliki lampiran yang hilang atau tidak dapat dibaca. sertakan semua lampiran dan coba lagi."</string>
-  <string name="m616e64726f69642e696d706f72742e6e6f74652e757064617465">"catatan ini tersimpan di ponsel Anda. perbarui jurnal Anda untuk mengimpornya beserta lampirannya."</string>
+  <string name="m616e64726f69642e696d706f72742e6e6f74652e757064617465">"catatan ini tersimpan di perangkat ini. perbarui jurnal Anda untuk mengimpornya beserta lampirannya."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f74676f696e676a6f75726e616c7269676874">"tidak masuk ke jurnal Anda saat ini. masing-masing menyebutkan alasannya."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f7468696e672e6368616e6765642e6d61792e686176652e6d6f766564">"tidak ada yang berubah. prosesnya mungkin sudah berlanjut; periksa daftarnya."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f7468696e672e796574">"belum ada."</string>
@@ -648,7 +651,7 @@
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"tutup"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"untuk menambahkan file di sini, gunakan petak impor, atau bagikan ke jurnal Anda."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"memeriksa…"</string>
-  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"ponsel ini tidak dapat menghapus undangan yang tersimpan. undangan mungkin terbuka lagi saat Anda membuka jurnal Anda."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"perangkat ini tidak dapat menghapus undangan yang tersimpan. undangan mungkin terbuka lagi saat Anda membuka jurnal Anda."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"buang undangan"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"tidak dapat membuang undangan ini."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"undangan ini memerlukan versi jurnal Anda yang lebih baru yang mendukung berbagi. undangan tetap tersimpan di perangkat ini, sehingga Anda tidak perlu meminta dikirim ulang. setelah jurnal Anda diperbarui, coba lagi."</string>
@@ -669,10 +672,10 @@
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e6e656374696e67">"menghubungkan…"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e616e79776179">"tetap lanjutkan"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e70616972696e672e776974686f75742e766572696679696e672e6a6f75726e616c">"lanjutkan pemasangan tanpa memverifikasi tanda jurnal"</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279">"tidak dapat memutuskan koneksi ponsel ini. coba lagi."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279">"tidak dapat memutuskan koneksi perangkat ini. coba lagi."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e766572696679">"tidak dapat memverifikasi"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e7473617665616e73776572">"tidak dapat menyimpan jawaban Anda. coba lagi."</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e646973636f6e6e656374696e672e70686f6e65">"memutuskan koneksi ponsel ini…"</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e646973636f6e6e656374696e672e70686f6e65">"memutuskan koneksi perangkat ini…"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e646f65732e6d617463682e6a6f75726e616c">"cocok dengan jurnal Anda?"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6a6f75726e616c">"Anda"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6d61726b">"tanda"</string>
@@ -685,9 +688,9 @@
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f746368616e676564">"tidak berubah"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f74636f6e6669726d6564">"jurnal Anda, tanda belum dikonfirmasi"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f7472656164796574">"jurnal Anda, tanda belum dibaca"</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70616972696e6773746179736e6f7468696e6777616974696e67">"pemasangan Anda tetap seperti semula. tidak ada yang menunggu di ponsel ini yang terkirim ke jurnal tersebut melalui tautan ini."</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e636f6e6e65637465642e6a6f75726e616c">"ponsel ini terhubung ke jurnal Anda."</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e6e6f2e6c6f6e6765722e636f6e6e65637465642e74686174">"ponsel ini tidak lagi terhubung ke jurnal itu."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70616972696e6773746179736e6f7468696e6777616974696e67">"pemasangan Anda tetap seperti semula. tidak ada yang menunggu di perangkat ini yang masuk ke jurnal tersebut melalui tautan ini."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e636f6e6e65637465642e6a6f75726e616c">"perangkat ini terhubung ke jurnal Anda."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e6e6f2e6c6f6e6765722e636f6e6e65637465642e74686174">"perangkat ini tidak lagi terhubung ke jurnal itu."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e7363616e2e616761696e">"pindai lagi"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e746861742e646f65736e2e742e6d61746368">"itu tidak cocok"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e776f72646e6f74">"tidak"</string>
@@ -756,7 +759,7 @@
   <plurals name="m616e64726f69642e6f6273696469616e2e6368616e676573">
     <item quantity="other">"⁨%1$s⁩ perubahan"</item>
   </plurals>
-  <string name="m616e64726f69642e6f6273696469616e2e636865636b73636f6e74696e75656368616e67657377616974">"pemeriksaan berlanjut. perubahan menunggu di ponsel ini sampai Anda melanjutkan Obsidian."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e636865636b73636f6e74696e75656368616e67657377616974">"pemeriksaan berlanjut. perubahan menunggu di perangkat ini sampai Anda melanjutkan Obsidian."</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f696365636f756c646e747361766564">"pilihan Anda tidak dapat disimpan. coba lagi."</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f6f7365616e6f74686572666f6c646572">"pilih folder lain"</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f6f7365666f6c646572">"pilih folder"</string>
@@ -769,7 +772,7 @@
     <item quantity="other">"⁨%1$s⁩ dari ⁨%2$s⁩ catatan"</item>
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"folder ini bukan vault Obsidian. pilih folder vault Anda."</string>
-  <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"jurnal Anda perlu diperbarui sebelum catatan ini dapat masuk. perubahan menunggu di ponsel ini."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"jurnal Anda perlu diperbarui sebelum catatan ini dapat masuk. perubahan menunggu di perangkat ini."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6c617374636865636b6564">"terakhir diperiksa"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6d61726b646f776e6e6f7465737661756c7463686f6f7365">"catatan Markdown dari vault yang Anda pilih masuk ke jurnal Anda. vault tetap tidak berubah."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6e6f74617661696c61626c65">"tidak tersedia"</string>
@@ -783,7 +786,7 @@
   <plurals name="m616e64726f69642e6f6273696469616e2e746f6f6c61726765">
     <item quantity="other">"⁨%1$s⁩ catatan terlalu besar untuk dimasukkan."</item>
   </plurals>
-  <string name="m616e64726f69642e6f6273696469616e2e7475726e696e676f666672656d6f7665736e6f7468696e67">"menonaktifkan sumber ini tidak menghapus apa pun dari jurnal Anda. perubahan yang sudah menunggu tetap di ponsel ini."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e7475726e696e676f666672656d6f7665736e6f7468696e67">"menonaktifkan sumber ini tidak menghapus apa pun dari jurnal Anda. perubahan yang sudah menunggu tetap di perangkat ini."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f6273696469616e">"aktifkan Obsidian"</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f66666265666f726563686f6f73696e67">"nonaktifkan ini sebelum memilih vault lain."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f66666f6273696469616e">"nonaktifkan Obsidian"</string>
@@ -791,7 +794,7 @@
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74636f756c646e74636865636b6564">"vault tidak dapat diperiksa. coba lagi."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74736e616d6563616e">"nama vault ini tidak dapat digunakan. pilih vault lain."</string>
   <string name="m616e64726f69642e6f6273696469616e2e77616974696e676a6f75726e616c757064617465">"menunggu pembaruan jurnal"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74">"vault bernama \"⁨%1$s⁩\" terakhir disinkronkan dari ⁨%2$s⁩ pada ⁨%3$s⁩. lanjutkan dari ponsel ini juga?"</string>
+  <string name="m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74">"vault bernama \"⁨%1$s⁩\" terakhir masuk ke jurnal Anda dari ⁨%2$s⁩ pada ⁨%3$s⁩. lanjutkan dari perangkat ini juga?"</string>
   <string name="m616e64726f69642e6f776e657266616374732e6c696e65">"—"</string>
   <string name="m616e64726f69642e70616972696e672e616c72656164792e70616972696e672e676976652e6d6f6d656e74">"pemasangan sedang berlangsung. tunggu sebentar."</string>
   <string name="m616e64726f69642e70616972696e672e6170702e627573792e676976652e6d6f6d656e74">"aplikasi sibuk. tunggu sebentar."</string>
@@ -828,9 +831,9 @@
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e756e7265616461626c65">"tidak dapat menampilkan tanda jurnal Anda. coba lagi sebelum memasangkan."</string>
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e796573">"ya, ini jurnal saya"</string>
   <string name="m616e64726f69642e70616972696e672e63616d6572612e636f756c646e2e742e73746172742e747279">"kamera tidak dapat dimulai. coba lagi, dan jika aplikasi lain sedang menggunakan kamera, tutup aplikasi tersebut terlebih dahulu."</string>
-  <string name="m616e64726f69642e70616972696e672e63616d6572612e6f66662e736f6c73746f6e652e6170702e736f">"kamera nonaktif untuk aplikasi solstone, jadi tidak dapat memindai kode pemasangan. aktifkan di Setelan android, atau buka tautan pemasangan jurnal Anda di ponsel ini."</string>
+  <string name="m616e64726f69642e70616972696e672e63616d6572612e6f66662e736f6c73746f6e652e6170702e736f">"kamera nonaktif untuk aplikasi solstone, jadi tidak dapat memindai kode pemasangan. aktifkan di Setelan android, atau buka tautan pemasangan jurnal Anda di perangkat ini."</string>
   <string name="m616e64726f69642e70616972696e672e636f6e6e656374">"hubungkan"</string>
-  <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e636865636b2e6a6f75726e616c2e70686f6e65">"tidak dapat memeriksa jurnal yang sudah terhubung dengan ponsel ini, jadi tidak ada perubahan. pastikan jurnal Anda dapat dijangkau, lalu coba lagi."</string>
+  <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e636865636b2e6a6f75726e616c2e70686f6e65">"tidak dapat memeriksa jurnal yang sudah terhubung dengan perangkat ini, jadi tidak ada perubahan. pastikan jurnal Anda dapat dijangkau, lalu coba lagi."</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e66696e642e6a6f75726e616c2e6174">"tidak dapat menemukan jurnal Anda di ⁨%1$s⁩. periksa alamatnya, lalu coba lagi dengan kode pemasangan baru."</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e6174">"tidak dapat terhubung ke jurnal Anda di ⁨%1$s⁩. pastikan jurnal Anda sedang berjalan, lalu coba lagi."</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e61742e6e32">"tidak dapat terhubung ke jurnal Anda di ⁨%1$s⁩. pastikan jurnal Anda sedang berjalan dan berada di Wi-Fi yang sama, lalu coba lagi. beberapa jaringan memblokir perangkat agar tidak terhubung langsung. Anda juga dapat mengalihkan jurnal Anda ke jaringan pribadi untuk memasangkan dari mana saja."</string>
@@ -845,7 +848,7 @@
   <string name="m616e64726f69642e70616972696e672e70616972696e672e6c696e6b">"tautan pemasangan"</string>
   <string name="m616e64726f69642e70616972696e672e70616972696e672e77696e646f772e636c6f7365642e73686f772e6e6577">"waktu pemasangan sudah habis. tampilkan kode pemasangan baru di jurnal Anda, lalu coba lagi."</string>
   <string name="m616e64726f69642e70616972696e672e70617374652e6c696e6b">"tempel tautan"</string>
-  <string name="m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c">"ponsel ini sudah terhubung ke jurnal yang berfungsi. lepaskan pemasangan ponsel ini, lalu coba lagi untuk menghubungkan jurnal lain."</string>
+  <string name="m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c">"perangkat ini sudah terhubung ke jurnal yang berfungsi. lepaskan pemasangan perangkat ini, lalu coba lagi untuk menghubungkan jurnal lain."</string>
   <string name="m616e64726f69642e70616972696e672e7363616e2e636f6465">"pindai kode"</string>
   <string name="m616e64726f69642e70616972696e672e7363616e2e67756964616e6365">"buka dasbor jurnal Anda di komputer tempat jurnal berjalan atau di perangkat mana pun yang sudah dipasangkan. di tampilan jaringan, gulir ke bagian perangkat dan pilih pasangkan perangkat, lalu pindai kode yang ditampilkan."</string>
   <string name="m616e64726f69642e70616972696e672e736f6c73746f6e652e6170702e7573696e672e63616d6572612e7269676874">"aplikasi solstone sedang menggunakan kamera saat ini. coba lagi, atau nonaktifkan sumber kamera untuk memindai."</string>
@@ -987,6 +990,7 @@
   <string name="m616e64726f69642e73657475702e636f6d70757465722e77696e646f7773">"windows"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e">"selamat siang"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e6576656e696e67">"selamat malam"</string>
+  <string name="m616e64726f69642e73657475702e676f6f642e6c6174652e61667465726e6f6f6e">"selamat sore"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e6d6f726e696e67">"selamat pagi"</string>
   <string name="m616e64726f69642e73657475702e692e616c72656164792e686176652e6f6e65">"saya sudah punya"</string>
   <string name="m616e64726f69642e73657475702e696d706f7274">"impor"</string>
@@ -1107,7 +1111,7 @@
   <string name="m616e64726f69642e736f757263652e636865636b6564">"kontak ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e636f6e6e6563746564">"terhubung"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173">"tidak dapat memastikan penghentian tersimpan"</string>
-  <string name="m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373">"tidak dapat menyimpan akses jurnal di ponsel ini"</string>
+  <string name="m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373">"tidak dapat menyimpan akses jurnal di perangkat ini"</string>
   <string name="m616e64726f69642e736f757263652e64657461696c73">"detail"</string>
   <string name="m616e64726f69642e736f757263652e646576696365">"perangkat ini"</string>
   <string name="m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570">"penyimpanan perangkat ini hampir habis. kosongkan ruang sebelum mengaktifkan ini lagi."</string>
@@ -1196,7 +1200,7 @@
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f">"selama sumber ini aktif, aplikasi solstone menerima video dari aplikasi atau layar yang Anda pilih, termasuk saat Anda menggunakan aplikasi lain. video tetap di perangkat ini sampai jurnal Anda dapat dijangkau."</string>
   <string name="m616e64726f69642e7374617475732e616c6c2e6361756768742e7570">"semua sudah terkini"</string>
   <string name="m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265">"apa pun yang menunggu tetap di sini sampai Anda memasangkan perangkat ini lagi."</string>
-  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"acara kalender tetap di ponsel ini sampai jurnal Anda dapat menerimanya."</string>
+  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"acara kalender tetap di perangkat ini sampai jurnal Anda dapat menerimanya."</string>
   <string name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b">"konfirmasi tanda"</string>
   <plurals name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="other">"konfirmasi tanda · ⁨%1$s⁩ menunggu"</item>
@@ -1204,6 +1208,7 @@
   <string name="m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c">"semuanya ada di jurnal Anda"</string>
   <string name="m616e64726f69642e7374617475732e676c6f77732e737461792e70686f6e652e756e74696c">"glow dari jam tangan Anda tetap di ponsel ini sampai jurnal Anda dapat menerimanya."</string>
   <string name="m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473">"cara ponsel Anda terhubung"</string>
+  <string name="m616e64726f69642e7374617475732e686f772e7461626c65742e636f6e6e65637473">"cara tablet Anda terhubung"</string>
   <string name="m616e64726f69642e7374617475732e696d706f7274732e6e656564">"impor perlu perhatian Anda"</string>
   <string name="m616e64726f69642e7374617475732e6a6f75726e616c2e6e656564732e757064617465">"jurnal perlu diperbarui"</string>
   <string name="m616e64726f69642e7374617475732e6a6f75726e616c2e76657273696f6e">"versi jurnal"</string>
@@ -1241,9 +1246,11 @@
   <string name="m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265">"item yang belum selesai tidak dapat diperiksa"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"menunggu Anda mengonfirmasi tanda jurnal Anda"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"menunggu sinkronisasi"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"hapus"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"tindakan ini menghapus salinan di perangkat ini, sehingga tidak akan sampai ke jurnal Anda."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"tidak dapat menghapus salinan ini saat ini."</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"keluarkan dari perangkat ini?"</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"salinan masih disimpan di perangkat ini. item dengan tombol keluarkan dapat dibersihkan."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"hapus dari perangkat ini?"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"salinan masih disimpan di perangkat ini. item dengan tombol hapus dapat dibersihkan."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"tidak lagi perlu dikirim ke jurnal Anda; salinan ini tidak dapat diverifikasi untuk dihapus."</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"audio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>

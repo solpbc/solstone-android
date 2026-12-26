@@ -47,6 +47,7 @@ public final class Select {
             case "android.addmore.fallback.sources": return "m616e64726f69642e6164646d6f72652e66616c6c6261636b2e736f7572636573";
             case "android.addmore.import.from.phone": return "m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65";
             case "android.addmore.import.from.phone.sub": return "m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562";
+            case "android.addmore.import.from.tablet.sub": return "m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e7461626c65742e737562";
             case "android.addmore.loading": return "m616e64726f69642e6164646d6f72652e6c6f6164696e67";
             case "android.addmore.needsjournal": return "m616e64726f69642e6164646d6f72652e6e656564736a6f75726e616c";
             case "android.addmore.offline.note": return "m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465";
@@ -57,6 +58,7 @@ public final class Select {
             case "android.addmore.section.journal.syncs": return "m616e64726f69642e6164646d6f72652e73656374696f6e2e6a6f75726e616c2e73796e6373";
             case "android.addmore.section.other.devices": return "m616e64726f69642e6164646d6f72652e73656374696f6e2e6f746865722e64657669636573";
             case "android.addmore.section.this.phone": return "m616e64726f69642e6164646d6f72652e73656374696f6e2e746869732e70686f6e65";
+            case "android.addmore.section.this.tablet": return "m616e64726f69642e6164646d6f72652e73656374696f6e2e746869732e7461626c6574";
             case "android.addmore.stale.note": return "m616e64726f69642e6164646d6f72652e7374616c652e6e6f7465";
             case "android.addmore.unpaired.note": return "m616e64726f69642e6164646d6f72652e756e7061697265642e6e6f7465";
             case "android.addmore.unsupported.note": return "m616e64726f69642e6164646d6f72652e756e737570706f727465642e6e6f7465";
@@ -315,6 +317,7 @@ public final class Select {
             case "android.glow.camera.split.a11y": return "m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179";
             case "android.glow.camera.switch.a11y": return "m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179";
             case "android.glow.close.a11y": return "m616e64726f69642e676c6f772e636c6f73652e61313179";
+            case "android.glow.delete": return "m616e64726f69642e676c6f772e64656c657465";
             case "android.glow.editor.placeholder.a11y": return "m616e64726f69642e676c6f772e656469746f722e706c616365686f6c6465722e61313179";
             case "android.glow.guide.footer.android": return "m616e64726f69642e676c6f772e67756964652e666f6f7465722e616e64726f6964";
             case "android.glow.guide.footer.cameras.off": return "m616e64726f69642e676c6f772e67756964652e666f6f7465722e63616d657261732e6f6666";
@@ -885,6 +888,7 @@ public final class Select {
             case "android.setup.computer.windows": return "m616e64726f69642e73657475702e636f6d70757465722e77696e646f7773";
             case "android.setup.good.afternoon": return "m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e";
             case "android.setup.good.evening": return "m616e64726f69642e73657475702e676f6f642e6576656e696e67";
+            case "android.setup.good.late.afternoon": return "m616e64726f69642e73657475702e676f6f642e6c6174652e61667465726e6f6f6e";
             case "android.setup.good.morning": return "m616e64726f69642e73657475702e676f6f642e6d6f726e696e67";
             case "android.setup.i.already.have.one": return "m616e64726f69642e73657475702e692e616c72656164792e686176652e6f6e65";
             case "android.setup.import": return "m616e64726f69642e73657475702e696d706f7274";
@@ -1094,6 +1098,7 @@ public final class Select {
             case "android.status.everything.journal": return "m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c";
             case "android.status.glows.stay.phone.until": return "m616e64726f69642e7374617475732e676c6f77732e737461792e70686f6e652e756e74696c";
             case "android.status.how.phone.connects": return "m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473";
+            case "android.status.how.tablet.connects": return "m616e64726f69642e7374617475732e686f772e7461626c65742e636f6e6e65637473";
             case "android.status.imports.need": return "m616e64726f69642e7374617475732e696d706f7274732e6e656564";
             case "android.status.journal.needs.update": return "m616e64726f69642e7374617475732e6a6f75726e616c2e6e656564732e757064617465";
             case "android.status.journal.version": return "m616e64726f69642e7374617475732e6a6f75726e616c2e76657273696f6e";
@@ -1122,6 +1127,8 @@ public final class Select {
             case "android.status.unfinished.item.couldn.t.be": return "m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265";
             case "android.status.waiting.confirm.journal.s.mark": return "m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b";
             case "android.status.waiting.sync": return "m616e64726f69642e7374617475732e77616974696e672e73796e63";
+            case "android.technical.held.delete": return "m616e64726f69642e746563686e6963616c2e68656c642e64656c657465";
+            case "android.technical.held.delete.body": return "m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479";
             case "android.technical.held.remove.failed": return "m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564";
             case "android.technical.held.remove.title": return "m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65";
             case "android.technical.held.section.note": return "m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465";

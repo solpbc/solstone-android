@@ -51,8 +51,14 @@ class PhoneLocalSourceTest {
             .assertTextContains(android.text.format.Formatter.formatShortFileSize(context, 12345L), substring = true)
         compose.onNodeWithTag("importItem-unknown").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("importItem-unknown-metadata").assertDoesNotExist()
-        compose.onNodeWithTag("importItem-unknown-remove").performScrollTo().performClick()
-        compose.onNodeWithTag("importRemove-confirm").performClick()
+        compose.onNodeWithTag("importItem-unknown-remove")
+            .performScrollTo()
+            .assertTextContains(phoneText(IMPORT_REMOVE_ACTION_KEY), substring = false)
+            .performClick()
+        compose.onNodeWithText(phoneText(IMPORT_REMOVE_LOCAL_BODY_KEY)).assertIsDisplayed()
+        compose.onNodeWithTag("importRemove-confirm")
+            .assertTextContains(phoneText(IMPORT_REMOVE_ACTION_KEY), substring = false)
+            .performClick()
         compose.runOnIdle { assertEquals("unknown", removed) }
     }
 

@@ -193,9 +193,9 @@ android.about.what.app = ఈ యాప్‌లో ఏముంది
 
 android.calendar.add.these.journal = వీటిని మీ జర్నల్‌కు చేర్చండి
 
-android.calendar.all.only.history.phone.s = అన్నీ అంటే ఈ ఫోన్‌లోని క్యాలెండర్ నిల్వ చేసిన చరిత్ర మాత్రమే, ఖాతాలో ఉన్నదంతా కాదు.
+android.calendar.all.only.history.phone.s = అన్నీ అంటే ఈ పరికరంలోని క్యాలెండర్ నిల్వ చేసిన చరిత్ర మాత్రమే, ఖాతాలో ఉన్నదంతా కాదు.
 
-android.calendar.all.phone = ఈ ఫోన్‌లో అన్నీ
+android.calendar.all.phone = ఈ పరికరంలో అన్నీ
 
 android.calendar.allow.calendar = క్యాలెండర్‌ను అనుమతించండి
 
@@ -207,7 +207,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
        *[other] { $total } లో { $done } తీసుకొస్తోంది
     }
 
-android.calendar.calendar.brings.events.phone.can = ఈ ఫోన్ చదివే ఈవెంట్‌లను క్యాలెండర్ తీసుకొస్తుంది, నోట్‌లు, ప్రదేశాలు, ఆహ్వానితులు, సెలవులు, పుట్టినరోజులతో సహా. అవి మీ జర్నల్‌కు వెళ్తాయి.
+android.calendar.calendar.brings.events.phone.can = ఈ పరికరం చదవగల ఈవెంట్‌లను క్యాలెండర్ తీసుకొస్తుంది, నోట్‌లు, ప్రదేశాలు, ఆహ్వానితులు, సెలవులు, పుట్టినరోజులతో సహా. అవి మీ జర్నల్‌కు వెళ్తాయి.
 
 android.calendar.check.now = ఇప్పుడు తనిఖీ చేయండి
 
@@ -241,7 +241,7 @@ android.calendar.open.app.settings = యాప్ సెట్టింగ్‌
 
 android.calendar.pause.calendar = క్యాలెండర్ పాజ్ చేయండి
 
-android.calendar.phone.has.no.calendars.solstone = ఈ ఫోన్‌లో solstone యాప్ చదవగల క్యాలెండర్‌లు లేవు.
+android.calendar.phone.has.no.calendars.solstone = ఈ పరికరంలో solstone యాప్ చదవగల క్యాలెండర్‌లు లేవు.
 
 android.calendar.preview.couldn.t.finish.check = ప్రివ్యూ పూర్తికాలేదు. క్యాలెండర్ యాక్సెస్, ఖాళీ స్థలం సరిచూసి మళ్లీ ప్రయత్నించండి.
 
@@ -643,13 +643,13 @@ android.journalmark.continue.anyway = అయినా కొనసాగిం�
 
 android.journalmark.continue.pairing.without.verifying.journal = జర్నల్ మార్క్‌ను ధృవీకరించకుండా పెయిరింగ్ కొనసాగించండి
 
-android.journalmark.couldn.t.disconnect.phone.try = ఈ ఫోన్‌ను డిస్‌కనెక్ట్ చేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
+android.journalmark.couldn.t.disconnect.phone.try = ఈ పరికరాన్ని డిస్‌కనెక్ట్ చేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
 
 android.journalmark.couldn.t.verify = ధృవీకరించలేకపోయింది
 
 android.journalmark.couldntsaveanswer = మీ సమాధానాన్ని సేవ్ చేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
 
-android.journalmark.disconnecting.phone = ఈ ఫోన్‌ను డిస్‌కనెక్ట్ చేస్తోంది…
+android.journalmark.disconnecting.phone = ఈ పరికరాన్ని డిస్‌కనెక్ట్ చేస్తోంది…
 
 android.journalmark.does.match.journal = ఇది మీ జర్నల్‌తో సరిపోతుందా?
 
@@ -675,11 +675,11 @@ android.journalmark.notconfirmed = మీ జర్నల్, మార్క్
 
 android.journalmark.notreadyet = మీ జర్నల్, మార్క్ ఇంకా చదవలేదు
 
-android.journalmark.pairingstaysnothingwaiting = మీ పెయిరింగ్ మునుపటిలాగే ఉంది. ఈ ఫోన్‌లో వేచి ఉన్నది ఏదీ ఈ లింక్ ద్వారా ఆ జర్నల్‌కు వెళ్లలేదు.
+android.journalmark.pairingstaysnothingwaiting = మీ పెయిరింగ్ మునుపటిలాగే ఉంది. ఈ పరికరంలో వేచి ఉన్నది ఏదీ ఈ లింక్ ద్వారా ఆ జర్నల్‌కు వెళ్లలేదు.
 
-android.journalmark.phone.connected.journal = ఈ ఫోన్ మీ జర్నల్‌కు కనెక్ట్ అయి ఉంది.
+android.journalmark.phone.connected.journal = ఈ పరికరం మీ జర్నల్‌కు కనెక్ట్ అయి ఉంది.
 
-android.journalmark.phone.no.longer.connected.that = ఈ ఫోన్ ఇక ఆ జర్నల్‌కు కనెక్ట్ అయి లేదు.
+android.journalmark.phone.no.longer.connected.that = ఈ పరికరం ఇక ఆ జర్నల్‌కు కనెక్ట్ అయి లేదు.
 
 android.journalmark.scan.again = మళ్ళీ స్కాన్ చేయండి
 
@@ -783,7 +783,7 @@ android.obsidian.changes =
        *[other] { $count } మార్పులు
     }
 
-android.obsidian.checkscontinuechangeswait = తనిఖీలు కొనసాగుతాయి. మీరు కొనసాగించే వరకు మార్పులు ఈ ఫోన్‌లో వేచి ఉంటాయి.
+android.obsidian.checkscontinuechangeswait = తనిఖీలు కొనసాగుతాయి. మీరు కొనసాగించే వరకు మార్పులు ఈ పరికరంలో వేచి ఉంటాయి.
 
 android.obsidian.choicecouldntsaved = మీ ఎంపికను సేవ్ చేయలేకపోయింది. మళ్ళీ ప్రయత్నించండి.
 
@@ -803,7 +803,7 @@ android.obsidian.firstsync = మొదటి సింక్
 
 android.obsidian.folderisntobsidian = ఈ ఫోల్డర్ Obsidian వాల్ట్ కాదు. మీ వాల్ట్ ఫోల్డర్‌ను ఎంచుకోండి.
 
-android.obsidian.journalneedsupdatebefore = ఈ నోట్‌లు లోపలికి వెళ్లే ముందు మీ జర్నల్‌కు అప్‌డేట్ కావాలి. మార్పులు ఈ ఫోన్‌లో వేచి ఉంటాయి.
+android.obsidian.journalneedsupdatebefore = ఈ నోట్‌లు లోపలికి వెళ్లే ముందు మీ జర్నల్‌కు అప్‌డేట్ కావాలి. మార్పులు ఈ పరికరంలో వేచి ఉంటాయి.
 
 android.obsidian.lastchecked = చివరిసారి తనిఖీ చేసింది
 
@@ -831,7 +831,7 @@ android.obsidian.toolarge =
        *[other] { $count } నోట్‌లు తీసుకురావడానికి చాలా పెద్దవి.
     }
 
-android.obsidian.turningoffremovesnothing = దీన్ని ఆఫ్ చేయడం మీ జర్నల్ నుండి ఏమీ తీసివేయదు. ఇప్పటికే వేచి ఉన్న మార్పులు ఈ ఫోన్‌లోనే ఉంటాయి.
+android.obsidian.turningoffremovesnothing = దీన్ని ఆఫ్ చేయడం మీ జర్నల్ నుండి ఏమీ తీసివేయదు. ఇప్పటికే వేచి ఉన్న మార్పులు ఈ పరికరంలోనే ఉంటాయి.
 
 android.obsidian.turnobsidian = Obsidian‌ను ఆన్ చేయండి
 
@@ -847,7 +847,7 @@ android.obsidian.vaultsnamecan = ఈ వాల్ట్ పేరును వ�
 
 android.obsidian.waitingjournalupdate = జర్నల్ అప్‌డేట్ కోసం వేచి ఉంది
 
-android.obsidian.warningvault = "{ $warningvault }" అనే వాల్ట్ { $warningdevice } నుండి { $date } నాడు చివరిసారి సింక్ అయింది. ఈ ఫోన్ నుండి కూడా కొనసాగించాలా?
+android.obsidian.warningvault = "{ $warningvault }" అనే వాల్ట్ చివరిసారి { $date } నాడు { $warningdevice } నుండి మీ జర్నల్‌లోకి వెళ్ళింది. ఈ పరికరం నుండి కూడా కొనసాగించాలా?
 
 android.ownerfacts.line = —
 
@@ -857,11 +857,11 @@ android.pairing.app.busy.give.moment = యాప్ బిజీగా ఉంద
 
 android.pairing.camera.couldn.t.start.try = కెమెరాను ప్రారంభించలేకపోయింది. మళ్ళీ ప్రయత్నించండి. మరొక యాప్ కెమెరాను వాడుతుంటే, ముందు దాన్ని మూసివేయండి.
 
-android.pairing.camera.off.solstone.app.so = solstone యాప్‌కు కెమెరా ఆఫ్ అయి ఉంది, కాబట్టి అది పెయిరింగ్ కోడ్‌ను స్కాన్ చేయలేకపోతోంది. android సెట్టింగ్‌లలో దాన్ని ఆన్ చేయండి, లేదా ఈ ఫోన్‌లో మీ జర్నల్ పెయిరింగ్ లింక్‌ను తెరవండి.
+android.pairing.camera.off.solstone.app.so = solstone యాప్‌కు కెమెరా ఆఫ్ అయి ఉంది, కాబట్టి అది పెయిరింగ్ కోడ్‌ను స్కాన్ చేయలేకపోతోంది. android సెట్టింగ్‌లలో దాన్ని ఆన్ చేయండి, లేదా ఈ పరికరంలో మీ జర్నల్ పెయిరింగ్ లింక్‌ను తెరవండి.
 
 android.pairing.connect = కనెక్ట్ చేయండి
 
-android.pairing.couldn.t.check.journal.phone = ఈ ఫోన్ ఇప్పటికే కనెక్ట్ అయి ఉన్న జర్నల్‌ను తనిఖీ చేయలేకపోయింది, కాబట్టి ఏమీ మారలేదు. మీ జర్నల్ కనెక్ట్ అవ్వగలదని నిర్ధారించుకుని, మళ్ళీ ప్రయత్నించండి.
+android.pairing.couldn.t.check.journal.phone = ఈ పరికరం ఇప్పటికే కనెక్ట్ అయి ఉన్న జర్నల్‌ను తనిఖీ చేయలేకపోయింది, కాబట్టి ఏమీ మారలేదు. మీ జర్నల్ కనెక్ట్ అవ్వగలదని నిర్ధారించుకుని, మళ్ళీ ప్రయత్నించండి.
 
 android.pairing.couldn.t.find.journal.at = { $endpointhost } వద్ద మీ జర్నల్‌ను కనుగొనలేకపోయింది. చిరునామా సరిచూసి, కొత్త పెయిరింగ్ కోడ్‌తో మళ్ళీ ప్రయత్నించండి.
 
@@ -889,7 +889,7 @@ android.pairing.pairing.window.closed.show.new = పెయిరింగ్ వ
 
 android.pairing.paste.link = లింక్‌ను పేస్ట్ చేయండి
 
-android.pairing.phone.already.connected.working.journal = ఈ ఫోన్ ఇప్పటికే పని చేస్తున్న జర్నల్‌కు కనెక్ట్ అయి ఉంది. ఈ ఫోన్ పెయిరింగ్ తీసివేసి, వేరే జర్నల్‌ను కనెక్ట్ చేయడానికి మళ్ళీ ప్రయత్నించండి.
+android.pairing.phone.already.connected.working.journal = ఈ పరికరం ఇప్పటికే పని చేస్తున్న జర్నల్‌కు కనెక్ట్ అయి ఉంది. ఈ పరికరం పెయిరింగ్ తీసివేసి, వేరే జర్నల్‌ను కనెక్ట్ చేయడానికి మళ్ళీ ప్రయత్నించండి.
 
 android.pairing.scan.code = కోడ్‌ను స్కాన్ చేయండి
 
@@ -1262,7 +1262,7 @@ android.source.connected = కనెక్ట్ అయి ఉంది
 
 android.source.couldn.t.confirm.stop.was = ఆపడం సేవ్ అయిందని నిర్ధారించలేకపోయింది
 
-android.source.couldn.t.save.journal.access = ఈ ఫోన్‌లో జర్నల్ యాక్సెస్‌ను సేవ్ చేయలేకపోయింది
+android.source.couldn.t.save.journal.access = ఈ పరికరంలో జర్నల్ యాక్సెస్‌ను సేవ్ చేయలేకపోయింది
 
 android.source.details = వివరాలు
 
@@ -1384,7 +1384,7 @@ android.status.all.caught.up = అన్నీ తాజాగా ఉన్న�
 
 android.status.anythingwaitingstayshere = వేచి ఉన్నవి మీరు మళ్ళీ పెయిరింగ్ చేసే వరకు ఇక్కడే ఉంటాయి.
 
-android.status.calendar.notes.stay.phone.until = మీ జర్నల్ వాటిని స్వీకరించగలిగే వరకు క్యాలెండర్ ఈవెంట్‌లు ఈ ఫోన్‌లోనే ఉంటాయి.
+android.status.calendar.notes.stay.phone.until = మీ జర్నల్ వాటిని స్వీకరించగలిగే వరకు క్యాలెండర్ ఈవెంట్‌లు ఈ పరికరంలోనే ఉంటాయి.
 
 android.status.confirm.mark = మార్క్‌ను నిర్ధారించండి
 
@@ -1819,7 +1819,7 @@ android.addmore.import.from.phone.sub = ఈ ఫోన్ నుండి ఎం�
 
 android.addmore.loading = మీ జర్నల్‌ను తనిఖీ చేస్తోంది…
 
-android.addmore.offline.note = మీ జర్నల్‌తో ప్రస్తుతం కనెక్ట్ కాలేదు. ఈ ఫోన్‌లోని మూలాలు ఇంకా పనిచేస్తాయి, అది తిరిగి వచ్చాక మీ జర్నల్‌ను తెరవవచ్చు.
+android.addmore.offline.note = మీ జర్నల్‌తో ప్రస్తుతం కనెక్ట్ కాలేదు. ఈ పరికరంలోని మూలాలు ఇంకా పనిచేస్తాయి, అది తిరిగి వచ్చాక మీ జర్నల్‌ను తెరవవచ్చు.
 
 android.addmore.search.clear = శోధన క్లియర్ చేయండి
 
@@ -1881,7 +1881,7 @@ android.import.folder.individual = ఈ ఫోల్డర్ నుండి ద
 
 android.import.note.incomplete = ఈ నోట్‌లో లేని లేదా చదవలేని అటాచ్‌మెంట్‌లు ఉన్నాయి. అన్ని అటాచ్‌మెంట్‌లను చేర్చి మళ్ళీ ప్రయత్నించండి.
 
-android.import.note.update = ఈ నోట్ మీ ఫోన్‌లో సేవ్ అయి ఉంది. దీని అటాచ్‌మెంట్‌లతో సహా దిగుమతి చేయడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
+android.import.note.update = ఈ నోట్ ఈ పరికరంలో సేవ్ అయి ఉంది. దీని అటాచ్‌మెంట్‌లతో సహా దిగుమతి చేయడానికి మీ జర్నల్‌ను అప్‌డేట్ చేయండి.
 
 android.import.rendition.unavailable = మీ జర్నల్ ఈ ఆకృతిని చదవలేకపోతోంది. డాక్యుమెంట్‌ను దాని అసలు యాప్‌లో తెరిచి PDF లేదా మద్దతు ఉన్న మరో ఫైల్‌గా కాపీని ఎగుమతి చేయండి.
 
@@ -1909,7 +1909,7 @@ android.journal.join.held.save.failed = ఈ ఆహ్వానాన్ని �
 
 android.journal.join.held.discard.failed = ఈ ఆహ్వానాన్ని తీసివేయలేకపోయాం.
 
-android.journal.join.held.cleanup.failed = ఈ ఫోన్‌లో సేవ్ చేసిన ఆహ్వానాన్ని తీసివేయలేకపోయాం. మీరు మీ జర్నల్‌ను తెరిచినప్పుడు ఆహ్వానం మళ్లీ తెరుచుకోవచ్చు.
+android.journal.join.held.cleanup.failed = ఈ పరికరంలో సేవ్ చేసిన ఆహ్వానాన్ని తీసివేయలేకపోయాం. మీరు మీ జర్నల్‌ను తెరిచినప్పుడు ఆహ్వానం మళ్లీ తెరుచుకోవచ్చు.
 
 android.journal.join.held.discard = ఆహ్వానాన్ని వదలండి
 
@@ -2048,7 +2048,7 @@ android.folders.photos.status.counts =
        *[other] ఎంచుకున్న { $selected } ఫోటోలలో { $inJournal } మీ జర్నల్‌లో
     }
 
-android.folders.photos.status.discovering = ఈ ఫోన్‌లో ఫోటో వివరాలను తనిఖీ చేస్తోంది…
+android.folders.photos.status.discovering = ఈ పరికరంలో ఫోటో వివరాలను తనిఖీ చేస్తోంది…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -2102,11 +2102,10 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = కొత్త ఫోటోల కోసం వేచి ఉంది.
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-        [one] ఈ ఫోన్‌లో { $count } ఫోటో వేచి ఉంది
-       *[other] ఈ ఫోన్‌లో { $count } ఫోటోలు వేచి ఉన్నాయి
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+    [one] ఈ పరికరంలో { $count } ఫోటో వేచి ఉంది
+   *[other] ఈ పరికరంలో { $count } ఫోటోలు వేచి ఉన్నాయి
+}
 
 android.folders.photos.tile.discovering = { $folder } · ఫోటో వివరాలను తనిఖీ చేస్తోంది…
 
@@ -2393,10 +2392,10 @@ android.status.model.pendingcount.waiting = { $count ->
 }
 android.status.offline.pair.again.detail = మీ జర్నల్ నడుస్తోందని, ఫైర్‌వాల్ దాన్ని అడ్డుకోవడం లేదని సరిచూడండి. మీరు నేరుగా కనెక్ట్ అవుతుంటే, మీ జర్నల్ ఈ పరికరం ఉన్న నెట్‌వర్క్‌లోనే ఉందో సరిచూడండి. దాని చిరునామాలు మారితే, మళ్ళీ పెయిరింగ్ చేస్తే అవి అప్‌డేట్ అవుతాయి.
 android.status.pill.syncing = సింక్ అవుతోంది
-android.technical.held.remove.failed = ప్రస్తుతం ఈ కాపీని తీసివేయడం సాధ్యం కాలేదు.
-android.technical.held.remove.title = ఈ పరికరం నుండి తీసివేయాలా?
-android.technical.held.section.note = ఈ పరికరంలో ఇంకా నిలిచి ఉన్న కాపీలు. తీసివేయండి బటన్ ఉన్న అంశాలను క్లియర్ చేయవచ్చు.
-android.technical.held.unproven.note = ఇకపై మీ జర్నల్‌కు వెళ్ళాల్సిన అవసరం లేదు; తీసివేయడానికి ఈ కాపీని ధృవీకరించడం సాధ్యం కాలేదు.
+android.technical.held.remove.failed = ప్రస్తుతం ఈ కాపీని తొలగించడం సాధ్యం కాలేదు.
+android.technical.held.remove.title = ఈ పరికరం నుండి తొలగించాలా?
+android.technical.held.section.note = ఈ పరికరంలో ఇంకా నిలిచి ఉన్న కాపీలు. తొలగించండి బటన్ ఉన్న అంశాలను క్లియర్ చేయవచ్చు.
+android.technical.held.unproven.note = ఇకపై మీ జర్నల్‌కు వెళ్ళాల్సిన అవసరం లేదు; తొలగించడానికి ఈ కాపీని ధృవీకరించడం సాధ్యం కాలేదు.
 
 android.addmore.needsjournal = జర్నల్ అవసరం
 android.pairing.scan.guidance = మీ జర్నల్ నడుస్తున్న కంప్యూటర్‌లో లేదా దానితో ఇప్పటికే పెయిర్ అయిన ఏదైనా పరికరంలో మీ జర్నల్ డాష్‌బోర్డ్‌ను తెరవండి. నెట్‌వర్క్ వ్యూలో పరికరాల వరకు స్క్రోల్ చేసి పరికరాన్ని పెయిరింగ్ చేయండి ఎంచుకుని, అది చూపే కోడ్‌ను స్కాన్ చేయండి.
@@ -2737,12 +2736,12 @@ android.wear.glow.title = గ్లో ఎలా పని చేస్తుం
 android.wear.glow.voice = వాయిస్‌కు తిరిగి వెళ్ళండి
 android.wear.glow.wrist = గ్లోకు మణికట్టు కదలిక అవసరం; అది ఈ వాచ్‌లో అందుబాటులో లేదు.
 
-android.glow.remove.body = ఇది దీన్ని ఈ పరికరం నుండి తీసివేస్తుంది, కాబట్టి ఇది మీ జర్నల్‌కు చేరదు. దీన్ని అన్‌డూ చేయడం సాధ్యం కాదు.
-android.glow.remove.body.many = ఇది వీటిని ఈ పరికరం నుండి తీసివేస్తుంది, కాబట్టి ఇవి మీ జర్నల్‌కు చేరవు. దీన్ని అన్‌డూ చేయడం సాధ్యం కాదు.
-android.glow.remove.title = ఈ గ్లోను తీసివేయాలా?
+android.glow.remove.body = ఇది దీన్ని ఈ పరికరం నుండి తొలగిస్తుంది, కాబట్టి ఇది మీ జర్నల్‌కు చేరదు. దీన్ని అన్‌డూ చేయడం సాధ్యం కాదు.
+android.glow.remove.body.many = ఇది వీటిని ఈ పరికరం నుండి తొలగిస్తుంది, కాబట్టి ఇవి మీ జర్నల్‌కు చేరవు. దీన్ని అన్‌డూ చేయడం సాధ్యం కాదు.
+android.glow.remove.title = ఈ గ్లోను తొలగించాలా?
 android.glow.remove.title.count = { $count ->
-    [one] { $count } గ్లోను తీసివేయాలా?
-   *[other] { $count } గ్లోలను తీసివేయాలా?
+    [one] { $count } గ్లోను తొలగించాలా?
+   *[other] { $count } గ్లోలను తొలగించాలా?
 }
 android.glow.state.send.conflict.count = { $count ->
     [one] { $count } గ్లోను మీ జర్నల్‌కు చేర్చడం సాధ్యం కాలేదు, అది ఈ పరికరంలోనే ఉంది.
@@ -2810,3 +2809,17 @@ android.wear.hours.short = { $count ->
     }
 android.home.hide = హోమ్‌ను దాచండి
 android.home.show = హోమ్‌ను చూపించండి
+
+android.glow.delete = తొలగించండి
+
+android.technical.held.delete = తొలగించండి
+
+android.technical.held.delete.body = ఇది ఈ పరికరంలోని కాపీని తొలగిస్తుంది, కాబట్టి అది మీ జర్నల్‌కు చేరదు.
+
+android.setup.good.late.afternoon = శుభ మధ్యాహ్నం
+
+android.status.how.tablet.connects = మీ టాబ్లెట్ ఎలా కనెక్ట్ అవుతుంది
+
+android.addmore.section.this.tablet = ఈ టాబ్లెట్‌లో
+
+android.addmore.import.from.tablet.sub = ఈ టాబ్లెట్ నుండి ఎంచుకోండి

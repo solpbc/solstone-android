@@ -2,6 +2,10 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.haptics" to PhoneMessage("m616e64726f69642e7368656c662e68617074696373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "haptics"))),
+    "android.shelf.journal.holds.what.share.with" to PhoneMessage("m616e64726f69642e7368656c662e6a6f75726e616c2e686f6c64732e776861742e73686172652e77697468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal holds what you share with the solstone app on this device."))),
+    "android.shelf.manufacturer.model" to PhoneMessage("m616e64726f69642e7368656c662e6d616e7566616374757265722e6d6f64656c", listOf(PhoneArgument("manufacturer", "string", ""), PhoneArgument("model", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s"))),
+    "android.shelf.microphone.location.camera.android.settings" to PhoneMessage("m616e64726f69642e7368656c662e6d6963726f70686f6e652e6c6f636174696f6e2e63616d6572612e616e64726f69642e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone, location and camera, in android settings"))),
     "android.shelf.more.than.one.app.phone" to PhoneMessage("m616e64726f69642e7368656c662e6d6f72652e7468616e2e6f6e652e6170702e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more than one app on this phone can deliver notifications"))),
     "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
     "android.shelf.not.answered" to PhoneMessage("m616e64726f69642e7368656c662e6e6f742e616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not answered"))),
@@ -56,10 +60,6 @@ internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
     "android.source.checked" to PhoneMessage("m616e64726f69642e736f757263652e636865636b6564", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "checked in %1\$s"))),
     "android.source.connected" to PhoneMessage("m616e64726f69642e736f757263652e636f6e6e6563746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connected"))),
     "android.source.couldn.t.confirm.stop.was" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't confirm the stop was saved"))),
-    "android.source.couldn.t.save.journal.access" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save journal access on this phone"))),
+    "android.source.couldn.t.save.journal.access" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save journal access on this device"))),
     "android.source.details" to PhoneMessage("m616e64726f69642e736f757263652e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "details"))),
-    "android.source.device" to PhoneMessage("m616e64726f69642e736f757263652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device"))),
-    "android.source.device.low.storage.free.up" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device is low on storage. free up space before turning this on again."))),
-    "android.source.device.not.processed.until.connect" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device and not processed until you connect a journal."))),
-    "android.source.device.restarted.intake.didn.t" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e7265737461727465642e696e74616b652e6469646e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device restarted and intake didn't resume on its own"))),
 )

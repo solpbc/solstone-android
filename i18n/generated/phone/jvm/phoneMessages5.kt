@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
+    "android.gap.wednesday" to PhoneMessage("m616e64726f69642e6761702e7765646e6573646179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "wednesday"))),
+    "android.glow.camera.close.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e636c6f73652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera off"))),
     "android.glow.camera.front.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e66726f6e742e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "front camera"))),
     "android.glow.camera.rear.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e726561722e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "rear camera"))),
     "android.glow.camera.reopen.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e72656f70656e2e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "turn camera on"))),
@@ -9,6 +11,7 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.camera.split.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "show both cameras"))),
     "android.glow.camera.switch.a11y" to PhoneMessage("m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "switch camera"))),
     "android.glow.close.a11y" to PhoneMessage("m616e64726f69642e676c6f772e636c6f73652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "close glow"))),
+    "android.glow.delete" to PhoneMessage("m616e64726f69642e676c6f772e64656c657465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete"))),
     "android.glow.editor.placeholder.a11y" to PhoneMessage("m616e64726f69642e676c6f772e656469746f722e706c616365686f6c6465722e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "typed thought"))),
     "android.glow.guide.footer.android" to PhoneMessage("m616e64726f69642e676c6f772e67756964652e666f6f7465722e616e64726f6964", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "typing mutes the microphone. go back twice if the keyboard is open. locking your screen or leaving the app ends the glow too."))),
     "android.glow.guide.footer.cameras.off" to PhoneMessage("m616e64726f69642e676c6f772e67756964652e666f6f7465722e63616d657261732e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "once the camera is on, drag the camera preview to move it, or pinch it shut to turn it off."))),
@@ -40,10 +43,10 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.home.action.hint.mobile" to PhoneMessage("m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "opens a private space to speak, use your cameras, or type into your journal"))),
     "android.glow.mode.type.a11y" to PhoneMessage("m616e64726f69642e676c6f772e6d6f64652e747970652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "switch to typing"))),
     "android.glow.mode.voice.a11y" to PhoneMessage("m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "switch to voice"))),
-    "android.glow.remove.body" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes it from this device, so it won't reach your journal. you can't undo this."))),
-    "android.glow.remove.body.many" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this removes them from this device, so they won't reach your journal. you can't undo this."))),
-    "android.glow.remove.title.count" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "remove %1\$s glow?", "other" to "remove %1\$s glows?"))),
-    "android.glow.remove.title" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "remove this glow?"))),
+    "android.glow.remove.body" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this deletes it from this device, so it won't reach your journal. you can't undo this."))),
+    "android.glow.remove.body.many" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this deletes them from this device, so they won't reach your journal. you can't undo this."))),
+    "android.glow.remove.title.count" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "delete %1\$s glow?", "other" to "delete %1\$s glows?"))),
+    "android.glow.remove.title" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete this glow?"))),
     "android.glow.settings.allow.access" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "allow access"))),
     "android.glow.settings.cameras.both" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e626f7468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "both cameras"))),
     "android.glow.settings.cameras.denied" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e64656e696564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "camera access is off"))),
@@ -59,7 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.settings.open.os.settings" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e6f70656e2e6f732e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open settings"))),
     "android.glow.settings.scene.garden" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e67617264656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "garden"))),
     "android.glow.settings.scene.heading" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scene"))),
-    "android.glow.settings.scene.stars" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e7374617273", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "stars"))),
-    "android.glow.settings.sensitivity.heading" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "voice sensitivity"))),
-    "android.glow.settings.sensitivity.help" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "how strongly the scene responds to a quiet voice."))),
 )

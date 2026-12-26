@@ -91,7 +91,7 @@ android.addmore.loading = memeriksa jurnal Anda…
 
 android.addmore.needsjournal = perlu jurnal
 
-android.addmore.offline.note = jurnal Anda tidak dapat dijangkau saat ini. sumber di ponsel ini tetap berfungsi, dan Anda dapat membuka jurnal Anda setelah jurnal itu dapat dijangkau lagi.
+android.addmore.offline.note = jurnal Anda tidak dapat dijangkau saat ini. sumber di perangkat ini tetap berfungsi, dan Anda dapat membuka jurnal Anda setelah jurnal itu dapat dijangkau lagi.
 
 android.addmore.search.clear = bersihkan pencarian
 
@@ -125,9 +125,9 @@ android.agesignal.under13 = solstone ditujukan untuk orang berusia 13 tahun ke a
 
 android.calendar.add.these.journal = tambahkan ke jurnal Anda
 
-android.calendar.all.only.history.phone.s = semua hanya mencakup riwayat yang disimpan kalender ponsel ini, bukan seluruh isi akun.
+android.calendar.all.only.history.phone.s = semua hanya mencakup riwayat yang disimpan kalender perangkat ini, bukan seluruh isi akun.
 
-android.calendar.all.phone = semua di ponsel ini
+android.calendar.all.phone = semua di perangkat ini
 
 android.calendar.allow.calendar = izinkan kalender
 
@@ -138,7 +138,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
        *[other] memasukkan { $done } dari { $total }
     }
 
-android.calendar.calendar.brings.events.phone.can = kalender memasukkan acara yang dapat dibaca ponsel ini, termasuk catatan, tempat, orang yang diundang, hari libur, dan ulang tahun. semuanya masuk ke jurnal Anda.
+android.calendar.calendar.brings.events.phone.can = kalender memasukkan acara yang dapat dibaca perangkat ini, termasuk catatan, tempat, orang yang diundang, hari libur, dan ulang tahun. semuanya masuk ke jurnal Anda.
 
 android.calendar.check.now = periksa sekarang
 
@@ -172,7 +172,7 @@ android.calendar.open.app.settings = buka Setelan aplikasi
 
 android.calendar.pause.calendar = jeda kalender
 
-android.calendar.phone.has.no.calendars.solstone = ponsel ini tidak memiliki kalender yang dapat dibaca aplikasi solstone.
+android.calendar.phone.has.no.calendars.solstone = perangkat ini tidak memiliki kalender yang dapat dibaca aplikasi solstone.
 
 android.calendar.preview.couldn.t.finish.check = pratinjau tidak dapat diselesaikan. periksa akses kalender dan ruang yang tersedia, lalu coba lagi.
 
@@ -493,7 +493,7 @@ android.folders.photos.status.counts =
        *[other] { $inJournal } dari { $selected } foto pilihan di jurnal Anda
     }
 
-android.folders.photos.status.discovering = memeriksa detail foto di ponsel ini…
+android.folders.photos.status.discovering = memeriksa detail foto di perangkat ini…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -540,10 +540,9 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = menunggu foto baru.
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-       *[other] { $count } foto menunggu di ponsel ini
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+   *[other] { $count } foto menunggu di perangkat ini
+}
 
 android.folders.photos.tile.discovering = { $folder } · memeriksa detail foto…
 
@@ -781,10 +780,9 @@ android.glow.remove.body.many = ini menghapusnya dari perangkat ini, sehingga ti
 
 android.glow.remove.title = hapus glow ini?
 
-android.glow.remove.title.count =
-    { $count ->
-       *[other] hapus { $count } glow?
-    }
+android.glow.remove.title.count = { $count ->
+   *[other] hapus { $count } glow?
+}
 
 android.glow.settings.allow.access = izinkan akses
 
@@ -935,7 +933,7 @@ android.import.moreimports.subline = panduan, opsi, dan riwayat impor di jurnal 
 
 android.import.note.incomplete = catatan ini memiliki lampiran yang hilang atau tidak dapat dibaca. sertakan semua lampiran dan coba lagi.
 
-android.import.note.update = catatan ini tersimpan di ponsel Anda. perbarui jurnal Anda untuk mengimpornya beserta lampirannya.
+android.import.note.update = catatan ini tersimpan di perangkat ini. perbarui jurnal Anda untuk mengimpornya beserta lampirannya.
 
 android.import.notgoingjournalright = tidak masuk ke jurnal Anda saat ini. masing-masing menyebutkan alasannya.
 
@@ -1222,7 +1220,7 @@ android.journal.file.selection.isn.t.available = untuk menambahkan file di sini,
 
 android.journal.join.held.checking = memeriksa…
 
-android.journal.join.held.cleanup.failed = ponsel ini tidak dapat menghapus undangan yang tersimpan. undangan mungkin terbuka lagi saat Anda membuka jurnal Anda.
+android.journal.join.held.cleanup.failed = perangkat ini tidak dapat menghapus undangan yang tersimpan. undangan mungkin terbuka lagi saat Anda membuka jurnal Anda.
 
 android.journal.join.held.discard = buang undangan
 
@@ -1264,13 +1262,13 @@ android.journalmark.continue.anyway = tetap lanjutkan
 
 android.journalmark.continue.pairing.without.verifying.journal = lanjutkan pemasangan tanpa memverifikasi tanda jurnal
 
-android.journalmark.couldn.t.disconnect.phone.try = tidak dapat memutuskan koneksi ponsel ini. coba lagi.
+android.journalmark.couldn.t.disconnect.phone.try = tidak dapat memutuskan koneksi perangkat ini. coba lagi.
 
 android.journalmark.couldn.t.verify = tidak dapat memverifikasi
 
 android.journalmark.couldntsaveanswer = tidak dapat menyimpan jawaban Anda. coba lagi.
 
-android.journalmark.disconnecting.phone = memutuskan koneksi ponsel ini…
+android.journalmark.disconnecting.phone = memutuskan koneksi perangkat ini…
 
 android.journalmark.does.match.journal = cocok dengan jurnal Anda?
 
@@ -1296,11 +1294,11 @@ android.journalmark.notconfirmed = jurnal Anda, tanda belum dikonfirmasi
 
 android.journalmark.notreadyet = jurnal Anda, tanda belum dibaca
 
-android.journalmark.pairingstaysnothingwaiting = pemasangan Anda tetap seperti semula. tidak ada yang menunggu di ponsel ini yang terkirim ke jurnal tersebut melalui tautan ini.
+android.journalmark.pairingstaysnothingwaiting = pemasangan Anda tetap seperti semula. tidak ada yang menunggu di perangkat ini yang masuk ke jurnal tersebut melalui tautan ini.
 
-android.journalmark.phone.connected.journal = ponsel ini terhubung ke jurnal Anda.
+android.journalmark.phone.connected.journal = perangkat ini terhubung ke jurnal Anda.
 
-android.journalmark.phone.no.longer.connected.that = ponsel ini tidak lagi terhubung ke jurnal itu.
+android.journalmark.phone.no.longer.connected.that = perangkat ini tidak lagi terhubung ke jurnal itu.
 
 android.journalmark.scan.again = pindai lagi
 
@@ -1432,7 +1430,7 @@ android.obsidian.changes =
        *[other] { $count } perubahan
     }
 
-android.obsidian.checkscontinuechangeswait = pemeriksaan berlanjut. perubahan menunggu di ponsel ini sampai Anda melanjutkan Obsidian.
+android.obsidian.checkscontinuechangeswait = pemeriksaan berlanjut. perubahan menunggu di perangkat ini sampai Anda melanjutkan Obsidian.
 
 android.obsidian.choicecouldntsaved = pilihan Anda tidak dapat disimpan. coba lagi.
 
@@ -1457,7 +1455,7 @@ android.obsidian.firstsynccount =
 
 android.obsidian.folderisntobsidian = folder ini bukan vault Obsidian. pilih folder vault Anda.
 
-android.obsidian.journalneedsupdatebefore = jurnal Anda perlu diperbarui sebelum catatan ini dapat masuk. perubahan menunggu di ponsel ini.
+android.obsidian.journalneedsupdatebefore = jurnal Anda perlu diperbarui sebelum catatan ini dapat masuk. perubahan menunggu di perangkat ini.
 
 android.obsidian.lastchecked = terakhir diperiksa
 
@@ -1483,7 +1481,7 @@ android.obsidian.toolarge =
        *[other] { $count } catatan terlalu besar untuk dimasukkan.
     }
 
-android.obsidian.turningoffremovesnothing = menonaktifkan sumber ini tidak menghapus apa pun dari jurnal Anda. perubahan yang sudah menunggu tetap di ponsel ini.
+android.obsidian.turningoffremovesnothing = menonaktifkan sumber ini tidak menghapus apa pun dari jurnal Anda. perubahan yang sudah menunggu tetap di perangkat ini.
 
 android.obsidian.turnobsidian = aktifkan Obsidian
 
@@ -1499,7 +1497,7 @@ android.obsidian.vaultsnamecan = nama vault ini tidak dapat digunakan. pilih vau
 
 android.obsidian.waitingjournalupdate = menunggu pembaruan jurnal
 
-android.obsidian.warningvault = vault bernama "{ $warningvault }" terakhir disinkronkan dari { $warningdevice } pada { $date }. lanjutkan dari ponsel ini juga?
+android.obsidian.warningvault = vault bernama "{ $warningvault }" terakhir masuk ke jurnal Anda dari { $warningdevice } pada { $date }. lanjutkan dari perangkat ini juga?
 
 android.ownerfacts.line = —
 
@@ -1573,11 +1571,11 @@ android.pairing.approval.yes = ya, ini jurnal saya
 
 android.pairing.camera.couldn.t.start.try = kamera tidak dapat dimulai. coba lagi, dan jika aplikasi lain sedang menggunakan kamera, tutup aplikasi tersebut terlebih dahulu.
 
-android.pairing.camera.off.solstone.app.so = kamera nonaktif untuk aplikasi solstone, jadi tidak dapat memindai kode pemasangan. aktifkan di Setelan android, atau buka tautan pemasangan jurnal Anda di ponsel ini.
+android.pairing.camera.off.solstone.app.so = kamera nonaktif untuk aplikasi solstone, jadi tidak dapat memindai kode pemasangan. aktifkan di Setelan android, atau buka tautan pemasangan jurnal Anda di perangkat ini.
 
 android.pairing.connect = hubungkan
 
-android.pairing.couldn.t.check.journal.phone = tidak dapat memeriksa jurnal yang sudah terhubung dengan ponsel ini, jadi tidak ada perubahan. pastikan jurnal Anda dapat dijangkau, lalu coba lagi.
+android.pairing.couldn.t.check.journal.phone = tidak dapat memeriksa jurnal yang sudah terhubung dengan perangkat ini, jadi tidak ada perubahan. pastikan jurnal Anda dapat dijangkau, lalu coba lagi.
 
 android.pairing.couldn.t.find.journal.at = tidak dapat menemukan jurnal Anda di { $endpointhost }. periksa alamatnya, lalu coba lagi dengan kode pemasangan baru.
 
@@ -1607,7 +1605,7 @@ android.pairing.pairing.window.closed.show.new = waktu pemasangan sudah habis. t
 
 android.pairing.paste.link = tempel tautan
 
-android.pairing.phone.already.connected.working.journal = ponsel ini sudah terhubung ke jurnal yang berfungsi. lepaskan pemasangan ponsel ini, lalu coba lagi untuk menghubungkan jurnal lain.
+android.pairing.phone.already.connected.working.journal = perangkat ini sudah terhubung ke jurnal yang berfungsi. lepaskan pemasangan perangkat ini, lalu coba lagi untuk menghubungkan jurnal lain.
 
 android.pairing.scan.code = pindai kode
 
@@ -2125,7 +2123,7 @@ android.source.connected = terhubung
 
 android.source.couldn.t.confirm.stop.was = tidak dapat memastikan penghentian tersimpan
 
-android.source.couldn.t.save.journal.access = tidak dapat menyimpan akses jurnal di ponsel ini
+android.source.couldn.t.save.journal.access = tidak dapat menyimpan akses jurnal di perangkat ini
 
 android.source.details = detail
 
@@ -2301,7 +2299,7 @@ android.status.all.caught.up = semua sudah terkini
 
 android.status.anythingwaitingstayshere = apa pun yang menunggu tetap di sini sampai Anda memasangkan perangkat ini lagi.
 
-android.status.calendar.notes.stay.phone.until = acara kalender tetap di ponsel ini sampai jurnal Anda dapat menerimanya.
+android.status.calendar.notes.stay.phone.until = acara kalender tetap di perangkat ini sampai jurnal Anda dapat menerimanya.
 
 android.status.confirm.mark = konfirmasi tanda
 
@@ -2387,9 +2385,9 @@ android.status.waiting.sync = menunggu sinkronisasi
 
 android.technical.held.remove.failed = tidak dapat menghapus salinan ini saat ini.
 
-android.technical.held.remove.title = keluarkan dari perangkat ini?
+android.technical.held.remove.title = hapus dari perangkat ini?
 
-android.technical.held.section.note = salinan masih disimpan di perangkat ini. item dengan tombol keluarkan dapat dibersihkan.
+android.technical.held.section.note = salinan masih disimpan di perangkat ini. item dengan tombol hapus dapat dibersihkan.
 
 android.technical.held.unproven.note = tidak lagi perlu dikirim ke jurnal Anda; salinan ini tidak dapat diverifikasi untuk dihapus.
 
@@ -3240,3 +3238,17 @@ android.widget.label.model.stateword = { $label }, { $stateword }
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
 android.home.hide = sembunyikan beranda
 android.home.show = tampilkan beranda
+
+android.glow.delete = hapus
+
+android.technical.held.delete = hapus
+
+android.technical.held.delete.body = tindakan ini menghapus salinan di perangkat ini, sehingga tidak akan sampai ke jurnal Anda.
+
+android.setup.good.late.afternoon = selamat sore
+
+android.status.how.tablet.connects = cara tablet Anda terhubung
+
+android.addmore.section.this.tablet = di tablet ini
+
+android.addmore.import.from.tablet.sub = pilih dari tablet ini

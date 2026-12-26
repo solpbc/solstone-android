@@ -14,7 +14,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.LiveRegionMode
+import app.solstone.core.i18n.phoneText
+import app.solstone.core.push.noticeDeviceIsTablet
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -1055,7 +1058,11 @@ class PhoneObserverScreenTest {
             connection = "connected",
             fingerprint = "ca-1",
         )
+        var expectedConnectionLabel = ""
         composeRule.setContent {
+            expectedConnectionLabel = phoneText(
+                statusConnectionLabelKey(noticeDeviceIsTablet(LocalConfiguration.current.smallestScreenWidthDp)),
+            )
             PhoneObserverScreen(
                 loadState = loaded(audioOn()),
                 status = connected(),
@@ -1066,11 +1073,11 @@ class PhoneObserverScreenTest {
             )
         }
         composeRule.onNodeWithTag("statusPill").performClick()
-        composeRule.onNodeWithText("how your phone connects").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(expectedConnectionLabel).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("how it connects").assertDoesNotExist()
 
         composeRule.onNodeWithTag("statusTechnicalDetails").performScrollTo().performClick()
-        composeRule.onNodeWithText("how your phone connects").assertDoesNotExist()
+        composeRule.onNodeWithText(expectedConnectionLabel).assertDoesNotExist()
     }
 
     @Test
@@ -1093,7 +1100,8 @@ class PhoneObserverScreenTest {
             )
         }
         composeRule.onNodeWithText("studio").assertDoesNotExist()
-        composeRule.onNodeWithText("how your phone connects").assertDoesNotExist()
+        composeRule.onNodeWithText(phoneText("android.status.how.phone.connects")).assertDoesNotExist()
+        composeRule.onNodeWithText(phoneText("android.status.how.tablet.connects")).assertDoesNotExist()
         composeRule.onNodeWithText("connection").assertDoesNotExist()
         composeRule.onNodeWithText("check connection").assertDoesNotExist()
         composeRule.onNodeWithText("how it connects").assertDoesNotExist()

@@ -1,6 +1,6 @@
 {
   "description": "note explaining held copies listed under on this device in technical details",
-  "context": "technical details section note explaining copies that could not be written to the journal",
+  "context": "section note above held local copies in technical details. References the delete button on each deletable item.",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 200,
-  "source_revision": "d9d5523d45d49512de9a3f499d8634b4d76e7ef499574e8af2e74a0ccfe4977f",
+  "source_revision": "b074c6c235fb694c4d55ed326b47dd9f28dbafdf32725525f61ee5de89523e4b",
   "risk": "routine",
   "auto_merge": true
 }

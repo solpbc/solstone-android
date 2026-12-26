@@ -253,6 +253,12 @@ val LocalPhoneHeldSegments = compositionLocalOf { PhoneHeldSegmentsBinding() }
 private val heldSegmentDateFormatter: DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 
+internal const val HELD_DELETE_ACTION_KEY = "android.technical.held.delete"
+internal const val HELD_DELETE_TITLE_KEY = "android.technical.held.remove.title"
+internal const val HELD_DELETE_BODY_KEY = "android.technical.held.delete.body"
+internal const val HELD_DELETE_FAILED_KEY = "android.technical.held.remove.failed"
+internal const val HELD_SECTION_NOTE_KEY = "android.technical.held.section.note"
+
 @Composable
 fun PhoneTechnicalDetailsPane(
     facts: PhoneJournalFacts,
@@ -274,8 +280,8 @@ fun PhoneTechnicalDetailsPane(
     pendingConfirm?.let { item ->
         AlertDialog(
             onDismissRequest = { pendingConfirm = null },
-            title = { Text(phoneText("android.technical.held.remove.title")) },
-            text = { Text(phoneText("android.import.removes.copy.device.so.won"), Modifier.verticalScroll(rememberScrollState())) },
+            title = { Text(phoneText(HELD_DELETE_TITLE_KEY)) },
+            text = { Text(phoneText(HELD_DELETE_BODY_KEY), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -287,7 +293,7 @@ fun PhoneTechnicalDetailsPane(
                     },
                     modifier = Modifier.testTag("technicalHeldConfirmRemove"),
                 ) {
-                    Text(phoneText("android.import.remove"))
+                    Text(phoneText(HELD_DELETE_ACTION_KEY))
                 }
             },
             dismissButton = {
@@ -321,14 +327,14 @@ fun PhoneTechnicalDetailsPane(
             PaneSectionTitle(phoneText("android.import.device"))
             PaneCard(modifier = Modifier.testTag("technicalHeldSegmentsCard")) {
                 Text(
-                    text = phoneText("android.technical.held.section.note"),
+                    text = phoneText(HELD_SECTION_NOTE_KEY),
                     style = MaterialTheme.typography.bodySmall,
                     color = shellSecondaryInk,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 )
                 if (removeFailedId != null) {
                     Text(
-                        text = phoneText("android.technical.held.remove.failed"),
+                        text = phoneText(HELD_DELETE_FAILED_KEY),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
@@ -381,7 +387,7 @@ fun PhoneTechnicalDetailsPane(
                                 onClick = { pendingConfirm = item },
                                 modifier = Modifier.testTag("technicalHeldRemove-${item.segmentId}"),
                             ) {
-                                Text(phoneText("android.import.remove"))
+                                Text(phoneText(HELD_DELETE_ACTION_KEY))
                             }
                         }
                     }

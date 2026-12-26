@@ -1,6 +1,6 @@
 {
   "description": "Confirmation title.",
-  "context": "Confirmation title. Removing takes several glows the journal refused off this device. Used for two or more; one glow has its own message.",
+  "context": "Confirmation title. Permanently deletes held glows the journal refused from this device.",
   "surfaces": [
     "phone"
   ],
@@ -16,7 +16,7 @@
   ],
   "format_intent": "cardinal",
   "max_length": 40,
-  "source_revision": "978784c9b7869ccaaf8932413c021afc657f6365039af199b56124c1db126ec8",
+  "source_revision": "8662204a202c33bf267945b46de959d3744f75c84a01a089254daa2208950bba",
   "risk": "routine",
   "auto_merge": true,
   "selector": {

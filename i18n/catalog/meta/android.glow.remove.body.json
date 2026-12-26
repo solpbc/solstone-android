@@ -1,6 +1,6 @@
 {
   "description": "Confirmation body under a title that asks to remove one glow.",
-  "context": "Confirmation body under a title that asks to remove one glow. it is the glow.",
+  "context": "Confirmation body explaining permanent deletion of one held glow from this device.",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 200,
-  "source_revision": "669b1a93ffcae16f2fa43e2fe356e4be0e91df509523a88ddf5053a72f767cfd",
+  "source_revision": "fd854fe87532df2fb3910d25461856ba5838d85992ff4a37aee4a5f1eeb0b6d9",
   "risk": "routine",
   "auto_merge": true
 }

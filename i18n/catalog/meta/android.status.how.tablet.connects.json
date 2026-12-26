@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner (tablet)",
+  "context": "Status pane fact row label on Android tablets (smallestScreenWidthDp >= 600). Phone counterpart: android.status.how.phone.connects.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "1a829882e40958fcf209ff41c42e8cd546ccb92e5a11ab082c815dab1d4fcce0",
+  "risk": "routine",
+  "auto_merge": true
+}

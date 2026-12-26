@@ -1,0 +1,16 @@
+{
+  "description": "Delete button for refused glow(s) in Glow settings.",
+  "context": "Button and destructive confirm button in Glow settings (GlowSettings.kt) to permanently delete held glow(s) from this device. Distinct from import-list 'remove' (android.import.remove), where the owner's original file stays intact.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 24,
+  "source_revision": "0f56f5bbdaba9fb6acf87bbee442ac7e1f04ae5e46c7de333d33f550e9ee0c23",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -87,7 +87,7 @@ android.addmore.loading = ジャーナルを確認しています…
 
 android.addmore.needsjournal = ジャーナルが必要です
 
-android.addmore.offline.note = 現在ジャーナルに接続できません。このスマートフォンのソースは引き続き使えます。接続が戻ったら、ジャーナルを開けます。
+android.addmore.offline.note = 現在ジャーナルに接続できません。このデバイスのソースは引き続き使えます。接続が戻ったら、ジャーナルを開けます。
 
 android.addmore.search.clear = 検索をクリア
 
@@ -121,9 +121,9 @@ android.agesignal.under13 = solstoneは13歳以上の方が対象です。
 
 android.calendar.add.these.journal = これらをジャーナルに追加
 
-android.calendar.all.only.history.phone.s = 「すべて」に含まれるのは、このスマートフォンのカレンダーに保存されている履歴だけで、アカウントにあるすべてではありません。
+android.calendar.all.only.history.phone.s = 「すべて」に含まれるのは、このデバイスのカレンダーに保存されている履歴だけで、アカウントにあるすべてではありません。
 
-android.calendar.all.phone = このスマートフォンにあるすべて
+android.calendar.all.phone = このデバイスにあるすべて
 
 android.calendar.allow.calendar = カレンダーを許可
 
@@ -133,7 +133,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
        *[other] { $total }件中{ $done }件を取り込んでいます
     }
 
-android.calendar.calendar.brings.events.phone.can = カレンダーは、このスマートフォンで読み取れる予定を取り込みます。メモ、場所、招待された人、祝日、誕生日も含みます。予定はジャーナルに入ります。
+android.calendar.calendar.brings.events.phone.can = カレンダーは、このデバイスで読み取れる予定を取り込みます。メモ、場所、招待された人、祝日、誕生日も含みます。予定はジャーナルに入ります。
 
 android.calendar.check.now = 今すぐ確認
 
@@ -167,7 +167,7 @@ android.calendar.open.app.settings = アプリの設定を開く
 
 android.calendar.pause.calendar = カレンダーを一時停止
 
-android.calendar.phone.has.no.calendars.solstone = このスマートフォンには、solstoneアプリが読み取れるカレンダーがありません。
+android.calendar.phone.has.no.calendars.solstone = このデバイスには、solstoneアプリが読み取れるカレンダーがありません。
 
 android.calendar.preview.couldn.t.finish.check = プレビューを完了できませんでした。カレンダーへのアクセスと空き容量を確認して、もう一度お試しください。
 
@@ -477,7 +477,7 @@ android.folders.photos.status.counts = { $selected ->
        *[other] 選んだ写真{ $selected }枚中{ $inJournal }枚がジャーナルにあります
     }
 
-android.folders.photos.status.discovering = このスマートフォンの写真の詳細を確認しています…
+android.folders.photos.status.discovering = このデバイスの写真の詳細を確認しています…
 
 android.folders.photos.status.discovering.count = { $count ->
        *[other] 写真の詳細を確認しています（これまでに{ $count }枚）…
@@ -517,8 +517,9 @@ android.folders.photos.status.undated = { $count ->
 
 android.folders.photos.status.waiting.new = 新しい写真を待っています。
 
-android.folders.photos.status.waiting.phone = { $count ->
-       *[other] 写真{ $count }枚がこのスマートフォンで待機中
+android.folders.photos.status.waiting.phone =
+    { $count ->
+       *[other] 写真{ $count }枚がこのデバイスで待機中
     }
 
 android.folders.photos.tile.discovering = { $folder } · 写真の詳細を確認しています…
@@ -903,7 +904,7 @@ android.import.moreimports.subline = ジャーナルにあるガイド、オプ�
 
 android.import.note.incomplete = このメモには、見つからないか読み取れない添付ファイルがあります。すべての添付ファイルを含めて、もう一度お試しください。
 
-android.import.note.update = このメモはスマートフォンに保存されています。添付ファイルと一緒にインポートするには、ジャーナルをアップデートしてください。
+android.import.note.update = このメモはこのデバイスに保存されています。添付ファイルと一緒にインポートするには、ジャーナルをアップデートしてください。
 
 android.import.notgoingjournalright = 現在、ジャーナルに送信していません。理由はそれぞれに表示されます。
 
@@ -1169,7 +1170,7 @@ android.journal.file.selection.isn.t.available = ここにファイルを追加�
 
 android.journal.join.held.checking = 確認しています…
 
-android.journal.join.held.cleanup.failed = 保存済みの招待を、このスマートフォンから削除できませんでした。ジャーナルを開くと、この招待がもう一度開くことがあります。
+android.journal.join.held.cleanup.failed = 保存済みの招待を、このデバイスから削除できませんでした。ジャーナルを開くと、この招待がもう一度開くことがあります。
 
 android.journal.join.held.discard = 招待を破棄
 
@@ -1211,13 +1212,13 @@ android.journalmark.continue.anyway = それでも続ける
 
 android.journalmark.continue.pairing.without.verifying.journal = ジャーナルのしるしを確認せずにペアリングを続ける
 
-android.journalmark.couldn.t.disconnect.phone.try = このスマートフォンの接続を解除できませんでした。もう一度お試しください。
+android.journalmark.couldn.t.disconnect.phone.try = このデバイスの接続を解除できませんでした。もう一度お試しください。
 
 android.journalmark.couldn.t.verify = 確認できませんでした
 
 android.journalmark.couldntsaveanswer = 回答を保存できませんでした。もう一度お試しください。
 
-android.journalmark.disconnecting.phone = このスマートフォンの接続を解除しています…
+android.journalmark.disconnecting.phone = このデバイスの接続を解除しています…
 
 android.journalmark.does.match.journal = ジャーナルと一致していますか？
 
@@ -1243,11 +1244,11 @@ android.journalmark.notconfirmed = ジャーナル、しるしはまだ確認さ
 
 android.journalmark.notreadyet = ジャーナル、しるしはまだ読み取っていません
 
-android.journalmark.pairingstaysnothingwaiting = ペアリングは元のままです。このスマートフォンで待機中のものは、どれもこのリンクでそのジャーナルに送られていません。
+android.journalmark.pairingstaysnothingwaiting = ペアリングは元のままです。このデバイスで待機中のものは、どれもこのリンクでそのジャーナルに送られていません。
 
-android.journalmark.phone.connected.journal = このスマートフォンはジャーナルに接続されています。
+android.journalmark.phone.connected.journal = このデバイスはジャーナルに接続されています。
 
-android.journalmark.phone.no.longer.connected.that = このスマートフォンは、もうそのジャーナルに接続されていません。
+android.journalmark.phone.no.longer.connected.that = このデバイスは、もうそのジャーナルに接続されていません。
 
 android.journalmark.scan.again = もう一度読み取る
 
@@ -1377,7 +1378,7 @@ android.obsidian.changes = { $count ->
        *[other] { $count }件の変更
     }
 
-android.obsidian.checkscontinuechangeswait = 確認は続きます。再開するまで、変更はこのスマートフォンで待機します。
+android.obsidian.checkscontinuechangeswait = 確認は続きます。再開するまで、変更はこのデバイスで待機します。
 
 android.obsidian.choicecouldntsaved = 選択を保存できませんでした。もう一度お試しください。
 
@@ -1401,7 +1402,7 @@ android.obsidian.firstsynccount = { $total ->
 
 android.obsidian.folderisntobsidian = このフォルダはObsidianの保管庫（Vault）ではありません。保管庫のフォルダを選んでください。
 
-android.obsidian.journalneedsupdatebefore = これらのメモを入れるには、ジャーナルのアップデートが必要です。変更はこのスマートフォンで待機します。
+android.obsidian.journalneedsupdatebefore = これらのメモを入れるには、ジャーナルのアップデートが必要です。変更はこのデバイスで待機します。
 
 android.obsidian.lastchecked = 最終確認
 
@@ -1425,7 +1426,7 @@ android.obsidian.toolarge = { $count ->
        *[other] { $count }件のメモは大きすぎて取り込めません。
     }
 
-android.obsidian.turningoffremovesnothing = これをオフにしても、ジャーナルからは何も削除されません。すでに待機中の変更は、このスマートフォンに残ります。
+android.obsidian.turningoffremovesnothing = これをオフにしても、ジャーナルからは何も削除されません。すでに待機中の変更は、このデバイスに残ります。
 
 android.obsidian.turnobsidian = Obsidianをオンにする
 
@@ -1441,7 +1442,7 @@ android.obsidian.vaultsnamecan = この保管庫（Vault）の名前は使えま
 
 android.obsidian.waitingjournalupdate = ジャーナルのアップデートを待っています
 
-android.obsidian.warningvault = 「{ $warningvault }」という名前の保管庫（Vault）は、最後に{ $warningdevice }から同期されました（{ $date }）。このスマートフォンからも続けますか？
+android.obsidian.warningvault = 「{ $warningvault }」という名前の保管庫（Vault）は、最後に{ $warningdevice }からジャーナルに入りました（{ $date }）。このデバイスからも続けますか？
 
 android.ownerfacts.line = —
 
@@ -1515,11 +1516,11 @@ android.pairing.approval.yes = はい、自分のジャーナルです
 
 android.pairing.camera.couldn.t.start.try = カメラを起動できませんでした。もう一度お試しください。ほかのアプリがカメラを使っている場合は、先にそのアプリを閉じてください。
 
-android.pairing.camera.off.solstone.app.so = solstoneアプリのカメラがオフのため、ペアリングコードを読み取れません。androidの設定でオンにするか、代わりに、このスマートフォンでジャーナルのペアリングリンクを開いてください。
+android.pairing.camera.off.solstone.app.so = solstoneアプリのカメラがオフのため、ペアリングコードを読み取れません。androidの設定でオンにするか、代わりに、このデバイスでジャーナルのペアリングリンクを開いてください。
 
 android.pairing.connect = 接続
 
-android.pairing.couldn.t.check.journal.phone = このスマートフォンがすでに接続しているジャーナルを確認できなかったため、何も変更されませんでした。ジャーナルに接続できることを確認して、もう一度お試しください。
+android.pairing.couldn.t.check.journal.phone = このデバイスがすでに接続しているジャーナルを確認できなかったため、何も変更されませんでした。ジャーナルに接続できることを確認して、もう一度お試しください。
 
 android.pairing.couldn.t.find.journal.at = { $endpointhost }にジャーナルが見つかりませんでした。アドレスを確認してから、新しいペアリングコードでもう一度お試しください。
 
@@ -1549,7 +1550,7 @@ android.pairing.pairing.window.closed.show.new = ペアリングの受付時間�
 
 android.pairing.paste.link = リンクを貼り付け
 
-android.pairing.phone.already.connected.working.journal = このスマートフォンは、動作しているジャーナルにすでに接続されています。別のジャーナルを接続するには、このスマートフォンのペアリングを解除してから、もう一度お試しください。
+android.pairing.phone.already.connected.working.journal = このデバイスは、動作しているジャーナルにすでに接続されています。別のジャーナルを接続するには、このデバイスのペアリングを解除してから、もう一度お試しください。
 
 android.pairing.scan.code = コードを読み取る
 
@@ -2061,7 +2062,7 @@ android.source.connected = 接続済み
 
 android.source.couldn.t.confirm.stop.was = 停止が保存されたことを確認できませんでした
 
-android.source.couldn.t.save.journal.access = このスマートフォンにジャーナルへのアクセスを保存できませんでした
+android.source.couldn.t.save.journal.access = このデバイスにジャーナルへのアクセスを保存できませんでした
 
 android.source.details = 詳細
 
@@ -2235,7 +2236,7 @@ android.status.all.caught.up = すべて最新です
 
 android.status.anythingwaitingstayshere = 待機中のものは、もう一度ペアリングするまでここに残ります。
 
-android.status.calendar.notes.stay.phone.until = カレンダーの予定は、ジャーナルが受け取れるようになるまでこのスマートフォンに残ります。
+android.status.calendar.notes.stay.phone.until = カレンダーの予定は、ジャーナルが受け取れるようになるまでこのデバイスに残ります。
 
 android.status.confirm.mark = しるしを確認
 
@@ -2314,7 +2315,7 @@ android.technical.held.remove.failed = 現在、このコピーを削除でき�
 
 android.technical.held.remove.title = このデバイスから削除しますか？
 
-android.technical.held.section.note = このデバイスにまだ残っているコピーです。「外す」ボタンのある項目は消去できます。
+android.technical.held.section.note = このデバイスにまだ残っているコピーです。「削除」ボタンのある項目は消去できます。
 
 android.technical.held.unproven.note = もうジャーナルに送る必要はありません。このコピーは、削除してよいことを確認できませんでした。
 
@@ -3159,3 +3160,17 @@ android.webtile.notice.webview = タイルを開くには、新しいバージ�
 android.widget.label.model.stateword = { $label }、{ $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.glow.delete = 削除
+
+android.technical.held.delete = 削除
+
+android.technical.held.delete.body = このデバイス上のコピーを削除するため、ジャーナルには届きません。
+
+android.setup.good.late.afternoon = こんにちは
+
+android.status.how.tablet.connects = タブレットの接続方法
+
+android.addmore.section.this.tablet = このタブレット上
+
+android.addmore.import.from.tablet.sub = このタブレットから選択

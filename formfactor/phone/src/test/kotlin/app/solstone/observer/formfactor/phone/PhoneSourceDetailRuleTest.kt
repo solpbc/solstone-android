@@ -128,7 +128,7 @@ class PhoneSourceDetailRuleTest {
             ),
             ExpectedRule(
                 ReasonCode.PERSISTENCE_FAILED,
-                "couldn't save journal access on this phone",
+                "couldn't save journal access on this device",
                 "try again",
                 true,
                 SourceDetailActionKind.RETRY,

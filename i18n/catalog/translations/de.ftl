@@ -88,7 +88,7 @@ android.addmore.import.from.phone.sub = von diesem Telefon auswählen
 
 android.addmore.loading = dein Journal wird geprüft…
 
-android.addmore.offline.note = dein Journal ist gerade nicht erreichbar. Quellen auf diesem Telefon funktionieren weiterhin, und du kannst dein Journal öffnen, sobald es wieder da ist.
+android.addmore.offline.note = dein Journal ist gerade nicht erreichbar. Quellen auf diesem Gerät funktionieren weiterhin, und du kannst dein Journal öffnen, sobald es wieder da ist.
 
 android.addmore.search.clear = Suche leeren
 
@@ -122,9 +122,9 @@ android.agesignal.under13 = solstone ist für Personen ab 13.
 
 android.calendar.add.these.journal = zu deinem Journal hinzufügen
 
-android.calendar.all.only.history.phone.s = alles ist nur der Verlauf, den der Kalender dieses Telefons gespeichert hat, nicht alles im Konto.
+android.calendar.all.only.history.phone.s = alles ist nur der Verlauf, den der Kalender dieses Geräts gespeichert hat, nicht alles im Konto.
 
-android.calendar.all.phone = alles auf diesem Telefon
+android.calendar.all.phone = alles auf diesem Gerät
 
 android.calendar.allow.calendar = Kalender erlauben
 
@@ -135,7 +135,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
    *[other] { $done } von { $total } werden übernommen
 }
 
-android.calendar.calendar.brings.events.phone.can = der Kalender übernimmt Termine, die dieses Telefon lesen kann, einschließlich Notizen, Orten, Eingeladenen, Feiertagen und Geburtstagen. sie gehen in dein Journal.
+android.calendar.calendar.brings.events.phone.can = der Kalender übernimmt Termine, die dieses Gerät lesen kann, einschließlich Notizen, Orten, Eingeladenen, Feiertagen und Geburtstagen. sie gehen in dein Journal.
 
 android.calendar.check.now = jetzt prüfen
 
@@ -169,7 +169,7 @@ android.calendar.open.app.settings = App-Einstellungen öffnen
 
 android.calendar.pause.calendar = Kalender pausieren
 
-android.calendar.phone.has.no.calendars.solstone = dieses Telefon hat keine Kalender, die die solstone-App lesen kann.
+android.calendar.phone.has.no.calendars.solstone = dieses Gerät hat keine Kalender, die die solstone-App lesen kann.
 
 android.calendar.preview.couldn.t.finish.check = Vorschau fehlgeschlagen. prüfe Kalenderzugriff und freien Speicher, dann versuch es erneut.
 
@@ -557,7 +557,7 @@ android.import.moreimports.subline = Anleitungen, Optionen und der Importverlauf
 
 android.import.note.incomplete = dieser Notiz fehlen Anhänge oder sie sind unlesbar. füge alle Anhänge hinzu und versuch es noch einmal.
 
-android.import.note.update = diese Notiz ist auf deinem Telefon gespeichert. aktualisiere dein Journal, um sie mit ihren Anhängen zu importieren.
+android.import.note.update = diese Notiz ist auf diesem Gerät gespeichert. aktualisiere dein Journal, um sie mit ihren Anhängen zu importieren.
 
 android.import.notgoingjournalright = geht gerade nicht ins Journal. der Grund steht dabei.
 
@@ -833,7 +833,7 @@ android.journal.join.held.save.failed = diese Einladung konnte nicht gespeichert
 
 android.journal.join.held.discard.failed = diese Einladung konnte nicht verworfen werden.
 
-android.journal.join.held.cleanup.failed = dieses Telefon konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest.
+android.journal.join.held.cleanup.failed = dieses Gerät konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest.
 
 android.journal.join.held.discard = Einladung verwerfen
 
@@ -871,13 +871,13 @@ android.journalmark.continue.anyway = trotzdem fortfahren
 
 android.journalmark.continue.pairing.without.verifying.journal = Kopplung fortsetzen, ohne die mark des Journals zu prüfen
 
-android.journalmark.couldn.t.disconnect.phone.try = dieses Telefon konnte nicht getrennt werden. versuch es noch einmal.
+android.journalmark.couldn.t.disconnect.phone.try = dieses Gerät konnte nicht getrennt werden. versuch es noch einmal.
 
 android.journalmark.couldn.t.verify = Überprüfung nicht möglich
 
 android.journalmark.couldntsaveanswer = deine Antwort konnte nicht gespeichert werden. versuch es noch einmal.
 
-android.journalmark.disconnecting.phone = dieses Telefon wird getrennt…
+android.journalmark.disconnecting.phone = dieses Gerät wird getrennt…
 
 android.journalmark.does.match.journal = stimmt das mit deinem Journal überein?
 
@@ -903,11 +903,11 @@ android.journalmark.notconfirmed = dein Journal, mark noch nicht bestätigt
 
 android.journalmark.notreadyet = dein Journal, mark noch nicht gelesen
 
-android.journalmark.pairingstaysnothingwaiting = deine Kopplung bleibt, wie sie war. nichts, was auf diesem Telefon gewartet hat, ist über diesen Link in dieses Journal gegangen.
+android.journalmark.pairingstaysnothingwaiting = deine Kopplung bleibt, wie sie war. nichts, was auf diesem Gerät gewartet hat, ist über diesen Link in dieses Journal gegangen.
 
-android.journalmark.phone.connected.journal = dieses Telefon ist mit deinem Journal verbunden.
+android.journalmark.phone.connected.journal = dieses Gerät ist mit deinem Journal verbunden.
 
-android.journalmark.phone.no.longer.connected.that = dieses Telefon ist nicht mehr mit diesem Journal verbunden.
+android.journalmark.phone.no.longer.connected.that = dieses Gerät ist nicht mehr mit diesem Journal verbunden.
 
 android.journalmark.scan.again = erneut scannen
 
@@ -1032,7 +1032,7 @@ android.obsidian.changes = { $count ->
    *[other] { $count } Änderungen
 }
 
-android.obsidian.checkscontinuechangeswait = die Prüfungen laufen weiter. Änderungen warten bis zum Fortsetzen auf diesem Telefon.
+android.obsidian.checkscontinuechangeswait = die Prüfungen laufen weiter. Änderungen warten bis zum Fortsetzen auf diesem Gerät.
 
 android.obsidian.choicecouldntsaved = deine Auswahl konnte nicht gespeichert werden. versuch es noch einmal.
 
@@ -1052,7 +1052,7 @@ android.obsidian.firstsync = erster Abgleich
 
 android.obsidian.folderisntobsidian = dieser Ordner ist kein Obsidian-Vault. wähle den Ordner deines Vaults.
 
-android.obsidian.journalneedsupdatebefore = dein Journal braucht eine Aktualisierung, bevor diese Notizen hinein können. Änderungen warten auf diesem Telefon.
+android.obsidian.journalneedsupdatebefore = dein Journal braucht eine Aktualisierung, bevor diese Notizen hinein können. Änderungen warten auf diesem Gerät.
 
 android.obsidian.lastchecked = zuletzt geprüft
 
@@ -1078,7 +1078,7 @@ android.obsidian.toolarge = { $count ->
    *[other] { $count } Notizen sind zu groß, um sie hereinzuholen.
 }
 
-android.obsidian.turningoffremovesnothing = wenn du das ausschaltest, wird nichts aus deinem Journal entfernt. Änderungen, die schon warten, bleiben auf diesem Telefon.
+android.obsidian.turningoffremovesnothing = wenn du das ausschaltest, wird nichts aus deinem Journal entfernt. Änderungen, die schon warten, bleiben auf diesem Gerät.
 
 android.obsidian.turnobsidian = Obsidian einschalten
 
@@ -1094,7 +1094,7 @@ android.obsidian.vaultsnamecan = der Name dieses Vaults kann nicht verwendet wer
 
 android.obsidian.waitingjournalupdate = wartet auf eine Aktualisierung des Journals
 
-android.obsidian.warningvault = Vault "{ $warningvault }": letzter Abgleich durch { $warningdevice } ({ $date }). auch von diesem Telefon fortfahren?
+android.obsidian.warningvault = ein Vault namens "{ $warningvault }" ging zuletzt am { $date } von { $warningdevice } in dein Journal. auch von diesem Gerät fortfahren?
 
 android.ownerfacts.line = —
 
@@ -1104,11 +1104,11 @@ android.pairing.app.busy.give.moment = die App ist beschäftigt. warte einen Mom
 
 android.pairing.camera.couldn.t.start.try = die Kamera konnte nicht starten. versuch es noch einmal, und wenn eine andere App die Kamera nutzt, schließe sie zuerst.
 
-android.pairing.camera.off.solstone.app.so = die Kamera ist für die solstone-App aus, deshalb kann sie keinen Kopplungscode scannen. schalte sie in den Android-Einstellungen ein, oder öffne stattdessen den Kopplungslink deines Journals auf diesem Telefon.
+android.pairing.camera.off.solstone.app.so = die Kamera ist für die solstone-App aus, deshalb kann sie keinen Kopplungscode scannen. schalte sie in den Android-Einstellungen ein, oder öffne stattdessen den Kopplungslink deines Journals auf diesem Gerät.
 
 android.pairing.connect = verbinden
 
-android.pairing.couldn.t.check.journal.phone = das Journal, mit dem dieses Telefon schon verbunden ist, konnte nicht geprüft werden, deshalb hat sich nichts geändert. stell sicher, dass dein Journal erreichbar ist, und versuch es noch einmal.
+android.pairing.couldn.t.check.journal.phone = das Journal, mit dem dieses Gerät schon verbunden ist, konnte nicht geprüft werden, deshalb hat sich nichts geändert. stell sicher, dass dein Journal erreichbar ist, und versuch es noch einmal.
 
 android.pairing.couldn.t.find.journal.at = dein Journal war unter { $endpointhost } nicht zu finden. prüfe die Adresse und versuch es noch einmal mit einem neuen Kopplungscode.
 
@@ -1136,7 +1136,7 @@ android.pairing.pairing.window.closed.show.new = das Kopplungsfenster ist geschl
 
 android.pairing.paste.link = einen Link einfügen
 
-android.pairing.phone.already.connected.working.journal = dieses Telefon ist schon mit einem laufenden Journal verbunden. entkopple dieses Telefon und versuch es noch einmal, um ein anderes Journal zu verbinden.
+android.pairing.phone.already.connected.working.journal = dieses Gerät ist schon mit einem laufenden Journal verbunden. entkopple dieses Gerät und versuch es noch einmal, um ein anderes Journal zu verbinden.
 
 android.pairing.scan.code = einen Code scannen
 
@@ -1511,7 +1511,7 @@ android.source.connected = verbunden
 
 android.source.couldn.t.confirm.stop.was = es konnte nicht bestätigt werden, dass das Beenden gespeichert wurde
 
-android.source.couldn.t.save.journal.access = der Journal-Zugriff auf diesem Telefon konnte nicht gespeichert werden
+android.source.couldn.t.save.journal.access = der Journal-Zugriff auf diesem Gerät konnte nicht gespeichert werden
 
 android.source.details = Details
 
@@ -1670,7 +1670,7 @@ android.status.all.caught.up = alles auf dem neuesten Stand
 
 android.status.anythingwaitingstayshere = alles, was wartet, bleibt hier, bis du erneut koppelst.
 
-android.status.calendar.notes.stay.phone.until = Kalenderereignisse bleiben auf diesem Telefon, bis dein Journal sie annehmen kann.
+android.status.calendar.notes.stay.phone.until = Kalenderereignisse bleiben auf diesem Gerät, bis dein Journal sie annehmen kann.
 
 android.status.confirm.mark = die mark bestätigen
 
@@ -1986,7 +1986,7 @@ android.folders.photos.status.counts =
        *[other] { $inJournal } von { $selected } ausgewählten Fotos in deinem Journal
     }
 
-android.folders.photos.status.discovering = Fotodetails auf diesem Telefon werden geprüft…
+android.folders.photos.status.discovering = Fotodetails auf diesem Gerät werden geprüft…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -2040,11 +2040,10 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = wartet auf neue Fotos.
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-        [one] { $count } Foto wartet auf diesem Telefon
-       *[other] { $count } Fotos warten auf diesem Telefon
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+    [one] { $count } Foto wartet auf diesem Gerät
+   *[other] { $count } Fotos warten auf diesem Gerät
+}
 
 android.folders.photos.tile.discovering = { $folder } · Fotodetails werden geprüft…
 
@@ -2351,10 +2350,10 @@ android.status.model.pendingcount.waiting = { $count ->
 }
 android.status.offline.pair.again.detail = prüfe, ob dein Journal läuft und nicht von einer Firewall blockiert wird. wenn du dich direkt verbindest, prüfe, ob dein Journal im selben Netzwerk ist wie dieses Gerät. wenn sich seine Adressen geändert haben, werden sie durch erneutes Koppeln aktualisiert.
 android.status.pill.syncing = wird abgeglichen
-android.technical.held.remove.failed = diese Kopie konnte gerade nicht entfernt werden.
-android.technical.held.remove.title = von diesem Gerät entfernen?
-android.technical.held.section.note = Kopien, die noch auf diesem Gerät zurückgehalten werden. Elemente mit einer Entfernen-Schaltfläche können entfernt werden.
-android.technical.held.unproven.note = muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Entfernen überprüft werden.
+android.technical.held.remove.failed = diese Kopie konnte gerade nicht gelöscht werden.
+android.technical.held.remove.title = von diesem Gerät löschen?
+android.technical.held.section.note = Kopien, die noch auf diesem Gerät zurückgehalten werden. Elemente mit einer Löschen-Schaltfläche können gelöscht werden.
+android.technical.held.unproven.note = muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Löschen überprüft werden.
 
 android.addmore.needsjournal = braucht ein Journal
 android.pairing.scan.guidance = öffne das Dashboard deines Journals auf dem Computer, auf dem es läuft, oder auf einem bereits damit gekoppelten Gerät. scrolle in der Ansicht "Netzwerk" zu "Geräte" und wähle "Gerät koppeln", und scanne dann den Code, den es zeigt.
@@ -2695,12 +2694,12 @@ android.wear.glow.title = so funktioniert Glow
 android.wear.glow.voice = zurück zum Sprechen
 android.wear.glow.wrist = Glow braucht Handgelenkbewegung, die auf dieser Uhr nicht verfügbar ist.
 
-android.glow.remove.body = damit wird er von diesem Gerät entfernt und erreicht dein Journal nicht. das lässt sich nicht rückgängig machen.
-android.glow.remove.body.many = damit werden sie von diesem Gerät entfernt und erreichen dein Journal nicht. das lässt sich nicht rückgängig machen.
-android.glow.remove.title = diesen Glow entfernen?
+android.glow.remove.body = damit wird er von diesem Gerät gelöscht und erreicht dein Journal nicht. das lässt sich nicht rückgängig machen.
+android.glow.remove.body.many = damit werden sie von diesem Gerät gelöscht und erreichen dein Journal nicht. das lässt sich nicht rückgängig machen.
+android.glow.remove.title = diesen Glow löschen?
 android.glow.remove.title.count = { $count ->
-    [one] { $count } Glow entfernen?
-   *[other] { $count } Glows entfernen?
+    [one] { $count } Glow löschen?
+   *[other] { $count } Glows löschen?
 }
 android.glow.state.send.conflict.count = { $count ->
     [one] { $count } Glow konnte nicht zu deinem Journal hinzugefügt werden und blieb auf diesem Gerät.
@@ -2768,3 +2767,17 @@ android.wear.hours.short = { $count ->
     }
 android.home.hide = Start ausblenden
 android.home.show = Start einblenden
+
+android.glow.delete = löschen
+
+android.technical.held.delete = löschen
+
+android.technical.held.delete.body = das löscht die Kopie auf diesem Gerät, also erreicht sie dein Journal nicht.
+
+android.setup.good.late.afternoon = guten Tag
+
+android.status.how.tablet.connects = wie sich dein Tablet verbindet
+
+android.addmore.section.this.tablet = auf diesem Tablet
+
+android.addmore.import.from.tablet.sub = von diesem Tablet auswählen

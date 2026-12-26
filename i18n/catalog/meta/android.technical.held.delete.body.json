@@ -1,0 +1,16 @@
+{
+  "description": "Confirmation dialog body when deleting a held local copy in technical details.",
+  "context": "Confirmation dialog body in PhoneShelfPanes.kt explaining that deleting a held copy removes it permanently from this device so it won't reach the journal.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 140,
+  "source_revision": "98106d876487b5aa37412b32ba225f9120ee08721a7142f4e5967e589186bba1",
+  "risk": "routine",
+  "auto_merge": true
+}

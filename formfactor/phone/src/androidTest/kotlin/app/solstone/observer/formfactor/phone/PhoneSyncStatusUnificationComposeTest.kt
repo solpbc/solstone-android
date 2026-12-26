@@ -14,13 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.observer.harness.SourceStatus
@@ -193,11 +196,19 @@ class PhoneSyncStatusUnificationComposeTest {
         composeRule.onNodeWithTag("technicalHeldRemove-seg-unproven").assertDoesNotExist()
         saveShot("syncUnifyShot", "sync_unify_technical_held.png")
 
-        // Tapping remove opens confirmation; callback is not fired until confirmed.
-        composeRule.onNodeWithTag("technicalHeldRemove-seg-removable").performClick()
+        // Tapping delete opens confirmation with dedicated deletion copy; callback is not fired until confirmed.
+        composeRule.onNodeWithTag("technicalHeldRemove-seg-removable")
+            .assertTextEquals(phoneText(HELD_DELETE_ACTION_KEY))
+            .performClick()
         assertTrue(removedIds.isEmpty())
-        composeRule.onNodeWithTag("technicalHeldConfirmRemove").performClick()
+        composeRule.onNodeWithText(phoneText(HELD_DELETE_TITLE_KEY)).assertIsDisplayed()
+        composeRule.onNodeWithText(phoneText(HELD_DELETE_BODY_KEY)).assertIsDisplayed()
+        composeRule.onNodeWithTag("technicalHeldConfirmRemove")
+            .assertTextEquals(phoneText(HELD_DELETE_ACTION_KEY))
+            .performClick()
         assertEquals(listOf("seg-removable"), removedIds)
-        composeRule.onNodeWithTag("technicalHeldRemoveError").assertIsDisplayed()
+        composeRule.onNodeWithTag("technicalHeldRemoveError")
+            .assertIsDisplayed()
+            .assertTextEquals(phoneText(HELD_DELETE_FAILED_KEY))
     }
 }

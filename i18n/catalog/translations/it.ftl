@@ -85,9 +85,9 @@ android.agesignal.under13 = solstone è per le persone dai 13 anni in su.
 
 android.calendar.add.these.journal = aggiungi al tuo diario
 
-android.calendar.all.only.history.phone.s = tutto è solo la cronologia che il calendario di questo telefono ha memorizzato, non tutto quello che c'è nell'account.
+android.calendar.all.only.history.phone.s = tutto è solo la cronologia che il calendario di questo dispositivo ha memorizzato, non tutto quello che c'è nell'account.
 
-android.calendar.all.phone = tutto su questo telefono
+android.calendar.all.phone = tutto su questo dispositivo
 
 android.calendar.allow.calendar = consenti il calendario
 
@@ -99,7 +99,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
    *[other] in ingresso { $done } di { $total }
     }
 
-android.calendar.calendar.brings.events.phone.can = il calendario prende gli eventi che questo telefono può leggere, tra cui note, luoghi, invitati, festività e compleanni. arrivano nel tuo diario.
+android.calendar.calendar.brings.events.phone.can = il calendario prende gli eventi che questo dispositivo può leggere, tra cui note, luoghi, invitati, festività e compleanni. arrivano nel tuo diario.
 
 android.calendar.check.now = controlla ora
 
@@ -133,7 +133,7 @@ android.calendar.open.app.settings = apri le impostazioni dell'app
 
 android.calendar.pause.calendar = pausa calendario
 
-android.calendar.phone.has.no.calendars.solstone = questo telefono non ha calendari che l'app di solstone può leggere.
+android.calendar.phone.has.no.calendars.solstone = questo dispositivo non ha calendari che l'app di solstone può leggere.
 
 android.calendar.preview.couldn.t.finish.check = anteprima incompleta. controlla accesso al calendario e spazio libero, poi riprova.
 
@@ -495,13 +495,13 @@ android.journalmark.continue.anyway = continua comunque
 
 android.journalmark.continue.pairing.without.verifying.journal = continua l'abbinamento senza verificare la marca del diario
 
-android.journalmark.couldn.t.disconnect.phone.try = non è stato possibile disconnettere questo telefono. riprova.
+android.journalmark.couldn.t.disconnect.phone.try = non è stato possibile disconnettere questo dispositivo. riprova.
 
 android.journalmark.couldn.t.verify = non è stato possibile verificare
 
 android.journalmark.couldntsaveanswer = non è stato possibile salvare la tua risposta. riprova.
 
-android.journalmark.disconnecting.phone = disconnessione di questo telefono in corso…
+android.journalmark.disconnecting.phone = disconnessione di questo dispositivo in corso…
 
 android.journalmark.does.match.journal = corrisponde al tuo diario?
 
@@ -527,11 +527,11 @@ android.journalmark.notconfirmed = il tuo diario, marca non ancora confermata
 
 android.journalmark.notreadyet = il tuo diario, marca non ancora letta
 
-android.journalmark.pairingstaysnothingwaiting = il tuo abbinamento resta com'era. niente in attesa su questo telefono è arrivato in quel diario tramite questo link.
+android.journalmark.pairingstaysnothingwaiting = il tuo abbinamento resta com'era. niente in attesa su questo dispositivo è arrivato in quel diario tramite questo link.
 
-android.journalmark.phone.connected.journal = questo telefono è connesso al tuo diario.
+android.journalmark.phone.connected.journal = questo dispositivo è connesso al tuo diario.
 
-android.journalmark.phone.no.longer.connected.that = questo telefono non è più connesso a quel diario.
+android.journalmark.phone.no.longer.connected.that = questo dispositivo non è più connesso a quel diario.
 
 android.journalmark.scan.again = scansiona di nuovo
 
@@ -657,7 +657,7 @@ android.obsidian.changes = { $count ->
    *[other] { $count } modifiche
     }
 
-android.obsidian.checkscontinuechangeswait = i controlli continuano. le modifiche restano in attesa su questo telefono finché non riprendi.
+android.obsidian.checkscontinuechangeswait = i controlli continuano. le modifiche restano in attesa su questo dispositivo finché non riprendi.
 
 android.obsidian.choicecouldntsaved = non è stato possibile salvare la tua scelta. riprova.
 
@@ -677,7 +677,7 @@ android.obsidian.firstsync = prima sincronizzazione
 
 android.obsidian.folderisntobsidian = questa cartella non è un vault di Obsidian. scegli la cartella del tuo vault.
 
-android.obsidian.journalneedsupdatebefore = aggiorna il tuo diario per ricevere le note. le modifiche restano su questo telefono.
+android.obsidian.journalneedsupdatebefore = aggiorna il tuo diario per ricevere le note. le modifiche restano su questo dispositivo.
 
 android.obsidian.lastchecked = ultimo controllo
 
@@ -705,7 +705,7 @@ android.obsidian.toolarge = { $count ->
    *[other] { $count } note sono troppo grandi per essere importate.
     }
 
-android.obsidian.turningoffremovesnothing = disattivare questo non rimuove nulla dal tuo diario. le modifiche già in attesa restano su questo telefono.
+android.obsidian.turningoffremovesnothing = disattivare questo non rimuove nulla dal tuo diario. le modifiche già in attesa restano su questo dispositivo.
 
 android.obsidian.turnobsidian = attiva Obsidian
 
@@ -721,7 +721,7 @@ android.obsidian.vaultsnamecan = il nome di questo vault non può essere usato. 
 
 android.obsidian.waitingjournalupdate = in attesa di un aggiornamento del diario
 
-android.obsidian.warningvault = un vault di nome "{ $warningvault }" è stato sincronizzato l'ultima volta da { $warningdevice } ({ $date }). continuare anche da questo telefono?
+android.obsidian.warningvault = un vault di nome "{ $warningvault }" è entrato nel tuo diario l'ultima volta da { $warningdevice } il { $date }. continuare anche da questo dispositivo?
 
 android.ownerfacts.line = —
 
@@ -731,11 +731,11 @@ android.pairing.app.busy.give.moment = l'app è occupata. aspetta un momento.
 
 android.pairing.camera.couldn.t.start.try = non è stato possibile avviare la fotocamera. riprova e, se un'altra app sta usando la fotocamera, chiudila prima.
 
-android.pairing.camera.off.solstone.app.so = la fotocamera è disattivata per l'app di solstone, quindi l'app non può scansionare un codice di abbinamento. attivala nelle impostazioni di android, oppure apri invece su questo telefono il link di abbinamento del tuo diario.
+android.pairing.camera.off.solstone.app.so = la fotocamera è disattivata per l'app di solstone, quindi l'app non può scansionare un codice di abbinamento. attivala nelle impostazioni di android, oppure apri invece su questo dispositivo il link di abbinamento del tuo diario.
 
 android.pairing.connect = connetti
 
-android.pairing.couldn.t.check.journal.phone = non è stato possibile controllare il diario a cui questo telefono è già connesso, quindi non è cambiato nulla. assicurati che ci si possa connettere al tuo diario, poi riprova.
+android.pairing.couldn.t.check.journal.phone = non è stato possibile controllare il diario a cui questo dispositivo è già connesso, quindi non è cambiato nulla. assicurati che ci si possa connettere al tuo diario, poi riprova.
 
 android.pairing.couldn.t.find.journal.at = non è stato possibile trovare il tuo diario su { $endpointhost }. controlla l'indirizzo, poi riprova con un nuovo codice di abbinamento.
 
@@ -763,7 +763,7 @@ android.pairing.pairing.window.closed.show.new = la finestra di abbinamento si �
 
 android.pairing.paste.link = incolla un link
 
-android.pairing.phone.already.connected.working.journal = questo telefono è già connesso a un diario funzionante. dissocia questo telefono, poi riprova per connettere un diario diverso.
+android.pairing.phone.already.connected.working.journal = questo dispositivo è già connesso a un diario funzionante. dissocia questo dispositivo, poi riprova per connettere un diario diverso.
 
 android.pairing.scan.code = scansiona un codice
 
@@ -1141,7 +1141,7 @@ android.source.connected = connesso
 
 android.source.couldn.t.confirm.stop.was = non è stato possibile confermare che lo stop dell'ingresso sia stato salvato
 
-android.source.couldn.t.save.journal.access = non è stato possibile salvare l'accesso al diario su questo telefono
+android.source.couldn.t.save.journal.access = non è stato possibile salvare l'accesso al diario su questo dispositivo
 
 android.source.details = dettagli
 
@@ -1275,7 +1275,7 @@ android.status.all.caught.up = tutto in pari
 
 android.status.anythingwaitingstayshere = ciò che è in attesa resta qui finché non ripeti l'abbinamento.
 
-android.status.calendar.notes.stay.phone.until = gli eventi del calendario restano su questo telefono finché il tuo diario non può riceverli.
+android.status.calendar.notes.stay.phone.until = gli eventi del calendario restano su questo dispositivo finché il tuo diario non può riceverli.
 
 android.status.confirm.mark = conferma la marca
 
@@ -1819,7 +1819,7 @@ android.addmore.import.from.phone.sub = scegli da questo telefono
 
 android.addmore.loading = controllo del tuo diario in corso…
 
-android.addmore.offline.note = non ci si può connettere al tuo diario ora. le fonti su questo telefono funzionano ancora e puoi aprire il tuo diario quando torna disponibile.
+android.addmore.offline.note = non ci si può connettere al tuo diario ora. le fonti su questo dispositivo funzionano ancora e puoi aprire il tuo diario quando torna disponibile.
 
 android.addmore.search.clear = cancella ricerca
 
@@ -1882,7 +1882,7 @@ android.import.folder.individual = scegli singoli file da importare da questa ca
 
 android.import.note.incomplete = questa nota ha allegati mancanti o illeggibili. includi tutti gli allegati e riprova.
 
-android.import.note.update = questa nota è salvata sul tuo telefono. aggiorna il tuo diario per importarla con i suoi allegati.
+android.import.note.update = questa nota è salvata su questo dispositivo. aggiorna il tuo diario per importarla con i suoi allegati.
 
 android.import.rendition.unavailable = il tuo diario non può leggere questo formato. apri il documento nella sua app originale ed esportane una copia in PDF o in un altro file supportato.
 
@@ -1912,7 +1912,7 @@ android.journal.join.held.save.failed = non è stato possibile salvare questo in
 
 android.journal.join.held.discard.failed = non è stato possibile scartare questo invito.
 
-android.journal.join.held.cleanup.failed = questo telefono non ha potuto rimuovere l'invito salvato. potrebbe riaprirsi quando apri il tuo diario.
+android.journal.join.held.cleanup.failed = questo dispositivo non ha potuto rimuovere l'invito salvato. potrebbe riaprirsi quando apri il tuo diario.
 
 android.journal.join.held.discard = scarta invito
 
@@ -2053,7 +2053,7 @@ android.folders.photos.status.counts =
        *[other] { $inJournal } su { $selected } foto scelte nel tuo diario
     }
 
-android.folders.photos.status.discovering = controllo dei dettagli delle foto su questo telefono in corso…
+android.folders.photos.status.discovering = controllo dei dettagli delle foto su questo dispositivo in corso…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -2114,12 +2114,11 @@ android.folders.photos.status.undated =
 
 android.folders.photos.status.waiting.new = in attesa di nuove foto.
 
-android.folders.photos.status.waiting.phone =
-    { $count ->
-        [one] { $count } foto in attesa su questo telefono
-        [many] { $count } di foto in attesa su questo telefono
-       *[other] { $count } foto in attesa su questo telefono
-    }
+android.folders.photos.status.waiting.phone = { $count ->
+    [one] { $count } foto in attesa su questo dispositivo
+    [many] { $count } di foto in attesa su questo dispositivo
+   *[other] { $count } foto in attesa su questo dispositivo
+}
 
 android.folders.photos.tile.discovering = { $folder } · controllo dei dettagli delle foto in corso…
 
@@ -2409,10 +2408,10 @@ android.status.model.pendingcount.waiting = { $count ->
 }
 android.status.offline.pair.again.detail = controlla che il tuo diario sia in esecuzione e non sia bloccato da un firewall. se ti connetti direttamente, controlla che sia sulla stessa rete di questo dispositivo. se i suoi indirizzi sono cambiati, abbinarlo di nuovo li aggiorna.
 android.status.pill.syncing = sincronizzazione in corso
-android.technical.held.remove.failed = non è stato possibile rimuovere questa copia in questo momento.
-android.technical.held.remove.title = rimuovere da questo dispositivo?
-android.technical.held.section.note = copie ancora trattenute su questo dispositivo. gli elementi con il pulsante rimuovi possono essere cancellati.
-android.technical.held.unproven.note = non serve più inviarla al tuo diario; non è stato possibile verificare questa copia per la rimozione.
+android.technical.held.remove.failed = non è stato possibile eliminare questa copia in questo momento.
+android.technical.held.remove.title = eliminare da questo dispositivo?
+android.technical.held.section.note = copie ancora trattenute su questo dispositivo. gli elementi con il pulsante elimina possono essere cancellati.
+android.technical.held.unproven.note = non serve più inviarla al tuo diario; non è stato possibile verificare questa copia per l'eliminazione.
 
 android.addmore.needsjournal = serve un diario
 android.pairing.scan.guidance = apri il pannello del tuo diario sul computer su cui è in esecuzione o su qualsiasi dispositivo già abbinato ad esso. nella vista "rete", scorri fino a "dispositivi" e scegli "abbina un dispositivo", poi scansiona il codice mostrato.
@@ -2753,13 +2752,13 @@ android.wear.glow.title = come funziona il glow
 android.wear.glow.voice = torna alla voce
 android.wear.glow.wrist = il glow richiede il movimento del polso, che non è disponibile su questo orologio.
 
-android.glow.remove.body = lo rimuove da questo dispositivo, quindi non arriverà nel tuo diario. non puoi annullare questa azione.
-android.glow.remove.body.many = li rimuove da questo dispositivo, quindi non arriveranno nel tuo diario. non puoi annullare questa azione.
-android.glow.remove.title = rimuovere questo glow?
+android.glow.remove.body = lo elimina da questo dispositivo, quindi non arriverà nel tuo diario. non puoi annullare questa azione.
+android.glow.remove.body.many = li elimina da questo dispositivo, quindi non arriveranno nel tuo diario. non puoi annullare questa azione.
+android.glow.remove.title = eliminare questo glow?
 android.glow.remove.title.count = { $count ->
-    [one] rimuovere { $count } glow?
-    [many] rimuovere { $count } di glow?
-   *[other] rimuovere { $count } glow?
+    [one] eliminare { $count } glow?
+    [many] eliminare { $count } di glow?
+   *[other] eliminare { $count } glow?
 }
 android.glow.state.send.conflict.count = { $count ->
     [one] non è stato possibile aggiungere { $count } glow al tuo diario ed è rimasto su questo dispositivo.
@@ -2837,3 +2836,17 @@ android.wear.hours.short = { $count ->
     }
 android.home.hide = nascondi la schermata di inizio
 android.home.show = mostra la schermata di inizio
+
+android.glow.delete = elimina
+
+android.technical.held.delete = elimina
+
+android.technical.held.delete.body = questo elimina la copia su questo dispositivo, quindi non arriverà nel tuo diario.
+
+android.setup.good.late.afternoon = buon pomeriggio
+
+android.status.how.tablet.connects = come si connette il tuo tablet
+
+android.addmore.section.this.tablet = su questo tablet
+
+android.addmore.import.from.tablet.sub = scegli da questo tablet

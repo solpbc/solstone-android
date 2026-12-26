@@ -1,6 +1,6 @@
 {
   "description": "the solstone app, to the owner",
-  "context": "the solstone app, to the owner",
+  "context": "Android source detail and widget reason shown when saving journal access credentials fails on this phone or tablet.",
   "surfaces": [
     "phone"
   ],
@@ -10,7 +10,7 @@
   "arguments": [],
   "format_intent": "text",
   "max_length": 80,
-  "source_revision": "1a60d0bde36c07c2f879e47e205f5077fbeccb2f6b1640d8ac182d4a1fa6ba20",
+  "source_revision": "9761590ed1f99bd46e14628d4a7101796071046bb091f3f9be6b1a4b6290b55c",
   "risk": "routine",
   "auto_merge": true
 }

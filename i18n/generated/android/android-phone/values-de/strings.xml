@@ -48,9 +48,10 @@
   <string name="m616e64726f69642e6164646d6f72652e66616c6c6261636b2e736f7572636573">"Quellen in deinem Journal"</string>
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e65">"Dateien, Fotos oder ein Export-Ordner"</string>
   <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e70686f6e652e737562">"von diesem Telefon auswählen"</string>
+  <string name="m616e64726f69642e6164646d6f72652e696d706f72742e66726f6d2e7461626c65742e737562">"von diesem Tablet auswählen"</string>
   <string name="m616e64726f69642e6164646d6f72652e6c6f6164696e67">"dein Journal wird geprüft…"</string>
   <string name="m616e64726f69642e6164646d6f72652e6e656564736a6f75726e616c">"braucht ein Journal"</string>
-  <string name="m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465">"dein Journal ist gerade nicht erreichbar. Quellen auf diesem Telefon funktionieren weiterhin, und du kannst dein Journal öffnen, sobald es wieder da ist."</string>
+  <string name="m616e64726f69642e6164646d6f72652e6f66666c696e652e6e6f7465">"dein Journal ist gerade nicht erreichbar. Quellen auf diesem Gerät funktionieren weiterhin, und du kannst dein Journal öffnen, sobald es wieder da ist."</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e636c656172">"Suche leeren"</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e656d707479">"keine Treffer für \"⁨%1$s⁩\"."</string>
   <string name="m616e64726f69642e6164646d6f72652e7365617263682e706c616365686f6c646572">"Quellen, Apps oder Formate suchen"</string>
@@ -58,6 +59,7 @@
   <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e6a6f75726e616c2e73796e6373">"mit deinem Journal verbinden"</string>
   <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e6f746865722e64657669636573">"auf deinen anderen Geräten verfügbar"</string>
   <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e746869732e70686f6e65">"auf diesem Telefon"</string>
+  <string name="m616e64726f69642e6164646d6f72652e73656374696f6e2e746869732e7461626c6574">"auf diesem Tablet"</string>
   <string name="m616e64726f69642e6164646d6f72652e7374616c652e6e6f7465">"deine zuletzt gespeicherte Liste wird angezeigt, während dein Journal offline ist."</string>
   <string name="m616e64726f69642e6164646d6f72652e756e7061697265642e6e6f7465">"verbinde ein Journal, um E-Mail, App-Abgleiche und Importe aus anderen Apps zu durchsuchen."</string>
   <string name="m616e64726f69642e6164646d6f72652e756e737570706f727465642e6e6f7465">"aktualisiere dein Journal, um Abgleiche und Importer hier zu durchsuchen. du kannst sie weiterhin in deinem Journal öffnen."</string>
@@ -67,15 +69,15 @@
   <string name="m616e64726f69642e6167657369676e616c2e706c6179766572696669636174696f6e">"Google Play muss dein Alter bestätigen, bevor du solstone nutzen kannst."</string>
   <string name="m616e64726f69642e6167657369676e616c2e756e6465723133">"solstone ist für Personen ab 13."</string>
   <string name="m616e64726f69642e63616c656e6461722e6164642e74686573652e6a6f75726e616c">"zu deinem Journal hinzufügen"</string>
-  <string name="m616e64726f69642e63616c656e6461722e616c6c2e6f6e6c792e686973746f72792e70686f6e652e73">"alles ist nur der Verlauf, den der Kalender dieses Telefons gespeichert hat, nicht alles im Konto."</string>
-  <string name="m616e64726f69642e63616c656e6461722e616c6c2e70686f6e65">"alles auf diesem Telefon"</string>
+  <string name="m616e64726f69642e63616c656e6461722e616c6c2e6f6e6c792e686973746f72792e70686f6e652e73">"alles ist nur der Verlauf, den der Kalender dieses Geräts gespeichert hat, nicht alles im Konto."</string>
+  <string name="m616e64726f69642e63616c656e6461722e616c6c2e70686f6e65">"alles auf diesem Gerät"</string>
   <string name="m616e64726f69642e63616c656e6461722e616c6c6f772e63616c656e646172">"Kalender erlauben"</string>
   <string name="m616e64726f69642e63616c656e6461722e616c6c6f772e63616c656e6461722e6163636573732e707265766965772e6576656e7473">"Kalenderzugriff für die Vorschau erlauben. hinzugefügt wird erst nach Bestätigung."</string>
   <plurals name="m616e64726f69642e63616c656e6461722e6272696e67696e672e73746174652e696d706f7274636f6d706c657465642e73746174652e696d706f7274746f74616c">
     <item quantity="one">"⁨%1$s⁩ von ⁨%2$s⁩ wird übernommen"</item>
     <item quantity="other">"⁨%1$s⁩ von ⁨%2$s⁩ werden übernommen"</item>
   </plurals>
-  <string name="m616e64726f69642e63616c656e6461722e63616c656e6461722e6272696e67732e6576656e74732e70686f6e652e63616e">"der Kalender übernimmt Termine, die dieses Telefon lesen kann, einschließlich Notizen, Orten, Eingeladenen, Feiertagen und Geburtstagen. sie gehen in dein Journal."</string>
+  <string name="m616e64726f69642e63616c656e6461722e63616c656e6461722e6272696e67732e6576656e74732e70686f6e652e63616e">"der Kalender übernimmt Termine, die dieses Gerät lesen kann, einschließlich Notizen, Orten, Eingeladenen, Feiertagen und Geburtstagen. sie gehen in dein Journal."</string>
   <string name="m616e64726f69642e63616c656e6461722e636865636b2e6e6f77">"jetzt prüfen"</string>
   <string name="m616e64726f69642e63616c656e6461722e636f756e74696e672e6576656e7473">"Termine werden gezählt…"</string>
   <string name="m616e64726f69642e63616c656e6461722e64617465732e70726576696577">"Datumsangaben in dieser Vorschau"</string>
@@ -92,7 +94,7 @@
   <string name="m616e64726f69642e63616c656e6461722e6f6e652e79656172">"ein Jahr"</string>
   <string name="m616e64726f69642e63616c656e6461722e6f70656e2e6170702e73657474696e6773">"App-Einstellungen öffnen"</string>
   <string name="m616e64726f69642e63616c656e6461722e70617573652e63616c656e646172">"Kalender pausieren"</string>
-  <string name="m616e64726f69642e63616c656e6461722e70686f6e652e6861732e6e6f2e63616c656e646172732e736f6c73746f6e65">"dieses Telefon hat keine Kalender, die die solstone-App lesen kann."</string>
+  <string name="m616e64726f69642e63616c656e6461722e70686f6e652e6861732e6e6f2e63616c656e646172732e736f6c73746f6e65">"dieses Gerät hat keine Kalender, die die solstone-App lesen kann."</string>
   <string name="m616e64726f69642e63616c656e6461722e707265766965772e636f756c646e2e742e66696e6973682e636865636b">"Vorschau fehlgeschlagen. prüfe Kalenderzugriff und freien Speicher, dann versuch es erneut."</string>
   <string name="m616e64726f69642e63616c656e6461722e726573756d652e63616c656e646172">"Kalender fortsetzen"</string>
   <string name="m616e64726f69642e63616c656e6461722e7369782e6d6f6e746873">"sechs Monate"</string>
@@ -269,7 +271,7 @@
     <item quantity="one">"⁨%1$s⁩ von ⁨%2$s⁩ ausgewähltem Foto in deinem Journal"</item>
     <item quantity="other">"⁨%1$s⁩ von ⁨%2$s⁩ ausgewählten Fotos in deinem Journal"</item>
   </plurals>
-  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e67">"Fotodetails auf diesem Telefon werden geprüft…"</string>
+  <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e67">"Fotodetails auf diesem Gerät werden geprüft…"</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e646973636f766572696e672e636f756e74">
     <item quantity="one">"Fotodetails werden geprüft (bisher ⁨%1$s⁩ Foto gefunden)…"</item>
     <item quantity="other">"Fotodetails werden geprüft (bisher ⁨%1$s⁩ Fotos gefunden)…"</item>
@@ -304,8 +306,8 @@
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e77616974696e672e6e6577">"wartet auf neue Fotos."</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e7374617475732e77616974696e672e70686f6e65">
-    <item quantity="one">"⁨%1$s⁩ Foto wartet auf diesem Telefon"</item>
-    <item quantity="other">"⁨%1$s⁩ Fotos warten auf diesem Telefon"</item>
+    <item quantity="one">"⁨%1$s⁩ Foto wartet auf diesem Gerät"</item>
+    <item quantity="other">"⁨%1$s⁩ Fotos warten auf diesem Gerät"</item>
   </plurals>
   <string name="m616e64726f69642e666f6c646572732e70686f746f732e74696c652e646973636f766572696e67">"⁨%1$s⁩ · Fotodetails werden geprüft…"</string>
   <plurals name="m616e64726f69642e666f6c646572732e70686f746f732e74696c652e726563656976696e67">
@@ -406,6 +408,7 @@
   <string name="m616e64726f69642e676c6f772e63616d6572612e73706c69742e61313179">"beide Kameras anzeigen"</string>
   <string name="m616e64726f69642e676c6f772e63616d6572612e7377697463682e61313179">"Kamera wechseln"</string>
   <string name="m616e64726f69642e676c6f772e636c6f73652e61313179">"Glow schließen"</string>
+  <string name="m616e64726f69642e676c6f772e64656c657465">"löschen"</string>
   <string name="m616e64726f69642e676c6f772e656469746f722e706c616365686f6c6465722e61313179">"getippter Gedanke"</string>
   <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e616e64726f6964">"Tippen schaltet das Mikrofon stumm. gehe zweimal zurück, wenn die Tastatur offen ist. den Bildschirm zu sperren oder die App zu verlassen beendet den Glow ebenfalls."</string>
   <string name="m616e64726f69642e676c6f772e67756964652e666f6f7465722e63616d657261732e6f6666">"sobald die Kamera an ist, ziehe die Kameravorschau, um sie zu verschieben, oder ziehe sie mit zwei Fingern zu, um sie auszuschalten."</string>
@@ -437,12 +440,12 @@
   <string name="m616e64726f69642e676c6f772e686f6d652e616374696f6e2e68696e742e6d6f62696c65">"öffnet einen privaten Bereich, um zu sprechen, deine Kameras zu nutzen oder in dein Journal zu tippen"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e747970652e61313179">"zum Tippen wechseln"</string>
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"zum Sprechen wechseln"</string>
-  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"damit wird er von diesem Gerät entfernt und erreicht dein Journal nicht. das lässt sich nicht rückgängig machen."</string>
-  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"damit werden sie von diesem Gerät entfernt und erreichen dein Journal nicht. das lässt sich nicht rückgängig machen."</string>
-  <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"diesen Glow entfernen?"</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"damit wird er von diesem Gerät gelöscht und erreicht dein Journal nicht. das lässt sich nicht rückgängig machen."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"damit werden sie von diesem Gerät gelöscht und erreichen dein Journal nicht. das lässt sich nicht rückgängig machen."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"diesen Glow löschen?"</string>
   <plurals name="m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74">
-    <item quantity="one">"⁨%1$s⁩ Glow entfernen?"</item>
-    <item quantity="other">"⁨%1$s⁩ Glows entfernen?"</item>
+    <item quantity="one">"⁨%1$s⁩ Glow löschen?"</item>
+    <item quantity="other">"⁨%1$s⁩ Glows löschen?"</item>
   </plurals>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373">"Zugriff erlauben"</string>
   <string name="m616e64726f69642e676c6f772e73657474696e67732e63616d657261732e626f7468">"beide Kameras"</string>
@@ -522,7 +525,7 @@
   <string name="m616e64726f69642e696d706f72742e6d6f7265696d706f727473">"weitere Importe"</string>
   <string name="m616e64726f69642e696d706f72742e6d6f7265696d706f7274732e7375626c696e65">"Anleitungen, Optionen und der Importverlauf in deinem Journal"</string>
   <string name="m616e64726f69642e696d706f72742e6e6f74652e696e636f6d706c657465">"dieser Notiz fehlen Anhänge oder sie sind unlesbar. füge alle Anhänge hinzu und versuch es noch einmal."</string>
-  <string name="m616e64726f69642e696d706f72742e6e6f74652e757064617465">"diese Notiz ist auf deinem Telefon gespeichert. aktualisiere dein Journal, um sie mit ihren Anhängen zu importieren."</string>
+  <string name="m616e64726f69642e696d706f72742e6e6f74652e757064617465">"diese Notiz ist auf diesem Gerät gespeichert. aktualisiere dein Journal, um sie mit ihren Anhängen zu importieren."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f74676f696e676a6f75726e616c7269676874">"geht gerade nicht ins Journal. der Grund steht dabei."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f7468696e672e6368616e6765642e6d61792e686176652e6d6f766564">"nichts geändert. der Import kann schon weiter sein. prüfe die Liste."</string>
   <string name="m616e64726f69642e696d706f72742e6e6f7468696e672e796574">"noch nichts."</string>
@@ -702,7 +705,7 @@
   <string name="m616e64726f69642e6a6f75726e616c2e6469736d697373">"schließen"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e66696c652e73656c656374696f6e2e69736e2e742e617661696c61626c65">"um hier eine Datei hinzuzufügen, nimm die Import-Kachel oder teile sie mit deinem Journal."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636865636b696e67">"wird geprüft…"</string>
-  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"dieses Telefon konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest."</string>
+  <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e636c65616e75702e6661696c6564">"dieses Gerät konnte die gespeicherte Einladung nicht entfernen. sie öffnet sich vielleicht wieder, wenn du dein Journal öffnest."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e64697363617264">"Einladung verwerfen"</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e646973636172642e6661696c6564">"diese Einladung konnte nicht verworfen werden."</string>
   <string name="m616e64726f69642e6a6f75726e616c2e6a6f696e2e68656c642e6e656564732e7570646174652e626f6479">"diese Einladung braucht eine neuere Version deines Journals, die das Teilen unterstützt. die Einladung bleibt auf diesem Gerät gespeichert, damit sie nicht erneut gesendet werden muss. sobald dein Journal aktualisiert ist, versuch es noch einmal."</string>
@@ -723,10 +726,10 @@
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e6e656374696e67">"wird verbunden…"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e616e79776179">"trotzdem fortfahren"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e70616972696e672e776974686f75742e766572696679696e672e6a6f75726e616c">"Kopplung fortsetzen, ohne die mark des Journals zu prüfen"</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279">"dieses Telefon konnte nicht getrennt werden. versuch es noch einmal."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279">"dieses Gerät konnte nicht getrennt werden. versuch es noch einmal."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e766572696679">"Überprüfung nicht möglich"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e7473617665616e73776572">"deine Antwort konnte nicht gespeichert werden. versuch es noch einmal."</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e646973636f6e6e656374696e672e70686f6e65">"dieses Telefon wird getrennt…"</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e646973636f6e6e656374696e672e70686f6e65">"dieses Gerät wird getrennt…"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e646f65732e6d617463682e6a6f75726e616c">"stimmt das mit deinem Journal überein?"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6a6f75726e616c">"Journal"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e66616c6c6261636b6d61726b">"mark"</string>
@@ -739,9 +742,9 @@
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f746368616e676564">"unverändert"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f74636f6e6669726d6564">"dein Journal, mark noch nicht bestätigt"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e6e6f7472656164796574">"dein Journal, mark noch nicht gelesen"</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70616972696e6773746179736e6f7468696e6777616974696e67">"deine Kopplung bleibt, wie sie war. nichts, was auf diesem Telefon gewartet hat, ist über diesen Link in dieses Journal gegangen."</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e636f6e6e65637465642e6a6f75726e616c">"dieses Telefon ist mit deinem Journal verbunden."</string>
-  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e6e6f2e6c6f6e6765722e636f6e6e65637465642e74686174">"dieses Telefon ist nicht mehr mit diesem Journal verbunden."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70616972696e6773746179736e6f7468696e6777616974696e67">"deine Kopplung bleibt, wie sie war. nichts, was auf diesem Gerät gewartet hat, ist über diesen Link in dieses Journal gegangen."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e636f6e6e65637465642e6a6f75726e616c">"dieses Gerät ist mit deinem Journal verbunden."</string>
+  <string name="m616e64726f69642e6a6f75726e616c6d61726b2e70686f6e652e6e6f2e6c6f6e6765722e636f6e6e65637465642e74686174">"dieses Gerät ist nicht mehr mit diesem Journal verbunden."</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e7363616e2e616761696e">"erneut scannen"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e746861742e646f65736e2e742e6d61746368">"das stimmt nicht überein"</string>
   <string name="m616e64726f69642e6a6f75726e616c6d61726b2e776f72646e6f74">"nicht"</string>
@@ -812,7 +815,7 @@
     <item quantity="one">"⁨%1$s⁩ Änderung"</item>
     <item quantity="other">"⁨%1$s⁩ Änderungen"</item>
   </plurals>
-  <string name="m616e64726f69642e6f6273696469616e2e636865636b73636f6e74696e75656368616e67657377616974">"die Prüfungen laufen weiter. Änderungen warten bis zum Fortsetzen auf diesem Telefon."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e636865636b73636f6e74696e75656368616e67657377616974">"die Prüfungen laufen weiter. Änderungen warten bis zum Fortsetzen auf diesem Gerät."</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f696365636f756c646e747361766564">"deine Auswahl konnte nicht gespeichert werden. versuch es noch einmal."</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f6f7365616e6f74686572666f6c646572">"einen anderen Ordner wählen"</string>
   <string name="m616e64726f69642e6f6273696469616e2e63686f6f7365666f6c646572">"Ordner wählen"</string>
@@ -826,7 +829,7 @@
     <item quantity="other">"⁨%1$s⁩ von ⁨%2$s⁩ Notizen"</item>
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e666f6c64657269736e746f6273696469616e">"dieser Ordner ist kein Obsidian-Vault. wähle den Ordner deines Vaults."</string>
-  <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"dein Journal braucht eine Aktualisierung, bevor diese Notizen hinein können. Änderungen warten auf diesem Telefon."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e6a6f75726e616c6e656564737570646174656265666f7265">"dein Journal braucht eine Aktualisierung, bevor diese Notizen hinein können. Änderungen warten auf diesem Gerät."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6c617374636865636b6564">"zuletzt geprüft"</string>
   <string name="m616e64726f69642e6f6273696469616e2e6d61726b646f776e6e6f7465737661756c7463686f6f7365">"Markdown-Notizen aus dem Vault, den du wählst, gehen in dein Journal. der Vault bleibt unverändert."</string>
   <string name="m616e64726f69642e6f6273696469616e2e6e6f74617661696c61626c65">"nicht verfügbar"</string>
@@ -842,7 +845,7 @@
     <item quantity="one">"⁨%1$s⁩ Notiz ist zu groß, um sie hereinzuholen."</item>
     <item quantity="other">"⁨%1$s⁩ Notizen sind zu groß, um sie hereinzuholen."</item>
   </plurals>
-  <string name="m616e64726f69642e6f6273696469616e2e7475726e696e676f666672656d6f7665736e6f7468696e67">"wenn du das ausschaltest, wird nichts aus deinem Journal entfernt. Änderungen, die schon warten, bleiben auf diesem Telefon."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e7475726e696e676f666672656d6f7665736e6f7468696e67">"wenn du das ausschaltest, wird nichts aus deinem Journal entfernt. Änderungen, die schon warten, bleiben auf diesem Gerät."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f6273696469616e">"Obsidian einschalten"</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f66666265666f726563686f6f73696e67">"schalte das aus, bevor du einen anderen Vault wählst."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7475726e6f66666f6273696469616e">"Obsidian ausschalten"</string>
@@ -850,7 +853,7 @@
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74636f756c646e74636865636b6564">"der Vault konnte nicht geprüft werden. versuch es noch einmal."</string>
   <string name="m616e64726f69642e6f6273696469616e2e7661756c74736e616d6563616e">"der Name dieses Vaults kann nicht verwendet werden. wähle einen anderen Vault."</string>
   <string name="m616e64726f69642e6f6273696469616e2e77616974696e676a6f75726e616c757064617465">"wartet auf eine Aktualisierung des Journals"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74">"Vault \"⁨%1$s⁩\": letzter Abgleich durch ⁨%2$s⁩ (⁨%3$s⁩). auch von diesem Telefon fortfahren?"</string>
+  <string name="m616e64726f69642e6f6273696469616e2e7761726e696e677661756c74">"ein Vault namens \"⁨%1$s⁩\" ging zuletzt am ⁨%3$s⁩ von ⁨%2$s⁩ in dein Journal. auch von diesem Gerät fortfahren?"</string>
   <string name="m616e64726f69642e6f776e657266616374732e6c696e65">"—"</string>
   <string name="m616e64726f69642e70616972696e672e616c72656164792e70616972696e672e676976652e6d6f6d656e74">"die Kopplung läuft schon. warte einen Moment."</string>
   <string name="m616e64726f69642e70616972696e672e6170702e627573792e676976652e6d6f6d656e74">"die App ist beschäftigt. warte einen Moment."</string>
@@ -887,9 +890,9 @@
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e756e7265616461626c65">"die mark deines Journals konnte nicht angezeigt werden. versuch es noch einmal, bevor du koppelst."</string>
   <string name="m616e64726f69642e70616972696e672e617070726f76616c2e796573">"ja, das ist mein Journal"</string>
   <string name="m616e64726f69642e70616972696e672e63616d6572612e636f756c646e2e742e73746172742e747279">"die Kamera konnte nicht starten. versuch es noch einmal, und wenn eine andere App die Kamera nutzt, schließe sie zuerst."</string>
-  <string name="m616e64726f69642e70616972696e672e63616d6572612e6f66662e736f6c73746f6e652e6170702e736f">"die Kamera ist für die solstone-App aus, deshalb kann sie keinen Kopplungscode scannen. schalte sie in den Android-Einstellungen ein, oder öffne stattdessen den Kopplungslink deines Journals auf diesem Telefon."</string>
+  <string name="m616e64726f69642e70616972696e672e63616d6572612e6f66662e736f6c73746f6e652e6170702e736f">"die Kamera ist für die solstone-App aus, deshalb kann sie keinen Kopplungscode scannen. schalte sie in den Android-Einstellungen ein, oder öffne stattdessen den Kopplungslink deines Journals auf diesem Gerät."</string>
   <string name="m616e64726f69642e70616972696e672e636f6e6e656374">"verbinden"</string>
-  <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e636865636b2e6a6f75726e616c2e70686f6e65">"das Journal, mit dem dieses Telefon schon verbunden ist, konnte nicht geprüft werden, deshalb hat sich nichts geändert. stell sicher, dass dein Journal erreichbar ist, und versuch es noch einmal."</string>
+  <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e636865636b2e6a6f75726e616c2e70686f6e65">"das Journal, mit dem dieses Gerät schon verbunden ist, konnte nicht geprüft werden, deshalb hat sich nichts geändert. stell sicher, dass dein Journal erreichbar ist, und versuch es noch einmal."</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e66696e642e6a6f75726e616c2e6174">"dein Journal war unter ⁨%1$s⁩ nicht zu finden. prüfe die Adresse und versuch es noch einmal mit einem neuen Kopplungscode."</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e6174">"dein Journal war unter ⁨%1$s⁩ nicht erreichbar. stell sicher, dass es läuft, und versuch es noch einmal."</string>
   <string name="m616e64726f69642e70616972696e672e636f756c646e2e742e72656163682e6a6f75726e616c2e61742e6e32">"dein Journal war unter ⁨%1$s⁩ nicht erreichbar. stell sicher, dass es läuft und im selben WLAN ist, und versuch es noch einmal. manche Netzwerke verhindern, dass Geräte sich direkt verbinden. du kannst dein Journal auch auf das private Netzwerk umstellen, um von überall zu koppeln."</string>
@@ -904,7 +907,7 @@
   <string name="m616e64726f69642e70616972696e672e70616972696e672e6c696e6b">"Kopplungslink"</string>
   <string name="m616e64726f69642e70616972696e672e70616972696e672e77696e646f772e636c6f7365642e73686f772e6e6577">"das Kopplungsfenster ist geschlossen. zeige einen neuen Kopplungscode in deinem Journal, dann versuch es noch einmal."</string>
   <string name="m616e64726f69642e70616972696e672e70617374652e6c696e6b">"einen Link einfügen"</string>
-  <string name="m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c">"dieses Telefon ist schon mit einem laufenden Journal verbunden. entkopple dieses Telefon und versuch es noch einmal, um ein anderes Journal zu verbinden."</string>
+  <string name="m616e64726f69642e70616972696e672e70686f6e652e616c72656164792e636f6e6e65637465642e776f726b696e672e6a6f75726e616c">"dieses Gerät ist schon mit einem laufenden Journal verbunden. entkopple dieses Gerät und versuch es noch einmal, um ein anderes Journal zu verbinden."</string>
   <string name="m616e64726f69642e70616972696e672e7363616e2e636f6465">"einen Code scannen"</string>
   <string name="m616e64726f69642e70616972696e672e7363616e2e67756964616e6365">"öffne das Dashboard deines Journals auf dem Computer, auf dem es läuft, oder auf einem bereits damit gekoppelten Gerät. scrolle in der Ansicht \"Netzwerk\" zu \"Geräte\" und wähle \"Gerät koppeln\", und scanne dann den Code, den es zeigt."</string>
   <string name="m616e64726f69642e70616972696e672e736f6c73746f6e652e6170702e7573696e672e63616d6572612e7269676874">"die solstone-App nutzt die Kamera gerade. versuch es noch einmal, oder schalte die Kamera-Quelle aus, um zu scannen."</string>
@@ -1050,6 +1053,7 @@
   <string name="m616e64726f69642e73657475702e636f6d70757465722e77696e646f7773">"Windows"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e">"guten Tag"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e6576656e696e67">"guten Abend"</string>
+  <string name="m616e64726f69642e73657475702e676f6f642e6c6174652e61667465726e6f6f6e">"guten Tag"</string>
   <string name="m616e64726f69642e73657475702e676f6f642e6d6f726e696e67">"guten Morgen"</string>
   <string name="m616e64726f69642e73657475702e692e616c72656164792e686176652e6f6e65">"ich habe schon eins"</string>
   <string name="m616e64726f69642e73657475702e696d706f7274">"Import"</string>
@@ -1171,7 +1175,7 @@
   <string name="m616e64726f69642e736f757263652e636865636b6564">"letzter Kontakt ⁨%1$s⁩"</string>
   <string name="m616e64726f69642e736f757263652e636f6e6e6563746564">"verbunden"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173">"es konnte nicht bestätigt werden, dass das Beenden gespeichert wurde"</string>
-  <string name="m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373">"der Journal-Zugriff auf diesem Telefon konnte nicht gespeichert werden"</string>
+  <string name="m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373">"der Journal-Zugriff auf diesem Gerät konnte nicht gespeichert werden"</string>
   <string name="m616e64726f69642e736f757263652e64657461696c73">"Details"</string>
   <string name="m616e64726f69642e736f757263652e646576696365">"dieses Gerät"</string>
   <string name="m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570">"auf diesem Gerät ist wenig Speicher frei. schaffe Platz, bevor du das wieder einschaltest."</string>
@@ -1262,7 +1266,7 @@
   <string name="m616e64726f69642e736f757263652e7768696c652e736f6c73746f6e652e6170702e74616b65732e766964656f">"solange das an ist, empfängt die solstone-App Video der gewählten App oder des Bildschirms, auch wenn du andere Apps nutzt. es bleibt hier, bis die App dein Journal erreicht."</string>
   <string name="m616e64726f69642e7374617475732e616c6c2e6361756768742e7570">"alles auf dem neuesten Stand"</string>
   <string name="m616e64726f69642e7374617475732e616e797468696e6777616974696e67737461797368657265">"alles, was wartet, bleibt hier, bis du erneut koppelst."</string>
-  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"Kalenderereignisse bleiben auf diesem Telefon, bis dein Journal sie annehmen kann."</string>
+  <string name="m616e64726f69642e7374617475732e63616c656e6461722e6e6f7465732e737461792e70686f6e652e756e74696c">"Kalenderereignisse bleiben auf diesem Gerät, bis dein Journal sie annehmen kann."</string>
   <string name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b">"die mark bestätigen"</string>
   <plurals name="m616e64726f69642e7374617475732e636f6e6669726d2e6d61726b2e6d6f64656c2e70656e64696e67636f756e742e77616974696e67">
     <item quantity="one">"die mark bestätigen · ⁨%1$s⁩ wartet"</item>
@@ -1271,6 +1275,7 @@
   <string name="m616e64726f69642e7374617475732e65766572797468696e672e6a6f75726e616c">"alles ist in deinem Journal"</string>
   <string name="m616e64726f69642e7374617475732e676c6f77732e737461792e70686f6e652e756e74696c">"Glows von deiner Uhr bleiben auf diesem Telefon, bis dein Journal sie entgegennehmen kann."</string>
   <string name="m616e64726f69642e7374617475732e686f772e70686f6e652e636f6e6e65637473">"wie sich dein Telefon verbindet"</string>
+  <string name="m616e64726f69642e7374617475732e686f772e7461626c65742e636f6e6e65637473">"wie sich dein Tablet verbindet"</string>
   <string name="m616e64726f69642e7374617475732e696d706f7274732e6e656564">"Importe brauchen deine Aufmerksamkeit"</string>
   <string name="m616e64726f69642e7374617475732e6a6f75726e616c2e6e656564732e757064617465">"Journal braucht eine Aktualisierung"</string>
   <string name="m616e64726f69642e7374617475732e6a6f75726e616c2e76657273696f6e">"Journalversion"</string>
@@ -1315,10 +1320,12 @@
   <string name="m616e64726f69642e7374617475732e756e66696e69736865642e6974656d2e636f756c646e2e742e6265">"ein unfertiges Element konnte nicht geprüft werden"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e636f6e6669726d2e6a6f75726e616c2e732e6d61726b">"wartet darauf, dass du die mark deines Journals bestätigst"</string>
   <string name="m616e64726f69642e7374617475732e77616974696e672e73796e63">"wartet auf den Abgleich"</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"diese Kopie konnte gerade nicht entfernt werden."</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"von diesem Gerät entfernen?"</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"Kopien, die noch auf diesem Gerät zurückgehalten werden. Elemente mit einer Entfernen-Schaltfläche können entfernt werden."</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Entfernen überprüft werden."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c657465">"löschen"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"das löscht die Kopie auf diesem Gerät, also erreicht sie dein Journal nicht."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"diese Kopie konnte gerade nicht gelöscht werden."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"von diesem Gerät löschen?"</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"Kopien, die noch auf diesem Gerät zurückgehalten werden. Elemente mit einer Löschen-Schaltfläche können gelöscht werden."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"muss nicht mehr in dein Journal; diese Kopie konnte nicht zum Löschen überprüft werden."</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"Audio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"Glow"</string>
   <string name="m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374">"etwas unter ⁨%1$s⁩ hat diesem Gerät geantwortet – nicht das gekoppelte Journal. das könnte ein anderes Gerät mit dieser Adresse sein oder dein Journal nach einem Identitäts-Reset. stimmt die mark unter \"⁨%2$s⁩\" mit der überein, die dein Journal jetzt zeigt, kopple dieses Gerät erneut."</string>

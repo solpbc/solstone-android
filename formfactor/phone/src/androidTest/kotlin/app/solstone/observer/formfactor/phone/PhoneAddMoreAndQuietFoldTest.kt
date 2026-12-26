@@ -3,7 +3,14 @@
 
 package app.solstone.observer.formfactor.phone
 
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -277,6 +284,59 @@ class PhoneAddMoreAndQuietFoldTest {
             .performScrollTo()
             .assertIsDisplayed()
             .assertTextContains(sourceStateCopy(SourceState.ON), substring = true)
+    }
+
+    @Test
+    fun addMoreAndStatusUseTabletLabelsAtSmallestWidth600DpAndPhoneBelow() {
+        var widthDp by mutableIntStateOf(599)
+        composeRule.setContent {
+            val baseConfig = LocalConfiguration.current
+            val overridden = Configuration(baseConfig).apply { smallestScreenWidthDp = widthDp }
+            CompositionLocalProvider(
+                LocalConfiguration provides overridden,
+                LocalPhoneSourcesCatalog provides PhoneSourcesCatalogBinding(
+                    state = PhoneCatalogUiState(PhoneCatalogStatus.LOADED, sampleCatalog()),
+                ),
+            ) {
+                PhoneTheme(ThemeVariant.LIGHT_STANDARD) {
+                    Column {
+                        PhonePairedStatusContent(
+                            model = connectedStatus(),
+                            waiting = emptyList(),
+                            onConfirmMark = {},
+                            onOpenSource = {},
+                            journalFacts = PhoneJournalFacts(version = "2.0", location = "straight to your journal"),
+                        )
+                        PhoneAddMorePane(
+                            onOpenSource = {},
+                            onOpenImport = {},
+                            sources = listOf(
+                                SourceStatus("audio", SourceWish.On, SourceState.ON, ReasonCode.NONE),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        // Phone boundary (599 dp): phone labels shown, tablet labels absent.
+        composeRule.onNodeWithText(phoneText("android.status.how.phone.connects")).assertExists()
+        composeRule.onNodeWithText(phoneText("android.status.how.tablet.connects")).assertDoesNotExist()
+        composeRule.onNodeWithText(phoneText("android.addmore.section.this.phone")).assertExists()
+        composeRule.onNodeWithText(phoneText("android.addmore.section.this.tablet")).assertDoesNotExist()
+        composeRule.onNodeWithTag("addMoreImportPicker")
+            .performScrollTo()
+            .assertTextContains(phoneText("android.addmore.import.from.phone.sub"), substring = true)
+
+        // Tablet boundary (600 dp): tablet labels shown, phone labels absent.
+        composeRule.runOnIdle { widthDp = 600 }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(phoneText("android.status.how.tablet.connects")).assertExists()
+        composeRule.onNodeWithText(phoneText("android.status.how.phone.connects")).assertDoesNotExist()
+        composeRule.onNodeWithText(phoneText("android.addmore.section.this.tablet")).assertExists()
+        composeRule.onNodeWithText(phoneText("android.addmore.section.this.phone")).assertDoesNotExist()
+        composeRule.onNodeWithTag("addMoreImportPicker")
+            .performScrollTo()
+            .assertTextContains(phoneText("android.addmore.import.from.tablet.sub"), substring = true)
     }
 
     private fun connectedStatus() = PhoneStatusModel(

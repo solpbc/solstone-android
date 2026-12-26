@@ -90,7 +90,7 @@ android.addmore.loading = 내 저널을 확인하는 중…
 
 android.addmore.needsjournal = 저널 필요
 
-android.addmore.offline.note = 지금은 내 저널에 연결할 수 없습니다. 이 휴대전화의 소스는 여전히 작동하며, 다시 연결되면 내 저널을 열 수 있습니다.
+android.addmore.offline.note = 지금은 내 저널에 연결할 수 없습니다. 이 기기의 소스는 여전히 작동하며, 다시 연결되면 내 저널을 열 수 있습니다.
 
 android.addmore.search.clear = 검색 지우기
 
@@ -124,9 +124,9 @@ android.agesignal.under13 = solstone은 만 13세 이상을 위한 앱입니다.
 
 android.calendar.add.these.journal = 이 일정을 내 저널에 추가
 
-android.calendar.all.only.history.phone.s = 전체는 이 휴대전화의 캘린더에 저장된 지난 일정만을 뜻하며, 계정에 있는 모든 일정은 아닙니다.
+android.calendar.all.only.history.phone.s = 전체는 이 기기의 캘린더에 저장된 지난 일정만을 뜻하며, 계정에 있는 모든 일정은 아닙니다.
 
-android.calendar.all.phone = 이 휴대전화의 전체
+android.calendar.all.phone = 이 기기에 있는 전체
 
 android.calendar.allow.calendar = 캘린더 허용
 
@@ -137,7 +137,7 @@ android.calendar.bringing.state.importcompleted.state.importtotal =
        *[other] { $total }개 중 { $done }개 가져오는 중
     }
 
-android.calendar.calendar.brings.events.phone.can = 캘린더는 이 휴대전화가 읽을 수 있는 일정을 메모, 장소, 초대받은 사람, 공휴일, 생일까지 포함해 가져옵니다. 가져온 일정은 내 저널로 들어갑니다.
+android.calendar.calendar.brings.events.phone.can = 캘린더는 이 기기가 읽을 수 있는 일정을 메모, 장소, 초대받은 사람, 공휴일, 생일까지 포함해 가져옵니다. 가져온 일정은 내 저널로 들어갑니다.
 
 android.calendar.check.now = 지금 확인
 
@@ -171,7 +171,7 @@ android.calendar.open.app.settings = 앱 설정 열기
 
 android.calendar.pause.calendar = 캘린더 일시 중지
 
-android.calendar.phone.has.no.calendars.solstone = 이 휴대전화에는 solstone 앱이 읽을 수 있는 캘린더가 없습니다.
+android.calendar.phone.has.no.calendars.solstone = 이 기기에는 solstone 앱이 읽을 수 있는 캘린더가 없습니다.
 
 android.calendar.preview.couldn.t.finish.check = 미리보기를 마치지 못했습니다. 캘린더 접근과 남은 공간을 확인한 다음 다시 시도하세요.
 
@@ -492,7 +492,7 @@ android.folders.photos.status.counts =
        *[other] 선택된 사진 { $selected }장 중 { $inJournal }장이 내 저널에 있음
     }
 
-android.folders.photos.status.discovering = 이 휴대전화에서 사진 세부 정보 확인 중…
+android.folders.photos.status.discovering = 이 기기에서 사진 세부 정보 확인 중…
 
 android.folders.photos.status.discovering.count =
     { $count ->
@@ -541,7 +541,7 @@ android.folders.photos.status.waiting.new = 새 사진을 기다리고 있습니
 
 android.folders.photos.status.waiting.phone =
     { $count ->
-       *[other] 이 휴대전화에서 대기 중인 사진 { $count }장
+       *[other] 이 기기에서 대기 중인 사진 { $count }장
     }
 
 android.folders.photos.tile.discovering = { $folder } · 사진 세부 정보 확인 중…
@@ -938,7 +938,7 @@ android.import.moreimports.subline = 내 저널의 가이드, 옵션, 가져오�
 
 android.import.note.incomplete = 이 메모에는 없거나 읽을 수 없는 첨부 파일이 있습니다. 모든 첨부 파일을 포함해 다시 시도하세요.
 
-android.import.note.update = 이 메모는 휴대전화에 저장되어 있습니다. 첨부 파일과 함께 가져오려면 내 저널을 업데이트하세요.
+android.import.note.update = 이 메모는 이 기기에 저장되어 있습니다. 첨부 파일과 함께 가져오려면 내 저널을 업데이트하세요.
 
 android.import.notgoingjournalright = 지금은 내 저널에 들어가지 않고 있습니다. 각 항목에 이유가 표시됩니다.
 
@@ -1225,7 +1225,7 @@ android.journal.file.selection.isn.t.available = 여기에 파일을 추가하�
 
 android.journal.join.held.checking = 확인 중…
 
-android.journal.join.held.cleanup.failed = 이 휴대전화가 저장된 초대를 제거하지 못했습니다. 내 저널을 열면 초대가 다시 열릴 수 있습니다.
+android.journal.join.held.cleanup.failed = 이 기기가 저장된 초대를 제거하지 못했습니다. 내 저널을 열면 초대가 다시 열릴 수 있습니다.
 
 android.journal.join.held.discard = 초대 버리기
 
@@ -1267,13 +1267,13 @@ android.journalmark.continue.anyway = 그래도 계속
 
 android.journalmark.continue.pairing.without.verifying.journal = 저널 표식을 확인하지 않고 페어링 계속
 
-android.journalmark.couldn.t.disconnect.phone.try = 이 휴대전화의 연결을 끊지 못했습니다. 다시 시도하세요.
+android.journalmark.couldn.t.disconnect.phone.try = 이 기기의 연결을 끊지 못했습니다. 다시 시도하세요.
 
 android.journalmark.couldn.t.verify = 확인하지 못했습니다
 
 android.journalmark.couldntsaveanswer = 답변을 저장하지 못했습니다. 다시 시도하세요.
 
-android.journalmark.disconnecting.phone = 이 휴대전화의 연결을 끊는 중…
+android.journalmark.disconnecting.phone = 이 기기의 연결을 끊는 중…
 
 android.journalmark.does.match.journal = 내 저널의 표식과 일치합니까?
 
@@ -1299,11 +1299,11 @@ android.journalmark.notconfirmed = 내 저널, 표식이 아직 확인되지 않
 
 android.journalmark.notreadyet = 내 저널, 표식을 아직 읽지 않음
 
-android.journalmark.pairingstaysnothingwaiting = 페어링은 이전 그대로입니다. 이 휴대전화에서 대기 중인 것은 아무것도 이 링크를 통해 그 저널로 가지 않았습니다.
+android.journalmark.pairingstaysnothingwaiting = 페어링은 이전 그대로입니다. 이 기기에서 대기 중인 것은 아무것도 이 링크를 통해 그 저널로 가지 않았습니다.
 
-android.journalmark.phone.connected.journal = 이 휴대전화는 내 저널에 연결되어 있습니다.
+android.journalmark.phone.connected.journal = 이 기기는 내 저널에 연결되어 있습니다.
 
-android.journalmark.phone.no.longer.connected.that = 이 휴대전화는 더 이상 그 저널에 연결되어 있지 않습니다.
+android.journalmark.phone.no.longer.connected.that = 이 기기는 더 이상 그 저널에 연결되어 있지 않습니다.
 
 android.journalmark.scan.again = 다시 스캔
 
@@ -1435,7 +1435,7 @@ android.obsidian.changes =
        *[other] 변경 사항 { $count }개
     }
 
-android.obsidian.checkscontinuechangeswait = 확인은 계속됩니다. 변경 사항은 재개할 때까지 이 휴대전화에서 대기합니다.
+android.obsidian.checkscontinuechangeswait = 확인은 계속됩니다. 변경 사항은 재개할 때까지 이 기기에서 대기합니다.
 
 android.obsidian.choicecouldntsaved = 선택을 저장하지 못했습니다. 다시 시도하세요.
 
@@ -1460,7 +1460,7 @@ android.obsidian.firstsynccount =
 
 android.obsidian.folderisntobsidian = 이 폴더는 Obsidian 보관함이 아닙니다. 내 보관함의 폴더를 선택하세요.
 
-android.obsidian.journalneedsupdatebefore = 이 메모가 들어가려면 먼저 내 저널을 업데이트해야 합니다. 변경 사항은 이 휴대전화에서 대기합니다.
+android.obsidian.journalneedsupdatebefore = 이 메모가 들어가려면 먼저 내 저널을 업데이트해야 합니다. 변경 사항은 이 기기에서 대기합니다.
 
 android.obsidian.lastchecked = 마지막으로 확인한 시각
 
@@ -1486,7 +1486,7 @@ android.obsidian.toolarge =
        *[other] 메모 { $count }개가 너무 커서 가져올 수 없습니다.
     }
 
-android.obsidian.turningoffremovesnothing = 이 소스를 꺼도 내 저널에서 제거되는 것은 없습니다. 이미 대기 중인 변경 사항은 이 휴대전화에 남습니다.
+android.obsidian.turningoffremovesnothing = 이 소스를 꺼도 내 저널에서 제거되는 것은 없습니다. 이미 대기 중인 변경 사항은 이 기기에 남습니다.
 
 android.obsidian.turnobsidian = Obsidian 켜기
 
@@ -1502,7 +1502,7 @@ android.obsidian.vaultsnamecan = 이 보관함의 이름은 사용할 수 없습
 
 android.obsidian.waitingjournalupdate = 저널 업데이트 대기 중
 
-android.obsidian.warningvault = "{ $warningvault }" 보관함은 { $date }에 { $warningdevice }에서 마지막으로 동기화되었습니다. 이 휴대전화에서도 계속하시겠습니까?
+android.obsidian.warningvault = "{ $warningvault }" 보관함은 { $date }에 { $warningdevice }에서 마지막으로 내 저널에 들어갔습니다. 이 기기에서도 계속하시겠습니까?
 
 android.ownerfacts.line = —
 
@@ -1576,11 +1576,11 @@ android.pairing.approval.yes = 예, 내 저널입니다
 
 android.pairing.camera.couldn.t.start.try = 카메라를 시작하지 못했습니다. 다시 시도하고, 다른 앱이 카메라를 사용 중이면 먼저 그 앱을 닫으세요.
 
-android.pairing.camera.off.solstone.app.so = solstone 앱의 카메라가 꺼져 있어 페어링 코드를 스캔할 수 없습니다. android 설정에서 켜거나, 대신 이 휴대전화에서 내 저널의 페어링 링크를 여세요.
+android.pairing.camera.off.solstone.app.so = solstone 앱의 카메라가 꺼져 있어 페어링 코드를 스캔할 수 없습니다. android 설정에서 켜거나, 대신 이 기기에서 내 저널의 페어링 링크를 여세요.
 
 android.pairing.connect = 연결
 
-android.pairing.couldn.t.check.journal.phone = 이 휴대전화가 이미 연결된 저널을 확인하지 못해 아무것도 변경되지 않았습니다. 내 저널에 연결할 수 있는 상태인지 확인한 다음 다시 시도하세요.
+android.pairing.couldn.t.check.journal.phone = 이 기기가 이미 연결된 저널을 확인하지 못해 아무것도 변경되지 않았습니다. 내 저널에 연결할 수 있는 상태인지 확인한 다음 다시 시도하세요.
 
 android.pairing.couldn.t.find.journal.at = { $endpointhost } 주소에서 내 저널을 찾지 못했습니다. 주소를 확인한 다음 새 페어링 코드로 다시 시도하세요.
 
@@ -1610,7 +1610,7 @@ android.pairing.pairing.window.closed.show.new = 페어링 시간이 끝났습�
 
 android.pairing.paste.link = 링크 붙여넣기
 
-android.pairing.phone.already.connected.working.journal = 이 휴대전화는 이미 작동 중인 저널에 연결되어 있습니다. 다른 저널을 연결하려면 이 휴대전화의 페어링을 해제한 다음 다시 시도하세요.
+android.pairing.phone.already.connected.working.journal = 이 기기는 이미 작동 중인 저널에 연결되어 있습니다. 다른 저널을 연결하려면 이 기기의 페어링을 해제한 다음 다시 시도하세요.
 
 android.pairing.scan.code = 코드 스캔
 
@@ -2128,7 +2128,7 @@ android.source.connected = 연결됨
 
 android.source.couldn.t.confirm.stop.was = 중지 상태가 저장되었는지 확인하지 못했습니다
 
-android.source.couldn.t.save.journal.access = 이 휴대전화에 저널 접근 권한을 저장하지 못했습니다
+android.source.couldn.t.save.journal.access = 이 기기에 저널 접근 권한을 저장하지 못했습니다
 
 android.source.details = 세부 정보
 
@@ -2304,7 +2304,7 @@ android.status.all.caught.up = 밀린 항목 없음
 
 android.status.anythingwaitingstayshere = 대기 중인 것은 다시 페어링할 때까지 여기에 남습니다.
 
-android.status.calendar.notes.stay.phone.until = 일정은 내 저널이 받을 수 있을 때까지 이 휴대전화에 남습니다.
+android.status.calendar.notes.stay.phone.until = 일정은 내 저널이 받을 수 있을 때까지 이 기기에 남습니다.
 
 android.status.confirm.mark = 표식 확인
 
@@ -2392,7 +2392,7 @@ android.technical.held.remove.failed = 지금은 이 사본을 삭제하지 못�
 
 android.technical.held.remove.title = 이 기기에서 삭제하시겠습니까?
 
-android.technical.held.section.note = 아직 이 기기에 보관 중인 사본입니다. 제거 버튼이 있는 항목은 지울 수 있습니다.
+android.technical.held.section.note = 아직 이 기기에 보관 중인 사본입니다. 삭제 버튼이 있는 항목은 지울 수 있습니다.
 
 android.technical.held.unproven.note = 더 이상 내 저널로 보낼 필요가 없지만, 이 사본을 삭제해도 되는지 확인하지 못했습니다.
 
@@ -3241,3 +3241,17 @@ android.webtile.notice.webview = 타일을 열려면 더 새로운 버전의 And
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+
+android.glow.delete = 삭제
+
+android.technical.held.delete = 삭제
+
+android.technical.held.delete.body = 이 기기에 있는 사본을 삭제하므로 내 저널에 전달되지 않습니다.
+
+android.setup.good.late.afternoon = 안녕하세요
+
+android.status.how.tablet.connects = 태블릿의 연결 방식
+
+android.addmore.section.this.tablet = 이 태블릿에서
+
+android.addmore.import.from.tablet.sub = 이 태블릿에서 선택
