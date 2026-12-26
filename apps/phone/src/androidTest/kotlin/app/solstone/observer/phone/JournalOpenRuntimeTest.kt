@@ -15,7 +15,9 @@ import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
@@ -37,8 +39,12 @@ import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.identity.PushKeyAccess
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
+import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
 import app.solstone.core.pl.browser.JournalBrowserOrigin
+import app.solstone.core.pl.browser.JournalBrowserOriginKeeper
+import app.solstone.core.pl.browser.JournalBrowserSession
+import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.core.i18n.phoneText
 import app.solstone.core.push.NOTICE_NOTIFICATION_ID
 import app.solstone.core.push.NOTICE_REQUEST_CODE
@@ -1536,6 +1542,393 @@ class JournalOpenRuntimeTest {
                 assertNull(noticeNonce(activity))
             }
         }
+    }
+
+    @Test
+    fun noticeTapWhilePriorPageIsHeldKeepsNonceHostIntentAndSameLiveSession() {
+        val pathA = "/app/notifications/${"aa".repeat(16)}"
+        val pathB = "/app/notifications/${"bb".repeat(16)}"
+        val hold = AtomicBoolean(false)
+        val heldBack = CountDownLatch(1)
+        val letGo = CountDownLatch(1)
+        val lastVisited = AtomicReference<String?>(null)
+        val keeper = JournalBrowserOriginKeeper(JournalSheetOriginRuntimeTest.MemoryOriginStore())
+        val sessions = CopyOnWriteArrayList<JournalBrowserSession>()
+        val createdViews = CopyOnWriteArrayList<WebView>()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+        PhoneJournalTestHooks.onWebViewCreated = { createdViews.add(it) }
+        PhoneJournalTestHooks.onVisitedHistory = { url, _ -> lastVisited.set(url) }
+        PhoneJournalTestHooks.sessionOverride = {
+            val session = JournalBrowserSession(
+                pairing = { PairingGeneration("test-instance", "client-fp") },
+                accessStillCurrent = { true },
+                upstreamFactory = {
+                    val upstreamClosed = AtomicBoolean(false)
+                    object : JournalBrowserUpstream {
+                        override val isPoisoned: Boolean get() = upstreamClosed.get()
+                        override fun close() { upstreamClosed.set(true) }
+                        override fun request(
+                            method: String,
+                            path: String,
+                            headers: Map<String, String>,
+                            body: ByteArray?,
+                        ): BrowserHttpResponse {
+                            val cleanPath = path.substringBefore('?')
+                            if (cleanPath == "/held.css") {
+                                if (upstreamClosed.get() || Thread.currentThread().isInterrupted) {
+                                    throw IOException("closed")
+                                }
+                                heldBack.countDown()
+                                try {
+                                    letGo.await(40, TimeUnit.SECONDS)
+                                } catch (_: InterruptedException) {
+                                    Thread.currentThread().interrupt()
+                                    throw IOException("interrupted")
+                                }
+                                return BrowserHttpResponse(
+                                    status = 200,
+                                    headers = listOf("Content-Type" to "text/css"),
+                                    body = "p { margin: 1px }".encodeToByteArray(),
+                                )
+                            }
+                            val stylesheet = if (hold.get() && cleanPath == pathA) {
+                                "<link rel=\"stylesheet\" href=\"/held.css\">"
+                            } else {
+                                ""
+                            }
+                            return BrowserHttpResponse(
+                                status = 200,
+                                headers = listOf("Content-Type" to "text/html; charset=utf-8"),
+                                body = "<!doctype html><html><head><title>notice:$cleanPath</title>$stylesheet</head><body><p>ok</p></body></html>"
+                                    .encodeToByteArray(),
+                            )
+                        }
+                    }
+                },
+                diag = {},
+                originKeeper = keeper,
+            )
+            sessions.add(session)
+            LiveJournalSheetSession(session)
+        }
+        try {
+            JournalLinkActivity(noticeIntent(snapshot, pathA), allowRelaunch = true).use { activity ->
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$pathA" }
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                evalInAttachedWebView("history.pushState({}, '', '/app/notifications/');")
+                composeRule.waitUntil(10_000) { noticeNonce(activity) == null }
+                evalInAttachedWebView("history.pushState({}, '', '$pathA');")
+                composeRule.waitUntil(10_000) { lastVisited.get()?.endsWith(pathA) == true }
+
+                hold.set(true)
+                activity.recreate()
+                composeRule.waitUntil(15_000) { heldBack.count == 0L }
+                assertNull(noticeNonce(activity))
+
+                val sessionsAfterRecreate = sessions.size
+                val viewsBeforeNotice = createdViews.size
+                val originBeforeNotice = java.net.URI(loadedUrls.last()).let { "${it.scheme}://${it.authority}/" }
+
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, pathB)) }
+                composeRule.waitUntil(15_000) {
+                    noticePageTitle() == "notice:$pathB" &&
+                        !noticeNonce(activity).isNullOrBlank() &&
+                        composeRule.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+                            .fetchSemanticsNodes().isEmpty()
+                }
+                awaitAttachedWebViewDrawn()
+                SystemClock.sleep(1_500)
+
+                val nonce = noticeNonce(activity)
+                assertFalse("notice nonce was dropped after held prior page", nonce.isNullOrBlank())
+                assertEquals("notice tap should reuse the live JournalBrowserSession", sessionsAfterRecreate, sessions.size)
+                assertEquals("notice tap should isolate in a fresh WebView", viewsBeforeNotice + 1, createdViews.size)
+                val originAfterNotice = java.net.URI(loadedUrls.last()).let { "${it.scheme}://${it.authority}/" }
+                assertEquals("origin must stay identical across notice WebView replacement", originBeforeNotice, originAfterNotice)
+
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                composeRule.waitUntil(10_000) {
+                    evalInAttachedWebView(
+                        "(function(){ var h = window.__solstoneNoticeHost; return h ? String(h.intent) : 'missing'; })()",
+                    ) == "\"$nonce\""
+                }
+
+                // Subsequent SPA departure from pathB retires pendingNotice cleanly.
+                evalInAttachedWebView("history.pushState({}, '', '/app/notifications/');")
+                composeRule.waitUntil(10_000) { noticeNonce(activity) == null }
+            }
+        } finally {
+            letGo.countDown()
+            sessions.forEach { runCatching { it.stop() } }
+            keeper.clear()
+        }
+    }
+
+    @Test
+    fun noticeTapFailingWithBridgeErrorWhilePriorPageIsHeldKeepsRetryOffer() {
+        val pathA = "/app/notifications/${"cc".repeat(16)}"
+        val pathB = "/app/notifications/${"dd".repeat(16)}"
+        val hold = AtomicBoolean(false)
+        val failPathB = AtomicBoolean(true)
+        val delayFirstFailure = AtomicBoolean(true)
+        val heldBack = CountDownLatch(1)
+        val letGo = CountDownLatch(1)
+        val lastVisited = AtomicReference<String?>(null)
+        val keeper = JournalBrowserOriginKeeper(JournalSheetOriginRuntimeTest.MemoryOriginStore())
+        val sessions = CopyOnWriteArrayList<JournalBrowserSession>()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+        PhoneJournalTestHooks.onVisitedHistory = { url, _ -> lastVisited.set(url) }
+        PhoneJournalTestHooks.sessionOverride = {
+            val session = JournalBrowserSession(
+                pairing = { PairingGeneration("test-instance", "client-fp") },
+                accessStillCurrent = { true },
+                upstreamFactory = {
+                    val upstreamClosed = AtomicBoolean(false)
+                    object : JournalBrowserUpstream {
+                        override val isPoisoned: Boolean get() = upstreamClosed.get()
+                        override fun close() { upstreamClosed.set(true) }
+                        override fun request(
+                            method: String,
+                            path: String,
+                            headers: Map<String, String>,
+                            body: ByteArray?,
+                        ): BrowserHttpResponse {
+                            val cleanPath = path.substringBefore('?')
+                            if (cleanPath == "/held.css") {
+                                if (upstreamClosed.get() || Thread.currentThread().isInterrupted) {
+                                    throw IOException("closed")
+                                }
+                                heldBack.countDown()
+                                try {
+                                    letGo.await(40, TimeUnit.SECONDS)
+                                } catch (_: InterruptedException) {
+                                    Thread.currentThread().interrupt()
+                                    throw IOException("interrupted")
+                                }
+                                return BrowserHttpResponse(
+                                    status = 200,
+                                    headers = listOf("Content-Type" to "text/css"),
+                                    body = "p { margin: 1px }".encodeToByteArray(),
+                                )
+                            }
+                            if (cleanPath == pathB && failPathB.get()) {
+                                if (delayFirstFailure.compareAndSet(true, false)) {
+                                    SystemClock.sleep(500)
+                                }
+                                throw IOException("simulated bridge failure")
+                            }
+                            val stylesheet = if (hold.get() && cleanPath == pathA) {
+                                "<link rel=\"stylesheet\" href=\"/held.css\">"
+                            } else {
+                                ""
+                            }
+                            return BrowserHttpResponse(
+                                status = 200,
+                                headers = listOf("Content-Type" to "text/html; charset=utf-8"),
+                                body = "<!doctype html><html><head><title>notice:$cleanPath</title>$stylesheet</head><body><p>ok</p></body></html>"
+                                    .encodeToByteArray(),
+                            )
+                        }
+                    }
+                },
+                diag = {},
+                originKeeper = keeper,
+            )
+            sessions.add(session)
+            LiveJournalSheetSession(session)
+        }
+        try {
+            JournalLinkActivity(noticeIntent(snapshot, pathA), allowRelaunch = true).use { activity ->
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$pathA" }
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                evalInAttachedWebView("history.pushState({}, '', '/app/notifications/');")
+                composeRule.waitUntil(10_000) { noticeNonce(activity) == null }
+                evalInAttachedWebView("history.pushState({}, '', '$pathA');")
+                composeRule.waitUntil(10_000) { lastVisited.get()?.endsWith(pathA) == true }
+
+                hold.set(true)
+                activity.recreate()
+                composeRule.waitUntil(15_000) { heldBack.count == 0L }
+
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, pathB)) }
+                composeRule.waitUntil(15_000) {
+                    composeRule.onAllNodesWithTag("journalSheetFailed").fetchSemanticsNodes().isNotEmpty()
+                }
+                assertFalse("pending notice should survive bridge failure for retry", noticeNonce(activity).isNullOrBlank())
+
+                composeRule.onNodeWithTag("journalSheetClose").performClick()
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithTag("notice-not-ready").fetchSemanticsNodes().isNotEmpty() &&
+                        composeRule.onAllNodesWithTag("notificationsNoticeRetry").fetchSemanticsNodes().isNotEmpty()
+                }
+                assertFalse("pending notice must remain armed on Notifications retry screen", noticeNonce(activity).isNullOrBlank())
+
+                failPathB.set(false)
+                composeRule.onNodeWithTag("notificationsNoticeRetry").performScrollTo().performClick()
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$pathB" }
+                assertFalse(noticeNonce(activity).isNullOrBlank())
+            }
+        } finally {
+            letGo.countDown()
+            sessions.forEach { runCatching { it.stop() } }
+            keeper.clear()
+        }
+    }
+
+    @Test
+    fun noticeTap302RedirectWhilePriorPageIsHeldAndPrePaintReplaceStateRetireNotice() {
+        val pathA = "/app/notifications/${"ee".repeat(16)}"
+        val pathB = "/app/notifications/${"ff".repeat(16)}"
+        val pathC = "/app/notifications/"
+        val pathD = "/app/notifications/${"11".repeat(16)}"
+        val pathReplaceState = "/app/notifications/${"22".repeat(16)}"
+        val hold = AtomicBoolean(false)
+        val heldBack = CountDownLatch(1)
+        val letGo = CountDownLatch(1)
+        val lastVisited = AtomicReference<String?>(null)
+        val keeper = JournalBrowserOriginKeeper(JournalSheetOriginRuntimeTest.MemoryOriginStore())
+        val sessions = CopyOnWriteArrayList<JournalBrowserSession>()
+        val snapshot = committedSnapshot()
+        PhoneJournalTestHooks.pairingSnapshotOverride = snapshot
+        PhoneJournalTestHooks.noticeProbeOverride = { NoticeProbe.PageReady }
+        PhoneJournalTestHooks.onVisitedHistory = { url, _ -> lastVisited.set(url) }
+        PhoneJournalTestHooks.sessionOverride = {
+            val session = JournalBrowserSession(
+                pairing = { PairingGeneration("test-instance", "client-fp") },
+                accessStillCurrent = { true },
+                upstreamFactory = {
+                    val upstreamClosed = AtomicBoolean(false)
+                    object : JournalBrowserUpstream {
+                        override val isPoisoned: Boolean get() = upstreamClosed.get()
+                        override fun close() { upstreamClosed.set(true) }
+                        override fun request(
+                            method: String,
+                            path: String,
+                            headers: Map<String, String>,
+                            body: ByteArray?,
+                        ): BrowserHttpResponse {
+                            val cleanPath = path.substringBefore('?')
+                            if (cleanPath == "/held.css") {
+                                if (upstreamClosed.get() || Thread.currentThread().isInterrupted) {
+                                    throw IOException("closed")
+                                }
+                                heldBack.countDown()
+                                try {
+                                    letGo.await(40, TimeUnit.SECONDS)
+                                } catch (_: InterruptedException) {
+                                    Thread.currentThread().interrupt()
+                                    throw IOException("interrupted")
+                                }
+                                return BrowserHttpResponse(
+                                    status = 200,
+                                    headers = listOf("Content-Type" to "text/css"),
+                                    body = "p { margin: 1px }".encodeToByteArray(),
+                                )
+                            }
+                            return when (cleanPath) {
+                                pathB -> BrowserHttpResponse(
+                                    status = 302,
+                                    headers = listOf("Location" to pathC),
+                                    body = ByteArray(0),
+                                )
+                                pathD -> BrowserHttpResponse(
+                                    status = 302,
+                                    headers = listOf("Location" to pathA),
+                                    body = ByteArray(0),
+                                )
+                                pathReplaceState -> BrowserHttpResponse(
+                                    status = 302,
+                                    headers = listOf("Location" to "/"),
+                                    body = ByteArray(0),
+                                )
+                                "/" -> BrowserHttpResponse(
+                                    status = 200,
+                                    headers = listOf("Content-Type" to "text/html; charset=utf-8"),
+                                    body = "<!doctype html><html><head><title>notice:/app/home/</title><script>history.replaceState({}, '', '/app/home/');</script></head><body><p>home</p></body></html>"
+                                        .encodeToByteArray(),
+                                )
+                                else -> {
+                                    val stylesheet = if (hold.get() && cleanPath == pathA) {
+                                        "<link rel=\"stylesheet\" href=\"/held.css\">"
+                                    } else {
+                                        ""
+                                    }
+                                    BrowserHttpResponse(
+                                        status = 200,
+                                        headers = listOf("Content-Type" to "text/html; charset=utf-8"),
+                                        body = "<!doctype html><html><head><title>notice:$cleanPath</title>$stylesheet</head><body><p>ok</p></body></html>"
+                                            .encodeToByteArray(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                diag = {},
+                originKeeper = keeper,
+            )
+            sessions.add(session)
+            LiveJournalSheetSession(session)
+        }
+        try {
+            JournalLinkActivity(noticeIntent(snapshot, pathA), allowRelaunch = true).use { activity ->
+                composeRule.waitUntil(15_000) { noticePageTitle() == "notice:$pathA" }
+                activity.onActivity { it.dashboardLock.pageCover(false) }
+                evalInAttachedWebView("history.pushState({}, '', '/app/notifications/');")
+                composeRule.waitUntil(10_000) { noticeNonce(activity) == null }
+                evalInAttachedWebView("history.pushState({}, '', '$pathA');")
+                composeRule.waitUntil(10_000) { lastVisited.get()?.endsWith(pathA) == true }
+
+                // Case C1: prior page uncommitted (held by stylesheet), notice 302-redirects to pathC.
+                hold.set(true)
+                activity.recreate()
+                composeRule.waitUntil(15_000) { heldBack.count == 0L }
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, pathB)) }
+                composeRule.waitUntil(15_000) {
+                    noticePageTitle() == "notice:$pathC" && noticeNonce(activity) == null
+                }
+                assertNull(noticeNonce(activity))
+
+                // Case C2: notice 302-redirects back to pathA (now unheld).
+                hold.set(false)
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, pathD)) }
+                composeRule.waitUntil(15_000) {
+                    noticePageTitle() == "notice:$pathA" && noticeNonce(activity) == null
+                }
+                assertNull(noticeNonce(activity))
+
+                // Case D: notice 302-redirects to / which runs synchronous pre-paint history.replaceState('/app/home/').
+                activity.onActivity { it.deliverIntentForTest(noticeIntent(snapshot, pathReplaceState)) }
+                composeRule.waitUntil(15_000) {
+                    noticePageTitle() == "notice:/app/home/" &&
+                        noticeNonce(activity) == null &&
+                        composeRule.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+                            .fetchSemanticsNodes().isEmpty()
+                }
+                assertEquals("\"/app/home/\"", evalInAttachedWebView("location.pathname"))
+            }
+        } finally {
+            letGo.countDown()
+            sessions.forEach { runCatching { it.stop() } }
+            keeper.clear()
+        }
+    }
+
+    private fun awaitAttachedWebViewDrawn() {
+        val drawn = CountDownLatch(1)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            checkNotNull(attachedWebView()).postVisualStateCallback(
+                0,
+                object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) = drawn.countDown()
+                },
+            )
+        }
+        composeRule.waitUntil(15_000) { drawn.count == 0L }
     }
 
     private fun scopedOpenIntent(snapshot: PairingGraphSnapshot.Committed, path: String): Intent =

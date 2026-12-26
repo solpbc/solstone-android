@@ -583,6 +583,29 @@ private sealed interface BrowserPaneState {
 private fun journalTargetUrl(origin: String, path: String?): String =
     if (path != null) origin + path.removePrefix("/") else origin
 
+internal data class ExplicitNoticeNavigation(
+    val targetUrl: String,
+    val armedNoticeIntent: String?,
+    val replaceWebView: Boolean,
+)
+
+internal fun explicitNoticeNavigation(
+    origin: String,
+    validatedPath: String?,
+    noticePath: String?,
+    noticeIntent: String?,
+    continuityFenced: Boolean,
+): ExplicitNoticeNavigation {
+    val nextTarget = journalTargetUrl(origin, validatedPath)
+    val isNoticeTarget = noticeIntent != null && noticePath != null &&
+        journalTargetUrl(origin, noticePath) == nextTarget
+    return ExplicitNoticeNavigation(
+        targetUrl = nextTarget,
+        armedNoticeIntent = if (isNoticeTarget) noticeIntent else null,
+        replaceWebView = continuityFenced || isNoticeTarget,
+    )
+}
+
 internal fun journalLoadHeaders(localeTag: String? = journalLocaleHeaderValue()): Map<String, String> =
     if (localeTag.isNullOrBlank()) emptyMap() else mapOf(JOURNAL_LOCALE_HEADER to localeTag)
 
@@ -928,18 +951,18 @@ private fun JournalBrowserPane(
     fun openSessionAndShow(validatedPath: String?): Boolean {
         val current = state
         if (current is BrowserPaneState.Showing && sessionHolder.session != null) {
-            val nextTarget = journalTargetUrl(current.origin, validatedPath)
-            val wasCommitted = committed
+            val nav = explicitNoticeNavigation(
+                origin = current.origin,
+                validatedPath = validatedPath,
+                noticePath = noticePathNow.value,
+                noticeIntent = noticeIntentNow.value,
+                continuityFenced = deviceLock?.activePort?.continuity?.fenced == true,
+            )
+            val nextTarget = nav.targetUrl
             notice = null
             visitedUrl = null
             reachedNoticeIntent = null
-            armedNoticeIntent = if (wasCommitted && noticePathNow.value != null &&
-                journalTargetUrl(current.origin, noticePathNow.value) == nextTarget
-            ) {
-                noticeIntentNow.value
-            } else {
-                null
-            }
+            armedNoticeIntent = nav.armedNoticeIntent
             renderRecovery.onExplicitNavigation()
             val hadDeferredRecovery = pendingRenderRecoveryUrl != null
             pendingRenderRecoveryUrl = null
@@ -947,11 +970,15 @@ private fun JournalBrowserPane(
             val webView = liveWebView
             // A new destination may be served by an older journal or an error page.
             // Never make it inherit the old document's outstanding lock challenge.
-            val replace = deviceLock?.activePort?.continuity?.fenced == true
-            if (webView != null && !hadDeferredRecovery && !replace) {
+            // A tapped notice also gets a fresh WebView on the same live session so a
+            // prior page's late paint or history callback can never retire or mask retry.
+            if (webView != null && !hadDeferredRecovery && !nav.replaceWebView) {
                 PhoneJournalTestHooks.onLoadUrl?.invoke(nextTarget)
                 webView.loadJournalUrl(nextTarget, journalLocaleHeaderValue())
-            } else if (hadDeferredRecovery || replace) {
+            } else if (hadDeferredRecovery || nav.replaceWebView) {
+                webView?.let(::detachNoticePort)
+                liveWebView = null
+                beforeTileRecord = null
                 committed = false
                 observedCanGoBack = false
                 webViewRecoveryKey += 1
@@ -1019,16 +1046,16 @@ private fun JournalBrowserPane(
         return try {
             session.preparing(preparing)
             val origin = session.start().url
-            val targetUrl = journalTargetUrl(origin, validatedPath)
+            val nav = explicitNoticeNavigation(
+                origin = origin,
+                validatedPath = validatedPath,
+                noticePath = noticePathNow.value,
+                noticeIntent = noticeIntentNow.value,
+                continuityFenced = false,
+            )
             notice = null
-            armedNoticeIntent = if (noticePathNow.value != null &&
-                journalTargetUrl(origin, noticePathNow.value) == targetUrl
-            ) {
-                noticeIntentNow.value
-            } else {
-                null
-            }
-            state = BrowserPaneState.Showing(origin, targetUrl)
+            armedNoticeIntent = nav.armedNoticeIntent
+            state = BrowserPaneState.Showing(origin, nav.targetUrl)
             true
         } catch (_: Throwable) {
             stopActiveSession()

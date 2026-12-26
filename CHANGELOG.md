@@ -16,6 +16,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - while you're in your journal, folding or turning your device, or resizing the window, keeps your place.
 - a phone on its side now gives home the whole screen, with status one tap away.
 
+### Fixed
+
+- tapping a journal notification while another journal page is still loading no longer loses the option to try again if the notification page fails to load.
+
 ## [2.1.82] - 2026-12-26
 
 ### Changed
