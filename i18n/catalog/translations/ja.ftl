@@ -1681,7 +1681,7 @@ android.phone.source.route.fixed = { $route ->
 
 android.phone.source.watch = スマートウォッチ
 
-android.phone.status.unavailable = 状態は利用できません
+android.phone.status.unavailable = 状態を確認できません
 
 android.phone.text = テキスト
 
@@ -1963,7 +1963,7 @@ android.shelf.nothing.yet.fills.as.app = まだ何もありません。アプリ
 
 android.shelf.notifications.from.journal.need.separate = ジャーナルからの通知をこのスマートフォンで受け取るには別のアプリが必要ですが、まだインストールされていません。ntfyをインストールして一度開いてから、ここに戻ってください。
 
-android.shelf.off.until.turn.journal.encrypts = オンにするまではオフです。ジャーナルは、通知を1件ずつ、このスマートフォン専用の鍵で暗号化します。
+android.shelf.off.until.turn.journal.encrypts = オンにするまではオフです。ジャーナルは、通知を1件ずつ、このスマートフォン専用のキーで暗号化します。
 
 android.shelf.open.notification.settings = 通知設定を開く
 
@@ -2167,7 +2167,7 @@ android.source.ready.set.up = セットアップできます
 
 android.source.reason.couldn.t.reach.journal = 理由ははっきりしていません。
 
-android.source.recording.couldn.t.be.saved = 録画を保存できませんでした
+android.source.recording.couldn.t.be.saved = 画面収録を保存できませんでした
 
 android.source.resume.intake = 受け取りを再開
 
@@ -2225,7 +2225,7 @@ android.source.watch.updatesolstone = solstoneアプリをアップデート
 
 android.source.while.solstone.app.takes.photo = オンの間、solstoneアプリは背面カメラで1分ごとに写真を撮り、ジャーナルに追加します。
 
-android.source.while.solstone.app.takes.video = オンの間、solstoneアプリは選んだアプリや画面の映像を受け取ります。ほかのアプリを使っている間も続きます。映像は、ジャーナルに接続できるまでこのデバイスに残ります。
+android.source.while.solstone.app.takes.video = オンの間、solstoneアプリは選んだアプリまたは画面の映像を受け取ります。ほかのアプリを使っている間も続きます。映像は、ジャーナルに接続できるまでこのデバイスに残ります。
 
 android.status.all.caught.up = すべて最新です
 
@@ -2306,13 +2306,13 @@ android.status.waiting.confirm.journal.s.mark = ジャーナルのしるしの�
 
 android.status.waiting.sync = 同期待ち
 
-android.technical.held.remove.failed = 現在、このコピーを外せません。
+android.technical.held.remove.failed = 現在、このコピーを削除できません。
 
-android.technical.held.remove.title = このデバイスから外しますか？
+android.technical.held.remove.title = このデバイスから削除しますか？
 
 android.technical.held.section.note = このデバイスにまだ残っているコピーです。"外す"ボタンのある項目は消去できます。
 
-android.technical.held.unproven.note = もうジャーナルに送る必要はありません。このコピーは、外してよいことを確認できませんでした。
+android.technical.held.unproven.note = もうジャーナルに送る必要はありません。このコピーは、削除してよいことを確認できませんでした。
 
 android.tile.audio.label = 音声
 
@@ -2468,15 +2468,15 @@ android.wear.glow.note.clear = すっきり
 
 android.wear.glow.note.cold.or.flu = かぜやインフルエンザ
 
-android.wear.glow.note.come.back.to = あとで戻る…
+android.wear.glow.note.come.back.to = あとで振り返る…
 
-android.wear.glow.note.come.back.to.this.conversation = あとでこの会話に戻ります
+android.wear.glow.note.come.back.to.this.conversation = あとでこの会話を振り返ります
 
-android.wear.glow.note.come.back.to.this.feeling = あとでこの気持ちに戻ります
+android.wear.glow.note.come.back.to.this.feeling = あとでこの気持ちを振り返ります
 
-android.wear.glow.note.come.back.to.this.idea = あとでこのアイデアに戻ります
+android.wear.glow.note.come.back.to.this.idea = あとでこのアイデアを振り返ります
 
-android.wear.glow.note.come.back.to.this.place = あとでこの場所に戻ります
+android.wear.glow.note.come.back.to.this.place = あとでこの場所を振り返ります
 
 android.wear.glow.note.confused = 混乱
 
@@ -2810,7 +2810,7 @@ android.wear.glow.note.my.allergies.are.bad = アレルギーがひどいです
 
 android.wear.glow.note.my.back.hurts = 背中や腰が痛みます
 
-android.wear.glow.note.my.day = 一日の流れ…
+android.wear.glow.note.my.day = 1日の流れ…
 
 android.wear.glow.note.my.energy.is = 元気は…
 
@@ -3074,7 +3074,7 @@ android.wear.ready = 準備完了
 
 android.wear.relay.notice.full = スマートウォッチ → スマートフォン → ジャーナル。Googleは、自社のリレーがエンドツーエンドで暗号化されていると文書に記載しています。
 
-android.wear.relay.notice.short = Bluetoothを利用できないときは、スマートウォッチからスマートフォンへの受け渡しに、Googleの暗号化されたリレーを使うことがあります。
+android.wear.relay.notice.short = Bluetoothが利用できないときは、スマートウォッチからスマートフォンへの受け渡しに、Googleの暗号化されたリレーを使うことがあります。
 
 android.wear.row.spoken = { $label }: { $value }
 
