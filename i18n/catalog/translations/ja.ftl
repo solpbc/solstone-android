@@ -2480,7 +2480,7 @@ android.wear.glow.note.come.back.to.this.place = あとでこの場所に戻り�
 
 android.wear.glow.note.confused = 混乱
 
-android.wear.glow.note.cramps = 生理痛
+android.wear.glow.note.cramps = 月経痛
 
 android.wear.glow.note.dinner = 夕食
 
@@ -2600,7 +2600,7 @@ android.wear.glow.note.i.have.a.headache = 頭痛がします
 
 android.wear.glow.note.i.have.a.sore.throat = のどが痛みます
 
-android.wear.glow.note.i.have.cramps = 生理痛があります
+android.wear.glow.note.i.have.cramps = 月経痛があります
 
 android.wear.glow.note.i.helped.someone = 人助け
 
@@ -2802,7 +2802,7 @@ android.wear.glow.note.made.progress = 進展
 
 android.wear.glow.note.mind = 頭の中
 
-android.wear.glow.note.moment = できごと
+android.wear.glow.note.moment = 場面
 
 android.wear.glow.note.money = お金
 
@@ -2836,13 +2836,13 @@ android.wear.glow.note.my.mind.is.wandering = 気が散っています
 
 android.wear.glow.note.my.partner = パートナー
 
-android.wear.glow.note.my.period = 生理…
+android.wear.glow.note.my.period = 月経…
 
-android.wear.glow.note.my.period.ended = 生理が終わりました
+android.wear.glow.note.my.period.ended = 月経が終わりました
 
-android.wear.glow.note.my.period.is.heavy.today = 今日は生理の量が多いです
+android.wear.glow.note.my.period.is.heavy.today = 今日は月経の量が多いです
 
-android.wear.glow.note.my.period.started = 生理が始まりました
+android.wear.glow.note.my.period.started = 月経が始まりました
 
 android.wear.glow.note.my.stomach.is.upset = おなかの調子が悪いです
 
