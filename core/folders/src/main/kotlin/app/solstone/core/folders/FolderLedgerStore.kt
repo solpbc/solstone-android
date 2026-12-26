@@ -142,6 +142,7 @@ object FolderLedgerStore {
         f.photoHistoryOptedIn?.let { put("photo_history_opted_in", it) }
         f.readRemoteContents?.let { put("read_remote_contents", it) }
         if (f.unreadableStreak > 0) put("unreadable_streak", f.unreadableStreak)
+        if (f.leftNames.isNotEmpty()) put("left_names", f.leftNames)
     }
 
     private fun serializeOverlap(overlap: OverlapTarget): Map<String, Any?> = when (overlap) {
@@ -243,6 +244,12 @@ object FolderLedgerStore {
             val ev = parsePendingEvent(entry as? Map<*, *> ?: return@forEach) ?: return@forEach
             pendingList.add(ev)
         }
+        val leftNames = LinkedHashMap<String, Long>()
+        (map["left_names"] as? Map<*, *>)?.forEach { (path, ms) ->
+            if (path is String && ms is Number) {
+                leftNames[path] = ms.toLong()
+            }
+        }
         return FolderRecord(
             id = id,
             treeUri = treeUri,
@@ -268,6 +275,7 @@ object FolderLedgerStore {
             fallbackToDetails = (map["fallback_to_details"] as? Number)?.toLong() ?: 0L,
             files = filesMap,
             pending = pendingList,
+            leftNames = leftNames,
             photoPathOptedIn = map["photo_path_opted_in"] as? Boolean,
             photoInterpretation = (map["photo_interpretation"] as? String)?.let { FolderInterpretation.fromWire(it) },
             keepOriginals = map["keep_originals"] as? Boolean,

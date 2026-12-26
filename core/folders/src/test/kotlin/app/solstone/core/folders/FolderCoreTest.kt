@@ -1661,7 +1661,27 @@ private class NoteFolder(text: String, private val keepIds: Boolean = true) {
         reopen()
     }
 
-    fun next(): SegmentDelivery = checkNotNull(engine.nextDelivery(false))
+    /** What the app saved, as it is in the file. */
+    fun saved(): String = ledger.readText()
+
+    /** The next upload, prepared as the app does. A part that no longer matches its file can't go. */
+    fun nextOrNull(): SegmentDelivery? = engine.nextDelivery(false)?.also { prepare(it) }
+
+    fun next(): SegmentDelivery = checkNotNull(nextOrNull())
+
+    fun prepare(segment: SegmentDelivery): PreparedFolderUpload {
+        val parts = segment.contentFiles.mapIndexed { index, file ->
+            val bytes = file.notePayload?.toByteArray()
+                ?: checkNotNull(fs.trees[tree]?.get(file.relPath)?.bytes) { "${file.relPath} is gone" }
+            val hash = sha256Hex(bytes)
+            if (file.notePayload == null) assertEquals(file.contentHash, hash, "${file.relPath} has changed")
+            val name = "c_0${index + 1}.${extensionLower(file.relPath)}"
+            StagedPartPayload(file.eventId, name, hash, mediaTypeForPartName(name), bytes.size.toLong()) {
+                ByteArrayInputStream(bytes)
+            }
+        }
+        return prepareFolderUpload(segment, parts)
+    }
 
     fun delivered(segment: SegmentDelivery): List<Sent> {
         engine.recordOutcome(segment, DeliveryOutcome.Delivered)
@@ -1674,10 +1694,10 @@ private class NoteFolder(text: String, private val keepIds: Boolean = true) {
     fun take(): List<Sent> {
         nextWindow()
         val out = ArrayList<Sent>()
-        var segment = engine.nextDelivery(false)
+        var segment = nextOrNull()
         while (segment != null) {
             out.addAll(delivered(segment))
-            segment = engine.nextDelivery(false)
+            segment = nextOrNull()
         }
         return out
     }
@@ -1700,13 +1720,7 @@ class FolderNoteChangesTest {
         look()
         nextWindow()
         val segment = next()
-        val parts = segment.contentFiles.mapIndexed { index, file ->
-            val bytes = checkNotNull(file.notePayload).toByteArray()
-            StagedPartPayload(file.eventId, "c_0${index + 1}.md", sha256Hex(bytes), "text/markdown", bytes.size.toLong()) {
-                ByteArrayInputStream(bytes)
-            }
-        }
-        val lines = prepareFolderUpload(segment, parts).activityBytes.toString(Charsets.UTF_8)
+        val lines = prepare(segment).activityBytes.toString(Charsets.UTF_8)
             .trim().lines().map { parseJson(it) as Map<*, *> }
         assertEquals(2, lines.size)
         assertEquals("renamed", lines[0]["event"])
@@ -2030,6 +2044,30 @@ class FolderNoteChangesTest {
                 assertEquals(listOf(Sent("renamed", "a.md -> b.md", null), Sent("edited", "b.md", "two\n")), take())
                 assertEquals(0, engine.pendingCount())
             }
+
+            // The same for a document, with something new at its old name since.
+            with(NoteFolder("one\n", keepIds)) {
+                save("a.pdf", "%PDF-1.4 v1")
+                take()
+                save("a.pdf", "%PDF-1.4 v2")
+                clock.advanceMs(3_900_000L)
+                look()
+                val revised = engine.folderById(id)!!.pending.single()
+                rename("a.pdf", "b.pdf")
+                look()
+                val renamed = engine.folderById(id)!!.pending.single { it.verb == ActivityVerb.RENAMED }
+                reopenEarlierList(listOf(revised, renamed))
+                nextWindow()
+                save("a.pdf", "%PDF-1.4 new")
+                assertEquals(
+                    setOf(
+                        Sent("renamed", "a.pdf -> b.pdf", null),
+                        Sent("revised", "b.pdf", null),
+                        Sent("added", "a.pdf", null),
+                    ),
+                    take().toSet(),
+                )
+            }
         }
     }
 
@@ -2255,13 +2293,13 @@ class FolderNoteChangesTest {
             clock.advanceMs(step)
         }
         val names = ArrayList<String>()
-        var segment = engine.nextDelivery(false)
+        var segment = nextOrNull()
         while (segment != null) {
             val paths = segment.events.map { it.relPath }
             names.addAll(paths)
             val outcome = if ("bad.pdf" in paths) DeliveryOutcome.Hold else DeliveryOutcome.Delivered
             engine.recordOutcome(segment, outcome)
-            segment = engine.nextDelivery(false)
+            segment = nextOrNull()
         }
         assertEquals(listOf("c.md", "c.md", "a.md", "bad.pdf"), names)
     }
@@ -2376,6 +2414,126 @@ class FolderNoteChangesTest {
             ),
             take(),
         )
+    }
+
+    @Test
+    fun aChangeSentWithoutAnAnswerIsStillUndoneAfterARename() = with(NoteFolder("one\n")) {
+        save("a.md", "two\n")
+        nextWindow()
+        engine.recordOutcome(next(), DeliveryOutcome.Hold)
+        rename("a.md", "b.md")
+        look()
+        save("b.md", "one\n")
+        assertEquals(listOf(Sent("renamed", "a.md -> b.md", "one\n")), take())
+    }
+
+    /** Enough prose to count as a document once it has two levels of heading. */
+    private fun longNote(headings: Int): String = buildString {
+        append("# Part one\n")
+        for (n in 1..180) append("This is an ordinary sentence of prose, number $n, in a long note.\n")
+        if (headings > 1) append("## Part two\n")
+    }
+
+    @Test
+    fun aNoteThatWasADocumentForAWhileHoldsNothing() {
+        with(NoteFolder("one\n")) {
+            save("a.md", longNote(1))
+            assertEquals(listOf(Sent("edited", "a.md", longNote(1))), take())
+
+            // Undone before its one-hour wait is over.
+            save("a.md", longNote(2))
+            assertEquals(FileKind.DOCUMENT, engine.folderById(id)!!.files.getValue("a.md").kind)
+            assertEquals(emptyList<Sent>(), take())
+            save("a.md", longNote(1))
+            clock.advanceMs(3_900_000L)
+            look()
+            save("other.md", "other\n")
+            assertEquals(listOf(Sent("added", "other.md", "other\n")), take())
+            assertEquals(0, engine.pendingCount())
+
+            // Undone after it was sent without an answer: the journal may have it.
+            save("a.md", longNote(2))
+            clock.advanceMs(3_900_000L)
+            look()
+            engine.recordOutcome(next(), DeliveryOutcome.Hold)
+            save("a.md", longNote(1))
+            assertEquals(listOf(Sent("edited", "a.md", longNote(1))), take())
+        }
+
+        // Never sent, and cut short in a later window.
+        with(NoteFolder("one\n")) {
+            save("draft.md", longNote(2))
+            save("beside.md", "beside\n")
+            nextWindow()
+            save("draft.md", "short\n")
+            assertEquals(listOf(Sent("added", "draft.md", "short\n"), Sent("added", "beside.md", "beside\n")), take())
+        }
+    }
+
+    @Test
+    fun aNewNoteGoesAfterTheRemovalOfADocumentWithItsName() {
+        for (olderFile in listOf(false, true)) with(NoteFolder("one\n")) {
+            val old = clock.nowMs() - 60_000L
+            save("a.md", longNote(2))
+            clock.advanceMs(3_900_000L)
+            look()
+            assertEquals(listOf(Sent("revised", "a.md", null)), take())
+            remove("a.md")
+            look()
+            nextWindow()
+            save("a.md", "new\n", if (olderFile) old else clock.nowMs())
+            assertEquals(listOf(Sent("removed", "a.md", null), Sent("added", "a.md", "new\n")), take())
+        }
+    }
+
+    @Test
+    fun aNotePutBackWithItsOldTimeAfterItsRemovalWentIsANewChange() {
+        for (gone in listOf("removed", "renamed with text", "removed as a document")) {
+            for (offAndOn in listOf(false, true)) with(NoteFolder("one\n")) {
+                val case = "$gone, off and on: $offAndOn"
+                if (gone == "removed as a document") {
+                    save("a.md", longNote(2))
+                    clock.advanceMs(3_900_000L)
+                    look()
+                    take()
+                }
+                val fileMs = engine.folderById(id)!!.files.getValue("a.md").modifiedMs
+                if (gone == "renamed with text") {
+                    rename("a.md", "b.md")
+                    save("b.md", "one\ntwo\n")
+                } else {
+                    remove("a.md")
+                    look()
+                }
+                assertEquals(1, take().size, case)
+
+                if (offAndOn) {
+                    engine.turnOffFolder(id)
+                    engine.turnOnFolder(id)
+                }
+                reopen()
+                val putBack = clock.nowMs()
+                write("a.md", "one\n", fileMs)
+                if (offAndOn) assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+                look()
+                val back = engine.folderById(id)!!.pending.single()
+                assertTrue(back.eventMs >= putBack, case)
+                assertEquals(listOf(Sent("added", "a.md", "one\n")), take(), case)
+                assertFalse("left_names" in saved(), "something is there again")
+            }
+        }
+
+        // A newly paired journal has seen no name left.
+        with(NoteFolder("one\n")) {
+            val fileMs = engine.folderById(id)!!.files.getValue("a.md").modifiedMs
+            remove("a.md")
+            look()
+            take()
+            engine.restartSetup()
+            write("a.md", "one\n", fileMs)
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+            assertEquals(fileMs, engine.folderById(id)!!.pending.single().eventMs)
+        }
     }
 
     @Test
