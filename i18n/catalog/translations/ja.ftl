@@ -33,7 +33,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = ジャーナル
+android.about.journal.name = journal
 
 android.about.journal.unknown = ジャーナルのバージョン不明
 
@@ -51,7 +51,7 @@ android.about.line.osversion.exact = { $space }· { $os } { $version }
 
 android.about.line.whole = { $named }{ $built }{ $system }{ $architecture }
 
-android.about.may.share.change.under.terms = GNU Affero General Public Licenseバージョン3の条件に従って、共有や変更ができます。全文は下にあります。
+android.about.may.share.change.under.terms = GNU Affero General Public Licenseバージョン3の条件に従って、共有と変更ができます。全文は下にあります。
 
 android.about.open.source = オープンソース
 
@@ -127,7 +127,7 @@ android.calendar.all.phone = このスマートフォンにあるすべて
 
 android.calendar.allow.calendar = カレンダーを許可
 
-android.calendar.allow.calendar.access.preview.events = 予定をプレビューするには、カレンダーへのアクセスを許可してください。確認するまで、何も追加されません。
+android.calendar.allow.calendar.access.preview.events = 予定をプレビューするには、カレンダーへのアクセスを許可してください。確定するまで、何も追加されません。
 
 android.calendar.bringing.state.importcompleted.state.importtotal = { $done ->
        *[other] { $total }件中{ $done }件を取り込んでいます
@@ -339,7 +339,7 @@ android.folders.kind.other.desc = インストーラー、音声、動画、そ�
 
 android.folders.kind.photos = 写真
 
-android.folders.kind.photos.desc = 写真とその他の画像。
+android.folders.kind.photos.desc = 写真とそのほかの画像。
 
 android.folders.kind.screenshots = スクリーンショット
 
@@ -745,10 +745,10 @@ android.glow.remove.body = このデバイスから削除するため、ジャ�
 
 android.glow.remove.body.many = このデバイスから削除するため、ジャーナルには届きません。この操作は取り消せません。
 
-android.glow.remove.title = このglowを外しますか？
+android.glow.remove.title = このglowを削除しますか？
 
 android.glow.remove.title.count = { $count ->
-       *[other] { $count }件のglowを外しますか？
+       *[other] { $count }件のglowを削除しますか？
     }
 
 android.glow.settings.allow.access = アクセスを許可
@@ -1255,7 +1255,7 @@ android.journalmark.wordpresented = 提示
 
 android.journalmark.yes.my.journal = はい、自分のジャーナルです
 
-android.legal.english.notice.support = プライバシーポリシーは英語です。ご質問は{ $url }へお寄せください。
+android.legal.english.notice.support = プライバシーポリシーは英語です。質問がある場合は、{ $url }からお問い合わせください。
 
 android.licences.agpl30only = AGPL-3.0-only
 
@@ -1553,7 +1553,7 @@ android.pairing.scan.guidance = ジャーナルを実行しているコンピュ
 
 android.pairing.solstone.app.using.camera.right = 現在、solstoneアプリがカメラを使っています。もう一度試すか、カメラのソースをオフにしてから読み取ってください。
 
-android.pairing.something.answered.at.value.but = { $endpointport }から応答がありましたが、相手がジャーナルであることは証明されませんでした。直接またはVPN経由で、ジャーナルのネットワークに接続していることを確認して、もう一度お試しください。
+android.pairing.something.answered.at.value.but = { $endpointport }から応答がありましたが、相手が自分のジャーナルであることは証明されませんでした。直接またはVPN経由で、ジャーナルのネットワークに接続していることを確認して、もう一度お試しください。
 
 android.pairing.that.pairing.link.isn.t = そのペアリングリンクは、solstoneアプリが読み取れるものではありません。ジャーナルに新しいペアリングコードを表示して、もう一度お試しください。
 
@@ -1633,9 +1633,9 @@ android.phone.notice.perm.denied = androidで、solstoneの通知がオフにな
 
 android.phone.notice.test.failed = テスト通知を送信できませんでした。
 
-android.phone.notice.test.sent.phone = このスマートフォンにテスト通知を依頼しました。
+android.phone.notice.test.sent.phone = このスマートフォン向けのテスト通知を依頼しました。
 
-android.phone.notice.test.sent.tablet = このタブレットにテスト通知を依頼しました。
+android.phone.notice.test.sent.tablet = このタブレット向けのテスト通知を依頼しました。
 
 android.phone.notice.up.choose = 配信アプリを選択
 
