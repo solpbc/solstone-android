@@ -162,6 +162,7 @@ object FolderLedgerStore {
         "excluded_before_span" to t.excludedBeforeSpan,
         "last_sent_hash" to t.lastSentHash,
         "last_note_text" to t.lastNoteText,
+        "last_note_ms" to t.lastNoteMs,
         "pending_revision_save_ms" to t.pendingRevisionSaveMs,
         "pending_revision_hash" to t.pendingRevisionHash,
     )
@@ -277,18 +278,24 @@ object FolderLedgerStore {
 
     private fun parseTrackedFile(map: Map<*, *>): TrackedFile? {
         val relPath = map["rel_path"] as? String ?: return null
+        val modifiedMs = (map["modified_ms"] as? Number)?.toLong() ?: 0L
+        val kind = FileKind.fromWire(map["kind"] as? String)
+        val delivered = map["delivered_to_journal"] as? Boolean ?: false
         return TrackedFile(
             relPath = relPath,
             documentId = map["document_id"] as? String,
             sizeBytes = (map["size_bytes"] as? Number)?.toLong() ?: 0L,
-            modifiedMs = (map["modified_ms"] as? Number)?.toLong() ?: 0L,
+            modifiedMs = modifiedMs,
             contentHash = map["content_hash"] as? String,
-            kind = FileKind.fromWire(map["kind"] as? String),
+            kind = kind,
             delivery = DeliveryMode.fromWire(map["delivery"] as? String),
-            deliveredToJournal = map["delivered_to_journal"] as? Boolean ?: false,
+            deliveredToJournal = delivered,
             excludedBeforeSpan = map["excluded_before_span"] as? Boolean ?: false,
             lastSentHash = map["last_sent_hash"] as? String,
             lastNoteText = map["last_note_text"] as? String,
+            // Earlier versions saved only the file's own time.
+            lastNoteMs = (map["last_note_ms"] as? Number)?.toLong()
+                ?: modifiedMs.takeIf { delivered && kind == FileKind.NOTE },
             pendingRevisionSaveMs = (map["pending_revision_save_ms"] as? Number)?.toLong(),
             pendingRevisionHash = map["pending_revision_hash"] as? String,
         )

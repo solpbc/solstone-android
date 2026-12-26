@@ -168,11 +168,17 @@ private class FakeFolderFs(
         )
     }
 
+    /** Android's own storage can't tell a file that is gone from one it can't read. */
+    var goneIsUnknown = false
     var excluded = setOf<String>()
     override fun checkExists(treeUri: String, documentId: String?, relPath: String): FileExistence {
         if (relPath in excluded) return FileExistence.Excluded
         if (walkOverrides[treeUri] != null) return FileExistence.Unknown
-        return if (trees[treeUri]?.containsKey(relPath) == true) FileExistence.Present else FileExistence.Missing
+        return when {
+            trees[treeUri]?.containsKey(relPath) == true -> FileExistence.Present
+            goneIsUnknown -> FileExistence.Unknown
+            else -> FileExistence.Missing
+        }
     }
 }
 
@@ -1587,6 +1593,8 @@ class FolderExportTest {
 /** What a line says: its event, its name or `old -> new`, and any text it carries. */
 private typealias Sent = Triple<String, String, String?>
 
+private val RETRY_STEPS_MS = listOf(30_000L, 120_000L, 300_000L, 900_000L, 1_800_000L)
+
 /**
  * A folder that is on, with [text] in `a.md` already in the journal. Android's own storage gives a
  * renamed file a new id, other providers may keep it.
@@ -1599,7 +1607,7 @@ private class NoteFolder(text: String, private val keepIds: Boolean = true) {
     }
     private var nextId = 0
     val clock = TestClock(1_795_689_610_000L)
-    val fs = FakeFolderFs()
+    val fs = FakeFolderFs().apply { goneIsUnknown = !keepIds }
     var engine = FolderEngine(ledger, fs, clock)
     val id = (engine.beginSetup(tree, "Notes", "Notes", "primary:Notes") as BeginSetupResult.Started).folderId
 
@@ -1629,6 +1637,13 @@ private class NoteFolder(text: String, private val keepIds: Boolean = true) {
         engine.scanAll()
     }
 
+    /** A look that couldn't read all of the folder. */
+    fun lookPartly() {
+        fs.walkComplete = false
+        look()
+        fs.walkComplete = true
+    }
+
     fun nextWindow() = clock.advanceMs(310_000L)
 
     fun reopen() {
@@ -1636,7 +1651,12 @@ private class NoteFolder(text: String, private val keepIds: Boolean = true) {
     }
 
     /** Open the list as an earlier version saved it, without the time of the last note change. */
-    fun reopenEarlierList() {
+    fun reopenEarlierList(waiting: List<PendingEvent> = engine.folderById(id)!!.pending.toList()) {
+        engine.folderById(id)!!.pending.apply {
+            clear()
+            addAll(waiting)
+        }
+        engine.save()
         ledger.writeText(ledger.readText().replace(Regex(""","last_note_ms":(null|[0-9]+)"""), ""))
         reopen()
     }
@@ -1833,6 +1853,237 @@ class FolderNoteChangesTest {
     }
 
     @Test
+    fun aNewNoteRenamedOntoANameJustLeftEndsThere() {
+        for (keepIds in listOf(true, false)) {
+            for (inALaterWindow in listOf(false, true)) with(NoteFolder("one\n", keepIds)) {
+                save("n.md", "new\n")
+                if (inALaterWindow) nextWindow()
+                remove("a.md")
+                look()
+                rename("n.md", "a.md")
+                look()
+                assertEquals(listOf(Sent("removed", "a.md", null), Sent("added", "a.md", "new\n")), take())
+            }
+
+            with(NoteFolder("one\n", keepIds)) {
+                save("n.md", "new\n")
+                save("a.md", "one, edited\n")
+                rename("a.md", "aside.md")
+                look()
+                rename("n.md", "a.md")
+                look()
+                assertEquals(
+                    listOf(Sent("renamed", "a.md -> aside.md", "one, edited\n"), Sent("added", "a.md", "new\n")),
+                    take(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun aDeletedNoteStaysDeletedWhateverHadItsNameSince() {
+        for (keepIds in listOf(true, false)) {
+            with(NoteFolder("one\n", keepIds)) {
+                remove("a.md")
+                look()
+                save("a.md", "new\n")
+                save("a.md", "new, edited\n")
+                remove("a.md")
+                look()
+                assertEquals(listOf(Sent("removed", "a.md", null)), take())
+            }
+
+            // Another note's edit and undo at that name.
+            with(NoteFolder("one\n", keepIds)) {
+                save("c.md", "three\n")
+                take()
+                remove("c.md")
+                look()
+                rename("a.md", "c.md")
+                look()
+                save("c.md", "one, edited\n")
+                save("c.md", "one\n")
+                assertEquals(listOf(Sent("removed", "c.md", null), Sent("renamed", "a.md -> c.md", null)), take())
+            }
+
+            // Renamed, then deleted while something else is at the old name.
+            for (olderCopy in listOf(false, true)) with(NoteFolder("one\n", keepIds)) {
+                val saved = clock.nowMs()
+                rename("a.md", "b.md")
+                look()
+                remove("b.md")
+                save("a.md", "other\n", if (olderCopy) saved else clock.nowMs())
+                if (!olderCopy) {
+                    remove("a.md")
+                    look()
+                }
+                val added = if (olderCopy) listOf(Sent("added", "a.md", "other\n")) else emptyList<Sent>()
+                assertEquals(listOf(Sent("removed", "a.md", null)) + added, take())
+            }
+        }
+    }
+
+    @Test
+    fun aWaitingNoteThatMovesJustBeforeASendLeavesNothingBehind() {
+        with(NoteFolder("one\n")) {
+            save("n.md", "new\n")
+            nextWindow()
+            save("n.md", "new, edited\n")
+            rename("n.md", "moved.md")
+            assertNull(engine.nextDelivery(false))
+            rename("a.md", "n.md")
+            look()
+            assertEquals(
+                listOf(Sent("added", "moved.md", "new, edited\n"), Sent("renamed", "a.md -> n.md", null)),
+                take(),
+            )
+
+            // The same when the last look couldn't read all of the folder.
+            save("n.md", "one, edited\n")
+            lookPartly()
+            nextWindow()
+            rename("n.md", "again.md")
+            assertNull(engine.nextDelivery(false))
+            look()
+            assertEquals(listOf(Sent("renamed", "n.md -> again.md", "one, edited\n")), take())
+
+            // An undone edit doesn't come back when the note moves again.
+            rename("again.md", "b.md")
+            look()
+            nextWindow()
+            save("b.md", "undone\n")
+            lookPartly()
+            write("b.md", "one, edited\n")
+            rename("b.md", "d.md")
+            assertNull(engine.nextDelivery(false))
+            look()
+            assertEquals(listOf(Sent("renamed", "again.md -> d.md", null)), take())
+
+            // A note deleted then goes by the name the journal knows.
+            rename("d.md", "e.md")
+            save("e.md", "last\n")
+            lookPartly()
+            nextWindow()
+            remove("e.md")
+            assertNull(engine.nextDelivery(false))
+            look()
+            assertEquals(listOf(Sent("removed", "d.md", null)), take())
+
+            // A document's waiting change is found again too.
+            save("a.pdf", "%PDF-1.4")
+            take()
+            save("a.pdf", "%PDF-1.4 more")
+            clock.advanceMs(3_900_000L)
+            look()
+            assertEquals(1, engine.pendingCount())
+            lookPartly()
+            rename("a.pdf", "b.pdf")
+            assertNull(engine.nextDelivery(false))
+            look()
+            assertEquals(listOf(Sent("renamed", "a.pdf -> b.pdf", null), Sent("revised", "b.pdf", null)), take())
+        }
+
+        // A new note is at the old name, so the journal's copy is no longer the moved one's.
+        with(NoteFolder("one\n")) {
+            rename("a.md", "b.md")
+            look()
+            save("a.md", "new\n")
+            lookPartly()
+            nextWindow()
+            rename("b.md", "c.md")
+            assertEquals(listOf(Sent("added", "a.md", "new\n")), delivered(next()))
+            look()
+            assertEquals(listOf(Sent("added", "c.md", "one\n")), take())
+        }
+    }
+
+    @Test
+    fun whatAnEarlierVersionLeftBehindHoldsNothing() {
+        for (keepIds in listOf(true, false)) {
+            // Renamed and back, both kept. The note had the other name only for a moment.
+            with(NoteFolder("one\n", keepIds)) {
+                rename("a.md", "b.md")
+                look()
+                val there = engine.folderById(id)!!.pending.last()
+                rename("b.md", "a.md")
+                look()
+                val now = clock.nowMs()
+                val back = there.copy(id = "back", relPath = "a.md", previousPath = "b.md", eventMs = now, observedMs = now)
+                reopenEarlierList(listOf(there, back))
+                nextWindow()
+                save("a.md", "two\n")
+                assertEquals(listOf(Sent("renamed", "b.md -> a.md", null), Sent("edited", "a.md", "two\n")), take())
+                assertEquals(0, engine.pendingCount())
+            }
+
+            // Edited, then renamed: the text stayed at the old name.
+            with(NoteFolder("one\n", keepIds)) {
+                save("a.md", "two\n")
+                val edit = engine.folderById(id)!!.pending.last()
+                rename("a.md", "b.md")
+                look()
+                val renamed = engine.folderById(id)!!.pending.last()
+                reopenEarlierList(listOf(edit, renamed.copy(delivery = DeliveryMode.METADATA_ONLY, notePayload = null)))
+                nextWindow()
+                look()
+                assertEquals(listOf(Sent("renamed", "a.md -> b.md", null), Sent("edited", "b.md", "two\n")), take())
+                assertEquals(0, engine.pendingCount())
+            }
+        }
+    }
+
+    @Test
+    fun aNewerNoteAnEarlierVersionSentFirstSurvivesTheOldOnesRemoval() = with(NoteFolder("one\n")) {
+        rename("a.md", "b.md")
+        look()
+        nextWindow()
+        save("a.md", "new\n")
+        val folder = engine.folderById(id)!!
+        folder.pending.removeAll { it.verb != ActivityVerb.RENAMED }
+        folder.files["a.md"] = folder.files.getValue("a.md").copy(deliveredToJournal = true)
+        remove("b.md")
+        look()
+        assertEquals(emptyList<Sent>(), take())
+    }
+
+    @Test
+    fun aNewlyPairedJournalGetsANoteWhoseRenameWasWaiting() {
+        for (sentBeforeSetup in listOf(false, true)) with(NoteFolder("one\n")) {
+            rename("a.md", "b.md")
+            look()
+            engine.restartSetup()
+            if (sentBeforeSetup) assertEquals(listOf(Sent("renamed", "a.md -> b.md", null)), take())
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+            assertEquals(listOf(Sent("added", "b.md", "one\n")), take())
+        }
+    }
+
+    @Test
+    fun importProgressFinishesWhenAWaitingNoteChanges() {
+        fun finishes(name: String, text: String, change: NoteFolder.() -> Unit) = with(NoteFolder("one\n")) {
+            // It is the only note left to bring in.
+            remove("a.md")
+            look()
+            take()
+            write("old.md", "old\n", clock.nowMs() - 86_400_000L)
+            engine.restartSetup()
+            engine.confirmFolder(id, FolderSpan.ALL)
+            assertEquals(1L, engine.folderById(id)!!.backfillTotal)
+            change()
+            look()
+            assertEquals(listOf(Sent("added", name, text)), take())
+            assertEquals(0L, engine.folderById(id)!!.backfillTotal)
+        }
+        finishes("new.md", "old\n") { rename("old.md", "new.md") }
+        finishes("old.md", "edited\n") { write("old.md", "edited\n", clock.nowMs() - 86_399_000L) }
+        // Renamed just before it goes, which leaves nothing waiting until the next look.
+        finishes("new.md", "old\n") {
+            rename("old.md", "new.md")
+            assertNull(engine.nextDelivery(false))
+        }
+    }
+
+    @Test
     fun aNewNoteAtTheOldNameWaitsForARenameThatIsLeftOut() = with(NoteFolder("one\n")) {
         rename("a.md", "b.md")
         look()
@@ -1889,11 +2140,10 @@ class FolderNoteChangesTest {
             // Part of the folder can't be read, so the next look couldn't say where it went.
             save("b.md", "three\n")
             nextWindow()
-            fs.walkComplete = false
-            look()
+            lookPartly()
             remove("b.md")
             assertNull(engine.nextDelivery(false))
-            assertEquals(0, engine.pendingCount())
+            assertEquals(if (keepIds) 0 else 1, engine.pendingCount())
         }
     }
 
@@ -1972,7 +2222,7 @@ class FolderNoteChangesTest {
         nextWindow()
         save("a.md", "A\n")
         nextWindow()
-        for (step in listOf(30_000L, 120_000L, 300_000L, 900_000L, 1_800_000L)) {
+        for (step in RETRY_STEPS_MS) {
             val both = next()
             assertEquals(listOf("a.md", "bad.pdf"), both.events.map { it.relPath })
             engine.recordOutcome(both, DeliveryOutcome.Hold)
@@ -1983,6 +2233,36 @@ class FolderNoteChangesTest {
             assertEquals(listOf(Sent("edited", "a.md", text)), delivered(next()))
         }
         assertEquals(listOf(Sent("added", "bad.pdf", null)), take())
+    }
+
+    @Test
+    fun aNewNoteIsntHeldByAFailingWindowTwoChangesBack() = with(NoteFolder("one\n")) {
+        save("c.md", "three\n")
+        take()
+        save("bad.pdf", "%PDF-1.4")
+        remove("c.md")
+        look()
+        rename("a.md", "c.md")
+        look()
+        nextWindow()
+        save("a.md", "new\n")
+        nextWindow()
+        for (step in RETRY_STEPS_MS) {
+            val all = next()
+            assertEquals(3, all.events.size)
+            engine.recordOutcome(all, DeliveryOutcome.Hold)
+            clock.advanceMs(step)
+        }
+        val names = ArrayList<String>()
+        var segment = engine.nextDelivery(false)
+        while (segment != null) {
+            val paths = segment.events.map { it.relPath }
+            names.addAll(paths)
+            val outcome = if ("bad.pdf" in paths) DeliveryOutcome.Hold else DeliveryOutcome.Delivered
+            engine.recordOutcome(segment, outcome)
+            segment = engine.nextDelivery(false)
+        }
+        assertEquals(listOf("c.md", "c.md", "a.md", "bad.pdf"), names)
     }
 
     @Test
@@ -2067,6 +2347,34 @@ class FolderNoteChangesTest {
             delivered(sending)
             assertEquals(listOf(Sent("edited", "a.md", "A\n")), take())
         }
+    }
+
+    @Test
+    fun aChangeSentWithoutAnAnswerIsFollowedNotRewritten() = with(NoteFolder("one\n")) {
+        // An undone edit: the journal may have it, so the text goes again.
+        save("a.md", "two\n")
+        var later = clock.nowMs() + 1_000L
+        nextWindow()
+        engine.recordOutcome(next(), DeliveryOutcome.Hold)
+        save("a.md", "one\n", later)
+        assertEquals(listOf(Sent("edited", "a.md", "one\n")), take())
+
+        // A rename with its text: a later edit gets its own line.
+        rename("a.md", "b.md")
+        save("b.md", "two\n")
+        save("a.md", "new\n")
+        later = clock.nowMs() + 1_000L
+        nextWindow()
+        engine.recordOutcome(next(), DeliveryOutcome.Hold)
+        save("b.md", "three\n", later)
+        assertEquals(
+            listOf(
+                Sent("renamed", "a.md -> b.md", "two\n"),
+                Sent("added", "a.md", "new\n"),
+                Sent("edited", "b.md", "three\n"),
+            ),
+            take(),
+        )
     }
 
     @Test

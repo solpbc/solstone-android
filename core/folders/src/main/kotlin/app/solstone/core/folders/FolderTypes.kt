@@ -361,6 +361,8 @@ data class TrackedFile(
     val excludedBeforeSpan: Boolean,
     val lastSentHash: String? = null,
     val lastNoteText: String? = null,
+    /** The time of the last note change the journal acknowledged. It ignores an older one. */
+    val lastNoteMs: Long? = null,
     val pendingRevisionSaveMs: Long? = null,
     val pendingRevisionHash: String? = null,
 )
