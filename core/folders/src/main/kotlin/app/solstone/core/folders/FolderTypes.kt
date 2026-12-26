@@ -432,9 +432,8 @@ data class FolderRecord(
     val lastWalkComplete: Boolean = false,
 ) {
     /**
-     * Local cold-start-safe guard: once opted in with Photos enabled, keep photos metadata-only
-     * locally whenever the journal capability is `true` OR `null` (unknown on cold start before
-     * network discovery). Only an explicit `false` falls back to legacy inline photo uploads.
+     * Whether photos go by the shared path, or may once the journal is asked: `null` is an answer it
+     * hasn't given yet. Only an explicit `false` means the ordinary photo uploads.
      */
     fun usesSharedPhotoPathLocally(journalSupportsFolderPhotos: Boolean?): Boolean =
         kinds.photos && photoPathOptedIn == true && journalSupportsFolderPhotos != false

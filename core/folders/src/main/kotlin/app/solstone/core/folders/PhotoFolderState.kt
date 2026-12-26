@@ -263,15 +263,24 @@ data class PhotoMetadataProbeResult(
 )
 
 /**
- * Pre-opt-in excluded file tracked by path, document ID, and `(sizeBytes, modifiedMs)` so renames
- * stay excluded across both opaque-ID providers and AOSP path-derived `ExternalStorageProvider` IDs.
+ * The id a file keeps when it is renamed. Many providers, the usual one for phone storage among them,
+ * use its path instead, which says nothing about where it went.
  */
+private fun lastingIdOf(documentId: String?, relPath: String): String? =
+    documentId?.takeUnless { it == relPath || it.endsWith("/$relPath") || it.endsWith(":$relPath") }
+
+private val WalkedPhotoFile.lastingId: String? get() = lastingIdOf(documentId, relPath)
+
+/** A photo that was in the folder when photo choices were turned on, so it stays out of them. */
 data class PreOptInEntry(
-    var relPath: String,
-    var documentId: String? = null,
+    val relPath: String,
+    val documentId: String? = null,
+    /** Rules out files that can't be this one. It never says that one is. */
     val sizeBytes: Long = 0L,
     val modifiedMs: Long = 0L,
 ) {
+    val lastingId: String? get() = lastingIdOf(documentId, relPath)
+
     fun toJsonMap(): Map<String, Any?> = linkedMapOf<String, Any?>(
         "rel_path" to relPath,
         "size_bytes" to sizeBytes,
@@ -281,6 +290,9 @@ data class PreOptInEntry(
     }
 
     companion object {
+        fun of(file: WalkedPhotoFile): PreOptInEntry =
+            PreOptInEntry(file.relPath, file.documentId, file.sizeBytes, file.mtimeMs)
+
         fun fromJson(raw: Any?): PreOptInEntry? {
             val map = asJsonMap(raw) ?: return null
             val rel = asJsonString(map["rel_path"]) ?: return null
@@ -477,6 +489,8 @@ class PhotoFolderState(
     val items: TreeMap<String, TrackedPhotoItem> = TreeMap(),
     val rejectedHeaders: TreeMap<String, Pair<Long, Long>> = TreeMap(),
     val preOptInExcluded: MutableList<PreOptInEntry> = ArrayList(),
+    /** What the folder already held isn't fully known yet, so every photo seen is held out. */
+    var inventoryOwed: Boolean = false,
     var scanCompleted: Boolean = false,
     var needsFullScan: Boolean = true,
     var walkPending: Boolean = false,
@@ -527,7 +541,8 @@ class PhotoFolderState(
             items.forEach { (k, v) -> put(k, v.deepCopy()) }
         },
         rejectedHeaders = TreeMap(rejectedHeaders),
-        preOptInExcluded = preOptInExcluded.mapTo(ArrayList()) { it.copy() },
+        preOptInExcluded = ArrayList(preOptInExcluded),
+        inventoryOwed = inventoryOwed,
         scanCompleted = scanCompleted,
         needsFullScan = needsFullScan,
         walkPending = walkPending,
@@ -586,6 +601,7 @@ class PhotoFolderState(
         if (preOptInExcluded.isNotEmpty()) {
             root["pre_opt_in_excluded"] = preOptInExcluded.map { it.toJsonMap() }
         }
+        if (inventoryOwed) root["inventory_owed"] = true
         pendingInitialRange?.let { root["pending_initial_range"] = it.toJsonValue() }
         pendingRange?.let {
             root["pending_range"] = it.toJsonValue()
@@ -653,22 +669,18 @@ class PhotoFolderState(
 
     /**
      * Configure an existing folder opting into the shared photo path prospectively without
-     * bringing in pre-existing files. Captures path, document ID, size, and mtime so renames
-     * cannot leak excluded files into `scan/changes`.
+     * bringing in pre-existing files. Unless [complete] says that [existing] is all of them, every
+     * photo seen is held out until one look has seen the whole folder.
      */
     fun optInExistingFolder(
         existing: Iterable<PreOptInEntry>,
-        @Suppress("UNUSED_PARAMETER") keepOriginals: Boolean = false,
-        @Suppress("UNUSED_PARAMETER") hasFacet: Boolean = false,
+        complete: Boolean = true,
         paused: Boolean = false,
     ) {
-        val seen = HashSet<String>()
+        inventoryOwed = !complete
+        val known = existing.distinctBy { it.relPath }
         preOptInExcluded.clear()
-        for (entry in existing) {
-            if (seen.add(entry.relPath)) {
-                preOptInExcluded.add(entry.copy())
-            }
-        }
+        preOptInExcluded.addAll(known)
         items.clear()
         pendingRemovedIds.clear()
         pendingWanted.clear()
@@ -708,6 +720,7 @@ class PhotoFolderState(
      */
     fun scanOlderPhotos() {
         preOptInExcluded.clear()
+        inventoryOwed = false
         bootstrapZeroScanPending = false
         items.values.forEach { it.deferredPostOptIn = false }
         needsFullScan = true
@@ -721,6 +734,7 @@ class PhotoFolderState(
 
     fun unlockHistory(range: RangeSpec) {
         preOptInExcluded.clear()
+        inventoryOwed = false
         bootstrapZeroScanPending = false
         items.values.forEach { it.deferredPostOptIn = false }
         needsFullScan = true
@@ -851,13 +865,14 @@ class PhotoFolderState(
     fun isPreOptInExcluded(relPath: String): Boolean =
         preOptInExcluded.any { it.relPath == relPath }
 
+    fun hasHeldOutPhotoHistory(): Boolean = inventoryOwed || preOptInExcluded.isNotEmpty()
+
     fun hasItemsProbedWithoutMediaLocation(): Boolean =
         items.values.any { it.probedWithoutMediaLocation }
 
     /**
      * Plan bounded metadata probes for a walk WITHOUT performing any file opens.
-     * Updates `preOptInExcluded` renames by `documentId` first and unique `(sizeBytes, mtimeMs)`
-     * on complete listings so renaming pre-existing files never leaks them into discovery.
+     * Held-out photos follow their renames first, so none leaks into discovery.
      */
     fun planMetadataProbes(
         allWalkedFiles: List<WalkedPhotoFile>,
@@ -866,7 +881,7 @@ class PhotoFolderState(
         completeListing: Boolean = true,
         mediaLocationAccessNow: Boolean = false,
     ): List<PhotoMetadataProbeRequest> {
-        reconcilePreOptInRenames(allWalkedFiles, completeListing)
+        followHeldOut(allWalkedFiles, completeListing)
 
         val allPaths = allWalkedFiles.map { it.relPath }
         val sidecarMap = pairXmpSidecars(allPaths)
@@ -955,7 +970,7 @@ class PhotoFolderState(
         completeListing: Boolean,
         allowRemote: Boolean,
     ): Boolean {
-        var changed = reconcilePreOptInRenames(allWalkedFiles, completeListing)
+        var changed = followHeldOut(allWalkedFiles, completeListing)
 
         val allPaths = allWalkedFiles.map { it.relPath }
         val exportHint = detectRecognizedExport(allPaths)
@@ -1300,62 +1315,68 @@ class PhotoFolderState(
         return changed
     }
 
-    private fun reconcilePreOptInRenames(
-        allWalkedFiles: List<WalkedPhotoFile>,
-        completeListing: Boolean,
-    ): Boolean {
-        if (preOptInExcluded.isEmpty()) return false
-        var changed = false
-        val presentPaths = allWalkedFiles.mapTo(HashSet()) { it.relPath }
-        val trackedPaths = items.values.mapTo(HashSet()) { it.relPath }
-        val claimedPaths = preOptInExcluded.mapTo(HashSet()) { it.relPath }
+    /**
+     * Follow the held-out photos through a listing, before anything new is looked for in it. Returns
+     * `true` if persisted state changed.
+     *
+     * One keeps its place through renames, and a new file under its old name is free only when the
+     * listing shows the old one as another photo. A [completeListing] missed nothing, so one that is
+     * gone from it frees its name.
+     */
+    fun followHeldOut(walked: List<WalkedPhotoFile>, completeListing: Boolean): Boolean {
+        if (!hasHeldOutPhotoHistory()) return false
+        val tracked = items.values.mapTo(HashSet()) { it.relPath }
+        val at = walked.associateBy { it.relPath }
+        val byId = HashMap<String, MutableList<WalkedPhotoFile>>()
+        for (file in walked) file.lastingId?.let { byId.getOrPut(it) { ArrayList(1) }.add(file) }
 
-        // Pass 1: exact documentId match (opaque-ID providers).
-        val walkedByDocId = HashMap<String, MutableList<WalkedPhotoFile>>()
-        for (file in allWalkedFiles) {
-            val docId = file.documentId ?: continue
-            walkedByDocId.getOrPut(docId) { ArrayList(1) }.add(file)
+        val held = LinkedHashMap<Pair<String, String?>, PreOptInEntry>()
+        fun hold(file: WalkedPhotoFile) {
+            held[file.relPath to file.lastingId] = PreOptInEntry.of(file)
         }
+        // The sizes of those that went missing, and whether one could be back with another id.
+        val lost = HashMap<Long, Boolean>()
         for (entry in preOptInExcluded) {
-            if (entry.relPath in presentPaths) continue
-            val docId = entry.documentId ?: continue
-            val renamed = walkedByDocId[docId]?.firstOrNull {
-                it.relPath !in trackedPaths && it.relPath !in claimedPaths
+            val id = entry.lastingId
+            val here = at[entry.relPath]
+            // More than one name can be the same file. Any of them may be the old one.
+            val found = id?.let { byId[it] }.orEmpty()
+            found.forEach(::hold)
+            // An original kept beside an edited photo, under a name that isn't a photo's, leaves the
+            // name to the edit of the same photo.
+            val isElsewhere = found.none { it.relPath == entry.relPath } &&
+                found.any { isStillPhotoExt(it.extension) }
+            // Its name may be there with another file under it.
+            if (found.isEmpty() && entry.sizeBytes > 0L &&
+                (here == null || here.lastingId != null || here.sizeBytes != entry.sizeBytes)
+            ) {
+                lost[entry.sizeBytes] = lost[entry.sizeBytes] == true || id == null
             }
-            if (renamed != null) {
-                claimedPaths.remove(entry.relPath)
-                entry.relPath = renamed.relPath
-                entry.documentId = renamed.documentId
-                claimedPaths.add(renamed.relPath)
-                changed = true
+            when {
+                isElsewhere && (here == null || here.lastingId != null) -> Unit
+                // Saved in place as a new file: follow that one from here.
+                here != null && (completeListing || id == null || here.lastingId == id) -> hold(here)
+                here == null && found.isEmpty() && completeListing -> Unit
+                // The old one may be somewhere this listing missed. Follow both.
+                else -> {
+                    here?.let(::hold)
+                    held.putIfAbsent(entry.relPath to id, entry)
+                }
             }
+        }
+        for (file in walked) {
+            if (file.relPath in tracked || file.isScreenshot || !isStillPhotoExt(file.extension)) continue
+            val hadNoId = lost[file.sizeBytes]
+            if (inventoryOwed || (hadNoId != null && (hadNoId || file.lastingId == null))) hold(file)
         }
 
-        // Pass 2: on complete listings, unique `(sizeBytes, modifiedMs)` correlation handles
-        // AOSP ExternalStorageProvider where renaming changes both relPath AND documentId.
-        if (completeListing) {
-            val missingEntries = preOptInExcluded.filter { it.relPath !in presentPaths && it.sizeBytes > 0L }
-            if (missingEntries.isNotEmpty()) {
-                val missingBySig = missingEntries.groupBy { it.sizeBytes to it.modifiedMs }
-                val unmatchedNew = allWalkedFiles.filter {
-                    it.sizeBytes > 0L && it.relPath !in trackedPaths && it.relPath !in claimedPaths
-                }
-                val newBySig = unmatchedNew.groupBy { it.sizeBytes to it.mtimeMs }
-                for ((sig, entriesWithSig) in missingBySig) {
-                    if (entriesWithSig.size != 1) continue
-                    val candidatesWithSig = newBySig[sig] ?: continue
-                    if (candidatesWithSig.size != 1) continue
-                    val entry = entriesWithSig[0]
-                    val renamed = candidatesWithSig[0]
-                    claimedPaths.remove(entry.relPath)
-                    entry.relPath = renamed.relPath
-                    entry.documentId = renamed.documentId
-                    claimedPaths.add(renamed.relPath)
-                    changed = true
-                }
-            }
-        }
-        return changed
+        val settled = inventoryOwed && completeListing
+        val next = held.values.toList()
+        if (!settled && next == preOptInExcluded) return false
+        preOptInExcluded.clear()
+        preOptInExcluded.addAll(next)
+        if (settled) inventoryOwed = false
+        return true
     }
 
     /**
@@ -2128,10 +2149,20 @@ class PhotoFolderState(
             return fromJsonText(text)
         }
 
-        fun fromJsonText(text: String): PhotoFolderState {
-            val root = runCatching { parseJson(text) as? Map<*, *> }.getOrNull() ?: return PhotoFolderState()
-            val schema = asJsonInt(root["schema"]) ?: return PhotoFolderState()
-            if (schema != PHOTO_STATE_SCHEMA) return PhotoFolderState()
+        fun fromJsonText(text: String): PhotoFolderState = parse(text) ?: PhotoFolderState()
+
+        /** The state for an opted-in folder whose own is gone, so all its photos may be older ones. */
+        fun lost(firstId: Long): PhotoFolderState = PhotoFolderState(nextSeq = firstId).apply {
+            optInExistingFolder(emptyList(), complete = false)
+            activateNextScan = false
+            initialSeedState = InitialSetupSeedState.RECONCILE
+        }
+
+        /** The state saved in [text], or `null` when it makes no sense. */
+        fun parse(text: String): PhotoFolderState? {
+            val root = runCatching { parseJson(text) as? Map<*, *> }.getOrNull() ?: return null
+            val schema = asJsonInt(root["schema"]) ?: return null
+            if (schema != PHOTO_STATE_SCHEMA) return null
 
             val items = TreeMap<String, TrackedPhotoItem>()
             asJsonMap(root["items"])?.forEach { (k, v) ->
@@ -2216,6 +2247,7 @@ class PhotoFolderState(
                 items = items,
                 rejectedHeaders = rejected,
                 preOptInExcluded = preOptIn,
+                inventoryOwed = asJsonBoolean(root["inventory_owed"]) ?: false,
                 scanCompleted = scanCompleted,
                 needsFullScan = asJsonBoolean(root["needs_full_scan"]) ?: true,
                 walkPending = asJsonBoolean(root["walk_pending"]) ?: false,

@@ -5109,6 +5109,129 @@ class PhotoFolderAndroidTest {
         }
     }
 
+    /** A session over one folder on the phone, with no journal to ask unless a test delivers to one. */
+    private inner class TripFolder {
+        private val app = ApplicationProvider.getApplicationContext<Context>()
+        private val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FTrip")
+        private val ledgerFile = File(temp.newFolder(), "ledger.json")
+        private val startMs = 1_795_837_800_000L
+        val clock = TestAndroidClock(startMs)
+        val provider = FakeSafPhotoProvider(temp.newFolder(), "primary:DCIM/Trip").apply {
+            attachInfo(app, ProviderInfo().apply {
+                authority = tree.authority
+                exported = false
+                applicationInfo = app.applicationInfo
+            })
+        }
+        val photos = mapOf("one.jpg" to makeSampleJpeg(orientation = 1), "two.jpg" to makeSampleJpeg(orientation = 6))
+
+        fun openSession() = FoldersSession(
+            context = app,
+            wishOn = { true },
+            setEnabled = { true },
+            ownerStopped = { false },
+            onQueued = {},
+            onChanged = {},
+            clock = clock,
+            ledgerFile = ledgerFile,
+            safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            photoSettleMs = 0L,
+        )
+
+        fun setUp(session: FoldersSession, server: PlHttpClient): String {
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-trip"))
+            session.addFolder(tree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val id = session.ui.folders.single().id
+            session.confirm(id, FolderSpan.TODAY)
+            waitUntil("folder on") { session.ui.folders.single().mode == FolderMode.ON }
+            return id
+        }
+
+        fun saveNoteAndPhotos(session: FoldersSession, id: String) {
+            val savedMs = startMs + 10_000L
+            for ((name, bytes) in photos) {
+                provider.put("primary:DCIM/Trip/$name", name, "image/jpeg", bytes, savedMs, flags = 0)
+            }
+            provider.put("primary:DCIM/Trip/a.md", "a.md", "text/markdown", "# Trip\n".toByteArray(), savedMs, flags = 0)
+            clock.now = savedMs + 5_000L
+            session.checkNow(id)
+            waitUntil("all three waiting") { session.ui.pendingCount == 3 }
+            clock.now = savedMs + 400_000L
+        }
+
+        fun assertOnlyDetailsOfPhotosSent(server: FakePhotoJournalServer) {
+            val sent = server.legacyFolderIngestBodies.joinToString("\n")
+            assertTrue("a.md" in sent)
+            for ((name, bytes) in photos) {
+                assertTrue(name in sent)
+                assertFalse("$name was sent whole", sha256Hex(bytes) in sent)
+            }
+        }
+    }
+
+    @Test
+    fun turningPhotoChoicesOnWhileAnUploadIsPreparedTakesThePhotosOutOfIt() {
+        // Before the second photo is read, and once both were but before the upload leaves.
+        for (afterReading in listOf(false, true)) {
+            val folder = TripFolder()
+            val session = folder.openSession()
+            try {
+                val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+                folder.saveNoteAndPhotos(session, id)
+
+                val second = "primary:DCIM/Trip/two.jpg"
+                val opensBefore = folder.provider.opensFor(second)
+                val sender = Thread.currentThread()
+                val turnedOn = AtomicBoolean(false)
+                folder.provider.queryHook = {
+                    val isMoment = !afterReading || folder.provider.opensFor(second) > opensBefore
+                    if (Thread.currentThread() === sender && isMoment && turnedOn.compareAndSet(false, true)) {
+                        session.optInFolderPhotos(id)
+                    }
+                }
+                val server = FakePhotoJournalServer("dev-trip")
+                assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-trip"))
+                assertTrue(turnedOn.get())
+                assertEquals(if (afterReading) 1 else 0, folder.provider.opensFor(second) - opensBefore)
+                folder.assertOnlyDetailsOfPhotosSent(server)
+            } finally {
+                session.close()
+            }
+        }
+    }
+
+    @Test
+    fun photosSavedOfflineGoAsDetailsOnceTheJournalAnswersInTheSameSession() {
+        val folder = TripFolder()
+        val server = FakePhotoJournalServer("dev-trip")
+        val first = folder.openSession()
+        val id = try {
+            folder.setUp(first, server)
+        } finally {
+            first.close()
+        }
+        val session = folder.openSession()
+        try {
+            folder.saveNoteAndPhotos(session, id)
+            val offline = object : PlHttpClient {
+                override fun request(
+                    method: String,
+                    path: String,
+                    headers: Map<String, String>,
+                    body: ByteArray?,
+                    maxResponseBytes: Int,
+                ): HttpResponse = throw IOException("offline")
+            }
+            runCatching { session.deliverStage(offline, { true }, "fp-trip") }
+            assertEquals(3, session.ui.pendingCount)
+            session.deliverStage(server, { true }, "fp-trip")
+            folder.assertOnlyDetailsOfPhotosSent(server)
+        } finally {
+            session.close()
+        }
+    }
+
     @Test
     fun pausedFolderWithholdsScanDetailsSurvivesConfigureRecoveryMidScanAndMidChangesPause() {
         val app = ApplicationProvider.getApplicationContext<Context>()

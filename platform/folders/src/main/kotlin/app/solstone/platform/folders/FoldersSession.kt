@@ -48,13 +48,11 @@ import app.solstone.core.folders.PhotoIoSnapshot
 import app.solstone.core.folders.PhotoMetadataProbeResult
 import app.solstone.core.folders.PhotoRouteOutcome
 import app.solstone.core.folders.PhotoUploadOutcome
-import app.solstone.core.folders.PreOptInEntry
 import app.solstone.core.folders.RangeSpec
 import app.solstone.core.folders.SegmentDelivery
 import app.solstone.core.folders.StagedPartPayload
 import app.solstone.core.folders.SupportedFetchResult
 import app.solstone.core.folders.SystemFolderClock
-import app.solstone.core.folders.WalkOutcome
 import app.solstone.core.folders.WantedNonCopyStatus
 import app.solstone.core.folders.WantedPreparationOutcome
 import app.solstone.core.folders.extensionLower
@@ -541,13 +539,7 @@ class FoldersSession(
     /** Prospective/future-only opt-in to the shared folder-photo path for an existing folder. */
     fun optInFolderPhotos(folderId: String) {
         checks.submit {
-            val rec = engine.folderById(folderId) ?: return@submit
-            val extraExisting = if (rec.mode != FolderMode.SETTING_UP) {
-                collectLivePreOptInEntries(rec.treeUri)
-            } else {
-                emptyList()
-            }
-            if (engine.optInFolderPhotos(folderId, extraExisting)) {
+            if (engine.optInFolderPhotos(folderId)) {
                 checks.scheduleBackground()
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
@@ -560,13 +552,7 @@ class FoldersSession(
     /** Enables or disables the shared folder-photo path in both setup and steady states. */
     fun setPhotoPathOptedIn(folderId: String, optedIn: Boolean) {
         checks.submit {
-            val rec = engine.folderById(folderId) ?: return@submit
-            val extraExisting = if (optedIn && rec.mode != FolderMode.SETTING_UP) {
-                collectLivePreOptInEntries(rec.treeUri)
-            } else {
-                emptyList()
-            }
-            if (!engine.setPhotoPathOptedIn(folderId, optedIn, extraExisting)) return@submit
+            if (!engine.setPhotoPathOptedIn(folderId, optedIn)) return@submit
             val updated = engine.folderById(folderId)
             val pair = if (updated != null && updated.mode == FolderMode.SETTING_UP) {
                 engine.previewFolderWithItems(folderId, updated.selectedSpan)
@@ -895,7 +881,10 @@ class FoldersSession(
                         else -> return FolderStageResult.RETRY
                     }
                 }
+                requireStillWaiting(delivery)
                 uploadPreparedFolderSegment(client, prepared)
+            } catch (_: StaleDelivery) {
+                continue
             } catch (excluded: ExcludedCompanion) {
                 if (checks.blocking(15) {
                         engine.excludePending(delivery.folderId, excluded.documentId)
@@ -2288,28 +2277,6 @@ class FoldersSession(
         return true
     }
 
-    private fun collectLivePreOptInEntries(treeUri: String): List<PreOptInEntry> {
-        val walk = runCatching { fs.walk(treeUri) }.getOrNull() as? WalkOutcome.Ok ?: return emptyList()
-        val out = ArrayList<PreOptInEntry>(walk.files.size + walk.photoPlaceholders.size)
-        for (f in walk.files) {
-            if (app.solstone.core.folders.isStillPhotoExt(
-                    app.solstone.core.folders.extensionLower(f.relPath),
-                )
-            ) {
-                out.add(PreOptInEntry(f.relPath, f.documentId, f.sizeBytes, f.modifiedMs))
-            }
-        }
-        for (p in walk.photoPlaceholders) {
-            if (app.solstone.core.folders.isStillPhotoExt(
-                    app.solstone.core.folders.extensionLower(p.relPath),
-                )
-            ) {
-                out.add(PreOptInEntry(p.relPath, p.documentId, p.sizeBytes, p.modifiedMs))
-            }
-        }
-        return out
-    }
-
     private fun photoStatMatchesQueuedEvent(
         delivery: SegmentDelivery,
         eventId: String,
@@ -2320,6 +2287,11 @@ class FoldersSession(
         val live = fs.stat(delivery.treeUri, documentId, relPath) ?: return false
         return live.sizeBytes == queued.metadata.sizeBytes &&
             live.modifiedMs == queued.metadata.modifiedMs
+    }
+
+    /** Checked right before a file is read and right before an upload leaves. */
+    private fun requireStillWaiting(delivery: SegmentDelivery) {
+        if (checks.blocking(10) { engine.isStillWaiting(delivery) } != true) throw StaleDelivery()
     }
 
     private fun stageCompanionParts(
@@ -2353,6 +2325,7 @@ class FoldersSession(
                 )
                 nextIndex++
             } else if (item.needsImageConvert) {
+                requireStillWaiting(delivery)
                 val rawFile = File(stageDir, "raw_$nextIndex.${origExt ?: "img"}")
                 val copiedHash = fs.copyToFileAndHash(
                     delivery.treeUri,
@@ -2401,6 +2374,7 @@ class FoldersSession(
                     }
                 }
             } else {
+                requireStillWaiting(delivery)
                 val ext = origExt ?: "bin"
                 val partName = String.format(Locale.ROOT, "c_%02d.%s", nextIndex, ext)
                 val staged = File(stageDir, partName)

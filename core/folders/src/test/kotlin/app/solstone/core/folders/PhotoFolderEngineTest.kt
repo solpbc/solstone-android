@@ -544,7 +544,10 @@ class PhotoFolderEngineTest {
         assertEquals(shaBefore, fs.sha256Calls, "cold-start capability==null must never hash photo.jpg")
         val seg2 = engine2.nextDelivery(appPaused = false)!!
         assertTrue(seg2.contentFiles.none { it.kind == FileKind.PHOTO })
-        assertTrue(seg2.events.any { it.relPath == "photo2.jpg" && it.delivery == DeliveryMode.METADATA_ONLY })
+        assertFalse(seg2.events.any { it.relPath == "photo2.jpg" }, "photo2.jpg waits for the journal's answer")
+        engine2.setJournalSupportsFolderPhotos(true)
+        val seg3 = engine2.nextDelivery(appPaused = false)!!
+        assertTrue(seg3.events.any { it.relPath == "photo2.jpg" && it.delivery == DeliveryMode.METADATA_ONLY })
     }
 
     @Test
@@ -891,7 +894,7 @@ class PhotoFolderEngineTest {
         fs.remove(PRIMARY_MIXED_TREE, "old2.jpg")
         fs.put(PRIMARY_MIXED_TREE, "renamed_old2.jpg", old2, modifiedMs = old2Mtime, docId = "opaque-doc-2")
         // Plus one genuine post-opt-in arrival:
-        val arrival = buildSyntheticJpeg(width = 800, height = 600, dateTimeOriginal = "2026:07:15 10:00:00")
+        val arrival = buildSyntheticJpeg(width = 800, height = 600, dateTimeOriginal = "2026:07:15 10:00:00") + ByteArray(64)
         fs.put(PRIMARY_MIXED_TREE, "new_arrival.jpg", arrival, modifiedMs = clock.nowMs() - 120_000L, docId = "primary:Work/new_arrival.jpg")
 
         engine.scanAll(folderId)
@@ -1360,17 +1363,18 @@ class PhotoFolderEngineTest {
         assertEquals(ConfirmResult.Ok, setupEngine.confirmFolder(idA, FolderSpan.LAST_30_DAYS))
         assertEquals(ConfirmResult.Ok, setupEngine.confirmFolder(idB, FolderSpan.LAST_30_DAYS))
 
-        // Cold-start engine reload (journalSupportsFolderPhotos == null) scans locally and queues pending walks;
-        // discovering capability null -> true must preserve both epoch and pending walks!
+        // Cold-start engine reload (journalSupportsFolderPhotos == null) scans locally without queueing photo reads;
+        // discovering capability null -> true must preserve the epoch, and the next look queues them.
         val engine = FolderEngine(ledgerFile, fs, clock)
         assertNull(engine.journalSupportsFolderPhotos)
         engine.scanAll()
-        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
+        assertFalse(idA in engine.pendingPhotoWalkFolderIds())
         val epochBeforeDiscovery = engine.photoAuthEpoch(idA)
         val epochBInitial = engine.photoAuthEpoch(idB)
         engine.setJournalSupportsFolderPhotos(true)
         assertEquals(epochBeforeDiscovery, engine.photoAuthEpoch(idA), "cold-start null -> true must preserve epoch")
-        assertTrue(idA in engine.pendingPhotoWalkFolderIds(), "cold-start null -> true must preserve pending walk")
+        engine.scanAll()
+        assertTrue(idA in engine.pendingPhotoWalkFolderIds())
         // Idempotent true -> true preserves epoch and pending walk.
         engine.setJournalSupportsFolderPhotos(true)
         assertEquals(epochBeforeDiscovery, engine.photoAuthEpoch(idA), "idempotent true -> true must preserve epoch")
@@ -1534,7 +1538,7 @@ class PhotoFolderEngineTest {
         assertTrue(engine.setPhotoPathOptedIn(idA, false))
         val eOpt3 = engine.photoAuthEpoch(idA)
         assertTrue(eOpt3 > eOpt2)
-        assertTrue(engine.optInFolderPhotos(idA, extraExisting = emptyList()))
+        assertTrue(engine.optInFolderPhotos(idA))
         val eOpt4 = engine.photoAuthEpoch(idA)
         assertTrue(eOpt4 > eOpt3)
 
@@ -1693,7 +1697,7 @@ class PhotoFolderEngineTest {
         assertTrue(engine.setPhotoPathOptedIn(folderId, false))
         val turnOffEpoch1 = engine.photoAuthEpoch(folderId)
         assertTrue(folderId in engine.pendingPhotoTurnOffs())
-        assertTrue(engine.optInFolderPhotos(folderId, extraExisting = emptyList()))
+        assertTrue(engine.optInFolderPhotos(folderId))
         assertFalse(folderId in engine.pendingPhotoTurnOffs())
         assertTrue(engine.setPhotoPathOptedIn(folderId, false))
         val turnOffEpoch2 = engine.photoAuthEpoch(folderId)
@@ -1960,7 +1964,7 @@ class PhotoFolderEngineTest {
         //    clears pendingInitialRange without falling back to range="none", and explicit unlockPhotoHistory
         //    sends explicit "range" (NOT "widen_range", which would 400 collection_no_chosen_range).
         assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1"), plan = explicitNonePlan))
-        assertTrue(engine.optInFolderPhotos(folderId, extraExisting = emptyList()))
+        assertTrue(engine.optInFolderPhotos(folderId))
         val optInScan = engine.nextPhotoFullScanPlan(folderId, "Pixel")!!
         val priorUnchosenStatus = PhotoCollectionStatus(
             contractVersion = 1,
@@ -3506,5 +3510,300 @@ class PhotoFolderEngineTest {
             val resetCfg = engine.nextPhotoConfigurePlan(folderId, appPaused = false)!!
             assertTrue(engine.markPhotoConfigureApplied(folderId, fakeStatus(folderId, "dev-1", state = PhotoCollectionState.PAUSED), plan = resetCfg))
         }
+    }
+
+    // ── Photo choices ───────────────────────────────────────────────────────
+
+    /** A confirmed folder, opened again before the journal has been asked anything. */
+    private inner class ChoicesFolder(photoChoicesOn: Boolean = true, olderPhoto: String? = null) {
+        private val dir = tempDir()
+        private val ledgerFile = File(dir, "ledger.json")
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val edge = TestPhotoEdge(fs)
+        var engine = FolderEngine(ledgerFile, fs, clock)
+        val id: String
+        val stateFile: File
+        val unreadStateFile: File
+        val record get() = engine.folderById(id)!!
+        val state get() = engine.photoState(id)!!
+        val offersOlderPhotos get() = engine.summaries(false).single().hasHeldOutPhotoHistory
+
+        init {
+            olderPhoto?.let { fs.put(PRIMARY_MIXED_TREE, it, "jpeg".toByteArray(), clock.nowMs() - 40L * DAY_MS) }
+            engine.setJournalSupportsFolderPhotos(photoChoicesOn)
+            id = (engine.beginSetup(PRIMARY_MIXED_TREE, "Trip", "Trip", "primary:Work") as BeginSetupResult.Started).folderId
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+            assertEquals(if (photoChoicesOn) true else null, record.photoPathOptedIn)
+            stateFile = File(dir, "photos/$id.json")
+            unreadStateFile = File(dir, "photos/$id.json.unread")
+            open(null)
+        }
+
+        fun open(answer: Boolean?) {
+            engine = FolderEngine(ledgerFile, fs, clock)
+            answer?.let(engine::setJournalSupportsFolderPhotos)
+        }
+
+        /** The document id is the file's path unless [docId] is given, as for most folders on a phone. */
+        fun save(name: String, text: String, docId: String = "primary:Work/$name") {
+            fs.put(PRIMARY_MIXED_TREE, name, text.toByteArray(), clock.nowMs(), docId)
+            clock.advanceMs(120_000L)
+        }
+
+        fun rename(from: String, to: String) {
+            val file = fs.trees.getValue(PRIMARY_MIXED_TREE).getValue(from)
+            fs.remove(PRIMARY_MIXED_TREE, from)
+            val docId = if (file.documentId == "primary:Work/$from") "primary:Work/$to" else file.documentId
+            fs.put(PRIMARY_MIXED_TREE, to, file.bytes, file.modifiedMs, docId)
+        }
+
+        /** Every file sent, and whether its bytes went. */
+        fun sendAll(): List<Pair<String, Boolean>> {
+            clock.advanceMs(310_000L)
+            return generateSequence { engine.nextDelivery(appPaused = false) }.flatMap { segment ->
+                engine.recordOutcome(segment, DeliveryOutcome.Delivered)
+                val withBytes = segment.contentFiles.map { it.eventId }
+                segment.events.map { it.relPath to (it.id in withBytes) }
+            }.toList()
+        }
+
+        /** The photos a look would ask about, which are the ones not held out. */
+        fun newPhotos(): List<String> {
+            engine.scanAll(id)
+            return engine.planPendingPhotoProbes(id)?.second?.map { it.relPath }.orEmpty()
+        }
+    }
+
+    @Test
+    fun optedInPhotosWaitUnreadUntilTheJournalSaysHowTheyGo() {
+        for ((answer, bytesGo) in listOf(true to false, false to true)) {
+            val folder = ChoicesFolder()
+            folder.save("a.jpg", "jpeg")
+            folder.save("a.md", "note\n")
+            folder.engine.scanAll()
+            folder.save("a.jpg", "jpeg, edited")
+            folder.engine.scanAll()
+            folder.rename("a.jpg", "b.jpg")
+            folder.engine.scanAll()
+            assertTrue(folder.fs.sha256Paths.none { it.endsWith(".jpg") })
+            assertEquals(listOf("a.md" to true), folder.sendAll(), "only the photo waits")
+            assertTrue(folder.engine.hasPendingPhotoSyncWork(appPaused = false), "the journal still has to be asked")
+
+            folder.open(null)
+            folder.engine.scanAll()
+            assertEquals(emptyList<Pair<String, Boolean>>(), folder.sendAll())
+            assertEquals(listOf("b.jpg"), folder.record.pending.map { it.relPath })
+
+            folder.engine.setJournalSupportsFolderPhotos(answer)
+            folder.engine.scanAll()
+            assertEquals(listOf("b.jpg" to bytesGo), folder.sendAll())
+        }
+
+        // A folder without photo choices sends its photos whatever is known.
+        for (answer in listOf(null, false, true)) {
+            val folder = ChoicesFolder(photoChoicesOn = false)
+            folder.open(answer)
+            folder.save("a.jpg", "jpeg")
+            folder.engine.scanAll()
+            assertEquals(listOf("a.jpg" to true), folder.sendAll())
+        }
+    }
+
+    @Test
+    fun anEditedPhotoThatWentAsDetailsNeedsNoAnswer() {
+        val folder = ChoicesFolder()
+        folder.open(true)
+        folder.save("a.jpg", "jpeg")
+        folder.engine.scanAll()
+        assertEquals(listOf("a.jpg" to false), folder.sendAll())
+        folder.open(null)
+        folder.save("a.jpg", "jpeg, edited")
+        folder.engine.scanAll()
+        assertEquals(listOf("a.jpg" to false), folder.sendAll())
+    }
+
+    @Test
+    fun turningPhotoChoicesOnChangesWaitingPhotosOnlyOnceTheJournalHasSaidYes() {
+        for ((answer, bytesGo) in listOf(true to false, false to true)) {
+            for (askedFirst in listOf(true, false)) {
+                val folder = ChoicesFolder(photoChoicesOn = false)
+                folder.save("a.jpg", "jpeg")
+                folder.engine.scanAll()
+                if (askedFirst) folder.engine.setJournalSupportsFolderPhotos(answer)
+                assertTrue(folder.engine.optInFolderPhotos(folder.id))
+                if (!askedFirst) {
+                    assertEquals(emptyList<Pair<String, Boolean>>(), folder.sendAll())
+                    folder.engine.setJournalSupportsFolderPhotos(answer)
+                }
+                assertEquals(listOf("a.jpg" to bytesGo), folder.sendAll())
+            }
+        }
+    }
+
+    @Test
+    fun aWaitingPhotoFromBeforeTheChosenDaysGoesWhenMoreAreChosen() {
+        val folder = ChoicesFolder(olderPhoto = "old.jpg")
+        assertTrue(folder.record.files.getValue("old.jpg").excludedBeforeSpan)
+        assertEquals(ConfirmResult.Ok, folder.engine.confirmFolder(folder.id, FolderSpan.ALL))
+        assertEquals(emptyList<Pair<String, Boolean>>(), folder.sendAll())
+        folder.engine.setJournalSupportsFolderPhotos(false)
+        assertEquals(listOf("old.jpg" to true), folder.sendAll())
+    }
+
+    @Test
+    fun photosAlreadyThereStayHeldOutWhenTheFolderCantBeListedWhole() {
+        for (listsPart in listOf(false, true)) {
+            val folder = ChoicesFolder(photoChoicesOn = false)
+            folder.open(true)
+            folder.save("a.jpg", "jpeg a", docId = "1")
+            folder.save("b.jpg", "jpeg bb", docId = "2")
+            folder.fs.walkComplete = false
+            if (!listsPart) folder.fs.walkOverrides[PRIMARY_MIXED_TREE] = WalkOutcome.Unreadable
+            assertTrue(folder.engine.optInFolderPhotos(folder.id))
+            assertTrue(folder.offersOlderPhotos, "even with nothing listed yet")
+            folder.fs.walkOverrides.clear()
+
+            // Still can't see all of it, then can. Nothing there by then is new.
+            folder.open(true)
+            folder.save("c.jpg", "jpeg ccc", docId = "3")
+            assertEquals(emptyList<String>(), folder.newPhotos())
+            folder.fs.walkComplete = true
+            assertEquals(emptyList<String>(), folder.newPhotos())
+            assertTrue(folder.offersOlderPhotos)
+
+            folder.open(true)
+            folder.save("d.jpg", "jpeg dddd", docId = "4")
+            assertEquals(listOf("d.jpg"), folder.newPhotos())
+        }
+    }
+
+    @Test
+    fun olderPhotosCanBeScannedWhilePartOfTheFolderCantBeRead() {
+        val folder = ChoicesFolder(photoChoicesOn = false)
+        folder.open(true)
+        folder.fs.put(PRIMARY_MIXED_TREE, "a.jpg", buildSyntheticJpeg(), folder.clock.nowMs() - DAY_MS)
+        folder.fs.walkComplete = false
+        assertTrue(folder.engine.optInFolderPhotos(folder.id))
+        assertNotNull(folder.engine.nextPhotoFullScan(folder.id, "Pixel"))
+        folder.engine.markPhotoFullScanCompleted(folder.id, fakeStatus(folder.id))
+        folder.engine.markPhotoConfigureApplied(folder.id, fakeStatus(folder.id))
+        assertEquals(emptyList<String>(), folder.newPhotos())
+
+        assertTrue(folder.offersOlderPhotos)
+        assertTrue(folder.engine.scanOlderPhotos(folder.id))
+        folder.open(true)
+        assertFalse(folder.offersOlderPhotos)
+        folder.engine.scanAll()
+        runPendingPhotoProbes(folder.engine, folder.edge)
+        assertEquals(1L, folder.engine.nextPhotoFullScan(folder.id, "Pixel")?.first?.totalItems)
+    }
+
+    @Test
+    fun aPhotoSavedAfterChoicesWereTurnedOnIsNewEvenOffline() {
+        val folder = ChoicesFolder(photoChoicesOn = false)
+        folder.save("old.jpg", "jpeg", docId = "1")
+        assertTrue(folder.engine.optInFolderPhotos(folder.id))
+
+        // While the journal can't be asked, a rename is still followed.
+        folder.rename("old.jpg", "moved.jpg")
+        folder.engine.scanAll()
+        folder.save("old.jpg", "another", docId = "2")
+        folder.engine.scanAll()
+        folder.open(true)
+        assertEquals(listOf("old.jpg"), folder.newPhotos())
+        assertTrue(folder.state.isPreOptInExcluded("moved.jpg"))
+
+        // Deleted, and its name used again later.
+        folder.fs.remove(PRIMARY_MIXED_TREE, "moved.jpg")
+        folder.engine.scanAll()
+        folder.newPhotos()
+        folder.save("moved.jpg", "a later one", docId = "3")
+        assertEquals(setOf("old.jpg", "moved.jpg"), folder.newPhotos().toSet())
+    }
+
+    @Test
+    fun lostPhotoStateHoldsOutWhatIsThereAndKeepsItsBytes() {
+        for (damaged in listOf(null, """{"schema":99}""")) {
+            val folder = ChoicesFolder()
+            assertTrue(folder.stateFile.isFile)
+            if (damaged != null) folder.stateFile.writeText(damaged) else folder.stateFile.delete()
+            folder.save("old.jpg", "jpeg")
+            repeat(2) {
+                folder.open(true)
+                assertEquals(emptyList<String>(), folder.newPhotos())
+                assertTrue(folder.state.isPreOptInExcluded("old.jpg"))
+            }
+            assertEquals(damaged, folder.unreadStateFile.takeIf { it.exists() }?.readText())
+
+            // The journal may know the first ids already.
+            folder.fs.put(PRIMARY_MIXED_TREE, "new.jpg", buildSyntheticJpeg(), folder.clock.nowMs() - 60_000L)
+            folder.engine.scanAll()
+            runPendingPhotoProbes(folder.engine, folder.edge)
+            assertEquals(listOf("new.jpg"), folder.state.items.values.map { it.relPath })
+            assertFalse("fp-1" in folder.state.items)
+
+            assertTrue(folder.engine.scanOlderPhotos(folder.id))
+            assertFalse(folder.offersOlderPhotos)
+            folder.engine.setPhotoPathOptedIn(folder.id, false)
+            assertFalse(folder.unreadStateFile.exists())
+        }
+    }
+
+    @Test
+    fun photoStateThatCantBeReadJustNowIsLeftAloneUntilItCan() {
+        val folder = ChoicesFolder()
+        val aside = File(folder.stateFile.parentFile.parentFile, "kept.json")
+        // A folder where the file should be can't be read as one.
+        assertTrue(folder.stateFile.renameTo(aside) && folder.stateFile.mkdir())
+        folder.open(true)
+        folder.save("new.jpg", "jpeg")
+        folder.save("a.md", "note\n")
+        repeat(2) { folder.engine.scanAll() }
+        assertNull(folder.engine.photoState(folder.id))
+        assertEquals(listOf("a.md" to true), folder.sendAll())
+        assertTrue(folder.stateFile.isDirectory && !folder.unreadStateFile.exists())
+
+        assertTrue(folder.stateFile.delete() && aside.renameTo(folder.stateFile))
+        assertEquals(listOf("new.jpg"), folder.newPhotos())
+        assertFalse(folder.offersOlderPhotos)
+        assertEquals(listOf("new.jpg" to false), folder.sendAll())
+
+        // A new choice doesn't wait for it.
+        assertTrue(folder.stateFile.delete() && folder.stateFile.mkdir())
+        folder.open(true)
+        assertTrue(folder.engine.setPhotoKeepOriginals(folder.id, true))
+        assertTrue(folder.offersOlderPhotos)
+        assertTrue(folder.stateFile.isFile && folder.unreadStateFile.isDirectory)
+    }
+
+    @Test
+    fun photoIdsDontStartAgainWhenChoicesAreTurnedOffAndOn() {
+        val folder = ChoicesFolder()
+        folder.open(true)
+        folder.engine.setPhotoPathOptedIn(folder.id, false)
+        assertTrue(folder.engine.optInFolderPhotos(folder.id))
+        folder.fs.put(PRIMARY_MIXED_TREE, "new.jpg", buildSyntheticJpeg(), folder.clock.nowMs() - 60_000L)
+        folder.engine.scanAll()
+        runPendingPhotoProbes(folder.engine, folder.edge)
+        assertEquals(listOf("new.jpg"), folder.state.items.values.map { it.relPath })
+        assertFalse("fp-1" in folder.state.items)
+    }
+
+    @Test
+    fun photoChoicesThatCantBeSavedStayOff() {
+        val folder = ChoicesFolder(photoChoicesOn = false)
+        folder.open(true)
+        folder.save("a.jpg", "jpeg")
+        folder.engine.scanAll()
+        val blocker = File(folder.stateFile.parentFile, "${folder.stateFile.name}.tmp")
+        assertTrue(blocker.mkdirs())
+        assertFalse(folder.engine.optInFolderPhotos(folder.id))
+        assertNull(folder.record.photoPathOptedIn)
+        assertNull(folder.engine.photoState(folder.id))
+        assertEquals(listOf("a.jpg" to true), folder.sendAll())
+        assertTrue(blocker.delete())
+        assertTrue(folder.engine.optInFolderPhotos(folder.id))
+        assertTrue(folder.state.isPreOptInExcluded("a.jpg"))
     }
 }

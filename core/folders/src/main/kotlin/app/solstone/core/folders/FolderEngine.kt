@@ -4,6 +4,10 @@
 package app.solstone.core.folders
 
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 import java.util.TreeSet
 
@@ -112,11 +116,11 @@ fun resolvePhotoAuthStatus(
 fun isStillPhotoExt(ext: String?): Boolean =
     ext != null && ext.lowercase(Locale.ROOT) in SUPPORTED_STILL_EXTENSIONS
 
-private fun FolderRecord.applyKindChoices(sharedPhotoPathLocal: Boolean) {
+private fun FolderRecord.applyKindChoices(sharedPhotoPath: Boolean) {
     val entries = pending.listIterator()
     while (entries.hasNext()) {
         val event = entries.next()
-        if (sharedPhotoPathLocal && event.kind == FileKind.PHOTO && event.delivery == DeliveryMode.CONTENT) {
+        if (sharedPhotoPath && event.kind == FileKind.PHOTO && event.delivery == DeliveryMode.CONTENT) {
             entries.set(event.copy(delivery = DeliveryMode.METADATA_ONLY, contentHash = null, notePayload = null))
             continue
         }
@@ -234,7 +238,8 @@ private fun changeMs(fileMs: Long, last: Long?, nowMs: Long): Long {
  * - 63-part chunking per segment upload
  * - `refused_files` fallback to details-only (`part: null`)
  * - pause without skipping (changes queue while paused and deliver on resume)
- * - shared photo-collection state, cold-start-safe photo interception, and delayed-write settling
+ * - shared photo-collection state, photos that wait until the journal says how they go, and
+ *   delayed-write settling
  * - A new pairing keeps the granted folder and its waiting changes, and restarts setup.
  */
 class FolderEngine(
@@ -248,12 +253,15 @@ class FolderEngine(
     private val loadedLedger: LoadedLedger = FolderLedgerStore.loadLedger(ledgerFile)
     private val folders: MutableList<FolderRecord> = loadedLedger.folders.mapTo(ArrayList()) {
         it.copy(name = boundedFolderName(it.name)).also { record ->
-            record.applyKindChoices(record.usesSharedPhotoPathLocally(null))
+            record.applyKindChoices(sharedPhotoPath = false)
             dateAfterRemovals(record)
         }.withoutStaleContent()
     }
     private val pendingPhotoTurnOffs: MutableSet<String> = loadedLedger.pendingPhotoTurnOffs
     private val photoStates: MutableMap<String, PhotoFolderState> = LinkedHashMap()
+
+    /** Folders whose photo state can't be read just now. Their photos wait until it can. */
+    private val unreadPhotos: MutableSet<String> = HashSet()
     private val pendingPhotoWalks: MutableMap<String, PendingPhotoWalk> = LinkedHashMap()
     private val photoSettlingDeadlinesMs: MutableMap<String, Long> = LinkedHashMap()
     private var nextPhotoWalkId: Long = 1L
@@ -291,7 +299,7 @@ class FolderEngine(
     ): Boolean {
         if (photoAuthEpoch(folderId) != expectedEpoch) return false
         val folder = folderById(folderId) ?: return false
-        if (!folder.sharedPhotoPathNetwork()) return false
+        if (!folder.sharedPhotoPathActive()) return false
         if (folder.mode != FolderMode.ON && folder.mode != FolderMode.PAUSED) return false
         val ps = photoStates[folderId] ?: return false
         if (requireScanMetadata && !requirePixelDelivery) {
@@ -327,12 +335,67 @@ class FolderEngine(
         return File(photosStateDir, "$folderId.json")
     }
 
+    /** Photo state that makes no sense is kept beside the one that replaces it. */
+    private fun unreadPhotoStateFile(file: File): File = File(file.parentFile, "${file.name}.unread")
+
     private fun loadPhotoStates() {
         for (folder in folders) {
-            val file = photoStateFile(folder.id) ?: continue
-            if (file.isFile) {
-                photoStates[folder.id] = PhotoFolderState.loadFromFile(file)
+            try {
+                loadPhotoState(folder)?.let { photoStates[folder.id] = it }
+            } catch (_: IOException) {
+                unreadPhotos.add(folder.id)
             }
+        }
+    }
+
+    /** What is saved about a folder's photos. Throws when it can't be read just now. */
+    private fun loadPhotoState(folder: FolderRecord): PhotoFolderState? {
+        val file = photoStateFile(folder.id) ?: return null
+        val isOptedIn = folder.photoPathOptedIn == true
+        val bytes = try {
+            Files.readAllBytes(file.toPath())
+        } catch (_: NoSuchFileException) {
+            // Nothing is kept for a folder until its setup is confirmed with photos on.
+            val isLost = isOptedIn && folder.mode != FolderMode.SETTING_UP && folder.kinds.photos
+            return if (isLost) lostPhotoState() else null
+        } catch (e: IOException) {
+            if (isOptedIn) throw e
+            return null
+        }
+        val state = PhotoFolderState.parse(bytes.toString(Charsets.UTF_8))
+        if (state != null || !isOptedIn) return state
+        setAsidePhotoState(file)
+        return lostPhotoState()
+    }
+
+    private fun setAsidePhotoState(file: File) {
+        runCatching {
+            Files.move(file.toPath(), unreadPhotoStateFile(file).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    private fun lostPhotoState(): PhotoFolderState = PhotoFolderState.lost(firstId = clock.nowMs())
+
+    /**
+     * Read a folder's photo state again if it couldn't be read before. A new choice about the folder
+     * doesn't wait for it: what still can't be read is set aside.
+     */
+    private fun readPhotosAgain(folderId: String, isChoice: Boolean) {
+        if (folderId !in unreadPhotos) return
+        val folder = folderById(folderId) ?: return
+        val state = try {
+            loadPhotoState(folder)
+        } catch (_: IOException) {
+            if (!isChoice) return
+            photoStateFile(folderId)?.let(::setAsidePhotoState)
+            lostPhotoState()
+        }
+        unreadPhotos.remove(folderId)
+        if (state != null) photoStates[folderId] = state
+        // What waited meanwhile was queued without knowing how photos go.
+        if (folder.sharedPhotoPathActive()) {
+            folder.applyKindChoices(sharedPhotoPath = true)
+            save()
         }
     }
 
@@ -342,7 +405,8 @@ class FolderEngine(
         for (entry in entries) {
             if (!entry.isFile) continue
             val name = entry.name
-            val id = if (name.endsWith(".json")) name.removeSuffix(".json") else null
+            val state = name.removeSuffix(".unread")
+            val id = if (state.endsWith(".json")) state.removeSuffix(".json") else null
             if (id == null || id !in live) {
                 runCatching { entry.delete() }
             }
@@ -358,20 +422,45 @@ class FolderEngine(
     private fun deletePhotoStateFile(folderId: String) {
         val file = photoStateFile(folderId) ?: return
         runCatching { file.delete() }
+        runCatching { unreadPhotoStateFile(file).delete() }
     }
 
     private fun FolderRecord.sharedPhotoPathLocal(): Boolean =
         usesSharedPhotoPathLocally(journalSupportsFolderPhotos)
 
-    private fun FolderRecord.sharedPhotoPathNetwork(): Boolean =
-        usesSharedPhotoPathOnNetwork(journalSupportsFolderPhotos)
+    private fun FolderRecord.sharedPhotoPathActive(): Boolean =
+        id !in unreadPhotos && usesSharedPhotoPathOnNetwork(journalSupportsFolderPhotos)
+
+    /**
+     * An opted-in folder's photos wait here unread until the journal says whether it takes folder
+     * photos, because that decides how they may go. They wait too while what is saved about them can't
+     * be read.
+     */
+    private fun FolderRecord.holdsPhotos(): Boolean =
+        photoPathOptedIn == true && (journalSupportsFolderPhotos == null || id in unreadPhotos)
+
+    private fun PendingEvent.isPhotoContent(): Boolean =
+        kind == FileKind.PHOTO && delivery == DeliveryMode.CONTENT
 
     private fun FolderRecord.effectiveDelivery(kind: FileKind, rawDelivery: DeliveryMode): DeliveryMode =
-        if (sharedPhotoPathLocal() && kind == FileKind.PHOTO && rawDelivery == DeliveryMode.CONTENT) {
+        if (sharedPhotoPathActive() && kind == FileKind.PHOTO && rawDelivery == DeliveryMode.CONTENT) {
             DeliveryMode.METADATA_ONLY
         } else {
             rawDelivery
         }
+
+    /** The hash of the bytes a change would send. A photo that waits for the journal isn't read. */
+    private fun contentHashOf(
+        folder: FolderRecord,
+        file: WalkedFile,
+        kind: FileKind,
+        delivery: DeliveryMode,
+        noteBytes: ByteArray?,
+    ): String? = when {
+        delivery != DeliveryMode.CONTENT || (kind == FileKind.PHOTO && folder.holdsPhotos()) -> null
+        noteBytes != null -> sha256Hex(noteBytes)
+        else -> fs.sha256Hex(folder.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
+    }
 
     private fun FolderRecord.usesDelayedPhotoSettle(): Boolean =
         sharedPhotoPathLocal() ||
@@ -437,10 +526,10 @@ class FolderEngine(
                         photoInterpretation = f.photoInterpretation
                             ?: suggestFolderInterpretation(f.treeUri, f.canonicalPath),
                     )
-                    updated.applyKindChoices(updated.sharedPhotoPathLocal())
+                    updated.applyKindChoices(updated.sharedPhotoPathActive())
                     folders[i] = updated
                     changed = true
-                } else if (f.sharedPhotoPathLocal()) {
+                } else if (f.usesSharedPhotoPathOnNetwork(true)) {
                     val before = f.pending.count { it.kind == FileKind.PHOTO && it.delivery == DeliveryMode.CONTENT }
                     f.applyKindChoices(true)
                     val after = f.pending.count { it.kind == FileKind.PHOTO && it.delivery == DeliveryMode.CONTENT }
@@ -586,13 +675,14 @@ class FolderEngine(
 
     fun setKinds(folderId: String, kinds: FolderKinds): Boolean {
         if (!kinds.anySelected()) return false
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val prev = folders[idx]
         val wasPhotos = prev.kinds.photos
         val photoOptedIn = prev.photoPathOptedIn == true
         val updated = prev.copy(kinds = kinds, preview = null)
-        updated.applyKindChoices(updated.sharedPhotoPathLocal())
+        updated.applyKindChoices(updated.sharedPhotoPathActive())
         folders[idx] = updated
         if (wasPhotos != kinds.photos) {
             bumpPhotoAuthEpoch(folderId)
@@ -615,7 +705,7 @@ class FolderEngine(
                 }
             } else if (!wasPhotos && kinds.photos) {
                 pendingPhotoTurnOffs.remove(folderId)
-                val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
+                val ps = photoStates.getOrPut(folderId) { newPhotoState() }
                 ps.needsFullScan = true
                 ps.walkPending = true
                 ps.activateNextScan = true
@@ -644,89 +734,79 @@ class FolderEngine(
 
     /**
      * Prospective/future-only opt-in to the shared folder-photo path.
-     * For an existing configured folder (`mode != SETTING_UP`), snapshots all pre-existing files
-     * into `preOptInExcluded` so historical photos remain untouched until explicit [unlockPhotoHistory].
+     * For an existing configured folder (`mode != SETTING_UP`), holds out every photo that is already
+     * there until explicit [scanOlderPhotos] or [unlockPhotoHistory]. Returns `false`, with nothing
+     * changed, when the choice can't be saved.
      */
-    fun optInFolderPhotos(
-        folderId: String,
-        extraExisting: List<PreOptInEntry> = emptyList(),
-    ): Boolean {
+    fun optInFolderPhotos(folderId: String): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val current = folders[idx]
-        pendingPhotoTurnOffs.remove(folderId)
+        val previous = photoStates[folderId]?.deepCopy()
+        if (current.mode != FolderMode.SETTING_UP) {
+            val listing = runCatching { fs.walk(current.treeUri) }.getOrNull() as? WalkOutcome.Ok
+            val photos = listing?.let { it.files + it.photoPlaceholders }.orEmpty().filter {
+                isStillPhotoExt(it.metadata.extension) && current.files[it.relPath]?.kind != FileKind.SCREENSHOT
+            }
+            val ps = photoStates.getOrPut(folderId) { newPhotoState() }
+            ps.optInExistingFolder(
+                existing = photos.map { PreOptInEntry(it.relPath, it.documentId, it.sizeBytes, it.modifiedMs) },
+                complete = listing?.complete == true,
+                paused = current.mode == FolderMode.PAUSED,
+            )
+            if (!savePhotoState(folderId)) {
+                restorePhotoState(folderId, previous)
+                return false
+            }
+        }
+        val wasTurningOff = pendingPhotoTurnOffs.remove(folderId)
         bumpPhotoAuthEpoch(folderId)
-        val isExisting = current.mode != FolderMode.SETTING_UP
         val updated = current.copy(
             photoPathOptedIn = true,
             photoInterpretation = current.photoInterpretation
                 ?: suggestFolderInterpretation(current.treeUri, current.canonicalPath),
             preview = null,
         )
-        updated.applyKindChoices(updated.sharedPhotoPathLocal())
         folders[idx] = updated
-        if (isExisting) {
-            val existing = ArrayList<PreOptInEntry>(updated.files.size + extraExisting.size)
-            for (t in updated.files.values) {
-                if (t.kind != FileKind.SCREENSHOT &&
-                    isStillPhotoExt(extensionLower(t.relPath))
-                ) {
-                    existing.add(PreOptInEntry(t.relPath, t.documentId, t.sizeBytes, t.modifiedMs))
-                }
-            }
-            for (entry in extraExisting) {
-                if (isStillPhotoExt(extensionLower(entry.relPath))) {
-                    existing.add(entry)
-                }
-            }
-            val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
-            ps.optInExistingFolder(
-                existing = existing,
-                keepOriginals = updated.keepsOriginals(),
-                hasFacet = updated.facet != null,
-                paused = updated.mode == FolderMode.PAUSED,
-            )
-            savePhotoState(folderId)
+        if (!save()) {
+            folders[idx] = current
+            restorePhotoState(folderId, previous)
+            if (wasTurningOff) pendingPhotoTurnOffs.add(folderId)
+            return false
         }
-        save()
+        if (updated.sharedPhotoPathActive()) {
+            updated.applyKindChoices(sharedPhotoPath = true)
+            save()
+        }
         return true
     }
 
+    private fun restorePhotoState(folderId: String, previous: PhotoFolderState?) {
+        if (previous != null) {
+            photoStates[folderId] = previous
+            savePhotoState(folderId)
+        } else {
+            photoStates.remove(folderId)
+            photoStateFile(folderId)?.delete()
+        }
+    }
+
+    /** The journal may know ids from an earlier state for this folder, so these start from the clock. */
+    private fun newPhotoState(): PhotoFolderState = PhotoFolderState(nextSeq = clock.nowMs())
+
     /**
      * Enables or disables the shared folder-photo path in both setup and steady states.
-     * Turning on in steady state delegates to prospective [optInFolderPhotos].
+     * Turning on in steady state is prospective.
      */
-    fun setPhotoPathOptedIn(
-        folderId: String,
-        optedIn: Boolean,
-        extraExisting: List<PreOptInEntry> = emptyList(),
-    ): Boolean {
+    fun setPhotoPathOptedIn(folderId: String, optedIn: Boolean): Boolean {
+        if (optedIn) return optInFolderPhotos(folderId)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
-        if (optedIn) {
-            val current = folders[idx]
-            return if (current.mode == FolderMode.SETTING_UP) {
-                pendingPhotoTurnOffs.remove(folderId)
-                bumpPhotoAuthEpoch(folderId)
-                val updated = current.copy(
-                    photoPathOptedIn = true,
-                    photoInterpretation = current.photoInterpretation
-                        ?: suggestFolderInterpretation(current.treeUri, current.canonicalPath),
-                    preview = null,
-                )
-                updated.applyKindChoices(updated.sharedPhotoPathLocal())
-                folders[idx] = updated
-                save()
-                true
-            } else {
-                optInFolderPhotos(folderId, extraExisting)
-            }
-        }
         val current = folders[idx]
         val hadPhotoState = photoStates.remove(folderId) != null
-        if (hadPhotoState) {
-            deletePhotoStateFile(folderId)
-        }
+        unreadPhotos.remove(folderId)
+        deletePhotoStateFile(folderId)
         if (hadPhotoState || (current.photoPathOptedIn == true && current.mode != FolderMode.SETTING_UP)) {
             pendingPhotoTurnOffs.add(folderId)
         }
@@ -743,6 +823,7 @@ class FolderEngine(
     }
 
     fun setPhotoInterpretation(folderId: String, interpretation: FolderInterpretation): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         folders[idx] = folders[idx].copy(photoInterpretation = interpretation)
@@ -758,6 +839,7 @@ class FolderEngine(
     }
 
     fun setPhotoKeepOriginals(folderId: String, enabled: Boolean): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         folders[idx] = folders[idx].copy(keepOriginals = if (enabled) true else null)
@@ -777,11 +859,12 @@ class FolderEngine(
      * populating journal `history_estimates` without selecting or copying older pixels.
      */
     fun scanOlderPhotos(folderId: String): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val current = folders[idx]
         if (current.photoPathOptedIn != true) return false
-        val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
+        val ps = photoStates.getOrPut(folderId) { newPhotoState() }
         ps.scanOlderPhotos()
         savePhotoState(folderId)
         return true
@@ -789,12 +872,13 @@ class FolderEngine(
 
     /** Explicitly unlock historical photo selection for a chosen [range]. */
     fun unlockPhotoHistory(folderId: String, range: RangeSpec): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val current = folders[idx]
         if (current.photoPathOptedIn != true) return false
         folders[idx] = current.copy(photoHistoryOptedIn = true)
-        val ps = photoStates.getOrPut(folderId) { PhotoFolderState() }
+        val ps = photoStates.getOrPut(folderId) { newPhotoState() }
         ps.unlockHistory(range)
         savePhotoState(folderId)
         save()
@@ -815,6 +899,7 @@ class FolderEngine(
     }
 
     fun setFacet(folderId: String, facet: FacetOption?): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val previousFacet = folders[idx].facet
@@ -925,7 +1010,11 @@ class FolderEngine(
                     unreadable++
                     continue
                 }
-                val delivery = folder.effectiveDelivery(kind, rawDelivery)
+                val delivery = if (sharedPhotoLocal && kind == FileKind.PHOTO && rawDelivery == DeliveryMode.CONTENT) {
+                    DeliveryMode.METADATA_ONLY
+                } else {
+                    rawDelivery
+                }
                 if (delivery == DeliveryMode.IGNORE) continue
 
                 totalItems++
@@ -1031,6 +1120,7 @@ class FolderEngine(
      * `preOptInExcluded`: historical photo selection requires explicit [unlockPhotoHistory].
      */
     fun confirmFolder(folderId: String, span: FolderSpan): ConfirmResult {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return ConfirmResult.NotFound
         val folder = folders[idx]
@@ -1122,12 +1212,7 @@ class FolderEngine(
                 val delivery = updated.effectiveDelivery(kind, rawDelivery)
                 if (delivery == DeliveryMode.IGNORE) continue
 
-                val contentHash = if (delivery == DeliveryMode.CONTENT) {
-                    noteBytes?.let(::sha256Hex)
-                        ?: fs.sha256Hex(updated.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
-                } else {
-                    null
-                }
+                val contentHash = contentHashOf(updated, file, kind, delivery, noteBytes)
                 val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
                     noteBytes?.let(::decodeStrictUtf8)
                 } else {
@@ -1187,9 +1272,11 @@ class FolderEngine(
         val wasSettingUp = folder.mode == FolderMode.SETTING_UP
         val isBrandNewSetup = wasSettingUp && !folder.returning
         folders[idx] = finalRecord
-        if (finalRecord.sharedPhotoPathLocal()) {
+        if (finalRecord.photoPathOptedIn == true && finalRecord.kinds.photos) {
+            // Made even while the journal can't be asked, so one that is missing later was lost.
             val ps = photoStates.getOrPut(finalRecord.id) {
                 PhotoFolderState(
+                    nextSeq = if (folder.returning) clock.nowMs() else 1L,
                     pendingInitialRange = RangeSpec.none(),
                     activateNextScan = isBrandNewSetup,
                     initialSeedState = InitialSetupSeedState.PENDING,
@@ -1219,7 +1306,7 @@ class FolderEngine(
                 ps.retryAfterMs = null
             }
             savePhotoState(finalRecord.id)
-            recordPendingPhotoWalk(finalRecord, walk, screenshotVerdicts, settlingPaths, nowMs)
+            recordPhotoWalk(finalRecord, walk, screenshotVerdicts, settlingPaths, nowMs)
         }
         save()
         return ConfirmResult.Ok
@@ -1227,6 +1314,7 @@ class FolderEngine(
 
     /** Pause sync without skipping changes (changes still scan and wait for resume). */
     fun pauseFolder(folderId: String): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0 || folders[idx].mode != FolderMode.ON) return false
         folders[idx] = folders[idx].copy(mode = FolderMode.PAUSED)
@@ -1240,6 +1328,7 @@ class FolderEngine(
     }
 
     fun resumeFolder(folderId: String): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0 || folders[idx].mode != FolderMode.PAUSED) return false
         folders[idx] = folders[idx].copy(mode = FolderMode.ON)
@@ -1254,6 +1343,7 @@ class FolderEngine(
 
     /** Stops watching and drops unsent queue entries; keeps delivered markers so re-enabling won't duplicate. */
     fun turnOffFolder(folderId: String): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val current = folders[idx]
@@ -1295,6 +1385,7 @@ class FolderEngine(
     }
 
     fun turnOnFolder(folderId: String): Boolean {
+        readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         pendingPhotoTurnOffs.remove(folderId)
@@ -1324,9 +1415,9 @@ class FolderEngine(
         pendingPhotoWalks.remove(folderId)
         photoSettlingDeadlinesMs.remove(folderId)
         bumpPhotoAuthEpoch(folderId)
-        if (photoStates.remove(folderId) != null) {
-            deletePhotoStateFile(folderId)
-        }
+        photoStates.remove(folderId)
+        unreadPhotos.remove(folderId)
+        deletePhotoStateFile(folderId)
         if (hadPhotoPath) {
             pendingPhotoTurnOffs.add(folderId)
         }
@@ -1339,6 +1430,7 @@ class FolderEngine(
      * preserving granted folders, switches, opt-in boundaries, and already queued changes.
      */
     fun restartSetup(): Boolean {
+        unreadPhotos.toList().forEach { readPhotosAgain(it, isChoice = true) }
         val affected = LinkedHashSet<String>()
         folders.forEach { affected.add(it.id) }
         affected.addAll(pendingPhotoTurnOffs)
@@ -1417,6 +1509,7 @@ class FolderEngine(
     }
 
     private fun scanOne(idx: Int, nowMs: Long, manual: Boolean = false): Boolean {
+        readPhotosAgain(folders[idx].id, isChoice = false)
         val folder = folders[idx]
         val walk = when (val result = fs.walk(folder.treeUri)) {
             is WalkOutcome.Ok -> {
@@ -1469,7 +1562,7 @@ class FolderEngine(
         }
 
         val current = folders[idx]
-        val sharedPhotoLocal = current.sharedPhotoPathLocal()
+        val leavesPhotos = current.sharedPhotoPathActive() || current.holdsPhotos()
         photoSettlingDeadlinesMs.remove(current.id)
         var changed = true // lastCheckedMs updated
         followNewIds(current, walk.files)
@@ -1538,9 +1631,10 @@ class FolderEngine(
                     }
                 }
             }
-            // 2. Same size + content SHA-256 match (skipping full photo hashes on shared photo path;
-            //    fall back to unique `(sizeBytes, modifiedMs)` for photos on ExternalStorageProvider).
-            val skipPhotoHash = sharedPhotoLocal &&
+            // 2. Same size + content SHA-256 match (skipping full photo hashes on shared photo path and
+            //    for photos that wait for the journal; fall back to unique `(sizeBytes, modifiedMs)` for
+            //    photos on ExternalStorageProvider).
+            val skipPhotoHash = leavesPhotos &&
                 isStillPhotoExt(cand.metadata.extension) &&
                 !isAndroidScreenshotSubtree(current.canonicalPath, cand.relPath)
             if (matchedOld == null && cand.sizeBytes in disappearedSizes) {
@@ -1735,12 +1829,7 @@ class FolderEngine(
                 val delivery = current.effectiveDelivery(kind, rawDelivery)
                 if (delivery == DeliveryMode.IGNORE) continue
 
-                val contentHash = if (delivery == DeliveryMode.CONTENT) {
-                    noteBytes?.let(::sha256Hex)
-                        ?: fs.sha256Hex(current.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
-                } else {
-                    null
-                }
+                val contentHash = contentHashOf(current, file, kind, delivery, noteBytes)
                 val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
                     noteBytes?.let(::decodeStrictUtf8)
                 } else {
@@ -1804,7 +1893,15 @@ class FolderEngine(
                     }
                     continue
                 }
-                val delivery = current.effectiveDelivery(kind, rawDelivery)
+                val sent = current.files[file.relPath]?.takeIf { it.deliveredToJournal }
+                // Only a new photo waits. One that went as details only is edited as details only.
+                val delivery = if (kind == FileKind.PHOTO && current.holdsPhotos() &&
+                    sent?.delivery == DeliveryMode.METADATA_ONLY
+                ) {
+                    DeliveryMode.METADATA_ONLY
+                } else {
+                    current.effectiveDelivery(kind, rawDelivery)
+                }
                 // Without content, nothing that waits to read the file can go any more.
                 val stranded = current.pending.filter {
                     delivery != DeliveryMode.CONTENT && it.hasLiveContentAt(file.relPath)
@@ -1827,12 +1924,7 @@ class FolderEngine(
                     continue
                 }
 
-                val newHash = if (delivery == DeliveryMode.CONTENT) {
-                    noteBytes?.let(::sha256Hex)
-                        ?: fs.sha256Hex(current.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
-                } else {
-                    null
-                }
+                val newHash = contentHashOf(current, file, kind, delivery, noteBytes)
                 val oldTracked = current.files[file.relPath] ?: continue
                 var updatedTracked = oldTracked.copy(
                     documentId = file.documentId,
@@ -1940,8 +2032,8 @@ class FolderEngine(
         if (extraUnreadable > 0L) latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
         if (importItemDropped) latest = latest.endImportIfDone()
         folders[idx] = latest
-        if (latest.sharedPhotoPathLocal()) {
-            recordPendingPhotoWalk(latest, walk, screenshotVerdicts, settlingPaths, nowMs)
+        if (latest.photoPathOptedIn == true && latest.kinds.photos) {
+            recordPhotoWalk(latest, walk, screenshotVerdicts, settlingPaths, nowMs)
         }
         return releaseDueRevisions(latest, nowMs) || changed
     }
@@ -2100,7 +2192,11 @@ class FolderEngine(
         )
     }
 
-    private fun recordPendingPhotoWalk(
+    /**
+     * Keeps what a look saw of an opted-in folder's photos, for [planPendingPhotoProbes]. While they don't
+     * go by the shared path none is read, but the held-out ones are still followed.
+     */
+    private fun recordPhotoWalk(
         folder: FolderRecord,
         walk: WalkOutcome.Ok,
         screenshotVerdicts: Map<String, Boolean>,
@@ -2153,6 +2249,10 @@ class FolderEngine(
             if (!isShot && isStillPhotoExt(ext)) {
                 photoWalked.add(wf)
             }
+        }
+        if (!folder.sharedPhotoPathActive()) {
+            if (photoStates[folder.id]?.followHeldOut(allWalked, walk.complete) == true) savePhotoState(folder.id)
+            return
         }
         val walkId = nextPhotoWalkId++
         pendingPhotoWalks[folder.id] = PendingPhotoWalk(
@@ -2208,7 +2308,7 @@ class FolderEngine(
             changed = true
         }
 
-        if (changed) current.applyKindChoices(current.sharedPhotoPathLocal())
+        if (changed) current.applyKindChoices(current.sharedPhotoPathActive())
         return changed
     }
 
@@ -2225,8 +2325,10 @@ class FolderEngine(
         val lastTextMs = changes.filter { it.hasNoteText() }.associate { it.relPath to it.eventMs }
         // The window the latest change on each path goes in, or null while it waits.
         val latest = HashMap<String, FolderWindow?>()
+        val holdsPhotos = folder.holdsPhotos()
         return changes.filter { ev ->
             val due = ev.id !in awaitingClassification && ev.windowEndMs <= nowMs &&
+                !(holdsPhotos && ev.isPhotoContent()) &&
                 (ev.retryAtMs == null || ev.retryAtMs <= nowMs)
             val textMs = if (ev.followsNote()) lastTextMs[ev.relPath] else null
             if (textMs != null) return@filter due && textMs <= ev.eventMs && latest[ev.relPath] == ev.window
@@ -2264,9 +2366,8 @@ class FolderEngine(
 
     /**
      * Picks the next ready closed five-minute segment across all `ON` folders (newest window
-     * first, but one note's changes oldest first). Enforces the 63 companion-part cap, pre-send
-     * delete-before-send check, and cold-start-safe metadata-only downgrade for opted-in photo
-     * folders.
+     * first, but one note's changes oldest first). Enforces the 63 companion-part cap and pre-send
+     * delete-before-send check. Photos on the shared path go as details only.
      */
     fun nextDelivery(appPaused: Boolean): SegmentDelivery? {
         sending = null
@@ -2288,7 +2389,7 @@ class FolderEngine(
         if (bestIdx < 0 || bestWindow == null) return null
 
         val folder = folders[bestIdx]
-        val sharedPhotoLocal = folder.sharedPhotoPathLocal()
+        val sharedPhotoPath = folder.sharedPhotoPathActive()
         val inWindow = ready.filter { it.window == bestWindow }
         val candidates = stuckNote(folder, inWindow)?.let { listOf(it) } ?: inWindow
 
@@ -2306,7 +2407,7 @@ class FolderEngine(
                 leftOut.addAll(rawEv.paths())
                 continue
             }
-            val ev = if (sharedPhotoLocal && rawEv.kind == FileKind.PHOTO && rawEv.delivery == DeliveryMode.CONTENT) {
+            val ev = if (sharedPhotoPath && rawEv.isPhotoContent()) {
                 val downgraded = rawEv.copy(
                     delivery = DeliveryMode.METADATA_ONLY,
                     contentHash = null,
@@ -2406,6 +2507,21 @@ class FolderEngine(
             sending = it
             sendingUntilMs = nowMs + MAX_SEND_MS
         }
+    }
+
+    /**
+     * Whether every change in an upload still waits just as it was picked. A choice made while it was
+     * being prepared can leave one with details only under the same id.
+     */
+    fun isStillWaiting(delivery: SegmentDelivery): Boolean {
+        val folder = folderById(delivery.folderId) ?: return false
+        if (!folder.canDeliverPending() || folder.kinds != delivery.kinds || folder.treeUri != delivery.treeUri) {
+            return false
+        }
+        val leavesPhotos = folder.sharedPhotoPathActive() || folder.holdsPhotos()
+        fun PendingEvent.asPicked(): List<Any?> = listOf(id, kind, delivery, contentHash)
+        val waiting = folder.pending.mapTo(HashSet()) { it.asPicked() }
+        return delivery.events.all { it.asPicked() in waiting && !(leavesPhotos && it.isPhotoContent()) }
     }
 
     /** A stable document may have been replaced between selection and copying.
@@ -2548,12 +2664,12 @@ class FolderEngine(
         if (walk.authEpoch != currentEpoch) return false
         if (expectedEpoch != null && expectedEpoch != currentEpoch) return false
         val folder = folderById(folderId) ?: return false
-        return folder.sharedPhotoPathLocal()
+        return folder.sharedPhotoPathActive()
     }
 
     fun hasActiveLocalPhotosNeedingMediaLocationRefresh(): Boolean = folders.any { folder ->
         (folder.mode == FolderMode.ON || folder.mode == FolderMode.PAUSED) &&
-            folder.sharedPhotoPathLocal() &&
+            folder.sharedPhotoPathActive() &&
             isExternalStorageTreeUri(folder.treeUri) &&
             (photoStates[folder.id]?.hasItemsProbedWithoutMediaLocation() == true)
     }
@@ -2567,12 +2683,12 @@ class FolderEngine(
             pendingPhotoWalks.remove(folderId)
             return null
         }
-        if (walk.authEpoch != photoAuthEpoch(folderId) || !folder.sharedPhotoPathLocal()) {
+        if (walk.authEpoch != photoAuthEpoch(folderId) || !folder.sharedPhotoPathActive()) {
             pendingPhotoWalks.remove(folderId)
             return null
         }
         val ps = photoStates.getOrPut(folderId) {
-            PhotoFolderState(pendingInitialRange = RangeSpec.none(), activateNextScan = false)
+            newPhotoState().apply { pendingInitialRange = RangeSpec.none() }
         }
         val probes = ps.planMetadataProbes(
             allWalkedFiles = walk.allWalked,
@@ -2608,12 +2724,12 @@ class FolderEngine(
             pendingPhotoWalks.remove(folderId)
             return false
         }
-        if (!folder.sharedPhotoPathLocal()) {
+        if (!folder.sharedPhotoPathActive()) {
             pendingPhotoWalks.remove(folderId)
             return false
         }
         val ps = photoStates.getOrPut(folderId) {
-            PhotoFolderState(pendingInitialRange = RangeSpec.none(), activateNextScan = false)
+            newPhotoState().apply { pendingInitialRange = RangeSpec.none() }
         }
         val changed = ps.applyWalkAndProbes(
             treeUri = walk.treeUri,
@@ -2627,7 +2743,8 @@ class FolderEngine(
         var stateChanged = changed
         if (finalChunk) {
             pendingPhotoWalks.remove(folderId)
-            if (walk.completeListing && ps.walkPending) {
+            // It waits for a look, not a complete one: part of a folder may never be readable.
+            if (ps.walkPending) {
                 ps.walkPending = false
                 stateChanged = true
             }
@@ -2714,7 +2831,7 @@ class FolderEngine(
 
     fun photoSyncFolderIds(): List<String> = folders
         .filter { f ->
-            f.sharedPhotoPathNetwork() && (f.mode == FolderMode.ON || f.mode == FolderMode.PAUSED)
+            f.sharedPhotoPathActive() && (f.mode == FolderMode.ON || f.mode == FolderMode.PAUSED)
         }
         .map { it.id }
 
@@ -2723,7 +2840,7 @@ class FolderEngine(
         if (pendingPhotoTurnOffs.isNotEmpty()) return true
         val nowMs = clock.nowMs()
         for (f in folders) {
-            if (!f.sharedPhotoPathLocal()) continue
+            if (!f.sharedPhotoPathLocal() || f.id in unreadPhotos) continue
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
             val activeUnpaused = f.mode == FolderMode.ON && !appPaused
             val ps = photoStates[f.id]
@@ -2743,6 +2860,8 @@ class FolderEngine(
             if (ps.scanCompleted && ps.runtimeCollection == null) return true
             if (ps.scanCompleted && !ps.needsFullScan && ps.hasPendingConfigure()) return true
             if (!activeUnpaused) continue
+            // Its photos wait for the journal to be asked how they go.
+            if (f.holdsPhotos()) return true
             if (f.id in pendingPhotoWalks) return true
             if (ps.needsFullScan && (ps.bootstrapZeroScanPending || !ps.walkPending)) return true
             if (ps.buildPendingChanges(f.id, f.lastWalkComplete, photoChangesChunkLimit).isNotEmpty()) return true
@@ -2782,7 +2901,7 @@ class FolderEngine(
         appPaused: Boolean,
     ): FolderPhotoStatusRequest? {
         val folder = folderById(folderId) ?: return null
-        if (!folder.sharedPhotoPathNetwork()) return null
+        if (!folder.sharedPhotoPathActive()) return null
         val ps = photoStates[folderId] ?: return null
         val nowMs = clock.nowMs()
         if (ps.retryAfterMs != null && ps.retryAfterMs!! > nowMs) return null
@@ -2834,7 +2953,7 @@ class FolderEngine(
         appPaused: Boolean = false,
     ): FolderPhotoStatusProbeRequest? {
         val folder = folderById(folderId) ?: return null
-        if (!folder.sharedPhotoPathNetwork() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) return null
+        if (!folder.sharedPhotoPathActive() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) return null
         val ps = photoStates[folderId] ?: return null
         if (!ps.bootstrapZeroScanPending &&
             (folderId in pendingPhotoWalks || ps.walkPending)
@@ -2883,7 +3002,7 @@ class FolderEngine(
         appPaused: Boolean = false,
     ): PhotoFullScanPlanOutcome {
         val folder = folderById(folderId) ?: return PhotoFullScanPlanOutcome.NoWork
-        if (!folder.sharedPhotoPathNetwork() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
+        if (!folder.sharedPhotoPathActive() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
             return PhotoFullScanPlanOutcome.NoWork
         }
         val ps = photoStates[folderId] ?: return PhotoFullScanPlanOutcome.NoWork
@@ -3045,7 +3164,7 @@ class FolderEngine(
         @Suppress("UNUSED_PARAMETER") appPaused: Boolean,
     ): PhotoConfigurePlan? {
         val folder = folderById(folderId) ?: return null
-        if (!folder.sharedPhotoPathNetwork() || folder.attention != null) return null
+        if (!folder.sharedPhotoPathActive() || folder.attention != null) return null
         val ps = photoStates[folderId] ?: return null
         val nowMs = clock.nowMs()
         if (!ps.scanCompleted || ps.needsFullScan || !ps.hasPendingConfigure() ||
@@ -3153,7 +3272,7 @@ class FolderEngine(
         appPaused: Boolean = false,
     ): List<FolderPhotoScanChangesRequest> {
         val folder = folderById(folderId) ?: return emptyList()
-        if (!folder.sharedPhotoPathNetwork() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
+        if (!folder.sharedPhotoPathActive() || folder.mode != FolderMode.ON || appPaused || folder.attention != null) {
             return emptyList()
         }
         val ps = photoStates[folderId] ?: return emptyList()
@@ -3414,7 +3533,7 @@ class FolderEngine(
             ps?.items?.size?.toLong() ?: 0L,
             ps?.lastStatus?.counts?.scannedTotal ?: 0L,
         )
-        val scanning = f.sharedPhotoPathNetwork() && f.mode == FolderMode.ON && !appPaused && (
+        val scanning = f.sharedPhotoPathActive() && f.mode == FolderMode.ON && !appPaused && (
             ps == null || !ps.scanCompleted || ps.needsFullScan ||
                 f.id in pendingPhotoWalks || ps.walkPending
             )
@@ -3468,7 +3587,7 @@ class FolderEngine(
             photoPendingWantedCount = if (activePhotoLocal) ps?.pendingWanted?.size ?: 0 else 0,
             photoRecognizedExport = ps?.recognizedExport ?: ps?.lastStatus?.recognizedExport,
             collectionDeviceCid = deviceCid,
-            hasHeldOutPhotoHistory = activePhotoLocal && (ps?.preOptInExcluded?.isNotEmpty() == true),
+            hasHeldOutPhotoHistory = activePhotoLocal && ps?.hasHeldOutPhotoHistory() == true,
         )
     }
 

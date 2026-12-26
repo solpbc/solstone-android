@@ -103,7 +103,7 @@ class PhotoFolderStateIndexingTest {
     fun preOptInDocumentIdRenameAndLargeScaleWalkPreserveExactParity() {
         val n = 4_000
         val state = PhotoFolderState()
-        // Half absent pre-opt-in entries (to exercise reconcilePreOptInRenames Pass 1) and half live.
+        // Half the held-out photos are gone and half are still there.
         for (i in 0 until n) {
             state.preOptInExcluded.add(
                 PreOptInEntry(
@@ -134,5 +134,116 @@ class PhotoFolderStateIndexingTest {
         val steadyProbes = state.planMetadataProbes(files, files, allowRemote = false)
         assertTrue(steadyProbes.isEmpty())
         assertFalse(state.applyWalkAndProbes("tree://scale", null, files, files, emptyList(), completeListing = true, allowRemote = false))
+    }
+
+    /** Files by name and lasting id. With 0 the provider has none and uses the path. */
+    private fun look(vararg files: Pair<String, Int>): List<WalkedPhotoFile> = files.map { (name, id) ->
+        walked(name, if (id == 0) "primary:Trip/$name" else "doc$id", size = if (name == "big.jpg") 60L else 20L)
+            .copy(extension = extensionLower(name))
+    }
+
+    private fun heldOut(vararg files: Pair<String, Int>) = PhotoFolderState().apply {
+        optInExistingFolder(look(*files).map { PreOptInEntry(it.relPath, it.documentId, it.sizeBytes, it.mtimeMs) })
+    }
+
+    /** The photos a look finds new. */
+    private fun PhotoFolderState.follow(walked: List<WalkedPhotoFile>, complete: Boolean): List<String> =
+        planMetadataProbes(walked, walked, allowRemote = false, completeListing = complete).map { it.relPath }
+
+    private fun PhotoFolderState.held() = preOptInExcluded.map { it.relPath }.distinct().sorted()
+
+    @Test
+    fun aHeldOutPhotoIsFollowedAndItsNameFreedOnlyWhenThatIsCertain() {
+        // What a look finds after a.jpg with id 1 was held out, whether it saw everything, and what is
+        // held out after it. Every file here has the same size.
+        val cases = listOf(
+            Triple(look("a.jpg" to 1), true, listOf("a.jpg")),
+            Triple(look("b.jpg" to 1), true, listOf("b.jpg")),
+            Triple(look("b.jpg" to 1, "a.jpg" to 2), true, listOf("b.jpg")),
+            // Edited, and saved as a new file beside a really new one.
+            Triple(look("a.jpg" to 2, "b.jpg" to 3), true, listOf("a.jpg")),
+            // The original kept beside its edit, under a name that isn't a photo's.
+            Triple(look("a.jpg_original" to 1, "a.jpg" to 2), true, listOf("a.jpg", "a.jpg_original")),
+            Triple(look("a.jpg" to 1, "b.jpg" to 1), true, listOf("a.jpg", "b.jpg")),
+            // Nothing says which is which.
+            Triple(look("b.jpg" to 1, "a.jpg" to 0), true, listOf("a.jpg", "b.jpg")),
+            Triple(look("b.jpg" to 0, "a.jpg" to 2), true, listOf("a.jpg", "b.jpg")),
+            Triple(look("b.jpg" to 0), true, listOf("b.jpg")),
+            Triple(look("b.jpg" to 0), false, listOf("a.jpg", "b.jpg")),
+            Triple(look(), false, listOf("a.jpg")),
+            Triple(look(), true, emptyList<String>()),
+            Triple(look("b.jpg" to 2), true, emptyList<String>()),
+        )
+        for ((walked, complete, expected) in cases) {
+            val state = heldOut("a.jpg" to 1)
+            state.follow(walked, complete = false)
+            state.follow(walked, complete)
+            assertEquals(expected, state.held(), "${walked.map { it.relPath to it.documentId }} complete=$complete")
+        }
+    }
+
+    @Test
+    fun whereRenamingChangesTheIdBothFilesStayHeldOut() {
+        // A new file at its old name.
+        var state = heldOut("a.jpg" to 0)
+        state.follow(look("a.jpg" to 0, "b.jpg" to 0), complete = true)
+        assertEquals(listOf("a.jpg"), state.held())
+        // Gone from its name, so it may be any new photo of its size. One saved after that is new.
+        state.follow(look("c.jpg" to 0, "b.jpg" to 0), complete = false)
+        assertTrue(state.isPreOptInExcluded("c.jpg"))
+        assertTrue("big.jpg" in state.follow(look("c.jpg" to 0, "b.jpg" to 0, "big.jpg" to 0), complete = false))
+
+        // Another size at its name means that it has moved.
+        state = heldOut("a.jpg" to 0)
+        val moved = look("a.jpg" to 0, "b.jpg" to 0, "big.jpg" to 0).map {
+            if (it.relPath == "a.jpg") it.copy(sizeBytes = 30L) else it
+        }
+        assertEquals(listOf("big.jpg"), state.follow(moved, complete = true))
+        assertEquals(listOf("a.jpg", "b.jpg"), state.held())
+
+        // One known only by name never frees that name for another file.
+        state = heldOut("a.jpg" to 0)
+        state.follow(look("b.jpg" to 1, "a.jpg" to 2), complete = true)
+        assertEquals(listOf("a.jpg", "b.jpg"), state.held())
+    }
+
+    @Test
+    fun aHeldOutPhotoSavedAgainAsANewFileIsStillFollowed() {
+        var state = heldOut("a.jpg" to 1)
+        state.follow(look("a.jpg" to 2), complete = true)
+        state.follow(look("c.jpg" to 2), complete = true)
+        assertEquals(listOf("c.jpg"), state.held())
+
+        // A look that missed something doesn't settle which file is the old one.
+        state = heldOut("a.jpg" to 1)
+        state.follow(look("a.jpg" to 2), complete = false)
+        state.follow(look("c.jpg" to 2), complete = false)
+        assertEquals(listOf("a.jpg", "c.jpg"), state.held())
+        state.follow(look("c.jpg" to 2, "e.jpg" to 1), complete = true)
+        assertEquals(listOf("c.jpg", "e.jpg"), state.held())
+
+        // An older photo that trades names with a new one is still the older one.
+        state = heldOut("a.jpg" to 1)
+        val both = look("a.jpg" to 1, "n.jpg" to 2)
+        val probes = state.planMetadataProbes(both, both, allowRemote = false).map(::extractedProbe)
+        state.applyWalkAndProbes("tree://1", null, both, both, probes, completeListing = true, allowRemote = false)
+        assertEquals(listOf("n.jpg"), state.items.values.map { it.relPath })
+        state.follow(look("n.jpg" to 1, "a.jpg" to 2), complete = true)
+        assertEquals(listOf("n.jpg"), state.held())
+    }
+
+    @Test
+    fun everythingSeenIsHeldOutUntilOneLookSeesItAll() {
+        val saved = """{"schema":1,"next_seq":1,"items":{},"inventory_owed":true}"""
+        var state = PhotoFolderState.fromJsonText(saved)
+        assertEquals(emptyList<String>(), state.follow(look("a.jpg" to 1), complete = false))
+        state = PhotoFolderState.fromJsonText(state.toJsonText())
+        assertEquals(emptyList<String>(), state.follow(look("a.jpg" to 1, "b.jpg" to 2), complete = true))
+
+        // Once settled the field is gone, as in a file from an earlier version, and owes nothing.
+        assertFalse("inventory_owed" in state.toJsonText())
+        state = PhotoFolderState.fromJsonText(state.toJsonText())
+        assertEquals(listOf("c.jpg"), state.follow(look("a.jpg" to 1, "b.jpg" to 2, "c.jpg" to 3), complete = true))
+        assertEquals(listOf("a.jpg", "b.jpg"), state.held())
     }
 }

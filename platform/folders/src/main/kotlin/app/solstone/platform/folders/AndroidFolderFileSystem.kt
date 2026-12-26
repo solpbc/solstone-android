@@ -56,6 +56,9 @@ data class TreeDescriptor(
 
 internal class ExcludedCompanion(val documentId: String) : Exception()
 
+/** An upload carries something a choice made meanwhile has taken back, so it is prepared again. */
+internal class StaleDelivery : Exception()
+
 /**
  * SAF-backed [FolderFileSystem] built directly on `:platform:folder-sync`'s [SafFolder].
  * Honors complete-or-refused directory walks, skips virtual cloud placeholders,
