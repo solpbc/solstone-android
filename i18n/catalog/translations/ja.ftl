@@ -91,7 +91,7 @@ android.addmore.offline.note = 現在ジャーナルに接続できません。�
 
 android.addmore.search.clear = 検索をクリア
 
-android.addmore.search.empty = "{ $query }"に一致するものはありません。
+android.addmore.search.empty = 「{ $query }」に一致するものはありません。
 
 android.addmore.search.placeholder = ソース、アプリ、形式を検索
 
@@ -121,7 +121,7 @@ android.agesignal.under13 = solstoneは13歳以上の方が対象です。
 
 android.calendar.add.these.journal = これらをジャーナルに追加
 
-android.calendar.all.only.history.phone.s = "すべて"に含まれるのは、このスマートフォンのカレンダーに保存されている履歴だけで、アカウントにあるすべてではありません。
+android.calendar.all.only.history.phone.s = 「すべて」に含まれるのは、このスマートフォンのカレンダーに保存されている履歴だけで、アカウントにあるすべてではありません。
 
 android.calendar.all.phone = このスマートフォンにあるすべて
 
@@ -261,7 +261,7 @@ android.folders.android.cant.read.tile = { $folder }を読み取れません。
 
 android.folders.android.download.helper = androidでは、メインのDownloadフォルダ自体は選べません。代わりにサブフォルダを選んでください。
 
-android.folders.backfill.note = 最近の日が先に処理され、それより前の日はそのあとに処理されます。進行状況は、ジャーナルの"状態"で確認できます。
+android.folders.backfill.note = 最近の日が先に処理され、それより前の日はそのあとに処理されます。進行状況は、ジャーナルの「状態」で確認できます。
 
 android.folders.bring.older = 以前のファイルを取り込む
 
@@ -371,7 +371,7 @@ android.folders.overlap.folder = { $name }フォルダ
 
 android.folders.overlap.heading = このフォルダは{ $other }と重なっています。
 
-android.folders.overlap.obsidian = Obsidianの保管庫（Vault）"{ $name }"
+android.folders.overlap.obsidian = Obsidianの保管庫（Vault）「{ $name }」
 
 android.folders.overlap.override = このままこのフォルダを使う
 
@@ -389,7 +389,7 @@ android.folders.pausedcount = { $count ->
 
 android.folders.photos.attention.access = 現在、solstoneアプリは{ $folder }の写真を読み取れません。再開するには、フォルダをもう一度選んでください。
 
-android.folders.photos.attention.check = { $folder }の写真の確認を完了できませんでした。"今すぐ確認"でもう一度お試しください。
+android.folders.photos.attention.check = { $folder }の写真の確認を完了できませんでした。「今すぐ確認」でもう一度お試しください。
 
 android.folders.photos.choose.in.journal = 取り込む内容を選択
 
@@ -437,21 +437,21 @@ android.folders.photos.locations.heading = 写真の位置情報
 
 android.folders.photos.locations.open.settings = アプリの設定を開く
 
-android.folders.photos.locations.prompt.body = 写真がジャーナルに入るときに撮影場所を残すには、androidの許可が必要です。次の画面で、写真と動画へのアクセスを求められます。"すべて許可"を選ぶと、写真の位置情報が残ります。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
+android.folders.photos.locations.prompt.body = 写真がジャーナルに入るときに撮影場所を残すには、androidの許可が必要です。次の画面で、写真と動画へのアクセスを求められます。「すべて許可」を選ぶと、写真の位置情報が残ります。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
 
-android.folders.photos.locations.prompt.body.allow = 写真がジャーナルに入るときに撮影場所を残すには、androidの許可が必要です。次の画面で、写真と動画へのアクセスを求められます。"許可"を選ぶと、写真の位置情報が残ります。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
+android.folders.photos.locations.prompt.body.allow = 写真がジャーナルに入るときに撮影場所を残すには、androidの許可が必要です。次の画面で、写真と動画へのアクセスを求められます。「許可」を選ぶと、写真の位置情報が残ります。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
 
-android.folders.photos.locations.prompt.body.photos.media = 写真がジャーナルに入るときに撮影場所を残すには、androidの許可が必要です。次の画面で、写真とメディアへのアクセスを求められます。"許可"を選ぶと、写真の位置情報が残ります。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
+android.folders.photos.locations.prompt.body.photos.media = 写真がジャーナルに入るときに撮影場所を残すには、androidの許可が必要です。次の画面で、写真とメディアへのアクセスを求められます。「許可」を選ぶと、写真の位置情報が残ります。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
 
 android.folders.photos.locations.prompt.title = 写真の位置情報を残しますか？
 
-android.folders.photos.locations.settings.desc = 位置情報なしでも、写真は引き続き入ります。撮影場所を残すには、アプリの設定で権限、写真と動画の順に開き、"常にすべて許可"を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
+android.folders.photos.locations.settings.desc = 位置情報なしでも、写真は引き続き入ります。撮影場所を残すには、アプリの設定で権限、写真と動画の順に開き、「常にすべて許可」を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
 
-android.folders.photos.locations.settings.desc.allow = 写真は引き続き入りますが、androidが位置情報を省くことがあります。撮影場所を残すには、アプリの設定で権限、写真と動画の順に開き、"許可"を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
+android.folders.photos.locations.settings.desc.allow = 写真は引き続き入りますが、androidが位置情報を省くことがあります。撮影場所を残すには、アプリの設定で権限、写真と動画の順に開き、「許可」を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
 
-android.folders.photos.locations.settings.desc.files.media = 写真は引き続き入りますが、androidが位置情報を省くことがあります。撮影場所を残すには、アプリの設定で権限、ファイルとメディアの順に開き、"メディアへのアクセスのみを許可"を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
+android.folders.photos.locations.settings.desc.files.media = 写真は引き続き入りますが、androidが位置情報を省くことがあります。撮影場所を残すには、アプリの設定で権限、ファイルとメディアの順に開き、「メディアへのアクセスのみを許可」を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
 
-android.folders.photos.locations.settings.desc.storage = 写真は引き続き入りますが、androidが位置情報を省くことがあります。撮影場所を残すには、アプリの設定で権限、ストレージの順に開き、"許可"を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
+android.folders.photos.locations.settings.desc.storage = 写真は引き続き入りますが、androidが位置情報を省くことがあります。撮影場所を残すには、アプリの設定で権限、ストレージの順に開き、「許可」を選んでください。solstoneアプリが読み取るのは、引き続き選んだフォルダだけです。
 
 android.folders.photos.locations.skip = 今はスキップ
 
@@ -875,7 +875,7 @@ android.import.export.folder = エクスポートフォルダをインポート
 
 android.import.files = ファイル
 
-android.import.folder.individual = このフォルダからインポートするファイルを1つずつ選んでください。継続的に更新を取り込むには、solstoneアプリで"フォルダ"を開いてください。
+android.import.folder.individual = このフォルダからインポートするファイルを1つずつ選んでください。継続的に更新を取り込むには、solstoneアプリで「フォルダ」を開いてください。
 
 android.import.imports.wait.device.until.connect = ジャーナルを接続するまで、インポートはこのデバイスで待機します。
 
@@ -1319,7 +1319,7 @@ android.migration.no.other.paired.devices = ほかにペアリング済みのデ
 
 android.migration.pair.again = もう一度ペアリング
 
-android.migration.replace = "{ $it }"を置き換えますか？
+android.migration.replace = 「{ $it }」を置き換えますか？
 
 android.migration.replace.selected.device = 選択したデバイスを置き換えますか？
 
@@ -1437,7 +1437,7 @@ android.obsidian.vaultsnamecan = この保管庫（Vault）の名前は使えま
 
 android.obsidian.waitingjournalupdate = ジャーナルのアップデートを待っています
 
-android.obsidian.warningvault = "{ $warningvault }"という名前の保管庫（Vault）は、最後に{ $warningdevice }から同期されました（{ $date }）。このスマートフォンからも続けますか？
+android.obsidian.warningvault = 「{ $warningvault }」という名前の保管庫（Vault）は、最後に{ $warningdevice }から同期されました（{ $date }）。このスマートフォンからも続けますか？
 
 android.ownerfacts.line = —
 
@@ -1529,7 +1529,7 @@ android.pairing.different.journal.while.unreachable = そのコードは別の�
 
 android.pairing.enter.valid.pairing.link.from = ジャーナルの有効なペアリングリンクを入力してください。
 
-android.pairing.journal.s.computer.open.network = ジャーナルのコンピューターで"{ $networklabel }"を開き、"{ $pairadevice }"を選びます。表示されたコードを読み取ってください。
+android.pairing.journal.s.computer.open.network = ジャーナルのコンピューターで「{ $networklabel }」を開き、「{ $pairadevice }」を選びます。表示されたコードを読み取ってください。
 
 android.pairing.looking.code = コードを探しています
 
@@ -1549,7 +1549,7 @@ android.pairing.phone.already.connected.working.journal = このスマートフ�
 
 android.pairing.scan.code = コードを読み取る
 
-android.pairing.scan.guidance = ジャーナルを実行しているコンピューターか、すでにペアリング済みのデバイスで、ジャーナルのダッシュボードを開いてください。ネットワーク画面でデバイスまでスクロールし、"デバイスをペアリング"を選んで、表示されたコードを読み取ってください。
+android.pairing.scan.guidance = ジャーナルを実行しているコンピューターか、すでにペアリング済みのデバイスで、ジャーナルのダッシュボードを開いてください。ネットワーク画面でデバイスまでスクロールし、「デバイスをペアリング」を選んで、表示されたコードを読み取ってください。
 
 android.pairing.solstone.app.using.camera.right = 現在、solstoneアプリがカメラを使っています。もう一度試すか、カメラのソースをオフにしてから読み取ってください。
 
@@ -1591,7 +1591,7 @@ android.phone.not.home = ホームにありません
 
 android.phone.not.now = 今はしない
 
-android.phone.notice.channel.blocked = androidの設定で、"ジャーナルから"の通知カテゴリがオフになっています。
+android.phone.notice.channel.blocked = androidの設定で、「ジャーナルから」の通知カテゴリがオフになっています。
 
 android.phone.notice.history.caughtup = すべて最新です。アラートがオフでも使えます。
 
@@ -1717,7 +1717,7 @@ android.screenshots.addsscreenshotstakejournal = オンの間、撮影したス�
 
 android.screenshots.all = すべて
 
-android.screenshots.allowaccess = 次の画面で"このフォルダを使用"を選び、アクセスを許可してください。
+android.screenshots.allowaccess = 次の画面で「このフォルダを使用」を選び、アクセスを許可してください。
 
 android.screenshots.backfillcount = { $total ->
        *[other] スクリーンショット{ $total }枚中{ $done }枚がジャーナルにあります
@@ -1849,7 +1849,7 @@ android.setup.local.demopair = デバイスをペアリング
 
 android.setup.local.device = このデバイス上
 
-android.setup.local.devices = ネットワーク画面でデバイスまでスクロールし、"デバイスをペアリング"を選んでください。
+android.setup.local.devices = ネットワーク画面でデバイスまでスクロールし、「デバイスをペアリング」を選んでください。
 
 android.setup.local.have = ジャーナルをすでに持っています
 
@@ -1859,7 +1859,7 @@ android.setup.local.injournal = ジャーナル内
 
 android.setup.local.intro = 今すぐ始められます。記憶は、ジャーナルを接続するまでこのデバイスで待機します。
 
-android.setup.local.more = スマートフォンでは、"その他"から始めてください。
+android.setup.local.more = スマートフォンでは、「その他」から始めてください。
 
 android.setup.local.replay = アニメーションをもう一度再生
 
@@ -2310,7 +2310,7 @@ android.technical.held.remove.failed = 現在、このコピーを削除でき�
 
 android.technical.held.remove.title = このデバイスから削除しますか？
 
-android.technical.held.section.note = このデバイスにまだ残っているコピーです。"外す"ボタンのある項目は消去できます。
+android.technical.held.section.note = このデバイスにまだ残っているコピーです。「外す」ボタンのある項目は消去できます。
 
 android.technical.held.unproven.note = もうジャーナルに送る必要はありません。このコピーは、削除してよいことを確認できませんでした。
 
@@ -2318,7 +2318,7 @@ android.tile.audio.label = 音声
 
 android.tile.glow.label = glow
 
-android.unknownjournal.body.direct = { $address }で何かがこのデバイスに応答しましたが、このデバイスとペアリングされているジャーナルではありません。そのアドレスを現在使っている別のデバイスか、アイデンティティがリセットされた自分のジャーナルの可能性があります。"{ $heading }"の下のしるしが、ジャーナルに現在表示されているしるしと一致する場合は、このデバイスをもう一度ペアリングしてください。
+android.unknownjournal.body.direct = { $address }で何かがこのデバイスに応答しましたが、このデバイスとペアリングされているジャーナルではありません。そのアドレスを現在使っている別のデバイスか、アイデンティティがリセットされた自分のジャーナルの可能性があります。「{ $heading }」の下のしるしが、ジャーナルに現在表示されているしるしと一致する場合は、このデバイスをもう一度ペアリングしてください。
 
 android.unknownjournal.bodyrelay = リレー経由で何かがこのデバイスに応答しましたが、このデバイスとペアリングされているジャーナルではありません。直接の接続に比べると、確実ではありません。
 
