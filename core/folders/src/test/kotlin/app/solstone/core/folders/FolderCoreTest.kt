@@ -2523,6 +2523,21 @@ class FolderNoteChangesTest {
     }
 
     @Test
+    fun aNoteDeletedOnceItIsADocumentLeavesTheJournal() {
+        for (keepIds in listOf(true, false)) with(NoteFolder("one\n", keepIds)) {
+            rename("a.md", "b.md")
+            look()
+            save("b.md", longNote(2))
+            // Something new has its old name, and is gone too before it is sent.
+            remove("b.md")
+            save("a.md", "new\n")
+            remove("a.md")
+            look()
+            assertEquals(listOf(Sent("removed", "a.md", null)), take())
+        }
+    }
+
+    @Test
     fun aDocumentGoesAfterTheNoteItWas() {
         for (renamed in listOf(false, true)) {
             for (laterWindow in listOf(false, true)) with(NoteFolder("one\n")) {

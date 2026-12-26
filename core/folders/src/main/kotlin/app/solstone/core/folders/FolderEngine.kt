@@ -1638,7 +1638,8 @@ class FolderEngine(
                 val dropped = current.pending.filter { it.relPath == oldRel && it.verb != ActivityVerb.REMOVED }
                 val rename = dropped.firstOrNull { it.previousPath != null }
                 val knownAs = rename?.previousPath ?: oldRel
-                val isNote = old.kind == FileKind.NOTE
+                // The journal may still hold its text as a note after it became a document.
+                val isNote = old.kind == FileKind.NOTE || old.lastNoteText != null
                 current.pending.removeAll(dropped)
                 // Another file may have the name now. A note's removal still goes first, unless the
                 // new one was already sent ahead of it, as earlier versions could.
