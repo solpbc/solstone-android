@@ -4,9 +4,11 @@ package app.solstone.observer.wear
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -39,7 +41,7 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(ALERT)
         gravity = Gravity.CENTER
-        maxLines = 2
+        maxLines = 3
         ellipsize = TextUtils.TruncateAt.END
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -140,6 +142,13 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         (pill.layoutParams as LayoutParams).apply { width = LayoutParams.WRAP_CONTENT; gravity = Gravity.CENTER or Gravity.BOTTOM; bottomMargin = dp(10) }
         pillText.maxWidth = (w * .62f).toInt()
         (panel.layoutParams as LinearLayout.LayoutParams).apply { setMargins(side, dp(4), side, (h * .14f).toInt()) }
+        // A long word in the headline is set smaller, not broken.
+        val fullSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, headerTextSizeSp, resources.displayMetrics)
+        val paint = Paint(header.paint).apply { textSize = fullSize }
+        // Letters don't scale exactly with the size, so leave a little over.
+        val room = w - 2 * side - panel.paddingLeft - panel.paddingRight - dp(2)
+        val fitted = fullSize * minOf(1f, room / longestWord(header.text, paint))
+        if (header.textSize != fitted) header.setTextSize(TypedValue.COMPLEX_UNIT_PX, fitted)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -247,8 +256,8 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val room = MeasureSpec.getSize(widthMeasureSpec) - gap - longestWord(label)
-            val stacked = longestWord(value) > room
+            val room = MeasureSpec.getSize(widthMeasureSpec) - gap - longestWord(label.text, label.paint).toInt()
+            val stacked = longestWord(value.text, value.paint).toInt() > room
             orientation = if (stacked) VERTICAL else HORIZONTAL
             (label.layoutParams as LayoutParams).apply { width = if (stacked) -1 else 0; weight = if (stacked) 0f else 1f }
             value.layoutParams.width = if (stacked) -1 else -2
@@ -256,10 +265,8 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
             if (value.maxWidth != most) value.maxWidth = most
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
-
-        private fun longestWord(view: TextView) =
-            view.text.split(' ').maxOf { kotlin.math.ceil(view.paint.measureText(it)).toInt() }
     }
+    private fun longestWord(text: CharSequence, paint: Paint) = text.split(' ').maxOf { kotlin.math.ceil(paint.measureText(it)) }
     private fun rule() = View(context).apply { setBackgroundColor(HAIRLINE); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     private fun ruleParams() = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(9); bottomMargin = dp(7) }
     private fun text(size: Float, color: Int) = TextView(context).apply { textSize = size; setTextColor(color) }
