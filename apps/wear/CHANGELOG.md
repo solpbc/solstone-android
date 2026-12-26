@@ -2,11 +2,13 @@
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-26
+
 ### Fixed
 
-- if glow can't open or save on your watch, you can now scroll through the whole message and tap "got it" when you're done. before, the message could disappear after just two lines.
+- if glow can't open or save on your watch, you can now scroll through the whole message and tap "got it" when you're done.
 - the message about what needs attention can now take three lines instead of two. before, in languages with longer words, such as German, its end could be cut off.
-- a label such as "phone checked in" now stays readable. before, it could be squeezed to a letter or two per line.
+- a label such as "held on your watch" now stays readable. before, it could be squeezed to a letter or two per line.
 
 ## [1.0.7] - 2026-12-24
 
