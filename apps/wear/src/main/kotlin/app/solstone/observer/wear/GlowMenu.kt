@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.*
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
+import app.solstone.core.i18n.wholeWords
 import app.solstone.core.observer.WatchGlow
 import app.solstone.core.observer.WatchNote
 
@@ -120,7 +121,7 @@ internal class GlowMenu(
             val tiles = pair.mapIndexed { i, item ->
                 choice(item).apply { if (parent == null) setCompoundDrawablesWithIntrinsicBounds(0, icons[index * 2 + i], 0, 0) }
             }
-            if (tiles.any { tile -> tile.text.split(' ').any { tile.paint.measureText(it) > wordRoom } }) {
+            if (tiles.any { tile -> wholeWords(tile.text.toString(), tile.textLocale).any { tile.paint.measureText(it) > wordRoom } }) {
                 tiles.forEach(::line)
                 continue
             }

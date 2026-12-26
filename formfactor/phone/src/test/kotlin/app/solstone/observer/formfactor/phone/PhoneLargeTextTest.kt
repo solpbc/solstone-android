@@ -4,6 +4,7 @@
 package app.solstone.observer.formfactor.phone
 
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,10 +13,16 @@ import kotlin.test.assertTrue
 class PhoneLargeTextTest {
     @Test
     fun aLayoutThatBreaksAWordIsCaughtAndOneThatBreaksAtSpacesIsNot() {
-        assertTrue(breaksInsideAWord("screenshots", lineEnds = listOf(6, 11), overflowedWidth = false), "screen/shots")
-        assertFalse(breaksInsideAWord("ready to set up", lineEnds = listOf(6, 9, 13, 15), overflowedWidth = false))
-        assertFalse(breaksInsideAWord("screenshots", lineEnds = listOf(11), overflowedWidth = false))
-        assertTrue(breaksInsideAWord("calendar", lineEnds = listOf(8), overflowedWidth = true), "clipped on one line")
+        assertTrue(breaksInsideAWord("screenshots", lineEnds = listOf(6, 11), overflowedWidth = false, Locale.ENGLISH), "screen/shots")
+        assertFalse(breaksInsideAWord("ready to set up", lineEnds = listOf(6, 9, 13, 15), overflowedWidth = false, Locale.ENGLISH))
+        assertFalse(breaksInsideAWord("screenshots", lineEnds = listOf(11), overflowedWidth = false, Locale.ENGLISH))
+        assertTrue(breaksInsideAWord("calendar", lineEnds = listOf(8), overflowedWidth = true, Locale.ENGLISH), "clipped on one line")
+    }
+
+    @Test
+    fun aHyphenatedWordIsWholeAndChineseMayBreakBetweenItsWords() {
+        assertTrue(breaksInsideAWord("last-minute", lineEnds = listOf(5, 11), overflowedWidth = false, Locale.ENGLISH))
+        assertFalse(breaksInsideAWord("手表已满", lineEnds = listOf(2, 4), overflowedWidth = false, Locale.SIMPLIFIED_CHINESE))
     }
 
     @Test

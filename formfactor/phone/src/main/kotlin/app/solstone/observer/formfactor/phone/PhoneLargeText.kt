@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import app.solstone.core.i18n.wordSafeBreaks
+import java.util.Locale
 
 /**
  * Under the largest text and display size, a word wider than its slot is broken letter by
@@ -52,11 +54,12 @@ internal fun valueWidth(startMinPx: Int, startMaxPx: Int, endMinPx: Int, endMaxP
  * True when a laid-out text broke a word across lines, or, with no wrapping, ran past its width.
  * [lineEnds] are each line's end offsets as the layout reports them.
  */
-internal fun breaksInsideAWord(text: String, lineEnds: List<Int>, overflowedWidth: Boolean): Boolean {
+internal fun breaksInsideAWord(text: String, lineEnds: List<Int>, overflowedWidth: Boolean, locale: Locale): Boolean {
     if (overflowedWidth) return true
-    return lineEnds.dropLast(1).any { end ->
+    val unspaced = lineEnds.dropLast(1).filter { end ->
         end in 1 until text.length && !text[end - 1].isWhitespace() && !text[end].isWhitespace()
     }
+    return unspaced.isNotEmpty() && !wordSafeBreaks(text, locale).containsAll(unspaced)
 }
 
 /**
@@ -77,7 +80,8 @@ internal fun WholeWordText(
 ) {
     val resolved = LocalTextStyle.current.merge(style)
     val fontScale = LocalDensity.current.fontScale
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp
     // At the largest sizes 0.5 is about the everyday size, which already steps down for a long word
     // in a tile, so there is room to go a little further before a word breaks.
     val smallest = if (fontScale > 1.5f) 0.4f else 0.5f
@@ -100,7 +104,7 @@ internal fun WholeWordText(
         overflow = overflow,
         onTextLayout = { layout ->
             val ends = (0 until layout.lineCount).map { layout.getLineEnd(it) }
-            if (factor > smallest && resolved.fontSize.isSpecified && breaksInsideAWord(text, ends, layout.didOverflowWidth)) {
+            if (factor > smallest && resolved.fontSize.isSpecified && breaksInsideAWord(text, ends, layout.didOverflowWidth, configuration.locales[0])) {
                 factor = (factor * 0.9f).coerceAtLeast(smallest)
             } else if (
                 preferSingleLineMinFactor != null &&

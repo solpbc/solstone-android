@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.*
+import app.solstone.core.i18n.wholeWords
 
 /**
  * The quiet face: the sun, an attention pill only when something needs the owner, and one
@@ -142,12 +143,12 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         (pill.layoutParams as LayoutParams).apply { width = LayoutParams.WRAP_CONTENT; gravity = Gravity.CENTER or Gravity.BOTTOM; bottomMargin = dp(10) }
         pillText.maxWidth = (w * .62f).toInt()
         (panel.layoutParams as LinearLayout.LayoutParams).apply { setMargins(side, dp(4), side, (h * .14f).toInt()) }
-        // A long word in the headline is set smaller, not broken.
+        // A long word in the headline is set smaller, not broken, but never smaller than the line under it.
         val fullSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, headerTextSizeSp, resources.displayMetrics)
         val paint = Paint(header.paint).apply { textSize = fullSize }
         // Letters don't scale exactly with the size, so leave a little over.
         val room = w - 2 * side - panel.paddingLeft - panel.paddingRight - dp(2)
-        val fitted = fullSize * minOf(1f, room / longestWord(header.text, paint))
+        val fitted = headlineSize(fullSize, headerSub.textSize, room, longestWord(header.text, paint))
         if (header.textSize != fitted) header.setTextSize(TypedValue.COMPLEX_UNIT_PX, fitted)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -266,7 +267,8 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }
-    private fun longestWord(text: CharSequence, paint: Paint) = text.split(' ').maxOf { kotlin.math.ceil(paint.measureText(it)) }
+    private fun longestWord(text: CharSequence, paint: Paint) =
+        wholeWords(text.toString(), paint.textLocale).maxOfOrNull { kotlin.math.ceil(paint.measureText(it)) } ?: 0f
     private fun rule() = View(context).apply { setBackgroundColor(HAIRLINE); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     private fun ruleParams() = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(9); bottomMargin = dp(7) }
     private fun text(size: Float, color: Int) = TextView(context).apply { textSize = size; setTextColor(color) }
@@ -289,3 +291,10 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         const val ORANGE_INK = 0xff1e1610.toInt()
     }
 }
+
+/**
+ * The headline's size: [full], or less so [longestWord] (its width at that size) fits in [room],
+ * down to [least]. A word too long even then wraps.
+ */
+internal fun headlineSize(full: Float, least: Float, room: Int, longestWord: Float): Float =
+    if (longestWord <= room) full else (full * room / longestWord).coerceIn(minOf(least, full), full)
