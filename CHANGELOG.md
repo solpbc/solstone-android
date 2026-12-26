@@ -21,6 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - losing your connection while your journal is open no longer closes the journal or loses what you were typing. the app reconnects automatically when your journal is reachable again.
+- when you undid an edit to a note in a folder you've added, put back an older copy, put back a note you had deleted, or edited a note around the time you renamed it, your journal could miss the change. it now gets the text that's in the file. if any of these already happened to a note, your next edit to it brings your journal up to date.
+- in a folder you've added, if you edited a picture before it had gone into your journal, or cut a long note short, that file could get stuck waiting and hold up other changes from your folders. now they go into your journal as usual.
 - if you also added your Obsidian vault under folders, switching vaults no longer cuts off access to that folder.
 - tapping a journal notification while another journal page is still loading no longer loses the option to try again if the notification page fails to load.
 - if you lose the connection after choosing to keep both devices or replace one, the app now keeps your choice while it checks what happened.
