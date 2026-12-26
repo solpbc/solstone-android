@@ -2983,4 +2983,108 @@ class FolderNoteChangesTest {
         assertEquals(listOf(Sent("renamed", "a.md -> b.md", null), Sent("added", "a.md", "new\n")), delivered(sending))
         assertEquals(listOf(Sent("edited", "b.md", "two\n")), take())
     }
+
+    /** A folder with three notes in the journal, whose access was then lost with a change waiting. */
+    private inner class LostFolder {
+        private val now = 1_795_689_600_000L
+        private val oldTree = "content://tree/primary:Notes"
+        val newTree = "content://tree/primary:Documents/Notes"
+        val clock = TestClock(now)
+        val fs = FakeFolderFs()
+        val engine = FolderEngine(tempLedger(), fs, clock)
+        private val notes = mapOf("todo.md" to "- milk\n", "trip.md" to "# Trip\n", "work/plan.md" to "# Plan\n")
+        val id: String
+        val record get() = engine.folderById(id)!!
+
+        init {
+            for ((name, text) in notes) fs.put(oldTree, name, text.toByteArray(), now - 400_000L)
+            id = (engine.beginSetup(oldTree, "Notes", "Notes", "primary:Notes") as BeginSetupResult.Started).folderId
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+            sendAll()
+            fs.put(oldTree, "trip.md", "# Trip\nTuesday\n".toByteArray(), now)
+            clock.advanceMs(10_000L)
+            engine.scanAll()
+            fs.walkOverrides[oldTree] = WalkOutcome.PermissionLost
+            engine.scanAll()
+            assertEquals(FolderAttention.PERMISSION_LOST, record.attention)
+        }
+
+        fun sendAll(): List<String> = generateSequence { engine.nextDelivery(appPaused = false) }.flatMap { segment ->
+            engine.recordOutcome(segment, DeliveryOutcome.Delivered)
+            segment.events.map { "${it.verb.name.lowercase()} ${it.relPath}" }
+        }.toList()
+
+        /** Puts the folder's files at its new place, with new times unless [keepTimes]. */
+        fun move(keepTimes: Boolean) {
+            for ((name, file) in fs.trees.getValue(oldTree)) {
+                val modifiedMs = if (keepTimes) file.modifiedMs else clock.nowMs() - 60_000L
+                fs.put(newTree, name, file.bytes, modifiedMs, docId = "moved:$name")
+            }
+        }
+    }
+
+    @Test
+    fun anotherFolderIsNotTakenForTheOneThatWasLost() {
+        for (sharesOneNote in listOf(false, true)) with(LostFolder()) {
+            val lost = record
+            val waiting = lost.pending.toList()
+            assertEquals(1, waiting.size)
+            // Many folders have a list with this name, and one file may well be a copy.
+            fs.put(newTree, "todo.md", (if (sharesOneNote) "- milk\n" else "- eggs\n").toByteArray(), clock.nowMs() - 60_000L)
+            fs.put(newTree, "recipes.md", "# Bread\n".toByteArray(), clock.nowMs() - 60_000L)
+
+            assertFalse(engine.regrantAccess(id, newTree))
+            assertEquals(lost.treeUri, record.treeUri)
+            assertEquals(FolderAttention.PERMISSION_LOST, record.attention)
+            assertEquals(waiting, record.pending)
+
+            val other = engine.beginSetup(newTree, "Notes", "Documents › Notes", "primary:Documents/Notes")
+            assertTrue((other as BeginSetupResult.Started).folderId != id)
+            assertEquals(FolderMode.SETTING_UP, engine.folderById(other.folderId)!!.mode)
+            assertFalse(engine.regrantAccess(id, newTree), "it is a folder of its own now")
+        }
+    }
+
+    @Test
+    fun aFolderFoundAtItsNewPlaceKeepsItsHistory() {
+        for (keepTimes in listOf(true, false)) with(LostFolder()) {
+            move(keepTimes)
+            fs.put(newTree, "new.md", "# New\n".toByteArray(), clock.nowMs() - 60_000L)
+            assertTrue(engine.regrantAccess(id, newTree))
+            assertNull(record.attention)
+            engine.scanAll()
+            clock.advanceMs(310_000L)
+            assertEquals(setOf("edited trip.md", "added new.md"), sendAll().toSet())
+        }
+    }
+
+    @Test
+    fun aFolderWithNothingKnownIsntTakenForAnother() {
+        val fs = FakeFolderFs()
+        val engine = FolderEngine(tempLedger(), fs, TestClock(1_795_689_600_000L))
+        val tree = "content://tree/primary:Empty"
+        val id = (engine.beginSetup(tree, "Empty", "Empty", "primary:Empty") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        fs.put("content://tree/primary:Notes", "a.md", "a\n".toByteArray(), 1_795_689_000_000L)
+        assertFalse(engine.regrantAccess(id, "content://tree/primary:Notes"))
+        assertTrue(engine.regrantAccess(id, tree))
+    }
+
+    @Test
+    fun startingFromTodayKeepsAChangeThatIsWaitingToBeSeen() {
+        val now = 1_795_689_600_000L
+        val clock = TestClock(now)
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Drop"
+        val engine = FolderEngine(tempLedger(), fs, clock)
+        fs.put(tree, "before.md", "before\n".toByteArray(), now - 172_800_000L)
+        val id = (engine.beginSetup(tree, "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+
+        // It arrives with its old time, and older files are asked for before the next look.
+        fs.put(tree, "copied.md", "copied\n".toByteArray(), now - 172_800_000L)
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+        engine.scanAll()
+        assertEquals(listOf("copied.md"), engine.folderById(id)!!.pending.map { it.relPath })
+    }
 }

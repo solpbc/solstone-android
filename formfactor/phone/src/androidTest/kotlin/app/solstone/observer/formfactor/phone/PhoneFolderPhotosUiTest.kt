@@ -33,6 +33,7 @@ import app.solstone.core.folders.PhotoCollectionCounts
 import app.solstone.core.folders.PhotoCollectionRef
 import app.solstone.core.folders.PhotoCollectionState
 import app.solstone.core.folders.PhotoCollectionStatus
+import app.solstone.core.folders.PreviewSummary
 import app.solstone.core.folders.RangeSpec
 import app.solstone.core.folders.RecognizedExportHint
 import org.junit.Assert.assertEquals
@@ -529,7 +530,7 @@ class PhoneFolderPhotosUiTest {
             mode = FolderMode.SETTING_UP,
             returning = false,
             photoPathOptedIn = true,
-        )
+        ).copy(preview = PreviewSummary(span = FolderSpan.LAST_30_DAYS, totalItems = 3L))
         renderDetail(
             PhoneFoldersBinding(
                 state = PhoneFoldersState(

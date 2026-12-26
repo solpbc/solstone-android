@@ -3806,4 +3806,45 @@ class PhotoFolderEngineTest {
         assertTrue(folder.engine.optInFolderPhotos(folder.id))
         assertTrue(folder.state.isPreOptInExcluded("a.jpg"))
     }
+
+    @Test
+    fun aFolderFoundAtItsNewPlaceKeepsItsOlderPhotosHeldOut() {
+        val folder = ChoicesFolder(photoChoicesOn = false)
+        folder.open(true)
+        folder.save("a.jpg", "jpeg a")
+        folder.save("b.jpg", "jpeg bb")
+        folder.engine.scanAll()
+        assertTrue(folder.engine.optInFolderPhotos(folder.id))
+
+        val newTree = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FWork"
+        for ((name, file) in folder.fs.trees.getValue(PRIMARY_MIXED_TREE)) {
+            folder.fs.put(newTree, name, file.bytes, file.modifiedMs, "primary:Documents/Work/$name")
+        }
+        assertTrue(folder.engine.regrantAccess(folder.id, newTree))
+        assertEquals(emptyList<String>(), folder.newPhotos())
+        assertTrue(folder.offersOlderPhotos)
+        folder.fs.put(newTree, "c.jpg", "jpeg ccc".toByteArray(), folder.clock.nowMs() - 60_000L, "primary:Documents/Work/c.jpg")
+        assertEquals(listOf("c.jpg"), folder.newPhotos())
+    }
+
+    @Test
+    fun aPhotoStillInTheCloudAtSetupStaysOutWhenItIsOlderThanTheChosenDays() {
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val engine = FolderEngine(File(tempDir(), "ledger.json"), fs, clock)
+        fun put(name: String, days: Long, inCloud: Boolean) =
+            fs.put(PRIMARY_MIXED_TREE, name, name.toByteArray(), clock.nowMs() - days * DAY_MS, isPlaceholder = inCloud)
+        put("old.jpg", days = 40L, inCloud = true)
+        put("recent.jpg", days = 10L, inCloud = true)
+        val id = (engine.beginSetup(PRIMARY_MIXED_TREE, "Trip", "Trip", "primary:Work") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+        engine.scanAll()
+
+        put("old.jpg", days = 40L, inCloud = false)
+        put("recent.jpg", days = 10L, inCloud = false)
+        engine.scanAll()
+        assertEquals(listOf("recent.jpg"), engine.folderById(id)!!.pending.map { it.relPath })
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        assertEquals(setOf("recent.jpg", "old.jpg"), engine.folderById(id)!!.pending.map { it.relPath }.toSet())
+    }
 }

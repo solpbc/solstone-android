@@ -12,6 +12,9 @@ import java.util.Locale
 import java.util.TreeSet
 
 private const val SETTLE_MS = 2_000L
+
+/** The size kept for a file that is held out as older than the choice before it could be read. */
+private const val UNREAD_SIZE = -1L
 private const val PHOTO_RETRY_BACKOFF_MS = 15_000L
 private val RETRY_MS = longArrayOf(30_000L, 120_000L, 300_000L, 900_000L, 1_800_000L)
 internal const val BACKGROUND_UNREADABLE_THRESHOLD = 2
@@ -923,12 +926,29 @@ class FolderEngine(
         return true
     }
 
-    fun regrantAccess(folderId: String, newTreeUri: String, newName: String? = null, newLabel: String? = null): Boolean {
+    /**
+     * Goes on with a folder whose access was granted again, at its old place or a new one. Returns
+     * `false`, with nothing changed, when the one chosen can't be shown to be the same folder: the
+     * journal knows files by folder and path, so another folder needs an id and a setup of its own.
+     */
+    fun regrantAccess(
+        folderId: String,
+        newTreeUri: String,
+        newName: String? = null,
+        newLabel: String? = null,
+        newPath: String? = null,
+    ): Boolean {
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val current = folders[idx]
+        val path = normalizePathForOverlap(newPath)
+        if (newTreeUri != current.treeUri && (path == null || path != current.canonicalPath)) {
+            val isTaken = folders.any { it.treeUri == newTreeUri || (path != null && it.canonicalPath == path) }
+            if (isTaken || !hasMovedTo(current, newTreeUri)) return false
+        }
         folders[idx] = current.copy(
             treeUri = newTreeUri,
+            canonicalPath = path ?: current.canonicalPath,
             name = newName?.trim()?.takeIf(String::isNotBlank)?.take(128) ?: current.name,
             label = newLabel?.trim()?.takeIf(String::isNotBlank) ?: current.label,
             attention = null,
@@ -942,6 +962,33 @@ class FolderEngine(
         }
         save()
         return true
+    }
+
+    /**
+     * Whether more than half of the files a folder last had are in another one, unchanged and at the
+     * same paths. The same name alone says nothing, because many folders have a `todo.md`.
+     */
+    private fun hasMovedTo(folder: FolderRecord, treeUri: String): Boolean {
+        val walk = fs.walk(treeUri) as? WalkOutcome.Ok ?: return false
+        val there = walk.files.associateBy { it.relPath }
+        val known = folder.files.values.filter { it.sizeBytes > 0L }
+        val sameSize = known.mapNotNull { file ->
+            there[file.relPath]?.takeIf { it.sizeBytes == file.sizeBytes }?.let { file to it }
+        }
+        val (sameTime, otherTime) = sameSize.partition { (file, found) -> file.modifiedMs == found.modifiedMs }
+        var unchanged = sameTime.size
+        for ((file, found) in otherTime) {
+            if (unchanged * 2 > known.size) break
+            // A copy can have a new time. Two photos hardly ever have the same name and exact size.
+            val hash = file.contentHash ?: file.lastSentHash
+            val isSame = if (hash != null) {
+                hash == fs.sha256Hex(treeUri, found.documentId, found.relPath, supported.maxContentBytes)
+            } else {
+                isStillPhotoExt(found.metadata.extension)
+            }
+            if (isSame) unchanged++
+        }
+        return unchanged * 2 > known.size
     }
 
     /**
@@ -1153,6 +1200,7 @@ class FolderEngine(
             lastWalkComplete = walk.complete,
         )
 
+        val wasSettingUp = folder.mode == FolderMode.SETTING_UP
         photoSettlingDeadlinesMs.remove(updated.id)
         // A plain rename doesn't bring the file itself.
         val waitingPaths = updated.pending
@@ -1175,18 +1223,9 @@ class FolderEngine(
                 if (existing?.deliveredToJournal == true || (existing?.pendingRevisionSaveMs != null && existing.sizeBytes == file.sizeBytes && existing.modifiedMs == file.modifiedMs)) continue
 
                 if (file.metadata.modifiedMs < fromMs) {
-                    if (existing == null) {
-                        updated.files[file.relPath] = TrackedFile(
-                            relPath = file.relPath,
-                            documentId = file.documentId,
-                            sizeBytes = file.sizeBytes,
-                            modifiedMs = file.modifiedMs,
-                            contentHash = null,
-                            kind = FileKind.OTHER,
-                            delivery = DeliveryMode.IGNORE,
-                            deliveredToJournal = false,
-                            excludedBeforeSpan = true,
-                        )
+                    // In a folder that is already on, one not seen before is new, whatever its time.
+                    if (existing == null && wasSettingUp) {
+                        updated.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.modifiedMs)
                     }
                     continue
                 }
@@ -1264,12 +1303,19 @@ class FolderEngine(
         } finally {
             fs.flushScreenshotCache()
         }
+        if (wasSettingUp) {
+            val unread = walk.unreadTimes + walk.photoPlaceholders.associate { it.relPath to it.modifiedMs }
+            for ((relPath, modifiedMs) in unread) {
+                if (relPath !in updated.files && (modifiedMs ?: Long.MIN_VALUE) < fromMs) {
+                    updated.holdOutOlder(relPath, documentId = null, sizeBytes = UNREAD_SIZE, modifiedMs = 0L)
+                }
+            }
+        }
 
         val finalRecord = updated.copy(
             cantRead = unreadable,
             backfillTotal = if (queuedNow > 0L) updated.backfillDone + queuedNow else updated.backfillTotal,
         )
-        val wasSettingUp = folder.mode == FolderMode.SETTING_UP
         val isBrandNewSetup = wasSettingUp && !folder.returning
         folders[idx] = finalRecord
         if (finalRecord.photoPathOptedIn == true && finalRecord.kinds.photos) {
@@ -1310,6 +1356,20 @@ class FolderEngine(
         }
         save()
         return ConfirmResult.Ok
+    }
+
+    private fun FolderRecord.holdOutOlder(relPath: String, documentId: String?, sizeBytes: Long, modifiedMs: Long) {
+        files[relPath] = TrackedFile(
+            relPath = relPath,
+            documentId = documentId,
+            sizeBytes = sizeBytes,
+            modifiedMs = modifiedMs,
+            contentHash = null,
+            kind = FileKind.OTHER,
+            delivery = DeliveryMode.IGNORE,
+            deliveredToJournal = false,
+            excludedBeforeSpan = true,
+        )
     }
 
     /** Pause sync without skipping changes (changes still scan and wait for resume). */
@@ -1576,7 +1636,16 @@ class FolderEngine(
 
         for (file in walk.files) {
             seenPaths.add(file.relPath)
-            val tracked = current.files[file.relPath]
+            var tracked = current.files[file.relPath]
+            // One that couldn't be read at setup has its time now.
+            if (tracked != null && tracked.sizeBytes == UNREAD_SIZE) {
+                if (file.metadata.modifiedMs < (current.spanFromMs ?: Long.MIN_VALUE)) {
+                    current.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.modifiedMs)
+                    continue
+                }
+                current.files.remove(file.relPath)
+                tracked = null
+            }
             val knownShot = tracked?.kind == FileKind.SCREENSHOT
             if (isDelayedPhotoWrite(current, file, nowMs, knownShot)) {
                 settlingPaths.add(file.relPath)
@@ -1600,8 +1669,9 @@ class FolderEngine(
             ?.takeIf { it.folderId == current.id && nowMs < sendingUntilMs }
             ?.events?.mapTo(HashSet()) { it.relPath }.orEmpty()
         val disappearedPaths = if (walk.complete) {
+            val placeholders = walk.photoPlaceholders.mapTo(HashSet()) { it.relPath }
             val (goneWhileSending, gone) = current.files.values
-                .filter { it.relPath !in seenPaths }
+                .filter { it.relPath !in seenPaths && !(it.sizeBytes == UNREAD_SIZE && it.relPath in placeholders) }
                 .partition { it.relPath in sendingPaths }
             newCandidates.removeAll { file ->
                 goneWhileSending.any {

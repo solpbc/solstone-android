@@ -5112,11 +5112,16 @@ class PhotoFolderAndroidTest {
     /** A session over one folder on the phone, with no journal to ask unless a test delivers to one. */
     private inner class TripFolder {
         private val app = ApplicationProvider.getApplicationContext<Context>()
-        private val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FTrip")
+        val tree: Uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FTrip")
+        val otherTree: Uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AWork")
+        @Volatile var canRead = true
         private val ledgerFile = File(temp.newFolder(), "ledger.json")
         private val startMs = 1_795_837_800_000L
         val clock = TestAndroidClock(startMs)
-        val provider = FakeSafPhotoProvider(temp.newFolder(), "primary:DCIM/Trip").apply {
+        val provider = FakeSafPhotoProvider(
+            temp.newFolder(),
+            linkedMapOf("primary:DCIM/Trip" to "Trip", "primary:Work" to "Work"),
+        ).apply {
             attachInfo(app, ProviderInfo().apply {
                 authority = tree.authority
                 exported = false
@@ -5134,7 +5139,7 @@ class PhotoFolderAndroidTest {
             onChanged = {},
             clock = clock,
             ledgerFile = ledgerFile,
-            safFolder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            safFolder = SafFolder(ContentResolver.wrap(provider)) { it == otherTree || (it == tree && canRead) },
             photoSettleMs = 0L,
         )
 
@@ -5227,6 +5232,62 @@ class PhotoFolderAndroidTest {
             assertEquals(3, session.ui.pendingCount)
             session.deliverStage(server, { true }, "fp-trip")
             folder.assertOnlyDetailsOfPhotosSent(server)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun anotherFolderChosenForALostOneIsSetUpOnItsOwn() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+            folder.saveNoteAndPhotos(session, id)
+            folder.canRead = false
+            session.checkNow(id)
+            waitUntil("access lost") { session.ui.folders.single().attention == FolderAttention.PERMISSION_LOST }
+
+            // The two folders share a file name.
+            folder.provider.put(
+                "primary:Work/a.md", "a.md", "text/markdown", "# Work\n".toByteArray(), folder.clock.now - 60_000L,
+                flags = 0, parentRootId = "primary:Work",
+            )
+            session.regrantFolder(id, folder.otherTree)
+            waitUntil("both folders listed") { session.ui.folders.size == 2 }
+            val lost = session.ui.folders.first { it.id == id }
+            assertEquals(folder.tree.toString(), lost.treeUri)
+            assertEquals(FolderAttention.PERMISSION_LOST, lost.attention)
+            assertEquals(3, lost.waiting)
+            val other = session.ui.folders.first { it.id != id }
+            assertEquals(folder.otherTree.toString(), other.treeUri)
+            assertEquals(FolderMode.SETTING_UP, other.mode)
+            assertEquals(other.id, session.ui.newlyAddedFolderId)
+
+            folder.canRead = true
+            session.regrantFolder(id, folder.tree)
+            waitUntil("access back") { session.ui.folders.first { it.id == id }.attention == null }
+            assertEquals(2, session.ui.folders.size)
+            assertEquals(3, session.ui.folders.first { it.id == id }.waiting)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun aFileWithNoTimeAtSetupStaysOutWhenItTurnsOutToBeOlder() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val dayMs = 86_400_000L
+            folder.provider.put(
+                "primary:DCIM/Trip/old.md", "old.md", "text/markdown", "old\n".toByteArray(), folder.clock.now - 10 * dayMs, flags = 0,
+            )
+            folder.provider.withoutTime = "primary:DCIM/Trip/old.md"
+            val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+            folder.provider.withoutTime = null
+            folder.saveNoteAndPhotos(session, id)
+            assertEquals(3, session.ui.pendingCount)
         } finally {
             session.close()
         }
@@ -6038,6 +6099,11 @@ class PhotoFolderAndroidTest {
         private val perDocOpens = HashMap<String, AtomicInteger>()
         val openCount = AtomicInteger(0)
         @Volatile var queryHook: ((Uri) -> Unit)? = null
+        /** The document listed without its time, as some providers do. */
+        @Volatile var withoutTime: String? = null
+
+        private fun DocRec.row(): Array<Any?> =
+            arrayOf(id, name, mime, modifiedMs.takeIf { id != withoutTime }, file.length(), flags)
 
         fun put(
             id: String,
@@ -6083,14 +6149,14 @@ class PhotoFolderAndroidTest {
                     val parentId = uri.pathSegments.getOrNull(uri.pathSegments.size - 2)
                     for (d in docs.values) {
                         if (roots.size == 1 || d.parentRootId == parentId) {
-                            addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), d.flags))
+                            addRow(d.row())
                         }
                     }
                 }
                 else -> MatrixCursor(cols).apply {
                     val d = docs[last]
                     if (d != null) {
-                        addRow(arrayOf<Any?>(d.id, d.name, d.mime, d.modifiedMs, d.file.length(), d.flags))
+                        addRow(d.row())
                     }
                 }
             }

@@ -548,6 +548,8 @@ sealed class WalkOutcome {
         val deferredPartials: Long,
         val complete: Boolean,
         val photoPlaceholders: List<WalkedFile> = emptyList(),
+        /** The files counted in [unreadable], each with its time when that is known. */
+        val unreadTimes: Map<String, Long?> = emptyMap(),
     ) : WalkOutcome()
 
     data object PermissionLost : WalkOutcome()

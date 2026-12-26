@@ -407,40 +407,44 @@ class FoldersSession(
                 publishLocked()
                 return@submit
             }
-            // Lightweight 1-level readability check so large camera trees are not walked twice before preview.
-            val rootDoc = runCatching { saf.root(treeUri, activeSignal.get()) }.getOrNull()
-            val readable = rootDoc != null && runCatching {
-                saf.children(treeUri, rootDoc.file.documentId, activeSignal.get())
-                true
-            }.getOrDefault(false)
-            if (!readable) {
-                pickerNotice = FolderPickerNotice.ProviderRefused(descriptor.displayName)
+            beginSetupLocked(treeUri, descriptor)
+        }
+    }
+
+    private fun beginSetupLocked(treeUri: Uri, descriptor: TreeDescriptor) {
+        // Lightweight 1-level readability check so large camera trees are not walked twice before preview.
+        val rootDoc = runCatching { saf.root(treeUri, activeSignal.get()) }.getOrNull()
+        val readable = rootDoc != null && runCatching {
+            saf.children(treeUri, rootDoc.file.documentId, activeSignal.get())
+            true
+        }.getOrDefault(false)
+        if (!readable) {
+            pickerNotice = FolderPickerNotice.ProviderRefused(descriptor.displayName)
+            publishLocked()
+            return
+        }
+        when (
+            val res = engine.beginSetup(
+                treeUri = descriptor.treeUri,
+                displayName = descriptor.displayName,
+                label = descriptor.label,
+                canonicalPath = descriptor.canonicalPath,
+                obsidian = obsidianIdentity(),
+                screenshots = screenshotsIdentity(),
+            )
+        ) {
+            is BeginSetupResult.AlreadyAdded -> {
+                pickerNotice = FolderPickerNotice.AlreadyAdded(res.existingId, res.existingName)
                 publishLocked()
-                return@submit
             }
-            when (
-                val res = engine.beginSetup(
-                    treeUri = descriptor.treeUri,
-                    displayName = descriptor.displayName,
-                    label = descriptor.label,
-                    canonicalPath = descriptor.canonicalPath,
-                    obsidian = obsidianIdentity(),
-                    screenshots = screenshotsIdentity(),
-                )
-            ) {
-                is BeginSetupResult.AlreadyAdded -> {
-                    pickerNotice = FolderPickerNotice.AlreadyAdded(res.existingId, res.existingName)
-                    publishLocked()
-                }
-                is BeginSetupResult.Started -> {
-                    newlyAddedFolderId = res.folderId
-                    val pair = engine.previewFolderWithItems(res.folderId, FolderSpan.LAST_30_DAYS)
-                    publishLocked()
-                    checks.scheduleBackground()
-                    refreshFacetsAsync()
-                    if (pair != null) {
-                        requestJournalEstimateAsync(res.folderId, FolderSpan.LAST_30_DAYS, FolderMode.SETTING_UP)
-                    }
+            is BeginSetupResult.Started -> {
+                newlyAddedFolderId = res.folderId
+                val pair = engine.previewFolderWithItems(res.folderId, FolderSpan.LAST_30_DAYS)
+                publishLocked()
+                checks.scheduleBackground()
+                refreshFacetsAsync()
+                if (pair != null) {
+                    requestJournalEstimateAsync(res.folderId, FolderSpan.LAST_30_DAYS, FolderMode.SETTING_UP)
                 }
             }
         }
@@ -461,9 +465,18 @@ class FoldersSession(
                 publishLocked()
                 return@submit
             }
-            val previousUri = engine.folderById(folderId)?.treeUri
-            if (engine.regrantAccess(folderId, descriptor.treeUri, descriptor.displayName, descriptor.label)) {
-                if (previousUri != null && previousUri != descriptor.treeUri &&
+            val previousUri = engine.folderById(folderId)?.treeUri ?: return@submit
+            val isSameFolder = engine.regrantAccess(
+                folderId,
+                descriptor.treeUri,
+                descriptor.displayName,
+                descriptor.label,
+                descriptor.canonicalPath,
+            )
+            if (!isSameFolder) {
+                beginSetupLocked(treeUri, descriptor)
+            } else {
+                if (previousUri != descriptor.treeUri &&
                     engine.folderRecords().none { it.treeUri == previousUri }
                 ) {
                     fs.forgetTree(previousUri)

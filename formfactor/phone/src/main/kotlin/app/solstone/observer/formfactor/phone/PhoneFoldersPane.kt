@@ -612,6 +612,10 @@ internal fun PhoneFolderDetailPane(
         if (folder == null) onBack()
     }
     if (folder == null) return
+    // Another folder chosen here is set up on its own. The list opens it.
+    LaunchedEffect(state.newlyAddedFolderId) {
+        if (state.newlyAddedFolderId != null && state.newlyAddedFolderId != folderId) onBack()
+    }
     val canSetUp = LocalJournalConfirmed.current
 
     // The preview lives only in memory. A folder still in setup comes back without one after
@@ -792,6 +796,7 @@ internal fun PhoneFolderDetailPane(
                 (overlap == null || overlapOverridden) &&
                 !state.photoLocationRequestInFlight
             val confirmText = confirmButtonLabel(folder.selectedSpan, folder.preview)
+            val confirmSpan = confirmButtonSpan(folder.selectedSpan, folder.preview)
             Button(
                 onClick = {
                     if (shouldAutoPromptPhotoLocations(
@@ -806,10 +811,10 @@ internal fun PhoneFolderDetailPane(
                     ) {
                         pendingPhotoLocationDialog = PendingPhotoLocationAction.ConfirmFolder(
                             folderId = folder.id,
-                            span = folder.selectedSpan,
+                            span = confirmSpan,
                         )
                     } else {
-                        binding.onConfirm(folder.id, folder.selectedSpan)
+                        binding.onConfirm(folder.id, confirmSpan)
                     }
                 },
                 enabled = canConfirm,
@@ -948,7 +953,7 @@ internal fun PhoneFolderDetailPane(
                         Button(
                             onClick = {
                                 bringOlderOpen = false
-                                binding.onConfirm(folder.id, folder.selectedSpan)
+                                binding.onConfirm(folder.id, confirmButtonSpan(folder.selectedSpan, folder.preview))
                             },
                             modifier = Modifier.testTag("folderBringOlderConfirm"),
                         ) {
@@ -1870,9 +1875,15 @@ private fun FolderPreviewCard(
     PaneNote(phoneText("android.folders.preview.scope"))
 }
 
-private fun confirmButtonLabel(span: FolderSpan, preview: PreviewSummary?): String {
-    if (span == FolderSpan.TODAY) return phoneText("android.folders.confirm.start.today")
-    val count = preview?.takeIf { !it.failed }?.totalItems ?: 0L
-    if (count <= 0L) return phoneText("android.folders.confirm.start.today")
-    return phoneText("android.folders.confirm.bring.in", "count" to count)
+/** What the confirm button asks for. Without anything counted it offers to start from today, and means it. */
+private fun confirmButtonSpan(span: FolderSpan, preview: PreviewSummary?): FolderSpan {
+    val count = preview?.takeIf { !it.failed && it.span == span }?.totalItems ?: 0L
+    return if (count > 0L) span else FolderSpan.TODAY
 }
+
+private fun confirmButtonLabel(span: FolderSpan, preview: PreviewSummary?): String =
+    if (preview == null || confirmButtonSpan(span, preview) == FolderSpan.TODAY) {
+        phoneText("android.folders.confirm.start.today")
+    } else {
+        phoneText("android.folders.confirm.bring.in", "count" to preview.totalItems)
+    }

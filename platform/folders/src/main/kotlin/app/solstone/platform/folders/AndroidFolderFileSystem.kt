@@ -91,7 +91,7 @@ class AndroidFolderFileSystem(
             return WalkOutcome.Unreadable
         }
         var deferredPartials = 0L
-        var unreadable = 0L
+        val unreadTimes = LinkedHashMap<String, Long?>()
         val isLocalExternal = isExternalStorageTreeUri(treeUri)
         val photoPlaceholders = ArrayList<WalkedFile>()
 
@@ -139,7 +139,7 @@ class AndroidFolderFileSystem(
                         return@walk null
                     }
                     if (size == null || size < 0L || modified == null) {
-                        unreadable++
+                        unreadTimes[relPath] = modified
                         return@walk null
                     }
                     // Filter before rename matching, cached classification and photo planning.
@@ -150,10 +150,10 @@ class AndroidFolderFileSystem(
                         val cached = screenshotCache.lookup(treeUri, doc.file.documentId, size, modified)
                         val verdict = cached ?: detectScreenshot(uri, doc.file, relPath, signal)
                         when (verdict) {
-                            null -> { unreadable++; return@walk null }
+                            null -> { unreadTimes[relPath] = modified; return@walk null }
                             true -> {
                                 val bytes = readBytes(treeUri, doc.file.documentId, relPath, SCREENSHOT_MAX_BYTES)
-                                if (bytes == null) { unreadable++; return@walk null }
+                                if (bytes == null) { unreadTimes[relPath] = modified; return@walk null }
                                 if (privateScreens.excludes(bytes, modified)) return@walk null
                                 if (cached == null) {
                                     screenshotCache.put(treeUri, doc.file.documentId, size, modified, true)
@@ -193,7 +193,7 @@ class AndroidFolderFileSystem(
             screenshotCache.flush()
         }
 
-        val complete = unreadable == 0L
+        val complete = unreadTimes.isEmpty()
         if (complete) {
             val liveIds = files.mapNotNullTo(HashSet(files.size)) { it.documentId }
             if (screenshotCache.retainForTree(treeUri, liveIds)) {
@@ -203,10 +203,11 @@ class AndroidFolderFileSystem(
 
         return WalkOutcome.Ok(
             files = files,
-            unreadable = unreadable,
+            unreadable = unreadTimes.size.toLong(),
             deferredPartials = deferredPartials,
             complete = complete,
             photoPlaceholders = photoPlaceholders,
+            unreadTimes = unreadTimes,
         )
     }
 
