@@ -120,5 +120,5 @@ or handwritten string resources. Edit the catalog and sidecars, then regenerate
 with the pinned compiler. See [the catalog guide](i18n/README.md). Preserve
 permanent message identities and use whole messages with arguments and Android
 quantity resources. Keep protocol/source identifiers separate from display text.
-Production includes `en-US`, `de`, `es-419`, `fr`, `hi`, `id`, `it`, `my`, `pt-BR`, `te`, `th` and `zh-Hans`. Pseudolocale proofs stay in scratch
+Production includes `en-US`, `de`, `es-419`, `fr`, `hi`, `id`, `it`, `ja`, `ko`, `my`, `pt-BR`, `te`, `th` and `zh-Hans`. Pseudolocale proofs stay in scratch
 builds. The phone's push catalog stays a separate shared contract. Use native resource selection for both bundles; do not compare translated display names as source identities.

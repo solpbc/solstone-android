@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- the solstone app on android now comes in Japanese and Korean.
 - the solstone app on android now comes in Indonesian.
 
 ### Changed

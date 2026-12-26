@@ -8,6 +8,8 @@
     <locale android:name="hi" />
     <locale android:name="id" />
     <locale android:name="it" />
+    <locale android:name="ja" />
+    <locale android:name="ko" />
     <locale android:name="my" />
     <locale android:name="pt-BR" />
     <locale android:name="te" />

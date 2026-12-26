@@ -489,8 +489,8 @@ push-i18n-dev:
 	test -x "$$binary" || { echo "error: i18n-catalog binary not found or not executable at $$binary" >&2; exit 1; }; \
 	work=$$(mktemp -d /var/tmp/android-push-i18n-dev.XXXXXX); \
 	trap 'rm -rf "$$work"' EXIT INT TERM; \
-	locale_flags="--locale en-US --locale es-419 --locale de --locale it --locale fr --locale th --locale hi --locale te --locale my --locale zh-Hans --locale pt-BR --locale id"; \
-	"$$binary" import "$$PUSH_CATALOG_COMPILER/contracts/push-i18n/r6" --dest "$$work/import"; \
+	locale_flags="--locale en-US --locale es-419 --locale de --locale it --locale fr --locale th --locale hi --locale te --locale my --locale zh-Hans --locale pt-BR --locale id --locale ja --locale ko"; \
+	"$$binary" import "$$PUSH_CATALOG_COMPILER/contracts/push-i18n/r7" --dest "$$work/import"; \
 	"$$binary" compile "$$work/import" --channel development --fallback-stale $$locale_flags; \
 	"$$binary" emit "$$work/import" --channel development --fallback-stale $$locale_flags --out "$$work/ir.json"; \
 	"$$binary" targets "$$work/import" --channel development --fallback-stale $$locale_flags --target android --out "$$work/out"; \

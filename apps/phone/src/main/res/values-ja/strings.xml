@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="m707573682e70726f6f662e636f756e74">
+    <item quantity="other">"⁨%1$s⁩件の項目が準備できました。"</item>
+  </plurals>
+  <string name="m707573682e70726f6f662e6e6577">"新しいテストメッセージが届きました。"</string>
+  <string name="m707573682e70726f6f662e7374617465_v7265616479">"テストの準備ができました。"</string>
+  <string name="m707573682e70726f6f662e7374617465_v77616974696e67">"テストを待っています。"</string>
+  <string name="m707573682e746573742e626f6479">"ジャーナルからのテスト通知です。"</string>
+  <string name="m707573682e746573742e7469746c65">"solstone"</string>
+</resources>

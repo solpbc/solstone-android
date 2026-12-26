@@ -12,7 +12,9 @@
     "my": "5bbd6adcc23fe204ecf7553ecc747a8efac80a6c33a7117e4f9a632b6d3f6a04",
     "pt-BR": "fda7731a7efe26435c90da62a717e5eea03f90bfedc797f2e839c4973d0c4893",
     "te": "447b2f6310dbe74c84d7903636adb48dbbd9101140de027989290276d9acb780",
-    "th": "0f386aee8e8b31f71c5ef2f62db1c90fc4a94d5e736288b0083b2cda855e1c20"
+    "th": "0f386aee8e8b31f71c5ef2f62db1c90fc4a94d5e736288b0083b2cda855e1c20",
+    "ja": "7f4377eb7f57d589c6a0c3861c9c09eac37f63dd8a02a32829f76bc114452e59",
+    "ko": "9c791a665bcf611907d20cc471404a618d48414a331047c89f194b0f10cb31e7"
   },
   "images": {
     "res/drawable-b+es+419-nodpi/wear_tile_preview.png": "3bdebaff64e04e56359e998669b76c913d706ec5b8b83faa1e592de3c508d310",
@@ -27,7 +29,9 @@
     "res/drawable-my-nodpi/wear_tile_preview.png": "28df1992e458a4ac1ff96208d15c9d89895ddaed1b00d337a7dcf859a240dae7",
     "res/drawable-pt-rBR-nodpi/wear_tile_preview.png": "e28536c5e87d59f89cc65bfff1176c43fc285c9db42a154406ff6bc26eaf0b22",
     "res/drawable-te-nodpi/wear_tile_preview.png": "128a27a1125caf3aba07d0598a76bf60745426199166d5bab22879d0ae66d208",
-    "res/drawable-th-nodpi/wear_tile_preview.png": "8e3b162d0f894ee86b93663d9a51f569bca370b1bcb76241875bfe50ad980b0b"
+    "res/drawable-th-nodpi/wear_tile_preview.png": "8e3b162d0f894ee86b93663d9a51f569bca370b1bcb76241875bfe50ad980b0b",
+    "res/drawable-ja-nodpi/wear_tile_preview.png": "5acaa0af93862a97ad974533151c97490f1375e66d8af5bf0b03f978751d388c",
+    "res/drawable-ko-nodpi/wear_tile_preview.png": "c2d22c3fb37eede8b16c78b6a6207ee659500c02b7ac7fc400007704dfe0e67a"
   },
   "renderer": "native Wear OS tile host; 480px to 400px, Lanczos",
   "pillow": "12.3.0"
