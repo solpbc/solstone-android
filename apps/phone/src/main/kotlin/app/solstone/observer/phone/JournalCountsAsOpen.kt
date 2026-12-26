@@ -40,8 +40,8 @@ internal fun journalCloses(opened: Boolean, counts: Boolean, on: JournalConnecti
 
 /**
  * Whether a journal that was opened counts as open. Only that keeps the next one from opening, so it must
- * have something to show. Beside Home a page can wait there for its connection. Over Home it can't, and
- * nowhere does it move to a new one.
+ * have something to show. A lost keyed connection keeps its open page across both form factors until it
+ * reconnects or its pairing ends; an offline pairing with no open page can wait only beside Home.
  *
  * [olderPairing]: the older pairing can be shown now. [waiting]: the newer pairing has no connection now.
  */
@@ -53,7 +53,7 @@ internal fun journalCountsAsOpen(
     besideHome: Boolean,
 ): Boolean = opened && when (on) {
     JournalConnection.LIVE -> true
-    JournalConnection.LOST -> waiting && besideHome
+    JournalConnection.LOST -> waiting
     JournalConnection.NONE -> olderPairing || waiting && besideHome
     JournalConnection.OVER -> false
 }

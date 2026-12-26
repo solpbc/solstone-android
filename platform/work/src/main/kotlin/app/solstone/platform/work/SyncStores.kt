@@ -43,6 +43,7 @@ import app.solstone.platform.identity.file.FileJournalMarkStore
 import app.solstone.platform.identity.file.FileJournalVersionStore
 import app.solstone.platform.identity.file.FilePairingMigrationStore
 import app.solstone.platform.identity.file.FilePairingGraph
+import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.pl.transport.conscrypt.openAuthenticatedLeaseClient
 import java.io.File
 
@@ -221,21 +222,63 @@ fun forgetPushAfterCleared(stores: SyncStores) {
 
 internal fun resetSyncStoresForTest() = SyncStoresHolder.resetForTest()
 
+internal fun syncStoresKeyedJournalForTest(
+    state: KeyedJournal.State = KeyedJournal.State(),
+    confirmed: () -> KeyedSetup.StoredPairing? = { null },
+    journalVersionCoordinator: JournalVersionRefreshCoordinator? = null,
+    pushRegistration: PushRegistrationCoordinator? = null,
+): KeyedJournal = SyncStoresHolder.keyedJournalForTest(
+    state = state,
+    confirmed = confirmed,
+    journalVersionCoordinator = journalVersionCoordinator,
+    pushRegistration = pushRegistration,
+)
+
+internal fun syncStoresJournalBrowserOriginsForTest(dir: File): JournalBrowserOriginKeeper =
+    SyncStoresHolder.getJournalBrowserOrigins(dir)
+
 private object SyncStoresHolder {
     private var keyed: KeyedJournal? = null
 
+    private fun clearKeyedBrowserOrigins() {
+        runCatching { journalBrowserOrigins?.clear() }
+            .onFailure { workerLog("w", "journal browser origins clear failed", it) }
+    }
+
+    private fun clearKeyedIdentityAndPush(graph: FilePairingGraph?) {
+        clearIdentityAndPush(
+            pushRegistration = pushCoordinator,
+            graph = graph,
+            journalVersionCoordinator = jvCoordinator,
+            relayAccessCoordinator = raCoordinator,
+            journalIdentityCoordinator = jiCoordinator,
+            journalBrowserOrigins = journalBrowserOrigins,
+        )
+    }
+
     fun journalFor(graph: FilePairingGraph): KeyedJournal = synchronized(this) {
         check(graph === publisher)
-        keyed ?: KeyedJournal(graph.keyedSetup) {
-            clearIdentityAndPush(
-                pushRegistration = pushCoordinator,
-                graph = graph,
-                journalVersionCoordinator = jvCoordinator,
-                relayAccessCoordinator = raCoordinator,
-                journalIdentityCoordinator = jiCoordinator,
-                journalBrowserOrigins = journalBrowserOrigins,
-            )
-        }.also { keyed = it }
+        keyed ?: KeyedJournal(
+            setup = graph.keyedSetup,
+            onCleared = { clearKeyedIdentityAndPush(graph) },
+            onOriginInvalidated = ::clearKeyedBrowserOrigins,
+        ).also { keyed = it }
+    }
+
+    fun keyedJournalForTest(
+        state: KeyedJournal.State = KeyedJournal.State(),
+        confirmed: () -> KeyedSetup.StoredPairing? = { null },
+        journalVersionCoordinator: JournalVersionRefreshCoordinator? = null,
+        pushRegistration: PushRegistrationCoordinator? = null,
+    ): KeyedJournal = synchronized(this) {
+        if (journalVersionCoordinator != null) jvCoordinator = journalVersionCoordinator
+        if (pushRegistration != null) pushCoordinator = pushRegistration
+        KeyedJournal.forTest(
+            state = state,
+            confirmed = confirmed,
+            onCleared = { clearKeyedIdentityAndPush(publisher) },
+            onOriginInvalidated = ::clearKeyedBrowserOrigins,
+        )
     }
 
     @Volatile

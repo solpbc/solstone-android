@@ -14,6 +14,8 @@ internal interface Admitted : Closeable {
     val handle: Long
     fun current(): Boolean
     fun isIntact(): Boolean
+    /** True while the pairing's revision guard remains intact, even after this connection closes cleanly. */
+    fun pairingIntact(): Boolean = isIntact()
     fun forget(retire: () -> Unit, clear: (KeyedSnapshot) -> Unit) {
         throw SlotUnavailable()
     }
@@ -134,6 +136,7 @@ internal class KeyedBinding(
         private val lease = AdmissionReservation(reservation)
         override fun current() = !closed.get() && guard.handoff()
         override fun isIntact() = !closed.get() && guard.isIntact()
+        override fun pairingIntact() = guard.isIntact()
 
         override fun forget(retire: () -> Unit, clear: (KeyedSnapshot) -> Unit) {
             guard.forget(lease, retire, clear)

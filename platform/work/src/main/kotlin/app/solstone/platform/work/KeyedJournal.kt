@@ -12,6 +12,7 @@ import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.BrowserRequestBodySource
 import app.solstone.core.pl.browser.BrowserResponseSink
+import app.solstone.core.pl.browser.JournalBrowserIdentityException
 import app.solstone.core.pl.browser.JournalBrowserUpstream
 import app.solstone.platform.identity.file.KeyedSetup
 import app.solstone.platform.pl.transport.conscrypt.ConscryptPlHttpClient
@@ -19,9 +20,6 @@ import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import app.solstone.core.pl.browser.JournalBrowserOriginKeeper
-import app.solstone.core.pl.browser.JournalBrowserOriginRecord
-import app.solstone.core.pl.browser.JournalBrowserOriginStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -32,33 +30,49 @@ class KeyedJournal private constructor(
     internal val state: State,
     private val loadConfirmed: () -> KeyedSetup.StoredPairing?,
     private val onCleared: () -> Unit = {},
+    private val onOriginInvalidated: () -> Unit = {},
 ) {
-    internal constructor(setup: KeyedSetup, onCleared: () -> Unit = {}) :
-        this(setup, State(), setup::confirmedPairing, onCleared)
+    internal constructor(
+        setup: KeyedSetup,
+        onCleared: () -> Unit = {},
+        onOriginInvalidated: () -> Unit = {},
+    ) : this(setup, State(), setup::confirmedPairing, onCleared, onOriginInvalidated)
 
     internal companion object {
         fun forTest(
             state: State = State(),
             confirmed: () -> KeyedSetup.StoredPairing? = { null },
             onCleared: () -> Unit = {},
-        ): KeyedJournal = KeyedJournal(null, state, confirmed, onCleared)
+            onOriginInvalidated: () -> Unit = {},
+        ): KeyedJournal = KeyedJournal(null, state, confirmed, onCleared, onOriginInvalidated)
     }
 
     val observed = state.observed
     private val clearedEpoch = MutableStateFlow(0L)
     /** Monotonic counter incremented on explicit Forget (including ForgetPending) and verified removal. */
     val cleared = clearedEpoch.asStateFlow()
+    private val sessionEpochState = MutableStateFlow(0L)
+    /** Monotonic counter incremented whenever the current keyed browser session is invalidated (not on transient network drops). */
+    val sessionEpoch = sessionEpochState.asStateFlow()
 
-    private class CachedConfirmed(val clearEpoch: Long, val generation: Long, val value: KeyedSetup.StoredPairing?)
+    internal class CachedConfirmed(val clearEpoch: Long, val generation: Long, val value: KeyedSetup.StoredPairing?)
     private val cachedConfirmed = AtomicReference(CachedConfirmed(0L, 0L, null))
+
+    internal fun confirmStart(): CachedConfirmed = cachedConfirmed.get()
+
+    internal fun noteOriginInvalidated() {
+        sessionEpochState.update { it + 1L }
+        runCatching { onOriginInvalidated() }.onFailure { workerLog("w", "keyed origin invalidation callback failed", it) }
+    }
 
     internal fun noteCleared(runCallback: Boolean = true) {
         while (true) {
             val cur = cachedConfirmed.get()
             if (cachedConfirmed.compareAndSet(cur, CachedConfirmed(cur.clearEpoch + 1L, cur.generation + 1L, null))) break
         }
-        if (runCallback) runCatching { onCleared() }.onFailure { workerLog("w", "keyed clear callback failed", it) }
+        sessionEpochState.update { it + 1L }
         clearedEpoch.update { it + 1L }
+        if (runCallback) runCatching { onCleared() }.onFailure { workerLog("w", "keyed clear callback failed", it) }
     }
 
     /** Record a verified remote revocation reported outside [acquire] / [forget] (for example setup retry). */
@@ -69,8 +83,23 @@ class KeyedJournal private constructor(
             val cur = cachedConfirmed.get()
             if (cur.clearEpoch != start.clearEpoch) return null
             if (cur.generation != start.generation) return cur.value
-            val nextGen = if (value != null) cur.generation + 1L else cur.generation
-            if (cachedConfirmed.compareAndSet(cur, CachedConfirmed(cur.clearEpoch, nextGen, value))) return value
+            val nextGen = if (value != null || cur.value != null) cur.generation + 1L else cur.generation
+            if (cachedConfirmed.compareAndSet(cur, CachedConfirmed(cur.clearEpoch, nextGen, value))) {
+                if (cur.value != null && value == null) noteOriginInvalidated()
+                return value
+            }
+        }
+    }
+
+    private fun publishAuthoritative(start: CachedConfirmed, value: KeyedSetup.StoredPairing?): KeyedSetup.StoredPairing? {
+        while (true) {
+            val cur = cachedConfirmed.get()
+            if (cur.clearEpoch != start.clearEpoch) return null
+            val nextGen = cur.generation + 1L
+            if (cachedConfirmed.compareAndSet(cur, CachedConfirmed(cur.clearEpoch, nextGen, value))) {
+                if (cur.value != null && value == null) noteOriginInvalidated()
+                return value
+            }
         }
     }
 
@@ -91,15 +120,70 @@ class KeyedJournal private constructor(
     /** See [KeyedSetup.vacant]. Call off the main thread. */
     fun vacant(): Boolean = setup?.vacant() == true
 
+    /**
+     * Atomically reads the currently admitted pairing together with the session epoch that authorizes it.
+     * Because an invalidating admission flips its retire state before advancing [sessionEpoch],
+     * re-checking [sessionEpoch] after [Admission.isAlive] guarantees a dying admission can never
+     * be paired with a newer epoch.
+     */
+    fun currentBrowserViewer(): Pair<PairingGeneration, Long>? {
+        val epoch = sessionEpoch.value
+        val live = (observed.value as? Admission)?.takeIf { it.isAlive() } ?: return null
+        if (sessionEpoch.value != epoch) return null
+        return live.pairing to epoch
+    }
+
+    /**
+     * Whether [expected] is still the active keyed pairing for browser session [startEpoch].
+     * Stays true across a clean network drop so the open page survives until reconnect; flips false
+     * immediately on revocation, forget, loss of integrity, storage clearing, or pairing replacement.
+     */
+    fun pairingStillCurrent(expected: PairingGeneration, startEpoch: Long): Boolean {
+        if (sessionEpoch.value != startEpoch) return false
+        val cur = observed.value
+        if (sessionEpoch.value != startEpoch) return false
+        val ok = when (cur) {
+            is Admission -> cur.pairing == expected && (cur.isAlive() || cur.isDropped())
+            is Removed -> false
+            Empty, Unavailable -> peekConfirmedPairing()?.pairing == expected
+        }
+        return ok && sessionEpoch.value == startEpoch
+    }
+
+    /**
+     * Opens a browser upstream for [expected] under session [startEpoch].
+     * Throws [JournalBrowserIdentityException] when the pairing or session epoch is no longer valid
+     * (terminating the browser session), or plain [IOException] when only the connection is offline
+     * (yielding HTTP 502 while keeping the open page alive).
+     */
+    fun browserUpstream(expected: PairingGeneration, startEpoch: Long): JournalBrowserUpstream {
+        if (!pairingStillCurrent(expected, startEpoch)) throw JournalBrowserIdentityException()
+        val live = observed.value as? Admission ?: run {
+            if (!pairingStillCurrent(expected, startEpoch)) throw JournalBrowserIdentityException()
+            throw IOException(SESSION_UNUSABLE)
+        }
+        if (live.pairing != expected) throw JournalBrowserIdentityException()
+        val loan = try {
+            live.browser()
+        } catch (failure: IOException) {
+            if (!pairingStillCurrent(expected, startEpoch)) throw JournalBrowserIdentityException()
+            throw failure
+        }
+        if (!pairingStillCurrent(expected, startEpoch)) {
+            loan.close()
+            throw JournalBrowserIdentityException()
+        }
+        return loan
+    }
+
     sealed interface Result
     object Empty : Result
     object Unavailable : Result
     class Removed internal constructor(val pairing: PairingGeneration) : Result
 
-    fun acknowledge(receipt: Removed): Boolean = state.acknowledge(receipt).also {
+    fun acknowledge(receipt: Removed): Boolean =
         // Callers may acknowledge on the main thread; off-main-thread removal transitions already ran onCleared.
-        if (it) noteCleared(runCallback = false)
-    }
+        state.acknowledge(receipt) { noteCleared(runCallback = false) }
 
     // The caller holds SyncDrainGate. Never reconnect or consult a legacy client.
     fun forget(entry: Admission): KeyedSetup.Result {
@@ -121,16 +205,18 @@ class KeyedJournal private constructor(
         if (it === KeyedSetup.Empty || it === KeyedSetup.ForgetPending) noteCleared()
     }
 
+    internal fun onConfirmedEmpty(start: CachedConfirmed): Result {
+        publishAuthoritative(start, null)
+        return Empty
+    }
+
     fun acquire(expected: PairingGeneration?, cancelled: () -> Boolean): Result =
         state.acquire(expected, cancelled) {
             val ownerSetup = setup ?: return@acquire Empty
             val start = cachedConfirmed.get()
             when (val result = ownerSetup.rejoin(expected, cancelled)) {
-                is KeyedSetup.Connected -> adopt(result, cancelled, start)
-                KeyedSetup.Empty -> {
-                    publish(start, null)
-                    Empty
-                }
+                is KeyedSetup.Connected -> adopt(result, cancelled)
+                KeyedSetup.Empty -> onConfirmedEmpty(start)
                 is KeyedSetup.RemovedDuringRejoin -> {
                     noteCleared()
                     state.removal(result.pairing)
@@ -139,10 +225,7 @@ class KeyedJournal private constructor(
             }
         }
 
-    fun adopt(connected: KeyedSetup.Connected, cancelled: () -> Boolean): Result =
-        adopt(connected, cancelled, cachedConfirmed.get())
-
-    private fun adopt(connected: KeyedSetup.Connected, cancelled: () -> Boolean, start: CachedConfirmed): Result = connected.use {
+    fun adopt(connected: KeyedSetup.Connected, cancelled: () -> Boolean): Result = connected.use {
         if (setup?.issued(connected) != true) return Unavailable
         val client = try {
             ConscryptPlHttpClient.fromAdmission(connected)
@@ -152,26 +235,75 @@ class KeyedJournal private constructor(
         } catch (_: Exception) {
             return Unavailable
         }
-        state.adopt(
-            connected.pairing, connected.caFingerprint, client,
-            JournalBrowserUpstreamAdapter.ConscryptJournalBrowserUpstream(client),
-            { connected.removed }, cancelled, connected, { connected.intact },
+        adoptClient(
+            pairing = connected.pairing,
+            caFingerprint = connected.caFingerprint,
+            http = client,
+            browser = JournalBrowserUpstreamAdapter.ConscryptJournalBrowserUpstream(client),
+            removed = { connected.removed },
+            cancelled = cancelled,
+            connected = connected,
+            intact = { connected.intact },
+            pairingIntact = { connected.pairingIntact },
             isRelay = connected.isRelay,
             relayOrigin = connected.relayOrigin,
-            onRemoved = { noteCleared() },
-        ).also {
-            if (it is Admission && it.isAlive()) {
-                publish(start, KeyedSetup.StoredPairing(it.pairing, it.caFingerprint, it.isRelay, it.relayOrigin))
-            }
-        }
+        )
     }
+
+    internal fun adoptClient(
+        pairing: PairingGeneration,
+        caFingerprint: String,
+        http: PlHttpClient,
+        browser: JournalBrowserUpstream,
+        removed: () -> Boolean,
+        cancelled: () -> Boolean,
+        connected: KeyedSetup.Connected? = null,
+        intact: () -> Boolean = { true },
+        pairingIntact: () -> Boolean = intact,
+        isRelay: Boolean = false,
+        relayOrigin: String? = null,
+        onBeforePublishHook: () -> Unit = {},
+    ): Result = state.adopt(
+        pairing = pairing,
+        ca = caFingerprint,
+        http = http,
+        browser = browser,
+        removed = removed,
+        cancelled = cancelled,
+        connected = connected,
+        intact = intact,
+        pairingIntact = pairingIntact,
+        isRelay = isRelay,
+        relayOrigin = relayOrigin,
+        onRemoved = { noteCleared() },
+        onSessionInvalidated = { noteOriginInvalidated() },
+        onFenceAcquired = {
+            val adoptedStart = cachedConfirmed.get()
+            val publishConfirmed: () -> Unit = {
+                onBeforePublishHook()
+                publishAuthoritative(
+                    adoptedStart,
+                    KeyedSetup.StoredPairing(pairing, caFingerprint, isRelay, relayOrigin),
+                )
+            }
+            publishConfirmed
+        },
+    )
 
     internal class State {
         private val current = MutableStateFlow<Result>(Empty)
         val observed = current.asStateFlow()
         private val joining = AtomicBoolean()
 
-        fun acknowledge(receipt: Removed): Boolean = current.compareAndSet(receipt, Empty)
+        fun acknowledge(receipt: Removed, beforeRelease: () -> Unit = {}): Boolean {
+            if (!current.compareAndSet(receipt, Unavailable)) return false
+            try {
+                beforeRelease()
+            } finally {
+                current.compareAndSet(Unavailable, Empty)
+            }
+            return true
+        }
 
         fun removal(pairing: PairingGeneration): Result {
             val receipt = Removed(pairing)
@@ -200,17 +332,24 @@ class KeyedJournal private constructor(
             removed: () -> Boolean, cancelled: () -> Boolean,
             connected: KeyedSetup.Connected? = null,
             intact: () -> Boolean = { true },
+            pairingIntact: () -> Boolean = intact,
             isRelay: Boolean = false,
             relayOrigin: String? = null,
             onRemoved: () -> Unit = {},
+            onSessionInvalidated: () -> Unit = {},
+            onFenceAcquired: () -> (() -> Unit) = { {} },
         ): Result {
             val previous = current.value
-            val entry = Admission(pairing, ca, http, browser, removed, current, connected, intact, isRelay, relayOrigin, onRemoved)
+            val entry = Admission(
+                pairing, ca, http, browser, removed, current, connected, intact, pairingIntact,
+                isRelay, relayOrigin, onRemoved, onSessionInvalidated,
+            )
             if ((previous !== Empty && previous !is Removed) || !current.compareAndSet(previous, Unavailable)) {
                 browser.close()
                 return Unavailable
             }
-            return entry.publish(cancelled)
+            val beforePublish = onFenceAcquired()
+            return entry.publish(cancelled, beforePublish)
         }
     }
 
@@ -225,26 +364,21 @@ class KeyedJournal private constructor(
         private val active: MutableStateFlow<Result>,
         internal val connection: KeyedSetup.Connected?,
         private val intact: () -> Boolean = { true },
+        private val pairingIntact: () -> Boolean = intact,
         val isRelay: Boolean = false,
         val relayOrigin: String? = null,
         private val onRemoved: () -> Unit = {},
+        private val onSessionInvalidated: () -> Unit = {},
     ) : Result, Closeable {
-        private val retiring = AtomicBoolean()
-        @Volatile private var lost = false
-        @Volatile private var forgotten = false
-        private val receipt = Removed(pairing)
-        // An old localhost URL must never attach to a new admission, even
-        // if its device id is identical. Only this admission keeps the port.
-        val origins = JournalBrowserOriginKeeper(object : JournalBrowserOriginStore {
-            private var record: JournalBrowserOriginRecord? = null
-            override fun read() = record
-            override fun write(record: JournalBrowserOriginRecord) { this.record = record }
-            override fun clear() { record = null }
-        })
+        private enum class RetireState { LIVE, DROPPED, INVALIDATED }
 
-        internal fun publish(cancelled: () -> Boolean): Result {
+        private val retireState = AtomicReference(RetireState.LIVE)
+        private val receipt = Removed(pairing)
+
+        internal fun publish(cancelled: () -> Boolean, beforePublish: () -> Unit = {}): Result {
             try {
-                if (!cancelled() && !upstream.isPoisoned && !cancelled()) {
+                if (!cancelled() && !upstream.isPoisoned && !cancelled() && intact() && !removed()) {
+                    beforePublish()
                     check(active.compareAndSet(Unavailable, this))
                     return if (isAlive()) this else result()
                 }
@@ -255,8 +389,8 @@ class KeyedJournal private constructor(
         }
 
         fun result(): Result {
-            if (active.value === this && !retiring.get()) {
-                if (!removed() && intact() && !upstream.isPoisoned && active.value === this && !retiring.get()) {
+            if (active.value === this && retireState.get() == RetireState.LIVE) {
+                if (!removed() && intact() && !upstream.isPoisoned && active.value === this && retireState.get() == RetireState.LIVE) {
                     return this
                 }
                 close()
@@ -269,18 +403,18 @@ class KeyedJournal private constructor(
         fun isAlive(): Boolean = isAlive(loanClosed = false, cancelled = false)
 
         /** Only the connection ended. Nothing has said that the pairing did. */
-        fun isDropped(): Boolean = retiring.get() && lost && !forgotten && !removed()
+        fun isDropped(): Boolean = retireState.get() == RetireState.DROPPED && !removed() && pairingIntact()
 
         internal fun isAlive(loanClosed: Boolean, cancelled: Boolean): Boolean =
-            !loanClosed && !cancelled && !retiring.get() && !removed() && intact() && active.value === this
+            !loanClosed && !cancelled && retireState.get() == RetireState.LIVE && !removed() && intact() && active.value === this
 
         private fun checkAlive(loanClosed: Boolean = false, cancelled: Boolean = false) {
             if (!isAlive(loanClosed, cancelled)) throw IOException(SESSION_UNUSABLE)
         }
 
         internal fun deleteAndRetire() {
-            forgotten = true
-            check(retiring.compareAndSet(false, true))
+            check(retireState.compareAndSet(RetireState.LIVE, RetireState.INVALIDATED))
+            onSessionInvalidated()
             check(active.compareAndSet(this, Unavailable))
             try {
                 // Only this admitted client and its own public id. The local decision
@@ -292,26 +426,45 @@ class KeyedJournal private constructor(
         }
 
         override fun close() {
-            // Said first: closing destroys what shows it, and the page asks from another thread.
-            if (intact() && !removed()) lost = true
-            if (!retiring.compareAndSet(false, true)) return
+            val target = if (intact() && !removed()) RetireState.DROPPED else RetireState.INVALIDATED
+            if (!retireState.compareAndSet(RetireState.LIVE, target)) return
+            if (target == RetireState.DROPPED && (!intact() || removed())) {
+                retireState.set(RetireState.INVALIDATED)
+            }
+            if (retireState.get() == RetireState.INVALIDATED) {
+                onSessionInvalidated()
+            }
             active.compareAndSet(this, Unavailable)
             retire()
         }
 
         private fun retire() {
-            origins.retire()
-            // Destroy joins any removal callback. Failure retains the fence and reservation.
-            upstream.close()
+            try {
+                // Destroy joins any removal callback. Failure retains the fence and reservation.
+                upstream.close()
+            } catch (t: Throwable) {
+                if (retireState.getAndSet(RetireState.INVALIDATED) != RetireState.INVALIDATED) {
+                    onSessionInvalidated()
+                }
+                throw t
+            }
             val wasRemoved = removed()
             // Run onRemoved while active is still Unavailable so no observer or acknowledge/re-pair can race it.
             if (wasRemoved) {
+                retireState.set(RetireState.INVALIDATED)
                 try {
                     onRemoved()
                 } finally {
                     active.compareAndSet(Unavailable, receipt)
                 }
             } else {
+                // Check pairingIntact (guard integrity) rather than intact (!closed && guard), because
+                // upstream.close() legitimately closes the connection handle on a clean network drop.
+                if (retireState.get() == RetireState.DROPPED && !pairingIntact() &&
+                    retireState.getAndSet(RetireState.INVALIDATED) != RetireState.INVALIDATED
+                ) {
+                    onSessionInvalidated()
+                }
                 active.compareAndSet(Unavailable, Empty)
             }
         }

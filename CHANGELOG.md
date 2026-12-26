@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- losing your connection while your journal is open no longer closes the journal or loses what you were typing. the app reconnects automatically when your journal is reachable again.
 - if you also added your Obsidian vault under folders, switching vaults no longer cuts off access to that folder.
 - tapping a journal notification while another journal page is still loading no longer loses the option to try again if the notification page fails to load.
 - if you lose the connection after choosing to keep both devices or replace one, the app now keeps your choice while it checks what happened.

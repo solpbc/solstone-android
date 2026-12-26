@@ -293,7 +293,7 @@ class PhoneShellActivity : ComponentActivity() {
     private lateinit var statusHost: PhoneStatusHost
     private lateinit var stores: SyncStores
     private lateinit var pairingViewModel: PhonePairingViewModel
-    private var keyedViewer by mutableStateOf<KeyedJournal.Admission?>(null)
+    private var keyedViewer by mutableStateOf<KeyedViewer?>(null)
     private var confirmedKeyed by mutableStateOf<KeyedSetup.StoredPairing?>(null)
     private var keyedProbeDone by mutableStateOf(false)
     private var keyedVacant by mutableStateOf(false)
@@ -544,10 +544,13 @@ class PhoneShellActivity : ComponentActivity() {
         committed.home.state == IdentityState.REVOKED ||
             stores.pairingRefusalStore?.refusedFor(committed.pairing) == true
 
-    private fun currentKeyedAdmitted(): KeyedJournal.Admission? {
+    private fun currentKeyedBrowserHost(): KeyedJournalBrowserHost? {
+        PhoneJournalTestHooks.keyedBrowserHostOverride?.let { return it }
         if (!::pairingViewModel.isInitialized || pairingViewModel.approval == null || !::stores.isInitialized) return null
-        return (stores.keyedJournal().observed.value as? KeyedJournal.Admission)?.takeIf { it.isAlive() }
+        return LiveKeyedJournalBrowserHost(stores.keyedJournal(), pairingViewModel.approval!!, stores)
     }
+
+    private fun currentKeyedViewer(): KeyedViewer? = currentKeyedBrowserHost()?.currentAdmittedViewer()
 
     /** The owner went for the journal: a tap, a link or a notice. */
     private fun showJournal() {
@@ -573,7 +576,7 @@ class PhoneShellActivity : ComponentActivity() {
         val place = journalVisitedPath?.takeIf {
             pairing != null && journalVisitedOn == pairing && dashboardLock.activeView == null && dashboardLock.placeIsOpen
         }
-        keyedViewer = currentKeyedAdmitted()
+        keyedViewer = currentKeyedViewer()
         journalTarget = if (place != null) JournalSheetTarget.Path(place) else JournalSheetTarget.Normal()
         journalOpenSequence++
         journalOpen = true
@@ -594,7 +597,7 @@ class PhoneShellActivity : ComponentActivity() {
         keyedViewer = null
     }
 
-    private fun openPairingRepairFromJournalSheet() {
+    private fun openPairingRepairFromJournalSheet(keyed: Boolean = false) {
         val asked = journalAnswerDue
         journalAnswerDue = false
         if (journalResting != null && !asked) {
@@ -608,13 +611,14 @@ class PhoneShellActivity : ComponentActivity() {
         journalOpen = false
         keyedViewer = null
         clearPendingNotice()
+        if (keyed || displayedSnapshot() !is PairingGraphSnapshot.Committed) return
         pairingViewModel.dispatch(PhonePairingEvent.OpenScan, container.controller, stores)
     }
 
     private fun openJournalTarget(target: JournalSheetTarget): Boolean {
-        val currentAdmitted = currentKeyedAdmitted()
-        if (currentAdmitted != null && !AgeSignalGate.closed()) {
-            keyedViewer = currentAdmitted
+        val currentViewer = currentKeyedViewer()
+        if (currentViewer != null && !AgeSignalGate.closed()) {
+            keyedViewer = currentViewer
             journalTarget = target
             journalVisitedPath = null
             showJournal()
@@ -1091,7 +1095,9 @@ class PhoneShellActivity : ComponentActivity() {
         val pairing = if (override != null) {
             (override as? PairingGraphSnapshot.Committed)?.pairing
         } else {
-            stores.pushPairingGeneration(allowBlocking = false)
+            PhoneJournalTestHooks.keyedBrowserHostOverride?.let { host ->
+                host.currentAdmittedViewer()?.pairing ?: host.peekConfirmedPairing()?.pairing
+            } ?: stores.pushPairingGeneration(allowBlocking = false)
         }
         return noticeScope(pairing?.instanceId, pairing?.clientCertFingerprint)
     }
@@ -1462,7 +1468,7 @@ class PhoneShellActivity : ComponentActivity() {
                             invalidJournalLink = invalidJournalLink,
                         ),
                         link = link,
-                        pairingCommitted = committed != null || currentKeyedAdmitted() != null || confirmedKeyed != null || keyedPendingProbe,
+                        pairingCommitted = committed != null || currentKeyedViewer() != null || confirmedKeyed != null || keyedPendingProbe,
                         pairingRefused = pairingRefused,
                         awaitingMarkConfirmation = isAwaitingMarkConfirmation(),
                     )
@@ -1836,9 +1842,18 @@ class PhoneShellActivity : ComponentActivity() {
             }
             val approval = pairingViewModel.approval
             val journal = if (approval != null) stores.keyedJournal() else null
+            val browserHost = PhoneJournalTestHooks.keyedBrowserHostOverride
+                ?: remember(journal, approval, stores) {
+                    if (approval != null && journal != null) LiveKeyedJournalBrowserHost(journal, approval, stores) else null
+                }
+            val keyedSnapshot = browserHost?.collectSnapshot()
             val live = journal?.observed?.collectAsState()?.value
-            val keyedCleared = journal?.cleared?.collectAsState()?.value ?: 0L
+            val keyedCleared = keyedSnapshot?.cleared ?: 0L
+            val keyedSessionEpoch = keyedSnapshot?.sessionEpoch ?: 0L
             val admitted = live as? KeyedJournal.Admission
+            val admittedInfo = keyedSnapshot?.admittedInfo
+            val admittedPairing = admittedInfo?.pairing
+            val activeKeyedViewer = keyedSnapshot?.liveViewer
             val statusState = statusViewModel.statusState
             val paneState = statusViewModel.paneState()
             val snapshot = (statusState as? LoadState.Loaded)?.value
@@ -2325,21 +2340,21 @@ class PhoneShellActivity : ComponentActivity() {
             val panel = approval?.panel
             // A missing confirmed pairing can also mean approval, removal or inaccessible storage.
             // Never reuse a prior generation's vacancy during a replacement or reset.
-            var emptyKeyedSlot by remember(live, panel, keyedCleared, pairingSnapshot.sequenceNumber) {
-                mutableStateOf<Boolean?>(if (approval == null) true else null)
+            var emptyKeyedSlot by remember(live, keyedSnapshot, panel, keyedCleared, keyedSessionEpoch, pairingSnapshot.sequenceNumber) {
+                mutableStateOf<Boolean?>(if (browserHost == null) true else null)
             }
-            LaunchedEffect(live, panel, keyedCleared, pairingSnapshot.sequenceNumber) {
+            LaunchedEffect(live, keyedSnapshot, panel, keyedCleared, keyedSessionEpoch, pairingSnapshot.sequenceNumber) {
                 keyedProbeDone = false
                 keyedVacant = false
                 val (confirmed, vacant) = withContext(Dispatchers.IO) {
-                    val saved = if (journal != null && admitted == null && pairingSnapshot !is PairingGraphSnapshot.Committed) {
-                        journal.confirmedPairing()
+                    val saved = if (browserHost != null && admittedInfo == null && pairingSnapshot !is PairingGraphSnapshot.Committed) {
+                        browserHost.confirmedPairing()
                     } else null
-                    saved to (journal != null && journal.vacant())
+                    saved to (browserHost != null && browserHost.vacant())
                 }
                 confirmedKeyed = confirmed
                 keyedVacant = vacant
-                emptyKeyedSlot = approval == null || vacant
+                emptyKeyedSlot = browserHost == null || vacant
                 keyedProbeDone = true
             }
             var versionUpdates by remember { mutableStateOf(0L) }
@@ -2347,7 +2362,7 @@ class PhoneShellActivity : ComponentActivity() {
                 val remove = stores.journalVersionCoordinator.addListener { mainHandler.post { versionUpdates++ } }
                 onDispose { remove() }
             }
-            val keyedInfo = admitted?.let { it.pairing to it.caFingerprint }
+            val keyedInfo = admittedInfo?.let { it.pairing to it.caFingerprint }
                 ?: confirmedKeyed?.let { it.pairing to it.caFingerprint }
             var keyedVersionReading by remember { mutableStateOf<JournalVersionReading?>(null) }
             LaunchedEffect(keyedInfo, versionUpdates, live) {
@@ -2378,9 +2393,9 @@ class PhoneShellActivity : ComponentActivity() {
                 check = connectionCheck,
             ).let { facts ->
                 when {
-                    admitted != null -> facts.copy(
-                        fingerprint = admitted.caFingerprint,
-                        location = phoneText("android.phone.source.route.fixed", "route" to keyedRouteKey(admitted.isRelay, admitted.relayOrigin)),
+                    admittedInfo != null -> facts.copy(
+                        fingerprint = admittedInfo.caFingerprint,
+                        location = phoneText("android.phone.source.route.fixed", "route" to keyedRouteKey(admittedInfo.isRelay, admittedInfo.relayOrigin)),
                         connection = phoneText("android.source.connected"),
                         version = journalVersionDisplayText(keyedVersionReading),
                     )
@@ -2407,18 +2422,19 @@ class PhoneShellActivity : ComponentActivity() {
             }
             val offlineKeyedPairing = confirmedKeyed?.pairing
             val activeKeyedPairing = when {
-                admitted != null -> admitted.pairing
-                live is KeyedJournal.Removed -> null
+                admittedPairing != null -> admittedPairing
+                keyedSnapshot?.removed == true -> null
                 offlineKeyedPairing != null -> offlineKeyedPairing
-                live === KeyedJournal.Empty || live === KeyedJournal.Unavailable -> journal?.peekConfirmedPairing()?.pairing
+                keyedSnapshot?.emptyOrUnavailable == true -> browserHost?.peekConfirmedPairing()?.pairing
                 else -> null
             }
-            val awaitsKeyed = admitted == null && activeKeyedPairing != null && !AgeSignalGate.closed()
-            // Beside Home the journal is there all day, so a lost connection leaves it where it is and
-            // is looked for again. On one side it closes, and coming back to the app looks for it.
+            val awaitsKeyed = admittedPairing == null && activeKeyedPairing != null && !AgeSignalGate.closed()
+            // Beside Home the journal stays open offline and keeps looking; on one side an already-open
+            // keyed page also stays open across a drop and keeps looking until it reconnects or closes.
             val restsOffline = awaitsKeyed && journalResting != null
-            LaunchedEffect(restsOffline) {
-                if (restsOffline) lifecycle.lookForTheJournalAgain { approval?.reconnectIfConfirmed(stores) }
+            val looksForKeyed = awaitsKeyed && (journalResting != null || journalOpen)
+            LaunchedEffect(looksForKeyed) {
+                if (looksForKeyed) lifecycle.lookForTheJournalAgain { browserHost?.reconnectIfConfirmed() }
             }
             val wasAdmitted = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
             if (approval != null && journal != null) {
@@ -2476,7 +2492,7 @@ class PhoneShellActivity : ComponentActivity() {
                 isPairingRefused(committed)
             } ?: false
             val noJournal = pairingSnapshot is PairingGraphSnapshot.Absent &&
-                admitted == null && confirmedKeyed == null && emptyKeyedSlot == true &&
+                admittedInfo == null && confirmedKeyed == null && emptyKeyedSlot == true &&
                 approval?.approvalPending != true && approval?.waitingForMark != true
             fun showSetup() {
                 incomingDetail = ((incomingDetail?.first ?: 0L) + 1L) to PhoneRoute.YourJournal
@@ -2500,18 +2516,19 @@ class PhoneShellActivity : ComponentActivity() {
                 journalConfirmed,
                 pairingOpen,
                 journalRefused,
-                admitted,
+                admittedInfo,
+                activeKeyedViewer,
                 confirmedKeyed,
                 keyedProbeDone,
             ) {
-                if (approval != null && !keyedProbeDone && admitted == null &&
+                if (browserHost != null && !keyedProbeDone && admittedInfo == null &&
                     pairingSnapshot !is PairingGraphSnapshot.Committed
                 ) {
                     return@LaunchedEffect
                 }
-                val hasKeyed = admitted != null || confirmedKeyed != null
+                val hasKeyed = admittedInfo != null || confirmedKeyed != null
                 val pairingCommitted = pairingSnapshot is PairingGraphSnapshot.Committed || hasKeyed
-                val confirmed = if (hasKeyed) admitted != null && !AgeSignalGate.closed() else journalConfirmed
+                val confirmed = if (hasKeyed) activeKeyedViewer != null && !AgeSignalGate.closed() else journalConfirmed
                 when (
                     decidePhoneJournalRootEffect(
                         pendingJournalRootOpen = pendingJournalRootOpen,
@@ -2528,7 +2545,7 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                     PhoneJournalRootEffectAction.OPEN_NORMAL -> {
                         pendingJournalRootOpen = false
-                        keyedViewer = admitted
+                        keyedViewer = activeKeyedViewer
                         journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
                         journalVisitedPath = null
                         showJournal()
@@ -2542,7 +2559,7 @@ class PhoneShellActivity : ComponentActivity() {
                 val path = pendingJournalLinkPath
                 if (path != null) {
                     pendingJournalLinkPath = null
-                    keyedViewer = admitted
+                    keyedViewer = activeKeyedViewer
                     journalTarget = JournalSheetTarget.Path(path)
                     journalVisitedPath = null
                     showJournal()
@@ -2552,7 +2569,7 @@ class PhoneShellActivity : ComponentActivity() {
                     pendingSocialJoinOpen = false
                     val spaceRef = heldSocialJoinStore.read()
                     if (spaceRef != null) {
-                        keyedViewer = admitted
+                        keyedViewer = activeKeyedViewer
                         journalTarget = JournalSheetTarget.SocialJoin(spaceRef)
                         journalVisitedPath = null
                         showJournal()
@@ -2599,7 +2616,7 @@ class PhoneShellActivity : ComponentActivity() {
                 keyedVacant && approval?.waitingForMark != true && approval?.approvalPending != true
             }
             val noticeConfirmed = if (activeKeyedPairing != null) !AgeSignalGate.closed() else journalConfirmed
-            val noticeProbeOnline = if (activeKeyedPairing != null) admitted != null else true
+            val noticeProbeOnline = if (activeKeyedPairing != null) admittedInfo != null else true
             val noticeDoor = PhoneNoticeDoor(
                 controlsAvailable = canUsePush(),
                 stateId = noticeDoorState,
@@ -2618,11 +2635,11 @@ class PhoneShellActivity : ComponentActivity() {
                 journalConfirmed,
                 pairingOpen,
                 pairingSnapshot.sequenceNumber,
-                admitted,
+                admittedInfo,
                 confirmedKeyed,
                 keyedProbeDone,
             ) {
-                if (approval != null && !keyedProbeDone && admitted == null &&
+                if (browserHost != null && !keyedProbeDone && admittedInfo == null &&
                     pairingSnapshot !is PairingGraphSnapshot.Committed
                 ) {
                     return@LaunchedEffect
@@ -2662,8 +2679,8 @@ class PhoneShellActivity : ComponentActivity() {
                 val stateId = applied.destination.stateId
                 if (path != null) {
                     val resolvedKeyedViewer = if (activeKeyedPairing != null) {
-                        (journal?.observed?.value as? KeyedJournal.Admission)?.takeIf {
-                            it.isAlive() && !AgeSignalGate.closed() &&
+                        browserHost?.currentAdmittedViewer()?.takeIf {
+                            !AgeSignalGate.closed() &&
                                 noticeScope(it.pairing.instanceId, it.pairing.clientCertFingerprint) == scope
                         }
                     } else null
@@ -2688,14 +2705,20 @@ class PhoneShellActivity : ComponentActivity() {
                     }
                 }
             }
-            val viewer = keyedViewer?.takeIf { it === admitted && it === journal?.observed?.value }
-            val legacyViewer = keyedViewer == null && admitted == null &&
+            val viewer = keyedViewer?.takeIf {
+                browserHost != null && browserHost.pairingStillCurrent(it.pairing, it.sessionEpoch)
+            }
+            val legacyViewer = keyedViewer == null && admittedInfo == null &&
                 pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused
             val connection = journalConnection(
                 keyedViewer,
-                // The newest one may not be drawn yet. `live` draws this again when it changes.
-                isHere = { it === admitted || it === journal?.observed?.value },
-                onlyLost = { it.isDropped() && it.pairing == activeKeyedPairing },
+                isHere = {
+                    admittedPairing == it.pairing &&
+                        browserHost != null && browserHost.pairingStillCurrent(it.pairing, it.sessionEpoch)
+                },
+                onlyLost = {
+                    browserHost != null && browserHost.pairingStillCurrent(it.pairing, it.sessionEpoch)
+                },
             )
             val journalCounts = journalCountsAsOpen(
                 opened = journalOpen,
@@ -2739,12 +2762,12 @@ class PhoneShellActivity : ComponentActivity() {
             val known by shared.known.collectAsState()
             val visiblePairing = keyedInfo?.first ?: currentPairing
             val activeConfirmed = keyedInfo != null || (journalConfirmed && !journalRefused)
-            val activeOnline = admitted != null || snapshot?.status?.online == true
+            val activeOnline = admittedInfo != null || snapshot?.status?.online == true
             val visibleSources = known?.takeIf { activeConfirmed && (keyedInfo != null || snapshot?.status?.refused != true) &&
                 it.first == visiblePairing?.clientCertFingerprint }?.second
             val catalogClient = (application as PhoneApplication).sourcesCatalog
             val catalogEntry by catalogClient.state.collectAsState()
-            val journalOpenableNow = (admitted != null && !AgeSignalGate.closed()) ||
+            val journalOpenableNow = (activeKeyedViewer != null && !AgeSignalGate.closed()) ||
                 (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed && !journalRefused)
             val visibleCatalogState = catalogEntry
                 .takeIf { activeConfirmed && it.first == visiblePairing?.clientCertFingerprint }
@@ -2774,9 +2797,9 @@ class PhoneShellActivity : ComponentActivity() {
             val mergedReviewCount = mergedStagedReviews(importBinding.state, visibleCatalogState.stagedReviews).size
             fun PhoneStatusModel.withMergedCatalogReviews(): PhoneStatusModel =
                 withAdmission(
-                    active = admitted != null,
+                    active = admittedInfo != null,
                     journalVersion = keyedVersionReading,
-                    pairedOffline = admitted == null && confirmedKeyed != null,
+                    pairedOffline = admittedInfo == null && confirmedKeyed != null,
                 ).let { visible ->
                     if (approval?.approvalPending == true && keyedInfo == null && currentPairing == null) {
                         visible.copy(paired = true, online = false, awaitingMarkConfirmation = false, connecting = false)
@@ -2787,7 +2810,7 @@ class PhoneShellActivity : ComponentActivity() {
                         visible.copy(importReviewCount = mergedReviewCount)
                     } else visible
                 }
-            val identityConfirmed = admitted != null || confirmedKeyed != null ||
+            val identityConfirmed = admittedInfo != null || confirmedKeyed != null ||
                 (pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed)
             var startedLocally by remember { mutableStateOf(hapticsStore.getBoolean("home-started", false)) }
             val enterHome: () -> Unit = {
@@ -2903,8 +2926,8 @@ class PhoneShellActivity : ComponentActivity() {
                 ),
                 LocalPhoneFolders provides PhoneFoldersBinding(
                     state = foldersPaneState.copy(
-                        paired = admitted != null || confirmedKeyed != null || pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed,
-                        offline = admitted == null && (confirmedKeyed != null || snapshot?.status?.online == false),
+                        paired = admittedInfo != null || confirmedKeyed != null || pairingSnapshot is PairingGraphSnapshot.Committed && journalConfirmed,
+                        offline = admittedInfo == null && (confirmedKeyed != null || snapshot?.status?.online == false),
                         backgroundCheckProven = true,
                         photoLocationState = photoLocationState,
                         photoLocationCopyTier = resolvePhotoLocationCopyTier(Build.VERSION.SDK_INT),
@@ -2949,11 +2972,7 @@ class PhoneShellActivity : ComponentActivity() {
                 LocalPhoneDistanceSystem provides distanceSystem,
                 LocalPhoneSourceOrder provides sourceOrder,
             ) {
-            val dashboardViewer = if (restsOffline) {
-                keyedViewer?.takeIf { it.isDropped() && it.pairing == activeKeyedPairing }
-            } else {
-                admitted?.takeIf { it === journal?.observed?.value }
-            }
+            val dashboardViewer = viewer ?: activeKeyedViewer?.takeIf { admittedPairing != null }
             val dashboardPairing = when {
                 dashboardViewer != null -> dashboardViewer.pairing
                 restsOffline -> activeKeyedPairing
@@ -2961,9 +2980,9 @@ class PhoneShellActivity : ComponentActivity() {
                 else -> null
             }
             val closeJournalFromUser: () -> Unit = {
-                val viewer = dashboardViewer
-                if (viewer != null) {
-                    if (keyedViewer === viewer) {
+                val activeViewer = dashboardViewer
+                if (activeViewer != null) {
+                    if (keyedViewer == activeViewer) {
                         val fromTile = journalTarget is JournalSheetTarget.TileRecord
                         val reveal = dashboardLock.canRevealTile
                         journalOpen = false
@@ -2973,6 +2992,8 @@ class PhoneShellActivity : ComponentActivity() {
                         afterJournal(keyed = true)
                     }
                 } else {
+                    // Only the owner's own close of a sheet a tile handed off to brings the tile back,
+                    // and only when neither the app's lock nor the page's own covers that sheet.
                     val fromTile = journalTarget is JournalSheetTarget.TileRecord
                     val reveal = dashboardLock.canRevealTile
                     journalOpen = false
@@ -2989,7 +3010,7 @@ class PhoneShellActivity : ComponentActivity() {
                 if (dashboardPairing != null && !AgeSignalGate.closed()) {
                     val viewer = dashboardViewer
                     val tilesClient = (application as PhoneApplication).tilePins
-                    val activeOnline = admitted != null || snapshot?.status?.online == true
+                    val activeOnline = admittedInfo != null || snapshot?.status?.online == true
                     val capable by tilesClient.continuityPairing.collectAsState()
                     // 🔴 The theme is applied INSIDE `PhoneShell`, and the journal is a sibling of it
                     // rather than a child — so it had been drawing on Material's stock scheme: a
@@ -3001,11 +3022,7 @@ class PhoneShellActivity : ComponentActivity() {
                         PhoneTheme {
                             JournalSheet(
                                 shown = journalSheetOpenState && place != PhoneJournalPlace.Away &&
-                                    (!restsOffline || place is PhoneJournalPlace.Resting),
-                                mayStayOffline = {
-                                    (PhoneJournalTestHooks.onlyTheConnectionEnded?.invoke() ?: (viewer?.isDropped() == true)) &&
-                                        !AgeSignalGate.closed()
-                                },
+                                    (!restsOffline || viewer != null || place is PhoneJournalPlace.Resting),
                                 resting = place as? PhoneJournalPlace.Resting,
                                 placeToReturnTo = {
                                     journalVisitedPath
@@ -3022,8 +3039,8 @@ class PhoneShellActivity : ComponentActivity() {
                                 online = PhoneJournalTestHooks.journalOnline ?: activeOnline,
                                 wake = {
                                     PhoneJournalTestHooks.onJournalLookedFor?.invoke()
-                                    if (restsOffline) {
-                                        approval?.reconnectIfConfirmed(stores)
+                                    if (awaitsKeyed) {
+                                        browserHost?.reconnectIfConfirmed()
                                     } else if (check[0]?.isActive != true) {
                                         check[0] = checkScope.launch {
                                             if (viewer == null) withContext(Dispatchers.IO) {
@@ -3037,14 +3054,23 @@ class PhoneShellActivity : ComponentActivity() {
                                 deviceLock = dashboardLock,
                                 presentation = currentMarkPresentation,
                                 sessionFactory = {
-                                    if (viewer != null) {
+                                    if (viewer != null && browserHost != null) {
                                         LiveJournalSheetSession(
                                             JournalBrowserSession(
-                                                pairing = { viewer.pairing.takeIf { journal?.observed?.value === viewer } },
-                                                accessStillCurrent = { !AgeSignalGate.closed() && viewer.isAlive() },
-                                                upstreamFactory = { viewer.browser() },
+                                                pairing = {
+                                                    viewer.pairing.takeIf {
+                                                        browserHost.pairingStillCurrent(viewer.pairing, viewer.sessionEpoch)
+                                                    }
+                                                },
+                                                accessStillCurrent = {
+                                                    !AgeSignalGate.closed() &&
+                                                        browserHost.pairingStillCurrent(viewer.pairing, viewer.sessionEpoch)
+                                                },
+                                                upstreamFactory = {
+                                                    browserHost.browserUpstream(viewer.pairing, viewer.sessionEpoch)
+                                                },
                                                 diag = { PhoneDiagLog.emit(it) },
-                                                originKeeper = viewer.origins,
+                                                originKeeper = browserHost.originKeeper,
                                                 requestLocale = { journalLocaleHeaderValue() },
                                             ),
                                         )
@@ -3062,7 +3088,7 @@ class PhoneShellActivity : ComponentActivity() {
                                         )
                                 },
                                 onClose = closeJournalFromUser,
-                                onPairingRepair = ::openPairingRepairFromJournalSheet,
+                                onPairingRepair = { openPairingRepairFromJournalSheet(keyed = viewer != null || restsOffline) },
                                 target = journalTarget,
                                 navigationSequence = journalOpenSequence,
                                 onVisitedUrl = { url ->
@@ -3205,9 +3231,10 @@ class PhoneShellActivity : ComponentActivity() {
                     if (resting != null && journalSheetOpenState && (resting.behind || heldSocialJoinStore.read() == null)) {
                         // It is already there: what is on top closes and the page stays as it is.
                         bringJournalForward()
-                    } else if (admitted != null) {
-                        if (admitted === journal.observed.value && !AgeSignalGate.closed()) {
-                            keyedViewer = admitted
+                    } else if (activeKeyedViewer != null) {
+                        val liveViewer = browserHost?.currentAdmittedViewer()
+                        if (liveViewer != null && !AgeSignalGate.closed()) {
+                            keyedViewer = liveViewer
                             journalTarget = JournalSheetTarget.Normal(heldSpaceRef = heldSocialJoinStore.read())
                             journalVisitedPath = null
                             showJournal()
@@ -3222,7 +3249,7 @@ class PhoneShellActivity : ComponentActivity() {
                         pairingViewModel.dispatch(PhonePairingEvent.OpenMark, container.controller, stores)
                     }
                 },
-                journalPaired = admitted != null || confirmedKeyed != null || approval?.waitingForMark == true || approval?.approvalPending == true || pairingSnapshot is PairingGraphSnapshot.Committed,
+                journalPaired = admittedInfo != null || confirmedKeyed != null || approval?.waitingForMark == true || approval?.approvalPending == true || pairingSnapshot is PairingGraphSnapshot.Committed,
                 journalMarkPresentation = currentMarkPresentation,
                 journalSheetOpen = journalSheetOpenState,
                 journalRests = (journalOpenableNow || awaitsKeyed) && (journalRestRefused == null || journalRestRefused != dashboardPairing),
@@ -3913,7 +3940,10 @@ class PhoneShellActivity : ComponentActivity() {
         NoticeLiveBridge.onResume?.invoke()
         if (ageHeld) return
         PhoneShortcuts.refresh(this)
-        if (::pairingViewModel.isInitialized && ::stores.isInitialized) {
+        val keyedHostOverride = PhoneJournalTestHooks.keyedBrowserHostOverride
+        if (keyedHostOverride != null) {
+            keyedHostOverride.reconnectIfConfirmed()
+        } else if (::pairingViewModel.isInitialized && ::stores.isInitialized) {
             pairingViewModel.approval?.reconnectIfConfirmed(stores)
         }
         (application as PhoneApplication).sharedSources.refresh(detail = false)

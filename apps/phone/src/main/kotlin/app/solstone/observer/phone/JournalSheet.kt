@@ -223,7 +223,6 @@ internal fun JournalSheet(
     resting: PhoneJournalPlace.Resting? = null,
     placeToReturnTo: () -> JournalSheetTarget? = { null },
     onTileRecordLeft: () -> Unit = {},
-    mayStayOffline: () -> Boolean = { false },
 ) {
     val context = LocalContext.current.applicationContext
     val overlay = LocalPhoneJournalOverlay.current
@@ -280,21 +279,36 @@ internal fun JournalSheet(
     // Beside Home the journal is there all day, so it comes back by itself, where it was.
     var reload by remember(navigationSequence) { mutableStateOf<JournalSheetTarget?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var pendingOfflineRetry by remember(navigationSequence) { mutableStateOf(false) }
     val retry = {
         reload = if (resting != null) placeToReturnTo() else null
-        if (resting != null && !online) wake()
+        if (!online) {
+            pendingOfflineRetry = true
+            wake()
+        } else {
+            pendingOfflineRetry = false
+        }
         retryGeneration += 1
     }
     var misses by remember { mutableIntStateOf(0) }
-    LaunchedEffect(failed, online, deviceLock?.resumeGeneration, resting != null) {
-        if (resting == null || !online) {
+    LaunchedEffect(failed, online, deviceLock?.resumeGeneration, resting != null, pendingOfflineRetry) {
+        if (resting == null) {
+            misses = 0
+            if (online && failed && pendingOfflineRetry) {
+                pendingOfflineRetry = false
+                reload = null
+                retryGeneration += 1
+            }
+        } else if (!online) {
             misses = 0
         } else if (failed) {
+            pendingOfflineRetry = false
             // Nothing may ever say that it's back, so it's asked for again, less and less often.
             if (misses > 0) kotlinx.coroutines.delay((1_000L shl misses.coerceAtMost(5)).coerceAtMost(30_000L))
             misses += 1
             retry()
         } else {
+            pendingOfflineRetry = false
             kotlinx.coroutines.delay(30_000)
             misses = 0
         }
@@ -310,8 +324,8 @@ internal fun JournalSheet(
             resting = resting,
             onClose = onClose,
             onFailed = { failed = it },
+            onLoaded = { pendingOfflineRetry = false },
             onTileRecordLeft = onTileRecordLeft,
-            mayStayOffline = mayStayOffline,
             shown = shown,
             preparing = !shown && hold.start != null,
             online = online,
@@ -856,8 +870,8 @@ private fun JournalBrowserPane(
     resting: PhoneJournalPlace.Resting? = null,
     onClose: () -> Unit = {},
     onFailed: (Boolean) -> Unit = {},
+    onLoaded: () -> Unit = {},
     onTileRecordLeft: () -> Unit = {},
-    mayStayOffline: () -> Boolean = { false },
     shown: Boolean,
     preparing: Boolean,
     online: Boolean,
@@ -924,6 +938,7 @@ private fun JournalBrowserPane(
     val onNoticeRetiredNow = rememberUpdatedState(onNoticeRetired)
     val onNoticeDepartedNow = rememberUpdatedState(onNoticeDeparted)
     val onNoticeWatchTimedOutNow = rememberUpdatedState(onNoticeWatchTimedOut)
+    val onLoadedNow = rememberUpdatedState(onLoaded)
     fun detachNoticePort(view: WebView) {
         val removed = noticePorts.remove(view)
         removed?.detach()
@@ -1170,16 +1185,6 @@ private fun JournalBrowserPane(
         endSession()
     }
 
-    /**
-     * Whether the page may stay up, to be read, after its connection dropped. Its port stays ours and
-     * refuses everything. Only a page in plain sight stays: any other comes back through its lock.
-     */
-    val staysOffline = rememberUpdatedState {
-        deviceLock != null && deviceLock.resumed && !deviceLock.covered && shown && resting != null &&
-            committed && liveWebView != null && continuity?.fenced != true && mayStayOffline()
-    }
-    val onlyLost = rememberUpdatedState { mayStayOffline() }
-
     fun openSessionAndShow(validatedPath: String?): Boolean {
         val current = state
         if (current is BrowserPaneState.Showing && sessionHolder.session != null) {
@@ -1230,16 +1235,6 @@ private fun JournalBrowserPane(
             }
             hostView.post {
                 if (!alive.get() || sessionHolder.session !== session) return@post
-                // The page's own connection is told next, and settles what becomes of the page.
-                if (staysOffline.value()) return@post endSession()
-                // Access ends with the connection too, so a request left waiting calls the pairing replaced.
-                // It's only lost. Beside Home the journal would lose its place for good, and on one side
-                // the owner would be shown a pairing that nobody asked about.
-                if (lifecycle.reason.classification == BrowserTerminalClass.PAIRING_REPLACED && onlyLost.value()) {
-                    stopActiveSession()
-                    state = BrowserPaneState.Failed(LOST_CONNECTION)
-                    return@post
-                }
                 when (lifecycle.reason.classification) {
                     BrowserTerminalClass.UNPAIRED_FORGOTTEN,
                     BrowserTerminalClass.PAIRING_REPLACED,
@@ -1446,19 +1441,10 @@ private fun JournalBrowserPane(
             var dispose: (() -> Unit)? = null
             val port = sessionHolder.session?.holdPage(current.origin) {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    val takeDown = {
-                        dispose?.let { destroy ->
-                            destroy()
-                            stopActiveSession()
-                            state = BrowserPaneState.Failed(LOST_CONNECTION)
-                        }
-                        Unit
-                    }
-                    if (dispose != null && staysOffline.value()) {
-                        endSession()
-                        deviceLock?.dropOfflinePage = takeDown
-                    } else {
-                        takeDown()
+                    dispose?.let { destroy ->
+                        destroy()
+                        stopActiveSession()
+                        state = BrowserPaneState.Failed(LOST_CONNECTION)
                     }
                 }
             }
@@ -1582,6 +1568,11 @@ private fun JournalBrowserPane(
                             onTimeout = onNoticeWatchTimedOutNow.value,
                         )
                         port?.requestVisibleSync()
+                    }
+                },
+                onPageLoadedForView = { view ->
+                    if (alive.get() && view === liveWebView) {
+                        onLoadedNow.value()
                     }
                 },
                 onRetryableFailure = {},
@@ -2175,6 +2166,7 @@ internal fun createJournalWebView(
     onPullPortForView: ((WebView, JournalPullPort?) -> Unit)? = null,
     onPageStartedForView: ((WebView, String) -> Unit)? = null,
     onPageCommittedForView: ((WebView, String) -> Unit)? = null,
+    onPageLoadedForView: ((WebView) -> Unit)? = null,
     onRetryableFailureForView: ((WebView) -> Unit)? = null,
     onRenderProcessGone: ((WebView, RenderProcessGoneDetail) -> Unit)? = null,
     deviceLock: DashboardDeviceLock? = null,
@@ -2273,6 +2265,8 @@ internal fun createJournalWebView(
             (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0,
         )
         webViewClient = object : WebViewClient() {
+            private var mainFrameFailed = false
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
                 val decision = policy.decide(url, request.isForMainFrame)
@@ -2307,6 +2301,7 @@ internal fun createJournalWebView(
             ): WebResourceResponse? = if (policy.allows(request.url.toString())) null else blocked()
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                mainFrameFailed = false
                 dashboardPort?.documentStarted()
                 importHost?.documentStarted()
                 noticePort?.documentStarted()
@@ -2321,6 +2316,12 @@ internal fun createJournalWebView(
             override fun onPageCommitVisible(view: WebView, url: String) {
                 if (policy.allows(url)) {
                     if (onPageCommittedForView != null) onPageCommittedForView(view, url) else onPageCommitted()
+                }
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (policy.allows(url) && !mainFrameFailed) {
+                    onPageLoadedForView?.invoke(view)
                 }
             }
 
@@ -2342,6 +2343,7 @@ internal fun createJournalWebView(
                 error: WebResourceError,
             ) {
                 if (request.isForMainFrame) {
+                    mainFrameFailed = true
                     if (onRetryableFailureForView != null) onRetryableFailureForView(view) else onRetryableFailure()
                 }
             }
@@ -2357,6 +2359,7 @@ internal fun createJournalWebView(
                     name.equals(JOURNAL_BROWSER_RESPONSE_HEADER, ignoreCase = true) && value == "1"
                 } == true
                 if (request.isForMainFrame && errorResponse.statusCode >= 500 && !fromJournal) {
+                    mainFrameFailed = true
                     if (onRetryableFailureForView != null) onRetryableFailureForView(view) else onRetryableFailure()
                 }
             }
@@ -2367,6 +2370,7 @@ internal fun createJournalWebView(
                 error: android.net.http.SslError,
             ) {
                 handler.cancel()
+                mainFrameFailed = true
                 if (onRetryableFailureForView != null) onRetryableFailureForView(view) else onRetryableFailure()
             }
 

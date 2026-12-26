@@ -271,33 +271,20 @@ class JournalFoldRuntimeTest {
     }
 
     /**
-     * A page left up by a lost connection asks for things the whole time. Each one reaches our own closed
-     * door, never the journal or another app, and leaving the app takes the page down for good.
+     * When the pairing's origin is cleared, the open page is destroyed at once and its port is drained
+     * before being released, so a squatter on the port is never handed a pending request.
      */
     @Test
-    fun aPageLeftUpByALostConnectionReachesNothingAndGoesWhenTheAppIsLeft() {
-        PhoneJournalTestHooks.onlyTheConnectionEnded = { true }
-        val served = AtomicInteger(0)
-        onEachRequest { _, _ ->
-            served.incrementAndGet()
-            false
-        }
+    fun aRevokedOriginDestroysThePageAndHandsNothingToASquatter() {
         unfolded {
             awaitLivePage()
             val web = checkNotNull(page())
             awaitDrawn(web)
             JournalSheetOriginRuntimeTest.Squatter(URI(loadedUrls.last()).port).use { other ->
-                onMain { keeper.retire() }
-                val before = served.get()
-                evaluate(web, "window.refused = 0; setInterval(() => fetch('/x').catch(() => refused++), 50)")
-                SystemClock.sleep(3_000)
-                assertSame("the page did not stay", web, page())
-                assertTrue("nothing was asked", checkNotNull(evaluate(web, "refused")).toInt() > 5)
-                assertEquals("a request was served", before, served.get())
-                assertFalse("the port was let go under the page", other.bound.get())
-
-                run("input keyevent KEYCODE_HOME")
-                waitUntil("the page to go", 3_000) { page() == null }
+                evaluate(web, "setInterval(() => fetch('/x').catch(() => {}), 50)")
+                connected = false
+                onMain { keeper.clear() }
+                waitUntil("the page to go", 5_000) { page() == null }
                 waitUntil("the port to be let go", 15_000) { other.bound.get() }
                 SystemClock.sleep(2_000)
                 assertEquals("handed: ${other.heads}", 0, other.received.get())
@@ -305,46 +292,26 @@ class JournalFoldRuntimeTest {
         }
     }
 
-    /** Its connection ends under a request that is still waiting. The pairing stands, so the journal does too. */
-    @Test
-    fun aRequestLeftWaitingByALostConnectionDoesNotCostTheJournalItsPlace() =
-        withAccessEndingDuringTheFirstLoad(onlyTheConnection = true) {
-            awaitLivePage()
-        }
-
     @Test
     fun aPairingTheJournalNoLongerTakesIsNotTriedAgain() =
-        withAccessEndingDuringTheFirstLoad(onlyTheConnection = false) { asked ->
+        withAccessEndingDuringTheFirstLoad { asked ->
             SystemClock.sleep(5_000)
             assertNull("the journal took its place again", page())
             assertEquals(1, asked())
         }
 
-    /**
-     * With one side at a time the journal is over Home, and nobody asked about its pairing. That the journal
-     * then closes isn't seen here: only a newer pairing does that, and this one is of the older kind.
-     */
-    @Test
-    fun aRequestLeftWaitingByALostConnectionOpensNoPairingOnOneSide() =
-        withAccessEndingDuringTheFirstLoad(onlyTheConnection = true, over = true) {
-            SystemClock.sleep(3_000)
-            assertFalse("the pairing opened by itself", onMain { shell.isPairingOpenForTest() })
-        }
-
     @Test
     fun aPairingTheJournalNoLongerTakesIsRepairedOnOneSide() =
-        withAccessEndingDuringTheFirstLoad(onlyTheConnection = false, over = true) {
+        withAccessEndingDuringTheFirstLoad(over = true) {
             waitUntil("the pairing to open", 10_000) { onMain { shell.isPairingOpenForTest() } }
             assertFalse("the journal is still open", onMain { shell.isJournalOpenForTest() })
         }
 
     /** Beside Home, or [over] it in a window with one side, where the journal has to be opened first. */
     private fun withAccessEndingDuringTheFirstLoad(
-        onlyTheConnection: Boolean,
         over: Boolean = false,
         then: (asked: () -> Int) -> Unit,
     ) {
-        PhoneJournalTestHooks.onlyTheConnectionEnded = { onlyTheConnection && !connected }
         val asked = AtomicInteger(0)
         val answer = CountDownLatch(1)
         onEachRequest { path, _ ->
@@ -371,20 +338,16 @@ class JournalFoldRuntimeTest {
     }
 
     @Test
-    fun aPageLeftUpByALostConnectionGoesWhenTheDeviceLocks() = withDeviceUnlock { pin ->
+    fun anOfflinePageHidesAndLocksWhenTheDeviceLocks() = withDeviceUnlock { pin ->
         unlock(pin)
-        PhoneJournalTestHooks.onlyTheConnectionEnded = { true }
         val web = checkNotNull(page())
         awaitDrawn(web)
-        onMain { keeper.retire() }
-        SystemClock.sleep(2_000)
-        assertSame("the page did not stay", web, page())
+        onMain { PhoneJournalTestHooks.journalOnline = false }
         run("input keyevent KEYCODE_SLEEP")
-        waitUntil("the page to go", 3_000) { page() == null }
+        waitUntil("the app to leave the screen", 10_000) { !resumed() }
         wakeUp()
-        SystemClock.sleep(2_000)
+        SystemClock.sleep(1_000)
         assertTrue(covered())
-        assertNotSame("the old page came back", web, page())
     }
 
     /** Going between one side and two is not leaving the journal: not then, and not when the old place is gone. */

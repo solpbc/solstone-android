@@ -130,9 +130,9 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     private fun protectRecents() {
         if (Build.VERSION.SDK_INT >= 33) {
             activity.setRecentsScreenshotEnabled(
-                !offlinePictureBlocked && !view.shouldProtectRecents(sheetOpen, enabled, available),
+                !view.shouldProtectRecents(sheetOpen, enabled, available),
             )
-        } else if (offlinePictureBlocked || sheetOpen && shouldApplySecureFlag(Build.VERSION.SDK_INT)) {
+        } else if (sheetOpen && shouldApplySecureFlag(Build.VERSION.SDK_INT)) {
             activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -141,14 +141,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     fun releaseView(webView: android.webkit.WebView) {
         if (pageUnderTile === webView) pageUnderTile = null
-        if (activeView === webView) {
-            activeView = null
-            // Still set means a new page took its place. Leaving has cleared it, and the block outlasts that.
-            if (dropOfflinePage != null) {
-                dropOfflinePage = null
-                unblockOfflinePicture()
-            }
-        }
+        if (activeView === webView) activeView = null
         if (activePort?.webView === webView) {
             activePort?.continuity?.retire()
             activePort = null
@@ -198,25 +191,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             .put("enabled", enabled && available).put("unlocked", enabled && available && view.admitted).toString())
     }
 
-    /**
-     * Takes down a page that is up with no connection. Its lock can't be checked, so nothing that
-     * would cover it may leave it to be shown again.
-     */
-    var dropOfflinePage: (() -> Unit)? = null
-        set(value) {
-            field = value
-            // Android keeps a picture of the app as it was left. It's blocked while the page is up, because
-            // leaving is too late, and until the app is back, because that is when it's shown.
-            if (value != null && pagePinPossible) offlinePictureBlocked = true
-            protectRecents()
-        }
-    private var offlinePictureBlocked = false
-
     private fun hidePage() {
-        dropOfflinePage?.let { drop ->
-            dropOfflinePage = null
-            drop()
-        }
         activePort?.continuity?.hide() ?: activeView?.let { shieldDashboard(it, true) }
     }
 
@@ -226,7 +201,6 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         // for a new showing instead of waiting for a resume that already happened.
         if (interactive && resumed) {
             resumeGeneration++
-            unblockOfflinePicture()
         } else {
             resumed = false
         }
@@ -289,12 +263,6 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     var resumeGeneration by mutableStateOf(0L)
         private set
 
-    private fun unblockOfflinePicture() {
-        if (!offlinePictureBlocked) return
-        offlinePictureBlocked = false
-        protectRecents()
-    }
-
     fun onResume() {
         resumeGeneration++
         resumed = true
@@ -310,7 +278,6 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
                 }
             }
         }
-        if (dropOfflinePage == null) unblockOfflinePicture()
         tileUnlockAwaitingResume?.let { attempt ->
             activity.window.decorView.post {
                 if (tileUnlockAwaitingResume == attempt) promptForTile(attempt)

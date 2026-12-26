@@ -37,7 +37,7 @@ internal class LiveJournalSheetSession(
 internal object PhoneJournalTestHooks {
     @Volatile var pairingSnapshotOverride: PairingGraphSnapshot? = null
     @Volatile var sessionOverride: (() -> JournalSheetSession)? = null
-    @Volatile var onlyTheConnectionEnded: (() -> Boolean)? = null
+    @Volatile var keyedBrowserHostOverride: KeyedJournalBrowserHost? = null
     /** Where a web tile comes from, instead of the paired journal. */
     @Volatile var tilesConnect: (() -> app.solstone.core.pl.PlHttpClient)? = null
     /** Whose tiles those are, for Home's cards. */
@@ -59,7 +59,7 @@ internal object PhoneJournalTestHooks {
     fun reset() {
         pairingSnapshotOverride = null
         sessionOverride = null
-        onlyTheConnectionEnded = null
+        keyedBrowserHostOverride = null
         tilesConnect = null
         tilesPairing = null
         journalOnline = null
