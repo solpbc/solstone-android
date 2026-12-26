@@ -261,7 +261,7 @@ android.folders.android.cant.read.tile = { $folder }を読み取れません。
 
 android.folders.android.download.helper = androidでは、メインのDownloadフォルダ自体は選べません。代わりにサブフォルダを選んでください。
 
-android.folders.backfill.note = 以前の日は、最近の日のあとで処理されます。進行状況は、ジャーナルの"状態"で確認できます。
+android.folders.backfill.note = 最近の日が先に処理され、それより前の日はそのあとに処理されます。進行状況は、ジャーナルの"状態"で確認できます。
 
 android.folders.bring.older = 以前のファイルを取り込む
 
@@ -309,9 +309,9 @@ android.folders.facet.setup.help = このフォルダのすべての区間は{ $
 
 android.folders.facet.unpaired = 分野を選ぶには、ジャーナルを接続してください。
 
-android.folders.fact.other.off = 選んだ種類だけがジャーナルに入ります。読み取れない文字起こしなど、アプリが判別できないファイルはスキップします。選んだ種類のファイルでも、大きすぎる場合や、ジャーナルが内容を読み取れない場合は、フォルダの更新に名前と詳細だけが含まれます。
+android.folders.fact.other.off = 選んだ種類だけがジャーナルに入ります。読み取れない文字起こしなど、アプリが判別できないファイルはスキップします。選んだ種類のファイルでも、大きすぎる場合、またはジャーナルが内容を読み取れない場合は、フォルダの更新に名前と詳細だけが含まれます。
 
-android.folders.fact.other.on = 選んでいない種類のファイルや、アプリが判別できないファイルは、名前と詳細だけがジャーナルに入ります。ファイルが大きすぎる場合や、ジャーナルが内容を読み取れない場合は、フォルダの更新に名前と詳細だけが含まれます。
+android.folders.fact.other.on = 選んでいない種類のファイル、またはアプリが判別できないファイルは、名前と詳細だけがジャーナルに入ります。ファイルが大きすぎる場合、またはジャーナルが内容を読み取れない場合は、フォルダの更新に名前と詳細だけが含まれます。
 
 android.folders.fact.stays = フォルダからファイルを削除しても、一時停止しても、オフにしても、すでにジャーナルにあるものは残ります。
 
@@ -327,7 +327,7 @@ android.folders.journal.update = ジャーナルのアップデートを待っ�
 
 android.folders.kind.documents = 書類
 
-android.folders.kind.documents.desc = PDFと長めの書類。保存されない状態が1時間続くと、改訂した内容が入ります。
+android.folders.kind.documents.desc = PDFと長めの書類。1時間保存がないと、改訂した内容が入ります。
 
 android.folders.kind.notes = メモ
 
@@ -493,7 +493,7 @@ android.folders.photos.status.originals = { $count ->
        *[other] フルサイズのファイル{ $count }個を選択済み
     }
 
-android.folders.photos.status.paused = 写真の選択は一時停止中です。写真は入っていません。
+android.folders.photos.status.paused = 写真の選択は一時停止中です。現在は写真は入りません。
 
 android.folders.photos.status.pending.journal = { $count ->
        *[other] { $count }枚を受け取り、ジャーナルでの処理を待っています
@@ -901,7 +901,7 @@ android.import.note.incomplete = このメモには、見つからないか読�
 
 android.import.note.update = このメモはスマートフォンに保存されています。添付ファイルと一緒にインポートするには、ジャーナルをアップデートしてください。
 
-android.import.notgoingjournalright = 現在、ジャーナルに入っていません。理由はそれぞれに表示されます。
+android.import.notgoingjournalright = 現在、ジャーナルに送信していません。理由はそれぞれに表示されます。
 
 android.import.nothing.changed.may.have.moved = 何も変わっていません。すでに次の段階へ進んでいる可能性があります。リストを確認してください。
 
@@ -969,7 +969,7 @@ android.import.review.detail.hour = ジャーナルに保存されました。�
 
 android.import.review.detail.journal = ジャーナルで待機しています。プレビューして確認すると開始します。
 
-android.import.review.expired.detail = ジャーナルにある待機中のコピーは期限切れになりました。ファイルはまだこのデバイスで保管しています。
+android.import.review.expired.detail = ジャーナルにある待機中のコピーは期限切れになりました。ファイルは引き続きこのデバイスで保管しています。
 
 android.import.review.expired.label = 期限切れ
 
@@ -1497,7 +1497,7 @@ android.pairing.approval.replace = このデバイスはすでにペアリング
 
 android.pairing.approval.restart = ペアリングを最初からやり直す
 
-android.pairing.approval.retained = ペアリングはまだこのデバイスに残っています。ジャーナルが実行中であることを確認して、もう一度お試しください。
+android.pairing.approval.retained = ペアリングは引き続きこのデバイスに残っています。ジャーナルが実行中であることを確認して、もう一度お試しください。
 
 android.pairing.approval.retry = 再試行
 
@@ -2480,7 +2480,7 @@ android.wear.glow.note.come.back.to.this.place = あとでこの場所を振り�
 
 android.wear.glow.note.confused = 混乱
 
-android.wear.glow.note.cramps = 月経痛
+android.wear.glow.note.cramps = 生理痛
 
 android.wear.glow.note.dinner = 夕食
 
@@ -2600,7 +2600,7 @@ android.wear.glow.note.i.have.a.headache = 頭痛がします
 
 android.wear.glow.note.i.have.a.sore.throat = のどが痛みます
 
-android.wear.glow.note.i.have.cramps = 月経痛があります
+android.wear.glow.note.i.have.cramps = 生理痛があります
 
 android.wear.glow.note.i.helped.someone = 人助け
 
@@ -2836,13 +2836,13 @@ android.wear.glow.note.my.mind.is.wandering = 気が散っています
 
 android.wear.glow.note.my.partner = パートナー
 
-android.wear.glow.note.my.period = 月経…
+android.wear.glow.note.my.period = 生理…
 
-android.wear.glow.note.my.period.ended = 月経が終わりました
+android.wear.glow.note.my.period.ended = 生理が終わりました
 
-android.wear.glow.note.my.period.is.heavy.today = 今日は月経の量が多いです
+android.wear.glow.note.my.period.is.heavy.today = 今日は生理の量が多いです
 
-android.wear.glow.note.my.period.started = 月経が始まりました
+android.wear.glow.note.my.period.started = 生理が始まりました
 
 android.wear.glow.note.my.stomach.is.upset = おなかの調子が悪いです
 
