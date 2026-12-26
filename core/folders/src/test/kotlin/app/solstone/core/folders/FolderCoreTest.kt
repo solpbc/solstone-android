@@ -2001,7 +2001,7 @@ class FolderNoteChangesTest {
     fun whatAnEarlierVersionLeftBehindHoldsNothing() {
         for (keepIds in listOf(true, false)) {
             // Renamed and back, both kept. The note had the other name only for a moment.
-            with(NoteFolder("one\n", keepIds)) {
+            for (partly in listOf(false, true)) with(NoteFolder("one\n", keepIds)) {
                 rename("a.md", "b.md")
                 look()
                 val there = engine.folderById(id)!!.pending.last()
@@ -2011,7 +2011,8 @@ class FolderNoteChangesTest {
                 val back = there.copy(id = "back", relPath = "a.md", previousPath = "b.md", eventMs = now, observedMs = now)
                 reopenEarlierList(listOf(there, back))
                 nextWindow()
-                save("a.md", "two\n")
+                write("a.md", "two\n")
+                if (partly) lookPartly() else look()
                 assertEquals(listOf(Sent("renamed", "b.md -> a.md", null), Sent("edited", "a.md", "two\n")), take())
                 assertEquals(0, engine.pendingCount())
             }

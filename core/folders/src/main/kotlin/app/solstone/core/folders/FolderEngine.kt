@@ -1395,7 +1395,7 @@ class FolderEngine(
         val sharedPhotoLocal = current.sharedPhotoPathLocal()
         photoSettlingDeadlinesMs.remove(current.id)
         var changed = true // lastCheckedMs updated
-        if (walk.complete) dropLeftBehind(current)
+        dropLeftBehind(current)
         val seenPaths = HashSet<String>(walk.files.size)
         val newCandidates = ArrayList<WalkedFile>()
         val modifiedCandidates = ArrayList<WalkedFile>()
@@ -2120,7 +2120,7 @@ class FolderEngine(
         val folder = folders[bestIdx]
         val sharedPhotoLocal = folder.sharedPhotoPathLocal()
         val inWindow = ready.filter { it.window == bestWindow }
-        val candidates = stuckNote(folder, inWindow)?.let(::listOf) ?: inWindow
+        val candidates = stuckNote(folder, inWindow)?.let { listOf(it) } ?: inWindow
 
         // Paths of notes with a change left out here: their newer ones wait too.
         val leftOut = HashSet<String>()
