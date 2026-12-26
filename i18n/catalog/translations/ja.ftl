@@ -1189,7 +1189,7 @@ android.journal.join.held.still.not.ready = たった今確認しました。ジ
 
 android.journal.join.held.try.again = 再試行
 
-android.journal.join.held.unreachable = 現在、ジャーナルを確認できません。招待はまだこのデバイスに保存されています。しばらくしてから、もう一度お試しください。
+android.journal.join.held.unreachable = 現在、ジャーナルを確認できません。招待は引き続きこのデバイスに保存されています。しばらくしてから、もう一度お試しください。
 
 android.journal.lost.connection.journal.keep.solstone = ジャーナルとの接続が切れました。solstoneアプリを開いたまま、もう一度お試しください。
 
@@ -1293,7 +1293,7 @@ android.migration.couldn.t.load.devices.journal = ジャーナルのデバイス
 
 android.migration.device.continues.its.name.history = このデバイスが、選択したデバイスの名前と、ジャーナル内の履歴を引き継ぎます。選択したデバイスはジャーナルにアクセスできなくなります。
 
-android.migration.device.couldn.t.open.its = このデバイスは、保存済みのジャーナルへの接続を開けませんでした。送信待ちのものは、まだここにあります。再接続するには、もう一度ペアリングしてください。
+android.migration.device.couldn.t.open.its = このデバイスは、ジャーナルへの保存済みの接続を開けませんでした。送信待ちのものは、引き続きここにあります。再接続するには、もう一度ペアリングしてください。
 
 android.migration.device.couldn.t.read.its = このデバイスは保存済みの接続を読み取れませんでした。送信待ちのものは削除されていません。
 
