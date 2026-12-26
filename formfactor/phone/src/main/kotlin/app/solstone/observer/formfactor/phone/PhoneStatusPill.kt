@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -145,7 +144,7 @@ internal fun PhoneStatusPill(
         modifier = modifier
             .testTag("statusPill")
             .heightIn(min = 34.dp)
-            .shellSurface(shellSurface, shellHairline, if (set == null) CircleShape else TWO_LINE_SHAPE)
+            .shellSurface(shellSurface, shellHairline, TWO_LINE_SHAPE)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

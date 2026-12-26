@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -944,10 +945,23 @@ private fun PhoneObserverSides(
     }
     val home: @Composable () -> Unit = {
         val placed = rememberStatusPlacement(status, LocalHomeBesideJournal.current)
+        val detailPillMaxWidth = if (!two && top != null) {
+            (LocalConfiguration.current.screenWidthDp.dp * 0.54f).coerceAtLeast(160.dp)
+        } else {
+            androidx.compose.ui.unit.Dp.Unspecified
+        }
         val statusPill: @Composable (PhoneStatusModel) -> Unit = { model ->
             PhoneStatusPill(
                 model = model,
-                modifier = Modifier.opensOnTheRight("status"),
+                modifier = Modifier
+                    .opensOnTheRight("status")
+                    .then(
+                        if (detailPillMaxWidth != androidx.compose.ui.unit.Dp.Unspecified) {
+                            Modifier.widthIn(max = detailPillMaxWidth)
+                        } else {
+                            Modifier
+                        },
+                    ),
                 onClick = {
                     if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     if (two) {
