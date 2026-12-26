@@ -36,7 +36,7 @@ android.about.github.com.solpbc.solstone.android = { $url }
 
 android.about.gnu.affero.general.public.license = GNU Affero General Public License v3
 
-android.about.journal.name = journal
+android.about.journal.name = 저널
 
 android.about.journal.unknown = 저널 버전을 알 수 없음
 
@@ -94,7 +94,7 @@ android.addmore.offline.note = 지금은 내 저널에 연결할 수 없습니�
 
 android.addmore.search.clear = 검색 지우기
 
-android.addmore.search.empty = "{ $query }" 검색어와 일치하는 항목이 없습니다.
+android.addmore.search.empty = "{ $query }"에 대한 검색 결과가 없습니다.
 
 android.addmore.search.placeholder = 소스, 앱 또는 형식 검색
 
@@ -266,7 +266,7 @@ android.folders.android.cant.read.tile = { $folder } 폴더를 읽을 수 없습
 
 android.folders.android.download.helper = android는 기본 Download 폴더 자체를 선택하는 것을 허용하지 않으므로, 대신 하위 폴더를 선택하세요.
 
-android.folders.backfill.note = 최근 날짜를 먼저 처리한 뒤 이전 날짜를 처리합니다. 진행 상황은 내 저널의 상태에서 확인하세요.
+android.folders.backfill.note = 이전 날짜는 최근 날짜보다 나중에 처리됩니다. 내 저널의 상태 화면에서 진행 상황을 확인하세요.
 
 android.folders.bring.older = 이전 파일 가져오기
 
@@ -321,7 +321,7 @@ android.folders.fact.other.off = 선택한 종류만 내 저널로 들어갑니�
 
 android.folders.fact.other.on = 선택하지 않은 파일 유형이나 앱이 알아볼 수 없는 파일은 이름과 세부 정보만 내 저널로 들어갑니다. 파일이 너무 크거나 내 저널이 그 내용을 읽을 수 없으면, 폴더 업데이트에는 파일의 이름과 세부 정보만 포함됩니다.
 
-android.folders.fact.stays = 폴더에서 파일을 삭제하거나, 일시 중지하거나, 이 폴더를 꺼도 이미 내 저널에 있는 것은 그대로 남습니다.
+android.folders.fact.stays = 폴더에서 파일을 삭제하거나, 폴더를 일시 중지하거나 꺼도 이미 내 저널에 있는 것은 그대로 남습니다.
 
 android.folders.finish.setup = { $folder } 폴더 설정을 마치세요.
 
@@ -344,7 +344,7 @@ android.folders.kind.notes.desc = Markdown 및 텍스트 메모. 편집하는 �
 
 android.folders.kind.other = 기타 파일(이름과 세부 정보만)
 
-android.folders.kind.other.desc = 설치 프로그램, 오디오, 동영상 및 기타 파일. 이름, 크기, 파일 세부 정보만 들어오며 파일 내용은 결코 들어오지 않습니다.
+android.folders.kind.other.desc = 설치 프로그램, 오디오, 동영상 및 기타 파일. 이름, 크기, 파일 세부 정보만 들어오고 파일 내용은 절대 들어오지 않습니다.
 
 android.folders.kind.photos = 사진
 
@@ -358,9 +358,9 @@ android.folders.kind.transcripts = 전사문
 
 android.folders.kind.transcripts.desc = 자막과 저장된 전사문.
 
-android.folders.kinds.edit.note = 종류를 변경하면 앞으로 들어오는 것부터 적용됩니다. 이미 내 저널에 있는 것은 그대로 남습니다.
+android.folders.kinds.edit.note = 종류를 변경하면 앞으로 들어오는 항목부터 적용됩니다. 이미 내 저널에 있는 것은 그대로 남습니다.
 
-android.folders.kinds.heading = 들어오는 것
+android.folders.kinds.heading = 들어오는 항목
 
 android.folders.kinds.validation = 가져올 종류를 하나 이상 선택하세요.
 
@@ -405,9 +405,9 @@ android.folders.photos.attention.check = { $folder } 폴더의 사진 확인을 
 
 android.folders.photos.choose.in.journal = 가져올 내용 선택
 
-android.folders.photos.export.generic = 사진 내보내기인 것 같습니다. 자세한 내용은 내 저널을 여세요.
+android.folders.photos.export.generic = 사진 내보내기 파일로 보입니다. 자세한 내용은 내 저널을 열어 확인하세요.
 
-android.folders.photos.export.takeout = Google 테이크아웃 내보내기인 것 같습니다. 자세한 내용은 내 저널을 여세요.
+android.folders.photos.export.takeout = Google 테이크아웃 내보내기 파일로 보입니다. 자세한 내용은 내 저널을 열어 확인하세요.
 
 android.folders.photos.future.only.held.out.note = 앞으로 추가되는 새 사진에 적용됩니다. 이전 사진은 직접 스캔해 들어올 사진을 선택하지 않으면 그대로 유지됩니다.
 
@@ -483,7 +483,7 @@ android.folders.photos.row.discovering = 사진 세부 정보 확인 중…
 
 android.folders.photos.scan.older = 이전 사진 스캔
 
-android.folders.photos.span.activity.only = 이 범위는 이 폴더의 나머지 모든 것에 적용됩니다. 이전 사진은 그대로 유지됩니다.
+android.folders.photos.span.activity.only = 이 범위는 이 폴더의 나머지 모든 항목에 적용됩니다. 이전 사진은 그대로 있습니다.
 
 android.folders.photos.status.choose = 스캔이 완료되었습니다. 들어올 것을 선택하려면 내 저널을 여세요.
 
@@ -537,7 +537,7 @@ android.folders.photos.status.undated =
        *[other] 촬영 날짜가 없는 사진 { $count }장. 내 저널에서 검토하세요.
     }
 
-android.folders.photos.status.waiting.new = 새 사진을 기다리는 중입니다.
+android.folders.photos.status.waiting.new = 새 사진을 기다리고 있습니다.
 
 android.folders.photos.status.waiting.phone =
     { $count ->
@@ -551,9 +551,9 @@ android.folders.photos.tile.receiving =
        *[other] { $folder } · 사진 { $selected }장 중 { $received }장 받음
     }
 
-android.folders.photos.use.selection = 내 저널로 사진 선택
+android.folders.photos.use.selection = 내 저널과 함께 사진 선택
 
-android.folders.photos.use.selection.off = 기존 사진은 그대로 유지됩니다. 켜면 앞으로 추가되는 새 사진에만 적용됩니다.
+android.folders.photos.use.selection.off = 기존 사진은 그대로 있습니다. 이 옵션을 켜면 앞으로 추가되는 새 사진에만 적용됩니다.
 
 android.folders.photos.use.selection.on = solstone 앱이 전체 파일을 읽기 전에, 내 저널이 사진 세부 정보를 보고 가져올 사진을 선택합니다.
 
@@ -596,7 +596,7 @@ android.folders.preview.meta.only =
 
 android.folders.preview.offline = 내 저널이 오프라인인 동안에는 저널의 예상치를 볼 수 없습니다. 그래도 확인할 수 있으며, 파일은 이 기기에서 대기합니다.
 
-android.folders.preview.scope = 하위 폴더를 포함합니다. 끝나지 않은 다운로드는 끝날 때까지 대기하며, 숨겨진 파일은 건너뜁니다.
+android.folders.preview.scope = 하위 폴더를 포함합니다. 완료되지 않은 다운로드는 완료될 때까지 대기하고, 숨겨진 파일은 건너뜁니다.
 
 android.folders.preview.segments =
     { $count ->
@@ -610,17 +610,17 @@ android.folders.preview.thoughts =
 
 android.folders.preview.unpaired = 예상치를 보려면 저널을 연결하세요. 그래도 확인할 수 있으며, 파일은 이 기기에서 대기합니다.
 
-android.folders.preview.work.label = 내 저널에서 처리할 예상 작업량
+android.folders.preview.work.label = 내 저널의 예상 작업량
 
 android.folders.remove = 폴더 제거
 
-android.folders.remove.body = 이 폴더의 것은 더 이상 내 저널로 들어가지 않습니다. 이미 내 저널에 있는 것은 그대로 남으며, { $folder } 폴더 안의 것은 아무것도 변경되지 않습니다.
+android.folders.remove.body = 이 폴더에서 더 이상 아무것도 내 저널에 들어가지 않습니다. 이미 내 저널에 있는 것은 그대로 남으며, { $folder } 폴더에서 바뀌는 것은 없습니다.
 
 android.folders.remove.title = solstone 앱에서 { $folder } 폴더를 제거하시겠습니까?
 
 android.folders.source.label = 폴더
 
-android.folders.tile.attention.many = 폴더 { $count }개에 확인 필요
+android.folders.tile.attention.many = 폴더 { $count }개 확인 필요
 
 android.folders.tile.backfillcount =
     { $done ->
@@ -847,7 +847,7 @@ android.glow.state.mic.denied.mobile = 마이크 꺼짐 · 입력 모드
 
 android.glow.state.mic.lost = 마이크 연결 끊김 · 입력으로 전환됨
 
-android.glow.state.mic.selected.missing = 선택한 마이크가 연결되어 있지 않음 · 입력만 가능
+android.glow.state.mic.selected.missing = 선택한 마이크가 연결되지 않음 · 입력만 가능
 
 android.glow.state.mic.selected.missing.mobile = 선택한 마이크가 연결되어 있지 않음 · 입력 모드
 
@@ -855,7 +855,7 @@ android.glow.state.mic.unavailable.alone = 마이크를 사용할 수 없음 · 
 
 android.glow.state.mic.unavailable.mobile = 마이크를 사용할 수 없음 · 입력 모드
 
-android.glow.state.not.ready = 이 기기에서 glow가 아직 준비되지 않았습니다. 내 저널을 통한 설정이 아직 끝나지 않았습니다.
+android.glow.state.not.ready = 이 기기에서는 glow가 아직 준비되지 않았습니다. 내 저널에서 필요한 것을 받아 설정을 마쳐야 합니다.
 
 android.glow.state.not.ready.retry = 다시 시도
 
@@ -865,7 +865,7 @@ android.glow.state.save.failed.generic = 이 기기에 glow를 저장하지 못�
 
 android.glow.state.save.failed.storage.full = 저장 공간이 가득 차서 glow를 저장하지 못했습니다. 이 기기의 공간을 확보한 다음 다시 시도하세요.
 
-android.glow.state.send.conflict = glow를 내 저널에 추가하지 못해 이 기기에 남아 있습니다.
+android.glow.state.send.conflict = glow 하나를 내 저널에 추가하지 못해 이 기기에 남아 있습니다.
 
 android.glow.state.send.conflict.count =
     { $count ->
@@ -880,21 +880,21 @@ android.import.adds.pdfs.audio.images.text = 여기에서 선택하거나 다른
 
 android.import.cancel.row.name = { $name } 취소
 
-android.import.checking.journal = 내 저널을 확인하는 중입니다.
+android.import.checking.journal = 내 저널을 확인하고 있습니다.
 
 android.import.copy.already.gone.so.only = 사본은 이미 없으므로 여기에서만 지워집니다.
 
-android.import.copy.device.missing = 이 기기에 있던 사본이 없습니다
+android.import.copy.device.missing = 이 기기에 있던 사본을 찾을 수 없습니다
 
 android.import.couldn.t.be.read = 이 항목을 읽지 못했습니다
 
-android.import.couldn.t.be.read.add = 이 항목을 읽지 못했습니다. 다시 추가하세요
+android.import.couldn.t.be.read.add = 읽지 못했습니다. 다시 추가하세요
 
 android.import.device = 이 기기에 있음
 
-android.import.device.can.t.convert.photo = 이 기기에서는 이 사진을 변환할 수 없습니다
+android.import.device.can.t.convert.photo = 이 기기에서 이 사진을 변환할 수 없습니다
 
-android.import.device.not.paired.with.journal = 이 기기는 내 저널과 페어링되어 있지 않습니다. 저널을 연결할 때까지 가져오기는 여기에서 대기합니다.
+android.import.device.not.paired.with.journal = 이 기기는 내 저널과 페어링되어 있지 않습니다. 가져오기 항목은 저널을 연결할 때까지 여기에서 대기합니다.
 
 android.import.done = 완료
 
@@ -912,31 +912,31 @@ android.import.files = 파일
 
 android.import.folder.individual = 이 폴더에서 가져올 파일을 하나씩 선택하세요. 계속 업데이트하려면 solstone 앱에서 폴더 소스를 여세요.
 
-android.import.imports.wait.device.until.connect = 저널을 연결할 때까지 가져오기는 이 기기에서 대기합니다.
+android.import.imports.wait.device.until.connect = 가져오기 항목은 저널을 연결할 때까지 이 기기에서 대기합니다.
 
-android.import.imports.wait.until.confirm.journal = 내 저널의 표식을 확인할 때까지 가져오기는 대기합니다.
+android.import.imports.wait.until.confirm.journal = 가져오기 항목은 내 저널의 표식을 확인할 때까지 대기합니다.
 
-android.import.imports.wait.until.journal.updated = 내 저널이 업데이트될 때까지 가져오기는 대기합니다.
+android.import.imports.wait.until.journal.updated = 가져오기 항목은 내 저널이 업데이트될 때까지 대기합니다.
 
 android.import.journal = 내 저널에 도착했습니다.
 
 android.import.journal.couldn.t.accept = 내 저널이 이 항목을 받지 못했습니다.
 
-android.import.journal.stopped.accepting.device.imports = 내 저널이 이 기기를 더 이상 허용하지 않습니다. 다시 페어링할 때까지 가져오기는 여기에서 대기합니다.
+android.import.journal.stopped.accepting.device.imports = 내 저널이 더 이상 이 기기의 연결을 허용하지 않습니다. 가져오기 항목은 다시 페어링할 때까지 여기에서 대기합니다.
 
 android.import.keeps.saving.if.close = 이 화면을 닫아도 저장은 계속됩니다.
 
 android.import.line.label.refusaltext.line.reason = { $label }: { $reason }
 
-android.import.moreimports = 더 많은 가져오기
+android.import.moreimports = 가져오기 더 보기
 
-android.import.moreimports.subline = 내 저널의 가이드, 옵션 및 가져오기 기록
+android.import.moreimports.subline = 내 저널의 가이드, 옵션, 가져오기 기록
 
 android.import.note.incomplete = 이 메모에는 없거나 읽을 수 없는 첨부 파일이 있습니다. 모든 첨부 파일을 포함해 다시 시도하세요.
 
 android.import.note.update = 이 메모는 휴대전화에 저장되어 있습니다. 첨부 파일과 함께 가져오려면 내 저널을 업데이트하세요.
 
-android.import.notgoingjournalright = 지금은 내 저널로 들어가지 않습니다. 이유는 항목마다 나와 있습니다.
+android.import.notgoingjournalright = 지금은 내 저널에 들어가지 않고 있습니다. 각 항목에 이유가 표시됩니다.
 
 android.import.nothing.changed.may.have.moved = 변경된 것이 없습니다. 이미 다음 단계로 넘어갔을 수 있으니 목록을 확인하세요.
 
@@ -958,7 +958,7 @@ android.import.ok = 확인
 
 android.import.openscreenshots = 스크린샷 열기
 
-android.import.queue.offline = 내 저널이 다시 연결되기를 기다리는 중입니다.
+android.import.queue.offline = 내 저널이 다시 연결되기를 기다리고 있습니다.
 
 android.import.recent = 최근 항목
 
@@ -988,9 +988,9 @@ android.import.remove.row.name = { $name } 항목을 제거하시겠습니까?
 
 android.import.remove.row.name.n2 = { $name } 제거
 
-android.import.removes.copy.device.journal.may = 이 기기에 있는 사본을 삭제합니다. 내 저널에서 대기 중인 사본은 직접 버리거나 그 사본이 만료될 때까지 내 저널에 남습니다.
+android.import.removes.copy.device.journal.may = 이 기기에 있는 사본을 삭제합니다. 내 저널에 대기 중인 사본은 직접 버리거나 만료될 때까지 그대로 남습니다.
 
-android.import.removes.copy.device.so.won = 이 기기에 있는 사본을 삭제하므로, 내 저널에 도착하지 않습니다.
+android.import.removes.copy.device.so.won = 이 기기에 있는 사본을 삭제하므로 내 저널에 전달되지 않습니다.
 
 android.import.rendition.unavailable = 내 저널이 이 형식을 읽을 수 없습니다. 문서를 원래 앱에서 열어 PDF나 지원되는 다른 파일로 사본을 내보내세요.
 
@@ -1001,11 +1001,11 @@ android.import.review.days =
 
 android.import.review.detail.general = 내 저널에 저장되었습니다. 시작하려면 미리 보고 확인하세요.
 
-android.import.review.detail.hour = 내 저널에 저장되었습니다. 내 저널이 대기 중인 사본을 삭제하기 전에, 한 시간 안에 검토하세요.
+android.import.review.detail.hour = 내 저널에 저장되었습니다. 내 저널이 대기 중인 사본을 삭제하기 전에 한 시간 안에 검토하세요.
 
 android.import.review.detail.journal = 내 저널에서 대기 중입니다. 시작하려면 미리 보고 확인하세요.
 
-android.import.review.expired.detail = 내 저널에서 대기 중이던 사본이 만료되었습니다. 파일은 여전히 이 기기에 있습니다.
+android.import.review.expired.detail = 내 저널에 대기 중이던 사본이 만료되었습니다. 파일은 여전히 이 기기에 있습니다.
 
 android.import.review.expired.label = 만료됨
 
@@ -1024,7 +1024,7 @@ android.import.row.checking = 전체 파일 확인 중
 
 android.import.row.paused = { $total } 중 { $sent }에서 일시 중지됨. 여기부터 이어집니다.
 
-android.import.row.progress = { $total } 중 { $sent } ({ $percent }%)
+android.import.row.progress = { $total } 중 { $sent }({ $percent }%)
 
 android.import.row.resuming = { $total } 중 { $sent }부터 재개하는 중
 
@@ -1036,7 +1036,7 @@ android.import.s.already.gone.from.device = 이미 이 기기에 없습니다.
 
 android.import.s.already.journal = 이미 내 저널에 있습니다.
 
-android.import.s.larger.than.journal.takes = 내 저널이 받는 크기보다 큽니다
+android.import.s.larger.than.journal.takes = 내 저널이 받을 수 있는 크기보다 큽니다
 
 android.import.s.sending.now.so.nothing = 지금 보내는 중이라 변경된 것이 없습니다.
 
@@ -1053,11 +1053,11 @@ android.import.send.again.review.a11y = { $name } 항목을 검토 목록으로 
 
 android.import.sending = 보내는 중
 
-android.import.sending.journal = 내 저널로 보내는 중입니다.
+android.import.sending.journal = 내 저널로 보내고 있습니다.
 
 android.import.setupscreenshots = 스크린샷 설정
 
-android.import.something.were.adding.didn.t = 추가하던 항목의 저장이 끝나지 않았습니다. 다시 추가하세요.
+android.import.something.were.adding.didn.t = 추가하던 항목이 끝까지 저장되지 않았습니다. 다시 추가하세요.
 
 android.import.state.items.size.share.sheet =
     { $count ->
@@ -1109,7 +1109,7 @@ android.import.waiting = 대기 중
 
 android.import.waiting.for.review = 검토 대기 중
 
-android.import.waiting.go.journal = 내 저널로 전송 대기 중입니다.
+android.import.waiting.go.journal = 내 저널로 전송되기를 기다리고 있습니다.
 
 android.intake.events =
     { $count ->
@@ -1227,11 +1227,11 @@ android.journal.join.held.discard = 초대 버리기
 
 android.journal.join.held.discard.failed = 이 초대를 버리지 못했습니다.
 
-android.journal.join.held.needs.update.body = 이 초대를 열려면 공유를 지원하는 더 새로운 버전의 저널이 필요합니다. 초대는 이 기기에 저장되어 있으므로 다시 받지 않아도 됩니다. 내 저널을 업데이트한 다음 다시 시도하세요.
+android.journal.join.held.needs.update.body = 이 초대를 열려면 공유를 지원하는 더 새로운 버전의 내 저널이 필요합니다. 초대는 이 기기에 저장되어 있으므로 다시 받지 않아도 됩니다. 내 저널을 업데이트한 다음 다시 시도하세요.
 
 android.journal.join.held.needs.update.title = 내 저널에서 아직 이 초대를 열 수 없습니다
 
-android.journal.join.held.not.ready.body = 내 저널을 아직 설정하거나 복원하는 중입니다. 초대는 이 기기에 저장되어 있으므로 다시 받지 않아도 됩니다. 내 저널에서 마친 다음 다시 시도하세요.
+android.journal.join.held.not.ready.body = 내 저널을 아직 설정하거나 복원하고 있습니다. 초대는 이 기기에 저장되어 있으므로 다시 받지 않아도 됩니다. 내 저널에서 마친 다음 다시 시도하세요.
 
 android.journal.join.held.not.ready.title = 내 저널이 아직 준비되지 않았습니다
 
@@ -1241,7 +1241,7 @@ android.journal.join.held.save.failed = 이 초대를 저장하지 못했습니�
 
 android.journal.join.held.still.needs.update = 방금 확인했습니다. 내 저널에서 여전히 이 초대를 열 수 없습니다.
 
-android.journal.join.held.still.not.ready = 방금 확인했습니다. 내 저널을 아직 설정하거나 복원하는 중입니다.
+android.journal.join.held.still.not.ready = 방금 확인했습니다. 내 저널을 아직 설정하거나 복원하고 있습니다.
 
 android.journal.join.held.try.again = 다시 시도
 
@@ -1309,7 +1309,7 @@ android.journalmark.wordnot = 제시되지
 
 android.journalmark.wordpresented = 않음
 
-android.journalmark.yes.my.journal = 예, 내 저널이 맞습니다
+android.journalmark.yes.my.journal = 예, 내 저널입니다
 
 android.legal.english.notice.support = 개인정보 처리방침은 영어로 되어 있습니다. 궁금한 점이 있으면 { $url }에서 문의하세요.
 
@@ -1333,7 +1333,7 @@ android.migration.anything.waiting.send.stays.device = 전송 대기 중인 것�
 
 android.migration.anything.waiting.send.stays.device.n2 = 전송 대기 중인 것은 이 기기에 남습니다. 내 저널에 연결할 수 있을 때 다시 시도하세요.
 
-android.migration.can.keep.both.or.choose = 둘 다 유지하거나, 이 기기가 대신할 기기를 선택할 수 있습니다.
+android.migration.can.keep.both.or.choose = 둘 다 유지하거나, 이 기기로 교체할 기기를 선택할 수 있습니다.
 
 android.migration.can.t.reach.journal = 내 저널에 연결할 수 없습니다
 
@@ -1341,7 +1341,7 @@ android.migration.check.again = 다시 확인
 
 android.migration.checking.choice = 선택 확인 중
 
-android.migration.choice.needs.attention = 선택에 확인 필요
+android.migration.choice.needs.attention = 선택 확인 필요
 
 android.migration.choose.device = 기기 선택
 
@@ -1383,7 +1383,7 @@ android.migration.replacing.one.devices = 이 기기로 내 기기 중 하나를
 
 android.migration.saved.connection.unavailable = 저장된 연결을 사용할 수 없음
 
-android.migration.saving.choice = 선택을 저장하는 중
+android.migration.saving.choice = 선택 저장 중
 
 android.migration.technical.details = 기술 세부 정보
 
@@ -1506,9 +1506,9 @@ android.pairing.already.pairing.give.moment = 이미 페어링 중입니다. 잠
 
 android.pairing.app.busy.give.moment = 앱이 다른 작업을 하는 중입니다. 잠시 기다리세요.
 
-android.pairing.approval.abandon = 처음부터 다시 페어링하시겠습니까?
+android.pairing.approval.abandon = 페어링을 처음부터 다시 시작하시겠습니까?
 
-android.pairing.approval.abandonbody = 처음부터 다시 시작하면 끝나지 않은 이 페어링이 여기에서 지워집니다. 내 저널의 새 링크가 필요합니다.
+android.pairing.approval.abandonbody = 처음부터 다시 시작하면 완료되지 않은 이 페어링이 여기에서 지워집니다. 내 저널에서 받은 새 링크가 필요합니다.
 
 android.pairing.approval.again = 다시 페어링
 
@@ -1534,11 +1534,11 @@ android.pairing.approval.insecure = 이 링크는 HTTPS를 사용하지 않는 �
 
 android.pairing.approval.intact = 현재 페어링은 변경되지 않았습니다.
 
-android.pairing.approval.interrupted = 표식을 확인하기 전에 페어링이 중지되었습니다. 내 저널에서 새 링크를 여세요.
+android.pairing.approval.interrupted = 표식을 확인하기 전에 페어링이 중단되었습니다. 내 저널에서 새 링크를 여세요.
 
-android.pairing.approval.invalid = 이 페어링 링크는 작동하지 않습니다. 내 저널에서 새 링크를 받으세요.
+android.pairing.approval.invalid = 이 페어링 링크는 사용할 수 없습니다. 내 저널에서 새 링크를 받으세요.
 
-android.pairing.approval.keep = 이번 시도 유지
+android.pairing.approval.keep = 이 페어링 시도 유지
 
 android.pairing.approval.keeppaired = 페어링 유지
 
@@ -1556,19 +1556,19 @@ android.pairing.approval.queue = 아직 대기 중인 것은 다음에 페어링
 
 android.pairing.approval.replace = 이 기기는 이미 페어링되어 있습니다. 새 저널을 페어링하려면 먼저 현재 저널을 잊으세요. 현재 페어링은 변경되지 않았습니다.
 
-android.pairing.approval.restart = 처음부터 다시 페어링
+android.pairing.approval.restart = 페어링 처음부터 다시 시작
 
-android.pairing.approval.retained = 페어링은 여전히 이 기기에 있습니다. 내 저널이 실행 중인지 확인한 다음 다시 시도하세요.
+android.pairing.approval.retained = 페어링은 여전히 이 기기에 있습니다. 내 저널이 실행 중인지 확인하고 다시 시도하세요.
 
 android.pairing.approval.retry = 다시 시도
 
-android.pairing.approval.unfinished = 페어링이 확인되지 않음
+android.pairing.approval.unfinished = 페어링이 확인되지 않았습니다
 
 android.pairing.approval.unknown = 연결을 확인하지 못했습니다
 
 android.pairing.approval.unreadable = 내 저널의 표식을 표시하지 못했습니다. 페어링하기 전에 다시 시도하세요.
 
-android.pairing.approval.yes = 예, 내 저널이 맞습니다
+android.pairing.approval.yes = 예, 내 저널입니다
 
 android.pairing.camera.couldn.t.start.try = 카메라를 시작하지 못했습니다. 다시 시도하고, 다른 앱이 카메라를 사용 중이면 먼저 그 앱을 닫으세요.
 
@@ -1829,7 +1829,7 @@ android.screenshots.llseehowmany = 스크린샷이 들어오기 전에 몇 장�
 
 android.screenshots.nothingbeforetoday = 오늘 이전 항목 가져오지 않음
 
-android.screenshots.onlywhatsolstoneapp = solstone 앱이 스크린샷이라고 구별할 수 있는 것만 들어옵니다.
+android.screenshots.onlywhatsolstoneapp = solstone 앱이 스크린샷으로 알아볼 수 있는 것만 들어옵니다.
 
 android.screenshots.pause = 일시 중지
 
@@ -1863,7 +1863,7 @@ android.screenshots.waitinggojournal = 내 저널로 전송 대기 중
 
 android.screenshots.waitingjournalupdatescreenshots = 저널 업데이트 대기 중입니다. 스크린샷은 이 기기에서 대기합니다.
 
-android.screenshots.whatsalreadyjournal = 일시 중지하거나 이 소스를 꺼도, 이미 내 저널에 있는 것은 그대로 남습니다.
+android.screenshots.whatsalreadyjournal = 이미 내 저널에 있는 것은 이 소스를 일시 중지하거나 꺼도 그대로 남습니다.
 
 android.screenshots.whilesolstoneapptakes = 이 소스가 켜져 있는 동안 solstone 앱은 직접 찍는 스크린샷을 받고, 내 저널은 각 스크린샷을 찍은 시각에 분 단위로 맞춰 보관합니다.
 
@@ -1914,7 +1914,7 @@ android.setup.local.demonetwork = 네트워크
 
 android.setup.local.demopair = 기기 페어링
 
-android.setup.local.device = 이 기기에
+android.setup.local.device = 이 기기에 있음
 
 android.setup.local.devices = 네트워크 화면에서 기기 목록까지 스크롤해 기기 페어링을 선택하세요.
 
@@ -1922,7 +1922,7 @@ android.setup.local.have = 이미 저널이 있습니다
 
 android.setup.local.history = 얼마나 이전까지 가져올지 한 번만 선택하면 되도록 먼저 내 저널을 연결하세요.
 
-android.setup.local.injournal = 내 저널에
+android.setup.local.injournal = 내 저널에 있음
 
 android.setup.local.intro = 지금 시작할 수 있습니다. 내 저널을 연결할 때까지 기억은 이 기기에서 대기합니다.
 
@@ -1944,7 +1944,7 @@ android.setup.send.yourself.link = 나에게 링크 보내기
 
 android.setup.setupjournal = 저널 설정
 
-android.setup.solstone.app.takes.what.share = solstone 앱은 앱에 공유한 것을 받고, 그 모두가 내 저널로 들어갑니다.
+android.setup.solstone.app.takes.what.share = solstone 앱은 앱에 공유한 것을 받고, 그 모두가 내 저널에 들어갑니다.
 
 android.setup.sources = 소스
 
@@ -2070,7 +2070,7 @@ android.shellactivity.confirmjournalsmark = 보관 중인 자료를 보내려면
 
 android.shellactivity.connectagain = 다시 연결
 
-android.shellactivity.copyfulllinkchat = 채팅에서 전체 링크를 복사해 다시 여세요.
+android.shellactivity.copyfulllinkchat = 채팅에서 전체 링크를 복사한 다음 다시 여세요.
 
 android.shellactivity.googleplayservicesneeds = Google Play 서비스에 확인이 필요합니다. 워치 전달을 재개하려면 휴대전화 설정에서 Google Play 서비스를 켜거나 업데이트하세요.
 
@@ -2078,7 +2078,7 @@ android.shellactivity.heldmaterialcouldnot = 지금은 워치 상태를 읽지 �
 
 android.shellactivity.journaldeliverywaitingcheck = 저널로의 전달이 대기 중입니다. 내 저널 카드에서 연결을 확인하세요. 자료는 이 휴대전화에 남습니다.
 
-android.shellactivity.journallinkisnt = 이 저널 링크는 유효하지 않습니다.
+android.shellactivity.journallinkisnt = 올바르지 않은 저널 링크입니다.
 
 android.shellactivity.journalnolongeraccepts = 내 저널이 이 휴대전화를 더 이상 허용하지 않습니다. 다시 연결하고 저널의 표식을 확인하세요. 보관 중인 자료는 내 기기에 남습니다.
 
@@ -2247,7 +2247,7 @@ android.source.sessioncontrolswatchphone = 세션은 워치에서 조작합니�
 
 android.source.setting = 내 설정
 
-android.source.shared.also = 다른 기기에도 있음
+android.source.shared.also = 이 소스가 있는 다른 기기
 
 android.source.shared.devices =
     { $count ->
@@ -2315,13 +2315,13 @@ android.status.glows.stay.phone.until = 워치의 glow는 내 저널이 받을 �
 
 android.status.how.phone.connects = 휴대전화의 연결 방식
 
-android.status.imports.need = 가져오기에 확인 필요
+android.status.imports.need = 가져오기 확인 필요
 
 android.status.journal.needs.update = 저널 업데이트 필요
 
 android.status.journal.version = 저널 버전
 
-android.status.journalstoppedacceptingdevice = 내 저널이 이 기기를 더 이상 허용하지 않습니다
+android.status.journalstoppedacceptingdevice = 내 저널이 더 이상 이 기기의 연결을 허용하지 않습니다
 
 android.status.model.pendingcount.syncing =
     { $count ->
@@ -2373,10 +2373,10 @@ android.status.ready.to.review.lead =
 
 android.status.ready.to.review.pill =
     { $count ->
-       *[other] 검토할 준비가 됨 · { $count }건
+       *[other] { $count }건 검토할 준비가 됨
     }
 
-android.status.syncing.journal = 내 저널에 동기화 중…
+android.status.syncing.journal = 내 저널에 동기화하는 중…
 
 android.status.unfinished.item.couldn.t.be = 끝나지 않은 항목을 확인하지 못했습니다
 
@@ -2404,13 +2404,13 @@ android.unknownjournal.claimednotverified = 주장됨, 검증되지 않음
 
 android.unknownjournal.seenat = { $it } 주소에서 알 수 없는 저널이 확인됨
 
-android.unknownjournal.somethingansweredinsteadjournal = 내 저널 대신 다른 무언가가 응답했습니다
+android.unknownjournal.somethingansweredinsteadjournal = 내 저널이 아닌 다른 것이 응답했습니다
 
 android.unknownjournal.unknownjournalseenthrough = 릴레이를 통해 알 수 없는 저널이 확인됨
 
 android.unknownjournal.viewdetails = 자세히 보기
 
-android.unknownjournal.whatanswered = 응답한 것
+android.unknownjournal.whatanswered = 응답한 대상
 
 android.wear.allow.microphone.access.in.settings.then.start.again = 설정에서 마이크 접근을 허용한 다음 다시 시작하세요.
 
@@ -2546,15 +2546,15 @@ android.wear.glow.note.clear = 맑음
 
 android.wear.glow.note.cold.or.flu = 감기나 독감
 
-android.wear.glow.note.come.back.to = 다시 돌아올 것…
+android.wear.glow.note.come.back.to = 나중에 다시 떠올릴 것…
 
-android.wear.glow.note.come.back.to.this.conversation = 이 대화로 다시 돌아오기
+android.wear.glow.note.come.back.to.this.conversation = 나중에 이 대화 다시 떠올리기
 
-android.wear.glow.note.come.back.to.this.feeling = 이 느낌으로 다시 돌아오기
+android.wear.glow.note.come.back.to.this.feeling = 나중에 이 느낌 다시 떠올리기
 
-android.wear.glow.note.come.back.to.this.idea = 이 아이디어로 다시 돌아오기
+android.wear.glow.note.come.back.to.this.idea = 나중에 이 아이디어 다시 떠올리기
 
-android.wear.glow.note.come.back.to.this.place = 이 장소로 다시 돌아오기
+android.wear.glow.note.come.back.to.this.place = 나중에 이 장소 다시 떠올리기
 
 android.wear.glow.note.confused = 혼란스러움
 
@@ -3084,7 +3084,7 @@ android.wear.glow.pending = glow에서 공유한 것은 휴대전화가 받을 �
 
 android.wear.glow.permission = glow에서 목소리를 사용하려면 워치 설정에서 마이크 접근을 허용하세요.
 
-android.wear.glow.recent = 최근
+android.wear.glow.recent = 최근 항목
 
 android.wear.glow.save = 이 기기에 glow를 저장하지 못했습니다. 잠시 후 다시 시도하세요.
 
@@ -3214,7 +3214,7 @@ android.wear.what.s.saved.stays.here.until.your.phone.takes.it.keep.your.phone.n
 
 android.webtile.bar.back = 뒤로
 
-android.webtile.bar.more = 옵션 더 보기
+android.webtile.bar.more = 추가 옵션
 
 android.webtile.menu.manage = 타일 페이지에서 관리
 
