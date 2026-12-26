@@ -49,8 +49,9 @@ fun PhoneTheme(variant: ThemeVariant, content: @Composable () -> Unit) {
         // through, for the same reason iOS applies its ground at the single shell
         // destination container: a pane added later cannot then quietly arrive in the
         // platform default face.
-        val korean = remember(LocalConfiguration.current.locales) {
-            app.solstone.core.i18n.phoneLocale().language == "ko"
+        val resolvedLocale = app.solstone.core.i18n.phoneLocale()
+        val korean = remember(LocalConfiguration.current.locales, resolvedLocale) {
+            resolvedLocale.language == "ko"
         }
         MaterialTheme(
             colorScheme = scheme,

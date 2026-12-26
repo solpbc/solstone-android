@@ -20,11 +20,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import app.solstone.core.i18n.phoneLocale
+import app.solstone.core.i18n.wholeWords
 import app.solstone.core.i18n.wordSafeBreaks
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -113,8 +121,9 @@ private fun SteppedTileText(
     val fontScale = LocalDensity.current.fontScale
     val locale = phoneLocale()
     var step by remember(text, style, homeWidth, fontScale, locale) { mutableStateOf(TileTextStep()) }
-    // Balanced lines, so a second line never holds one leftover character or syllable.
-    val balanced = style.copy(lineBreak = LineBreak.Heading)
+    // Balanced lines, so a second line never holds one leftover character or syllable,
+    // while preserving the language's word-breaking mode (phrase breaking in Korean).
+    val balanced = style.copy(lineBreak = LineBreak.Heading.copy(wordBreak = style.lineBreak.wordBreak))
     val smaller = if (step.factor < 1f) {
         balanced.copy(
             fontSize = style.fontSize * step.factor,
@@ -168,11 +177,11 @@ internal fun WholeWordText(
     val fontScale = LocalDensity.current.fontScale
     val configuration = LocalConfiguration.current
     val screenWidthDp = configuration.screenWidthDp
-    val locale = if (app.solstone.core.i18n.phoneLocale().language == "ko") Locale.KOREAN else configuration.locales[0]
+    val locale = phoneLocale()
     // At the largest sizes 0.5 is about the everyday size, which already steps down for a long word
     // in a tile, so there is room to go a little further before a word breaks.
     val smallest = if (fontScale > 1.5f) 0.4f else 0.5f
-    var factor by remember(text, resolved, preferSingleLineMinFactor, screenWidthDp) { mutableFloatStateOf(1f) }
+    var factor by remember(text, resolved, preferSingleLineMinFactor, screenWidthDp, locale) { mutableFloatStateOf(1f) }
     val fitted = if (factor < 1f && resolved.fontSize.isSpecified) {
         resolved.copy(
             fontSize = resolved.fontSize * factor,
@@ -227,6 +236,38 @@ internal fun TileStateRow(gap: Dp, marker: @Composable () -> Unit, words: @Compo
         Spacer(Modifier.width(gap))
         words(if (besideJournal) Modifier.alignByBaseline() else Modifier)
     }
+}
+
+/**
+ * Reports at least the widest whole Korean word as [minIntrinsicWidth] so [LabelValueRow] stacks
+ * a label and value instead of squeezing a Korean word onto multiple lines. Android's default text
+ * intrinsic measurement breaks between Hangul syllables even when phrase breaking is active.
+ */
+@Composable
+internal fun Modifier.wholeWordMinWidth(text: String, style: TextStyle): Modifier {
+    val locale = phoneLocale()
+    if (locale.language != "ko" || text.isEmpty()) return this
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val minWordPx = remember(text, style, measurer, density, locale) {
+        wholeWords(text, locale).maxOfOrNull { word ->
+            measurer.measure(word, style, maxLines = 1, softWrap = false).size.width
+        } ?: 0
+    }
+    if (minWordPx <= 0) return this
+    return this.then(
+        remember(minWordPx) {
+            object : LayoutModifier {
+                override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+                    val placeable = measurable.measure(constraints)
+                    return layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+                }
+
+                override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+                    maxOf(measurable.minIntrinsicWidth(height), minWordPx)
+            }
+        },
+    )
 }
 
 /**

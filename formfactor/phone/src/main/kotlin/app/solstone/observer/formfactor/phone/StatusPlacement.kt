@@ -176,8 +176,13 @@ private fun Density.setStatus(
     locale: Locale,
 ): StatusWords {
     val width = Constraints(maxWidth = room.coerceAtLeast(0))
-    // Balanced, so a second line never holds one leftover word.
-    val broken = measurer.measure(words, style.copy(lineBreak = LineBreak.Heading), constraints = width)
+    // Balanced, so a second line never holds one leftover word, while keeping the
+    // language's word-breaking mode (phrase breaking in Korean).
+    val broken = measurer.measure(
+        words,
+        style.copy(lineBreak = LineBreak.Heading.copy(wordBreak = style.lineBreak.wordBreak)),
+        constraints = width,
+    )
     val ends = (0 until broken.lineCount).map { broken.getLineEnd(it) }
     val lines = ends.indices.map { words.substring(broken.getLineStart(it), ends[it]).trim() }
     val letters = lines.map { line -> Rect().also { ink.getTextBounds(line, 0, line.length, it) } }

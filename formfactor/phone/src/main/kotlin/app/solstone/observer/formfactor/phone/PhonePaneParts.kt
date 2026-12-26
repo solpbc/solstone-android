@@ -115,19 +115,23 @@ internal fun PaneFactRow(
             .heightIn(min = 48.dp)
             .padding(horizontal = inset, vertical = 8.dp),
         start = {
+            val labelStyle = MaterialTheme.typography.bodyLarge
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyLarge,
+                style = labelStyle,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.wholeWordMinWidth(label, labelStyle),
             )
         },
         end = {
             if (valueContent == null) {
+                val valueStyle = MaterialTheme.typography.bodyMedium
                 Text(
                     text = value,
                     textAlign = TextAlign.End,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = valueStyle,
                     color = shellSecondaryInk,
+                    modifier = Modifier.wholeWordMinWidth(value, valueStyle),
                 )
             } else {
                 Box { valueContent() }
@@ -162,10 +166,12 @@ internal fun PaneSwitchRow(
         stackedEndAtEnd = true,
         start = {
             Column {
+                val labelStyle = MaterialTheme.typography.bodyLarge
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = labelStyle,
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.wholeWordMinWidth(label, labelStyle),
                 )
                 if (subLine != null) {
                     Text(
