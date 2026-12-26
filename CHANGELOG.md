@@ -12,7 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. status, settings and your sources open over your journal, and closing them brings you back to where you were.
+- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. status, settings and your sources open over your journal, and on android 15 and newer, so do tiles you've pinned on home. closing any of them brings you back to where you were.
 - while you're in your journal, folding or turning your device, or resizing the window, keeps your place.
 - a phone on its side now gives home the whole screen, with status one tap away.
 

@@ -4,9 +4,12 @@
 package app.solstone.observer.phone
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -15,12 +18,17 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.webkit.WebView
+import android.widget.EditText
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import app.solstone.core.identity.PairingGeneration
+import app.solstone.core.pl.HttpResponse
+import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.TilesApi
 import app.solstone.core.pl.browser.BrowserRequestBodySource
 import app.solstone.core.pl.browser.BrowserResponseSink
 import app.solstone.core.pl.browser.JournalBrowserOriginKeeper
@@ -31,6 +39,8 @@ import app.solstone.core.push.noticeScope
 import app.solstone.observer.formfactor.phone.EXTRA_PHONE_ROUTE
 import app.solstone.observer.formfactor.phone.PhoneRoute
 import app.solstone.observer.formfactor.phone.encodePhoneRoute
+import app.solstone.platform.tilehost.SolstoneTileHost
+import app.solstone.platform.tilehost.TilePackage
 import app.solstone.platform.work.syncStores
 import java.io.IOException
 import java.io.InputStream
@@ -109,7 +119,9 @@ class JournalFoldRuntimeTest {
     fun tearDown() {
         run("wm size reset")
         resetObserverRuntime()
+        val madeUpTiles = PhoneJournalTestHooks.tilesPairing != null
         PhoneJournalTestHooks.reset()
+        if (madeUpTiles) app.tilePins.followPairing()
         sessions.forEach { runCatching { it.stop() } }
         keeper.clear()
     }
@@ -564,6 +576,366 @@ class JournalFoldRuntimeTest {
         }
     }
 
+    /** A tile beside Home covers the journal. The owner hasn't left it, however soon its lock counts leaving. */
+    @Test
+    fun aWebTileBesideHomeKeepsTheJournalOutOfReachAndUnlocked() = withDeviceUnlock { pin ->
+        unlock(pin)
+        val web = checkNotNull(page())
+        lockAtOnce(web)
+        evaluate(web, "document.body.innerHTML = '<p>secret words</p><button>secret button</button><input id=field value=was>'; field.focus()")
+        waitUntil("the page's own words", 10_000) { anywhere("secret words") != null }
+        openNoticeTile()
+        SystemClock.sleep(1_500)
+        assertNull("a screen reader reaches the page under the tile", anywhere("secret words"))
+        assertNull(anywhere("secret button"))
+        assertNotNull("Home is out of reach", anywhere("import"))
+        run("input keyevent KEYCODE_TAB KEYCODE_TAB KEYCODE_TAB KEYCODE_TAB KEYCODE_DPAD_DOWN KEYCODE_DPAD_RIGHT")
+        run("input text abc")
+        SystemClock.sleep(500)
+        assertEquals("typing reaches the page under the tile", "\"was\"", evaluate(web, "field.value"))
+        assertFalse("the tile locked the journal", covered())
+        run("input keyevent KEYCODE_BACK")
+        waitUntil("the journal", 10_000) { !tileIsUp() && resumed() }
+        waitUntil("the page's own words again", 10_000) { anywhere("secret words") != null }
+        assertSame(web, page())
+        assertFalse(covered())
+        assertFalse(prompting())
+    }
+
+    @Test
+    fun leavingTheAppWithAWebTileBesideHomeEndsTheUnlock() = withDeviceUnlock { pin ->
+        for (key in listOf("KEYCODE_HOME", "KEYCODE_SLEEP")) {
+            unlock(pin)
+            lockAtOnce(checkNotNull(page()))
+            openNoticeTile()
+            run("input keyevent $key")
+            waitUntil("$key to lock the journal", 10_000) { covered() }
+            if (key == "KEYCODE_HOME") run(launch()) else wakeUp()
+            if (tileIsUp()) run("input keyevent KEYCODE_BACK")
+            waitUntil("the app without the tile", 10_000) { resumed() && !tileIsUp() }
+            assertTrue(covered())
+        }
+    }
+
+    /** Something else is over the tile, but Android never stops the app for it. */
+    @Test
+    fun whatIsOverAWebTileCountsAsLeaving() = withDeviceUnlock { pin ->
+        unlock(pin)
+        lockAtOnce(checkNotNull(page()))
+        openNoticeTile()
+        // A fold or a resize is not that.
+        resize("2100x2000")
+        SystemClock.sleep(1_000)
+        assertFalse("a resize locked the journal", covered())
+        onMain {
+            shell.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "made up"), null))
+        }
+        waitUntil("the sheet over the tile to lock the journal", 10_000) { covered() }
+        assertEquals("the app was stopped, so this checks nothing", Lifecycle.State.STARTED, onMain { shell.lifecycle.currentState })
+        waitUntil("the sheet to get the keys", 10_000) { withTheKeys()?.packageName.let { it != null && it != context.packageName } }
+        run("input keyevent KEYCODE_BACK")
+        waitUntil("the tile again", 10_000) { within(withTheKeys(), NOTICE) != null }
+        run("input keyevent KEYCODE_BACK")
+        waitUntil("the app without the tile", 10_000) { resumed() && !tileIsUp() }
+        assertTrue(covered())
+    }
+
+    /** With no tile the page locks after a minute that nobody touches it. Under a tile the app does. */
+    @Test
+    fun aWebTileLeftAloneEndsTheUnlock() = withDeviceUnlock { pin ->
+        unlock(pin)
+        lockAtOnce(checkNotNull(page()))
+        openNoticeTile()
+        SystemClock.sleep(61_000)
+        run("input keyevent KEYCODE_BACK")
+        waitUntil("the app without the tile", 10_000) { resumed() && !tileIsUp() }
+        assertTrue(covered())
+    }
+
+    /** All of these come to the app itself, which is under the tile. */
+    @Test
+    fun whatOpensNextTakesTheWebTilesPlace() = unfolded {
+        awaitLivePage()
+        seeEveryWindow()
+        val web = checkNotNull(page())
+        openNoticeTile()
+        run(launch())
+        waitUntil("the journal after the app's icon", 10_000) { !tileIsUp() && resumed() && !behind(web) }
+
+        openNoticeTile()
+        run("input keyevent KEYCODE_ESCAPE")
+        waitUntil("the journal after Escape", 10_000) { !tileIsUp() && resumed() && !behind(web) }
+
+        openNoticeTile()
+        assertTrue(click("import"))
+        waitUntil("a page Home opened", 10_000) { !tileIsUp() && resumed() && behind(web) }
+
+        // And the other way round: a tile closes the page that was there.
+        openNoticeTile()
+        run("input keyevent KEYCODE_BACK")
+        waitUntil("the journal after the tile", 10_000) { !tileIsUp() && resumed() && !behind(web) }
+        assertSame(web, page())
+    }
+
+    /** Back from another app the way recents does it, not by the app's icon: the tile is still up, and still over the page. */
+    @Test
+    fun aWebTileIsStillThereAfterAnotherApp() = unfolded {
+        awaitLivePage()
+        seeEveryWindow()
+        val web = checkNotNull(page())
+        evaluate(web, "document.body.innerHTML = '<p>secret words</p>'")
+        waitUntil("the page's own words", 10_000) { anywhere("secret words") != null }
+        openNoticeTile()
+        for (away in listOf(2_500L, 0L)) {
+            run("input keyevent KEYCODE_HOME")
+            waitUntil("the app to leave the screen", 10_000) { !tileIsUp() }
+            SystemClock.sleep(away)
+            onMain {
+                context.getSystemService(ActivityManager::class.java).appTasks
+                    .first { it.taskInfo.baseActivity?.className == PhoneShellActivity::class.java.name }
+                    .moveToFront()
+            }
+            waitUntil("the tile again", 10_000) { tileIsUp() }
+            SystemClock.sleep(1_500)
+            assertTrue("the tile closed by itself", tileIsUp())
+            assertNull("a screen reader reaches the page under the tile", anywhere("secret words"))
+        }
+        run("input keyevent KEYCODE_BACK")
+        waitUntil("the journal", 10_000) { !tileIsUp() && resumed() && anywhere("secret words") != null }
+        assertSame(web, page())
+    }
+
+    /** One opening of the tile through every change: the same page, with the words the owner had typed. */
+    @Test
+    fun aFoldKeepsTheWebTileAndItsWords() = withAMadeUpTile {
+        openTile()
+        val beside = bounds(checkNotNull(tileField()))
+        assertTrue("the tile isn't on the right: $beside", beside.left > 400)
+        run("input tap ${beside.centerX()} ${beside.centerY()}")
+        run("input text half")
+        waitUntil("the words", 5_000) { tileField()?.text?.toString() == "half" }
+        for (size in listOf(FOLDED, UNFOLDED, FOLDED, UNFOLDED)) {
+            resize(size)
+            waitUntil("the tile in its place, $size", 10_000) {
+                tileField()?.let { (bounds(it).left > 400) == (size == UNFOLDED) } == true
+            }
+            assertEquals("half", tileField()?.text?.toString())
+            assertEquals("the tile was opened again", 1, tilesOpened.get())
+        }
+        assertTrue(click("close"))
+        waitUntil("the journal", 10_000) { resumed() && page()?.let { atRest(it) && !behind(it) } == true }
+    }
+
+    /** The journal under the tile stays unlocked while the owner is busy in it, so the app has to hear of that. */
+    @Test
+    fun whatTheOwnerDoesInAWebTileCounts() = withAMadeUpTile {
+        openTile()
+        fun counts(what: String, act: () -> Unit) {
+            SystemClock.sleep(1_500)
+            val before = checkNotNull(onMain { shell.dashboardLock.tileTouchedAt })
+            act()
+            waitUntil(what, 5_000) { (onMain { shell.dashboardLock.tileTouchedAt } ?: 0L) > before }
+        }
+        val field = bounds(checkNotNull(tileField()))
+        counts("a touch") { run("input tap ${field.centerX()} ${field.centerY()}") }
+        counts("typing") { run("input text half") }
+        SystemClock.sleep(1_500)
+        val untouched = onMain { shell.dashboardLock.tileTouchedAt }
+        SystemClock.sleep(3_000)
+        assertEquals("nobody touched it", untouched, onMain { shell.dashboardLock.tileTouchedAt })
+        assertTrue(click("close"))
+        waitUntil("the journal", 10_000) { resumed() && tileField() == null }
+        assertNull(onMain { shell.dashboardLock.tileTouchedAt })
+    }
+
+    /** On one side the tile fills the window. The owner closes it there and is on Home, not in the journal. */
+    @Test
+    fun closingAWebTileRightAfterAFoldLeavesHome() = withAMadeUpTile {
+        openTile()
+        run("wm size $FOLDED")
+        waitUntil("the tile's own way back", 10_000) { click("back") }
+        waitUntil("the tile to close", 10_000) { tileField() == null && resumed() }
+        SystemClock.sleep(1_500)
+        assertNull("the journal opened over Home", page())
+        assertNotNull(anywhere("import"))
+    }
+
+    /** The keys are the tile's while it is open. Whatever its page does with them, they get the owner out, and back to its card. */
+    @Test
+    fun theKeysGetOutOfAWebTile() = withAMadeUpTile {
+        theKeysGetOut(up = { tileField() != null }) {
+            waitUntil("the keys to reach the field", 10_000) {
+                run("input keyevent KEYCODE_TAB")
+                SystemClock.sleep(300)
+                focused()?.let(::field) != null
+            }
+            run("input text half")
+            waitUntil("the words", 5_000) { tileField()?.text?.toString() == "half" }
+        }
+    }
+
+    /** The same where the tile can't open and says why, which is all that a device with an older web view gets. */
+    @Test
+    fun theKeysGetOutOfAWebTileThatOnlySaysWhy() = unfolded {
+        makeUpItsJournal()
+        awaitLivePage()
+        theKeysGetOut(up = { onMain { shell.dashboardLock.tileBeside } && anywhere("close") != null }) {}
+    }
+
+    private fun theKeysGetOut(up: () -> Boolean, intoThePage: () -> Unit) {
+        val pins = CountDownLatch(1)
+        app.tilePins.checkNow { pins.countDown() }
+        assertTrue("the list of tiles", pins.await(10, TimeUnit.SECONDS))
+        waitUntil("the tile's card", 10_000) { anywhere(MadeUpTile.NAME) != null }
+        run("input keyevent KEYCODE_TAB")
+        waitUntil("focus on the card", 10_000) {
+            anywhere(MadeUpTile.NAME)?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            onItsCard()
+        }
+        // Only the first time is the card given focus. After that it has to come back by itself.
+        for (way in listOf("Escape", "Back", "the X")) {
+            run("input keyevent KEYCODE_ENTER")
+            waitUntil("the tile", 20_000) { up() }
+            intoThePage()
+            when (way) {
+                "Escape" -> run("input keyevent KEYCODE_ESCAPE")
+                "Back" -> run("input keyevent KEYCODE_BACK")
+                else -> {
+                    waitUntil("the keys to reach the X", 15_000) {
+                        run("input keyevent KEYCODE_TAB")
+                        SystemClock.sleep(300)
+                        within(focused(), "close") != null
+                    }
+                    run("input keyevent KEYCODE_ENTER")
+                }
+            }
+            waitUntil("$way to close the tile", 10_000) { resumed() && onMain { !shell.dashboardLock.tileBeside } }
+            waitUntil("focus back on the card after $way", 5_000) { onItsCard() }
+        }
+        // Opened with a finger while the keys were elsewhere. Until a key moves or types something, Android
+        // stays in touch mode, where nothing on Home can have focus. Escape alone doesn't end that.
+        run("input keyevent KEYCODE_TAB")
+        waitUntil("the keys to go on from the card", 5_000) { !onItsCard() }
+        val card = Rect().also { checkNotNull(anywhere(MadeUpTile.NAME)).getBoundsInScreen(it) }
+        run("input tap ${card.centerX()} ${card.centerY()}")
+        waitUntil("the tapped tile", 20_000) { up() }
+        run("input keyevent KEYCODE_TAB")
+        intoThePage()
+        run("input keyevent KEYCODE_ESCAPE")
+        waitUntil("the tapped tile to close", 10_000) { resumed() && onMain { !shell.dashboardLock.tileBeside } }
+        waitUntil("focus on the tapped card", 5_000) { onItsCard() }
+    }
+
+    private fun focused() = instrumentation.uiAutomation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+
+    private fun onItsCard() = anywhere(MadeUpTile.NAME)?.let { it.refresh() && it.isFocused } == true
+
+    @Test
+    fun managingAWebTileGoesToTheJournalBesideHome() = withAMadeUpTile {
+        openTile()
+        waitUntil("the tile's menu", 5_000) { click("more options") }
+        waitUntil("its entry", 5_000) { click("manage in tiles") }
+        waitUntil("the journal", 10_000) { tileField() == null && resumed() && page()?.let { atRest(it) && !behind(it) } == true }
+        waitUntil("its tiles page", 10_000) { loadedUrls.any { URI(it).path == WebTileSessions.MANAGE_PATH } }
+        SystemClock.sleep(2_000)
+        assertNull("the tile came back", tileField())
+    }
+
+    /** The tile's own lock is the device's. Whatever the window does meanwhile, the tile is gone. */
+    @Test
+    fun theDeviceLockingDuringAFoldClosesALockedWebTile() = withDeviceUnlock { pin ->
+        unlock(pin)
+        makeUpATile()
+        openTile(locked = true)
+        for (after in listOf(0L, 150L)) {
+            if (tileField() == null) openTile(locked = true)
+            val fold = start("wm size $FOLDED")
+            SystemClock.sleep(after)
+            run("input keyevent KEYCODE_SLEEP")
+            fold.use { it.readBytes() }
+            wakeUp()
+            SystemClock.sleep(1_500)
+            assertNull("the tile is still there, ${after}ms", tileField())
+            assertTrue(covered())
+            resize(UNFOLDED)
+            awaitPage("back beside Home") { atRest(it) }
+            unlock(pin)
+        }
+    }
+
+    private val app get() = context as PhoneApplication
+    private val tilesOpened = AtomicInteger(0)
+
+    /** The tile's own window without a tile in it. It says why there is none. */
+    private fun openNoticeTile() {
+        onMain { assertTrue("no room for a tile", shell.startTileBeside(Intent().putExtra(WebTileActivity.EXTRA_NOTICE, WebTileNotice.OFFLINE.wire))) }
+        waitUntil("the tile beside Home", 15_000) { tileIsUp() }
+    }
+
+    private fun tileIsUp() = anywhere(NOTICE) != null
+
+    private fun withAMadeUpTile(block: () -> Unit) = unfolded {
+        makeUpATile()
+        awaitLivePage()
+        block()
+    }
+
+    /** ⚠ A tile needs a newer web view than most emulators have. Without one this checks nothing. */
+    private fun makeUpATile() {
+        val webView = androidx.webkit.WebViewCompat.getCurrentWebViewPackage(context)?.versionName
+        assumeTrue("web view $webView opens no tiles", SolstoneTileHost.platformShortfall(Build.VERSION.SDK_INT, webView) == null)
+        makeUpItsJournal()
+    }
+
+    private fun makeUpItsJournal() {
+        seeEveryWindow()
+        val home = JournalSheetOriginRuntimeTest.committedSnapshot().home
+        PhoneJournalTestHooks.tilesConnect = { MadeUpTile(tilesOpened) }
+        PhoneJournalTestHooks.tilesPairing = PairingGeneration(home.instanceId, home.clientCertFingerprint)
+        app.tilePins.followPairing()
+    }
+
+    private fun openTile(locked: Boolean = false) {
+        onMain {
+            app.webTiles.open(WebTileOpenRequest(MadeUpTile.ID, "off", 0, deviceLock = locked, lockEpoch = app.webTiles.lockEpoch)) {}
+        }
+        waitUntil("the made-up tile", 20_000) { tileField() != null }
+    }
+
+    private fun lockAtOnce(web: WebView) {
+        seeEveryWindow()
+        evaluate(web, """window.solstoneJournalHost.send({type:'dashboardLock.policy', id:'now', version:1,
+            pinEnabled:true, timeoutSeconds:0})""")
+    }
+
+    private fun launch() = "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
+        "-n ${context.packageName}/${PhoneShellActivity::class.java.name}"
+
+    /** A tile beside Home has a window of its own, and only one window at a time is the active one. */
+    private fun seeEveryWindow() {
+        val automation = instrumentation.uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+    }
+
+    /** The window a key goes to. Another can already be drawn over it. */
+    private fun withTheKeys() = instrumentation.uiAutomation.windows.firstOrNull { it.isFocused }?.root
+
+    private fun anywhere(label: String): AccessibilityNodeInfo? =
+        instrumentation.uiAutomation.windows.firstNotNullOfOrNull { within(it.root, label) }
+
+    /** The made-up page's only field, found by what it is: a web view may say a placeholder in more than one place. */
+    private fun tileField(): AccessibilityNodeInfo? =
+        instrumentation.uiAutomation.windows.firstNotNullOfOrNull { window -> window.root?.let(::field) }
+
+    private fun field(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.className?.toString() == EditText::class.java.name) return node
+        return (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let(::field) }
+    }
+
+    private fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
+
     /** Over Home, scrolled to its end, with a list inside that is too. */
     private fun withALongPage(block: (web: WebView, fold: () -> Unit, unfold: () -> Unit) -> Unit) = unfolded {
         awaitLivePage()
@@ -648,7 +1020,10 @@ class JournalFoldRuntimeTest {
         resize(size)
         ActivityScenario.launch(PhoneShellActivity::class.java).use { scenario ->
             scenario.onActivity { shell = it }
+            val launched = onMain { shell.intent }
             block()
+            // Leaving a tile brings the app a new intent, and the scenario closes only the one it started with.
+            onMain { shell.intent = launched }
         }
     }
 
@@ -695,7 +1070,8 @@ class JournalFoldRuntimeTest {
         run("wm dismiss-keyguard")
         val locked = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
         if (locked) enter(InstrumentationRegistry.getArguments().getString("screenPin").orEmpty())
-        waitUntil("the app to come back", 15_000) { resumed() }
+        // An open tile is in front of the app, so with one the app itself stays paused.
+        waitUntil("the app to come back", 15_000) { resumed() || tileIsUp() }
     }
 
     private fun enter(pin: String) {
@@ -784,17 +1160,18 @@ class JournalFoldRuntimeTest {
     }
 
     /** Compose doesn't answer the system's own search by text, so this walks the tree. */
-    private fun find(label: String): AccessibilityNodeInfo? {
-        fun within(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-            if (node == null || node.text?.toString() == label || node.contentDescription?.toString() == label) return node
-            for (i in 0 until node.childCount) within(node.getChild(i))?.let { return it }
-            return null
-        }
-        return within(instrumentation.uiAutomation.rootInActiveWindow)
+    private fun find(label: String): AccessibilityNodeInfo? = within(instrumentation.uiAutomation.rootInActiveWindow, label)
+
+    private fun within(node: AccessibilityNodeInfo?, label: String): AccessibilityNodeInfo? {
+        if (node == null || node.text?.toString() == label || node.contentDescription?.toString() == label ||
+            node.hintText?.toString() == label
+        ) return node
+        for (i in 0 until node.childCount) within(node.getChild(i), label)?.let { return it }
+        return null
     }
 
     private fun click(label: String): Boolean {
-        var node = find(label)
+        var node = find(label) ?: anywhere(label)
         while (node != null && !node.isClickable) node = node.parent
         return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     }
@@ -815,5 +1192,41 @@ class JournalFoldRuntimeTest {
     private companion object {
         const val UNFOLDED = "2200x2000"
         const val FOLDED = "1080x2000"
+        const val NOTICE = "your journal isn't reachable right now. reconnect to open this tile."
+    }
+
+    /** One page with a field to type in, and no journal behind it. */
+    private class MadeUpTile(private val opened: AtomicInteger) : PlHttpClient {
+        override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?, maxResponseBytes: Int): HttpResponse {
+            fun json(text: String) = HttpResponse(200, emptyMap(), text.encodeToByteArray())
+            return when {
+                path == "/api/system/status" -> json("""{"capabilities":["tiles"],"tiles_pins_rev":"p1","dashboard_lock_revision":"off"}""")
+                path == TilesApi.PINS_PATH ->
+                    json("""{"pins_rev":"p1","items":[{"tile_id":"$ID","manifest_cid":"$MANIFEST_CID","name":"$NAME","pinned_at_ms":1}]}""")
+                path.endsWith("/package") -> json(
+                    """{"tile_id":"$ID","manifest_cid":"$MANIFEST_CID","name":"$NAME","origin":{"kind":"owner_file"},""" +
+                        """"resources":[{"path":"/","cid":"$HTML_CID","size":${HTML.size},"content_type":"text/html; charset=utf-8"}]}""",
+                )
+                path.startsWith("/app/tiles/api/manifests/") -> HttpResponse(200, emptyMap(), MANIFEST)
+                path.startsWith("/app/tiles/api/blobs/") -> HttpResponse(200, emptyMap(), HTML)
+                path == WebTileSessions.OPEN_PATH ->
+                    json("""{"session_id":"s${opened.incrementAndGet()}","tile_id":"$ID","manifest_cid":"$MANIFEST_CID","ready":{"op":"ready"}}""")
+                path.endsWith("/close") -> json("{}")
+                else -> HttpResponse(404, emptyMap(), ByteArray(0))
+            }
+        }
+
+        companion object {
+            const val ID = "tl_0123456789abcdef01234567"
+            const val NAME = "garden"
+            const val FIELD = "a word for the garden"
+            private val HTML = ("<!doctype html><meta name=viewport content='width=device-width'><style>body{margin:0;background:#cfe8cf}" +
+                "input{display:block;width:80%;height:160px;margin:40px auto;font-size:32px}</style><input placeholder='$FIELD'>" +
+                // As a page may: it wants Escape for itself.
+                "<script>addEventListener('keydown', e => { if (e.key == 'Escape') { e.preventDefault(); e.stopPropagation() } }, true)</script>").encodeToByteArray()
+            private val MANIFEST = "made up".encodeToByteArray()
+            private val HTML_CID = TilePackage.computeCidV1(0x55, HTML)
+            private val MANIFEST_CID = TilePackage.computeCidV1(0x71, MANIFEST)
+        }
     }
 }

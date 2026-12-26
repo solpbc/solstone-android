@@ -3,9 +3,14 @@
 
 package app.solstone.observer.formfactor.phone
 
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +23,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 val LocalThemeVariant = staticCompositionLocalOf<ThemeVariant?> { null }
+
+/** The app's colors as they are now, for a window that isn't drawn with Compose. */
+fun shellColors(context: Context): ColorScheme {
+    val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    val contrast = if (Build.VERSION.SDK_INT >= 34) context.getSystemService(UiModeManager::class.java)?.contrast ?: 0f else 0f
+    return SolstoneColorSchemes.scheme(themeVariant(dark, classifyContrast(Build.VERSION.SDK_INT, contrast)))
+}
 
 @Composable
 fun PhoneTheme(content: @Composable () -> Unit) {

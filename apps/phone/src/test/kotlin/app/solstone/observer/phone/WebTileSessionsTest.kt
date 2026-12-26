@@ -126,6 +126,7 @@ class WebTileSessionsTest {
         override fun unpin(tileId: String, done: (TileUnpinResult) -> Unit) { unpins += tileId; done(unpinResult) }
         override fun setTileVisible(visible: Boolean) { visibleCalls += visible }
         override fun refreshStatus() { refreshes++ }
+        override fun ownerInput() { inputs++ }
         override fun schedule(delayMs: Long, task: () -> Unit): () -> Unit {
             val entry = delayMs to task
             scheduled += entry
@@ -133,6 +134,7 @@ class WebTileSessionsTest {
         }
     }
 
+    private var inputs = 0
     private var tokenSeq = 0
     private val sessions: WebTileSessions = WebTileSessions(
         connect = { FakeClient() },
@@ -889,6 +891,7 @@ class WebTileSessionsTest {
         dashboardInFront()
         now += 50_000
         sessions.input(s) // only a compromised tile process could send this while hidden
+        assertEquals(0, inputs)
         now += 15_000
         runScheduled()
         assertEquals(listOf(WebTileClose.ENDED), got)
@@ -1097,8 +1100,10 @@ class WebTileSessionsTest {
         now++
         sessions.input(s, second)
         assertEquals(idle, s.lastInput)
+        assertEquals(0, inputs)
         sessions.input(s, third)
         assertEquals(now, s.lastInput)
+        assertEquals(1, inputs)
         assertNotNull(sessions.relay(s, """{"id":"r1","op":"store.get"}""", third))
         sessions.onLock()
         assertEquals(listOf(WebTileClose.SILENT), revoked)

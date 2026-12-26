@@ -139,6 +139,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     }
 
     fun releaseView(webView: android.webkit.WebView) {
+        if (pageUnderTile === webView) pageUnderTile = null
         if (activeView === webView) {
             activeView = null
             // Still set means a new page took its place. Leaving has cleared it, and the block outlasts that.
@@ -230,10 +231,57 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         }
     }
 
+    /** A tile is open beside Home, over the journal's side. The journal is covered, but the owner hasn't left. */
+    var tileBeside by mutableStateOf(false)
+        private set
+    /** The app is in front again, so that tile is gone. */
+    var onTileGone: (() -> Unit)? = null
+    private var pageUnderTile: android.webkit.WebView? = null
+
+    fun openTileBeside() {
+        tileBeside = true
+        view.tileOpened(SystemClock.elapsedRealtime())
+    }
+
+    fun onTileInput() = view.tileTouched(SystemClock.elapsedRealtime())
+
+    /** When the owner last touched the tile beside Home. */
+    val tileTouchedAt: Long? get() = view.tileTouchedAt
+
     fun onPause() {
         hidePage()
         resumed = false
-        if (sheetOpen && view.leave(SystemClock.elapsedRealtime())) expireAdmission()
+        if (tileBeside) {
+            // The app stays in sight, so the page would take itself for shown and count its own idle time.
+            pageUnderTile = activeView?.also { it.onPause() }
+        } else {
+            leave()
+        }
+    }
+
+    /** With a tile beside Home it is the tile's window that is left. This app under it may never hear of it. */
+    fun onTileLeft() {
+        if (!resumed) endAdmissionIf(DashboardViewAdmission::tileLeft)
+    }
+
+    fun onTileBack() {
+        if (!resumed) endAdmissionIf(DashboardViewAdmission::tileBack)
+    }
+
+    fun onStop() {
+        view.stopped = true
+        endAdmissionIf(DashboardViewAdmission::tileLeft)
+    }
+
+    fun onStart() {
+        view.stopped = false
+        endAdmissionIf(DashboardViewAdmission::tileBack)
+    }
+
+    private fun leave() = endAdmissionIf(DashboardViewAdmission::leave)
+
+    private fun endAdmissionIf(over: DashboardViewAdmission.(Long) -> Boolean) {
+        if (sheetOpen && view.over(SystemClock.elapsedRealtime())) expireAdmission()
     }
 
     // Android can pause and resume between two Compose frames.
@@ -249,6 +297,18 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     fun onResume() {
         resumeGeneration++
         resumed = true
+        pageUnderTile?.onResume()
+        pageUnderTile = null
+        if (tileBeside) {
+            // Coming back to a tile that is still up can resume and pause the app under it in one go.
+            activity.window.decorView.post {
+                if (resumed) {
+                    tileBeside = false
+                    view.tileGone()
+                    onTileGone?.invoke()
+                }
+            }
+        }
         if (dropOfflinePage == null) unblockOfflinePicture()
         tileUnlockAwaitingResume?.let { attempt ->
             activity.window.decorView.post {
@@ -276,7 +336,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             }
             protectRecents()
         }
-        if (sheetOpen && view.resume(SystemClock.elapsedRealtime())) expireAdmission()
+        endAdmissionIf(DashboardViewAdmission::resume)
     }
 
     fun disableWhenUnavailable() {
@@ -428,7 +488,8 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             if (activePrompt == attempt) {
                 activePrompt = null
                 cancellation = null
-                if (view.completeChallenge(attempt, ok && keyguard.isDeviceSecure && !keyguard.isDeviceLocked && !activity.isDestroyed)) {
+                if (view.completeChallenge(attempt, ok && keyguard.isDeviceSecure && !keyguard.isDeviceLocked && !activity.isDestroyed,
+                        SystemClock.elapsedRealtime())) {
                     success()
                 } else {
                     failed = true

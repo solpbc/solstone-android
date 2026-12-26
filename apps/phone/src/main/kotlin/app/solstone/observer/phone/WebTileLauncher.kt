@@ -54,6 +54,11 @@ internal interface WebTileLaunchPort {
 internal class WebTileOpener(private val port: WebTileLaunchPort) {
     private var generation = 0L
 
+    /** Ends an open that hasn't started its view. It answers as `busy`, like one overtaken by a newer open. */
+    fun cancel() {
+        generation++
+    }
+
     fun open(entry: WebTileEntry, tileId: String, result: (WebTileOpenResult) -> Unit) {
         if (!TILE_ID.matches(tileId)) {
             result(WebTileOpenResult.Unavailable(WebTileOpenFailure.NOT_AVAILABLE.reason))

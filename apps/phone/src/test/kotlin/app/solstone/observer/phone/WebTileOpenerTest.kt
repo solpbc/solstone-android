@@ -177,6 +177,22 @@ class WebTileOpenerTest {
     }
 
     @Test
+    fun aTileTheOwnerClosedBeforeItOpenedNeverOpens() {
+        answerRead = false
+        open()
+        opener.cancel()
+        pendingReads.removeAt(0)(TilesFresh(7, TilesStatus(TilesAvailability.On("p"), "off")))
+        answerRead = true
+        deviceLock = true
+        open()
+        opener.cancel()
+        unlocks.single()(true)
+        assertEquals(List(2) { WebTileOpenResult.Unavailable("busy") }, results.toList())
+        assertTrue(begun.isEmpty())
+        assertTrue(notices.isEmpty())
+    }
+
+    @Test
     fun aLinkToAJournalWithoutTilesDoesNothingEvenOnAnOldDevice() {
         shortfall = "android"
         read = { TilesFresh(3, TilesStatus(TilesAvailability.Off)) }

@@ -489,9 +489,12 @@ private fun PhoneObserverSides(
     var detailStack by rememberPhoneRouteStack(initial)
     var memory by rememberSaveable(stateSaver = PhoneSidesMemorySaver) { mutableStateOf(PhoneSidesMemory()) }
     var leavingJournal by remember { mutableStateOf(false) }
+    val tiles = LocalPhoneTiles.current
     // Settled before anything below reads it, so a fold never draws one frame of the wrong side.
     if (memory.two != two) {
-        val crossed = crossPhoneSides(memory, PhoneOpenPages(paneStates, detailStack), two, journalSheetOpen, journalRests)
+        // A tile was on top of the journal, so on one side Home is what stands behind it.
+        val crossing = if (tiles.open != null && !two) memory.copy(touchedRight = false) else memory
+        val crossed = crossPhoneSides(crossing, PhoneOpenPages(paneStates, detailStack), two, journalSheetOpen, journalRests)
         memory = crossed.memory
         paneStates = crossed.pages.panes
         detailStack = crossed.pages.stack
@@ -588,7 +591,9 @@ private fun PhoneObserverSides(
     val shelfOpen = paneStates.isOpen(PhonePane.SHELF)
     val paneModel = paneStatus ?: status
     val top = detailStack.toList().lastOrNull()
-    val onTop = two && !pages.isEmpty
+    val webTile = tiles.open?.takeIf { two }
+    val onTop = two && (!pages.isEmpty || webTile != null)
+    val rightCovered = webTile?.drawn == true
     // Something picked on Home replaces what is on top of the journal. Focus goes back to what
     // opened it once it closes.
     fun openFromHome(next: PhoneOpenPages) {
@@ -605,6 +610,7 @@ private fun PhoneObserverSides(
         detailStack = if (two && top != null) detailStack.pushInDetail(route) else detailStack.showInDetail(route)
     }
     fun closeTop() {
+        if (webTile != null) tiles.onLeave()
         paneStates = PaneStates.Empty
         detailStack = PhoneRouteStack.Empty
     }
@@ -612,7 +618,21 @@ private fun PhoneObserverSides(
     var onTopBefore by remember { mutableStateOf(onTop) }
     // From asking for the journal until it has focus.
     var goingToJournal by remember { mutableStateOf(false) }
-    LaunchedEffect(onTop) {
+    // One thing on top: a tile closes the pages that were open, and a page opened after it closes the tile.
+    var tileShown by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(webTile?.number, pages) {
+        if (webTile != null && !pages.isEmpty) {
+            if (tileShown == webTile.number) {
+                tiles.onLeave()
+            } else {
+                paneStates = PaneStates.Empty
+                detailStack = PhoneRouteStack.Empty
+            }
+        }
+        if (webTile != null) memory = memory.copy(touchedRight = true)
+        tileShown = webTile?.number
+    }
+    LaunchedEffect(onTop, webTile?.number) {
         if (onTop) {
             goingToJournal = false
             runCatching { closeTopFocusRequester.requestFocus() }
@@ -651,7 +671,7 @@ private fun PhoneObserverSides(
     val statusContentVisible = phoneStatusContentVisible(
         sheetOpen = statusOpen && (!two || top == null),
         pairingOpen = pairingOpen,
-        splitDrawn = two && !journalRests,
+        splitDrawn = two && !journalRests && webTile == null,
         statusDetailForeground = pages.isEmpty && (
             defaultDetailStatus is PhoneDefaultDetailStatus.Paired ||
                 (defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired && (defaultDetailStatus.hasWaiting || hasImportWaiting))
@@ -803,9 +823,9 @@ private fun PhoneObserverSides(
     val showJournalPill = journalPaired && showsDeck && !marksOwnPane
     var journalGoesBack by remember { mutableStateOf(false) }
     val journalPlace = when {
-        two -> remember(onTop) {
+        two -> remember(onTop, rightCovered) {
             PhoneJournalPlace.Resting(
-                behind = onTop,
+                behind = onTop || rightCovered,
                 onCanGoBack = { journalGoesBack = it },
                 onTouched = { memory = memory.copy(touchedRight = true) },
             )
@@ -1072,6 +1092,8 @@ private fun PhoneObserverSides(
             sides = sides,
             homeHidden = homeHidden,
             behind = onTop,
+            covered = rightCovered,
+            onRightPlaced = tiles.onRightSide,
             rightFocus = rightFocusRequester,
             onTouched = { right ->
                 if (memory.touchedRight != right) {
@@ -1103,7 +1125,9 @@ private fun PhoneObserverSides(
                 }
             },
             onTop = {
-                if (onTop) {
+                if (webTile != null) {
+                    PhoneWebTileOnTop(webTile, closeTopFocusRequester, withHaptic(::closeTop))
+                } else if (onTop) {
                     PhonePageOnTop(
                         title = when {
                             top != null -> pageTitle(top)
@@ -1141,6 +1165,8 @@ private fun PhoneObserverSides(
         onClosePane = { pane -> paneStates = paneStates.close(pane) },
         onPopDetail = popDetail,
         onShowHome = { memory = memory.copy(homeHidden = false) },
+        tileOpen = webTile != null,
+        onCloseTile = ::closeTop,
         pairingOpen = pairingOpen,
         onDismissPairing = onDismissPairing,
     )

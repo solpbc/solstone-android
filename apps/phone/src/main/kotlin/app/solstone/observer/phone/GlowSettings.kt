@@ -79,6 +79,7 @@ internal fun glowBinding(
     onJournalMissing: () -> Unit = {},
     onConsumePendingGlow: (Long) -> Unit = {},
     onDismissJournalForGlow: () -> Unit = {},
+    afterTile: (() -> Unit) -> Unit = { it() },
 ): PhoneGlowBinding? {
     val glow = (activity.application as PhoneApplication).glow
     val supported by glow.supported.collectAsState()
@@ -124,10 +125,12 @@ internal fun glowBinding(
         }
     }
     fun start(disclosed: String? = null, typing: Boolean = false) {
-        if (canOpen && Build.VERSION.SDK_INT >= 30) activity.startActivity(Intent(activity, GlowActivity::class.java).apply {
-            if (disclosed != null) putExtra("disclosedCamera", disclosed)
-            if (typing) putExtra(GLOW_EXTRA_START_TYPING, true)
-        })
+        if (canOpen && Build.VERSION.SDK_INT >= 30) afterTile {
+            activity.startActivity(Intent(activity, GlowActivity::class.java).apply {
+                if (disclosed != null) putExtra("disclosedCamera", disclosed)
+                if (typing) putExtra(GLOW_EXTRA_START_TYPING, true)
+            })
+        }
     }
     var keyedWaitTimedOut by remember(pendingGlow?.id) { mutableStateOf(false) }
     LaunchedEffect(pendingGlow?.id, keyedAdmissionPending) {
@@ -267,7 +270,7 @@ internal fun glowBinding(
         open = if (canOpen) ({
             glow.openFailed.value = false
             pendingGuideTyping = false
-            if (glow.guided(peer)) start() else guide = GlowGuide.FirstUse
+            if (glow.guided(peer)) start() else afterTile { guide = GlowGuide.FirstUse }
         }) else null,
         notice = when {
             failed -> glowText("state.save.failed.generic")

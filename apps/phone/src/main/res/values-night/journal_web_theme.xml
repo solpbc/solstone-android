@@ -2,4 +2,9 @@
 <!-- The dark half of `values/journal_web_theme.xml`. -->
 <resources>
     <style name="JournalWebViewTheme" parent="@android:style/Theme.Material.NoActionBar" />
+    <style name="WebTileSideTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

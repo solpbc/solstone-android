@@ -25,26 +25,38 @@ internal fun phoneWebTiles(app: PhoneApplication): WebTileSessions {
         app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     val effects = object : WebTileEffects {
+        /** The last tile that got the whole screen. Coming back from the journal it gets it again. */
+        private var wholeScreen: String? = null
+
         override fun startView(token: String) = startView(token, fromDashboard = false)
 
-        override fun startView(token: String, fromDashboard: Boolean) =
-            start(
-                Intent(app, WebTileActivity::class.java)
-                    .putExtra(WebTileActivity.EXTRA_TOKEN, token)
-                    .putExtra(WebTileActivity.EXTRA_FROM_DASHBOARD, fromDashboard),
-            )
+        override fun startView(token: String, fromDashboard: Boolean) {
+            val view = Intent(app, WebTileActivity::class.java)
+                .putExtra(WebTileActivity.EXTRA_TOKEN, token)
+                .putExtra(WebTileActivity.EXTRA_FROM_DASHBOARD, fromDashboard)
+            // The dashboard's own button asks for the whole screen.
+            if (!fromDashboard && token != wholeScreen && app.homeForTiles?.startTileBeside(view) == true) return
+            wholeScreen = token
+            start(view)
+        }
 
         override fun showNotice(notice: WebTileNotice) =
             start(Intent(app, WebTileActivity::class.java).putExtra(WebTileActivity.EXTRA_NOTICE, notice.wire))
 
-        override fun startShellHandoff() =
+        override fun startShellHandoff() {
+            if (app.homeForTiles?.takeTileHandoff() == true) return
             start(Intent(app, PhoneShellActivity::class.java).setAction(PhoneShellActivity.ACTION_TILE_HANDOFF))
+        }
 
         override fun unpin(tileId: String, done: (TileUnpinResult) -> Unit) = app.tilePins.unpin(tileId, done)
 
         override fun setTileVisible(visible: Boolean) = app.tilePins.setTileOpen(visible)
 
         override fun refreshStatus() = app.tilePins.refresh()
+
+        override fun ownerInput() {
+            main.post { app.homeForTiles?.onTileInput() }
+        }
 
         override fun schedule(delayMs: Long, task: () -> Unit): () -> Unit {
             val runnable = Runnable(task)

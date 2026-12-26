@@ -90,6 +90,15 @@
             android:autoRemoveFromRecents="true"
             android:theme="@style/JournalWebViewTheme"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection" />
+        <!-- The same view over the journal's side only. In the app's task: from another one, a tap on Home would
+             bring the app's task in front and hide the tile. -->
+        <activity
+            android:name=".WebTileSideActivity"
+            android:exported="false"
+            android:process=":tile"
+            android:launchMode="singleTop"
+            android:theme="@style/WebTileSideTheme"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection" />
         <service
             android:name=".WebTileSessionService"
             android:exported="false" />

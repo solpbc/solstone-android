@@ -4,6 +4,7 @@
 package app.solstone.observer.formfactor.phone
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.IntRect
 import app.solstone.core.pl.TilePin
 import app.solstone.core.pl.TilesAvailability
 
@@ -29,6 +30,18 @@ data class PhoneTilesUiState(
     val visiblePins: List<TilePin> get() = if (dark) emptyList() else pins
 }
 
+/**
+ * A web tile open beside Home. This app draws its bar and ground. [drawn]: the tile's own window lies
+ * over them, so nothing on the right can be read or reached here. [up]: that window can be seen.
+ */
+data class PhoneOpenTile(
+    val number: Long,
+    val title: String,
+    val origin: String? = null,
+    val drawn: Boolean = false,
+    val up: Boolean = false,
+)
+
 data class PhoneTilesBinding(
     val state: PhoneTilesUiState = PhoneTilesUiState(),
     /** The app's own connection state; offline makes the cards quieter too. */
@@ -39,6 +52,12 @@ data class PhoneTilesBinding(
     val onOpenTile: (TilePin) -> Unit = {},
     val onUnpin: (String) -> Unit = {},
     val onHomeVisible: (Boolean) -> Unit = {},
+    /** The tile open on the right, from the moment it's asked for. */
+    val open: PhoneOpenTile? = null,
+    /** The open tile goes: the owner closed it, or something else takes its place. */
+    val onLeave: () -> Unit = {},
+    /** Where the right side is in the window, for the tile's own window to lie over. Null with one side. */
+    val onRightSide: (IntRect?) -> Unit = {},
 ) {
     val offline: Boolean get() = journalOffline || state.unreachable
 

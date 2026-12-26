@@ -521,9 +521,11 @@ private fun tilesClient(stores: SyncStores, expected: PairingGeneration): PlHttp
 internal fun phoneTilesConnect(context: Context): () -> PlHttpClient {
     val stores = syncStores(context)
     return {
-        val active = stores.authorizedPairing { !AgeSignalGate.closed() }?.pairing
-            ?: throw IOException("not paired")
-        tilesClient(stores, active)
+        PhoneJournalTestHooks.tilesConnect?.invoke() ?: run {
+            val active = stores.authorizedPairing { !AgeSignalGate.closed() }?.pairing
+                ?: throw IOException("not paired")
+            tilesClient(stores, active)
+        }
     }
 }
 
@@ -532,8 +534,10 @@ internal fun phoneTilePins(context: Context): PhoneTilePins {
     val chipPx = Math.round(TILE_CHIP_DP * context.resources.displayMetrics.density)
     val pins = PhoneTilePins(
         dir = context.noBackupFilesDir.resolve("tiles"),
-        authorized = { stores.pairingIdentity(includeOfflineKeyed = true, allowBlocking = false)?.pairing },
-        open = { expected -> tilesClient(stores, expected) },
+        authorized = {
+            PhoneJournalTestHooks.tilesPairing ?: stores.pairingIdentity(includeOfflineKeyed = true, allowBlocking = false)?.pairing
+        },
+        open = { expected -> PhoneJournalTestHooks.tilesConnect?.invoke() ?: tilesClient(stores, expected) },
         chipPx = chipPx,
     )
     stores.observeAuthorizedPairing { pins.followPairing() }

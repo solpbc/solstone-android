@@ -70,6 +70,8 @@ internal interface WebTileEffects {
     fun setTileVisible(visible: Boolean)
     /** Ask the pins client for a status read now (a tile came back to the front). */
     fun refreshStatus()
+    /** The owner touched or typed in the open tile. */
+    fun ownerInput() {}
     /** Run [task] after [delayMs]; the returned function cancels it. */
     fun schedule(delayMs: Long, task: () -> Unit): () -> Unit
 }
@@ -239,8 +241,11 @@ internal class WebTileSessions(
     }
 
     /** `TX_INPUT`: the owner touched or typed in the tile view, which only a visible view can take. */
-    fun input(s: WebTileSession, generation: Long = s.hostGeneration) = synchronized(lock) {
-        if (s.closed == null && s.visible && s.hostGeneration == generation) s.lastInput = clock()
+    fun input(s: WebTileSession, generation: Long = s.hostGeneration) {
+        val taken = synchronized(lock) {
+            (s.closed == null && s.visible && s.hostGeneration == generation).also { if (it) s.lastInput = clock() }
+        }
+        if (taken) effects.ownerInput()
     }
 
     /**

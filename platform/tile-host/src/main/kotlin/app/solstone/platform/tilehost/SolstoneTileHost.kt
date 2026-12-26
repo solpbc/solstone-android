@@ -227,7 +227,7 @@ class SolstoneTileHost private constructor(
     val deniedDialogs = AtomicInteger(0)
     val interceptedMisses = CopyOnWriteArrayList<String>()
 
-    private fun attachClientsAndLoad(onRendererGone: ((SolstoneTileHost) -> Unit)?) {
+    private fun attachClientsAndLoad(onRendererGone: ((SolstoneTileHost) -> Unit)?, onPageDrawn: (() -> Unit)?) {
         WebViewCompat.addWebMessageListener(
             webView,
             bridgeObjectName,
@@ -324,6 +324,15 @@ class SolstoneTileHost private constructor(
                 if (stripFragment(url ?: "") == rootUrl) {
                     allowInitialNav.set(false)
                 }
+            }
+
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                onPageDrawn?.invoke()
+            }
+
+            // A page that draws nothing at first still ends its wait.
+            override fun onPageFinished(view: WebView?, url: String?) {
+                onPageDrawn?.invoke()
             }
 
             override fun shouldInterceptRequest(
@@ -784,6 +793,7 @@ class SolstoneTileHost private constructor(
             fixedOpeningIdForTesting: String? = null,
             onOwnerInput: (() -> Unit)? = null,
             onRendererGone: ((SolstoneTileHost) -> Unit)? = null,
+            onPageDrawn: (() -> Unit)? = null,
         ): SolstoneTileHost {
             if (!session.isAuthorized()) {
                 throw TileHostException("unauthorized", "session not authorized")
@@ -881,7 +891,7 @@ class SolstoneTileHost private constructor(
                 docStartHandle = docStart,
                 workerExec = exec,
             )
-            host.attachClientsAndLoad(onRendererGone)
+            host.attachClientsAndLoad(onRendererGone, onPageDrawn)
             return host
         }
 

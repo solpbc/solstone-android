@@ -67,6 +67,8 @@ import app.solstone.observer.formfactor.phone.LocalPhoneSourcesCatalog
 import app.solstone.observer.formfactor.phone.LocalPhoneGlow
 import app.solstone.observer.formfactor.phone.LocalPhoneTiles
 import app.solstone.observer.formfactor.phone.PhoneTilesBinding
+import app.solstone.observer.formfactor.phone.tileOriginLine
+import app.solstone.observer.formfactor.phone.PhoneOpenTile
 import app.solstone.observer.formfactor.phone.PhoneTilesUiState
 import app.solstone.observer.formfactor.phone.PhoneCatalogStatus
 import app.solstone.observer.formfactor.phone.PhoneCatalogUiState
@@ -82,6 +84,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Rect
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -91,6 +94,7 @@ import app.solstone.platform.tilehost.SolstoneTileHost
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.net.Uri
 import android.media.projection.MediaProjectionManager
@@ -324,11 +328,9 @@ class PhoneShellActivity : ComponentActivity() {
             }
             override fun openPinPath(): Boolean = openJournalAt(WebTileSessions.MANAGE_PATH)
             override fun showNotice(notice: WebTileNotice) {
-                startActivity(
-                    Intent(this@PhoneShellActivity, WebTileActivity::class.java)
-                        .putExtra(WebTileActivity.EXTRA_NOTICE, notice.wire)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+                val view = Intent(this@PhoneShellActivity, WebTileActivity::class.java)
+                    .putExtra(WebTileActivity.EXTRA_NOTICE, notice.wire)
+                if (!startTileBeside(view)) startActivity(view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             override fun begin(request: WebTileOpenRequest, result: (WebTileOpenResult) -> Unit) {
                 webTiles().open(request, result)
@@ -1295,8 +1297,120 @@ class PhoneShellActivity : ComponentActivity() {
         setIntent(intent)
     }
 
+    /** The tile on the right, from the moment it was asked for. [DashboardDeviceLock.tileBeside]: its window is up. */
+    private var sideTile by mutableStateOf<PhoneOpenTile?>(null)
+    private var tileNumber = 0L
+    private var tileAsked = 0L
+    /** Null with one side, or while something else has the whole screen. */
+    private var rightSide: Rect? = null
+    /** What waits for the open tile's window to go. */
+    private var afterTile: (() -> Unit)? = null
+    private val tileReports = android.os.Messenger(
+        android.os.Handler(android.os.Looper.getMainLooper()) {
+            when (it.what) {
+                WebTileSideActivity.LEFT -> dashboardLock.onTileLeft()
+                WebTileSideActivity.LEFT_NO_MORE -> dashboardLock.onTileBack()
+                // With something waiting, this is the tile that is going.
+                WebTileSideActivity.UP -> if (afterTile == null) sideTile = sideTile?.copy(up = true)
+            }
+            true
+        },
+    )
+
+    private val tilesOpenBeside: Boolean get() = Build.VERSION.SDK_INT >= WebTileSideActivity.MIN_SDK && rightSide != null
+
+    private fun openTile(entry: WebTileEntry, tileId: String) {
+        val pin = (application as PhoneApplication).tilePins.state.value.pins.firstOrNull { it.tileId == tileId }
+        leaveTile()
+        // A link to a tile this app doesn't know may come to nothing, so its page waits until there is one.
+        if (!tilesOpenBeside || pin == null) {
+            webTileOpener.open(entry, tileId) {}
+            return
+        }
+        val tile = PhoneOpenTile(
+            ++tileNumber,
+            WebTileActivity.barText(pin.name.trim()),
+            tileOriginLine(pin.origin)?.let(WebTileActivity::barText),
+        )
+        sideTile = tile
+        tileAsked = SystemClock.uptimeMillis()
+        // Its unlock needs this app in front.
+        onceTileIsGone {
+            webTileOpener.open(entry, tileId) {
+                // It ended before it had a window: the owner didn't unlock, or the journal asks for its PIN.
+                runOnUiThread { if (sideTile?.number == tile.number && !dashboardLock.tileBeside) sideTile = null }
+            }
+        }
+    }
+
+    private fun onceTileIsGone(then: () -> Unit) {
+        if (dashboardLock.tileBeside) afterTile = then else then()
+    }
+
+    internal fun onTileInput() = dashboardLock.onTileInput()
+
+    /** Starts [view] over the right side. False: the tile gets the whole screen, as it does on a phone. */
+    internal fun startTileBeside(view: Intent): Boolean {
+        val side = rightSide
+        if (!tilesOpenBeside || side == null || !dashboardLock.resumed) {
+            sideTile = null
+            return false
+        }
+        val tile = sideTile ?: PhoneOpenTile(++tileNumber, "").also {
+            sideTile = it
+            tileAsked = SystemClock.uptimeMillis()
+        }
+        dashboardLock.openTileBeside()
+        startActivity(
+            view.setClass(this, WebTileSideActivity::class.java)
+                .putExtra(WebTileSideActivity.EXTRA_SIDE, side.flattenToString())
+                .putExtra(WebTileSideActivity.EXTRA_NAME, tile.title)
+                .putExtra(WebTileSideActivity.EXTRA_ORIGIN, tile.origin)
+                .putExtra(WebTileSideActivity.EXTRA_ASKED, tileAsked)
+                .putExtra(WebTileSideActivity.EXTRA_HOME, tileReports),
+        )
+        return true
+    }
+
+    /** The tile goes. Its window is above this one in the app's own task, so coming to the front ends it. */
+    private fun leaveTile() {
+        if (sideTile == null) return
+        sideTile = null
+        afterTile = null
+        webTileOpener.cancel()
+        if (dashboardLock.tileBeside) startActivity(Intent(this, PhoneShellActivity::class.java).setAction(ACTION_TILE_LEFT))
+    }
+
+    private fun onTileGone() {
+        val next = afterTile
+        afterTile = null
+        if (next != null) next() else sideTile = null
+    }
+
+    /** A fold or a resize moves the open tile's window. It never restarts the tile. */
+    private fun onRightSide(side: Rect?) {
+        if (rightSide == side) return
+        rightSide = side
+        if (sideTile == null || !dashboardLock.tileBeside) return
+        startActivity(
+            Intent(this, WebTileSideActivity::class.java)
+                .putExtra(WebTileSideActivity.EXTRA_SIDE, side?.flattenToString().orEmpty()),
+        )
+    }
+
+    /** `manage`, or a record opened from the tile beside Home. Taken while the tile is still open, which it isn't for long. */
+    internal fun takeTileHandoff(): Boolean {
+        if (!dashboardLock.tileBeside) return false
+        mainHandler.post {
+            webTiles().takeHandoff()?.let(::openJournalAtTileRecord)
+            leaveTile()
+        }
+        return true
+    }
+
     private fun handleIntent(intent: Intent?, cold: Boolean) {
         if (intent == null) return
+        if (intent.action == ACTION_TILE_LEFT) return
         if (intent.action == ACTION_TILE_HANDOFF) {
             intent.action = null
             // A replay from history finds the slot already taken, so it does nothing.
@@ -1468,6 +1582,7 @@ class PhoneShellActivity : ComponentActivity() {
             requestInFlight = photoLocationRequestInFlight,
             pendingAction = pendingPhotoLocationAction,
         )
+        outState.putBoolean(STATE_TILE_BESIDE, dashboardLock.tileBeside)
         // Turning, unfolding or resizing the screen keeps this activity (the manifest's
         // configChanges), and so does a change of appearance, so an open journal and its
         // dashboard-lock unlock stay as they were. A language change still rebuilds it, and the
@@ -1542,6 +1657,8 @@ class PhoneShellActivity : ComponentActivity() {
         }
         dashboardLock = DashboardDeviceLock(this)
         dashboardLock.onLock = { webTiles().onLock() }
+        dashboardLock.onTileGone = ::onTileGone
+        (application as PhoneApplication).homeForTiles = this
         dashboardLock.onPolicy = { seconds -> webTiles().notePolicy(seconds) }
         dashboardLock.onPageInput = { webTiles().sheetInput() }
         val restoredPhotoLoc = restorePendingPhotoLocationState(savedInstanceState)
@@ -1581,6 +1698,8 @@ class PhoneShellActivity : ComponentActivity() {
             pendingJournalLinkPath = restored.getString(STATE_PENDING_JOURNAL_LINK)
             pendingSetupRequest = restored.getBoolean(STATE_PENDING_SETUP)
             pendingTileId = restored.getString(STATE_PENDING_TILE)
+            // Rebuilt under an open tile, for a new language or after Android ended it, this app no longer knows the tile.
+            if (restored.getBoolean(STATE_TILE_BESIDE)) startActivity(Intent(this, PhoneShellActivity::class.java).setAction(ACTION_TILE_LEFT))
             pendingSocialJoinOpen = restored.getBoolean(STATE_PENDING_SOCIAL_JOIN)
             pendingJournalRootOpen = restored.getBoolean(STATE_PENDING_JOURNAL_ROOT_OPEN)
             invalidJournalLink = restored.getBoolean(STATE_INVALID_JOURNAL_LINK)
@@ -2368,7 +2487,7 @@ class PhoneShellActivity : ComponentActivity() {
                 if (noJournal && (pendingSetupRequest || tile != null)) {
                     showSetup()
                 } else if (tile != null && !isDestroyed) {
-                    webTileOpener.open(WebTileEntry.LINK, tile) {}
+                    openTile(WebTileEntry.LINK, tile)
                 }
                 pendingSetupRequest = false
                 pendingTileId = null
@@ -2721,6 +2840,10 @@ class PhoneShellActivity : ComponentActivity() {
                         }
                     },
                     onDismissJournalForGlow = ::closeJournalSheet,
+                    afterTile = { open ->
+                        leaveTile()
+                        onceTileIsGone(open)
+                    },
                 )
             } else null
             androidx.compose.runtime.CompositionLocalProvider(
@@ -2742,10 +2865,13 @@ class PhoneShellActivity : ComponentActivity() {
                         homeOrderStore.write(orderPairing, keys)
                     },
                     onOpenTile = { pin ->
-                        WebTileLauncher.open(this@PhoneShellActivity, pin.tileId, pin.manifestCid, pin.title, WebTileEntry.CARD)
+                        openTile(WebTileEntry.CARD, pin.tileId)
                     },
                     onUnpin = { id -> tilesClient.unpin(id) },
                     onHomeVisible = tilesClient::setHomeVisible,
+                    open = sideTile?.copy(drawn = dashboardLock.tileBeside),
+                    onLeave = ::leaveTile,
+                    onRightSide = { side -> onRightSide(side?.let { Rect(it.left, it.top, it.right, it.bottom) }) },
                 ),
                 LocalPhoneSourcesCatalog provides PhoneSourcesCatalogBinding(
                     state = visibleCatalogState,
@@ -3821,6 +3947,7 @@ class PhoneShellActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (::dashboardLock.isInitialized) dashboardLock.close()
+        (application as? PhoneApplication)?.let { if (it.homeForTiles === this) it.homeForTiles = null }
         super.onDestroy()
         importProgressListener?.let {
             ImportCustodyStore.removeProgressListener(it)
@@ -4032,6 +4159,7 @@ class PhoneShellActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (ageHeld) return
+        if (::dashboardLock.isInitialized) dashboardLock.onStart()
         webTiles().onShellStarted()
         activityStarted = true
         container.onOwnerForeground(true, PhoneShellActivity::class.java.name)
@@ -4101,6 +4229,7 @@ class PhoneShellActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (::dashboardLock.isInitialized) dashboardLock.onStop()
         if (ageHeld) {
             if (!isChangingConfigurations && !recreatingForAgeClear) {
                 (application as? PhoneApplication)?.clearPendingShortcutGlow()
@@ -4109,6 +4238,11 @@ class PhoneShellActivity : ComponentActivity() {
         }
         if (!isChangingConfigurations) {
             (application as? PhoneApplication)?.clearPendingShortcutGlow()
+            // What was waiting for the open tile to go isn't what the owner comes back for.
+            if (afterTile != null) {
+                afterTile = null
+                sideTile = null
+            }
             webTiles().onShellStopped()
         }
         activityStarted = false
@@ -4318,6 +4452,8 @@ class PhoneShellActivity : ComponentActivity() {
         const val EXTRA_OPEN_MARK = "app.solstone.observer.phone.EXTRA_OPEN_MARK"
         /** A tile hands off to the sheet; the path waits in the owner's in-memory slot, never in the intent. */
         const val ACTION_TILE_HANDOFF = "app.solstone.observer.phone.action.TILE_HANDOFF"
+        private const val ACTION_TILE_LEFT = "app.solstone.observer.phone.action.TILE_LEFT"
+        private const val STATE_TILE_BESIDE = "tile_beside"
 
         private fun isTileLink(raw: String?): Boolean =
             raw != null && android.net.Uri.parse(raw).let { it.scheme == "solstone" && it.host == "tile" }

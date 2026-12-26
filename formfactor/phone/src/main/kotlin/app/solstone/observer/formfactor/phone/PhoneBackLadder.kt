@@ -25,6 +25,8 @@ fun PhoneBackLadder(
     twoSides: Boolean = false,
     homeHidden: Boolean = false,
     onShowHome: () -> Unit = {},
+    tileOpen: Boolean = false,
+    onCloseTile: () -> Unit = {},
 ) {
     val outcome = resolveBack(paneStates, detailStack, widthClass, twoSides, homeHidden)
     PredictiveBackHandler(enabled = !pairingOpen && outcome.closesPane(PhonePane.JOURNAL)) { progress ->
@@ -44,6 +46,10 @@ fun PhoneBackLadder(
     }
     BackHandler(enabled = !pairingOpen && outcome.popsDetail) {
         onPopDetail()
+    }
+    // Until its own window is up, a web tile beside Home is this window's to close.
+    BackHandler(enabled = !pairingOpen && tileOpen) {
+        onCloseTile()
     }
     BackHandler(enabled = pairingOpen) {
         onDismissPairing()

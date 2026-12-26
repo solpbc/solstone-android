@@ -38,6 +38,10 @@ internal object PhoneJournalTestHooks {
     @Volatile var pairingSnapshotOverride: PairingGraphSnapshot? = null
     @Volatile var sessionOverride: (() -> JournalSheetSession)? = null
     @Volatile var onlyTheConnectionEnded: (() -> Boolean)? = null
+    /** Where a web tile comes from, instead of the paired journal. */
+    @Volatile var tilesConnect: (() -> app.solstone.core.pl.PlHttpClient)? = null
+    /** Whose tiles those are, for Home's cards. */
+    @Volatile var tilesPairing: app.solstone.core.identity.PairingGeneration? = null
     var journalOnline by mutableStateOf<Boolean?>(null)
     @Volatile var onJournalLookedFor: (() -> Unit)? = null
     @Volatile var heldInviteStoreOverride: PhoneHeldSocialJoinStore? = null
@@ -56,6 +60,8 @@ internal object PhoneJournalTestHooks {
         pairingSnapshotOverride = null
         sessionOverride = null
         onlyTheConnectionEnded = null
+        tilesConnect = null
+        tilesPairing = null
         journalOnline = null
         onJournalLookedFor = null
         heldInviteStoreOverride = null

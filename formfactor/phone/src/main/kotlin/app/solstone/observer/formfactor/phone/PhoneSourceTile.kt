@@ -27,8 +27,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -38,6 +45,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.focused
+import androidx.compose.ui.semantics.requestFocus
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -244,8 +253,17 @@ internal fun PhoneTileSurface(
     val hairline = shellHairline
     val surface = shellSurface
     val place = LocalTilePlace.current
+    val keys = remember { FocusRequester() }
+    var keysHere by remember { mutableStateOf(false) }
     Column(
-        modifier
+        // Most cards say everything themselves, which clears what being clickable says about the keys. Out
+        // here it stays, and a screen reader follows the keys only to where that is said.
+        Modifier
+            .semantics {
+                focused = keysHere
+                requestFocus { keys.requestFocus(); true }
+            }
+            .then(modifier)
             .opensOnTheRight(place?.tile)
             .fillMaxWidth()
             .fillMaxHeight()
@@ -259,6 +277,8 @@ internal fun PhoneTileSurface(
                     Modifier.shellSurface(surface, hairline, ShellMetrics.tileShape)
                 },
             )
+            .focusRequester(keys)
+            .onFocusChanged { keysHere = it.isFocused }
             .clickable(onClick = onClick)
             .padding(ShellMetrics.tilePadding)
             .then(if (bodyTestTag != null) Modifier.testTag(bodyTestTag) else Modifier)

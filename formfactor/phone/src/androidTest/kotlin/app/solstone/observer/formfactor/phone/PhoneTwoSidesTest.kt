@@ -38,12 +38,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -88,6 +90,9 @@ class PhoneTwoSidesTest {
     private var leaves = 0
     private var rests = 0
     private var restOpensIt = true
+    private var webTile by mutableStateOf<PhoneOpenTile?>(null)
+    private var tileLeft = 0
+    private var rightSide: IntRect? = null
 
     /** Holds typed words, as a journal page does, and counts how often it is made. */
     @Composable
@@ -119,7 +124,15 @@ class PhoneTwoSidesTest {
                 )
             },
         )
-        PhoneObserverScreen(
+        val tiles = PhoneTilesBinding(
+            open = webTile,
+            onLeave = {
+                if (webTile != null) tileLeft++
+                webTile = null
+            },
+            onRightSide = { rightSide = it },
+        )
+        CompositionLocalProvider(LocalPhoneTiles provides tiles) { PhoneObserverScreen(
             loadState = loaded(audioOn()),
             status = status,
             defaultDetailStatus = if (paired) {
@@ -150,7 +163,12 @@ class PhoneTwoSidesTest {
                 journalOpen = false
             },
             journal = { StandInJournal(it) },
-        )
+        ) }
+    }
+
+    private fun openTile(number: Long = 1, drawn: Boolean = false) {
+        composeRule.runOnIdle { webTile = PhoneOpenTile(number, "garden", drawn = drawn) }
+        composeRule.waitForIdle()
     }
 
     private fun tag(name: String) = composeRule.onNodeWithTag(name)
@@ -170,6 +188,8 @@ class PhoneTwoSidesTest {
         size = to
         composeRule.waitForIdle()
     }
+
+    private fun density(): Float = tag("phoneRightSide").fetchSemanticsNode().layoutInfo.density.density
 
     private fun widthDp(name: String): Float =
         tag(name).fetchSemanticsNode().let { it.boundsInRoot.width / it.layoutInfo.density.density }
@@ -438,14 +458,30 @@ class PhoneTwoSidesTest {
     fun closingAPagePutsFocusWhereItWasOpenedFrom() {
         start()
         useAKeyboard()
-        tag("importTile").requestFocus()
-        tag("importTile").performClick()
+        for (opener in listOf("importTile", "sourceTile-audio")) {
+            tag(opener).requestFocus()
+            tag(opener).assertIsFocused()
+            tag(opener).performClick()
+            tag("phoneCloseTop").assertIsFocused()
+            Espresso.pressBack()
+            composeRule.waitForIdle()
+            tag(opener).assertIsFocused()
+            tag(opener).performClick()
+            tag("phoneCloseTop").performClick()
+            composeRule.waitForIdle()
+            tag(opener).assertIsFocused()
+        }
+    }
+
+    /** A press gives no focus on its own, and Back closes the page all the same. */
+    @Test
+    fun closingAPagePutsFocusOnWhatWasPressed() {
+        start()
+        useAKeyboard()
+        tag("sourceTile-audio").requestFocus()
+        tag("importTile").performTouchInput { click() }
         tag("phoneCloseTop").assertIsFocused()
         Espresso.pressBack()
-        composeRule.waitForIdle()
-        tag("importTile").assertIsFocused()
-        tag("importTile").performClick()
-        tag("phoneCloseTop").performClick()
         composeRule.waitForIdle()
         tag("importTile").assertIsFocused()
     }
@@ -491,7 +527,8 @@ class PhoneTwoSidesTest {
     fun statusAtRestStandsWhereStatusOnTopDoes() {
         waiting = true
         start()
-        for (width in listOf(660, 1280)) {
+        // Not the narrowest two sides to the dp: a small screen rounds that down to one.
+        for (width in listOf(664, 1280)) {
             resize(DpSize(width.dp, 800.dp))
             tag("statusPill").performClick()
             val onTop = tag("intakeRow-audio").getBoundsInRoot()
@@ -522,6 +559,95 @@ class PhoneTwoSidesTest {
         val side = tag("phoneRightSide").getBoundsInRoot()
         val page = tag("phoneDefaultDetail").getBoundsInRoot()
         assertEquals(page.left.value - side.left.value, side.right.value - page.right.value, 1f)
+    }
+
+    @Test
+    fun aWebTileIsOneMoreThingOnTop() {
+        start()
+        useAKeyboard()
+        tag("importTile").performClick()
+        openTile()
+        composeRule.onNodeWithText("garden").assertIsDisplayed()
+        tag("phoneCloseTop").assertIsFocused()
+        assertEquals("the tile closed itself", 0, tileLeft)
+
+        // Whatever Home opens next takes its place, and what the tile replaced doesn't come back.
+        tag("phoneShelfOpener").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, tileLeft)
+        tag("shelfRow-aboutSolstone").assertIsDisplayed()
+        tag("phoneCloseTop").performClick()
+        tag("phoneOnTop").assertDoesNotExist()
+        tag("words").assertIsDisplayed()
+
+        openTile(2)
+        tag("phoneCloseTop").performClick()
+        assertEquals(2, tileLeft)
+        openTile(3)
+        Espresso.pressBack()
+        composeRule.waitForIdle()
+        assertEquals(3, tileLeft)
+        openTile(4)
+        composeRule.runOnIdle { asked++ }
+        composeRule.waitForIdle()
+        assertEquals("going for the journal closes it", 4, tileLeft)
+        openTile(5)
+        tag("phoneHideHome").performClick()
+        composeRule.waitForIdle()
+        assertEquals(5, tileLeft)
+        tag("phoneOnTop").assertDoesNotExist()
+        assertEquals("the journal page was never made again", 1, pagesMade)
+    }
+
+    @Test
+    fun underAWebTilesOwnWindowNothingOnTheRightCanBeReached() {
+        start()
+        openTile(drawn = true)
+        listOf("words", "phoneCloseTop", "phoneOnTop").forEach { tag(it).assertDoesNotExist() }
+        tag("importTile").assertHasClickAction()
+        tag("phoneShelfOpener").assertHasClickAction()
+        composeRule.runOnIdle { webTile = null }
+        composeRule.waitForIdle()
+        tag("words").assertIsDisplayed()
+    }
+
+    @Test
+    fun aWebTileThatTakesAMomentShowsThatItIsLoading() {
+        start()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { webTile = PhoneOpenTile(1, "garden") }
+        composeRule.mainClock.advanceTimeBy(TILE_LOADING_MS - 200)
+        composeRule.onNodeWithText("garden").assertIsDisplayed()
+        tag("phoneTileLoading").assertDoesNotExist()
+        composeRule.mainClock.advanceTimeBy(400)
+        tag("phoneTileLoading").assertIsDisplayed()
+        composeRule.runOnUiThread { webTile = webTile?.copy(up = true) }
+        composeRule.mainClock.advanceTimeBy(100)
+        tag("phoneTileLoading").assertDoesNotExist()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.runOnUiThread { webTile = null }
+    }
+
+    /** The tile's own window follows these places, and on one side it has the whole of it. */
+    @Test
+    fun aFoldKeepsTheWebTileAndSaysWhereItGoes() {
+        start()
+        val wide = checkNotNull(rightSide)
+        assertEquals(widthDp("phoneRightSide"), wide.width / density(), 1f)
+        assertTrue(wide.left > 0)
+        tag("words").performTouchInput { click() }
+        openTile(drawn = true)
+        resize(PHONE)
+        assertEquals(null, rightSide)
+        assertEquals(0, tileLeft)
+        assertEquals("the journal is not what stands behind it", 1, leaves)
+        resize(TABLET)
+        assertEquals(wide, rightSide)
+        assertEquals(0, tileLeft)
+        tag("phoneCloseTop").assertDoesNotExist()
+        composeRule.runOnIdle { webTile = null }
+        composeRule.waitForIdle()
+        tag("words").assertIsDisplayed()
     }
 
     @Test

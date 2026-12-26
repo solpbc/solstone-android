@@ -12,7 +12,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import app.solstone.core.i18n.phoneText
-
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,19 +35,25 @@ import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.Posture
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -63,6 +68,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,12 +77,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.core.view.ViewCompat
 import app.solstone.core.identity.JournalMarkPresentation
+import kotlinx.coroutines.delay
 
 /**
  * Where the journal is drawn. The caller composes it at one place in the tree whatever this says,
@@ -119,6 +130,8 @@ internal fun PhoneSidesLayout(
     onTouched: (right: Boolean) -> Unit,
     rightFocus: FocusRequester,
     behind: Boolean,
+    covered: Boolean,
+    onRightPlaced: (IntRect?) -> Unit,
     home: @Composable () -> Unit,
     right: @Composable () -> Unit,
     onTop: @Composable () -> Unit,
@@ -132,6 +145,11 @@ internal fun PhoneSidesLayout(
     val homeInsets = if (two != null) edges.only(WindowInsetsSides.Right).union(WindowInsets.ime) else WindowInsets(0)
     val rightInsets = if (besideHome) edges.only(WindowInsetsSides.Left) else WindowInsets(0)
     val touched by rememberUpdatedState(onTouched)
+    val rightPlaced by rememberUpdatedState(onRightPlaced)
+    DisposableEffect(two != null) {
+        if (two == null) rightPlaced(null)
+        onDispose { rightPlaced(null) }
+    }
     if (two != null) {
         val rightAt = if (homeHidden) 0 else with(LocalDensity.current) { (two.home + two.gap).dp.roundToPx() }
         ScreenReaderSide(rightAt) { touched(it) }
@@ -162,9 +180,12 @@ internal fun PhoneSidesLayout(
                                 .touches { touched(true) }
                                 .semantics { isTraversalGroup = true; traversalIndex = 1f },
                         )
-                        .then(if (behind) Modifier.clearAndSetSemantics { } else Modifier)
+                        .then(if (behind || covered) Modifier.clearAndSetSemantics { } else Modifier)
+                        .onGloballyPositioned {
+                            if (two != null) rightPlaced(IntRect(it.positionInWindow().round(), it.size))
+                        }
                         .focusRequester(rightFocus)
-                        .focusProperties { if (behind) onEnter = { cancelFocusChange() } }
+                        .focusProperties { if (behind || covered) onEnter = { cancelFocusChange() } }
                         .focusGroup()
                         .consumeWindowInsets(rightInsets)
                         .clipToBounds()
@@ -181,6 +202,7 @@ internal fun PhoneSidesLayout(
                                 .touches { touched(true) }
                                 .semantics { isTraversalGroup = true; traversalIndex = 1f },
                         )
+                        .then(if (covered) Modifier.clearAndSetSemantics { } else Modifier)
                         .consumeWindowInsets(rightInsets)
                         .clipToBounds(),
                     propagateMinConstraints = true,
@@ -364,10 +386,64 @@ internal fun PhonePageColumn(modifier: Modifier = Modifier, content: @Composable
 }
 
 /** A page open on top of the right side: its bar holds the X and, where the page has none, its title. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PhonePageOnTop(
     title: String?,
+    closeFocus: FocusRequester,
+    onClose: () -> Unit,
+    upButton: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    OnTopFrame({ if (title != null) WholeWordText(title, Modifier.semantics { heading() }) }, closeFocus, onClose, upButton) {
+        PhonePageColumn(Modifier.weight(1f)) {
+            CompositionLocalProvider(LocalTitleInBar provides (title != null)) { content() }
+        }
+    }
+}
+
+/** How long a tile may take before its loading sign shows. */
+const val TILE_LOADING_MS = 500L
+
+/** A web tile on top of the right side. Its page draws in a window of its own, which looks the same around it. */
+@Composable
+internal fun PhoneWebTileOnTop(tile: PhoneOpenTile, closeFocus: FocusRequester, onClose: () -> Unit) {
+    var slow by remember(tile.number) { mutableStateOf(false) }
+    LaunchedEffect(tile.number) {
+        delay(TILE_LOADING_MS)
+        slow = true
+    }
+    OnTopFrame(
+        title = {
+            Column {
+                Text(tile.title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (tile.origin != null) {
+                    Text(
+                        tile.origin,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = shellSecondaryInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        closeFocus = closeFocus,
+        onClose = onClose,
+        upButton = null,
+    ) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // The tile's window has a loading sign of its own, but its process starts with it, so it can be a
+            // while in coming. ⚠ Window focus doesn't tell: it is gone from here as soon as the tile starts.
+            if (slow && !tile.up) CircularProgressIndicator(Modifier.testTag("phoneTileLoading"))
+        }
+    }
+}
+
+/** What every page on top shares: the ground, the bar and its X. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OnTopFrame(
+    title: @Composable () -> Unit,
     closeFocus: FocusRequester,
     onClose: () -> Unit,
     upButton: (@Composable () -> Unit)?,
@@ -381,7 +457,7 @@ internal fun PhonePageOnTop(
     ) {
         Column(Modifier.windowInsetsPadding(sideInsets())) {
             TopAppBar(
-                title = { if (title != null) WholeWordText(title, Modifier.semantics { heading() }) },
+                title = title,
                 navigationIcon = {
                     // The X closes all of what is on top. The arrow, one page further in, goes back one.
                     Row {
@@ -395,9 +471,7 @@ internal fun PhonePageOnTop(
                 },
                 windowInsets = WindowInsets.statusBars,
             )
-            PhonePageColumn(Modifier.weight(1f)) {
-                CompositionLocalProvider(LocalTitleInBar provides (title != null)) { content() }
-            }
+            content()
         }
     }
 }

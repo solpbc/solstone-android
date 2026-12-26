@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -177,7 +178,10 @@ val shellSideEdge: Color
 /** Secondary ink: sub-lines, values, anything read after the name. */
 val shellSecondaryInk: Color
     @Composable @ReadOnlyComposable
-    get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
+    get() = MaterialTheme.colorScheme.secondaryInk
+
+/** The same, for a window that isn't drawn with Compose. */
+val ColorScheme.secondaryInk: Color get() = onSurface.copy(alpha = 0.68f)
 
 /** True when the active theme draws on a dark ground (honors [PhoneTheme] variants, never raw system polarity). */
 val isDarkThemeGround: Boolean

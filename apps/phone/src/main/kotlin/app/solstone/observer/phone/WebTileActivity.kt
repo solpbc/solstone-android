@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * notice. Every journal call goes to the owner process over [WebTileRemote]; this process never opens a
  * socket.
  */
-class WebTileActivity : SolstoneTileActivity() {
+open class WebTileActivity : SolstoneTileActivity() {
     private val tokens = WebTileViewTokens()
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { Thread(it, "solstone-tile-view").apply { isDaemon = true } }
@@ -74,12 +74,15 @@ class WebTileActivity : SolstoneTileActivity() {
     private var supersedeWait: Runnable? = null
 
     private lateinit var content: FrameLayout
-    private lateinit var spinner: ProgressBar
-    private lateinit var noticeView: TextView
+    protected lateinit var spinner: ProgressBar
+    protected lateinit var noticeView: TextView
     private var noticeWordStyle = 0
-    private lateinit var titleView: TextView
-    private lateinit var originView: TextView
-    private lateinit var moreButton: ImageButton
+    protected lateinit var root: LinearLayout
+    protected lateinit var bar: LinearLayout
+    protected lateinit var back: ImageButton
+    protected lateinit var titleView: TextView
+    protected lateinit var originView: TextView
+    protected lateinit var moreButton: ImageButton
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -340,14 +343,15 @@ class WebTileActivity : SolstoneTileActivity() {
             this, built, c,
             onOwnerInput = { main.post { if (client === c) noteInput() } },
             onRendererGone = ::onRendererGone,
+            onPageDrawn = { main.post { if (client === c) pageDrawn() } },
         )
         if (!c.isAuthorized()) {
             opened.close()
             throw IllegalStateException("tile session closed")
         }
         mountHost(opened)
-        spinner.visibility = View.GONE
         noticeView.visibility = View.GONE
+        pageMounted()
         moreButton.isEnabled = true
         moreButton.visibility = View.VISIBLE
         true
@@ -355,6 +359,14 @@ class WebTileActivity : SolstoneTileActivity() {
         closeHost()
         false
     }
+
+    /** The page is in place and starts to load. */
+    protected open fun pageMounted() {
+        spinner.visibility = View.GONE
+    }
+
+    /** The page has drawn. */
+    protected open fun pageDrawn() = Unit
 
     private fun report(r: WebTileRemote, status: WebTileViewStatus) {
         val generation = r.hostGeneration
@@ -426,13 +438,13 @@ class WebTileActivity : SolstoneTileActivity() {
 
     private fun buildViews() {
         val dp = resources.displayMetrics.density
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val bar = LinearLayout(this).apply {
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = (56 * dp).toInt()
         }
-        val back = ImageButton(this).apply {
+        back = ImageButton(this).apply {
             setImageResource(R.drawable.web_tile_back)
             background = selectableBorderless()
             contentDescription = phoneText("android.webtile.bar.back")
@@ -543,7 +555,7 @@ class WebTileActivity : SolstoneTileActivity() {
         }
     }
 
-    private fun showLoading() {
+    protected open fun showLoading() {
         titleView.text = ""
         originView.visibility = View.GONE
         moreButton.visibility = View.GONE
@@ -551,7 +563,7 @@ class WebTileActivity : SolstoneTileActivity() {
         spinner.visibility = View.VISIBLE
     }
 
-    private fun showNotice(notice: WebTileNotice) {
+    internal open fun showNotice(notice: WebTileNotice) {
         titleView.text = ""
         originView.visibility = View.GONE
         moreButton.visibility = View.GONE

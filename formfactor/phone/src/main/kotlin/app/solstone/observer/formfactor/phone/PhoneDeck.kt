@@ -214,6 +214,7 @@ internal fun PhoneSourceGrid(
     var quietExpanded by rememberSaveable { mutableStateOf(false) }
     val catalogReviews = LocalPhoneSourcesCatalog.current.state.stagedReviews
     val tiles = LocalPhoneTiles.current
+    val homeFocus = LocalPhoneHomeFocus.current
     val view = LocalView.current
     val arrange = remember { DeckArrangeState() }
     val pins = tiles.state.visiblePins
@@ -341,7 +342,10 @@ internal fun PhoneSourceGrid(
                                 offline = tiles.offline,
                                 index = index,
                                 count = cardCount,
-                                onOpen = { tiles.onOpenTile(pin) },
+                                onOpen = {
+                                    homeFocus?.opening()
+                                    tiles.onOpenTile(pin)
+                                },
                                 actions = moves?.accessibilityActions().orEmpty(),
                                 modifier = cardModifier,
                             )
