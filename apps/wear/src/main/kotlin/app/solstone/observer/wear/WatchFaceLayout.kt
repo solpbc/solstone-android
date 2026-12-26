@@ -334,11 +334,28 @@ class WatchFaceLayout(context: Context, private val onAction: () -> Unit) : Fram
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val room = MeasureSpec.getSize(widthMeasureSpec) - gap - longestWord(label.text, label.paint).toInt()
-            val stacked = longestWord(value.text, value.paint).toInt() > room
+            val rowWidth = MeasureSpec.getSize(widthMeasureSpec)
+            val shared = (rowWidth - gap).coerceAtLeast(0)
+            val labelWord = longestWord(label.text, label.paint).toInt()
+            val valueWord = longestWord(value.text, value.paint).toInt()
+            val labelFull = kotlin.math.ceil(label.paint.measureText(label.text.toString())).toInt()
+            val valueFull = kotlin.math.ceil(value.paint.measureText(value.text.toString())).toInt()
+            val room = rowWidth - gap - labelWord
+            // Stack when the words cannot share a row, or when both label and value exceed 60% of
+            // the row width (languages without spaces otherwise report short break chunks and crush
+            // the label into a narrow column).
+            val stacked = valueWord > room || (labelFull > shared * 0.6f && valueFull > shared * 0.6f)
             orientation = if (stacked) VERTICAL else HORIZONTAL
             (label.layoutParams as LayoutParams).apply { width = if (stacked) -1 else 0; weight = if (stacked) 0f else 1f }
-            value.layoutParams.width = if (stacked) -1 else -2
+            (value.layoutParams as LayoutParams).apply {
+                width = if (stacked) -1 else -2
+                if (stacked) {
+                    setMargins(0, 0, 0, 0)
+                } else {
+                    marginStart = gap
+                }
+            }
+            value.gravity = if (stacked) Gravity.START else Gravity.END
             val most = if (stacked) Int.MAX_VALUE else room
             if (value.maxWidth != most) value.maxWidth = most
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
@@ -382,8 +399,8 @@ internal fun headlineSize(full: Float, least: Float, room: Int, longestWord: Flo
 
 internal fun TextView.keepKoreanWords() {
     val locale = watchLocalizedResources(context).configuration.locales[0] ?: return
-    if (locale.language != "ko") return
     textLocale = locale
+    if (locale.language != "ko") return
     if (android.os.Build.VERSION.SDK_INT >= 33) {
         lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
     }
