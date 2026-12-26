@@ -129,6 +129,24 @@ private fun FolderRecord.applyKindChoices(sharedPhotoPathLocal: Boolean) {
     }
 }
 
+/**
+ * Earlier versions could leave a change waiting for a longer version of a file that is a note now.
+ * Those bytes are gone, so it could never go, and held everything else in its window. Some were
+ * marked as notes, but a note's change carries its text.
+ */
+private fun FolderRecord.withoutStaleContent(): FolderRecord {
+    files.replaceAll { _, file ->
+        if (file.kind == FileKind.NOTE) file.copy(pendingRevisionSaveMs = null, pendingRevisionHash = null) else file
+    }
+    val dropped = pending.removeAll { ev ->
+        val file = files[ev.relPath]
+        ev.kind.isTextKind() && ev.delivery == DeliveryMode.CONTENT && ev.notePayload == null &&
+            ev.contentHash != null && file != null && file.kind == FileKind.NOTE &&
+            file.contentHash != ev.contentHash
+    }
+    return if (dropped && pending.none { it.backfill }) copy(backfillDone = 0L, backfillTotal = 0L) else this
+}
+
 private fun FileKind.isTextKind(): Boolean =
     this == FileKind.NOTE || this == FileKind.DOCUMENT || this == FileKind.TRANSCRIPT
 
@@ -141,6 +159,16 @@ private fun PendingEvent.leftPath(): String? = if (verb == ActivityVerb.REMOVED)
 /** Whether a change has to go in order with others at its name. A document's removal does too. */
 private fun PendingEvent.isOrdered(): Boolean =
     kind == FileKind.NOTE || (verb == ActivityVerb.REMOVED && kind.isTextKind())
+
+/** Whether a change brings a note's text. */
+private fun PendingEvent.hasNoteText(): Boolean = kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT
+
+/**
+ * Whether a change goes after any note text still waiting at its name. The journal lets go of a
+ * note's text when a document arrives there.
+ */
+private fun PendingEvent.followsNote(): Boolean =
+    kind.isTextKind() && !isOrdered() && delivery == DeliveryMode.CONTENT
 
 /** Whether the journal may have a waiting change: it was tried, or its window closed so it could go. */
 private fun PendingEvent.maybeSent(nowMs: Long): Boolean = tries > 0 || windowEndMs <= nowMs
@@ -199,7 +227,7 @@ class FolderEngine(
     private val folders: MutableList<FolderRecord> = loadedLedger.folders.mapTo(ArrayList()) {
         it.copy(name = boundedFolderName(it.name)).also { record ->
             record.applyKindChoices(record.usesSharedPhotoPathLocally(null))
-        }
+        }.withoutStaleContent()
     }
     private val pendingPhotoTurnOffs: MutableSet<String> = loadedLedger.pendingPhotoTurnOffs
     private val photoStates: MutableMap<String, PhotoFolderState> = LinkedHashMap()
@@ -1797,8 +1825,8 @@ class FolderEngine(
 
                 when {
                     kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT -> {
-                        queueNoteChange(current, file, noteBytes?.let(::decodeStrictUtf8), newHash, nowMs)
                         current.files[file.relPath] = updatedTracked
+                        queueNoteChange(current, file, noteBytes?.let(::decodeStrictUtf8), newHash, nowMs)
                         changed = true
                     }
                     (kind == FileKind.DOCUMENT || kind == FileKind.TRANSCRIPT) &&
@@ -1807,7 +1835,9 @@ class FolderEngine(
                             pendingRevisionSaveMs = evMs.takeIf { newHash != null && newHash != oldTracked.lastSentHash },
                             pendingRevisionHash = newHash.takeIf { it != oldTracked.lastSentHash },
                         )
-                        current.pending.removeAll { it.relPath == file.relPath && it.isRevision }
+                        current.pending.removeAll {
+                            (it.relPath == file.relPath && it.isRevision) || it.hasLiveContentAt(file.relPath)
+                        }
                         current.files[file.relPath] = updatedTracked
                         changed = true
                     }
@@ -1925,8 +1955,9 @@ class FolderEngine(
         }
         val replaced = folder.pending.filter {
             // A document's bytes, or text that couldn't be read when it was queued, may never match
-            // the file again.
-            it.hasLiveContentAt(path) || it.isReplacedAt(path, window)
+            // the file again. But if the file is a document by now, its own change stays.
+            val stays = it.followsNote() && tracked?.kind != FileKind.NOTE
+            !stays && (it.hasLiveContentAt(path) || it.isReplacedAt(path, window))
         }
         folder.pending.removeAll(replaced)
         val isBackfill = backfill || replaced.any { it.backfill }
@@ -2094,22 +2125,25 @@ class FolderEngine(
     /**
      * A folder's changes that can go now, oldest first. The journal ignores a note change older than
      * the one it holds, so a change waits until the one before it on each of its paths can go in the
-     * same upload. A removal has no such check, so a document's has its place too.
+     * same upload. A removal has no such check, so a document's has its place too. A document's content
+     * goes after any note text waiting at its name.
      */
     private fun readyChanges(folder: FolderRecord, nowMs: Long): List<PendingEvent> {
         if (!folder.canDeliverPending() || folder.attention != null) return emptyList()
+        val changes = folder.pending.sortedWith(compareBy<PendingEvent>({ it.eventMs }, { it.relPath }))
+        val lastTextMs = changes.filter { it.hasNoteText() }.associate { it.relPath to it.eventMs }
         // The window the latest change on each path goes in, or null while it waits.
         val latest = HashMap<String, FolderWindow?>()
-        return folder.pending
-            .sortedWith(compareBy<PendingEvent>({ it.eventMs }, { it.relPath }))
-            .filter { ev ->
-                val due = ev.id !in awaitingClassification && ev.windowEndMs <= nowMs &&
-                    (ev.retryAtMs == null || ev.retryAtMs <= nowMs)
-                if (!ev.isOrdered()) return@filter due
-                val ready = due && ev.paths().all { it !in latest || latest[it] == ev.window }
-                for (path in ev.paths()) latest[path] = ev.window.takeIf { ready }
-                ready
-            }
+        return changes.filter { ev ->
+            val due = ev.id !in awaitingClassification && ev.windowEndMs <= nowMs &&
+                (ev.retryAtMs == null || ev.retryAtMs <= nowMs)
+            val textMs = if (ev.followsNote()) lastTextMs[ev.relPath] else null
+            if (textMs != null) return@filter due && textMs <= ev.eventMs && latest[ev.relPath] == ev.window
+            if (!ev.isOrdered()) return@filter due
+            val ready = due && ev.paths().all { it !in latest || latest[it] == ev.window }
+            for (path in ev.paths()) latest[path] = ev.window.takeIf { ready }
+            ready
+        }
     }
 
     /**
@@ -2121,7 +2155,7 @@ class FolderEngine(
         if (changes.none { it.isStuck() }) return null
         val newestEndMs = HashMap<String, Long>()
         for (ev in folder.pending) {
-            if (!ev.isOrdered()) continue
+            if (!ev.isOrdered() && !ev.followsNote()) continue
             for (path in ev.paths()) newestEndMs[path] = maxOf(ev.windowEndMs, newestEndMs[path] ?: ev.windowEndMs)
         }
         val holdsNewer = changes.any { ev ->
@@ -2177,7 +2211,7 @@ class FolderEngine(
 
         for (rawEv in candidates) {
             if (selectedEvents.size >= MAX_ACTIVITY_LINES) break
-            if (rawEv.isOrdered() && rawEv.paths().any { it in leftOut }) {
+            if ((rawEv.isOrdered() || rawEv.followsNote()) && rawEv.paths().any { it in leftOut }) {
                 leftOut.addAll(rawEv.paths())
                 continue
             }
@@ -2347,7 +2381,8 @@ class FolderEngine(
                                 tracked.contentHash
                             },
                             lastSentHash = sentHash ?: tracked.lastSentHash,
-                            lastNoteText = if (isNote && sentContent) ev.notePayload else tracked.lastNoteText,
+                            // The journal lets go of a note's text once it has the file as a document.
+                            lastNoteText = if (sentContent) ev.notePayload.takeIf { isNote } else tracked.lastNoteText,
                             lastNoteMs = if (isNote) ev.eventMs else tracked.lastNoteMs,
                         )
                     }

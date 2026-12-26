@@ -2471,6 +2471,99 @@ class FolderNoteChangesTest {
     }
 
     @Test
+    fun aChangeLeftForALongerVersionOfANoteHoldsNothing() {
+        // Never sent, and cut short in a later window.
+        with(NoteFolder("one\n")) {
+            save("draft.md", longNote(2))
+            save("beside.md", "beside\n")
+            val left = engine.folderById(id)!!.pending.toList()
+            nextWindow()
+            save("draft.md", "short\n")
+            reopenEarlierList(left + engine.folderById(id)!!.pending.last())
+            assertEquals(listOf(Sent("added", "draft.md", "short\n"), Sent("added", "beside.md", "beside\n")), take())
+        }
+
+        // Sent before, and cut short within the hour. Its wait may be over when the app is updated,
+        // and then the change is marked as the note that the file is now.
+        for (waitOver in listOf(false, true)) with(NoteFolder(longNote(1))) {
+            save("a.md", longNote(2))
+            val files = engine.folderById(id)!!.files
+            val document = files.getValue("a.md")
+            save("a.md", "short\n")
+            assertEquals(listOf(Sent("edited", "a.md", "short\n")), take())
+            files["a.md"] = files.getValue("a.md").copy(
+                pendingRevisionSaveMs = document.pendingRevisionSaveMs,
+                pendingRevisionHash = document.pendingRevisionHash,
+            )
+            clock.advanceMs(3_900_000L)
+            if (waitOver) {
+                look()
+                assertEquals(FileKind.NOTE, engine.folderById(id)!!.pending.single().kind)
+            }
+            reopenEarlierList()
+            save("beside.md", "beside\n")
+            assertEquals(listOf(Sent("added", "beside.md", "beside\n")), take())
+            assertEquals(0, engine.pendingCount())
+        }
+    }
+
+    @Test
+    fun aNoteThatBecameADocumentAndBackEndsInTheJournal() {
+        for (backWhileSending in listOf(false, true)) with(NoteFolder(longNote(1))) {
+            save("a.md", longNote(2))
+            clock.advanceMs(3_900_000L)
+            look()
+            val sending = next()
+            if (backWhileSending) save("a.md", longNote(1))
+            assertEquals(listOf(Sent("revised", "a.md", null)), delivered(sending))
+            if (!backWhileSending) save("a.md", longNote(1))
+            val verb = if (backWhileSending) "edited" else "added"
+            assertEquals(listOf(Sent(verb, "a.md", longNote(1))), take())
+        }
+    }
+
+    @Test
+    fun aDocumentGoesAfterTheNoteItWas() {
+        for (renamed in listOf(false, true)) {
+            for (laterWindow in listOf(false, true)) with(NoteFolder("one\n")) {
+                save("a.md", "one\ntwo\n")
+                if (laterWindow) {
+                    // The note's upload never gets an answer.
+                    nextWindow()
+                    next()
+                }
+                save("a.md", longNote(2))
+                clock.advanceMs(3_900_000L)
+                look()
+                if (renamed) {
+                    rename("a.md", "b.md")
+                    look()
+                }
+                val note = if (renamed) {
+                    Sent("renamed", "a.md -> b.md", "one\ntwo\n")
+                } else {
+                    Sent("edited", "a.md", "one\ntwo\n")
+                }
+                val document = Sent("revised", if (renamed) "b.md" else "a.md", null)
+                assertEquals(listOf(note, document), take(), "renamed: $renamed, later window: $laterWindow")
+            }
+        }
+
+        // The note's receipt comes after it became a document.
+        with(NoteFolder("one\n")) {
+            save("a.md", "one\ntwo\n")
+            nextWindow()
+            val sending = next()
+            save("a.md", longNote(2))
+            delivered(sending)
+            assertEquals(emptyList<Sent>(), take())
+            clock.advanceMs(3_900_000L)
+            look()
+            assertEquals(listOf(Sent("revised", "a.md", null)), take())
+        }
+    }
+
+    @Test
     fun aNewNoteGoesAfterTheRemovalOfADocumentWithItsName() {
         for (olderFile in listOf(false, true)) with(NoteFolder("one\n")) {
             val old = clock.nowMs() - 60_000L
