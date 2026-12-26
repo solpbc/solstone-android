@@ -837,6 +837,10 @@ android.glow.state.send.conflict.count = { $count ->
        *[other] { $count }件のglowをジャーナルに追加できなかったため、このデバイスに残っています。
     }
 
+android.home.hide = ホームを非表示にする
+
+android.home.show = ホームを表示
+
 android.import.add.journal = ジャーナルに追加しますか？
 
 android.import.add.journal.n2 = ジャーナルに追加
