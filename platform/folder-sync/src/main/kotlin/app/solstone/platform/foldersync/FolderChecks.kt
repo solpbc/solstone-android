@@ -4,6 +4,7 @@
 package app.solstone.platform.foldersync
 
 import android.content.Context
+import android.net.Uri
 import android.os.CancellationSignal
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequest
@@ -56,9 +57,33 @@ class FolderChecks(
     private var timer: ScheduledFuture<*>? = null
     @Volatile private var operation: CancellationSignal? = null
 
-    fun submit(action: () -> Unit) {
+    // Each source has its own actor. A picker can have taken the grant before its
+    // saved choice is visible to the other two. Never wait on another actor's scan.
+    private companion object {
+        val choosing = mutableMapOf<FolderChecks, Uri>()
+    }
+
+    fun submit(choice: Uri? = null, action: () -> Unit) {
         actor.execute {
-            try { action() } catch (error: Exception) { onFailure(error) }
+            if (choice != null) synchronized(choosing) { choosing[this] = choice }
+            try {
+                action()
+            } catch (error: Exception) {
+                onFailure(error)
+            } finally {
+                if (choice != null) synchronized(choosing) { choosing.remove(this) }
+            }
+        }
+    }
+
+    fun releaseIfUnused(uri: Uri, saf: SafFolder, mayRelease: (String) -> Boolean) {
+        try {
+            synchronized(choosing) {
+                if (choosing.any { (source, tree) -> source !== this && tree == uri }) return
+                if (mayRelease(uri.toString())) saf.release(uri)
+            }
+        } catch (error: Exception) {
+            android.util.Log.w("FolderChecks", "Keeping folder access: ${error.javaClass.simpleName}")
         }
     }
 

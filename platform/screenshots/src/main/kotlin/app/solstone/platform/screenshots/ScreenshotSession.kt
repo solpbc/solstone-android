@@ -71,6 +71,17 @@ const val SCREENSHOTS_WORK_NAME = "solstone-screenshots-check"
 
 object ScreenshotsRuntimes : FolderRuntime<ScreenshotSession>()
 
+private fun screenshotBookFile(context: Context) = context.filesDir.resolve("screenshots/book.txt")
+
+// Only the selected tree is reopened. Older staged shots already have sealed copies.
+fun usesScreenshotTree(context: Context, treeUri: String): Boolean {
+    val file = screenshotBookFile(context)
+    if (java.nio.file.Files.notExists(file.toPath())) return false
+    val row = file.useLines { lines -> lines.single { it.substringBefore('\t') == "tree" } }
+    check(row.count { it == '\t' } == 1)
+    return decodeBook(row).treeUri == treeUri
+}
+
 interface ScreenshotsWorkerHost {
     fun screenshotsSessionForWork(): ScreenshotSession?
 }
@@ -140,7 +151,7 @@ class ScreenshotSession internal constructor(
 
     private val appContext = context.applicationContext
     private val delivery = FolderDelivery(spoolDir, database)
-    private val bookFile = SavedTextFile(appContext.filesDir.resolve("screenshots").resolve("book.txt"))
+    private val bookFile = SavedTextFile(screenshotBookFile(appContext))
     // The check time has its own record, so a check that finds nothing new rewrites neither the book nor the known list.
     private val checkedFile = SavedTextFile(appContext.filesDir.resolve("screenshots").resolve("checked.txt"))
     private var book = load()
@@ -206,7 +217,7 @@ class ScreenshotSession internal constructor(
         refresh()
     }
 
-    fun choose(uri: Uri) = checks.submit {
+    fun choose(uri: Uri) = checks.submit(choice = uri) {
         try {
             folder.persist(uri)
             val name = folder.root(uri)?.name?.takeIf { it.isNotBlank() } ?: "Screenshots"

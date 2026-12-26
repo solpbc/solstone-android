@@ -104,6 +104,8 @@ private const val PHOTO_PROBE_CHUNK_SIZE = 64
 
 object FoldersRuntimes : FolderRuntime<FoldersSession>()
 
+fun folderLedgerFile(context: Context) = File(context.filesDir, "folders/ledger.json")
+
 interface FoldersWorkerHost {
     fun foldersSessionForWork(): FoldersSession?
 }
@@ -166,8 +168,9 @@ class FoldersSession(
     private val openLiveClient: (() -> PlHttpClient?)? = null,
     private val obsidianIdentity: () -> FolderIdentity? = { null },
     private val screenshotsIdentity: () -> FolderIdentity? = { null },
+    private val mayReleaseTree: (String) -> Boolean = { false },
     private val clock: FolderClock = SystemFolderClock,
-    ledgerFile: File = File(context.filesDir, "folders/ledger.json"),
+    ledgerFile: File = folderLedgerFile(context),
     safFolder: SafFolder = SafFolder(context.contentResolver),
     screenshotCacheFile: File = File(ledgerFile.parentFile ?: context.filesDir, "screenshot-cache.tsv"),
     photoSettleMs: Long = DEFAULT_PHOTO_SETTLE_MS,
@@ -392,7 +395,7 @@ class FoldersSession(
     }
 
     fun addFolder(treeUri: Uri) {
-        checks.submit {
+        checks.submit(choice = treeUri) {
             pickerNotice = FolderPickerNotice.None
             val persisted = runCatching { saf.persist(treeUri); true }.getOrDefault(false)
             if (!persisted && !saf.hasReadGrant(treeUri)) {
@@ -446,7 +449,7 @@ class FoldersSession(
     }
 
     fun regrantFolder(folderId: String, treeUri: Uri) {
-        checks.submit {
+        checks.submit(choice = treeUri) {
             pickerNotice = FolderPickerNotice.None
             val persisted = runCatching { saf.persist(treeUri); true }.getOrDefault(false)
             if (!persisted && !saf.hasReadGrant(treeUri)) {
@@ -697,14 +700,8 @@ class FoldersSession(
     fun remove(folderId: String) {
         checks.submit {
             val removedUri = engine.removeFolder(folderId) ?: return@submit
-            // Release persisted SAF grant ONLY if nothing else holds this exact tree URI.
-            val stillUsed = engine.folderRecords().any { it.treeUri == removedUri } ||
-                obsidianIdentity()?.treeUri == removedUri ||
-                screenshotsIdentity()?.treeUri == removedUri
-            if (!stillUsed) {
-                runCatching { saf.release(Uri.parse(removedUri)) }
-            }
             if (engine.folderRecords().none { it.treeUri == removedUri }) {
+                checks.releaseIfUnused(Uri.parse(removedUri), saf, mayReleaseTree)
                 fs.forgetTree(removedUri)
             }
             syncRegistryWishLocked()

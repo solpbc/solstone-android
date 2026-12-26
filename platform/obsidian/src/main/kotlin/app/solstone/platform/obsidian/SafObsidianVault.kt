@@ -23,21 +23,18 @@ class VaultAccessException(message: String) : IOException(message)
 data class ChosenObsidianVault(val root: String, val uri: Uri, val name: String)
 
 /** Obsidian's vault validation, path policy, and text format over an owner-granted folder. */
-class SafObsidianVault(resolver: ContentResolver) {
-    private val folder = SafFolder(resolver)
-
-    fun hasReadGrant(uri: Uri): Boolean = folder.hasReadGrant(uri)
-    fun release(uri: Uri) = folder.release(uri)
+class SafObsidianVault(private val folder: SafFolder) {
+    constructor(resolver: ContentResolver) : this(SafFolder(resolver))
 
     fun validate(
         uri: Uri,
-        takeGrant: Boolean = false,
         signal: CancellationSignal? = null,
+        takeGrant: (() -> Unit)? = null,
     ): ChosenObsidianVault {
         if (!DocumentsContract.isTreeUri(uri) || uri.authority != "com.android.externalstorage.documents") {
             throw VaultAccessException("device_storage")
         }
-        if (takeGrant) folder.persist(uri)
+        takeGrant?.invoke()
         if (!folder.hasReadGrant(uri)) throw VaultAccessException("access_lost")
         val root = folder.root(uri, signal)?.takeIf { it.directory } ?: throw VaultAccessException("access_lost")
         val name = root.name

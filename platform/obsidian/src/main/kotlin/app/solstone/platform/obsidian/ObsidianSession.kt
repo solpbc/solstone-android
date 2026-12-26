@@ -20,6 +20,7 @@ import app.solstone.platform.foldersync.FolderCheckWorker
 import app.solstone.platform.foldersync.FolderChecks
 import app.solstone.platform.foldersync.FolderDelivery
 import app.solstone.platform.foldersync.FolderRuntime
+import app.solstone.platform.foldersync.SafFolder
 import app.solstone.platform.foldersync.IncompleteFolderListing
 import app.solstone.platform.foldersync.journalHasSegment
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
@@ -137,10 +138,12 @@ class ObsidianSession(
     private val ownerStopWitness: () -> String?, private val onSealed: () -> Unit,
     private val onChanged: () -> Unit,
     private val currentJournalId: () -> String? = { null },
+    private val safFolder: SafFolder = SafFolder(context.contentResolver),
+    private val mayReleaseTree: (String) -> Boolean = { false },
 ) {
     private val appContext = context.applicationContext
     private val ledger = SqliteObsidianLedger(appContext)
-    private val reader = SafObsidianVault(appContext.contentResolver)
+    private val reader = SafObsidianVault(safFolder)
     private val engine = ObsidianEngine(ledger, ZoneId.systemDefault())
     private val delivery = FolderDelivery(spoolDir, database)
     @Volatile private var listener: () -> Unit = {}
@@ -209,13 +212,16 @@ class ObsidianSession(
     fun choose(uri: Uri) {
         val acceptedStop = ownerStopWitness()
         checks.cancelCheck()
-        checks.submit {
+        checks.submit(choice = uri) {
             turnOffFirst = false
             ui = ui.copy(settingUp = true, turnOffFirst = false); changed()
-            val alreadyGranted = reader.hasReadGrant(uri)
-            var published = false
+            var releaseOnFailure = false
             try {
-                val chosen = reader.validate(uri, takeGrant = true)
+                val chosen = reader.validate(uri) {
+                    val held = safFolder.hasReadGrant(uri)
+                    safFolder.persist(uri)
+                    releaseOnFailure = !held
+                }
                 val current = ledger.get(global, "settings", "root")
                 if (wishOn() && current != null && current != chosen.root) throw VaultAccessException("turn_off_first")
                 ledger.transaction {
@@ -226,17 +232,17 @@ class ObsidianSession(
                     ledger.remove(global, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)
                     acknowledgeOwnerStop(acceptedStop)
                 }
-                published = true
+                releaseOnFailure = false
                 if (!setEnabled(true)) throw VaultAccessException("wish_not_saved")
                 if (current != null && current != chosen.root) {
                     ledger.get(current, "meta", "uri")?.let { old ->
-                        runCatching { reader.release(Uri.parse(old)) }
+                        checks.releaseIfUnused(Uri.parse(old), safFolder, mayReleaseTree)
                     }
                 }
                 offRequested = false; pauseRequested = false; stopRequested = false
                 fault = null; turnOffFirst = false; warning = null; refresh(); schedule(); checks.checkNow()
             } catch (e: Exception) {
-                if (!alreadyGranted && !published) runCatching { reader.release(uri) }
+                if (releaseOnFailure) checks.releaseIfUnused(uri, safFolder, mayReleaseTree)
                 recordFailure(e, interactive = true)
             }
         }

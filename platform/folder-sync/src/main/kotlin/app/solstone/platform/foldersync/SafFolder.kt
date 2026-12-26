@@ -66,6 +66,8 @@ sealed interface SafOpenResult<out T> {
 /** Access stays within the owner-granted SAF tree. A failed listing never returns a partial inventory. */
 class SafFolder(
     private val resolver: ContentResolver,
+    private val takeGrant: (Uri) -> Unit = { resolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) },
+    private val dropGrant: (Uri) -> Unit = { resolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) },
     private val hasGrant: (Uri) -> Boolean = { uri ->
         resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
     },
@@ -73,11 +75,11 @@ class SafFolder(
     fun hasReadGrant(uri: Uri): Boolean = hasGrant(uri)
 
     fun persist(uri: Uri) {
-        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        takeGrant(uri)
     }
 
-    fun release(uri: Uri) {
-        resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    internal fun release(uri: Uri) {
+        dropGrant(uri)
     }
 
     fun root(tree: Uri, signal: CancellationSignal? = null): FolderDocument? =

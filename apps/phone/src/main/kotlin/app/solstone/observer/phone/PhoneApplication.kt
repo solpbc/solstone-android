@@ -90,6 +90,12 @@ import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.WishStoreState
 import app.solstone.observer.harness.SharedPreferencesDesiredObservingStore
 
+// Access belongs to the app, even while a source is off or its UI has not loaded.
+internal fun Context.mayReleaseTree(treeUri: String): Boolean =
+    !app.solstone.core.folders.FolderLedgerStore.usesTree(app.solstone.platform.folders.folderLedgerFile(this), treeUri) &&
+        !app.solstone.platform.screenshots.usesScreenshotTree(this, treeUri) &&
+        !app.solstone.platform.obsidian.usesObsidianTree(this, treeUri)
+
 class PhoneApplication : ObserverApplication(
     phoneSpec,
     syncFailureReporter = { message, throwable ->
@@ -744,6 +750,7 @@ class PhoneApplication : ObserverApplication(
         container.obsidianPaused = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.isPaused() == true }
         container.obsidianCapability = { app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui?.capability }
         app.solstone.platform.obsidian.ObsidianSession(
+            mayReleaseTree = this::mayReleaseTree,
             currentJournalId = { syncStores(this).segmentDestination(this, loadOffline = true).instanceId },
             context = this, database = container.persistenceDatabase(), spoolDir = container.spoolDirectory(),
             wishOn = { container.sources.snapshot().sources.any { it.sourceId == app.solstone.core.sources.OBSIDIAN_STREAM && it.wish == SourceWish.On } },
@@ -812,6 +819,7 @@ class PhoneApplication : ObserverApplication(
         }
         val stores = syncStores(this)
         app.solstone.platform.folders.FoldersSession(
+            mayReleaseTree = this::mayReleaseTree,
             context = this,
             wishOn = {
                 container.sources.snapshot().sources.any {

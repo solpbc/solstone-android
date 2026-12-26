@@ -22,6 +22,17 @@ data class LoadedLedger(
 object FolderLedgerStore {
     private const val LEDGER_VERSION = 1
 
+    // Cleanup needs proof of absence. Normal recovery can skip unreadable records.
+    fun usesTree(file: File, treeUri: String): Boolean {
+        if (java.nio.file.Files.notExists(file.toPath())) return false
+        val root = parseJson(file.readText()) as Map<*, *>
+        val folders = root["folders"] as List<*>
+        return folders.any {
+            val saved = (it as Map<*, *>)["tree_uri"] as String
+            saved.isBlank() || saved == treeUri
+        }
+    }
+
     fun load(file: File): MutableList<FolderRecord> = loadLedger(file).folders
 
     fun loadLedger(file: File): LoadedLedger {

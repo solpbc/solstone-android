@@ -10,9 +10,30 @@ import app.solstone.core.model.WireKeys
 import app.solstone.core.obsidian.ObsidianLedger
 import app.solstone.core.obsidian.PreparedObsidianBatch
 
+private fun vaultFile(context: Context) = context.noBackupFilesDir.resolve("obsidian.sqlite")
+
+fun usesObsidianTree(context: Context, treeUri: String): Boolean {
+    val file = vaultFile(context)
+    if (java.nio.file.Files.notExists(file.toPath())) return false
+    // A cleanup probe must never create, repair or delete the vault database.
+    val db = SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY) {
+        error("Cannot verify vault access")
+    }
+    return db.use {
+        it.rawQuery(
+            """SELECT meta.value FROM records settings
+               LEFT JOIN records meta ON meta.root = settings.value AND meta.bucket = 'meta' AND meta.key = 'uri'
+               WHERE settings.root = ? AND settings.bucket = 'settings' AND settings.key = 'root'""",
+            arrayOf(SqliteObsidianLedger.GLOBAL_ROOT),
+        ).use { rows ->
+            rows.moveToFirst() && (rows.getString(0).isNullOrBlank() || rows.getString(0) == treeUri)
+        }
+    }
+}
+
 /** Source-owned custody; no pairing identity is stored alongside notes or pending bytes. */
 class SqliteObsidianLedger(context: Context) : SQLiteOpenHelper(
-    context.applicationContext, context.noBackupFilesDir.resolve("obsidian.sqlite").absolutePath, null, 1,
+    context.applicationContext, vaultFile(context).absolutePath, null, 1,
 ), ObsidianLedger {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE records(root TEXT NOT NULL,bucket TEXT NOT NULL,key TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(root,bucket,key))")
