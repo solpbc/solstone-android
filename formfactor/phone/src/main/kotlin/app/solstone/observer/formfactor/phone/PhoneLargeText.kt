@@ -168,6 +168,7 @@ internal fun WholeWordText(
     val fontScale = LocalDensity.current.fontScale
     val configuration = LocalConfiguration.current
     val screenWidthDp = configuration.screenWidthDp
+    val locale = if (app.solstone.core.i18n.phoneLocale().language == "ko") Locale.KOREAN else configuration.locales[0]
     // At the largest sizes 0.5 is about the everyday size, which already steps down for a long word
     // in a tile, so there is room to go a little further before a word breaks.
     val smallest = if (fontScale > 1.5f) 0.4f else 0.5f
@@ -190,7 +191,7 @@ internal fun WholeWordText(
         overflow = overflow,
         onTextLayout = { layout ->
             val ends = (0 until layout.lineCount).map { layout.getLineEnd(it) }
-            if (factor > smallest && resolved.fontSize.isSpecified && breaksInsideAWord(text, ends, layout.didOverflowWidth, configuration.locales[0])) {
+            if (factor > smallest && resolved.fontSize.isSpecified && breaksInsideAWord(text, ends, layout.didOverflowWidth, locale)) {
                 factor = (factor * 0.9f).coerceAtLeast(smallest)
             } else if (
                 preferSingleLineMinFactor != null &&

@@ -11,12 +11,14 @@ import java.util.Locale
  * for spaces takes a whole phrase for one long word. A hyphenated word stays one word (`last-minute`).
  */
 fun wordSafeBreaks(text: String, locale: Locale): List<Int> {
+    // A directional isolate around a number can move the iterator's break past
+    // the opening mark. Measure Korean words directly at breakable spaces.
+    if (locale.language == "ko") {
+        return (1..text.length).filter { it == text.length || Character.isWhitespace(text[it - 1]) }
+    }
     val lines = BreakIterator.getLineInstance(locale).apply { setText(text) }
     return generateSequence { lines.next().takeIf { it != BreakIterator.DONE } }
-        .filter { end ->
-            end == text.length || (text[end - 1] != '-' &&
-                (locale.language != "ko" || text[end - 1].isWhitespace()))
-        }
+        .filter { end -> end == text.length || text[end - 1] != '-' }
         .toList()
 }
 
