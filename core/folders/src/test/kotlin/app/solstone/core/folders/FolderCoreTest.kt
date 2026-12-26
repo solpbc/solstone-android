@@ -2558,12 +2558,13 @@ class FolderNoteChangesTest {
 
         // Sent before, and cut short within the hour. Its wait may be over when the app is updated,
         // and then the change is marked as the note that the file is now.
-        for (waitOver in listOf(false, true)) with(NoteFolder(longNote(1))) {
+        val cases = listOf("short\n" to false, "short\n" to true, NOT_TEXT to false)
+        for ((shorter, waitOver) in cases) with(NoteFolder(longNote(1))) {
             save("a.md", longNote(2))
             val files = engine.folderById(id)!!.files
             val document = files.getValue("a.md")
-            save("a.md", "short\n")
-            assertEquals(listOf(Sent("edited", "a.md", "short\n")), take())
+            save("a.md", shorter)
+            assertEquals(listOf(Sent("edited", "a.md", shorter.takeIf { it != NOT_TEXT })), take())
             files["a.md"] = files.getValue("a.md").copy(
                 pendingRevisionSaveMs = document.pendingRevisionSaveMs,
                 pendingRevisionHash = document.pendingRevisionHash,
@@ -2734,6 +2735,31 @@ class FolderNoteChangesTest {
             val details = if (takesOther) listOf(Sent("edited", "essay.md", null)) else emptyList<Sent>()
             assertEquals(details + Sent("added", "beside.md", "beside\n"), take())
             assertEquals(0, engine.pendingCount())
+        }
+    }
+
+    @Test
+    fun aLongNoteCutShortAndUndoneStillGoesWhenNotesAreOff() {
+        for (wasSent in listOf(false, true)) with(NoteFolder("one\n")) {
+            engine.setKinds(id, FolderKinds(notes = false, other = false))
+            var essay = longNote(2)
+            var saved = clock.nowMs()
+            save("essay.md", essay)
+            if (wasSent) {
+                take()
+                essay += "more\n"
+                saved = clock.nowMs()
+                save("essay.md", essay)
+                clock.advanceMs(3_900_000L)
+                look()
+            }
+            save("essay.md", "short\n")
+            assertEquals(0, engine.pendingCount())
+            // The undo gives it its old time back too.
+            save("essay.md", essay, saved)
+            clock.advanceMs(3_900_000L)
+            look()
+            assertEquals(listOf(Sent(if (wasSent) "revised" else "added", "essay.md", null)), take())
         }
     }
 

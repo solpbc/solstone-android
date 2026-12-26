@@ -140,12 +140,15 @@ private fun FolderRecord.endImportIfDone(): FolderRecord =
 private fun FolderRecord.withoutStaleContent(): FolderRecord {
     files.replaceAll { _, file ->
         val text = file.lastNoteText
-        when {
-            file.kind == FileKind.NOTE -> file.copy(pendingRevisionSaveMs = null, pendingRevisionHash = null)
-            // The journal has had the file as a document since, so it no longer holds this text.
-            text != null && file.lastSentHash != sha256Hex(text.toByteArray()) -> file.copy(lastNoteText = null)
-            else -> file
-        }
+        val isNote = file.kind == FileKind.NOTE
+        // Only a document that is taken in whole has a wait.
+        val waits = !isNote && file.delivery == DeliveryMode.CONTENT
+        file.copy(
+            // Once the journal has had the file as a document, it no longer holds this text.
+            lastNoteText = text?.takeIf { isNote || file.lastSentHash == sha256Hex(it.toByteArray()) },
+            pendingRevisionSaveMs = file.pendingRevisionSaveMs.takeIf { waits },
+            pendingRevisionHash = file.pendingRevisionHash.takeIf { waits },
+        )
     }
     val dropped = pending.removeAll { ev ->
         val file = files[ev.relPath]
@@ -1810,10 +1813,12 @@ class FolderEngine(
                 val needsProbe = supported.needsTranscriptProbe(file.metadata.extension, file.sizeBytes)
                 if (stranded.isNotEmpty() || (delivery != DeliveryMode.CONTENT && needsProbe)) {
                     current.files[file.relPath]?.let {
-                        // The superseded hash no longer has a queued copy. Keep lastSentHash
+                        // The superseded hash no longer has a queued copy, so those bytes are still to
+                        // go if the file gets them back, even with its old time. Keep lastSentHash
                         // so reverting to an acknowledged version still cancels a revision.
                         current.files[file.relPath] = it.copy(
-                            contentHash = null, pendingRevisionSaveMs = null, pendingRevisionHash = null,
+                            contentHash = null, modifiedMs = 0L,
+                            pendingRevisionSaveMs = null, pendingRevisionHash = null,
                         )
                     }
                 }
