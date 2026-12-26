@@ -2114,7 +2114,7 @@ android.source.another.app.has.microphone.or = 다른 앱이 마이크를 사용
 
 android.source.audio.intake.may.resume.after = 다시 시작한 뒤 오디오 수신이 재개될 수 있습니다
 
-android.source.audio.off.setting.may.not = 오디오 끔 설정이 저장되지 않았을 수 있습니다
+android.source.audio.off.setting.may.not = 오디오 꺼짐 설정이 저장되지 않았을 수 있습니다
 
 android.source.camera.capture.failed = 카메라가 사진을 찍지 못했습니다.
 
@@ -2386,7 +2386,7 @@ android.status.waiting.sync = 동기화 대기 중
 
 android.technical.held.remove.failed = 지금은 이 사본을 삭제하지 못했습니다.
 
-android.technical.held.remove.title = 이 기기에서 제거하시겠습니까?
+android.technical.held.remove.title = 이 기기에서 삭제하시겠습니까?
 
 android.technical.held.section.note = 아직 이 기기에 보관 중인 사본입니다. 제거 버튼이 있는 항목은 지울 수 있습니다.
 
@@ -2536,7 +2536,7 @@ android.wear.glow.note.buy.something = 무언가 사기
 
 android.wear.glow.note.by.myself = 혼자
 
-android.wear.glow.note.call.name = { $name } 님에게 전화하기
+android.wear.glow.note.call.name = { $name }에게 전화하기
 
 android.wear.glow.note.call.someone = 누군가에게 전화하기
 
@@ -2790,7 +2790,7 @@ android.wear.glow.note.i.m.thinking.about.money = 돈을 생각하고 있습니�
 
 android.wear.glow.note.i.m.thinking.about.my.health = 내 건강을 생각하고 있습니다
 
-android.wear.glow.note.i.m.thinking.about.name = { $name } 님을 생각하고 있습니다
+android.wear.glow.note.i.m.thinking.about.name = { $name }에 대해 생각하고 있습니다
 
 android.wear.glow.note.i.m.thinking.about.someone = 누군가를 생각하고 있습니다
 
@@ -2810,7 +2810,7 @@ android.wear.glow.note.i.m.with.family = 가족과 함께 있습니다
 
 android.wear.glow.note.i.m.with.my.partner = 파트너와 함께 있습니다
 
-android.wear.glow.note.i.m.with.name = { $name } 님과 함께 있습니다
+android.wear.glow.note.i.m.with.name = { $name }하고 함께 있습니다
 
 android.wear.glow.note.i.m.with.people.from.work = 직장 사람들과 함께 있습니다
 
@@ -2822,7 +2822,7 @@ android.wear.glow.note.i.m.worried.about.money = 돈이 걱정됩니다
 
 android.wear.glow.note.i.m.worried.about.my.health = 내 건강이 걱정됩니다
 
-android.wear.glow.note.i.m.worried.about.name = { $name } 님이 걱정됩니다
+android.wear.glow.note.i.m.worried.about.name = { $name }에 대해 걱정하고 있습니다
 
 android.wear.glow.note.i.m.worried.about.someone = 누군가가 걱정됩니다
 
@@ -2956,7 +2956,7 @@ android.wear.glow.note.remember.to = 기억할 일…
 
 android.wear.glow.note.remember.to.buy.something = 잊지 말고 무언가 사기
 
-android.wear.glow.note.remember.to.call.name = 잊지 말고 { $name } 님에게 전화하기
+android.wear.glow.note.remember.to.call.name = 잊지 말고 { $name }에게 전화하기
 
 android.wear.glow.note.remember.to.call.someone = 잊지 말고 누군가에게 전화하기
 
@@ -3139,7 +3139,7 @@ android.wear.next.steps = { $session }{ $gap }{ $delivery }
 
 android.wear.not.yet = 아직 없음
 
-android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = 알림이 꺼져 있어, 실행 중에 solstone이 시계 페이스에 표시되지 않을 수 있습니다.
+android.wear.notifications.are.off.so.solstone.may.not.show.on.your.watch.face.while.it.runs = 알림이 꺼져 있어, 실행 중에 solstone이 시계 화면에 표시되지 않을 수 있습니다.
 
 android.wear.open = 열기
 
