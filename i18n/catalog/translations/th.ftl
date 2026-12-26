@@ -2670,3 +2670,5 @@ android.screenshots.backfillcount = { $total ->
 android.wear.hours.short = { $count ->
    *[other] { $count } ชม.
     }
+android.home.hide = ซ่อนหน้าหลัก
+android.home.show = แสดงหน้าหลัก

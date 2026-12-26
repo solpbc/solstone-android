@@ -6474,6 +6474,30 @@
       }
     },
     {
+      "id": "android.home.hide",
+      "resource": "m616e64726f69642e686f6d652e68696465",
+      "namespace": "android.home",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.home.show",
+      "resource": "m616e64726f69642e686f6d652e73686f77",
+      "namespace": "android.home",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.import.add.journal",
       "resource": "m616e64726f69642e696d706f72742e6164642e6a6f75726e616c",
       "namespace": "android.import.add",

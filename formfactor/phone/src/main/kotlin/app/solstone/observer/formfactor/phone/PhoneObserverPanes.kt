@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
@@ -26,21 +25,6 @@ import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.SourcesReadModel
 import app.solstone.core.identity.JournalMarkPresentation
 import app.solstone.core.pl.JournalVersionReading
-
-// Guards the selected preferred deck width: 2 x 48dp tiles + 8dp grid gap + 2 x 16dp compact
-// margins = 136dp. The split collapses entirely rather than shrinking the leading pane below it.
-private const val MINIMUM_SPLIT_DECK_WIDTH_DP = 136
-
-internal fun deckPaneWidth(widthClass: WidthClass): Dp = when (widthClass) {
-    WidthClass.LARGE,
-    WidthClass.EXTRA_LARGE -> 412.dp
-    else -> 360.dp
-}
-
-internal fun shouldRenderSplit(
-    maxHorizontalPartitions: Int,
-    deckPaneWidthDp: Int,
-): Boolean = maxHorizontalPartitions >= 2 && deckPaneWidthDp >= MINIMUM_SPLIT_DECK_WIDTH_DP
 
 @Composable
 internal fun PhoneDetailPane(
@@ -97,7 +81,6 @@ internal fun PhoneDetailPane(
     defaultDetailStatus: PhoneDefaultDetailStatus,
     onRefreshStatus: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    leadingSlot: (@Composable () -> Unit)? = null,
     version: String = "",
     journalVersion: JournalVersionReading? = null,
     onToggle: (String, app.solstone.observer.harness.SourceWish) -> Unit = { _, _ -> },
@@ -107,11 +90,6 @@ internal fun PhoneDetailPane(
     onDashboardLock: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize()) {
-        leadingSlot?.let { slot ->
-            Box(Modifier.fillMaxWidth()) {
-                slot()
-            }
-        }
         PhoneDetailContent(
             top = top,
             loadState = loadState,

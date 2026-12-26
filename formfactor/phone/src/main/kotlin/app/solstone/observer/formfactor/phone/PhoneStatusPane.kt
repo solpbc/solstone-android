@@ -11,25 +11,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -208,6 +213,15 @@ internal fun PhoneUnpairedStatusContent(
     PhoneIntakeStatusRows(onOpenSource, onOpenImport, paired = false)
 }
 
+/** Status filling a page beside Home, not the popup: everything on it starts on the page's one left edge. */
+internal val LocalStatusFillsPage = compositionLocalOf { false }
+
+/** Moves a plain text button left by its own padding, so its words start on the page's edge. */
+@Composable
+internal fun Modifier.startsOnPageEdge(): Modifier = if (LocalStatusFillsPage.current) {
+    offset(x = -ButtonDefaults.TextButtonContentPadding.calculateStartPadding(LocalLayoutDirection.current))
+} else this
+
 @Composable
 internal fun PhonePairedStatusContent(
     model: PhoneStatusModel,
@@ -226,12 +240,13 @@ internal fun PhonePairedStatusContent(
     PhoneStatusWaitingRows(waiting, onOpenSource, onOpenImport, onDismiss)
     PhoneIntakeStatusRows(onOpenSource, onOpenImport)
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-    PaneFactRow(label = phoneText("android.status.journal.version"), value = journalFacts.version)
-    PaneFactRow(label = phoneText("android.status.how.phone.connects"), value = journalFacts.location)
-    PhoneUnknownJournalRows(model.unknownJournals, onOpenUnknownJournal)
+    val inset = if (LocalStatusFillsPage.current) 0.dp else ShellMetrics.surfacePadding
+    PaneFactRow(label = phoneText("android.status.journal.version"), value = journalFacts.version, inset = inset)
+    PaneFactRow(label = phoneText("android.status.how.phone.connects"), value = journalFacts.location, inset = inset)
+    PhoneUnknownJournalRows(model.unknownJournals, onOpenUnknownJournal, inset)
     TextButton(
         onClick = onOpenTechnicalDetails,
-        modifier = Modifier.testTag("statusTechnicalDetails"),
+        modifier = Modifier.startsOnPageEdge().testTag("statusTechnicalDetails"),
     ) {
         Text(phoneText("android.migration.technical.details"))
     }
@@ -299,7 +314,7 @@ private fun PhonePairedStatusSummary(
     if (copy.confirm) {
         TextButton(
             onClick = onConfirmMark,
-            modifier = Modifier.testTag("statusConfirmMark"),
+            modifier = Modifier.startsOnPageEdge().testTag("statusConfirmMark"),
         ) {
             Text(phoneText("android.status.confirm.mark"))
         }
@@ -307,7 +322,7 @@ private fun PhonePairedStatusSummary(
     if (copy.pairAgain) {
         TextButton(
             onClick = onPairAgain,
-            modifier = Modifier.testTag("statusPairAgain"),
+            modifier = Modifier.startsOnPageEdge().testTag("statusPairAgain"),
         ) {
             Text(PAIR_AGAIN)
         }

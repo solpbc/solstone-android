@@ -2808,3 +2808,5 @@ android.wear.hours.short = { $count ->
     [one] { $count } గం
    *[other] { $count } గం
     }
+android.home.hide = హోమ్‌ను దాచండి
+android.home.show = హోమ్‌ను చూపించండి

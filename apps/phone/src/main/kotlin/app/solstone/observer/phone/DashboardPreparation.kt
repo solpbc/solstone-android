@@ -19,6 +19,8 @@ internal class DashboardPreparation(private val context: Context) : android.cont
     var start by mutableStateOf<Long?>(null)
     var pressure by mutableStateOf(false)
         private set
+    /** Beside Home the page is in use all day, so a warning then says nothing about hiding it later. */
+    var resting = false
 
     fun eligible(): Boolean {
         if (pressure || Build.VERSION.SDK_INT < 29) return false
@@ -43,9 +45,9 @@ internal class DashboardPreparation(private val context: Context) : android.cont
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Unit
-    override fun onLowMemory() { pressure = true }
+    override fun onLowMemory() { if (!resting) pressure = true }
     override fun onTrimMemory(level: Int) {
-        if (level >= 10 && level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) pressure = true
+        if (!resting && level >= 10 && level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) pressure = true
     }
 
     companion object {

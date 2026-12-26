@@ -2726,3 +2726,5 @@ android.screenshots.backfillcount = { $total ->
 android.wear.hours.short = { $count ->
    *[other] { $count } နာရီ
     }
+android.home.hide = ပင်မကို ဝှက်ရန်
+android.home.show = ပင်မကို ပြရန်

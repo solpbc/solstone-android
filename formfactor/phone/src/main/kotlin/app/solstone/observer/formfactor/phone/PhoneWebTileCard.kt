@@ -183,8 +183,8 @@ internal fun PhoneWebTileCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = TILE_CHIP_DP.dp),
-            verticalAlignment = Alignment.Top,
+                .heightIn(min = tileGlyphLine(alone = TILE_CHIP_DP.dp)),
+            verticalAlignment = if (LocalTilePlace.current != null) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             TileChip(pin = pin, iconBytes = iconBytes, offline = offline)

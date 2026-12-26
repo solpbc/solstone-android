@@ -2835,3 +2835,5 @@ android.wear.hours.short = { $count ->
     [many] { $count } h
    *[other] { $count } h
     }
+android.home.hide = nascondi la schermata di inizio
+android.home.show = mostra la schermata di inizio

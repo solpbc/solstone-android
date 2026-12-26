@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages18(): Map<String, PhoneMessage> = mapOf(
+    "android.unknownjournal.whatanswered" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e77686174616e737765726564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "what answered"))),
+    "android.wear.not.yet" to PhoneMessage("m616e64726f69642e776561722e6e6f742e796574", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not yet"))),
     "android.wear.relay.notice.full" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e66756c6c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your watch → your phone → your journal. Google documents end-to-end encryption for its relay."))),
     "android.wear.relay.notice.short" to PhoneMessage("m616e64726f69642e776561722e72656c61792e6e6f746963652e73686f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "watch-to-phone delivery may use Google's encrypted relay when Bluetooth is unavailable."))),
     "android.webtile.bar.back" to PhoneMessage("m616e64726f69642e77656274696c652e6261722e6261636b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "back"))),

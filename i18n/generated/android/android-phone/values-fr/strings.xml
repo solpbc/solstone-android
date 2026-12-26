@@ -524,6 +524,8 @@
     <item quantity="many">"⁨%1$s⁩ de lueurs n’ont pas pu être ajoutées à ton journal et sont restées sur cet appareil."</item>
     <item quantity="other">"⁨%1$s⁩ lueurs n’ont pas pu être ajoutées à ton journal et sont restées sur cet appareil."</item>
   </plurals>
+  <string name="m616e64726f69642e686f6d652e68696465">"masquer l’accueil"</string>
+  <string name="m616e64726f69642e686f6d652e73686f77">"afficher l’accueil"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"ajouter à ton journal ?"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"ajouter à ton journal"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"l’app ajoute tout fichier que tu choisis ici ou partages depuis d’autres apps. ton journal détermine ce que c’est."</string>

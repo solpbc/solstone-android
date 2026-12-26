@@ -124,19 +124,26 @@ internal fun PhoneIntakeStatusRows(
     )
     if (ids.isEmpty()) return
     Spacer(Modifier.height(ShellMetrics.sectionSpacing))
-    Row(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            text = phoneText("android.intake.sofar"),
-            style = MaterialTheme.typography.bodySmall,
-            color = shellSecondaryInk,
-            modifier = Modifier.weight(1f).testTag("intakeHeading-soFar"),
-        )
-        Text(
-            text = phoneText("android.intake.lasttaken"),
-            style = MaterialTheme.typography.bodySmall,
-            color = shellSecondaryInk,
-            modifier = Modifier.weight(1f).testTag("intakeHeading-last"),
-        )
+    // A page heads its columns only once one of them has something in it.
+    val headed = !LocalStatusFillsPage.current || ids.any { id ->
+        formatStatusTotal(readings[id], intakeKind(id), system, locale) != null &&
+            formatLastTakenIn(readings[id], now, zone) != null
+    }
+    if (headed) {
+        Row(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                text = phoneText("android.intake.sofar"),
+                style = MaterialTheme.typography.bodySmall,
+                color = shellSecondaryInk,
+                modifier = Modifier.weight(1f).testTag("intakeHeading-soFar"),
+            )
+            Text(
+                text = phoneText("android.intake.lasttaken"),
+                style = MaterialTheme.typography.bodySmall,
+                color = shellSecondaryInk,
+                modifier = Modifier.weight(1f).testTag("intakeHeading-last"),
+            )
+        }
     }
     ids.forEach { sourceId ->
         PhoneIntakeStatusRow(

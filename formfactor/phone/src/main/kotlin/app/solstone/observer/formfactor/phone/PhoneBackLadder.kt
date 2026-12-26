@@ -22,8 +22,11 @@ fun PhoneBackLadder(
     onPopDetail: () -> Unit,
     pairingOpen: Boolean = false,
     onDismissPairing: () -> Unit = {},
+    twoSides: Boolean = false,
+    homeHidden: Boolean = false,
+    onShowHome: () -> Unit = {},
 ) {
-    val outcome = resolveBack(paneStates, detailStack, widthClass)
+    val outcome = resolveBack(paneStates, detailStack, widthClass, twoSides, homeHidden)
     PredictiveBackHandler(enabled = !pairingOpen && outcome.closesPane(PhonePane.JOURNAL)) { progress ->
         progress.collect()
         onClosePane(PhonePane.JOURNAL)
@@ -31,6 +34,13 @@ fun PhoneBackLadder(
     PredictiveBackHandler(enabled = !pairingOpen && outcome.closesPane(PhonePane.STATUS)) { progress ->
         progress.collect()
         onClosePane(PhonePane.STATUS)
+    }
+    // On one side settings is the drawer, which closes itself.
+    BackHandler(enabled = !pairingOpen && twoSides && outcome.closesPane(PhonePane.SHELF)) {
+        onClosePane(PhonePane.SHELF)
+    }
+    BackHandler(enabled = !pairingOpen && outcome is BackOutcome.ShowHome) {
+        onShowHome()
     }
     BackHandler(enabled = !pairingOpen && outcome.popsDetail) {
         onPopDetail()

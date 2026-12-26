@@ -164,6 +164,11 @@ val shellSurface: Color
     @Composable @ReadOnlyComposable
     get() = MaterialTheme.colorScheme.surfaceContainerHigh
 
+/** Between Home and what is beside it: the journal's own line, so its menu and this edge match. */
+val shellSideEdge: Color
+    @Composable @ReadOnlyComposable
+    get() = if (isDarkThemeGround) SolstoneColors.journalHairlineDark else SolstoneColors.journalHairline
+
 /** Secondary ink: sub-lines, values, anything read after the name. */
 val shellSecondaryInk: Color
     @Composable @ReadOnlyComposable

@@ -392,6 +392,8 @@ public final class Select {
             case "android.glow.state.save.failed.storage.full": return "m616e64726f69642e676c6f772e73746174652e736176652e6661696c65642e73746f726167652e66756c6c";
             case "android.glow.state.send.conflict": return "m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c696374";
             case "android.glow.state.send.conflict.count": return "m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c6963742e636f756e74";
+            case "android.home.hide": return "m616e64726f69642e686f6d652e68696465";
+            case "android.home.show": return "m616e64726f69642e686f6d652e73686f77";
             case "android.import.add.journal": return "m616e64726f69642e696d706f72742e6164642e6a6f75726e616c";
             case "android.import.add.journal.n2": return "m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32";
             case "android.import.adds.pdfs.audio.images.text": return "m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874";

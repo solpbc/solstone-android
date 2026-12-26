@@ -61,9 +61,8 @@ import app.solstone.observer.harness.SourceWish
  * source's glyph and its control share the top line, then the name in the brand face,
  * then the state (dot + word), then the state's own sub-line.
  *
- * 🔴 **Every tile fills its row** ([Modifier.fillMaxHeight] inside the grid's row), so
- * a row is one band rather than differently-sized cards top-aligned against each
- * other. That, plus a fixed column count, is what makes the deck a grid.
+ * Beside the journal every tile is as tall as its row ([PhoneTileRow]), so a row is one band
+ * rather than differently-sized cards. On one side a tile keeps its own height.
  */
 @Composable
 fun PhoneSourceTile(
@@ -145,7 +144,7 @@ fun PhoneSourceTile(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (earnsSwitch) 48.dp else 24.dp),
+                .heightIn(min = tileGlyphLine(alone = if (earnsSwitch) 48.dp else 24.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -184,6 +183,7 @@ fun PhoneSourceTile(
         }
         // The source name never breaks inside itself or clips: when its word is wider than the
         // tile under the largest text and display size, it is set smaller (§ source-name layout).
+        // Beside the journal it wraps between words first ([TileTextStep]).
         WholeWordText(
             text = label,
             style = MaterialTheme.typography.titleMedium,
@@ -192,13 +192,15 @@ fun PhoneSourceTile(
                 .padding(top = 6.dp)
                 .testTag("sourceLabel-${status.sourceId}"),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (remote == null) PhoneTileDot(effectiveState) else SharedMarker()
-            Spacer(Modifier.width(6.dp))
+        TileStateRow(
+            gap = 6.dp,
+            marker = { if (remote == null) PhoneTileDot(effectiveState) else SharedMarker() },
+        ) { words ->
             // Keep short state phrases like "ready to set up" on one line on narrow split tiles
             // without crushing font size below legible bounds; longer strings still wrap whole words.
             WholeWordText(
                 text = stateCopy,
+                modifier = words,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (remote != null) shellSecondaryInk else if (effectiveState == SourceState.NEEDS_ATTENTION) {
                     MaterialTheme.colorScheme.error
@@ -213,8 +215,8 @@ fun PhoneSourceTile(
                 text = subLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
-                maxLines = tileDescriptionLines(),
-                // A sub-line longer than the tile shows its cut; the source's own page shows all of it.
+                // A sub-line longer than a phone's tile shows its cut; the source's own page shows all of it.
+                maxLines = tileLines(alone = tileDescriptionLines()),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -241,12 +243,14 @@ internal fun PhoneTileSurface(
 ) {
     val hairline = shellHairline
     val surface = shellSurface
+    val place = LocalTilePlace.current
     Column(
         modifier
+            .opensOnTheRight(place?.tile)
             .fillMaxWidth()
             .fillMaxHeight()
             .heightIn(
-                min = if (dashed) ShellMetrics.utilTileMinHeight else ShellMetrics.tileMinHeight,
+                min = if (dashed && place == null) ShellMetrics.utilTileMinHeight else ShellMetrics.tileMinHeight,
             )
             .then(
                 if (dashed) {
@@ -257,7 +261,8 @@ internal fun PhoneTileSurface(
             )
             .clickable(onClick = onClick)
             .padding(ShellMetrics.tilePadding)
-            .then(if (bodyTestTag != null) Modifier.testTag(bodyTestTag) else Modifier),
+            .then(if (bodyTestTag != null) Modifier.testTag(bodyTestTag) else Modifier)
+            .asTallAsItsRow(place),
         // ⚠ A rhythm, not a height. `PhoneDeckSourceCheckTest` forbids any fixed
         // height in a tile so the tile always grows with the owner's text size, and an
         // arrangement satisfies that by construction rather than by review.

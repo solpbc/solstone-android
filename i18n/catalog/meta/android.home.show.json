@@ -1,0 +1,16 @@
+{
+  "description": "Spoken name of an X button on tablets and open folds",
+  "context": "Read aloud by a screen reader, never drawn. Home was tucked away and the journal has the whole width. The button brings Home back on the left. It is the opposite of android.home.hide, so the two should read as a pair.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "1eedd4b81dc760d3f95d3f7f9694b80e36ea12eb3edd5c193a98688ef954b89b",
+  "risk": "routine",
+  "auto_merge": true
+}

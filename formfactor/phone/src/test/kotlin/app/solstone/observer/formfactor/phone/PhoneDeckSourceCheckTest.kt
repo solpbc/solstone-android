@@ -195,8 +195,8 @@ class PhoneDeckSourceCheckTest {
         val allSourceText = sources.joinToString("\n") { it.readText() }
         val observerScreen = root.resolve("PhoneObserverScreen.kt").readText()
 
-        assertEquals(1, "windowAdaptiveInfo: WindowAdaptiveInfo".toRegex().findAll(allSourceText).count())
-        assertEquals(1, observerScreen.split("windowAdaptiveInfo = currentWindowAdaptiveInfo(").size - 1)
+        assertEquals(1, allSourceText.split(".windowPosture").size - 1)
+        assertEquals(1, observerScreen.split("currentWindowAdaptiveInfo(supportLargeAndXLargeWidth = true).windowPosture").size - 1)
 
         val handRolledApis = listOf(
             "WindowInfoTracker",

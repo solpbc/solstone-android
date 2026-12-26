@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -103,6 +104,7 @@ internal fun PaneFactRow(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    inset: Dp = ShellMetrics.surfacePadding,
     valueContent: (@Composable () -> Unit)? = null,
 ) {
     // Side by side while both fit; under large text the value takes the next line, so no word
@@ -111,7 +113,7 @@ internal fun PaneFactRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .padding(horizontal = ShellMetrics.surfacePadding, vertical = 8.dp),
+            .padding(horizontal = inset, vertical = 8.dp),
         start = {
             Text(
                 text = label,

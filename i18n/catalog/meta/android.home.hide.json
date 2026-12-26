@@ -1,0 +1,16 @@
+{
+  "description": "Spoken name of an icon button on tablets and open folds",
+  "context": "Read aloud by a screen reader, never drawn. Home, the app’s first screen, sits on the left with the journal on the right. The button tucks Home away so the journal has the whole width. Use the same word for home as the other home strings.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 80,
+  "source_revision": "e9a582e9222613e8a3adba6bc3303054f58ebeca57b8036b42016c7b488bcb43",
+  "risk": "routine",
+  "auto_merge": true
+}

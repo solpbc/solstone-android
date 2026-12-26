@@ -67,6 +67,12 @@ object SolstoneColors {
     /** A tile, a card, a grouped row on the dark ground. Warm sibling of [surfaceDarkLift]. */
     val darkSurface = Color(0xFF201D19)
 
+    /** The line beside the journal's own menu, drawn between Home and the journal. Decoration. */
+    val journalHairline = Color(0xFFECE3D0)
+
+    /** [journalHairline] on the dark ground. */
+    val journalHairlineDark = Color(0xFF484038)
+
     /** One step above [darkSurface]: a raised container, a bright surface. */
     val darkSurfaceRaised = Color(0xFF2B2721)
 

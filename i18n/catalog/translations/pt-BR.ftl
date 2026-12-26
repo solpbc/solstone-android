@@ -3311,3 +3311,5 @@ android.wear.hours.short = { $count ->
     [many] { $count } h
    *[other] { $count } h
     }
+android.home.hide = ocultar início
+android.home.show = mostrar início

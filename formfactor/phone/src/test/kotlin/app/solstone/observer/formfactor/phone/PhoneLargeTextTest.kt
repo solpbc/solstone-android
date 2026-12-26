@@ -26,6 +26,16 @@ class PhoneLargeTextTest {
     }
 
     @Test
+    fun besideTheJournalAWordShrinksToItsFloorBeforeItIsHyphenated() {
+        val steps = generateSequence(TileTextStep()) { nextTileTextStep(it, fontSizeSp = 20f) }.takeWhile { !it.hyphenate }.toList()
+        assertEquals(TileTextStep(factor = 1f), steps.first())
+        assertEquals(SMALLEST_TILE_WORD_SP, steps.last().factor * 20f, 0.01f)
+        assertTrue(steps.zipWithNext().all { (a, b) -> b.factor < a.factor })
+        val state = generateSequence(TileTextStep()) { nextTileTextStep(it, fontSizeSp = 14f) }.takeWhile { !it.hyphenate }.toList()
+        assertEquals(13f, state.last().factor * 14f, 0.01f, "text already near the floor goes one sp smaller first")
+    }
+
+    @Test
     fun aLabelAndValueStackOnlyWhenTheirLongestWordsCannotSitSideBySide() {
         assertEquals(RowFit.SIDE_BY_SIDE, rowFit(startMinPx = 200, endMinPx = 150, gapPx = 30, availablePx = 400))
         assertEquals(RowFit.STACKED, rowFit(startMinPx = 260, endMinPx = 150, gapPx = 30, availablePx = 400))

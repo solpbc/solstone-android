@@ -29,6 +29,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +46,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val shelfWidth = 360.dp
-private val shelfRowHorizontalPadding = 24.dp
+private val shelfRowHorizontalPadding: Dp
+    @Composable @ReadOnlyComposable
+    get() = if (LocalTitleInBar.current) ShellMetrics.screenMargin else 24.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,17 +105,19 @@ internal fun PhoneShelfContent(
             .fillMaxWidth()
             .semantics { paneTitle = spokenPaneTitle(PhonePane.SHELF) },
     ) {
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = headingText(PhonePane.SHELF).orEmpty(),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .padding(horizontal = shelfRowHorizontalPadding)
-                .semantics { heading() }
-                .testTag("shelfHeading"),
-        )
-        Spacer(Modifier.height(12.dp))
+        if (!LocalTitleInBar.current) {
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = headingText(PhonePane.SHELF).orEmpty(),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .padding(horizontal = shelfRowHorizontalPadding)
+                    .semantics { heading() }
+                    .testTag("shelfHeading"),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         PhoneShelfRow(
             text = phoneText("android.source.journal"),
             rowTag = "shelfRow-yourJournal",
@@ -280,7 +286,11 @@ private fun PhoneShelfRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = shelfRowHorizontalPadding),
+                modifier = Modifier.padding(
+                    start = shelfRowHorizontalPadding,
+                    // On a page the line ends where the other pages' rows do.
+                    end = if (LocalTitleInBar.current) shelfRowHorizontalPadding else 0.dp,
+                ),
                 thickness = ShellMetrics.hairline,
                 color = shellHairline,
             )

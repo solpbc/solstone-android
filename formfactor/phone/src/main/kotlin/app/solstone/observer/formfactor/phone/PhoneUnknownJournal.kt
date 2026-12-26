@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.solstone.core.identity.JournalMarkPresentation
 import app.solstone.core.pl.ClaimedJournalMark
@@ -66,6 +67,7 @@ internal class UnknownJournalsBinding(
 internal fun PhoneUnknownJournalRows(
     sightings: List<UnknownJournalSighting>,
     onOpen: (String?) -> Unit,
+    inset: Dp = ShellMetrics.surfacePadding,
 ) {
     sightings.forEach { sighting ->
         Row(
@@ -73,7 +75,7 @@ internal fun PhoneUnknownJournalRows(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clickable { onOpen(sighting.address) }
-                .padding(horizontal = ShellMetrics.surfacePadding, vertical = 4.dp)
+                .padding(horizontal = inset, vertical = 4.dp)
                 .testTag("unknownJournalRow-${sighting.address ?: "relay"}"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,

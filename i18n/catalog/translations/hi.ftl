@@ -2751,3 +2751,5 @@ android.wear.hours.short = { $count ->
     [one] { $count } घंटा
    *[other] { $count } घंटे
     }
+android.home.hide = होम छिपाएँ
+android.home.show = होम दिखाएँ

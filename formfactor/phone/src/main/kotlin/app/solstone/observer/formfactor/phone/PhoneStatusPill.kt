@@ -11,11 +11,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -92,10 +93,11 @@ fun <T> heldWhileCovered(value: T, covered: Boolean): T {
  * stays out of the way.
  */
 @Composable
-fun PhoneStatusPill(
+internal fun PhoneStatusPill(
     model: PhoneStatusModel,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    set: StatusWords? = null,
 ) {
     val now = LocalPhoneStatusNow.current.nowEpochMs()
     val zone = ZoneId.systemDefault()
@@ -143,43 +145,60 @@ fun PhoneStatusPill(
         modifier = modifier
             .testTag("statusPill")
             .heightIn(min = 34.dp)
-            .shellSurface(shellSurface, shellHairline, CircleShape)
+            .shellSurface(shellSurface, shellHairline, if (set == null) CircleShape else TWO_LINE_SHAPE)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .testTag(if (pulse) "statusPulse" else "statusDot")
-                    .size(12.dp)
-                    .alpha(if (pulse) pulseAlpha else 1f),
-            ) {
-                if (kind == StatusPillKind.IMPORT_REVIEW) {
-                    ImportStateMarker(kind = ImportMarkerKind.READY_TO_REVIEW)
-                } else {
-                    PhoneTileDot(mark = mark, color = dotColor)
-                }
+        Box(Modifier.padding(horizontal = STATUS_PILL_SIDE_PADDING, vertical = STATUS_PILL_VERTICAL_PADDING)) {
+            TileStateRow(
+                gap = STATUS_PILL_GAP,
+                marker = {
+                    Box(
+                        Modifier
+                            .testTag(if (pulse) "statusPulse" else "statusDot")
+                            .size(STATUS_PILL_DOT)
+                            .alpha(if (pulse) pulseAlpha else 1f),
+                    ) {
+                        if (kind == StatusPillKind.IMPORT_REVIEW) {
+                            ImportStateMarker(kind = ImportMarkerKind.READY_TO_REVIEW)
+                        } else {
+                            PhoneTileDot(mark = mark, color = dotColor)
+                        }
+                    }
+                },
+            ) { place ->
+                val style = statusPillTextStyle()
+                Text(
+                    text = set?.words ?: text,
+                    style = if (set == null) style else style.copy(lineHeight = set.lineHeight),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = place
+                        .then(set?.let { with(LocalDensity.current) { Modifier.padding(top = it.above.toDp(), bottom = it.below.toDp()) } } ?: Modifier)
+                        .testTag("statusState")
+                        .semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            stateDescription = text
+                        },
+                )
             }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium.merge(
-                    TextStyle(fontFeatureSettings = "tnum"),
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .padding(start = 7.dp)
-                    .testTag("statusState")
-                    .semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        stateDescription = text
-                    },
-            )
         }
     }
 }
+
+@Composable
+internal fun statusPillTextStyle(): TextStyle =
+    MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFeatureSettings = "tnum"))
+
+private val STATUS_PILL_SIDE_PADDING = 13.dp
+private val STATUS_PILL_DOT = 12.dp
+private val STATUS_PILL_GAP = 7.dp
+internal val STATUS_PILL_VERTICAL_PADDING = 6.dp
+
+/** What the pill puts beside its words. */
+internal val STATUS_PILL_AROUND_WORDS = STATUS_PILL_SIDE_PADDING * 2 + STATUS_PILL_DOT + STATUS_PILL_GAP
+
+/** On one line this is the pill's own round end. */
+private val TWO_LINE_SHAPE = RoundedCornerShape(22.dp)
 
 /** Only `syncing` pulses; every other state is still. */
 internal fun statusPillPulses(kind: StatusPillKind): Boolean = kind == StatusPillKind.SYNCING

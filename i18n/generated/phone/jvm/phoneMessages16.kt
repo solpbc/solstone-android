@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
+    "android.source.engine.stopped" to PhoneMessage("m616e64726f69642e736f757263652e656e67696e652e73746f70706564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake stopped unexpectedly."))),
+    "android.source.firstreceived" to PhoneMessage("m616e64726f69642e736f757263652e66697273747265636569766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "first received"))),
     "android.source.garmin.appmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e6170706d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone isn't on your watch anymore. install it from the Connect IQ Store to use it again."))),
     "android.source.garmin.connectmissing" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746d697373696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "solstone reaches your Garmin watch through the Garmin Connect app. install it and sign in to continue delivery."))),
     "android.source.garmin.connectold" to PhoneMessage("m616e64726f69642e736f757263652e6761726d696e2e636f6e6e6563746f6c64", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "update Garmin Connect to continue delivery."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
     "android.source.shared.triple" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e747269706c65", listOf(PhoneArgument("first", "string", ""), PhoneArgument("state", "string", ""), PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s · %3\$s"))),
     "android.source.source.needs.intake.restart" to PhoneMessage("m616e64726f69642e736f757263652e736f757263652e6e656564732e696e74616b652e72657374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this source needs intake to restart"))),
     "android.source.start.intake.again" to PhoneMessage("m616e64726f69642e736f757263652e73746172742e696e74616b652e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start intake again"))),
-    "android.source.state.label" to PhoneMessage("m616e64726f69642e736f757263652e73746174652e6c6162656c", listOf(PhoneArgument("label", "string", ""), PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s: %2\$s"))),
-    "android.source.statecopysubline" to PhoneMessage("m616e64726f69642e736f757263652e7374617465636f70797375626c696e65", listOf(PhoneArgument("statecopy", "string", ""), PhoneArgument("subline", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s. %2\$s"))),
 )

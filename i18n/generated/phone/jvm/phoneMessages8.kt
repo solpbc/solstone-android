@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
+    "android.import.tile.progress" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e70726f6772657373", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s of %2\$s"))),
+    "android.import.tile.progress.queued" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e70726f67726573732e717565756564", listOf(PhoneArgument("sent", "string", ""), PhoneArgument("total", "string", ""), PhoneArgument("queued", "cardinal", "ungrouped")), "queued", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s of %2\$s · %3\$s more waiting", "other" to "%1\$s of %2\$s · %3\$s more waiting"))),
     "android.import.tile.ready.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e72656164792e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s ready in your journal", "other" to "%1\$s ready in your journal"))),
     "android.import.tile.ready.to.review" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e72656164792e746f2e726576696577", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "ready to review"))),
     "android.import.tile.sending.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e73656e64696e672e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s file", "other" to "%1\$s files"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.journalmark.continue.anyway" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e616e79776179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue anyway"))),
     "android.journalmark.continue.pairing.without.verifying.journal" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e70616972696e672e776974686f75742e766572696679696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue pairing without verifying the journal mark"))),
     "android.journalmark.couldn.t.disconnect.phone.try" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't disconnect this phone. try again."))),
-    "android.journalmark.couldn.t.verify" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e766572696679", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't verify"))),
-    "android.journalmark.couldntsaveanswer" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e7473617665616e73776572", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save your answer. try again."))),
 )

@@ -489,6 +489,8 @@
     <item quantity="one">"⁨%1$s⁩ Glow konnte nicht zu deinem Journal hinzugefügt werden und blieb auf diesem Gerät."</item>
     <item quantity="other">"⁨%1$s⁩ Glows konnten nicht zu deinem Journal hinzugefügt werden und blieben auf diesem Gerät."</item>
   </plurals>
+  <string name="m616e64726f69642e686f6d652e68696465">"Start ausblenden"</string>
+  <string name="m616e64726f69642e686f6d652e73686f77">"Start einblenden"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"zu deinem Journal hinzufügen?"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"zu deinem Journal hinzufügen"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"jede Datei, die du hier wählst oder aus anderen Apps teilst, wird hinzugefügt. dein Journal erkennt, was sie ist."</string>

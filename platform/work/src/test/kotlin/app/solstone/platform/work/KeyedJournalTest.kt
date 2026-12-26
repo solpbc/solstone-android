@@ -337,6 +337,39 @@ class KeyedJournalTest {
         assertFailsWith<IOException> { fenced.browser() }
     }
 
+    /** A page may stay up after its connection ends only when nothing says the pairing ended too. */
+    @Test fun onlyALostConnectionCountsAsDropped() {
+        val dropped = Fake().adopt()
+        assertFalse(dropped.isDropped())
+        dropped.close()
+        assertTrue(dropped.isDropped())
+
+        val refused = Fake()
+        refused.adopt().let {
+            refused.removed = true
+            it.close()
+            assertFalse(it.isDropped())
+            assertTrue(state.acknowledge(assertIs<KeyedJournal.Removed>(live())))
+        }
+        // The answer can come while the connection is being taken down.
+        val refusedLate = Fake()
+        refusedLate.destroy = { refusedLate.removed = true }
+        refusedLate.adopt().let {
+            it.close()
+            assertFalse(it.isDropped())
+            assertTrue(state.acknowledge(assertIs<KeyedJournal.Removed>(live())))
+        }
+        val damaged = Fake()
+        damaged.adopt().let {
+            damaged.intact = false
+            it.close()
+            assertFalse(it.isDropped())
+        }
+        val unpaired = Fake().adopt()
+        runCatching { unpaired.deleteAndRetire() }
+        assertFalse(unpaired.isDropped())
+    }
+
     @Test fun streamingAndUploadSkipPerChunkAndPostReplyPoisonChecks() {
         val fake = Fake().apply {
             chunkCount = 100

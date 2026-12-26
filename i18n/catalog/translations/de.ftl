@@ -2766,3 +2766,5 @@ android.wear.hours.short = { $count ->
     [one] { $count } h
    *[other] { $count } h
     }
+android.home.hide = Start ausblenden
+android.home.show = Start einblenden

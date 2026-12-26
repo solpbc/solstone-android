@@ -69,11 +69,18 @@ fun PhoneShell(
     drawerState: DrawerState = rememberDrawerState(DrawerValue.Closed),
     shelfOpen: Boolean = false,
     showJournalPill: Boolean = true,
+    besideJournal: Boolean = false,
     drawerContent: @Composable ColumnScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit = { PhoneShellDefaultContent() },
 ) {
     PhoneTheme {
-        val gestureInsets = WindowInsets.safeGestures
+        // Beside the journal nothing slides in from the edge, so Home keeps the drawer's gesture
+        // margin for its tiles.
+        val gestureInsets = if (besideJournal) {
+            WindowInsets.safeGestures.only(WindowInsetsSides.Bottom)
+        } else {
+            WindowInsets.safeGestures
+        }
         ModalNavigationDrawer(
             drawerContent = {
                 PhoneShelfSheet(
@@ -83,7 +90,7 @@ fun PhoneShell(
                 )
             },
             drawerState = drawerState,
-            gesturesEnabled = true,
+            gesturesEnabled = !besideJournal,
         ) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),

@@ -3,26 +3,39 @@
 
 package app.solstone.observer.formfactor.phone
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import app.solstone.core.i18n.phoneLocale
 import app.solstone.core.i18n.wordSafeBreaks
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Under the largest text and display size, a word wider than its slot is broken letter by
@@ -63,6 +76,74 @@ internal fun breaksInsideAWord(text: String, lineEnds: List<Int>, overflowedWidt
 }
 
 /**
+ * Home's width while the journal rests beside it, and null on one side. Its tiles are narrower than
+ * a phone's, so [WholeWordText] takes the steps of [TileTextStep] there; a phone keeps its tile.
+ */
+internal val LocalHomeBesideJournal = compositionLocalOf<Dp?> { null }
+
+/** The smallest a tile's name is set beside the journal before a word is hyphenated instead. */
+internal const val SMALLEST_TILE_WORD_SP = 15f
+
+/**
+ * How a tile's text is set beside the journal. It wraps between words at its own size first; a word
+ * still too wide is set smaller, down to [SMALLEST_TILE_WORD_SP], or one sp smaller where the text
+ * already starts near that; one still too wide then breaks where its language hyphenates.
+ */
+internal data class TileTextStep(val factor: Float = 1f, val hyphenate: Boolean = false)
+
+/** The step after [step] for text of [fontSizeSp] that still breaks a word, or [step] at the last. */
+internal fun nextTileTextStep(step: TileTextStep, fontSizeSp: Float): TileTextStep {
+    val smallest = minOf(SMALLEST_TILE_WORD_SP, fontSizeSp - 1f) / fontSizeSp
+    return when {
+        step.factor > smallest -> step.copy(factor = (step.factor * 0.95f).coerceAtLeast(smallest))
+        else -> step.copy(hyphenate = true)
+    }
+}
+
+@Composable
+private fun SteppedTileText(
+    text: String,
+    homeWidth: Dp,
+    style: TextStyle,
+    modifier: Modifier,
+    color: Color,
+    maxLines: Int,
+    overflow: TextOverflow,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    val locale = phoneLocale()
+    var step by remember(text, style, homeWidth, fontScale, locale) { mutableStateOf(TileTextStep()) }
+    // Balanced lines, so a second line never holds one leftover character or syllable.
+    val balanced = style.copy(lineBreak = LineBreak.Heading)
+    val smaller = if (step.factor < 1f) {
+        balanced.copy(
+            fontSize = style.fontSize * step.factor,
+            lineHeight = if (style.lineHeight.isSpecified) style.lineHeight * step.factor else style.lineHeight,
+        )
+    } else {
+        balanced
+    }
+    Text(
+        text = text,
+        modifier = modifier,
+        style = if (step.hyphenate) {
+            smaller.copy(hyphens = Hyphens.Auto, localeList = LocaleList(locale.toLanguageTag()))
+        } else {
+            smaller
+        },
+        color = color,
+        maxLines = maxLines,
+        overflow = overflow,
+        onTextLayout = { layout ->
+            val ends = (0 until layout.lineCount).map { layout.getLineEnd(it) }
+            if (!step.hyphenate && breaksInsideAWord(text, ends, layout.didOverflowWidth, locale)) {
+                step = nextTileTextStep(step, style.fontSize.value)
+            }
+        },
+    )
+}
+
+/**
  * Text that never breaks inside a word. ⚠ Judged from the real layout, not a measurement made
  * beside it: Android scales large text non-linearly, and a computed size still came out too wide
  * (`screen/shots`). When the layout breaks a word, the size steps down and the text lays out again.
@@ -79,6 +160,11 @@ internal fun WholeWordText(
     preferSingleLineMinFactor: Float? = null,
 ) {
     val resolved = LocalTextStyle.current.merge(style)
+    val homeWidth = LocalHomeBesideJournal.current
+    if (homeWidth != null && resolved.fontSize.isSp) {
+        SteppedTileText(text, homeWidth, resolved, modifier, color, maxLines, overflow)
+        return
+    }
     val fontScale = LocalDensity.current.fontScale
     val configuration = LocalConfiguration.current
     val screenWidthDp = configuration.screenWidthDp
@@ -125,6 +211,22 @@ internal fun WholeWordText(
  */
 @Composable
 internal fun tileDescriptionLines(): Int = if (LocalDensity.current.fontScale >= 1.3f) 5 else 3
+
+/**
+ * A tile's state: its mark, then its words. Beside the journal the words often take two lines, and
+ * the mark stays with the first.
+ */
+@Composable
+internal fun TileStateRow(gap: Dp, marker: @Composable () -> Unit, words: @Composable (Modifier) -> Unit) {
+    val besideJournal = LocalHomeBesideJournal.current != null
+    // From a line's baseline up to the middle of its letters.
+    val toMiddle = with(LocalDensity.current) { (MaterialTheme.typography.bodyMedium.fontSize.toPx() * 0.36f).roundToInt() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(if (besideJournal) Modifier.alignBy { it.measuredHeight / 2 + toMiddle } else Modifier) { marker() }
+        Spacer(Modifier.width(gap))
+        words(if (besideJournal) Modifier.alignByBaseline() else Modifier)
+    }
+}
 
 /**
  * A label and its value or control: side by side while both fit, otherwise the label takes its own

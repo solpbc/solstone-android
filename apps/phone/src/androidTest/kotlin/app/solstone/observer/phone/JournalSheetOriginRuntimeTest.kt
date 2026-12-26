@@ -87,7 +87,7 @@ class JournalSheetOriginRuntimeTest {
     private val keeper = JournalBrowserOriginKeeper(MemoryOriginStore())
     private var upstreamFactory: () -> JournalBrowserUpstream = { LiveChannelUpstream(streamsOpened) }
 
-    private class MemoryOriginStore : JournalBrowserOriginStore {
+    internal class MemoryOriginStore : JournalBrowserOriginStore {
         @Volatile var record: JournalBrowserOriginRecord? = null
         override fun read() = record
         override fun write(record: JournalBrowserOriginRecord) { this.record = record }
@@ -623,30 +623,8 @@ class JournalSheetOriginRuntimeTest {
         }
     }
 
-    private fun committedSnapshot(): PairingGraphSnapshot.Committed {
-        val home = PairedHome(
-            instanceId = "test-instance",
-            homeLabel = "Test Journal",
-            relayOrigin = null,
-            caChainFingerprint = "ca-fp",
-            clientCertFingerprint = "client-fp",
-            observerHandle = "obs-1",
-            deviceToken = null,
-            expiresAt = null,
-            state = IdentityState.PAIRED,
-        )
-        return PairingGraphSnapshot.Committed(
-            sequenceNumber = 1L,
-            revisions = GraphRevisions(1L, 1L, 1L),
-            home = home,
-            hasDirectEndpoint = false,
-            directAssociated = false,
-            relayLiveEligible = false,
-        )
-    }
-
     /** A page holding the journal's live channel open, and the channel itself. */
-    private class LiveChannelUpstream(private val streamsOpened: AtomicInteger) : JournalBrowserUpstream {
+    internal class LiveChannelUpstream(private val streamsOpened: AtomicInteger) : JournalBrowserUpstream {
         private val closed = CountDownLatch(1)
         override val isPoisoned: Boolean get() = false
 
@@ -699,7 +677,7 @@ class JournalSheetOriginRuntimeTest {
     }
 
     /** Another app spinning on `bind()` for the port, counting every connection it is handed. */
-    private class Squatter(private val port: Int) : AutoCloseable {
+    internal class Squatter(private val port: Int) : AutoCloseable {
         val received = AtomicInteger(0)
         val heads = CopyOnWriteArrayList<String>()
         val bound = AtomicBoolean(false)
@@ -712,12 +690,14 @@ class JournalSheetOriginRuntimeTest {
         private fun run() {
             var server: ServerSocket? = null
             while (running.get() && server == null) {
+                val tried = ServerSocket()
                 server = try {
-                    ServerSocket().apply {
-                        reuseAddress = true
-                        bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port))
-                    }
+                    tried.reuseAddress = true
+                    tried.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port))
+                    tried
                 } catch (_: IOException) {
+                    // Thousands of tries a second, left open, use up every file handle the app has.
+                    tried.close()
                     null
                 }
             }
@@ -748,6 +728,30 @@ class JournalSheetOriginRuntimeTest {
         override fun close() {
             running.set(false)
             thread.join(5_000)
+        }
+    }
+
+    internal companion object {
+        fun committedSnapshot(): PairingGraphSnapshot.Committed {
+            val home = PairedHome(
+                instanceId = "test-instance",
+                homeLabel = "Test Journal",
+                relayOrigin = null,
+                caChainFingerprint = "ca-fp",
+                clientCertFingerprint = "client-fp",
+                observerHandle = "obs-1",
+                deviceToken = null,
+                expiresAt = null,
+                state = IdentityState.PAIRED,
+            )
+            return PairingGraphSnapshot.Committed(
+                sequenceNumber = 1L,
+                revisions = GraphRevisions(1L, 1L, 1L),
+                home = home,
+                hasDirectEndpoint = false,
+                directAssociated = false,
+                relayLiveEligible = false,
+            )
         }
     }
 }

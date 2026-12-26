@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.migration.replacing.one.devices" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7265706c6163696e672e6f6e652e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "is this replacing one of your devices?"))),
+    "android.migration.saved.connection.unavailable" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e73617665642e636f6e6e656374696f6e2e756e617661696c61626c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saved connection unavailable"))),
     "android.migration.saving.choice" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e736176696e672e63686f696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "saving your choice"))),
     "android.migration.technical.details" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e746563686e6963616c2e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "technical details"))),
     "android.migration.that.device.no.longer.listed" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e746861742e6465766963652e6e6f2e6c6f6e6765722e6c6973746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "that device is no longer listed in your journal. choose another device, or keep both."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.pairing.approval.abandonbody" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e6162616e646f6e626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "starting over clears this unfinished pairing here. you'll need a new link from your journal."))),
     "android.pairing.approval.again" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair again"))),
     "android.pairing.approval.checking" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636865636b696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking the connection…"))),
-    "android.pairing.approval.compare" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6d70617265", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "compare both pictures, their colors and angles, and both words with the mark in your journal's network view."))),
-    "android.pairing.approval.confirm" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636f6e6669726d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "confirm the mark"))),
 )

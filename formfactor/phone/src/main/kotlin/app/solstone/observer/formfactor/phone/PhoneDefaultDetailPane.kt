@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -160,7 +161,7 @@ private fun PhoneDefaultDetailFailure(
         onRefreshStatus?.let { refresh ->
             TextButton(
                 onClick = refresh,
-                modifier = Modifier.testTag("phoneDefaultDetailFailedRetry"),
+                modifier = Modifier.startsOnPageEdge().testTag("phoneDefaultDetailFailedRetry"),
             ) {
                 // ⛔ `try now`, not `try again`: iOS ships this control as `try now`
                     // (SourceVocabulary), and a second word for one control on a
@@ -206,10 +207,12 @@ private fun PhoneDefaultStatusPane(
     PhonePaneScaffold(
         modifier = modifier.semantics { paneTitle = spokenPaneTitle(PhonePane.STATUS) },
     ) {
-        PaneSectionTitle(
-            text = headingText(PhonePane.STATUS).orEmpty(),
-            modifier = Modifier.testTag("phoneDefaultStatusHeading"),
-        )
-        content()
+        if (!LocalTitleInBar.current) {
+            PaneSectionTitle(
+                text = headingText(PhonePane.STATUS).orEmpty(),
+                modifier = Modifier.testTag("phoneDefaultStatusHeading"),
+            )
+        }
+        CompositionLocalProvider(LocalStatusFillsPage provides true) { content() }
     }
 }

@@ -5,27 +5,33 @@ package app.solstone.observer.formfactor.phone
 
 import app.solstone.core.i18n.phoneText
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.Posture
-import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -45,13 +52,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.window.core.layout.WindowSizeClass
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.solstone.core.identity.JournalMarkPresentation
 import app.solstone.observer.harness.LoadState
 import app.solstone.observer.harness.SourceWish
 import app.solstone.observer.harness.SourcesReadModel
 import java.time.LocalTime
 import android.view.HapticFeedbackConstants
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -59,14 +69,6 @@ import kotlinx.coroutines.launch
 private val UP_CONTENT_DESCRIPTION get() = phoneText("android.phone.up")
 private val SHELF_CONTENT_DESCRIPTION get() = phoneText("android.shelf.settings")
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
-private val permanentDeckValue = ThreePaneScaffoldValue(
-    PaneAdaptedValue.Expanded,
-    PaneAdaptedValue.Expanded,
-    PaneAdaptedValue.Hidden,
-)
-
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun PhoneObserverScreen(
     loadState: LoadState<SourcesReadModel>,
@@ -127,6 +129,7 @@ fun PhoneObserverScreen(
     modifier: Modifier = Modifier,
     initial: PhoneRouteStack = PhoneRouteStack.Empty,
     incomingDetail: Pair<Long, PhoneRoute>? = null,
+    incomingClosesJournal: Boolean = false,
     initialShelfOpen: Boolean = false,
     initialStatusOpen: Boolean = false,
     version: String = "",
@@ -135,10 +138,13 @@ fun PhoneObserverScreen(
     paneStatus: PhoneStatusModel? = status,
     onStatusContentVisible: (Boolean) -> Unit = {},
     onDashboardLock: (() -> Unit)? = null,
+    journalRests: Boolean = false,
+    journalAsked: Long = 0,
+    onJournalRest: () -> Unit = {},
+    onJournalLeave: () -> Unit = {},
+    onBackAtHome: () -> Unit = {},
+    journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
-    val windowAdaptiveInfo = currentWindowAdaptiveInfo(
-        supportLargeAndXLargeWidth = true,
-    )
     PhoneObserverScreen(
         loadState = loadState,
         status = status,
@@ -199,24 +205,30 @@ fun PhoneObserverScreen(
         modifier = modifier,
         initial = initial,
         incomingDetail = incomingDetail,
+        incomingClosesJournal = incomingClosesJournal,
         initialShelfOpen = initialShelfOpen,
         initialStatusOpen = initialStatusOpen,
         version = version,
-        windowAdaptiveInfo = captureWidthDp?.let { widthDp ->
-            WindowAdaptiveInfo(
-                windowSizeClass = WindowSizeClass(widthDp, CAPTURE_HEIGHT_DP),
-                windowPosture = Posture(),
-            )
-        } ?: windowAdaptiveInfo,
+        captureWidthDp = captureWidthDp,
+        posture = if (captureWidthDp != null) {
+            Posture()
+        } else {
+            currentWindowAdaptiveInfo(supportLargeAndXLargeWidth = true).windowPosture
+        },
         onConfirmMark = onConfirmMark,
         paneStatus = paneStatus,
         onStatusContentVisible = onStatusContentVisible,
+        journalRests = journalRests,
+        journalAsked = journalAsked,
+        onJournalRest = onJournalRest,
+        onJournalLeave = onJournalLeave,
+        onBackAtHome = onBackAtHome,
+        journal = journal,
     )
 }
 
-private const val CAPTURE_HEIGHT_DP = 800
+private const val CAPTURE_HEIGHT_DP = 800f
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 internal fun PhoneObserverScreen(
     loadState: LoadState<SourcesReadModel>,
@@ -277,33 +289,257 @@ internal fun PhoneObserverScreen(
     modifier: Modifier = Modifier,
     initial: PhoneRouteStack = PhoneRouteStack.Empty,
     incomingDetail: Pair<Long, PhoneRoute>? = null,
+    incomingClosesJournal: Boolean = false,
     initialShelfOpen: Boolean = false,
     initialStatusOpen: Boolean = false,
     version: String = "",
-    windowAdaptiveInfo: WindowAdaptiveInfo,
+    posture: Posture,
+    captureWidthDp: Int? = null,
     onConfirmMark: () -> Unit,
     paneStatus: PhoneStatusModel? = status,
     onStatusContentVisible: (Boolean) -> Unit = {},
     onDashboardLock: (() -> Unit)? = null,
+    journalRests: Boolean = false,
+    journalAsked: Long = 0,
+    onJournalRest: () -> Unit = {},
+    onJournalLeave: () -> Unit = {},
+    onBackAtHome: () -> Unit = {},
+    journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
+    val density = LocalDensity.current
+    PhoneTheme {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The window's real size, from the layout. A keyboard doesn't change it.
+            val widthDp = captureWidthDp?.toFloat() ?: maxWidth.value
+            val sides = planPhoneSides(
+                widthDp = widthDp,
+                heightDp = if (captureWidthDp != null) CAPTURE_HEIGHT_DP else maxHeight.value,
+                fontScale = density.fontScale,
+                leftInsetDp = with(density) { WindowInsets.safeDrawing.getLeft(density, LayoutDirection.Ltr).toDp().value },
+                crease = posture.crease(density),
+            ).let { plan ->
+                // A capture can ask for a wider window than the one it's in. Both sides still show then.
+                val fits = maxWidth.value / widthDp
+                if (plan !is PhoneSides.Two || captureWidthDp == null || fits >= 1f) return@let plan
+                PhoneSides.Two(plan.home * fits, plan.gap * fits, plan.right * fits)
+            }
+            PhoneObserverSides(
+                sides = sides,
+                widthClass = classifyWindowWidth(widthDp.toInt()),
+                loadState = loadState,
+                status = status,
+                waiting = waiting,
+                defaultDetailStatus = defaultDetailStatus,
+                onRefreshStatus = onRefreshStatus,
+                onToggle = onToggle,
+                onStartObserving = onStartObserving,
+                onGrantPermissions = onGrantPermissions,
+                onConnectJournal = onConnectJournal,
+                onOpenJournal = onOpenJournal,
+                onSetOneUp = onSetOneUp,
+                onAlreadyHaveOne = onAlreadyHaveOne,
+                journalPaired = journalPaired,
+                journalMarkPresentation = journalMarkPresentation,
+                journalSheetOpen = journalSheetOpen,
+                pairingOpen = pairingOpen,
+                onDismissPairing = onDismissPairing,
+                journalFacts = journalFacts,
+                hapticsEnabled = hapticsEnabled,
+                notificationsEnabled = notificationsEnabled,
+                journalNotificationRow = journalNotificationRow,
+                onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
+                journalPushOn = journalPushOn,
+                onJournalPushChange = onJournalPushChange,
+                journalDeliveredBy = journalDeliveredBy,
+                loadEventLog = loadEventLog,
+                problemReports = problemReports,
+                journalMutationFailed = journalMutationFailed,
+                journalMutationFromThisDevice = journalMutationFromThisDevice,
+                notificationTestFailed = notificationTestFailed,
+                notificationTestSent = notificationTestSent,
+                appNotificationsAllowed = appNotificationsAllowed,
+                journalChannelBlocked = journalChannelBlocked,
+                noticeTablet = noticeTablet,
+                showWelcome = showWelcome,
+                onStartLocal = onStartLocal,
+                onHapticsChanged = onHapticsChanged,
+                onCheckConnection = onCheckConnection,
+                onForgetJournal = onForgetJournal,
+                onUnpairThisDevice = onUnpairThisDevice,
+                deviceChoicePending = deviceChoicePending,
+                onDeviceChoice = onDeviceChoice,
+                onOpenNotificationSettings = onOpenNotificationSettings,
+                onSendTestNotification = onSendTestNotification,
+                onReportProblem = onReportProblem,
+                onSaveProblemReport = onSaveProblemReport,
+                onCopyAbout = onCopyAbout,
+                aboutBlock = aboutBlock,
+                onAboutOpened = onAboutOpened,
+                onManageLocalStorage = onManageLocalStorage,
+                onOpenLocationSettings = onOpenLocationSettings,
+                onRetryAudioOff = onRetryAudioOff,
+                onDismissScreenFailure = onDismissScreenFailure,
+                technicalDetailsRequest = technicalDetailsRequest,
+                extraSourceIds = extraSourceIds,
+                modifier = modifier,
+                initial = initial,
+                incomingDetail = incomingDetail,
+                incomingClosesJournal = incomingClosesJournal,
+                initialShelfOpen = initialShelfOpen,
+                initialStatusOpen = initialStatusOpen,
+                version = version,
+                onConfirmMark = onConfirmMark,
+                paneStatus = paneStatus,
+                onStatusContentVisible = onStatusContentVisible,
+                onDashboardLock = onDashboardLock,
+                journalRests = journalRests,
+                journalAsked = journalAsked,
+                onJournalRest = onJournalRest,
+                onJournalLeave = onJournalLeave,
+                onBackAtHome = onBackAtHome,
+                journal = journal,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhoneObserverSides(
+    sides: PhoneSides,
+    widthClass: WidthClass,
+    loadState: LoadState<SourcesReadModel>,
+    status: PhoneStatusModel?,
+    waiting: List<app.solstone.observer.harness.SourceStatus>,
+    defaultDetailStatus: PhoneDefaultDetailStatus,
+    onRefreshStatus: (() -> Unit)?,
+    onToggle: (String, SourceWish) -> Unit,
+    onStartObserving: () -> Unit,
+    onGrantPermissions: (String) -> Unit,
+    onConnectJournal: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onSetOneUp: () -> Unit,
+    onAlreadyHaveOne: () -> Unit,
+    journalPaired: Boolean,
+    journalMarkPresentation: JournalMarkPresentation,
+    journalSheetOpen: Boolean,
+    pairingOpen: Boolean,
+    onDismissPairing: () -> Unit,
+    journalFacts: PhoneJournalFacts,
+    hapticsEnabled: Boolean,
+    notificationsEnabled: Boolean,
+    journalNotificationRow: PhoneJournalNotificationRow?,
+    onChooseJournalDeliveryApp: () -> Unit,
+    journalPushOn: Boolean,
+    onJournalPushChange: (Boolean) -> Unit,
+    journalDeliveredBy: String?,
+    loadEventLog: suspend () -> String,
+    problemReports: List<String>,
+    journalMutationFailed: Boolean,
+    journalMutationFromThisDevice: Boolean,
+    notificationTestFailed: Boolean,
+    notificationTestSent: Boolean,
+    appNotificationsAllowed: Boolean,
+    journalChannelBlocked: Boolean,
+    noticeTablet: Boolean,
+    showWelcome: Boolean,
+    onStartLocal: () -> Unit,
+    onHapticsChanged: (Boolean) -> Unit,
+    onCheckConnection: () -> Unit,
+    onForgetJournal: () -> Unit,
+    onUnpairThisDevice: () -> Unit,
+    deviceChoicePending: Boolean,
+    onDeviceChoice: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onSendTestNotification: () -> Unit,
+    onReportProblem: () -> Unit,
+    onSaveProblemReport: () -> Unit,
+    onCopyAbout: (String) -> Boolean,
+    aboutBlock: String?,
+    onAboutOpened: () -> Unit,
+    onManageLocalStorage: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
+    onRetryAudioOff: () -> Unit,
+    onDismissScreenFailure: () -> Unit,
+    technicalDetailsRequest: Long,
+    extraSourceIds: List<String>,
+    modifier: Modifier,
+    initial: PhoneRouteStack,
+    incomingDetail: Pair<Long, PhoneRoute>?,
+    incomingClosesJournal: Boolean,
+    initialShelfOpen: Boolean,
+    initialStatusOpen: Boolean,
+    version: String,
+    onConfirmMark: () -> Unit,
+    paneStatus: PhoneStatusModel?,
+    onStatusContentVisible: (Boolean) -> Unit,
+    onDashboardLock: (() -> Unit)?,
+    journalRests: Boolean,
+    journalAsked: Long,
+    onJournalRest: () -> Unit,
+    onJournalLeave: () -> Unit,
+    onBackAtHome: () -> Unit,
+    journal: @Composable (PhoneJournalPlace) -> Unit,
+) {
+    val two = sides is PhoneSides.Two
     var paneStates by rememberPaneStates(
         initial = PaneStates.Empty
             .let { if (initialShelfOpen) it.open(PhonePane.SHELF) else it }
             .let { if (initialStatusOpen) it.open(PhonePane.STATUS) else it },
     )
     var detailStack by rememberPhoneRouteStack(initial)
+    var memory by rememberSaveable(stateSaver = PhoneSidesMemorySaver) { mutableStateOf(PhoneSidesMemory()) }
+    var leavingJournal by remember { mutableStateOf(false) }
+    // Settled before anything below reads it, so a fold never draws one frame of the wrong side.
+    if (memory.two != two) {
+        val crossed = crossPhoneSides(memory, PhoneOpenPages(paneStates, detailStack), two, journalSheetOpen, journalRests)
+        memory = crossed.memory
+        paneStates = crossed.pages.panes
+        detailStack = crossed.pages.stack
+        leavingJournal = !crossed.journalStays && journalSheetOpen
+    }
+    val pages = PhoneOpenPages(paneStates, detailStack)
+    memory.forgetParkedUnless(pages).let { if (it != memory) memory = it }
+    LaunchedEffect(leavingJournal) {
+        if (leavingJournal) {
+            onJournalLeave()
+            leavingJournal = false
+        }
+    }
+    val rest by rememberUpdatedState(onJournalRest)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(two, journalRests, journalSheetOpen, pairingOpen, lifecycle) {
+        if (two && journalRests && !journalSheetOpen && !pairingOpen) {
+            // Nothing recomposes with the screen off, but a wait goes on.
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Home draws first: making the web view holds up the main thread.
+                repeat(2) { withFrameNanos { } }
+                // One that was just opened can still go without having shown, so it's asked until one does.
+                while (true) {
+                    rest()
+                    delay(1_000)
+                }
+            }
+        }
+    }
     LaunchedEffect(technicalDetailsRequest) {
         if (technicalDetailsRequest > 0) {
             detailStack = detailStack.pushInDetail(PhoneRoute.TechnicalDetails)
         }
     }
     val drawerState = rememberDrawerState(
-        if (initialShelfOpen) DrawerValue.Open else DrawerValue.Closed,
+        if (initialShelfOpen && !two) DrawerValue.Open else DrawerValue.Closed,
     )
+    val sheetOpenNow by rememberUpdatedState(journalSheetOpen)
     LaunchedEffect(incomingDetail) {
         incomingDetail?.let { (_, route) ->
+            // Sent while the journal still rested beside Home, it can arrive after a fold has put
+            // the journal over Home, where the page would open behind it.
+            // The shape last drawn, not the one this effect started under.
+            if (incomingClosesJournal && memory.two == false && sheetOpenNow) leavingJournal = true
             paneStates = PaneStates.Empty
-            drawerState.close()
+            memory = memory.copy(touchedRight = true)
+            // Closing takes a frame even when it is closed, and a fold can land in that frame.
+            if (drawerState.targetValue == DrawerValue.Open) drawerState.close()
             detailStack = detailStack.showInDetail(route)
         }
     }
@@ -320,13 +556,12 @@ internal fun PhoneObserverScreen(
     val openerFocusRequester = remember { FocusRequester() }
     val journalFocusRequester = remember { FocusRequester() }
     val firstShelfRowFocusRequester = remember { FocusRequester() }
+    val homeFocus = remember { PhoneHomeFocus() }
+    val hideHomeFocusRequester = remember { FocusRequester() }
+    val showHomeFocusRequester = remember { FocusRequester() }
+    val closeTopFocusRequester = remember { FocusRequester() }
+    val rightFocusRequester = remember { FocusRequester() }
     val hour = remember { LocalTime.now().hour }
-    val minWidthDp = windowAdaptiveInfo
-        .windowSizeClass
-        .minWidthDp
-    val widthClass = classifyWindowWidth(minWidthDp)
-    val directive = calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(windowAdaptiveInfo)
-    val deckWidth = deckPaneWidth(widthClass)
     val deckGridState = rememberLazyGridState()
     // 🔴 The deck opens at its top, or where the owner left it after a restore, never wherever
     // the load happened to leave it. `import` and `add more` render while the sources load, and a
@@ -348,20 +583,74 @@ internal fun PhoneObserverScreen(
         deckOpening.awaitingSources = false
         deckGridState.requestScrollToItem(deckOpening.index, deckOpening.offset)
     }
-    val renderSplit = widthClass != WidthClass.COMPACT && shouldRenderSplit(
-        maxHorizontalPartitions = directive.maxHorizontalPartitions,
-        deckPaneWidthDp = deckWidth.value.toInt(),
-    )
+    val homeHidden = two && memory.homeHidden
     val statusOpen = paneStates.isOpen(PhonePane.STATUS)
     val shelfOpen = paneStates.isOpen(PhonePane.SHELF)
     val paneModel = paneStatus ?: status
     val top = detailStack.toList().lastOrNull()
+    val onTop = two && !pages.isEmpty
+    // Something picked on Home replaces what is on top of the journal. Focus goes back to what
+    // opened it once it closes.
+    fun openFromHome(next: PhoneOpenPages) {
+        if (two) {
+            homeFocus.opening()
+            memory = memory.copy(touchedRight = true)
+            paneStates = next.panes
+        }
+        detailStack = next.stack
+    }
+    fun openFromHome(route: PhoneRoute) = openFromHome(PhoneOpenPages(stack = PhoneRouteStack.Empty.showInDetail(route)))
+    // A page opened from inside another keeps its way back there when it has the side to itself.
+    fun openFromPage(route: PhoneRoute) {
+        detailStack = if (two && top != null) detailStack.pushInDetail(route) else detailStack.showInDetail(route)
+    }
+    fun closeTop() {
+        paneStates = PaneStates.Empty
+        detailStack = PhoneRouteStack.Empty
+    }
+    var askedBefore by remember { mutableStateOf(journalAsked) }
+    var onTopBefore by remember { mutableStateOf(onTop) }
+    // From asking for the journal until it has focus.
+    var goingToJournal by remember { mutableStateOf(false) }
+    LaunchedEffect(onTop) {
+        if (onTop) {
+            goingToJournal = false
+            runCatching { closeTopFocusRequester.requestFocus() }
+        } else if (onTopBefore && two && !goingToJournal && askedBefore == journalAsked) {
+            // However else it closed, focus goes back to what opened it.
+            runCatching { homeFocus.giveBack() }
+        }
+        onTopBefore = onTop
+    }
+    LaunchedEffect(journalAsked) {
+        val asked = askedBefore != journalAsked
+        askedBefore = journalAsked
+        if (asked && two) {
+            goingToJournal = true
+            closeTop()
+            memory = memory.copy(touchedRight = true)
+        }
+    }
+    LaunchedEffect(goingToJournal, onTop) {
+        // The journal takes no focus while something is on top of it.
+        if (!goingToJournal || onTop) return@LaunchedEffect
+        withFrameNanos { }
+        if (two) runCatching { rightFocusRequester.requestFocus() }
+        goingToJournal = false
+    }
+    var hiddenBefore by remember { mutableStateOf(homeHidden) }
+    LaunchedEffect(homeHidden) {
+        if (hiddenBefore != homeHidden && two) {
+            runCatching { (if (homeHidden) showHomeFocusRequester else hideHomeFocusRequester).requestFocus() }
+        }
+        hiddenBefore = homeHidden
+    }
     val hasImportWaiting = importState.rows.isNotEmpty() || importState.interrupted
     val statusContentVisible = phoneStatusContentVisible(
-        sheetOpen = statusOpen,
+        sheetOpen = statusOpen && (!two || top == null),
         pairingOpen = pairingOpen,
-        splitDrawn = renderSplit,
-        statusDetailForeground = top == null && (
+        splitDrawn = two && !journalRests,
+        statusDetailForeground = pages.isEmpty && (
             defaultDetailStatus is PhoneDefaultDetailStatus.Paired ||
                 (defaultDetailStatus is PhoneDefaultDetailStatus.Unpaired && (defaultDetailStatus.hasWaiting || hasImportWaiting))
             ),
@@ -369,13 +658,15 @@ internal fun PhoneObserverScreen(
     LaunchedEffect(statusContentVisible) {
         onStatusContentVisible(statusContentVisible)
     }
-    val deckPaneOpen = statusOpen || shelfOpen
-    var previousJournalSheetOpen by remember { mutableStateOf(journalSheetOpen) }
-    LaunchedEffect(journalSheetOpen) {
-        if (previousJournalSheetOpen && !journalSheetOpen && top != PhoneRoute.Import) {
+    val deckPaneOpen = !two && (statusOpen || shelfOpen)
+    // Over Home the journal gives focus back to its pill as it closes. At rest it never closes.
+    val journalOverHome = journalSheetOpen && !two
+    var previousJournalOverHome by remember { mutableStateOf(journalOverHome) }
+    LaunchedEffect(journalOverHome) {
+        if (previousJournalOverHome && !journalOverHome && !two && top != PhoneRoute.Import) {
             runCatching { journalFocusRequester.requestFocus() }
         }
-        previousJournalSheetOpen = journalSheetOpen
+        previousJournalOverHome = journalOverHome
     }
     val popDetail = {
         val remaining = detailStack.toList().dropLast(1)
@@ -385,9 +676,7 @@ internal fun PhoneObserverScreen(
     }
     val popsDetail = resolveBack(paneStates, detailStack, widthClass).popsDetail
     val navigateToJournalSetup = withHaptic {
-        detailStack = detailStack.showInDetail(
-            if (journalPaired) PhoneRoute.JournalSetup else PhoneRoute.YourJournal,
-        )
+        openFromPage(if (journalPaired) PhoneRoute.JournalSetup else PhoneRoute.YourJournal)
         onConnectJournal()
     }
     val unknownJournalsBinding = UnknownJournalsBinding(
@@ -395,7 +684,13 @@ internal fun PhoneObserverScreen(
         onOpen = { address -> detailStack = detailStack.pushInDetail(PhoneRoute.UnknownJournal(address)) },
         onGone = { popDetail() },
     )
-    LaunchedEffect(drawerState) {
+    LaunchedEffect(drawerState, two) {
+        // Settings is a page on the right beside the journal, and the drawer on one side.
+        if (two) {
+            drawerState.snapTo(DrawerValue.Closed)
+            return@LaunchedEffect
+        }
+        if (latestPaneStates.isOpen(PhonePane.SHELF)) drawerState.snapTo(DrawerValue.Open)
         var previousTarget: DrawerValue? = null
         snapshotFlow { drawerState.targetValue }.collectLatest { target ->
             val previous = previousTarget
@@ -412,421 +707,447 @@ internal fun PhoneObserverScreen(
         }
     }
     if (showWelcome && !pairingOpen && !journalPaired && !journalSheetOpen &&
-        !deckPaneOpen && top == null && incomingDetail == null
+        pages.isEmpty && incomingDetail == null
     ) {
         PhoneLocalStart(withHaptic(onStartLocal), withHaptic(onSetOneUp), withHaptic(onAlreadyHaveOne))
         return
     }
+    val detailPane: @Composable (PhoneRoute?, Modifier) -> Unit = { route, paneModifier ->
+        PhoneDetailPane(
+            top = route,
+            loadState = loadState,
+            extraSourceIds = extraSourceIds,
+            onStartObserving = onStartObserving,
+            onGrantPermissions = onGrantPermissions,
+            onConnectJournal = navigateToJournalSetup,
+            onManageLocalStorage = onManageLocalStorage,
+            onOpenLocationSettings = onOpenLocationSettings,
+            onRetryAudioOff = onRetryAudioOff,
+            onDismissScreenFailure = onDismissScreenFailure,
+            journalPaired = journalPaired,
+            journalFacts = journalFacts,
+            journalMarkPresentation = journalMarkPresentation,
+            hapticsEnabled = hapticsEnabled,
+            notificationsEnabled = notificationsEnabled,
+            journalNotificationRow = journalNotificationRow,
+            onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
+            journalPushOn = journalPushOn,
+            onJournalPushChange = onJournalPushChange,
+            journalDeliveredBy = journalDeliveredBy,
+            loadEventLog = loadEventLog,
+            problemReports = problemReports,
+            journalMutationFailed = journalMutationFailed,
+            journalMutationFromThisDevice = journalMutationFromThisDevice,
+            notificationTestFailed = notificationTestFailed,
+            notificationTestSent = notificationTestSent,
+            appNotificationsAllowed = appNotificationsAllowed,
+            journalChannelBlocked = journalChannelBlocked,
+            noticeTablet = noticeTablet,
+            onHapticsChanged = onHapticsChanged,
+            onCheckConnection = onCheckConnection,
+            onForgetJournal = onForgetJournal,
+            onDashboardLock = onDashboardLock,
+            onUnpairThisDevice = onUnpairThisDevice,
+            deviceChoicePending = deviceChoicePending,
+            onDeviceChoice = onDeviceChoice,
+            onOpenNotificationSettings = onOpenNotificationSettings,
+            onSendTestNotification = onSendTestNotification,
+            onReportProblem = onReportProblem,
+            onSaveProblemReport = onSaveProblemReport,
+            onCopyAbout = onCopyAbout,
+            aboutBlock = aboutBlock,
+            onOpenTechnicalDetails = {
+                detailStack = detailStack.pushInDetail(PhoneRoute.TechnicalDetails)
+            },
+            onOpenEventLog = {
+                detailStack = detailStack.pushInDetail(PhoneRoute.EventLog)
+            },
+            onOpenProblemReports = {
+                detailStack = detailStack.pushInDetail(PhoneRoute.ProblemReports)
+            },
+            onOpenLicences = {
+                detailStack = detailStack.pushInDetail(PhoneRoute.Licences)
+            },
+            onOpenSource = { id -> openFromPage(PhoneRoute.SourceDetail(id)) },
+            onOpenFolder = { id ->
+                detailStack = detailStack.pushInDetail(PhoneRoute.FolderDetail(id))
+            },
+            onPopDetail = popDetail,
+            onConfirmMark = onConfirmMark,
+            onOpenImport = {
+                if (top == PhoneRoute.AddMore) {
+                    detailStack = detailStack.pushInDetail(PhoneRoute.Import)
+                } else {
+                    openFromPage(PhoneRoute.Import)
+                }
+            },
+            defaultDetailStatus = defaultDetailStatus,
+            onRefreshStatus = onRefreshStatus,
+            version = version,
+            journalVersion = status?.journalVersion,
+            onToggle = onToggle,
+            onSetOneUp = withHaptic(onSetOneUp),
+            onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
+            unknownJournals = unknownJournalsBinding,
+            modifier = paneModifier,
+        )
+    }
+    DisposableEffect(two) {
+        if (two) view.reachWindowEdges()
+        onDispose { }
+    }
     val marksOwnPane = top == PhoneRoute.YourJournal
-    val showsDeck = top == null || renderSplit
+    val showsDeck = top == null || two
     val showJournalPill = journalPaired && showsDeck && !marksOwnPane
-    CompositionLocalProvider(LocalPhoneJournalSheetOpen provides journalSheetOpen) {
-        PhoneShell(
-        showJournalPill = showJournalPill,
-        title = {
-            val text = when (val current = top) {
-                is PhoneRoute.FolderDetail -> LocalPhoneFolders.current.state.folders
-                    .firstOrNull { it.id == current.folderId }?.name ?: headingText(current)
-                null -> null
-                else -> headingText(current)
-            }
-            if (text != null) {
-                // A page title never breaks inside a word (`scre/ens/hots` at the largest sizes).
-                WholeWordText(
-                    text = text,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
-        },
-        statusAction = {
-            status?.let { model ->
-                Box {
-                    PhoneStatusPill(
-                        model = model,
-                        onClick = {
-                            if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            paneStates = if (statusOpen) {
-                                paneStates.close(PhonePane.STATUS)
-                            } else {
-                                paneStates.open(PhonePane.STATUS)
-                            }
-                        },
-                    )
-                    if (statusOpen && !pairingOpen) {
-                        PhoneStatusPane(
-                            model = paneModel ?: model,
-                            onCreateJournal = {
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                onSetOneUp()
-                            },
-                            waiting = waiting,
-                            onDismiss = { paneStates = paneStates.close(PhonePane.STATUS) },
-                            onOpenSource = { id ->
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                detailStack = detailStack.showInDetail(PhoneRoute.SourceDetail(id))
-                            },
-                            onConfirmMark = {
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                onConfirmMark()
-                            },
-                            onConnectJournal = {
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                onAlreadyHaveOne()
-                            },
-                            journalFacts = journalFacts,
-                            onOpenTechnicalDetails = {
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                detailStack = detailStack.showInDetail(PhoneRoute.TechnicalDetails)
-                            },
-                            onOpenImport = {
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                detailStack = detailStack.showInDetail(PhoneRoute.Import)
-                            },
-                            onOpenUnknownJournal = { address ->
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                detailStack = detailStack.showInDetail(PhoneRoute.UnknownJournal(address))
-                            },
-                            onPairAgain = {
-                                paneStates = paneStates.close(PhonePane.STATUS)
-                                onAlreadyHaveOne()
-                            },
-                        )
-                    }
-                }
-            }
-        },
-        // § 2.5: the mark appears on the home pill and inside the journal pane, and
-        // NOWHERE else in the shell — "one screen never shows the mark twice". The
-        // shell draws the pill over whatever the content slot holds, so without this
-        // the pill floated over every source detail and every shelf pane, and on
-        // `your journal` it sat under the pane's own mark card.
-        journalMark = {
-            if (showJournalPill) {
-                PhoneJournalMarkPill(
-                    onClick = onOpenJournal,
-                    paired = true,
-                    presentation = journalMarkPresentation,
-                    modifier = Modifier.focusRequester(journalFocusRequester),
-                )
-            }
-        },
-        navigationIcon = {
-            if (!renderSplit && popsDetail) {
-                IconButton(
-                    onClick = popDetail,
-                    modifier = Modifier.testTag("phoneUp"),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.phone_navigation_up),
-                        contentDescription = UP_CONTENT_DESCRIPTION,
-                    )
-                }
-            } else {
-                var previousShelfOpen by remember { mutableStateOf<Boolean?>(null) }
-                // This implements the requirement that input focus return to the opener after close.
-                // ModalNavigationDrawer currently resets this request on both Back and dismiss, so the
-                // committed test verifies closure, opener visibility, and reopening instead.
-                LaunchedEffect(shelfOpen) {
-                    val previous = previousShelfOpen
-                    previousShelfOpen = shelfOpen
-                    if (previous == true && !shelfOpen) {
-                        openerFocusRequester.requestFocus()
-                    }
-                }
-                // This branch is only composed while the opener is attached,
-                // so a detail depth never requests focus on an absent opener.
-                IconButton(
-                    onClick = { scope.launch { drawerState.open() } },
-                    modifier = Modifier
-                        .focusRequester(openerFocusRequester)
-                        .testTag("phoneShelfOpener"),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.phone_settings),
-                        contentDescription = SHELF_CONTENT_DESCRIPTION,
-                    )
-                }
-            }
-        },
-        drawerState = drawerState,
-        shelfOpen = shelfOpen,
-        drawerContent = {
-                PhoneShelfContent(
-                shelfOpen = shelfOpen,
-                    onNavigate = { route ->
+    var journalGoesBack by remember { mutableStateOf(false) }
+    val journalPlace = when {
+        two -> remember(onTop) {
+            PhoneJournalPlace.Resting(
+                behind = onTop,
+                onCanGoBack = { journalGoesBack = it },
+                onTouched = { memory = memory.copy(touchedRight = true) },
+            )
+        }
+        leavingJournal -> PhoneJournalPlace.Away
+        else -> PhoneJournalPlace.OverHome
+    }
+    val upButton: @Composable () -> Unit = {
+        IconButton(
+            onClick = popDetail,
+            modifier = Modifier.testTag("phoneUp"),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.phone_navigation_up),
+                contentDescription = UP_CONTENT_DESCRIPTION,
+            )
+        }
+    }
+    val shelfContent: @Composable (Boolean, (PhoneRoute) -> Unit) -> Unit = { open, onNavigate ->
+        PhoneShelfContent(
+            shelfOpen = open,
+            onNavigate = { route ->
+                if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                onNavigate(route)
+            },
+            version = version,
+            firstRowFocusRequester = firstShelfRowFocusRequester,
+            onOpenPrivacy = { openPrivacyPolicy(applicationContext) },
+        )
+    }
+    val home: @Composable () -> Unit = {
+        val placed = rememberStatusPlacement(status, LocalHomeBesideJournal.current)
+        val statusPill: @Composable (PhoneStatusModel) -> Unit = { model ->
+            PhoneStatusPill(
+                model = model,
+                modifier = Modifier.opensOnTheRight("status"),
+                onClick = {
                     if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                    scope.launch {
-                        drawerState.close()
-                        if (route == PhoneRoute.AboutSolstone) onAboutOpened()
-                        detailStack = detailStack.showInDetail(route)
+                    if (two) {
+                        // Without a journal at rest the right side is status already.
+                        if (journalRests) {
+                            openFromHome(PhoneOpenPages(panes = PaneStates.Empty.open(PhonePane.STATUS)))
+                        } else {
+                            closeTop()
+                        }
+                    } else {
+                        paneStates = if (statusOpen) {
+                            paneStates.close(PhonePane.STATUS)
+                        } else {
+                            paneStates.open(PhonePane.STATUS)
+                        }
                     }
                 },
-                version = version,
-                firstRowFocusRequester = firstShelfRowFocusRequester,
-                onOpenPrivacy = { openPrivacyPolicy(applicationContext) },
+                set = placed?.set,
             )
-        },
-        content = { paddingValues ->
-            val deckContent: @Composable (WidthClass, Modifier) -> Unit = { deckWidthClass, deckModifier ->
-                PhoneDeck(
-                    loadState = loadState,
-                    contentPadding = paddingValues,
-                    gridState = deckGridState,
-                    widthClass = deckWidthClass,
-                    paneOpen = deckPaneOpen,
-                    onOpenSource = { id ->
-                        if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                        detailStack = detailStack.showInDetail(PhoneRoute.SourceDetail(id))
-                    },
-                    onToggle = { id, wish ->
-                        if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                        when (screenToggleRoute(id, wish, fromDetail = false)) {
-                            ScreenToggleAction.OpenDetail -> {
-                                detailStack = detailStack.showInDetail(PhoneRoute.SourceDetail(id))
-                            }
-                            ScreenToggleAction.OpenCalendarSetup -> {
-                                detailStack = detailStack.showInDetail(PhoneRoute.CalendarSetup)
-                            }
-                            ScreenToggleAction.OpenScreenshotsSetup -> {
-                                detailStack = detailStack.showInDetail(PhoneRoute.SourceDetail("screenshots"))
-                            }
-                            else -> onToggle(id, wish)
-                        }
-                    },
-                    onOpenImport = withHaptic {
-                        when (val action = importTileTapAction(importState, catalogBinding.state.stagedReviews)) {
-                            is ImportTileTapAction.OpenStagedReview -> catalogBinding.onOpenJournalPath(action.path)
-                            ImportTileTapAction.OpenImportPane -> detailStack = detailStack.showInDetail(PhoneRoute.Import)
-                        }
-                    },
-                    onOpenAddMore = withHaptic {
-                        detailStack = detailStack.showInDetail(PhoneRoute.AddMore)
-                    },
-                    localStart = !journalPaired,
-                    onCreate = if (renderSplit) null else withHaptic(onSetOneUp),
-                    onAlreadyHaveOne = if (renderSplit) null else withHaptic(onAlreadyHaveOne),
-                    onWaiting = { paneStates = paneStates.open(PhonePane.STATUS) },
-                    waitingCount = status?.waitingCount,
-                    hour = hour,
-                    extraSourceIds = extraSourceIds,
-                    modifier = deckModifier,
-                )
-            }
-            if (renderSplit) {
-                ListDetailPaneScaffold(
-                    directive = directive,
-                    value = permanentDeckValue,
-                    listPane = {
-                        AnimatedPane(
-                            modifier = Modifier
-                                .preferredWidth(deckWidth)
-                                .fillMaxSize(),
-                        ) {
-                            BoxWithConstraints {
-                                deckContent(
-                                    classifyWindowWidth(maxWidth.value.toInt()),
-                                    Modifier,
-                                )
-                            }
-                        }
-                    },
-                    detailPane = {
-                        AnimatedPane(modifier = Modifier.fillMaxSize()) {
-                            PhoneDetailPane(
-                                top = top,
-                                loadState = loadState,
-                                extraSourceIds = extraSourceIds,
-                                onStartObserving = onStartObserving,
-                                onGrantPermissions = onGrantPermissions,
-                                onConnectJournal = navigateToJournalSetup,
-                                onManageLocalStorage = onManageLocalStorage,
-                                onOpenLocationSettings = onOpenLocationSettings,
-                                onRetryAudioOff = onRetryAudioOff,
-                                onDismissScreenFailure = onDismissScreenFailure,
-                                journalPaired = journalPaired,
-                                journalFacts = journalFacts,
-                                journalMarkPresentation = journalMarkPresentation,
-                                hapticsEnabled = hapticsEnabled,
-                                notificationsEnabled = notificationsEnabled,
-                                journalNotificationRow = journalNotificationRow,
-                                onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
-                                journalPushOn = journalPushOn,
-                                onJournalPushChange = onJournalPushChange,
-                                journalDeliveredBy = journalDeliveredBy,
-                                loadEventLog = loadEventLog,
-                                problemReports = problemReports,
-                                journalMutationFailed = journalMutationFailed,
-                                journalMutationFromThisDevice = journalMutationFromThisDevice,
-                                notificationTestFailed = notificationTestFailed,
-                                notificationTestSent = notificationTestSent,
-                                appNotificationsAllowed = appNotificationsAllowed,
-                                journalChannelBlocked = journalChannelBlocked,
-                                noticeTablet = noticeTablet,
-                                onHapticsChanged = onHapticsChanged,
-                                onCheckConnection = onCheckConnection,
-                                onForgetJournal = onForgetJournal,
-                                onDashboardLock = onDashboardLock,
-                                onUnpairThisDevice = onUnpairThisDevice,
-                                deviceChoicePending = deviceChoicePending,
-                                onDeviceChoice = onDeviceChoice,
-                                onOpenNotificationSettings = onOpenNotificationSettings,
-                                onSendTestNotification = onSendTestNotification,
-                                onReportProblem = onReportProblem,
-                                onSaveProblemReport = onSaveProblemReport,
-                                onCopyAbout = onCopyAbout,
-                                aboutBlock = aboutBlock,
-                                onOpenTechnicalDetails = {
-                                    detailStack = detailStack.pushInDetail(PhoneRoute.TechnicalDetails)
+        }
+        PhoneShell(
+            showJournalPill = showJournalPill,
+            besideJournal = two,
+            title = {
+                val text = if (two) null else pageTitle(top)
+                if (text != null) {
+                    // A page title never breaks inside a word (`scre/ens/hots` at the largest sizes).
+                    WholeWordText(
+                        text = text,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+            },
+            statusAction = {
+                status?.let { model ->
+                    // The button after it takes its room first.
+                    if (placed?.underGreeting != true) Box(if (two) Modifier.weight(1f, fill = false) else Modifier) {
+                        statusPill(model)
+                        if (statusOpen && !two && !pairingOpen) {
+                            PhoneStatusPane(
+                                model = paneModel ?: model,
+                                onCreateJournal = {
+                                    paneStates = paneStates.close(PhonePane.STATUS)
+                                    onSetOneUp()
                                 },
-                                onOpenEventLog = {
-                                    detailStack = detailStack.pushInDetail(PhoneRoute.EventLog)
-                                },
-                                onOpenProblemReports = {
-                                    detailStack = detailStack.pushInDetail(PhoneRoute.ProblemReports)
-                                },
-                                onOpenLicences = {
-                                    detailStack = detailStack.pushInDetail(PhoneRoute.Licences)
-                                },
+                                waiting = waiting,
+                                onDismiss = { paneStates = paneStates.close(PhonePane.STATUS) },
                                 onOpenSource = { id ->
+                                    paneStates = paneStates.close(PhonePane.STATUS)
                                     detailStack = detailStack.showInDetail(PhoneRoute.SourceDetail(id))
                                 },
-                                onOpenFolder = { id ->
-                                    detailStack = detailStack.pushInDetail(PhoneRoute.FolderDetail(id))
+                                onConfirmMark = {
+                                    paneStates = paneStates.close(PhonePane.STATUS)
+                                    onConfirmMark()
                                 },
-                                onPopDetail = popDetail,
-                                onConfirmMark = onConfirmMark,
+                                onConnectJournal = {
+                                    paneStates = paneStates.close(PhonePane.STATUS)
+                                    onAlreadyHaveOne()
+                                },
+                                journalFacts = journalFacts,
+                                onOpenTechnicalDetails = {
+                                    paneStates = paneStates.close(PhonePane.STATUS)
+                                    detailStack = detailStack.showInDetail(PhoneRoute.TechnicalDetails)
+                                },
                                 onOpenImport = {
-                                    detailStack = if (top == PhoneRoute.AddMore) {
-                                        detailStack.pushInDetail(PhoneRoute.Import)
-                                    } else {
-                                        detailStack.showInDetail(PhoneRoute.Import)
-                                    }
+                                    paneStates = paneStates.close(PhonePane.STATUS)
+                                    detailStack = detailStack.showInDetail(PhoneRoute.Import)
                                 },
-                                defaultDetailStatus = defaultDetailStatus,
-                                onRefreshStatus = onRefreshStatus,
-                                version = version,
-                                journalVersion = status?.journalVersion,
-                                onToggle = onToggle,
-                                onSetOneUp = withHaptic(onSetOneUp),
-                                onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
-                                unknownJournals = unknownJournalsBinding,
-                                modifier = Modifier.padding(paddingValues),
-                                leadingSlot = if (top != null) {
-                                    {
-                                        IconButton(
-                                            onClick = popDetail,
-                                            modifier = Modifier.testTag("phoneUp"),
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.phone_navigation_up),
-                                                contentDescription = UP_CONTENT_DESCRIPTION,
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    null
+                                onOpenUnknownJournal = { address ->
+                                    paneStates = paneStates.close(PhonePane.STATUS)
+                                    detailStack = detailStack.showInDetail(PhoneRoute.UnknownJournal(address))
+                                },
+                                onPairAgain = {
+                                    paneStates = paneStates.close(PhonePane.STATUS)
+                                    onAlreadyHaveOne()
                                 },
                             )
                         }
-                    },
-                    modifier = modifier.testTag("phoneSplit"),
-                )
-            } else if (top == null) {
-                deckContent(widthClass, modifier)
-            } else {
-                PhoneDetailPane(
-                    top = top,
-                    loadState = loadState,
-                    extraSourceIds = extraSourceIds,
-                    onStartObserving = onStartObserving,
-                    onGrantPermissions = onGrantPermissions,
-                    onConnectJournal = navigateToJournalSetup,
-                    onManageLocalStorage = onManageLocalStorage,
-                    onOpenLocationSettings = onOpenLocationSettings,
-                    onRetryAudioOff = onRetryAudioOff,
-                    onDismissScreenFailure = onDismissScreenFailure,
-                    journalPaired = journalPaired,
-                    journalFacts = journalFacts,
-                    journalMarkPresentation = journalMarkPresentation,
-                    hapticsEnabled = hapticsEnabled,
-                    notificationsEnabled = notificationsEnabled,
-                    journalNotificationRow = journalNotificationRow,
-                    onChooseJournalDeliveryApp = onChooseJournalDeliveryApp,
-                    journalPushOn = journalPushOn,
-                    onJournalPushChange = onJournalPushChange,
-                    journalDeliveredBy = journalDeliveredBy,
-                    loadEventLog = loadEventLog,
-                    problemReports = problemReports,
-                    journalMutationFailed = journalMutationFailed,
-                    journalMutationFromThisDevice = journalMutationFromThisDevice,
-                    notificationTestFailed = notificationTestFailed,
-                    notificationTestSent = notificationTestSent,
-                    appNotificationsAllowed = appNotificationsAllowed,
-                    journalChannelBlocked = journalChannelBlocked,
-                    noticeTablet = noticeTablet,
-                    onHapticsChanged = onHapticsChanged,
-                    onCheckConnection = onCheckConnection,
-                    onForgetJournal = onForgetJournal,
-                    onDashboardLock = onDashboardLock,
-                    onUnpairThisDevice = onUnpairThisDevice,
-                    deviceChoicePending = deviceChoicePending,
-                    onDeviceChoice = onDeviceChoice,
-                    onOpenNotificationSettings = onOpenNotificationSettings,
-                    onSendTestNotification = onSendTestNotification,
-                    onReportProblem = onReportProblem,
-                    onSaveProblemReport = onSaveProblemReport,
-                    onCopyAbout = onCopyAbout,
-                    aboutBlock = aboutBlock,
-                    onOpenTechnicalDetails = {
-                        detailStack = detailStack.pushInDetail(PhoneRoute.TechnicalDetails)
-                    },
-                    onOpenEventLog = {
-                        detailStack = detailStack.pushInDetail(PhoneRoute.EventLog)
-                    },
-                    onOpenProblemReports = {
-                        detailStack = detailStack.pushInDetail(PhoneRoute.ProblemReports)
-                    },
-                    onOpenLicences = {
-                        detailStack = detailStack.pushInDetail(PhoneRoute.Licences)
-                    },
-                    onOpenSource = { id ->
-                        detailStack = detailStack.showInDetail(PhoneRoute.SourceDetail(id))
-                    },
-                    onOpenFolder = { id ->
-                        detailStack = detailStack.pushInDetail(PhoneRoute.FolderDetail(id))
-                    },
-                    onPopDetail = popDetail,
-                    onConfirmMark = onConfirmMark,
-                    defaultDetailStatus = defaultDetailStatus,
-                    onOpenImport = {
-                        detailStack = if (top == PhoneRoute.AddMore) {
-                            detailStack.pushInDetail(PhoneRoute.Import)
-                        } else {
-                            detailStack.showInDetail(PhoneRoute.Import)
+                    }
+                }
+                if (two) {
+                    IconButton(
+                        onClick = withHaptic {
+                            closeTop()
+                            memory = memory.copy(homeHidden = true, touchedRight = true)
+                        },
+                        modifier = Modifier
+                            .focusRequester(hideHomeFocusRequester)
+                            .testTag("phoneHideHome"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.phone_side_panel),
+                            contentDescription = phoneText("android.home.hide"),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                }
+            },
+            // § 2.5: the mark appears on the home pill and inside the journal pane, and
+            // NOWHERE else in the shell — "one screen never shows the mark twice". The
+            // shell draws the pill over whatever the content slot holds, so without this
+            // the pill floated over every source detail and every shelf pane, and on
+            // `your journal` it sat under the pane's own mark card.
+            journalMark = {
+                if (showJournalPill) {
+                    PhoneJournalMarkPill(
+                        onClick = {
+                            if (two) {
+                                closeTop()
+                                memory = memory.copy(touchedRight = true)
+                            }
+                            onOpenJournal()
+                        },
+                        paired = true,
+                        presentation = journalMarkPresentation,
+                        modifier = Modifier.focusRequester(journalFocusRequester),
+                    )
+                }
+            },
+            navigationIcon = {
+                if (!two && popsDetail) {
+                    upButton()
+                } else {
+                    var previousShelfOpen by remember { mutableStateOf<Boolean?>(null) }
+                    // This implements the requirement that input focus return to the opener after close.
+                    // ModalNavigationDrawer currently resets this request on both Back and dismiss, so the
+                    // committed test verifies closure, opener visibility, and reopening instead.
+                    LaunchedEffect(shelfOpen) {
+                        val previous = previousShelfOpen
+                        previousShelfOpen = shelfOpen
+                        if (previous == true && !shelfOpen && !two) {
+                            openerFocusRequester.requestFocus()
                         }
-                    },
-                    onRefreshStatus = onRefreshStatus,
-                    version = version,
-                    journalVersion = status?.journalVersion,
-                    onToggle = onToggle,
-                    onSetOneUp = withHaptic(onSetOneUp),
-                    onAlreadyHaveOne = withHaptic(onAlreadyHaveOne),
-                    unknownJournals = unknownJournalsBinding,
-                    modifier = modifier.padding(paddingValues),
+                    }
+                    // This branch is only composed while the opener is attached,
+                    // so a detail depth never requests focus on an absent opener.
+                    IconButton(
+                        onClick = {
+                            if (two) {
+                                openFromHome(PhoneOpenPages(panes = PaneStates.Empty.open(PhonePane.SHELF)))
+                            } else {
+                                scope.launch { drawerState.open() }
+                            }
+                        },
+                        modifier = Modifier
+                            .opensOnTheRight("settings")
+                            .focusRequester(openerFocusRequester)
+                            .testTag("phoneShelfOpener"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.phone_settings),
+                            contentDescription = SHELF_CONTENT_DESCRIPTION,
+                        )
+                    }
+                }
+            },
+            drawerState = drawerState,
+            shelfOpen = shelfOpen && !two,
+            drawerContent = {
+                if (!two) {
+                    shelfContent(shelfOpen) { route ->
+                        scope.launch {
+                            drawerState.close()
+                            if (route == PhoneRoute.AboutSolstone) onAboutOpened()
+                            detailStack = detailStack.showInDetail(route)
+                        }
+                    }
+                }
+            },
+            content = { paddingValues ->
+                if (showsDeck) {
+                    PhoneDeck(
+                        loadState = loadState,
+                        underGreeting = if (status != null && placed?.underGreeting == true) {
+                            { StatusUnderGreeting(placed.keeps) { statusPill(status) } }
+                        } else {
+                            null
+                        },
+                        contentPadding = paddingValues,
+                        gridState = deckGridState,
+                        widthClass = if (two) WidthClass.COMPACT else widthClass,
+                        paneOpen = deckPaneOpen,
+                        onOpenSource = { id ->
+                            if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            openFromHome(PhoneRoute.SourceDetail(id))
+                        },
+                        onToggle = { id, wish ->
+                            if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            when (screenToggleRoute(id, wish, fromDetail = false)) {
+                                ScreenToggleAction.OpenDetail -> {
+                                    openFromHome(PhoneRoute.SourceDetail(id))
+                                }
+                                ScreenToggleAction.OpenCalendarSetup -> {
+                                    openFromHome(PhoneRoute.CalendarSetup)
+                                }
+                                ScreenToggleAction.OpenScreenshotsSetup -> {
+                                    openFromHome(PhoneRoute.SourceDetail("screenshots"))
+                                }
+                                else -> onToggle(id, wish)
+                            }
+                        },
+                        onOpenImport = withHaptic {
+                            when (val action = importTileTapAction(importState, catalogBinding.state.stagedReviews)) {
+                                is ImportTileTapAction.OpenStagedReview -> catalogBinding.onOpenJournalPath(action.path)
+                                ImportTileTapAction.OpenImportPane -> openFromHome(PhoneRoute.Import)
+                            }
+                        },
+                        onOpenAddMore = withHaptic {
+                            openFromHome(PhoneRoute.AddMore)
+                        },
+                        localStart = !journalPaired,
+                        onCreate = if (two) null else withHaptic(onSetOneUp),
+                        onAlreadyHaveOne = if (two) null else withHaptic(onAlreadyHaveOne),
+                        onWaiting = { if (two) closeTop() else paneStates = paneStates.open(PhonePane.STATUS) },
+                        waitingCount = status?.waitingCount,
+                        hour = hour,
+                        extraSourceIds = extraSourceIds,
+                        modifier = modifier,
+                    )
+                } else {
+                    detailPane(top, modifier.padding(paddingValues))
+                }
+            },
+        )
+    }
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        PhoneSidesLayout(
+            sides = sides,
+            homeHidden = homeHidden,
+            behind = onTop,
+            rightFocus = rightFocusRequester,
+            onTouched = { right ->
+                if (memory.touchedRight != right) {
+                    memory = memory.copy(touchedRight = right)
+                    // Leaving the journal for Home is what closing it is on one side.
+                    if (!right && journalRests && pages.isEmpty) onBackAtHome()
+                }
+            },
+            home = {
+                CompositionLocalProvider(
+                    LocalPhoneJournalSheetOpen provides journalOverHome,
+                    LocalHomeBesideJournal provides (sides as? PhoneSides.Two)?.home?.dp,
+                    LocalPhoneHomeFocus provides homeFocus.takeIf { two },
+                    content = home,
                 )
-            }
-        },
-    )
+            },
+            right = {
+                PhoneRightSide(
+                    homeHidden = homeHidden,
+                    journalMark = journalMarkPresentation.takeIf { journalRests },
+                    showHomeFocus = showHomeFocusRequester,
+                    onShowHome = withHaptic { memory = memory.copy(homeHidden = false) },
+                ) {
+                    if (two && !journalRests) detailPane(null, modifier)
+                    journal(journalPlace)
+                }
+            },
+            onTop = {
+                if (onTop) {
+                    PhonePageOnTop(
+                        title = when {
+                            top != null -> pageTitle(top)
+                            shelfOpen -> headingText(PhonePane.SHELF)
+                            else -> headingText(PhonePane.STATUS)
+                        },
+                        closeFocus = closeTopFocusRequester,
+                        onClose = withHaptic(::closeTop),
+                        upButton = upButton.takeIf {
+                            top != null && (detailStack.depth > 1 || paneStates != PaneStates.Empty)
+                        },
+                    ) {
+                        if (top == null && shelfOpen) {
+                            Column(modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+                                shelfContent(true) { route ->
+                                    if (route == PhoneRoute.AboutSolstone) onAboutOpened()
+                                    detailStack = detailStack.showInDetail(route)
+                                }
+                            }
+                        } else {
+                            detailPane(top, modifier.weight(1f))
+                        }
+                    }
+                }
+            },
+        )
     }
     PhoneBackLadder(
         paneStates = paneStates,
         detailStack = detailStack,
         widthClass = widthClass,
+        twoSides = two,
+        // The journal's own page goes back before Home comes back.
+        homeHidden = homeHidden && !journalGoesBack,
         onClosePane = { pane -> paneStates = paneStates.close(pane) },
         onPopDetail = popDetail,
+        onShowHome = { memory = memory.copy(homeHidden = false) },
         pairingOpen = pairingOpen,
         onDismissPairing = onDismissPairing,
     )
+}
+
+/** The open page's name for the bar, or null where the page carries its own. */
+@Composable
+private fun pageTitle(top: PhoneRoute?): String? = when (top) {
+    is PhoneRoute.FolderDetail -> LocalPhoneFolders.current.state.folders
+        .firstOrNull { it.id == top.folderId }?.name ?: headingText(top)
+    null -> null
+    else -> headingText(top)
 }
 
 /** Where the deck stood before its sources first arrived, and whether they have yet. */

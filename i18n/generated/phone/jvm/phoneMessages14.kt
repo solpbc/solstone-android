@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.local.ask" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e61736b", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal to set this up. until then, what you share waits on this device."))),
+    "android.setup.local.confirm" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f6e6669726d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "when you confirm, your waiting memories will go to this journal."))),
     "android.setup.local.connecttitle" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f6e6e6563747469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connect your journal"))),
     "android.setup.local.count" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e636f756e74", listOf(PhoneArgument("count", "cardinal", "locale-formatted")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s memory waiting", "other" to "%1\$s memories waiting"))),
     "android.setup.local.create" to PhoneMessage("m616e64726f69642e73657475702e6c6f63616c2e637265617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "create your journal"))),
@@ -60,6 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.journal.holds.what.share.with" to PhoneMessage("m616e64726f69642e7368656c662e6a6f75726e616c2e686f6c64732e776861742e73686172652e77697468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal holds what you share with the solstone app on this device."))),
     "android.shelf.manufacturer.model" to PhoneMessage("m616e64726f69642e7368656c662e6d616e7566616374757265722e6d6f64656c", listOf(PhoneArgument("manufacturer", "string", ""), PhoneArgument("model", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s"))),
     "android.shelf.microphone.location.camera.android.settings" to PhoneMessage("m616e64726f69642e7368656c662e6d6963726f70686f6e652e6c6f636174696f6e2e63616d6572612e616e64726f69642e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone, location and camera, in android settings"))),
-    "android.shelf.more.than.one.app.phone" to PhoneMessage("m616e64726f69642e7368656c662e6d6f72652e7468616e2e6f6e652e6170702e70686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more than one app on this phone can deliver notifications"))),
-    "android.shelf.name" to PhoneMessage("m616e64726f69642e7368656c662e6e616d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "name"))),
 )

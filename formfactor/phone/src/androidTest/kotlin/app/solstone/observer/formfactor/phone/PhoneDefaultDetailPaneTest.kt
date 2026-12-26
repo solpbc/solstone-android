@@ -4,8 +4,6 @@
 package app.solstone.observer.formfactor.phone
 
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.Posture
-import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +21,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.window.core.layout.WindowSizeClass
 import app.solstone.core.model.ReasonCode
 import app.solstone.core.model.SourceState
 import app.solstone.observer.harness.LoadState
@@ -287,8 +284,8 @@ class PhoneDefaultDetailPaneTest {
     }
 
     @Test
-    fun defaultDetailIsAbsentAt599DpAndPresentAt600Dp() {
-        var adaptiveInfo by mutableStateOf(adaptiveInfo(widthDp = 599))
+    fun defaultDetailIsAbsentAt659DpAndPresentAt660Dp() {
+        var widthDp by mutableStateOf(659)
         composeRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(WIDE_SIZE)) {
                 PhoneObserverScreen(
@@ -298,14 +295,14 @@ class PhoneDefaultDetailPaneTest {
                     onStartObserving = {},
                     onConfirmMark = {},
                     onCopyAbout = { false },
-                    windowAdaptiveInfo = adaptiveInfo,
+                    captureWidthDp = widthDp,
                 )
             }
         }
         composeRule.onNodeWithTag("phoneDefaultDetail").assertDoesNotExist()
 
         composeRule.runOnIdle {
-            adaptiveInfo = adaptiveInfo(widthDp = 600)
+            widthDp = 660
         }
         composeRule.onNodeWithTag("phoneDefaultDetail").assertIsDisplayed()
     }
@@ -370,11 +367,6 @@ class PhoneDefaultDetailPaneTest {
 
     private companion object {
         val WIDE_SIZE = DpSize(800.dp, 800.dp)
-
-        fun adaptiveInfo(widthDp: Int) = WindowAdaptiveInfo(
-            windowSizeClass = WindowSizeClass(widthDp, 800),
-            windowPosture = Posture(),
-        )
     }
 }
 

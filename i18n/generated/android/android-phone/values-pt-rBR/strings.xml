@@ -524,6 +524,8 @@
     <item quantity="many">"não foi possível adicionar ⁨%1$s⁩ de glows ao seu diário, e eles ficaram neste dispositivo."</item>
     <item quantity="other">"não foi possível adicionar ⁨%1$s⁩ glows ao seu diário, e eles ficaram neste dispositivo."</item>
   </plurals>
+  <string name="m616e64726f69642e686f6d652e68696465">"ocultar início"</string>
+  <string name="m616e64726f69642e686f6d652e73686f77">"mostrar início"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"adicionar ao seu diário?"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"adicionar ao seu diário"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"adiciona qualquer arquivo que você escolher aqui ou compartilhar de outros apps. o seu diário descobre o que é."</string>

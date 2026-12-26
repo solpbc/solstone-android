@@ -97,6 +97,7 @@ fun PhoneDeck(
     hour: Int,
     modifier: Modifier = Modifier,
     extraSourceIds: List<String> = emptyList(),
+    underGreeting: (@Composable () -> Unit)? = null,
 ) {
     val hide = if (paneOpen) Modifier.clearAndSetSemantics { } else Modifier
     val greeting = greetingFor(hour)
@@ -134,6 +135,9 @@ fun PhoneDeck(
             hour,
             Modifier.padding(start = startInset, end = endInset, top = greetingInset),
         )
+        if (underGreeting != null) {
+            Box(Modifier.padding(start = startInset, end = endInset, top = 4.dp)) { underGreeting() }
+        }
         val allSources = readModel?.sources.orEmpty()
         val extraSources = if (extraSourceIds.contains(WatchCourierStrings.WATCH)) {
             listOf(SourceStatus(sourceId = WatchCourierStrings.WATCH, wish = SourceWish.On, state = SourceState.ON, reason = ReasonCode.NONE))
@@ -221,6 +225,8 @@ internal fun PhoneSourceGrid(
     val arranged = if (tiles.arrangeable) arrangeHomeCards(defaultOrder, tiles.savedOrder) else defaultOrder
     val order = arrange.liveOrder?.takeIf { live -> live.toSet() == arranged.toSet() } ?: arranged
     val cardCount = order.size + NON_SOURCE_TILE_COUNT
+    val rows = LocalHomeBesideJournal.current?.let { remember(columns) { mutableMapOf<Int, PhoneTileRow>() } }
+    fun rowOf(index: Int) = rows?.getOrPut(index / columns) { PhoneTileRow() }
     val chipPx = with(LocalDensity.current) { TILE_CHIP_DP.dp.roundToPx() }
     // Spoken through a polite live region after each move.
     var moveAnnouncement by remember { mutableStateOf("") }
@@ -327,53 +333,55 @@ internal fun PhoneSourceGrid(
                     }
                     val pin = HomeCardKey.tileId(key)?.let(pinsById::get)
                     val status = HomeCardKey.sourceId(key)?.let(sourcesById::get)
-                    when {
-                        pin != null -> PhoneWebTileCard(
-                            pin = pin,
-                            iconBytes = TilePins.chooseIcon(pin.icons, chipPx)?.let { tiles.state.icons[it.cid] },
-                            offline = tiles.offline,
-                            index = index,
-                            count = cardCount,
-                            onOpen = { tiles.onOpenTile(pin) },
-                            actions = moves?.accessibilityActions().orEmpty(),
-                            modifier = cardModifier,
-                        )
-                        status?.sourceId == WatchCourierStrings.WATCH -> {
-                            val watch = LocalPhoneWatchSource.current
-                            if (isWatchSourceAttention(watch)) {
-                                PhoneWatchAttentionTile(
-                                    watch = watch,
-                                    index = index,
-                                    count = cardCount,
-                                    onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
-                                    actions = moves?.accessibilityActions().orEmpty(),
-                                    modifier = cardModifier,
-                                )
-                            } else {
-                                PhoneNonSourceTile(
-                                    label = sourceLabel(WatchCourierStrings.WATCH),
-                                    subLine = watchTileSubLine(watch),
-                                    glyph = R.drawable.phone_source_watch,
-                                    index = index,
-                                    count = cardCount,
-                                    testTag = "sourceTile-${WatchCourierStrings.WATCH}",
-                                    onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
-                                    dashed = false,
-                                    actions = moves?.accessibilityActions().orEmpty(),
-                                    modifier = cardModifier,
-                                )
+                    InTileRow(rowOf(index), key) {
+                        when {
+                            pin != null -> PhoneWebTileCard(
+                                pin = pin,
+                                iconBytes = TilePins.chooseIcon(pin.icons, chipPx)?.let { tiles.state.icons[it.cid] },
+                                offline = tiles.offline,
+                                index = index,
+                                count = cardCount,
+                                onOpen = { tiles.onOpenTile(pin) },
+                                actions = moves?.accessibilityActions().orEmpty(),
+                                modifier = cardModifier,
+                            )
+                            status?.sourceId == WatchCourierStrings.WATCH -> {
+                                val watch = LocalPhoneWatchSource.current
+                                if (isWatchSourceAttention(watch)) {
+                                    PhoneWatchAttentionTile(
+                                        watch = watch,
+                                        index = index,
+                                        count = cardCount,
+                                        onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
+                                        actions = moves?.accessibilityActions().orEmpty(),
+                                        modifier = cardModifier,
+                                    )
+                                } else {
+                                    PhoneNonSourceTile(
+                                        label = sourceLabel(WatchCourierStrings.WATCH),
+                                        subLine = watchTileSubLine(watch),
+                                        glyph = R.drawable.phone_source_watch,
+                                        index = index,
+                                        count = cardCount,
+                                        testTag = "sourceTile-${WatchCourierStrings.WATCH}",
+                                        onOpen = { onOpenSource(WatchCourierStrings.WATCH) },
+                                        dashed = false,
+                                        actions = moves?.accessibilityActions().orEmpty(),
+                                        modifier = cardModifier,
+                                    )
+                                }
                             }
+                            status != null -> PhoneSourceTile(
+                                status = status,
+                                index = index,
+                                count = cardCount,
+                                onOpen = { onOpenSource(status.sourceId) },
+                                onToggle = { wish -> onToggle(status.sourceId, wish) },
+                                paired = paired,
+                                extraActions = moves?.accessibilityActions().orEmpty(),
+                                modifier = cardModifier,
+                            )
                         }
-                        status != null -> PhoneSourceTile(
-                            status = status,
-                            index = index,
-                            count = cardCount,
-                            onOpen = { onOpenSource(status.sourceId) },
-                            onToggle = { wish -> onToggle(status.sourceId, wish) },
-                            paired = paired,
-                            extraActions = moves?.accessibilityActions().orEmpty(),
-                            modifier = cardModifier,
-                        )
                     }
                     if (moves != null) {
                         HomeCardMenu(
@@ -386,25 +394,29 @@ internal fun PhoneSourceGrid(
                 }
             }
             item(key = "importTile") {
-                PhoneImportHomeTile(
-                    state = LocalPhoneImport.current.state,
-                    catalogReviews = catalogReviews,
-                    index = order.size,
-                    count = cardCount,
-                    onOpen = onOpenImport,
-                )
+                InTileRow(rowOf(order.size), "importTile") {
+                    PhoneImportHomeTile(
+                        state = LocalPhoneImport.current.state,
+                        catalogReviews = catalogReviews,
+                        index = order.size,
+                        count = cardCount,
+                        onOpen = onOpenImport,
+                    )
+                }
             }
             item(key = "addMoreTile") {
-                PhoneNonSourceTile(
-                    label = phoneText("android.setup.add.more"),
-                    subLine = phoneText("android.setup.sources"),
-                    glyph = R.drawable.phone_add_more,
-                    index = order.size + 1,
-                    count = cardCount,
-                    testTag = "addMoreTile",
-                    dashed = true,
-                    onOpen = onOpenAddMore,
-                )
+                InTileRow(rowOf(order.size + 1), "addMoreTile") {
+                    PhoneNonSourceTile(
+                        label = phoneText("android.setup.add.more"),
+                        subLine = phoneText("android.setup.sources"),
+                        glyph = R.drawable.phone_add_more,
+                        index = order.size + 1,
+                        count = cardCount,
+                        testTag = "addMoreTile",
+                        dashed = true,
+                        onOpen = onOpenAddMore,
+                    )
+                }
             }
             if (quietSources.isNotEmpty()) {
                 item(key = "quietFold", span = { GridItemSpan(maxLineSpan) }) {
@@ -757,13 +769,15 @@ private fun PhoneImportHomeTile(
         onClick = onOpen,
         dashed = false,
     ) {
-        Box(Modifier.size(0.dp).testTag("importTile-solid"))
-        Icon(
-            painter = painterResource(R.drawable.phone_import),
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(22.dp),
-        )
+        TileGlyph {
+            Box(Modifier.size(0.dp).testTag("importTile-solid"))
+            Icon(
+                painter = painterResource(R.drawable.phone_import),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         WholeWordText(
             text = label,
             modifier = Modifier.padding(top = 6.dp),
@@ -777,11 +791,10 @@ private fun PhoneImportHomeTile(
                 color = shellSecondaryInk,
             )
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ImportStateMarker(kind = active.marker)
-                Spacer(Modifier.width(8.dp))
+            TileStateRow(gap = 8.dp, marker = { ImportStateMarker(kind = active.marker) }) { words ->
                 WholeWordText(
                     text = active.stateWord,
+                    modifier = words,
                     style = MaterialTheme.typography.bodyMedium,
                     color = when (active.marker) {
                         ImportMarkerKind.NEEDS_ATTENTION -> MaterialTheme.colorScheme.error
@@ -794,7 +807,7 @@ private fun PhoneImportHomeTile(
                 text = active.subLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = shellSecondaryInk,
-                maxLines = 2,
+                maxLines = tileLines(alone = 2),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -832,13 +845,15 @@ private fun PhoneNonSourceTile(
         onClick = onOpen,
         dashed = dashed,
     ) {
-        Box(Modifier.size(0.dp).testTag(if (dashed) "$testTag-dashed" else "$testTag-solid"))
-        Icon(
-            painter = painterResource(glyph),
-            contentDescription = null,
-            tint = shellSecondaryInk,
-            modifier = Modifier.size(22.dp),
-        )
+        TileGlyph {
+            Box(Modifier.size(0.dp).testTag(if (dashed) "$testTag-dashed" else "$testTag-solid"))
+            Icon(
+                painter = painterResource(glyph),
+                contentDescription = null,
+                tint = shellSecondaryInk,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         WholeWordText(
             text = label,
             modifier = Modifier.padding(top = 6.dp),
@@ -889,12 +904,14 @@ private fun PhoneWatchAttentionTile(
         bodyTestTag = "sourceBody-${WatchCourierStrings.WATCH}",
         dashed = false,
     ) {
-        Icon(
-            painter = painterResource(R.drawable.phone_source_watch),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(22.dp),
-        )
+        TileGlyph {
+            Icon(
+                painter = painterResource(R.drawable.phone_source_watch),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         WholeWordText(
             text = label,
             modifier = Modifier
@@ -903,11 +920,10 @@ private fun PhoneWatchAttentionTile(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PhoneTileDot(SourceState.NEEDS_ATTENTION)
-            Spacer(Modifier.width(8.dp))
+        TileStateRow(gap = 8.dp, marker = { PhoneTileDot(SourceState.NEEDS_ATTENTION) }) { words ->
             WholeWordText(
                 text = stateCopy,
+                modifier = words,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -916,7 +932,7 @@ private fun PhoneWatchAttentionTile(
             text = subLine,
             style = MaterialTheme.typography.bodySmall,
             color = shellSecondaryInk,
-            maxLines = tileDescriptionLines(),
+            maxLines = tileLines(alone = tileDescriptionLines()),
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
         )

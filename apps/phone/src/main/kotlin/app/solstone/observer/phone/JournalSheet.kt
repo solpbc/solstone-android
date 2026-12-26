@@ -57,6 +57,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -90,10 +91,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -111,6 +115,7 @@ import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
 import app.solstone.core.pl.browser.JournalBrowserSession
 import app.solstone.core.pl.browser.JOURNAL_BROWSER_RESPONSE_HEADER
 import app.solstone.observer.formfactor.phone.PhoneJournalMarkPill
+import app.solstone.observer.formfactor.phone.PhoneJournalPlace
 import app.solstone.observer.formfactor.phone.PhonePane
 import app.solstone.observer.formfactor.phone.ShellMetrics
 import app.solstone.observer.formfactor.phone.shellHairline
@@ -130,7 +135,9 @@ import kotlin.math.roundToInt
 import app.solstone.core.pl.validInAppJournalOpenPath
 
 private val INITIAL_FAILURE get() = phoneText("android.journal.couldn.t.reach.journal.keep")
+private const val OUT_OF_REACH_AFTER_MS = 10_000L
 private const val LAST_REQUESTS_MS = 5_000L
+private val OUT_OF_REACH get() = phoneText("android.migration.can.t.reach.journal")
 private val LOST_CONNECTION get() = phoneText("android.journal.lost.connection.journal.keep.solstone")
 private val SAVE_FAILURE get() = phoneText("android.journal.couldn.t.save.that.try")
 private val FILE_SELECTION_UNAVAILABLE get() = phoneText("android.journal.file.selection.isn.t.available")
@@ -205,6 +212,10 @@ internal fun JournalSheet(
     onNoticeInlineRetry: () -> Unit = {},
     noticeWatchRetry: Boolean = false,
     onNoticeRetry: () -> Unit = {},
+    resting: PhoneJournalPlace.Resting? = null,
+    placeToReturnTo: () -> JournalSheetTarget? = { null },
+    onTileRecordLeft: () -> Unit = {},
+    mayStayOffline: () -> Boolean = { false },
 ) {
     val context = LocalContext.current.applicationContext
     val hold = remember { DashboardPreparation(context) }
@@ -214,9 +225,11 @@ internal fun JournalSheet(
         context.registerComponentCallbacks(hold)
         onDispose { context.unregisterComponentCallbacks(hold) }
     }
-    LaunchedEffect(shown) {
+    // A memory warning from before the journal came to rest is over too.
+    LaunchedEffect(shown, resting != null) {
         if (shown) hold.opened()
     }
+    androidx.compose.runtime.SideEffect { hold.resting = shown && resting != null }
     val quiet = mayPrepare && deviceLock?.resumed == true && !shown && !hold.retained && !hold.pressure
     LaunchedEffect(quiet) {
         if (!quiet || DashboardPreparation.spent) return@LaunchedEffect
@@ -246,11 +259,37 @@ internal fun JournalSheet(
     if (shown && started != null && !usePrepared) {
         return
     }
+    // Beside Home the journal is there all day, so it comes back by itself, where it was.
+    var reload by remember(navigationSequence) { mutableStateOf<JournalSheetTarget?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val retry = {
+        reload = if (resting != null) placeToReturnTo() else null
+        if (resting != null && !online) wake()
+        retryGeneration += 1
+    }
+    var misses by remember { mutableIntStateOf(0) }
+    LaunchedEffect(failed, online, deviceLock?.resumeGeneration, resting != null) {
+        if (resting == null || !online) {
+            misses = 0
+        } else if (failed) {
+            // Nothing may ever say that it's back, so it's asked for again, less and less often.
+            if (misses > 0) kotlinx.coroutines.delay((1_000L shl misses.coerceAtMost(5)).coerceAtMost(30_000L))
+            misses += 1
+            retry()
+        } else {
+            kotlinx.coroutines.delay(30_000)
+            misses = 0
+        }
+    }
     key(retryGeneration) {
         JournalBrowserPane(
             frame = { body ->
-                if (shown) JournalFrame(deviceLock, presentation, onClose, body)
+                if (shown) JournalFrame(deviceLock, presentation, onClose, resting, body)
             },
+            resting = resting,
+            onFailed = { failed = it },
+            onTileRecordLeft = onTileRecordLeft,
+            mayStayOffline = mayStayOffline,
             shown = shown,
             preparing = !shown && hold.start != null,
             online = online,
@@ -258,11 +297,11 @@ internal fun JournalSheet(
             onRetain = { hold.retained = it },
             deviceLock = deviceLock,
             sessionFactory = sessionFactory,
-            target = target,
+            target = reload ?: target,
             navigationSequence = navigationSequence,
             onRetry = {
                 onNoticeInlineRetry()
-                retryGeneration += 1
+                retry()
             },
             onPairingRepair = onPairingRepair,
             onVisitedUrl = onVisitedUrl,
@@ -277,6 +316,7 @@ internal fun JournalSheet(
             noticeWatchEpoch = noticeWatchEpoch,
             onNoticeReading = onNoticeReading,
             onNoticePageFailed = onNoticePageFailed,
+            onNoticeReached = onNoticeInlineRetry,
             onNoticeRetired = onNoticeRetired,
             onNoticeDeparted = onNoticeDeparted,
             onNoticeWatchTimedOut = onNoticeWatchTimedOut,
@@ -286,18 +326,23 @@ internal fun JournalSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JournalFrame(
     deviceLock: DashboardDeviceLock?,
     presentation: JournalMarkPresentation,
     onClose: () -> Unit,
+    resting: PhoneJournalPlace.Resting?,
     body: @Composable () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // One showing, whichever way it is drawn: moving between the two never locks it.
     DisposableEffect(deviceLock) {
         deviceLock?.setSheet(true)
         onDispose { deviceLock?.setSheet(false) }
+    }
+    val rests = resting != null
+    DisposableEffect(deviceLock, rests) {
+        deviceLock?.setResting(rests)
+        onDispose { deviceLock?.setResting(false) }
     }
     val covered = deviceLock?.covered == true
     // Only an admitted sheet keeps a locked tile: a covered one is the lock, not the dashboard. While
@@ -323,14 +368,87 @@ private fun JournalFrame(
         sheetTiles?.onSheetShown(holdsTile, sheetCovered)
         onDispose { sheetTiles?.onSheetShown(false, sheetCovered) }
     }
-    // Prompt once per lock. A canceled prompt leaves the explicit unlock action available.
+    // Prompt once per lock. A canceled prompt leaves the explicit unlock action available. Beside Home
+    // only the owner going for the journal prompts, and a fold that brings it here locked doesn't.
     var asked by remember { mutableStateOf(false) }
-    LaunchedEffect(covered, deviceLock?.resumed, deviceLock?.settingsOpen) {
-        if (!covered) asked = false
-        else if (!asked && deviceLock?.resumed == true && deviceLock.available && !deviceLock.settingsOpen) {
+    LaunchedEffect(covered, deviceLock?.resumed, deviceLock?.settingsOpen, rests, deviceLock?.unlockWanted) {
+        val wanted = rests && deviceLock?.unlockWanted == true
+        if (!rests) deviceLock?.unlockWanted = false
+        if (!covered) {
+            asked = false
+            deviceLock?.unlockWanted = false
+        } else if (rests && !wanted) {
             asked = true
+        } else if ((!asked || wanted) && deviceLock?.resumed == true && deviceLock.available && !deviceLock.settingsOpen) {
+            asked = true
+            deviceLock.unlockWanted = false
             deviceLock.unlock()
         }
+    }
+    if (resting != null) {
+        RestingJournal(presentation) { CoverableJournal(deviceLock, covered, body) }
+    } else {
+        JournalOverHome(deviceLock, presentation, onClose) { CoverableJournal(deviceLock, covered, body) }
+    }
+}
+
+/** Beside Home. The layout around it already keeps it clear of the system bars and the keyboard. */
+@Composable
+private fun RestingJournal(presentation: JournalMarkPresentation, content: @Composable () -> Unit) {
+    val window = (LocalView.current.context as? android.app.Activity)?.window
+    DisposableEffect(window) {
+        // Before Android 11 a window hears about the keyboard only when it asks to be resized.
+        val before = window?.attributes?.softInputMode
+        if (Build.VERSION.SDK_INT < 30) {
+            @Suppress("DEPRECATION")
+            window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        onDispose { if (Build.VERSION.SDK_INT < 30 && before != null) window.setSoftInputMode(before) }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .semantics { paneTitle = spokenPaneTitle(PhonePane.JOURNAL, presentation) }
+            .testTag("journalResting"),
+    ) { content() }
+}
+
+/** The journal, or its lock's cover. */
+@Composable
+private fun CoverableJournal(deviceLock: DashboardDeviceLock?, covered: Boolean, body: @Composable () -> Unit) {
+    // The document must remain visible to the WebView lifecycle to publish its lock
+    // policy and finish a picker or sign-in. Only the native presentation is covered.
+    val content = if (covered) Modifier.alpha(0f).clearAndSetSemantics {}.focusProperties {
+        canFocus = false
+    } else Modifier
+    Box(content) {
+        body()
+    }
+    if (covered && deviceLock != null) DashboardCover(deviceLock)
+}
+
+/** One side at a time: a sheet over Home. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JournalOverHome(
+    deviceLock: DashboardDeviceLock?,
+    presentation: JournalMarkPresentation,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    // A tap outside reports the close only once the sheet has slid away, and a fold can take the
+    // sheet down first. It was still closed.
+    val sliding = remember { AtomicBoolean(false) }
+    val close by rememberUpdatedState(onClose)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = {
+            if (it == SheetValue.Hidden) sliding.set(true)
+            true
+        },
+    )
+    DisposableEffect(Unit) {
+        onDispose { if (sliding.getAndSet(false)) close() }
     }
     ModalBottomSheet(
         properties = ModalBottomSheetProperties(
@@ -338,7 +456,10 @@ private fun JournalFrame(
                 SecureFlagPolicy.SecureOn
             } else SecureFlagPolicy.Inherit,
         ),
-        onDismissRequest = onClose,
+        onDismissRequest = {
+            sliding.set(false)
+            onClose()
+        },
         sheetState = sheetState,
         modifier = Modifier
             .padding(top = 72.dp)
@@ -381,16 +502,67 @@ private fun JournalFrame(
         // this the journal's own bottom tab bar lands under Android's navigation bar and
         // cannot be tapped at all — a tap on `search` reaches the system bar instead.
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
-            // The document must remain visible to the WebView lifecycle to publish its lock
-            // policy and finish a picker or sign-in. Only the native presentation is covered.
-            val content = if (covered) Modifier.alpha(0f).clearAndSetSemantics {}.focusProperties {
-                canFocus = false
-            } else Modifier
-            Box(content) {
-                body()
-            }
-            if (covered && deviceLock != null) DashboardCover(deviceLock)
+            content()
         }
+    }
+}
+
+/**
+ * Holds the page's web view. Beside Home it also keeps a page that something is open on top of out of
+ * focus and away from screen readers. ⚠ On the holder, not the web view, whose own flags follow its lock.
+ */
+private class JournalHolder(context: android.content.Context, private val rests: Boolean) :
+    android.widget.FrameLayout(context) {
+    var onRead: (() -> Unit)? = null
+
+    fun shield(on: Boolean) {
+        importantForAccessibility = if (on) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        descendantFocusability = if (on) FOCUS_BLOCK_DESCENDANTS else FOCUS_AFTER_DESCENDANTS
+        if (on && hasFocus()) {
+            focusedChild?.clearFocus()
+            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(windowToken, 0)
+        }
+    }
+
+    // The side it sits in is already clear of the bars and the keyboard, except at the bottom under
+    // a gesture bar, so that is all the page hears about. Passing the rest on would pad it twice.
+    override fun dispatchApplyWindowInsets(insets: android.view.WindowInsets): android.view.WindowInsets {
+        if (!rests) return insets.also { super.dispatchApplyWindowInsets(it) }
+        val heard = checkNotNull(onlyUnderGestureBar(insets).toWindowInsets())
+        super.dispatchApplyWindowInsets(heard)
+        // The web view's own listener keeps this from WebView, which tells the page itself from M144.
+        for (i in 0 until childCount) getChildAt(i).onApplyWindowInsets(heard)
+        return insets
+    }
+
+    override fun onViewAdded(child: android.view.View) {
+        super.onViewAdded(child)
+        if (rests) requestApplyInsets()
+    }
+
+    // The sheet stops above the bar by itself, so the page goes there as if never told.
+    override fun onViewRemoved(child: android.view.View) {
+        super.onViewRemoved(child)
+        if (rests) child.onApplyWindowInsets(checkNotNull(WindowInsetsCompat.Builder().build().toWindowInsets()))
+    }
+
+    private fun onlyUnderGestureBar(insets: android.view.WindowInsets): WindowInsetsCompat {
+        val all = WindowInsetsCompat.toWindowInsetsCompat(insets)
+        val clear = all.isVisible(WindowInsetsCompat.Type.ime()) ||
+            all.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom > 0
+        val bottom = if (clear) 0 else all.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        return WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+            .build()
+    }
+
+    override fun onRequestSendAccessibilityEvent(
+        child: android.view.View,
+        event: android.view.accessibility.AccessibilityEvent,
+    ): Boolean {
+        if (event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) onRead?.invoke()
+        return super.onRequestSendAccessibilityEvent(child, event)
     }
 }
 
@@ -442,6 +614,10 @@ private class ActiveSessionHolder {
 @Composable
 private fun JournalBrowserPane(
     frame: @Composable (@Composable () -> Unit) -> Unit,
+    resting: PhoneJournalPlace.Resting? = null,
+    onFailed: (Boolean) -> Unit = {},
+    onTileRecordLeft: () -> Unit = {},
+    mayStayOffline: () -> Boolean = { false },
     shown: Boolean,
     preparing: Boolean,
     online: Boolean,
@@ -464,6 +640,7 @@ private fun JournalBrowserPane(
     noticePath: String? = null,
     noticeWatchEpoch: Int = 0,
     onNoticeReading: (Boolean, NoticeSelection?) -> Boolean = { _, _ -> false },
+    onNoticeReached: () -> Unit = {},
     onNoticePageFailed: () -> Unit = {},
     onNoticeRetired: (String) -> Unit = {},
     onNoticeDeparted: (String) -> Unit = {},
@@ -487,6 +664,9 @@ private fun JournalBrowserPane(
     val noticePorts = remember { IdentityHashMap<WebView, NoticeDocumentPort>() }
     val importHosts = remember { IdentityHashMap<WebView, JournalImportHost<Uri>>() }
     var observedCanGoBack by remember { mutableStateOf(false) }
+    // Where the page stood when a tile's record link took it over, beside Home.
+    var beforeTileRecord by remember { mutableStateOf<Int?>(null) }
+    androidx.compose.runtime.SideEffect { onFailed(state is BrowserPaneState.Failed) }
     var probeGeneration by remember { mutableIntStateOf(0) }
     var webViewRecoveryKey by remember { mutableIntStateOf(0) }
     var pendingRenderRecoveryUrl by remember { mutableStateOf<String?>(null) }
@@ -497,6 +677,7 @@ private fun JournalBrowserPane(
     val noticePathNow = rememberUpdatedState(noticePath)
     val onNoticeReadingNow = rememberUpdatedState(onNoticeReading)
     val onNoticePageFailedNow = rememberUpdatedState(onNoticePageFailed)
+    val onNoticeReachedNow = rememberUpdatedState(onNoticeReached)
     val onNoticeRetiredNow = rememberUpdatedState(onNoticeRetired)
     val onNoticeDepartedNow = rememberUpdatedState(onNoticeDeparted)
     val onNoticeWatchTimedOutNow = rememberUpdatedState(onNoticeWatchTimedOut)
@@ -509,7 +690,9 @@ private fun JournalBrowserPane(
     }
     val continuity = deviceLock?.activePort?.continuity
     val foreground = shown && isForegroundStarted && deviceLock?.resumed != false
-    val coveredForNotice = !foreground || continuity?.fenced == true || deviceLock?.covered == true || deviceLock?.pageCovered != false
+    // Behind an open page the journal stays shown and unlocked. It just can't be read.
+    val behind = resting?.behind == true
+    val coveredForNotice = !foreground || behind || continuity?.fenced == true || deviceLock?.covered == true || deviceLock?.pageCovered != false
     val showingForNotice = state as? BrowserPaneState.Showing
     val activeNoticeUrl = visitedUrl ?: showingForNotice?.loadTarget
     val shownPath = showingForNotice?.let { showing ->
@@ -561,14 +744,36 @@ private fun JournalBrowserPane(
     val awake = rememberUpdatedState(wake)
     val retain = !preparing && (continuity?.participating == true || pendingRenderRecoveryUrl != null)
     androidx.compose.runtime.SideEffect { onRetain(retain) }
-    LaunchedEffect(continuity, foreground, preparing, online, deviceLock?.covered, continuity?.fenced,
+    // Beside Home a page with no connection is up all day, so it can't go on looking live. A short drop
+    // passes before this does. The app may only have missed one answer, so it asks before and after.
+    var outOfReach by remember { mutableStateOf(false) }
+    val silent = resting != null && !online && foreground
+    LaunchedEffect(silent) {
+        if (!silent) {
+            outOfReach = false
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            kotlinx.coroutines.delay(OUT_OF_REACH_AFTER_MS / 2)
+            awake.value()
+            kotlinx.coroutines.delay(OUT_OF_REACH_AFTER_MS / 2)
+            outOfReach = true
+            var wait = OUT_OF_REACH_AFTER_MS
+            while (true) {
+                kotlinx.coroutines.delay(wait)
+                awake.value()
+                wait = (wait * 2).coerceAtMost(30_000L)
+            }
+        }
+    }
+    LaunchedEffect(continuity, foreground, preparing, online, deviceLock?.covered, outOfReach, continuity?.fenced,
         deviceLock?.resumeGeneration) {
         if (!preparing) {
             sessionHolder.session?.preparing(false)
             if (foreground) {
                 liveWebView?.settings?.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-                continuity?.present(online, deviceLock?.covered == true)
-                    ?: liveWebView?.let { shieldDashboard(it, deviceLock?.covered == true) }
+                val covered = deviceLock?.covered == true || outOfReach
+                continuity?.present(online, covered) ?: liveWebView?.let { shieldDashboard(it, covered) }
             } else continuity?.hide()
         }
     }
@@ -682,13 +887,17 @@ private fun JournalBrowserPane(
         }
     }
 
-    fun stopActiveSession() {
+    fun endSession() {
         val ports = noticePorts.values.toList()
         noticePorts.clear()
         ports.forEach(NoticeDocumentPort::detach)
         liveNoticePort = null
         NoticePageSample.reader = null
         NoticePageSample.refresher = null
+        sessionHolder.stop()
+    }
+
+    fun stopActiveSession() {
         liveWebView = null
         observedCanGoBack = false
         committed = false
@@ -703,8 +912,18 @@ private fun JournalBrowserPane(
             host.authHost?.let(JournalAuthCallbackBus::unregister)
             host.tearDown()
         }
-        sessionHolder.stop()
+        endSession()
     }
+
+    /**
+     * Whether the page may stay up, to be read, after its connection dropped. Its port stays ours and
+     * refuses everything. Only a page in plain sight stays: any other comes back through its lock.
+     */
+    val staysOffline = rememberUpdatedState {
+        deviceLock != null && deviceLock.resumed && !deviceLock.covered && shown && resting != null &&
+            committed && liveWebView != null && continuity?.fenced != true && mayStayOffline()
+    }
+    val onlyLost = rememberUpdatedState { mayStayOffline() }
 
     fun openSessionAndShow(validatedPath: String?): Boolean {
         val current = state
@@ -752,6 +971,16 @@ private fun JournalBrowserPane(
             }
             hostView.post {
                 if (!alive.get() || sessionHolder.session !== session) return@post
+                // The page's own connection is told next, and settles what becomes of the page.
+                if (staysOffline.value()) return@post endSession()
+                // Access ends with the connection too, so a request left waiting calls the pairing replaced.
+                // It's only lost. Beside Home the journal would lose its place for good, and on one side
+                // the owner would be shown a pairing that nobody asked about.
+                if (lifecycle.reason.classification == BrowserTerminalClass.PAIRING_REPLACED && onlyLost.value()) {
+                    stopActiveSession()
+                    state = BrowserPaneState.Failed(LOST_CONNECTION)
+                    return@post
+                }
                 when (lifecycle.reason.classification) {
                     BrowserTerminalClass.UNPAIRED_FORGOTTEN,
                     BrowserTerminalClass.PAIRING_REPLACED,
@@ -862,6 +1091,7 @@ private fun JournalBrowserPane(
             is JournalSheetTarget.TileRecord -> {
                 probeGeneration += 1
                 val validated = app.solstone.core.pl.WebTileRecordPath.valid(currentTarget.path)
+                beforeTileRecord = liveWebView?.takeIf { resting != null }?.copyBackForwardList()?.currentIndex
                 if (validated == null || !openSessionAndShow(validated)) {
                     state = BrowserPaneState.Failed(INITIAL_FAILURE)
                 }
@@ -871,7 +1101,10 @@ private fun JournalBrowserPane(
                 val joinPath = heldRef?.let(::socialJoinPathForSpaceRef)
                 if (heldRef == null || joinPath == null) {
                     probeGeneration += 1
-                    if (state is BrowserPaneState.Showing && sessionHolder.session != null) return@LaunchedEffect
+                    if (state is BrowserPaneState.Showing && sessionHolder.session != null) {
+                        visitedUrl?.let(onVisitedUrl)
+                        return@LaunchedEffect
+                    }
                     if (!openSessionAndShow(null)) {
                         state = BrowserPaneState.Failed(INITIAL_FAILURE)
                     }
@@ -954,10 +1187,19 @@ private fun JournalBrowserPane(
             var dispose: (() -> Unit)? = null
             val port = sessionHolder.session?.holdPage(current.origin) {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    dispose?.let { destroy ->
-                        destroy()
-                        stopActiveSession()
-                        state = BrowserPaneState.Failed(LOST_CONNECTION)
+                    val takeDown = {
+                        dispose?.let { destroy ->
+                            destroy()
+                            stopActiveSession()
+                            state = BrowserPaneState.Failed(LOST_CONNECTION)
+                        }
+                        Unit
+                    }
+                    if (dispose != null && staysOffline.value()) {
+                        endSession()
+                        deviceLock?.dropOfflinePage = takeDown
+                    } else {
+                        takeDown()
                     }
                 }
             }
@@ -998,6 +1240,8 @@ private fun JournalBrowserPane(
                     // accepted only for the current live view, which is cleared before destroy.
                     if (view === liveWebView) {
                         observedCanGoBack = currentCanGoBack
+                        // Left by the page's own way back, the record is over.
+                        beforeTileRecord = beforeTileRecord?.takeIf { view.copyBackForwardList().currentIndex > it }
                         renderRecovery.onVisitedUrl(current.origin, url)
                         val showing = state as? BrowserPaneState.Showing
                         if (showing != null && JournalWebPolicy(showing.origin).allows(url)) {
@@ -1039,14 +1283,16 @@ private fun JournalBrowserPane(
                         } else {
                             null
                         }
-                        if (intent != null && expectedUrl != null && activeUrl == expectedUrl) {
-                            reachedNoticeIntent = intent
-                        }
+                        val reached = intent != null && expectedUrl != null && activeUrl == expectedUrl
+                        if (reached) reachedNoticeIntent = intent
                         val departed = intent != null && path != null &&
                             showing != null && expectedUrl != null &&
                             showing.loadTarget == expectedUrl &&
                             (reachedNoticeIntent == intent || armedNoticeIntent == intent) &&
                             activeUrl != null && activeUrl != expectedUrl
+                        // It may have been tried again without the owner asking. The journal can answer from
+                        // another address, and that is its page too.
+                        if (reached || departed) onNoticeReachedNow.value()
                         if (departed) {
                             onNoticeDepartedNow.value(intent!!)
                         }
@@ -1178,10 +1424,22 @@ private fun JournalBrowserPane(
     }
     frame {
         val fenced = continuity?.fenced == true
-        val journalCanGoBack = foreground && !fenced && deviceLock?.covered != true &&
+        val journalCanGoBack = foreground && !behind && !fenced && !outOfReach && deviceLock?.covered != true &&
             liveWebView != null && observedCanGoBack
         BackHandler(enabled = journalCanGoBack) {
-            liveWebView?.goBack()
+            val web = liveWebView
+            // Back from a tile's record is back to the tile.
+            val fromRecord = beforeTileRecord?.let { web?.copyBackForwardList()?.currentIndex == it + 1 } == true
+            web?.goBack()
+            if (fromRecord) {
+                beforeTileRecord = null
+                onTileRecordLeft()
+            }
+        }
+        val report = resting?.onCanGoBack
+        DisposableEffect(report, journalCanGoBack) {
+            report?.invoke(journalCanGoBack)
+            onDispose { report?.invoke(false) }
         }
 
         when (val current = state) {
@@ -1193,9 +1451,15 @@ private fun JournalBrowserPane(
             ) { CircularProgressIndicator() }
             is BrowserPaneState.Failed -> Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    // Beside Home it's all there is on that side, so it sits where the locked cover's words do.
+                    .then(if (resting != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                     .padding(24.dp)
                     .testTag("journalSheetFailed"),
+                verticalArrangement = if (resting != null) {
+                    Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+                } else {
+                    Arrangement.Top
+                },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(current.message)
@@ -1280,15 +1544,18 @@ private fun JournalBrowserPane(
                     key(web) {
                         AndroidView(
                             modifier = Modifier.fillMaxSize().then(
-                                if (fenced || !foreground) Modifier.clearAndSetSemantics {} else Modifier,
+                                if (fenced || outOfReach || !foreground) Modifier.clearAndSetSemantics {} else Modifier,
                             ),
-                            factory = { android.widget.FrameLayout(it) },
+                            factory = { JournalHolder(it, resting != null) },
                             update = { parent ->
+                                parent.onRead = resting?.onTouched
+                                parent.shield(behind)
                                 if (web.parent !== parent) {
                                     (web.parent as? ViewGroup)?.removeView(web)
                                     parent.addView(web)
                                 }
-                                val hidden = !foreground || deviceLock?.covered == true || continuity?.fenced == true
+                                val hidden = !foreground || deviceLock?.covered == true || outOfReach ||
+                                    continuity?.fenced == true
                                 shieldDashboard(web, hidden)
                             },
                             onRelease = { it.removeAllViews() },
@@ -1302,7 +1569,18 @@ private fun JournalBrowserPane(
                         waiting = true
                     }
                 }
-                if (waiting) {
+                if (outOfReach) {
+                    Column(
+                        Modifier.align(Alignment.Center).padding(24.dp).testTag("journalOutOfReach"),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(OUT_OF_REACH)
+                        Button(onClick = {
+                            if (continuity?.participating == true) continuity.retry() else wake()
+                        }) { Text(phoneText("android.migration.try.again")) }
+                    }
+                } else if (waiting) {
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(LOST_CONNECTION)
                         Button(onClick = {
@@ -1319,6 +1597,7 @@ private fun JournalBrowserPane(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(16.dp),
                     )
                 }
@@ -1328,6 +1607,7 @@ private fun JournalBrowserPane(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(16.dp),
                     )
                 }
@@ -1817,6 +2097,7 @@ internal fun createJournalWebView(
         }
         deviceLock?.activeView = this
         dashboardPort = deviceLock?.let { installDashboardPort(this, origin, it) }
+        keepPagePlace(this, origin)
         dashboardPort?.continuity = DashboardContinuity(this, preparing, wake)
         if (preparing) settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
         applyJournalWebHostUserAgent(context, settings)

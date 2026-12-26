@@ -4,6 +4,9 @@
 package app.solstone.observer.phone
 
 import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
 import app.solstone.core.push.NoticeProbe
@@ -34,6 +37,9 @@ internal class LiveJournalSheetSession(
 internal object PhoneJournalTestHooks {
     @Volatile var pairingSnapshotOverride: PairingGraphSnapshot? = null
     @Volatile var sessionOverride: (() -> JournalSheetSession)? = null
+    @Volatile var onlyTheConnectionEnded: (() -> Boolean)? = null
+    var journalOnline by mutableStateOf<Boolean?>(null)
+    @Volatile var onJournalLookedFor: (() -> Unit)? = null
     @Volatile var heldInviteStoreOverride: PhoneHeldSocialJoinStore? = null
     @Volatile var socialStatusProbeOverride: (() -> SocialStatusProbeResult)? = null
     @Volatile var onSocialProbeResumed: (() -> Unit)? = null
@@ -49,6 +55,9 @@ internal object PhoneJournalTestHooks {
     fun reset() {
         pairingSnapshotOverride = null
         sessionOverride = null
+        onlyTheConnectionEnded = null
+        journalOnline = null
+        onJournalLookedFor = null
         heldInviteStoreOverride = null
         socialStatusProbeOverride = null
         onSocialProbeResumed = null

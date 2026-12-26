@@ -2778,3 +2778,5 @@ android.glow.remove.title.count =
 android.glow.remove.body = this removes it from this device, so it won't reach your journal. you can't undo this.
 android.glow.remove.body.many = this removes them from this device, so they won't reach your journal. you can't undo this.
 android.status.glows.stay.phone.until = glows from your watch stay on this phone until your journal can take them.
+android.home.hide = hide home
+android.home.show = show home

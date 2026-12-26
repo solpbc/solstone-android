@@ -230,6 +230,8 @@ class KeyedJournal private constructor(
         private val onRemoved: () -> Unit = {},
     ) : Result, Closeable {
         private val retiring = AtomicBoolean()
+        @Volatile private var lost = false
+        @Volatile private var forgotten = false
         private val receipt = Removed(pairing)
         // An old localhost URL must never attach to a new admission, even
         // if its device id is identical. Only this admission keeps the port.
@@ -266,6 +268,9 @@ class KeyedJournal private constructor(
 
         fun isAlive(): Boolean = isAlive(loanClosed = false, cancelled = false)
 
+        /** Only the connection ended. Nothing has said that the pairing did. */
+        fun isDropped(): Boolean = retiring.get() && lost && !forgotten && !removed()
+
         internal fun isAlive(loanClosed: Boolean, cancelled: Boolean): Boolean =
             !loanClosed && !cancelled && !retiring.get() && !removed() && intact() && active.value === this
 
@@ -274,6 +279,7 @@ class KeyedJournal private constructor(
         }
 
         internal fun deleteAndRetire() {
+            forgotten = true
             check(retiring.compareAndSet(false, true))
             check(active.compareAndSet(this, Unavailable))
             try {
@@ -286,6 +292,8 @@ class KeyedJournal private constructor(
         }
 
         override fun close() {
+            // Said first: closing destroys what shows it, and the page asks from another thread.
+            if (intact() && !removed()) lost = true
             if (!retiring.compareAndSet(false, true)) return
             active.compareAndSet(this, Unavailable)
             retire()

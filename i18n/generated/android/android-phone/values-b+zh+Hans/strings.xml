@@ -454,6 +454,8 @@
   <plurals name="m616e64726f69642e676c6f772e73746174652e73656e642e636f6e666c6963742e636f756e74">
     <item quantity="other">"⁨%1$s⁩ 个 glow 无法添加到你的 journal，已留在这台设备上。"</item>
   </plurals>
+  <string name="m616e64726f69642e686f6d652e68696465">"隐藏主页"</string>
+  <string name="m616e64726f69642e686f6d652e73686f77">"显示主页"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c">"添加到你的 journal？"</string>
   <string name="m616e64726f69642e696d706f72742e6164642e6a6f75726e616c2e6e32">"添加到你的 journal"</string>
   <string name="m616e64726f69642e696d706f72742e616464732e706466732e617564696f2e696d616765732e74657874">"添加你在这里选择或从其他应用共享的任何文件。你的 journal 会判断它是什么。"</string>

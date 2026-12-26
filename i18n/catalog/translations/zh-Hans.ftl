@@ -2722,3 +2722,5 @@ android.screenshots.backfillcount = { $total ->
 android.wear.hours.short = { $count ->
    *[other] { $count } 小时
     }
+android.home.hide = 隐藏主页
+android.home.show = 显示主页

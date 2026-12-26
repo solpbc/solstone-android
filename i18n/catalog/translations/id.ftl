@@ -3238,3 +3238,5 @@ android.webtile.notice.webview = petak memerlukan versi Android System WebView y
 android.widget.label.model.stateword = { $label }, { $stateword }
 
 android.widget.sourcelabel.model.stateword = { $sourcelabel } · { $stateword }
+android.home.hide = sembunyikan beranda
+android.home.show = tampilkan beranda

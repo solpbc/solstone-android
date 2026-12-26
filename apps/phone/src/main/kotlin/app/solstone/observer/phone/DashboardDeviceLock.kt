@@ -70,6 +70,31 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     val canRevealTile: Boolean get() = resumed && !covered && !pageCovered && activePort?.continuity?.fenced != true
     val settingsUiMode: DashboardSettingsUiMode get() = view.settingsUiMode(enabled, available)
 
+    /**
+     * The owner went for the journal, so its lock may ask once. Beside Home nothing else makes it ask:
+     * an unlock that ends there leaves the unlock button.
+     */
+    var unlockWanted by mutableStateOf(false)
+    /** The last policy any page here confirmed. Unknown counts as a PIN. It outlives the page. */
+    private var pagePinPossible = true
+    private var shownPairing: Any? = null
+
+    /** What the last journal said about its PIN says nothing about another one. */
+    fun showing(pairing: Any) {
+        if (shownPairing != null && shownPairing != pairing) pagePinPossible = true
+        shownPairing = pairing
+    }
+
+    /** No lock of either kind stands between the owner and a page, so a new page may open where the last was. */
+    val placeIsOpen: Boolean get() = !enabled && !pagePinPossible
+    private var resting = false
+
+    /** Beside Home the journal is in the app's own window, so below Android 13 that window is what's marked. */
+    fun setResting(value: Boolean) {
+        resting = value
+        protectRecents()
+    }
+
     fun shouldApplySecureFlag(sdkInt: Int): Boolean =
         view.shouldProtectRecents(sheetOpen = true, enabled = enabled, available = available) && sdkInt < 33
 
@@ -103,12 +128,25 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     private fun protectRecents() {
         if (Build.VERSION.SDK_INT >= 33) {
-            activity.setRecentsScreenshotEnabled(!view.shouldProtectRecents(sheetOpen, enabled, available))
+            activity.setRecentsScreenshotEnabled(
+                !offlinePictureBlocked && !view.shouldProtectRecents(sheetOpen, enabled, available),
+            )
+        } else if (offlinePictureBlocked || resting && shouldApplySecureFlag(Build.VERSION.SDK_INT)) {
+            activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 
     fun releaseView(webView: android.webkit.WebView) {
-        if (activeView === webView) activeView = null
+        if (activeView === webView) {
+            activeView = null
+            // Still set means a new page took its place. Leaving has cleared it, and the block outlasts that.
+            if (dropOfflinePage != null) {
+                dropOfflinePage = null
+                unblockOfflinePicture()
+            }
+        }
         if (activePort?.webView === webView) {
             activePort?.continuity?.retire()
             activePort = null
@@ -141,6 +179,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     fun policy(pin: Boolean, seconds: Int, reply: (String) -> Unit) {
         if (!view.setPolicy(pin, seconds)) return
+        pagePinPossible = pin
         onPolicy?.invoke(seconds)
         send = reply
         if (pendingScreenLock || (enabled && !available && pin && view.pinHandoffPending)) reply("screenLocked")
@@ -157,7 +196,25 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             .put("enabled", enabled && available).put("unlocked", enabled && available && view.admitted).toString())
     }
 
+    /**
+     * Takes down a page that is up with no connection. Its lock can't be checked, so nothing that
+     * would cover it may leave it to be shown again.
+     */
+    var dropOfflinePage: (() -> Unit)? = null
+        set(value) {
+            field = value
+            // Android keeps a picture of the app as it was left. It's blocked while the page is up, because
+            // leaving is too late, and until the app is back, because that is when it's shown.
+            if (value != null && pagePinPossible) offlinePictureBlocked = true
+            protectRecents()
+        }
+    private var offlinePictureBlocked = false
+
     private fun hidePage() {
+        dropOfflinePage?.let { drop ->
+            dropOfflinePage = null
+            drop()
+        }
         activePort?.continuity?.hide() ?: activeView?.let { shieldDashboard(it, true) }
     }
 
@@ -165,7 +222,12 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         screenLocked()
         // A queued broadcast can reach us after the next resume. Recheck both locks
         // for a new showing instead of waiting for a resume that already happened.
-        if (interactive && resumed) resumeGeneration++ else resumed = false
+        if (interactive && resumed) {
+            resumeGeneration++
+            unblockOfflinePicture()
+        } else {
+            resumed = false
+        }
     }
 
     fun onPause() {
@@ -178,9 +240,16 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
     var resumeGeneration by mutableStateOf(0L)
         private set
 
+    private fun unblockOfflinePicture() {
+        if (!offlinePictureBlocked) return
+        offlinePictureBlocked = false
+        protectRecents()
+    }
+
     fun onResume() {
         resumeGeneration++
         resumed = true
+        if (dropOfflinePage == null) unblockOfflinePicture()
         tileUnlockAwaitingResume?.let { attempt ->
             activity.window.decorView.post {
                 if (tileUnlockAwaitingResume == attempt) promptForTile(attempt)
