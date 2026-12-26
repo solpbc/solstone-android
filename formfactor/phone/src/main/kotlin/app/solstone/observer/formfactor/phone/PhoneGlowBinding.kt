@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -32,17 +34,28 @@ class PhoneGlowBinding(
 val LocalPhoneGlow = compositionLocalOf<PhoneGlowBinding?> { null }
 
 @Composable
-internal fun Modifier.glowPull(grid: LazyGridState, open: (() -> Unit)?): Modifier {
+internal fun Modifier.glowPull(
+    grid: LazyGridState,
+    open: (() -> Unit)?,
+    quiet: Boolean = false,
+): Modifier {
     if (open == null) return this
     val callback = rememberUpdatedState(open)
+    val quietState = rememberUpdatedState(quiet)
+    val overlay = LocalPhoneJournalOverlay.current
     val threshold = with(LocalDensity.current) { 76.dp.toPx() }
     val view = LocalView.current
-    val connection = remember(grid, threshold, view) {
+    val guard = remember { GlowPullQuietGuard() }
+    val connection = remember(grid, threshold, view, guard) {
         object : NestedScrollConnection {
             var pulled = 0f
             var committed = false
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput || committed) return Offset.Zero
+                if (guard.suppressed) {
+                    pulled = 0f
+                    return Offset.Zero
+                }
                 if (grid.firstVisibleItemIndex != 0 || grid.firstVisibleItemScrollOffset != 0 || consumed.y < 0) {
                     pulled = 0f
                     return Offset.Zero
@@ -65,7 +78,25 @@ internal fun Modifier.glowPull(grid: LazyGridState, open: (() -> Unit)?): Modifi
     }
     val action = phoneText("android.glow.home.action.a11y")
     val hint = phoneText("android.glow.home.action.hint.mobile")
-    return nestedScroll(connection).semantics {
+    return pointerInput(guard, overlay) {
+        awaitPointerEventScope {
+            var activePointers = 0
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val nowPressed = event.changes.count { it.pressed }
+                if (activePointers == 0 && nowPressed > 0) {
+                    guard.suppressed = quietState.value || overlay?.glowQuiet == true
+                } else if (nowPressed == 0) {
+                    guard.suppressed = false
+                }
+                activePointers = nowPressed
+            }
+        }
+    }.nestedScroll(connection).semantics {
         customActions = listOf(CustomAccessibilityAction("$action. $hint") { open(); true })
     }
+}
+
+private class GlowPullQuietGuard {
+    var suppressed: Boolean = false
 }

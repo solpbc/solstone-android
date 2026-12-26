@@ -162,9 +162,9 @@ class JournalSheetRenderRecoveryRuntimeTest {
             // observedCanGoBack was reset to false: pressing Back dismisses the sheet cleanly.
             lateinit var activity: PhoneShellActivity
             scenario.onActivity { activity = it }
-            pressSystemBackWhenFocused(activity, dialog = true)
+            pressSystemBackWhenFocused(activity, dialog = false)
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithText("close").fetchSemanticsNodes().isEmpty()
+                composeRule.onAllNodesWithTag("journalSheetClose").fetchSemanticsNodes().isEmpty()
             }
         }
     }
@@ -193,7 +193,7 @@ class JournalSheetRenderRecoveryRuntimeTest {
             }
             assertEquals("/a", URI(history.last().url).path)
             assertEquals(1, sessions.size)
-            composeRule.onNodeWithText("close").performClick()
+            composeRule.onNodeWithTag("journalSheetClose").performClick()
         }
     }
 

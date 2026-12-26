@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -112,7 +113,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/a" && !last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             // Tap center to load /b
@@ -124,7 +125,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/b" && uri.fragment == null && last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             // Tap top half for pushState to #x
@@ -136,7 +137,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/b" && uri.fragment == "x" && last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             // Back 1: #x -> /b
@@ -146,7 +147,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/b" && uri.fragment == null && last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             // Back 2: /b -> /a
@@ -156,7 +157,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/a" && !last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             // Back 3: dismiss sheet
@@ -177,7 +178,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/a" && !last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             pressBackKey(scenario)
@@ -202,7 +203,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/app/health" && !last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             pressBackKey(scenario)
@@ -282,7 +283,7 @@ class JournalSheetBackRuntimeTest {
                 val uri = runCatching { URI(last.url) }.getOrNull()
                 uri?.path == "/a" && !last.canGoBack
             }
-            composeRule.onNodeWithText("close").assertExists()
+            composeRule.onNodeWithTag("journalSheetClose").assertExists()
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             pressBackKey(scenario)
@@ -397,15 +398,15 @@ class JournalSheetBackRuntimeTest {
     private fun pressBackKey(scenario: ActivityScenario<PhoneShellActivity>) {
         lateinit var activity: PhoneShellActivity
         scenario.onActivity { activity = it }
-        pressSystemBackWhenFocused(activity, dialog = true)
+        pressSystemBackWhenFocused(activity, dialog = false)
         composeRule.waitForIdle()
     }
 
     private fun assertSheetDismissed() {
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("close").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithTag("journalSheetClose").fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onNodeWithText("close").assertDoesNotExist()
+        composeRule.onNodeWithTag("journalSheetClose").assertDoesNotExist()
     }
 
     private fun committedSnapshot(): PairingGraphSnapshot.Committed {

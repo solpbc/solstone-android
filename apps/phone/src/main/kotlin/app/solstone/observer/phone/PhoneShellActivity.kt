@@ -2960,6 +2960,27 @@ class PhoneShellActivity : ComponentActivity() {
                 legacyViewer -> (pairingSnapshot as PairingGraphSnapshot.Committed).pairing
                 else -> null
             }
+            val closeJournalFromUser: () -> Unit = {
+                val viewer = dashboardViewer
+                if (viewer != null) {
+                    if (keyedViewer === viewer) {
+                        val fromTile = journalTarget is JournalSheetTarget.TileRecord
+                        val reveal = dashboardLock.canRevealTile
+                        journalOpen = false
+                        keyedViewer = null
+                        clearNoticeOnClose()
+                        if (fromTile) webTiles().onSheetClosed(reveal)
+                        afterJournal(keyed = true)
+                    }
+                } else {
+                    val fromTile = journalTarget is JournalSheetTarget.TileRecord
+                    val reveal = dashboardLock.canRevealTile
+                    journalOpen = false
+                    clearNoticeOnClose()
+                    if (fromTile) webTiles().onSheetClosed(reveal)
+                    afterJournal(keyed = false)
+                }
+            }
             val journalSlot: @androidx.compose.runtime.Composable (PhoneJournalPlace) -> Unit = { place ->
                 androidx.compose.runtime.SideEffect {
                     journalResting = place as? PhoneJournalPlace.Resting
@@ -3040,28 +3061,7 @@ class PhoneShellActivity : ComponentActivity() {
                                             ),
                                         )
                                 },
-                                onClose = closeSheet@{
-                                    if (viewer != null) {
-                                        if (keyedViewer === viewer) {
-                                            val fromTile = journalTarget is JournalSheetTarget.TileRecord
-                                            val reveal = dashboardLock.canRevealTile
-                                            journalOpen = false
-                                            keyedViewer = null
-                                            clearNoticeOnClose()
-                                            if (fromTile) webTiles().onSheetClosed(reveal)
-                                            afterJournal(keyed = true)
-                                        }
-                                        return@closeSheet
-                                    }
-                                    // Only the owner's own close of a sheet a tile handed off to brings the tile back,
-                                    // and only when neither the app's lock nor the page's own covers that sheet.
-                                    val fromTile = journalTarget is JournalSheetTarget.TileRecord
-                                    val reveal = dashboardLock.canRevealTile
-                                    journalOpen = false
-                                    clearNoticeOnClose()
-                                    if (fromTile) webTiles().onSheetClosed(reveal)
-                                    afterJournal(keyed = false)
-                                },
+                                onClose = closeJournalFromUser,
                                 onPairingRepair = ::openPairingRepairFromJournalSheet,
                                 target = journalTarget,
                                 navigationSequence = journalOpenSequence,
@@ -3236,6 +3236,8 @@ class PhoneShellActivity : ComponentActivity() {
                     afterJournal(keyed = dashboardViewer != null)
                 },
                 onBackAtHome = { afterJournal(keyed = dashboardViewer != null) },
+                onCloseJournal = closeJournalFromUser,
+                canSwipeUpToJournal = journalOpenableNow,
                 journal = journalSlot,
                 pairingOpen = pairingOpen,
                 onDismissPairing = {

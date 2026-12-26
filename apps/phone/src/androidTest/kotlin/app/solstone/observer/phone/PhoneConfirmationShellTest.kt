@@ -150,7 +150,7 @@ class PhoneConfirmationShellTest {
                 assertEquals(0, monitor.hits)
 
                 assertEquals(0, sessionCalls.get())
-                composeRule.onNodeWithText("close").assertDoesNotExist()
+                composeRule.onNodeWithTag("journalSheetClose").assertDoesNotExist()
 
                 scenario.onActivity { shell ->
                     val shellLabels = buttonLabels(shell)
@@ -189,14 +189,14 @@ class PhoneConfirmationShellTest {
                 assertEquals("Recreate after confirm must not start another ObserverActivity", hitsBeforeRecreate, monitor2.hits)
 
                 assertEquals(0, sessionCalls.get())
-                composeRule.onNodeWithText("close").assertDoesNotExist()
+                composeRule.onNodeWithTag("journalSheetClose").assertDoesNotExist()
 
                 val hitsBeforeClick = monitor2.hits
                 composeRule.onNodeWithTag("journalMarkPill").performClick()
                 composeRule.waitUntil(10_000) {
                     sessionCalls.get() > 0
                 }
-                composeRule.onNodeWithText("close").assertExists()
+                composeRule.onNodeWithTag("journalSheetClose").assertExists()
                 assertEquals("Pill click must not start another ObserverActivity", hitsBeforeClick, monitor2.hits)
             }
         } finally {
@@ -256,7 +256,7 @@ class PhoneConfirmationShellTest {
                 assertEquals(0, monitor.hits)
 
                 assertEquals(0, sessionCalls.get())
-                composeRule.onNodeWithText("close").assertDoesNotExist()
+                composeRule.onNodeWithTag("journalSheetClose").assertDoesNotExist()
             }
         } finally {
             instrumentation.removeMonitor(monitor)

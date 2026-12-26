@@ -25,6 +25,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import app.solstone.core.i18n.phoneText
 import app.solstone.core.identity.PairingGeneration
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
@@ -499,7 +500,7 @@ class JournalFoldRuntimeTest {
         unlock(pin)
         tap(checkNotNull(page()))
         run("wm size $FOLDED")
-        waitUntil("the sheet's close button", 10_000) { click("close") }
+        waitUntil("the full-screen journal's close button", 10_000) { click(phoneText("android.home.show")) }
         waitUntil("the journal to close", 2_000) { page() == null }
         assertTrue("closing left the journal unlocked", covered())
         SystemClock.sleep(2_000)
@@ -507,7 +508,7 @@ class JournalFoldRuntimeTest {
         assertFalse(prompting())
     }
 
-    /** The sheet reports a tap outside once it has slid away, and unfolding takes it down first. */
+    /** Closing slides away before reporting close, and unfolding takes it down first. */
     @Test
     fun closingWithATapOutsideCountsEvenWhenUnfoldingCutsItShort() = withDeviceUnlock { pin ->
         unlock(pin)
@@ -517,9 +518,9 @@ class JournalFoldRuntimeTest {
         run("settings put global animator_duration_scale 10")
         try {
             SystemClock.sleep(500)
-            run("input tap 540 120")
+            assertTrue("the journal's close button", click(phoneText("android.home.show")))
             SystemClock.sleep(200)
-            assertTrue("the sheet had already gone", page()?.let { onMain { !atRest(it) } } == true)
+            assertTrue("the journal had already gone", page()?.let { onMain { !atRest(it) } } == true)
             resize(UNFOLDED)
             awaitPage("back beside Home") { atRest(it) }
             assertTrue("closed, but still unlocked", covered())
@@ -1090,8 +1091,8 @@ class JournalFoldRuntimeTest {
     private fun prompting() = onMain { shell.dashboardLock.prompting }
     private fun resumed() = onMain { shell.dashboardLock.resumed }
 
-    /** Beside Home the page is in the app's own window. Over Home it is in the sheet's. */
-    private fun atRest(web: WebView) = web.rootView === shell.window.decorView
+    /** Beside Home the journal rests in two-side mode; over Home it fills one side. */
+    private fun atRest(web: WebView) = web.isAttachedToWindow && shell.dashboardLock.resting
 
     private fun awaitLivePage() {
         waitUntil("the page beside Home", 15_000) { streamsOpened.get() == 1 }

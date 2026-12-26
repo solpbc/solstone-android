@@ -38,6 +38,9 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +73,8 @@ fun PhoneShell(
     shelfOpen: Boolean = false,
     showJournalPill: Boolean = true,
     besideJournal: Boolean = false,
+    swipeUpEnabled: Boolean = false,
+    onSwipeUpOpenJournal: () -> Unit = {},
     drawerContent: @Composable ColumnScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit = { PhoneShellDefaultContent() },
 ) {
@@ -124,7 +129,46 @@ fun PhoneShell(
                         paddingValues
                     }
                 }
-                Box(Modifier.fillMaxSize()) {
+                val overlay = LocalPhoneJournalOverlay.current
+                val hidesHomePill = if (overlay != null) {
+                    overlay.hidesHomePill ||
+                        (LocalPhoneJournalSheetOpen.current && overlay.phase == PhoneJournalOverlayPhase.CLOSED)
+                } else {
+                    LocalPhoneJournalSheetOpen.current
+                }
+                val safeBottomPx = WindowInsets.safeDrawing.union(WindowInsets.safeGestures).getBottom(density).toFloat()
+                var boxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                var pillCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                fun publishPillTop() {
+                    val box = boxCoords
+                    val pill = pillCoords
+                    if (overlay != null && box != null && box.isAttached && pill != null && pill.isAttached) {
+                        overlay.homePillTopPx = box.localBoundingBoxOf(pill).top.coerceAtLeast(0f)
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned {
+                            boxCoords = it
+                            publishPillTop()
+                        }
+                        .journalSwipeUpFromPill(
+                            enabled = swipeUpEnabled && showJournalPill,
+                            pillRectInBox = {
+                                val box = boxCoords
+                                val pill = pillCoords
+                                if (box != null && box.isAttached && pill != null && pill.isAttached) {
+                                    box.localBoundingBoxOf(pill)
+                                } else {
+                                    null
+                                }
+                            },
+                            safeBottomPx = { safeBottomPx },
+                            controller = overlay,
+                            onCommitOpen = onSwipeUpOpenJournal,
+                        ),
+                ) {
                     Row(Modifier.fillMaxSize()) {
                         shellAttachment()
                         Box(Modifier.weight(1f)) { content(contentPadding) }
@@ -134,8 +178,13 @@ fun PhoneShell(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .windowInsetsPadding(gestureInsets)
-                                .onSizeChanged { pillHeight = with(density) { it.height.toDp() } },
-                            hideSemantics = shelfOpen,
+                                .onSizeChanged { pillHeight = with(density) { it.height.toDp() } }
+                                .onGloballyPositioned {
+                                    pillCoords = it
+                                    publishPillTop()
+                                }
+                                .graphicsLayer { alpha = if (hidesHomePill) 0f else 1f },
+                            hideSemantics = shelfOpen || hidesHomePill,
                             mark = journalMark,
                         )
                     }

@@ -19,6 +19,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Message
 import android.os.Build
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
@@ -35,33 +37,35 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -74,10 +78,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.window.SecureFlagPolicy
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -114,14 +117,20 @@ import app.solstone.core.pl.browser.JournalBrowserLifecycle
 import app.solstone.core.pl.browser.JournalBrowserLifecycleListener
 import app.solstone.core.pl.browser.JournalBrowserSession
 import app.solstone.core.pl.browser.JOURNAL_BROWSER_RESPONSE_HEADER
-import app.solstone.observer.formfactor.phone.PhoneJournalMarkPill
+import app.solstone.observer.formfactor.phone.LocalPhoneJournalOverlay
+import app.solstone.observer.formfactor.phone.PhoneJournalFullScreenTopBar
+import app.solstone.observer.formfactor.phone.PhoneJournalOverlayController
 import app.solstone.observer.formfactor.phone.PhoneJournalPlace
 import app.solstone.observer.formfactor.phone.PhonePane
 import app.solstone.observer.formfactor.phone.ShellMetrics
+import app.solstone.observer.formfactor.phone.hideSoftKeyboard
+import app.solstone.observer.formfactor.phone.isSoftKeyboardVisible
+import app.solstone.observer.formfactor.phone.journalPullDown
 import app.solstone.observer.formfactor.phone.shellHairline
 import app.solstone.observer.formfactor.phone.shellSecondaryInk
 import app.solstone.observer.formfactor.phone.shellSurface
 import app.solstone.observer.formfactor.phone.spokenPaneTitle
+import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -180,7 +189,6 @@ internal val JoinHeldButtonRoleKey = SemanticsPropertyKey<JoinHeldButtonRole>(
     name = "JoinHeldButtonRole",
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JournalSheet(
     shown: Boolean = true,
@@ -218,6 +226,13 @@ internal fun JournalSheet(
     mayStayOffline: () -> Boolean = { false },
 ) {
     val context = LocalContext.current.applicationContext
+    val overlay = LocalPhoneJournalOverlay.current
+    val peeking = resting == null && !shown && overlay?.isPeeking == true && !overlay.reducedMotion
+    val closeLabel = if (resting == null && overlay?.returnsToHome != false && target !is JournalSheetTarget.TileRecord) {
+        phoneText("android.home.show")
+    } else {
+        phoneText("android.journal.close")
+    }
     val hold = remember { DashboardPreparation(context) }
     val port = deviceLock?.activePort?.continuity
     var retryGeneration by remember { mutableIntStateOf(0) }
@@ -231,8 +246,8 @@ internal fun JournalSheet(
     }
     androidx.compose.runtime.SideEffect { hold.resting = shown && resting != null }
     val quiet = mayPrepare && deviceLock?.resumed == true && !shown && !hold.retained && !hold.pressure
-    LaunchedEffect(quiet) {
-        if (!quiet || DashboardPreparation.spent) return@LaunchedEffect
+    LaunchedEffect(quiet, peeking) {
+        if (!quiet || peeking || DashboardPreparation.spent) return@LaunchedEffect
         kotlinx.coroutines.delay(3_000)
         if (!DashboardPreparation.spent && hold.eligible()) {
             DashboardPreparation.spent = true
@@ -254,7 +269,10 @@ internal fun JournalSheet(
         hold.start = null
     }
     if (shown) DashboardPreparation.spent = true
-    if (!shown && (hold.pressure || (!hold.retained && started == null))) return
+    if (!shown && (hold.pressure || (!hold.retained && started == null))) {
+        if (peeking) JournalPeekSurface(deviceLock, presentation, closeLabel)
+        return
+    }
     val usePrepared = usable && target == JournalSheetTarget.Normal()
     if (shown && started != null && !usePrepared) {
         return
@@ -284,9 +302,13 @@ internal fun JournalSheet(
     key(retryGeneration) {
         JournalBrowserPane(
             frame = { body ->
-                if (shown) JournalFrame(deviceLock, presentation, onClose, resting, body)
+                when {
+                    shown -> JournalFrame(deviceLock, presentation, onClose, resting, closeLabel, body)
+                    peeking -> JournalPeekSurface(deviceLock, presentation, closeLabel)
+                }
             },
             resting = resting,
+            onClose = onClose,
             onFailed = { failed = it },
             onTileRecordLeft = onTileRecordLeft,
             mayStayOffline = mayStayOffline,
@@ -332,6 +354,7 @@ private fun JournalFrame(
     presentation: JournalMarkPresentation,
     onClose: () -> Unit,
     resting: PhoneJournalPlace.Resting?,
+    closeLabel: String,
     body: @Composable () -> Unit,
 ) {
     // One showing, whichever way it is drawn: moving between the two never locks it.
@@ -343,6 +366,17 @@ private fun JournalFrame(
     DisposableEffect(deviceLock, rests) {
         deviceLock?.setResting(rests)
         onDispose { deviceLock?.setResting(false) }
+    }
+    val window = (LocalView.current.context as? android.app.Activity)?.window
+    DisposableEffect(window) {
+        // Before Android 11 a window hears about the keyboard only when it asks to be resized.
+        // Shared across both resting and full screen so folding never races save/restore.
+        val before = window?.attributes?.softInputMode
+        if (Build.VERSION.SDK_INT < 30) {
+            @Suppress("DEPRECATION")
+            window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        onDispose { if (Build.VERSION.SDK_INT < 30 && before != null) window.setSoftInputMode(before) }
     }
     val covered = deviceLock?.covered == true
     // Only an admitted sheet keeps a locked tile: a covered one is the lock, not the dashboard. While
@@ -386,25 +420,60 @@ private fun JournalFrame(
         }
     }
     if (resting != null) {
-        RestingJournal(presentation) { CoverableJournal(deviceLock, covered, body) }
+        RestingJournal(presentation) { CoverableJournal(deviceLock, covered, resting = resting, onClose = onClose, body = body) }
     } else {
-        JournalOverHome(deviceLock, presentation, onClose) { CoverableJournal(deviceLock, covered, body) }
+        JournalFullScreen(presentation, closeLabel, onClose) {
+            CoverableJournal(deviceLock, covered, resting = null, onClose = onClose, body = body)
+        }
+    }
+}
+
+/**
+ * Static, non-interactive peek surface rendered while the owner drags up from Home's journal button
+ * before commit. Never mounts [JournalFrame], never exposes a locked journal frame, and never
+ * triggers a biometric prompt or shows stale lock error copy.
+ */
+@Composable
+private fun JournalPeekSurface(
+    deviceLock: DashboardDeviceLock?,
+    presentation: JournalMarkPresentation,
+    closeLabel: String,
+) {
+    val closeFocus = remember { FocusRequester() }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("journalPeekSurface"),
+    ) {
+        PhoneJournalFullScreenTopBar(
+            presentation = presentation,
+            closeLabel = closeLabel,
+            closeFocus = closeFocus,
+            onClose = {},
+            interactive = false,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (deviceLock?.covered == true) {
+                Surface(
+                    Modifier
+                        .fillMaxSize()
+                        .testTag("journalPeekLocked")
+                        .clearAndSetSemantics {},
+                ) {
+                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(phoneText("android.dashboard.locked"))
+                    }
+                }
+            }
+        }
     }
 }
 
 /** Beside Home. The layout around it already keeps it clear of the system bars and the keyboard. */
 @Composable
 private fun RestingJournal(presentation: JournalMarkPresentation, content: @Composable () -> Unit) {
-    val window = (LocalView.current.context as? android.app.Activity)?.window
-    DisposableEffect(window) {
-        // Before Android 11 a window hears about the keyboard only when it asks to be resized.
-        val before = window?.attributes?.softInputMode
-        if (Build.VERSION.SDK_INT < 30) {
-            @Suppress("DEPRECATION")
-            window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
-        onDispose { if (Build.VERSION.SDK_INT < 30 && before != null) window.setSoftInputMode(before) }
-    }
     Box(
         Modifier
             .fillMaxSize()
@@ -415,7 +484,14 @@ private fun RestingJournal(presentation: JournalMarkPresentation, content: @Comp
 
 /** The journal, or its lock's cover. */
 @Composable
-private fun CoverableJournal(deviceLock: DashboardDeviceLock?, covered: Boolean, body: @Composable () -> Unit) {
+private fun CoverableJournal(
+    deviceLock: DashboardDeviceLock?,
+    covered: Boolean,
+    resting: PhoneJournalPlace.Resting?,
+    onClose: () -> Unit,
+    body: @Composable () -> Unit,
+) {
+    val overlay = LocalPhoneJournalOverlay.current
     // The document must remain visible to the WebView lifecycle to publish its lock
     // policy and finish a picker or sign-in. Only the native presentation is covered.
     val content = if (covered) Modifier.alpha(0f).clearAndSetSemantics {}.focusProperties {
@@ -424,96 +500,115 @@ private fun CoverableJournal(deviceLock: DashboardDeviceLock?, covered: Boolean,
     Box(content) {
         body()
     }
-    if (covered && deviceLock != null) DashboardCover(deviceLock)
+    if (covered && deviceLock != null) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .journalPullDown(enabled = resting == null, controller = overlay, onClose = onClose),
+        ) {
+            DashboardCover(deviceLock)
+        }
+    }
 }
 
-/** One side at a time: a sheet over Home. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** One side at a time: full-screen journal hosted in the activity window. */
 @Composable
-private fun JournalOverHome(
-    deviceLock: DashboardDeviceLock?,
+private fun JournalFullScreen(
     presentation: JournalMarkPresentation,
+    closeLabel: String,
     onClose: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    // A tap outside reports the close only once the sheet has slid away, and a fold can take the
-    // sheet down first. It was still closed.
-    val sliding = remember { AtomicBoolean(false) }
-    val close by rememberUpdatedState(onClose)
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = {
-            if (it == SheetValue.Hidden) sliding.set(true)
-            true
-        },
-    )
-    DisposableEffect(Unit) {
-        onDispose { if (sliding.getAndSet(false)) close() }
+    val closeFocus = remember { FocusRequester() }
+    val overlay = LocalPhoneJournalOverlay.current
+    val insetPolicy = remember { journalWebInsetPolicy(WebView.getCurrentWebViewPackage()?.versionName) }
+    val bodyInsets = if (insetPolicy.applyNativeSystemInsets) {
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+            .union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .union(WindowInsets.ime)
+    } else {
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+            .union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
+            .union(WindowInsets.ime)
     }
-    ModalBottomSheet(
-        properties = ModalBottomSheetProperties(
-            securePolicy = if (deviceLock?.shouldApplySecureFlag(Build.VERSION.SDK_INT) == true) {
-                SecureFlagPolicy.SecureOn
-            } else SecureFlagPolicy.Inherit,
-        ),
-        onDismissRequest = {
-            sliding.set(false)
-            onClose()
-        },
-        sheetState = sheetState,
+    LaunchedEffect(Unit) {
+        runCatching { closeFocus.requestFocus() }
+    }
+    Column(
         modifier = Modifier
-            .padding(top = 72.dp)
-            .widthIn(max = 640.dp)
-            .semantics { paneTitle = spokenPaneTitle(PhonePane.JOURNAL, presentation) },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = null,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        sheetGesturesEnabled = false,
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .semantics { paneTitle = spokenPaneTitle(PhonePane.JOURNAL, presentation) }
+            .testTag("journalFullScreen"),
     ) {
-        Row(
+        PhoneJournalFullScreenTopBar(
+            presentation = presentation,
+            closeLabel = closeLabel,
+            closeFocus = closeFocus,
+            onClose = onClose,
+            overlay = overlay,
+        )
+        Box(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .windowInsetsPadding(bodyInsets),
         ) {
-            // 🔴 The sheet's title is the PILL, not the mark card. `journal-mark.md` § 7 item 5:
-            // *"the home pill carries the chip pair and the words, and when the journal opens that
-            // pill becomes the sheet's title."* A full card here spent roughly a seventh of the
-            // screen on chrome and left `close` floating beside a block far taller than it.
-            //
-            // ⚠ The same sentence ends *"one screen never shows the mark twice"* — satisfied here
-            // because the home pill is drawn `Alignment.BottomCenter` (`PhoneShell`) and this sheet
-            // insets only 72dp from the top, so the pill is behind the sheet's own surface. ⛔ If
-            // the pill ever moves into the top bar, this header has to change with it.
-            PhoneJournalMarkPill(
-                onClick = null,
-                paired = true,
-                presentation = presentation,
-                isHeading = true,
-            )
-            // ⚠ The pill wraps its own content and the spacer takes the slack. ⛔ Not a weight on
-            // the pill: `weight(1f, fill = false)` caps it at its share of the row, which squeezes
-            // a long two-word mark rather than letting `close` move over.
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onClose, modifier = Modifier.testTag("journalSheetClose")) { Text(phoneText("android.journal.close")) }
-        }
-        // The sheet asks for no window insets so its surface can paint under the
-        // navigation bar, which means the journal itself has to stop above it. Without
-        // this the journal's own bottom tab bar lands under Android's navigation bar and
-        // cannot be tapped at all — a tap on `search` reaches the system bar instead.
-        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
             content()
         }
     }
 }
 
 /**
- * Holds the page's web view. Beside Home it also keeps a page that something is open on top of out of
- * focus and away from screen readers. ⚠ On the holder, not the web view, whose own flags follow its lock.
+ * Holds the page's web view. Always strips insets already consumed by Compose, forwarding only
+ * the gesture-bar bottom inset when [forwardGestureBar] is true (WebView M144+). On one side,
+ * intercepts eligible downward pulls at page top via [PagePullStateMachine] + [JournalPullPort].
  */
-private class JournalHolder(context: android.content.Context, private val rests: Boolean) :
+internal class JournalHolder(context: android.content.Context, forwardGestureBar: Boolean) :
     android.widget.FrameLayout(context) {
     var onRead: (() -> Unit)? = null
+    var forwardGestureBar: Boolean = forwardGestureBar
+        set(value) {
+            if (field != value) {
+                field = value
+                requestApplyInsets()
+            }
+        }
+    var pullEnabled: Boolean = false
+        set(value) {
+            if (field && !value && pullMachine.intercepting) {
+                cancelActivePull()
+            }
+            field = value
+        }
+    var pullPort: JournalPullPort? = null
+        set(value) {
+            if (field !== value) {
+                field?.onVerdict = null
+                field?.onNavigationStarted = null
+                field = value
+                value?.onVerdict = { id, allow -> pullMachine.onProbeVerdict(id, allow) }
+                value?.onNavigationStarted = { pullMachine.onDocumentStarted() }
+            }
+        }
+    var pullOverlay: PhoneJournalOverlayController? = null
+    var onPullClose: (() -> Unit)? = null
+
+    internal val pullMachine = PagePullStateMachine()
+    private val touchSlopPx = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+
+    internal fun cancelActivePull() {
+        val wasIntercepting = pullMachine.intercepting
+        pullMachine.resetAfterTouch()
+        if (wasIntercepting) {
+            pullOverlay?.finishDragDown(commit = false) { onPullClose?.invoke() }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelActivePull()
+        super.onDetachedFromWindow()
+    }
 
     fun shield(on: Boolean) {
         importantForAccessibility = if (on) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
@@ -525,36 +620,157 @@ private class JournalHolder(context: android.content.Context, private val rests:
         }
     }
 
-    // The side it sits in is already clear of the bars and the keyboard, except at the bottom under
-    // a gesture bar, so that is all the page hears about. Passing the rest on would pad it twice.
     override fun dispatchApplyWindowInsets(insets: android.view.WindowInsets): android.view.WindowInsets {
-        if (!rests) return insets.also { super.dispatchApplyWindowInsets(it) }
-        val heard = checkNotNull(onlyUnderGestureBar(insets).toWindowInsets())
+        val all = WindowInsetsCompat.toWindowInsetsCompat(insets)
+        val bottom = JournalInsetFilter.filteredBottomNavInset(
+            forwardGestureBar = forwardGestureBar,
+            imeVisible = all.isVisible(WindowInsetsCompat.Type.ime()),
+            tappableBottom = all.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom,
+            navBottom = all.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+        )
+        val heard = checkNotNull(
+            WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+                .build()
+                .toWindowInsets(),
+        )
         super.dispatchApplyWindowInsets(heard)
-        // The web view's own listener keeps this from WebView, which tells the page itself from M144.
         for (i in 0 until childCount) getChildAt(i).onApplyWindowInsets(heard)
         return insets
     }
 
     override fun onViewAdded(child: android.view.View) {
         super.onViewAdded(child)
-        if (rests) requestApplyInsets()
+        requestApplyInsets()
     }
 
-    // The sheet stops above the bar by itself, so the page goes there as if never told.
     override fun onViewRemoved(child: android.view.View) {
         super.onViewRemoved(child)
-        if (rests) child.onApplyWindowInsets(checkNotNull(WindowInsetsCompat.Builder().build().toWindowInsets()))
+        if (forwardGestureBar) {
+            child.onApplyWindowInsets(checkNotNull(WindowInsetsCompat.Builder().build().toWindowInsets()))
+        }
     }
 
-    private fun onlyUnderGestureBar(insets: android.view.WindowInsets): WindowInsetsCompat {
-        val all = WindowInsetsCompat.toWindowInsetsCompat(insets)
-        val clear = all.isVisible(WindowInsetsCompat.Type.ime()) ||
-            all.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom > 0
-        val bottom = if (clear) 0 else all.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-        return WindowInsetsCompat.Builder()
-            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
-            .build()
+    private fun childWebView(): WebView? {
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child is WebView) return child
+        }
+        return null
+    }
+
+    private fun scrollTolerancePx(): Int = ceil(resources.displayMetrics.density.toDouble()).toInt().coerceAtLeast(1)
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        val web = childWebView()
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val port = pullPort
+                val ready = port != null && port.isReady && web != null && web.alpha > 0f
+                val token = pullMachine.onDown(
+                    pullEnabled = pullEnabled,
+                    probeReady = ready,
+                    pointerCount = ev.pointerCount,
+                    webViewScrollY = web?.scrollY ?: 0,
+                    scrollTolerancePx = scrollTolerancePx(),
+                    rawX = ev.rawX,
+                    rawY = ev.rawY,
+                    eventTimeMs = ev.eventTime,
+                )
+                if (token != null && web != null && port != null) {
+                    val xPx = (ev.x - web.left - web.paddingLeft).coerceAtLeast(0f)
+                    val yPx = (ev.y - web.top - web.paddingTop).coerceAtLeast(0f)
+                    if (!port.probe(token, xPx, yPx)) {
+                        pullMachine.onProbeVerdict(token, allow = false)
+                    }
+                }
+                return false
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> {
+                return when (
+                    val action = pullMachine.onMove(
+                        pointerCount = ev.pointerCount,
+                        rawX = ev.rawX,
+                        rawY = ev.rawY,
+                        eventTimeMs = ev.eventTime,
+                        webViewScrollY = web?.scrollY ?: 0,
+                        scrollTolerancePx = scrollTolerancePx(),
+                        touchSlopPx = touchSlopPx,
+                        longPressTimeoutMs = ViewConfiguration.getLongPressTimeout().toLong(),
+                        imeVisible = isSoftKeyboardVisible(this),
+                    )
+                ) {
+                    PagePullStateMachine.MoveAction.Ignore -> false
+                    PagePullStateMachine.MoveAction.DismissIme -> {
+                        hideSoftKeyboard(this)
+                        true
+                    }
+                    PagePullStateMachine.MoveAction.ConsumeKeyboard -> true
+                    is PagePullStateMachine.MoveAction.Drag -> {
+                        pullOverlay?.beginDragDown()
+                        pullOverlay?.updateDragDown(action.downwardPx)
+                        true
+                    }
+                    PagePullStateMachine.MoveAction.CancelDrag -> {
+                        pullOverlay?.finishDragDown(commit = false) { onPullClose?.invoke() }
+                        false
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                pullMachine.resetAfterTouch()
+                return false
+            }
+            else -> return false
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        val web = childWebView()
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> {
+                when (
+                    val action = pullMachine.onMove(
+                        pointerCount = ev.pointerCount,
+                        rawX = ev.rawX,
+                        rawY = ev.rawY,
+                        eventTimeMs = ev.eventTime,
+                        webViewScrollY = web?.scrollY ?: 0,
+                        scrollTolerancePx = scrollTolerancePx(),
+                        touchSlopPx = touchSlopPx,
+                        longPressTimeoutMs = ViewConfiguration.getLongPressTimeout().toLong(),
+                        imeVisible = isSoftKeyboardVisible(this),
+                    )
+                ) {
+                    PagePullStateMachine.MoveAction.Ignore -> Unit
+                    PagePullStateMachine.MoveAction.DismissIme -> hideSoftKeyboard(this)
+                    PagePullStateMachine.MoveAction.ConsumeKeyboard -> Unit
+                    is PagePullStateMachine.MoveAction.Drag -> pullOverlay?.updateDragDown(action.downwardPx)
+                    PagePullStateMachine.MoveAction.CancelDrag ->
+                        pullOverlay?.finishDragDown(commit = false) { onPullClose?.invoke() }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val end = pullMachine.onUpOrCancel(
+                    canceled = ev.actionMasked == MotionEvent.ACTION_CANCEL,
+                    rawY = ev.rawY,
+                    eventTimeMs = ev.eventTime,
+                    containerHeightPx = pullOverlay?.containerHeightPx?.takeIf { it > 0f } ?: height.toFloat(),
+                    density = resources.displayMetrics.density,
+                )
+                when (end) {
+                    PagePullStateMachine.EndAction.CommitClose ->
+                        pullOverlay?.finishDragDown(commit = true) { onPullClose?.invoke() }
+                    PagePullStateMachine.EndAction.SpringBack ->
+                        pullOverlay?.finishDragDown(commit = false) { onPullClose?.invoke() }
+                    PagePullStateMachine.EndAction.None -> Unit
+                }
+                return true
+            }
+            else -> return super.onTouchEvent(ev)
+        }
     }
 
     override fun onRequestSendAccessibilityEvent(
@@ -638,6 +854,7 @@ private class ActiveSessionHolder {
 private fun JournalBrowserPane(
     frame: @Composable (@Composable () -> Unit) -> Unit,
     resting: PhoneJournalPlace.Resting? = null,
+    onClose: () -> Unit = {},
     onFailed: (Boolean) -> Unit = {},
     onTileRecordLeft: () -> Unit = {},
     mayStayOffline: () -> Boolean = { false },
@@ -685,7 +902,10 @@ private fun JournalBrowserPane(
     var liveWebView by remember { mutableStateOf<WebView?>(null) }
     var liveNoticePort by remember { mutableStateOf<NoticeDocumentPort?>(null) }
     val noticePorts = remember { IdentityHashMap<WebView, NoticeDocumentPort>() }
+    val pullPorts = remember { IdentityHashMap<WebView, JournalPullPort>() }
     val importHosts = remember { IdentityHashMap<WebView, JournalImportHost<Uri>>() }
+    val overlay = LocalPhoneJournalOverlay.current
+    val insetPolicy = remember { journalWebInsetPolicy(WebView.getCurrentWebViewPackage()?.versionName) }
     var observedCanGoBack by remember { mutableStateOf(false) }
     // Where the page stood when a tile's record link took it over, beside Home.
     var beforeTileRecord by remember { mutableStateOf<Int?>(null) }
@@ -709,6 +929,12 @@ private fun JournalBrowserPane(
         removed?.detach()
         if (liveNoticePort === removed) {
             liveNoticePort = null
+        }
+    }
+    fun detachPullPort(view: WebView) {
+        pullPorts.remove(view)?.let {
+            it.onVerdict = null
+            it.onNavigationStarted = null
         }
     }
     val continuity = deviceLock?.activePort?.continuity
@@ -914,6 +1140,12 @@ private fun JournalBrowserPane(
         val ports = noticePorts.values.toList()
         noticePorts.clear()
         ports.forEach(NoticeDocumentPort::detach)
+        val pulls = pullPorts.values.toList()
+        pullPorts.clear()
+        pulls.forEach {
+            it.onVerdict = null
+            it.onNavigationStarted = null
+        }
         liveNoticePort = null
         NoticePageSample.reader = null
         NoticePageSample.refresher = null
@@ -1250,6 +1482,12 @@ private fun JournalBrowserPane(
                         if (view === liveWebView) liveNoticePort = port
                     }
                 },
+                onPullPortForView = { view, pullPort ->
+                    detachPullPort(view)
+                    if (pullPort != null) {
+                        pullPorts[view] = pullPort
+                    }
+                },
                 onPageStartedForView = { view, url ->
                     if (alive.get() && view === liveWebView) {
                         val showing = state as? BrowserPaneState.Showing
@@ -1367,6 +1605,7 @@ private fun JournalBrowserPane(
                 onRenderProcessGone = { view, _ ->
                     if (alive.get() && view === liveWebView) {
                         detachNoticePort(view)
+                        detachPullPort(view)
                         detachImportHost(view)
                         val showing = state as? BrowserPaneState.Showing
                         val foregroundStarted = shownNow.value && deviceLock?.resumed != false && lifecycleOwner.lifecycle.currentState
@@ -1434,6 +1673,7 @@ private fun JournalBrowserPane(
             dispose = {
                 dispose = null
                 detachNoticePort(webView)
+                detachPullPort(webView)
                 deviceLock?.releaseView(webView)
                 if (liveWebView === webView) {
                     liveWebView = null
@@ -1464,29 +1704,30 @@ private fun JournalBrowserPane(
             }
         }
         val report = resting?.onCanGoBack
-        DisposableEffect(report, journalCanGoBack) {
+        DisposableEffect(report, overlay, journalCanGoBack) {
             report?.invoke(journalCanGoBack)
-            onDispose { report?.invoke(false) }
+            overlay?.canGoBack = journalCanGoBack
+            onDispose {
+                report?.invoke(false)
+                overlay?.canGoBack = false
+            }
         }
 
         when (val current = state) {
             BrowserPaneState.Loading -> Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .journalPullDown(enabled = resting == null, controller = overlay, onClose = onClose)
                     .testTag("journalSheetLoading"),
                 contentAlignment = Alignment.Center,
             ) { CircularProgressIndicator() }
             is BrowserPaneState.Failed -> Column(
                 modifier = Modifier
-                    // Beside Home it's all there is on that side, so it sits where the locked cover's words do.
-                    .then(if (resting != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                    .fillMaxSize()
+                    .journalPullDown(enabled = resting == null, controller = overlay, onClose = onClose)
                     .padding(24.dp)
                     .testTag("journalSheetFailed"),
-                verticalArrangement = if (resting != null) {
-                    Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
-                } else {
-                    Arrangement.Top
-                },
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(current.message)
@@ -1567,15 +1808,23 @@ private fun JournalBrowserPane(
                 },
             )
             is BrowserPaneState.Showing -> Box(Modifier.fillMaxSize()) {
+                val shouldForwardGestureBar = resting != null || !insetPolicy.applyNativeSystemInsets
+                val pullAllowed = resting == null && foreground && !behind && !fenced && !outOfReach &&
+                    committed && deviceLock?.covered != true
                 liveWebView?.let { web ->
                     key(web) {
                         AndroidView(
                             modifier = Modifier.fillMaxSize().then(
                                 if (fenced || outOfReach || !foreground) Modifier.clearAndSetSemantics {} else Modifier,
                             ),
-                            factory = { JournalHolder(it, resting != null) },
+                            factory = { JournalHolder(it, shouldForwardGestureBar) },
                             update = { parent ->
+                                parent.forwardGestureBar = shouldForwardGestureBar
                                 parent.onRead = resting?.onTouched
+                                parent.pullEnabled = pullAllowed
+                                parent.pullPort = pullPorts[web]
+                                parent.pullOverlay = overlay
+                                parent.onPullClose = onClose
                                 parent.shield(behind)
                                 if (web.parent !== parent) {
                                     (web.parent as? ViewGroup)?.removeView(web)
@@ -1585,7 +1834,13 @@ private fun JournalBrowserPane(
                                     continuity?.fenced == true
                                 shieldDashboard(web, hidden)
                             },
-                            onRelease = { it.removeAllViews() },
+                            onRelease = {
+                                it.cancelActivePull()
+                                it.pullPort = null
+                                it.pullOverlay = null
+                                it.onPullClose = null
+                                it.removeAllViews()
+                            },
                         )
                     }
                 }
@@ -1597,25 +1852,58 @@ private fun JournalBrowserPane(
                     }
                 }
                 if (outOfReach) {
-                    Column(
-                        Modifier.align(Alignment.Center).padding(24.dp).testTag("journalOutOfReach"),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .journalPullDown(enabled = resting == null, controller = overlay, onClose = onClose),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(OUT_OF_REACH)
-                        Button(onClick = {
-                            if (continuity?.participating == true) continuity.retry() else wake()
-                        }) { Text(phoneText("android.migration.try.again")) }
+                        Column(
+                            Modifier.padding(24.dp).testTag("journalOutOfReach"),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(OUT_OF_REACH)
+                            Button(onClick = {
+                                if (continuity?.participating == true) continuity.retry() else wake()
+                            }) { Text(phoneText("android.migration.try.again")) }
+                        }
                     }
                 } else if (waiting) {
-                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(LOST_CONNECTION)
-                        Button(onClick = {
-                            if (continuity?.participating == true) continuity.retry() else onRetry()
-                        }) { Text(phoneText("android.migration.try.again")) }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .journalPullDown(enabled = resting == null, controller = overlay, onClose = onClose),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            Modifier.padding(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(LOST_CONNECTION)
+                            Button(onClick = {
+                                if (continuity?.participating == true) continuity.retry() else onRetry()
+                            }) { Text(phoneText("android.migration.try.again")) }
+                        }
                     }
                 } else if (!committed || fenced) {
-                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    var showSpinner by remember(committed, fenced) { mutableStateOf(false) }
+                    LaunchedEffect(committed, fenced) {
+                        kotlinx.coroutines.delay(500)
+                        showSpinner = true
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .journalPullDown(enabled = resting == null, controller = overlay, onClose = onClose),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (showSpinner) CircularProgressIndicator()
+                    }
                 }
                 notice?.let { message ->
                     JournalSheetNoticeBanner(
@@ -1884,6 +2172,7 @@ internal fun createJournalWebView(
     onImportHost: ((JournalImportHost<Uri>?) -> Unit)? = null,
     onImportHostForView: ((WebView, JournalImportHost<Uri>?) -> Unit)? = null,
     onNoticePortForView: ((WebView, NoticeDocumentPort?) -> Unit)? = null,
+    onPullPortForView: ((WebView, JournalPullPort?) -> Unit)? = null,
     onPageStartedForView: ((WebView, String) -> Unit)? = null,
     onPageCommittedForView: ((WebView, String) -> Unit)? = null,
     onRetryableFailureForView: ((WebView) -> Unit)? = null,
@@ -1911,6 +2200,7 @@ internal fun createJournalWebView(
     var dashboardPort: DashboardDocumentPort? = null
     var importHost: JournalImportHost<Uri>? = null
     var noticePort: NoticeDocumentPort? = null
+    var pullPort: JournalPullPort? = null
     return object : WebView(journalWebViewContext(context)) {
         override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
             alpha == 0f || super.dispatchTouchEvent(event)
@@ -1918,6 +2208,8 @@ internal fun createJournalWebView(
         onLiveView(this)
         noticePort = installNoticeDocumentPort(this, origin)
         onNoticePortForView?.invoke(this, noticePort)
+        pullPort = installJournalPullPort(this, origin)
+        onPullPortForView?.invoke(this, pullPort)
         PhoneJournalTestHooks.onWebViewCreated?.invoke(this)
         layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2018,6 +2310,7 @@ internal fun createJournalWebView(
                 dashboardPort?.documentStarted()
                 importHost?.documentStarted()
                 noticePort?.documentStarted()
+                pullPort?.documentStarted()
                 if (!policy.allows(url)) {
                     view.stopLoading()
                 } else {

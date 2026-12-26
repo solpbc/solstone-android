@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import app.solstone.core.i18n.phoneText
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -136,15 +140,21 @@ internal fun PhoneSidesLayout(
     right: @Composable () -> Unit,
     onTop: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    journalOverlay: PhoneJournalOverlayController? = null,
+    journalOverHome: Boolean = false,
 ) {
     val two = sides as? PhoneSides.Two
     val besideHome = two != null && !homeHidden
+    val oneSideOverlayVisible = two == null && journalOverlay?.isOverlayVisible == true
+    val oneSideCoversHome = two == null && (journalOverHome || oneSideOverlayVisible)
     // Each side pads for its own window edge only, and a keyboard raised by the journal leaves
     // Home where it is.
     val edges = WindowInsets.safeDrawing.union(WindowInsets.safeGestures)
     val homeInsets = if (two != null) edges.only(WindowInsetsSides.Right).union(WindowInsets.ime) else WindowInsets(0)
     val rightInsets = if (besideHome) edges.only(WindowInsetsSides.Left) else WindowInsets(0)
     val touched by rememberUpdatedState(onTouched)
+    val density = LocalDensity.current.density
+    val scrimColor = MaterialTheme.colorScheme.scrim
     val rightPlaced by rememberUpdatedState(onRightPlaced)
     DisposableEffect(two != null) {
         if (two == null) rightPlaced(null)
@@ -164,7 +174,13 @@ internal fun PhoneSidesLayout(
                                 .touches { touched(false) }
                                 .semantics { isTraversalGroup = true; traversalIndex = 0f },
                         )
-                        .focusProperties { if (two != null && homeHidden) onEnter = { cancelFocusChange() } }
+                        .then(if (two == null && journalOverHome) Modifier.clearAndSetSemantics { } else Modifier)
+                        .focusProperties {
+                            if ((two != null && homeHidden) || (two == null && journalOverHome)) {
+                                canFocus = false
+                                onEnter = { cancelFocusChange() }
+                            }
+                        }
                         .focusGroup()
                         .consumeWindowInsets(homeInsets)
                         .clipToBounds()
@@ -180,14 +196,58 @@ internal fun PhoneSidesLayout(
                                 .touches { touched(true) }
                                 .semantics { isTraversalGroup = true; traversalIndex = 1f },
                         )
-                        .then(if (behind || covered) Modifier.clearAndSetSemantics { } else Modifier)
+                        .then(if (two != null && (behind || covered)) Modifier.clearAndSetSemantics { } else Modifier)
                         .onGloballyPositioned {
                             if (two != null) rightPlaced(IntRect(it.positionInWindow().round(), it.size))
                         }
                         .focusRequester(rightFocus)
-                        .focusProperties { if (behind || covered) onEnter = { cancelFocusChange() } }
+                        .focusProperties { if (two != null && (behind || covered)) onEnter = { cancelFocusChange() } }
                         .focusGroup()
                         .consumeWindowInsets(rightInsets)
+                        .then(
+                            if (two == null && journalOverlay != null) {
+                                Modifier.graphicsLayer {
+                                    if (journalOverlay.reducedMotion) {
+                                        alpha = 1f
+                                        scaleX = 1f
+                                        scaleY = 1f
+                                        translationX = 0f
+                                        translationY = 0f
+                                        clip = false
+                                    } else if (journalOverlay.predictiveBackProgress > 0f) {
+                                        val d = journalOverlay.deceleratedBackProgress()
+                                        val scale = 1f - 0.10f * d
+                                        val edgeDir = if (journalOverlay.predictiveBackSwipeEdge == 0) 1f else -1f
+                                        alpha = 1f
+                                        scaleX = scale
+                                        scaleY = scale
+                                        translationX = edgeDir * 24.dp.toPx() * d
+                                        translationY = 0f
+                                        shape = RoundedCornerShape(PhoneJournalGestureMath.RAISE_CORNER_DP.dp)
+                                        clip = true
+                                    } else if (journalOverlay.phase == PhoneJournalOverlayPhase.CLOSED && journalOverHome) {
+                                        // Frame 0 before syncExternalOpen(true) starts the slide: keep offscreen so tap never flashes.
+                                        alpha = 1f
+                                        scaleX = 1f
+                                        scaleY = 1f
+                                        translationX = 0f
+                                        translationY = size.height
+                                        clip = false
+                                    } else {
+                                        val radius = journalOverlay.cornerRadiusDp(density)
+                                        alpha = 1f
+                                        scaleX = 1f
+                                        scaleY = 1f
+                                        translationX = 0f
+                                        translationY = journalOverlay.offsetPx
+                                        shape = RoundedCornerShape(topStart = radius.dp, topEnd = radius.dp)
+                                        clip = radius > 0f
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
                         .clipToBounds()
                         .testTag("phoneRightSide"),
                     propagateMinConstraints = true,
@@ -208,11 +268,30 @@ internal fun PhoneSidesLayout(
                     propagateMinConstraints = true,
                 ) { onTop() }
             },
+            {
+                if (oneSideOverlayVisible) {
+                    val scrimAlpha = journalOverlay!!.currentScrimAlpha()
+                    Box(
+                        Modifier
+                            .background(scrimColor.copy(alpha = scrimAlpha))
+                            .testTag("phoneJournalScrim")
+                            .clearAndSetSemantics {}
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        awaitPointerEvent().changes.forEach { it.consume() }
+                                    }
+                                }
+                            },
+                    )
+                }
+            },
         ),
         modifier = modifier
+            .onSizeChanged { journalOverlay?.containerHeightPx = it.height.toFloat() }
             .then(if (two != null) Modifier.testTag("phoneTwoSides") else Modifier)
             .then(if (besideHome && two.gap == 0f) Modifier.edgeAt(two.home.dp) else Modifier),
-    ) { (homeParts, rightParts, topParts), constraints ->
+    ) { (homeParts, rightParts, topParts, scrimParts), constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val homeWidth = two?.home?.dp?.roundToPx() ?: width
@@ -221,11 +300,15 @@ internal fun PhoneSidesLayout(
         val onRight = Constraints.fixed(width - rightAt, height)
         val rightPlaced = rightParts.map { it.measure(onRight) }
         val topPlaced = topParts.map { it.measure(onRight) }
+        val scrimPlaced = scrimParts.map { it.measure(Constraints.fixed(width, height)) }
         layout(width, height) {
             if (two == null || !homeHidden) homePlaced.forEach { it.place(0, 0) }
             if (two != null) {
                 rightPlaced.forEach { it.place(rightAt, 0) }
                 topPlaced.forEach { it.place(rightAt, 0) }
+            } else if (oneSideCoversHome) {
+                scrimPlaced.forEach { it.place(0, 0) }
+                rightPlaced.forEach { it.place(0, 0) }
             }
         }
     }
@@ -322,14 +405,18 @@ internal fun PhoneRightSide(
     journalMark: JournalMarkPresentation?,
     showHomeFocus: FocusRequester,
     onShowHome: () -> Unit,
+    oneSide: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Column(
         Modifier
             .fillMaxSize()
-            .windowInsetsPadding(sideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            .then(
+                if (oneSide) Modifier
+                else Modifier.windowInsetsPadding(sideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            ),
     ) {
-        if (homeHidden) {
+        if (!oneSide && homeHidden) {
             // As tall as Home's own bar, so the X is where Home's menu was.
             Box(Modifier.fillMaxWidth().height(TopAppBarDefaults.TopAppBarExpandedHeight).testTag("phoneJournalBar")) {
                 PhoneCloseButton(

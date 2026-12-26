@@ -87,7 +87,8 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
 
     /** No lock of either kind stands between the owner and a page, so a new page may open where the last was. */
     val placeIsOpen: Boolean get() = !enabled && !pagePinPossible
-    private var resting = false
+    internal var resting = false
+        private set
 
     /** Beside Home the journal is in the app's own window, so below Android 13 that window is what's marked. */
     fun setResting(value: Boolean) {
@@ -131,7 +132,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
             activity.setRecentsScreenshotEnabled(
                 !offlinePictureBlocked && !view.shouldProtectRecents(sheetOpen, enabled, available),
             )
-        } else if (offlinePictureBlocked || resting && shouldApplySecureFlag(Build.VERSION.SDK_INT)) {
+        } else if (offlinePictureBlocked || sheetOpen && shouldApplySecureFlag(Build.VERSION.SDK_INT)) {
             activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)

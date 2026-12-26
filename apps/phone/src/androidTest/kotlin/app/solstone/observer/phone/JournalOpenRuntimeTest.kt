@@ -496,7 +496,7 @@ class JournalOpenRuntimeTest {
             composeRule.waitForIdle()
             Thread.sleep(500)
             assertTrue("Invalid open path must not trigger web load", loadedUrls.isEmpty())
-            composeRule.onNodeWithText("close").assertDoesNotExist()
+            composeRule.onNodeWithTag("journalSheetClose").assertDoesNotExist()
         }
     }
 
@@ -515,7 +515,7 @@ class JournalOpenRuntimeTest {
                 composeRule.waitForIdle()
                 Thread.sleep(300)
                 assertTrue("Scope-less or wrong-scope EXTRA_JOURNAL_OPEN must be rejected", loadedUrls.isEmpty())
-                composeRule.onNodeWithText("close").assertDoesNotExist()
+                composeRule.onNodeWithTag("journalSheetClose").assertDoesNotExist()
             }
         }
     }
@@ -578,7 +578,10 @@ class JournalOpenRuntimeTest {
             composeRule.waitUntil(10_000) { loadedUrls.isNotEmpty() }
             assertEquals(1, loadedUrls.size)
 
-            composeRule.onNodeWithText("close").performClick()
+            composeRule.onNodeWithTag("journalSheetClose").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("journalSheetClose").fetchSemanticsNodes().isEmpty()
+            }
             composeRule.waitForIdle()
             loadedUrls.clear()
             scenario.recreate()

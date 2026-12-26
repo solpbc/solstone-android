@@ -280,7 +280,7 @@ class SocialJoinHeldRuntimeTest {
             }
             lateinit var activity: PhoneShellActivity
             host.onActivity { activity = it }
-            pressSystemBackWhenFocused(activity, dialog = true)
+            pressSystemBackWhenFocused(activity, dialog = false)
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("journalJoinHeldPane").fetchSemanticsNodes().isEmpty()
             }

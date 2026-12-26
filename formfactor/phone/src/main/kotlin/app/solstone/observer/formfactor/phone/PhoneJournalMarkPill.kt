@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -76,6 +77,7 @@ fun PhoneJournalMarkPill(
         modifier = modifier
             .heightIn(min = 44.dp)
             .shellSurface(shellSurface, shellHairline, RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(22.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
             .semantics(mergeDescendants = true) {

@@ -45,6 +45,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -143,6 +144,8 @@ fun PhoneObserverScreen(
     onJournalRest: () -> Unit = {},
     onJournalLeave: () -> Unit = {},
     onBackAtHome: () -> Unit = {},
+    onCloseJournal: () -> Unit = {},
+    canSwipeUpToJournal: Boolean = true,
     journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
     PhoneObserverScreen(
@@ -223,6 +226,8 @@ fun PhoneObserverScreen(
         onJournalRest = onJournalRest,
         onJournalLeave = onJournalLeave,
         onBackAtHome = onBackAtHome,
+        onCloseJournal = onCloseJournal,
+        canSwipeUpToJournal = canSwipeUpToJournal,
         journal = journal,
     )
 }
@@ -304,6 +309,8 @@ internal fun PhoneObserverScreen(
     onJournalRest: () -> Unit = {},
     onJournalLeave: () -> Unit = {},
     onBackAtHome: () -> Unit = {},
+    onCloseJournal: () -> Unit = {},
+    canSwipeUpToJournal: Boolean = true,
     journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -397,6 +404,8 @@ internal fun PhoneObserverScreen(
                 onJournalRest = onJournalRest,
                 onJournalLeave = onJournalLeave,
                 onBackAtHome = onBackAtHome,
+                onCloseJournal = onCloseJournal,
+                canSwipeUpToJournal = canSwipeUpToJournal,
                 journal = journal,
             )
         }
@@ -478,9 +487,16 @@ private fun PhoneObserverSides(
     onJournalRest: () -> Unit,
     onJournalLeave: () -> Unit,
     onBackAtHome: () -> Unit,
+    onCloseJournal: () -> Unit,
+    canSwipeUpToJournal: Boolean,
     journal: @Composable (PhoneJournalPlace) -> Unit,
 ) {
     val two = sides is PhoneSides.Two
+    val journalOverlay = rememberPhoneJournalOverlayController()
+    val reducedMotion = rememberReducedMotion()
+    androidx.compose.runtime.SideEffect {
+        journalOverlay.reducedMotion = reducedMotion
+    }
     var paneStates by rememberPaneStates(
         initial = PaneStates.Empty
             .let { if (initialShelfOpen) it.open(PhonePane.SHELF) else it }
@@ -489,16 +505,25 @@ private fun PhoneObserverSides(
     var detailStack by rememberPhoneRouteStack(initial)
     var memory by rememberSaveable(stateSaver = PhoneSidesMemorySaver) { mutableStateOf(PhoneSidesMemory()) }
     var leavingJournal by remember { mutableStateOf(false) }
+    var pendingFoldClose by remember { mutableStateOf<(() -> Unit)?>(null) }
     val tiles = LocalPhoneTiles.current
     // Settled before anything below reads it, so a fold never draws one frame of the wrong side.
     if (memory.two != two) {
+        // Extract any committed close before crossing sides so an unfold mid-close immediately
+        // treats the journal as closed (no unlocked 1-frame RestingJournal beside Home).
+        val foldClose = if (two) journalOverlay.takePendingCloseOnFoldToTwoSides() else null
+        if (foldClose != null) pendingFoldClose = foldClose
         // A tile was on top of the journal, so on one side Home is what stands behind it.
         val crossing = if (tiles.open != null && !two) memory.copy(touchedRight = false) else memory
-        val crossed = crossPhoneSides(crossing, PhoneOpenPages(paneStates, detailStack), two, journalSheetOpen, journalRests)
+        val effectiveJournalOpen = journalSheetOpen && foldClose == null
+        val crossed = crossPhoneSides(crossing, PhoneOpenPages(paneStates, detailStack), two, effectiveJournalOpen, journalRests)
         memory = crossed.memory
         paneStates = crossed.pages.panes
         detailStack = crossed.pages.stack
-        leavingJournal = !crossed.journalStays && journalSheetOpen
+        leavingJournal = !crossed.journalStays && effectiveJournalOpen
+        if (!two && crossed.journalStays && effectiveJournalOpen) {
+            journalOverlay.snapOpen()
+        }
     }
     val pages = PhoneOpenPages(paneStates, detailStack)
     memory.forgetParkedUnless(pages).let { if (it != memory) memory = it }
@@ -507,6 +532,11 @@ private fun PhoneObserverSides(
             onJournalLeave()
             leavingJournal = false
         }
+    }
+    LaunchedEffect(pendingFoldClose) {
+        val close = pendingFoldClose ?: return@LaunchedEffect
+        pendingFoldClose = null
+        close()
     }
     val rest by rememberUpdatedState(onJournalRest)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -682,7 +712,62 @@ private fun PhoneObserverSides(
     }
     val deckPaneOpen = !two && (statusOpen || shelfOpen)
     // Over Home the journal gives focus back to its pill as it closes. At rest it never closes.
-    val journalOverHome = journalSheetOpen && !two
+    val journalOverHome = journalSheetOpen && !two && !leavingJournal
+    androidx.compose.runtime.SideEffect {
+        journalOverlay.returnsToHome = top == null
+    }
+    LaunchedEffect(journalOverHome, two, journalOverlay.commitAwaitingOpen) {
+        if (!two) {
+            if (journalOverHome) {
+                journalOverlay.confirmExternalOpen()
+                journalOverlay.syncExternalOpen(true)
+                if (paneStates.isOpen(PhonePane.STATUS)) paneStates = paneStates.close(PhonePane.STATUS)
+                if (drawerState.isOpen) drawerState.close()
+            } else if (journalOverlay.commitAwaitingOpen) {
+                // Allow the host one composition/frame to act on onOpenJournal(); if nothing opens
+                // (e.g. pending approval handoff or a closed gate), drop the sheet back down.
+                repeat(2) { withFrameNanos { } }
+                journalOverlay.abortUnopenedCommit()
+            } else {
+                journalOverlay.syncExternalOpen(false)
+            }
+        }
+    }
+    val orientation = LocalConfiguration.current.orientation
+    var lastOrientation by remember { mutableStateOf(orientation) }
+    LaunchedEffect(orientation) {
+        if (lastOrientation != orientation) {
+            lastOrientation = orientation
+            if (!two) journalOverlay.onLifecyclePauseOrStop()
+        }
+    }
+    LaunchedEffect(journalAsked) {
+        if (!two && journalAsked > 0L) journalOverlay.onJournalAsked()
+    }
+    LaunchedEffect(pairingOpen) {
+        if (pairingOpen) journalOverlay.onLifecyclePauseOrStop()
+    }
+    LaunchedEffect(journalOverlay.closeCommitEpoch) {
+        if (journalOverlay.closeCommitEpoch > 0) {
+            journalOverlay.glowQuiet = true
+            delay(PhoneJournalGestureMath.GLOW_QUIET_MS)
+            journalOverlay.glowQuiet = false
+        }
+    }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE ||
+                event == androidx.lifecycle.Lifecycle.Event.ON_STOP
+            ) {
+                journalOverlay.onLifecyclePauseOrStop()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            journalOverlay.onFoldToTwoSidesOrDispose()
+        }
+    }
     var previousJournalOverHome by remember { mutableStateOf(journalOverHome) }
     LaunchedEffect(journalOverHome) {
         if (previousJournalOverHome && !journalOverHome && !two && top != PhoneRoute.Import) {
@@ -814,8 +899,8 @@ private fun PhoneObserverSides(
             modifier = paneModifier,
         )
     }
-    DisposableEffect(two) {
-        if (two) view.reachWindowEdges()
+    DisposableEffect(two, journalOverHome, journalOverlay.isOverlayVisible) {
+        if (two || journalOverHome || journalOverlay.isOverlayVisible) view.reachWindowEdges()
         onDispose { }
     }
     val marksOwnPane = top == PhoneRoute.YourJournal
@@ -823,6 +908,7 @@ private fun PhoneObserverSides(
     val showJournalPill = journalPaired && showsDeck && !marksOwnPane
     var journalGoesBack by remember { mutableStateOf(false) }
     val journalPlace = when {
+        pendingFoldClose != null -> PhoneJournalPlace.Away
         two -> remember(onTop, rightCovered) {
             PhoneJournalPlace.Resting(
                 behind = onTop || rightCovered,
@@ -885,6 +971,9 @@ private fun PhoneObserverSides(
         PhoneShell(
             showJournalPill = showJournalPill,
             besideJournal = two,
+            swipeUpEnabled = !two && showJournalPill && canSwipeUpToJournal &&
+                !shelfOpen && !statusOpen && !pairingOpen && !journalOverHome,
+            onSwipeUpOpenJournal = onOpenJournal,
             title = {
                 val text = if (two) null else pageTitle(top)
                 if (text != null) {
@@ -1088,87 +1177,105 @@ private fun PhoneObserverSides(
         )
     }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        PhoneSidesLayout(
-            sides = sides,
-            homeHidden = homeHidden,
-            behind = onTop,
-            covered = rightCovered,
-            onRightPlaced = tiles.onRightSide,
-            rightFocus = rightFocusRequester,
-            onTouched = { right ->
-                if (memory.touchedRight != right) {
-                    memory = memory.copy(touchedRight = right)
-                    // Leaving the journal for Home is what closing it is on one side.
-                    if (!right && journalRests && pages.isEmpty) onBackAtHome()
-                }
-            },
-            home = {
-                CompositionLocalProvider(
-                    LocalPhoneJournalSheetOpen provides journalOverHome,
-                    LocalHomeBesideJournal provides (sides as? PhoneSides.Two)?.home?.dp,
-                    LocalPhoneHomeFocus provides homeFocus.takeIf { two },
-                    content = home,
-                )
-            },
-            right = {
-                PhoneRightSide(
-                    homeHidden = homeHidden,
-                    journalMark = journalMarkPresentation.takeIf { journalRests },
-                    showHomeFocus = showHomeFocusRequester,
-                    onShowHome = withHaptic { memory = memory.copy(homeHidden = false) },
-                ) {
-                    if (two && !journalRests) {
-                        // Status stands where every page on top does. The page about having no journal centers itself.
-                        if (statusAtRest) PhonePageColumn { detailPane(null, modifier) } else detailPane(null, modifier)
+        CompositionLocalProvider(LocalPhoneJournalOverlay provides journalOverlay) {
+            PhoneSidesLayout(
+                sides = sides,
+                homeHidden = homeHidden,
+                behind = onTop,
+                covered = rightCovered,
+                onRightPlaced = tiles.onRightSide,
+                rightFocus = rightFocusRequester,
+                journalOverlay = journalOverlay,
+                journalOverHome = journalOverHome,
+                onTouched = { right ->
+                    if (memory.touchedRight != right) {
+                        memory = memory.copy(touchedRight = right)
+                        // Leaving the journal for Home is what closing it is on one side.
+                        if (!right && journalRests && pages.isEmpty) onBackAtHome()
                     }
-                    journal(journalPlace)
-                }
-            },
-            onTop = {
-                if (webTile != null) {
-                    PhoneWebTileOnTop(webTile, closeTopFocusRequester, withHaptic(::closeTop))
-                } else if (onTop) {
-                    PhonePageOnTop(
-                        title = when {
-                            top != null -> pageTitle(top)
-                            shelfOpen -> headingText(PhonePane.SHELF)
-                            else -> headingText(PhonePane.STATUS)
-                        },
-                        closeFocus = closeTopFocusRequester,
-                        onClose = withHaptic(::closeTop),
-                        upButton = upButton.takeIf {
-                            top != null && (detailStack.depth > 1 || paneStates != PaneStates.Empty)
-                        },
+                },
+                home = {
+                    CompositionLocalProvider(
+                        LocalPhoneJournalSheetOpen provides journalOverHome,
+                        LocalHomeBesideJournal provides (sides as? PhoneSides.Two)?.home?.dp,
+                        LocalPhoneHomeFocus provides homeFocus.takeIf { two },
+                        content = home,
+                    )
+                },
+                right = {
+                    PhoneRightSide(
+                        homeHidden = homeHidden,
+                        journalMark = journalMarkPresentation.takeIf { journalRests },
+                        showHomeFocus = showHomeFocusRequester,
+                        onShowHome = withHaptic { memory = memory.copy(homeHidden = false) },
+                        oneSide = !two,
                     ) {
-                        if (top == null && shelfOpen) {
-                            Column(modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-                                shelfContent(true) { route ->
-                                    if (route == PhoneRoute.AboutSolstone) onAboutOpened()
-                                    detailStack = detailStack.showInDetail(route)
+                        if (two && !journalRests) {
+                            // Status stands where every page on top does. The page about having no journal centers itself.
+                            if (statusAtRest) PhonePageColumn { detailPane(null, modifier) } else detailPane(null, modifier)
+                        }
+                        journal(journalPlace)
+                    }
+                },
+                onTop = {
+                    if (webTile != null) {
+                        PhoneWebTileOnTop(webTile, closeTopFocusRequester, withHaptic(::closeTop))
+                    } else if (onTop) {
+                        PhonePageOnTop(
+                            title = when {
+                                top != null -> pageTitle(top)
+                                shelfOpen -> headingText(PhonePane.SHELF)
+                                else -> headingText(PhonePane.STATUS)
+                            },
+                            closeFocus = closeTopFocusRequester,
+                            onClose = withHaptic(::closeTop),
+                            upButton = upButton.takeIf {
+                                top != null && (detailStack.depth > 1 || paneStates != PaneStates.Empty)
+                            },
+                        ) {
+                            if (top == null && shelfOpen) {
+                                Column(modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+                                    shelfContent(true) { route ->
+                                        if (route == PhoneRoute.AboutSolstone) onAboutOpened()
+                                        detailStack = detailStack.showInDetail(route)
+                                    }
                                 }
+                            } else {
+                                detailPane(top, modifier.weight(1f))
                             }
-                        } else {
-                            detailPane(top, modifier.weight(1f))
                         }
                     }
-                }
-            },
-        )
+                },
+            )
+        }
+    }
+    val backPaneStates = if (journalOverHome) {
+        paneStates.close(PhonePane.SHELF).open(PhonePane.JOURNAL)
+    } else {
+        paneStates
     }
     PhoneBackLadder(
-        paneStates = paneStates,
+        paneStates = backPaneStates,
         detailStack = detailStack,
         widthClass = widthClass,
         twoSides = two,
         // The journal's own page goes back before Home comes back.
         homeHidden = homeHidden && !journalGoesBack,
-        onClosePane = { pane -> paneStates = paneStates.close(pane) },
+        onClosePane = { pane ->
+            if (pane == PhonePane.JOURNAL && journalOverHome) {
+                onCloseJournal()
+            } else {
+                paneStates = paneStates.close(pane)
+            }
+        },
         onPopDetail = popDetail,
         onShowHome = { memory = memory.copy(homeHidden = false) },
         tileOpen = webTile != null,
         onCloseTile = ::closeTop,
         pairingOpen = pairingOpen,
         onDismissPairing = onDismissPairing,
+        journalCanGoBack = if (two) false else journalOverlay.canGoBack,
+        journalOverlay = journalOverlay.takeIf { !two },
     )
 }
 
