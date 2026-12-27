@@ -943,8 +943,9 @@ class FolderEngine(
             }
             val ps = photoStates.getOrPut(folderId) { newPhotoState() }
             ps.optInExistingFolder(
-                existing = photos.map { PreOptInEntry(it.relPath, it.documentId, it.sizeBytes, it.modifiedMs) },
-                complete = listing?.complete == true,
+                existing = photos.map { PreOptInEntry(it.relPath, it.documentId, it.sizeBytes, it.modifiedMs) } +
+                    listing?.listedUnreadPhotos.orEmpty(),
+                complete = listing?.knowsPhotoInventory() == true,
                 paused = current.mode == FolderMode.PAUSED,
             )
             savePhotoState(folderId)
@@ -2589,6 +2590,14 @@ class FolderEngine(
             if (!isShot && isStillPhotoExt(ext)) {
                 photoWalked.add(wf)
             }
+        }
+        val state = photoStates[folder.id]
+        if (state?.inventoryOwed == true && !walk.complete && walk.knowsPhotoInventory()) {
+            // The first full inventory still belongs to the older photos.
+            state.followHeldOut(allWalked, completeListing = false)
+            state.holdOutUnread(walk.listedUnreadPhotos.orEmpty())
+            state.inventoryOwed = false
+            savePhotoState(folder.id)
         }
         if (!folder.sharedPhotoPathActive()) {
             if (photoStates[folder.id]?.followHeldOut(allWalked, walk.complete) == true) savePhotoState(folder.id)

@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- with "choose photos with your journal" on for a folder, one photo your phone couldn't read could keep new photos from showing up.
 - when you change the text size on your device, the same view of your journal stays open with your edits intact.
 - on some tablets and open foldables, your journal's bottom bar could sit under the gesture bar. now it stays above it.
 
