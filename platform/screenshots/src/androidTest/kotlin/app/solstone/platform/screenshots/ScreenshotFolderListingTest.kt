@@ -636,7 +636,7 @@ class ScreenshotFolderListingTest {
             if (session.ui.history == HistoryChoice.ALL) readBefore.compareAndSet(null, opened.size)
         }
         session.confirm()
-        waitUntil("the later choice") { session.ui.history == HistoryChoice.ALL }
+        waitUntil("the later choice") { readBefore.get() != null }
         assertEquals(1, readBefore.get())
         assertTrue(session.runCheckBlocking())
         assertFalse(enabled || session.ui.confirmed)
