@@ -20,8 +20,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- if you turned screenshots off or paused them while some were going into your journal, the ones still waiting could go in too. now those wait on your device until you turn screenshots back on or resume.
+- if the app couldn't save your choice when you turned off a folder, your screenshots or Obsidian, it could come back on the next time the app started. now the app tells you it couldn't save, and keeps trying while it's open.
+- if you turned off a folder or your screenshots while the app was still checking them, and the app closed before it finished, they could be on again the next time it started. now they stay off.
+- if the app couldn't read its list of your folders when it started, it could start with an empty list, and you'd have to add your folders again. now your folders come back once the app can read the list. if the list is damaged, you still have to add them again.
 - with "choose photos with your journal" on for a folder, a photo could still go into your journal whole if it was already being prepared when you turned that on. now only its details go, unless your journal asks for the photo.
-- if part of a folder couldn't be read when you turned on "choose photos with your journal", older photos there could later come into your journal as if they were new. if you turn it on now, they stay as they are until you scan older photos.
+- if part of a folder couldn't be read when you turned on "choose photos with your journal", older photos there could later come into your journal as if they were new. if you turn it on now, your journal doesn't choose from them until you scan older photos.
 - when you set up a folder and the button said "start from today", files from before today could still come in. now only files from today on do.
 - if the solstone app could no longer read a folder and you chose a different one in its place, your journal could mix up the files in the two. now the one you choose is added as its own folder, with its own setup.
 - losing your connection while your journal is open no longer closes the journal or loses what you were typing. the app reconnects automatically when your journal is reachable again.
