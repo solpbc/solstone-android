@@ -3,117 +3,101 @@
 
 package app.solstone.platform.work
 
+import app.solstone.core.crypto.certificateFromPem
+import app.solstone.core.crypto.sha256Hex
 import app.solstone.core.identity.ClientCredential
-import app.solstone.core.identity.ClientCredentialStore
-import app.solstone.core.identity.IdentityStore
+import app.solstone.core.identity.GraphMutationResult
+import app.solstone.core.identity.PairingGraphSnapshot
 import app.solstone.core.model.IdentityState
 import app.solstone.core.model.PairedHome
+import app.solstone.core.pl.DialOutcome
 import app.solstone.core.pl.DirectEndpoint
-import app.solstone.core.pl.EndpointStore
 import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.JournalBrowserIdentityException
 import app.solstone.core.pl.browser.JournalBrowserUpstream
-import app.solstone.platform.identity.file.FileIdentityMutator
+import app.solstone.platform.identity.file.FilePairingGraph
+import app.solstone.platform.identity.file.SecretProtector
+import java.io.IOException
 import javax.net.ssl.SSLException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 
 class JournalBrowserUpstreamAdapterTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val endpoint = DirectEndpoint("192.0.2.1", 7657)
+    private val relay = "https://relay.example"
 
     @Test
-    fun selectsDirectOpenerWhenEndpointStoreHasEndpoint() {
-        val endpoint = DirectEndpoint("192.0.2.1", 7657)
-        val endpointStore = FakeEndpointStore(endpoint)
-        val credentialStore = FakeCredentialStore(credential())
-        val initialIdentity = identity(state = IdentityState.PAIRED, relayOrigin = "https://relay.example", deviceToken = "tok")
-        val identityStore = FakeIdentityStore(initialIdentity)
-        val mutator = FileIdentityMutator(identityStore)
-
-        var directOpened = false
-        var relayOpened = false
-
+    fun prefersDirectWhenBothRoutesAreAvailable() {
         val adapter = JournalBrowserUpstreamAdapter(
-            endpointStore = endpointStore,
-            credentialStore = credentialStore,
-            identityStore = identityStore,
-            mutator = mutator,
-            directClientOpener = { ep, cred, _ ->
-                directOpened = true
+            publisher = temp.pairedBrowser(endpoint, relay),
+            dialEvents = null,
+            directClientOpener = { ep, _, _ ->
                 assertEquals(endpoint, ep)
                 FakeJournalBrowserUpstream()
             },
-            relayClientOpener = { origin, inst, tok, cred, _ ->
-                relayOpened = true
-                FakeJournalBrowserUpstream()
-            },
+            relayClientOpener = { _, _, _, _, _ -> error("unexpected relay") },
         )
 
-        val upstream = adapter.open()
-        assertTrue(directOpened)
-        assertTrue(!relayOpened)
+        adapter.open().close()
         assertTrue(adapter.isAccessStillCurrent())
-        upstream.close()
     }
 
     @Test
-    fun selectsRelayOpenerWhenEndpointStoreIsEmpty() {
-        val endpointStore = FakeEndpointStore(null)
-        val credentialStore = FakeCredentialStore(credential())
-        val initialIdentity = identity(state = IdentityState.PAIRED, relayOrigin = "https://relay.example", deviceToken = "tok123")
-        val identityStore = FakeIdentityStore(initialIdentity)
-        val mutator = FileIdentityMutator(identityStore)
-
-        var directOpened = false
-        var relayOpened = false
-
+    fun selectsRelayWhenNoAddressIsSaved() {
+        val opened = mutableListOf<Boolean>()
         val adapter = JournalBrowserUpstreamAdapter(
-            endpointStore = endpointStore,
-            credentialStore = credentialStore,
-            identityStore = identityStore,
-            mutator = mutator,
-            directClientOpener = { _, _, _ ->
-                directOpened = true
-                FakeJournalBrowserUpstream()
-            },
-            relayClientOpener = { origin, inst, tok, cred, _ ->
-                relayOpened = true
-                assertEquals("https://relay.example", origin)
+            publisher = temp.pairedBrowser(null, relay),
+            directClientOpener = { _, _, _ -> error("unexpected direct connection") },
+            relayClientOpener = { origin, inst, tok, _, _ ->
+                assertEquals(relay, origin)
                 assertEquals("home", inst)
                 assertEquals("tok123", tok)
                 FakeJournalBrowserUpstream()
             },
+            onLegOpened = { opened.add(it) },
         )
 
-        val upstream = adapter.open()
-        assertTrue(!directOpened)
-        assertTrue(relayOpened)
+        adapter.open().close()
+        assertEquals(listOf(true), opened)
         assertTrue(adapter.isAccessStillCurrent())
-        upstream.close()
     }
 
     @Test
-    fun failsToOpenWhenUnpairedOrMissingCredentialsWithIdentityException() {
-        val endpointStore = FakeEndpointStore(null)
-        val credentialStore = FakeCredentialStore(null)
-        val initialIdentity = identity(state = IdentityState.REVOKED)
-        val identityStore = FakeIdentityStore(initialIdentity)
-        val mutator = FileIdentityMutator(identityStore)
+    fun absentPairingCannotOpen() {
+        val graph = temp.browserGraph()
+        val adapter = JournalBrowserUpstreamAdapter(graph)
+        assertIs<PairingGraphSnapshot.Absent>(graph.currentSnapshot())
+        assertFailsWith<JournalBrowserIdentityException> { adapter.open() }
+        assertFalse(adapter.isAccessStillCurrent())
+        assertIs<PairingGraphSnapshot.Absent>(graph.currentSnapshot())
+    }
 
+    @Test
+    fun missingCredentialPreventsDialingEvenWithSavedRoutes() {
+        val graph = temp.pairedBrowser(endpoint, relay)
+        assertNotNull(graph.acquireDirectLease())
+        assertNotNull(graph.acquireRelayLease())
+        graph.legacyCredential.clear()
+        val saved = assertIs<PairingGraphSnapshot.Committed>(graph.currentSnapshot())
         val adapter = JournalBrowserUpstreamAdapter(
-            endpointStore = endpointStore,
-            credentialStore = credentialStore,
-            identityStore = identityStore,
-            mutator = mutator,
-            directClientOpener = { _, _, _ -> FakeJournalBrowserUpstream() },
-            relayClientOpener = { _, _, _, _, _ -> FakeJournalBrowserUpstream() },
+            publisher = graph,
+            directClientOpener = { _, _, _ -> error("unexpected direct connection") },
+            relayClientOpener = { _, _, _, _, _ -> error("unexpected relay") },
         )
-
-        assertFailsWith<JournalBrowserIdentityException> {
-            adapter.open()
-        }
-        assertEquals(false, adapter.isAccessStillCurrent())
+        assertFailsWith<JournalBrowserIdentityException> { adapter.open() }
+        assertNull(graph.legacyCredential.load())
+        assertEquals(saved, graph.currentSnapshot())
+        assertEquals(saved.home, graph.legacyIdentity.load())
+        assertEquals(endpoint, graph.legacyEndpoints.load())
     }
 
     // Inverted from the old rule, under which any TLS exception routed the browser to pairing
@@ -121,51 +105,44 @@ class JournalBrowserUpstreamAdapterTest {
     // the relay, and never reads as an identity failure. Falsified by the old classifier.
     @Test
     fun aTlsFailureAtTheSavedAddressIsNotAnIdentityFailureAndTheRelayIsTried() {
-        val endpoint = DirectEndpoint("192.0.2.1", 7657)
-        val identityStore = FakeIdentityStore(identity(state = IdentityState.PAIRED, relayOrigin = "https://relay.example", deviceToken = "tok"))
-        var relayOpened = false
+        val attempts = mutableListOf<String>()
         val adapter = JournalBrowserUpstreamAdapter(
-            endpointStore = FakeEndpointStore(endpoint),
-            credentialStore = FakeCredentialStore(credential()),
-            identityStore = identityStore,
-            mutator = FileIdentityMutator(identityStore),
-            directClientOpener = { _, _, _ -> throw SSLException("Certificate verification failed") },
+            publisher = temp.pairedBrowser(endpoint, relay),
+            dialEvents = null,
+            directClientOpener = { _, _, _ ->
+                attempts.add("direct")
+                throw SSLException("Certificate verification failed")
+            },
             relayClientOpener = { _, _, _, _, _ ->
-                relayOpened = true
+                attempts.add("relay")
                 FakeJournalBrowserUpstream()
             },
         )
 
         adapter.open().close()
-        assertTrue(relayOpened)
+        assertEquals(listOf("direct", "relay"), attempts)
 
         val directOnly = JournalBrowserUpstreamAdapter(
-            endpointStore = FakeEndpointStore(endpoint),
-            credentialStore = FakeCredentialStore(credential()),
-            identityStore = FakeIdentityStore(identity(state = IdentityState.PAIRED)),
-            mutator = FileIdentityMutator(FakeIdentityStore(identity(state = IdentityState.PAIRED))),
+            publisher = temp.pairedBrowser(endpoint),
+            dialEvents = null,
             directClientOpener = { _, _, _ -> throw SSLException("Certificate verification failed") },
             relayClientOpener = { _, _, _, _, _ -> FakeJournalBrowserUpstream() },
         )
-        val failure = assertFailsWith<java.io.IOException> { directOnly.open() }
-        assertTrue(failure !is JournalBrowserIdentityException)
+        assertFailsWith<SSLException> { directOnly.open() }
     }
 
     // A page opens several carriers. Only the first may spend a connect timeout at a saved address
     // that doesn't answer; the rest start where it got through.
     @Test
     fun laterCarriersStartAtTheLegThatAnswered() {
-        val identityStore = FakeIdentityStore(identity(state = IdentityState.PAIRED, relayOrigin = "https://relay.example", deviceToken = "tok"))
         var directTries = 0
         var relayTries = 0
         val adapter = JournalBrowserUpstreamAdapter(
-            endpointStore = FakeEndpointStore(DirectEndpoint("192.0.2.1", 7657)),
-            credentialStore = FakeCredentialStore(credential()),
-            identityStore = identityStore,
-            mutator = FileIdentityMutator(identityStore),
+            publisher = temp.pairedBrowser(endpoint, relay),
+            dialEvents = null,
             directClientOpener = { _, _, _ ->
                 directTries++
-                throw java.io.IOException("no answer")
+                throw IOException("no answer")
             },
             relayClientOpener = { _, _, _, _, _ ->
                 relayTries++
@@ -184,22 +161,19 @@ class JournalBrowserUpstreamAdapterTest {
     // The leg that answered is only tried first. When it stops answering, the address comes back.
     @Test
     fun aLegThatStopsAnsweringFallsBackToTheRestOfTheWalk() {
-        val identityStore = FakeIdentityStore(identity(state = IdentityState.PAIRED, relayOrigin = "https://relay.example", deviceToken = "tok"))
         var directAnswers = false
         var relayAnswers = true
         var directTries = 0
         val adapter = JournalBrowserUpstreamAdapter(
-            endpointStore = FakeEndpointStore(DirectEndpoint("192.0.2.1", 7657)),
-            credentialStore = FakeCredentialStore(credential()),
-            identityStore = identityStore,
-            mutator = FileIdentityMutator(identityStore),
+            publisher = temp.pairedBrowser(endpoint, relay),
+            dialEvents = null,
             directClientOpener = { _, _, _ ->
                 directTries++
-                if (!directAnswers) throw java.io.IOException("no answer")
+                if (!directAnswers) throw IOException("no answer")
                 FakeJournalBrowserUpstream()
             },
             relayClientOpener = { _, _, _, _, _ ->
-                if (!relayAnswers) throw java.io.IOException("relay gone")
+                if (!relayAnswers) throw IOException("relay gone")
                 FakeJournalBrowserUpstream()
             },
         )
@@ -217,83 +191,149 @@ class JournalBrowserUpstreamAdapterTest {
     @Test
     fun theFirstCarrierStartsAtTheLastSuccessfulDial() {
         val events = DialDiagnostics.events
-        events.record("link.solstone.app", 443, app.solstone.core.pl.DialOutcome.CONNECTED, throughRelay = true)
+        events.record("link.solstone.app", 443, DialOutcome.CONNECTED, throughRelay = true)
         try {
-            val identityStore = FakeIdentityStore(identity(state = IdentityState.PAIRED, relayOrigin = "https://link.solstone.app", deviceToken = "tok"))
-            var directTries = 0
-            var relayTries = 0
             val adapter = JournalBrowserUpstreamAdapter(
-                endpointStore = FakeEndpointStore(DirectEndpoint("192.0.2.1", 7657)),
-                credentialStore = FakeCredentialStore(credential()),
-                identityStore = identityStore,
-                mutator = FileIdentityMutator(identityStore),
-                directClientOpener = { _, _, _ ->
-                    directTries++
-                    throw java.io.IOException("no answer")
-                },
-                relayClientOpener = { _, _, _, _, _ ->
-                    relayTries++
-                    FakeJournalBrowserUpstream()
-                },
+                publisher = temp.pairedBrowser(endpoint, "https://link.solstone.app"),
+                directClientOpener = { _, _, _ -> error("expected last successful dial first") },
+                relayClientOpener = { _, _, _, _, _ -> FakeJournalBrowserUpstream() },
             )
-
             adapter.open().close()
-
-            assertEquals(0, directTries)
-            assertEquals(1, relayTries)
         } finally {
-            events.record("link.solstone.app", 443, app.solstone.core.pl.DialOutcome.NO_ANSWER)
+            events.record("link.solstone.app", 443, DialOutcome.NO_ANSWER)
         }
     }
 
-    private class FakeJournalBrowserUpstream : JournalBrowserUpstream {
+    @Test
+    fun refreshAddsTheAdvertisedAddressAndKeepsTheDeliveringAddress() {
+        val graph = temp.pairedBrowser(endpoint)
+        val upstream = FakeJournalBrowserUpstream { advertised }
+        val opened = mutableListOf<Boolean>()
+        val adapter = JournalBrowserUpstreamAdapter(
+            publisher = graph,
+            directClientOpener = { _, _, _ -> upstream },
+            onLegOpened = { opened.add(it) },
+        )
+
+        adapter.open().use {
+            assertFalse(upstream.closed)
+            assertEquals(listOf(false), opened)
+            assertEquals(listOf(DirectEndpoint("192.0.2.2", 7657), endpoint), graph.acquireDirectLeases().map { it.endpoint })
+        }
+        assertTrue(upstream.closed)
+    }
+
+    @Test
+    fun replacementDuringOpenClosesTheConnectionBeforeRefresh() {
+        val graph = temp.pairedBrowser(endpoint)
+        val lease = assertNotNull(graph.acquireDirectLease())
+        assertStaleOpen(graph, duringOpen = {
+            assertIs<GraphMutationResult.Applied>(graph.installOrReplace(lease.snapshot.home, lease.credential, replacement, true))
+        })
+        assertEquals(replacement, graph.acquireDirectLease()?.endpoint)
+    }
+
+    @Test
+    fun changingOnlyTheAddressDuringOpenInvalidatesTheDirectLease() {
+        val graph = temp.pairedBrowser(endpoint)
+        val lease = assertNotNull(graph.acquireDirectLease())
+        assertStaleOpen(graph, duringOpen = {
+            assertIs<GraphMutationResult.Applied>(graph.replaceDirectEndpoints(lease.snapshot, listOf(replacement)))
+        })
+        assertEquals(replacement, graph.acquireDirectLease()?.endpoint)
+    }
+
+    @Test
+    fun refreshCannotOverwriteOrOpenAReinstalledPairingWithTheSameIdentity() {
+        val graph = temp.pairedBrowser(endpoint)
+        val lease = assertNotNull(graph.acquireDirectLease())
+        assertStaleOpen(graph, duringRefresh = {
+            assertIs<GraphMutationResult.Applied>(graph.installOrReplace(lease.snapshot.home, lease.credential, replacement, true))
+            advertised
+        })
+        assertEquals(listOf(replacement), graph.acquireDirectLeases().map { it.endpoint })
+    }
+
+    @Test
+    fun tokenRotationDuringRefreshClosesTheOldRelayConnection() {
+        val graph = temp.pairedBrowser(null, relay)
+        val lease = assertNotNull(graph.acquireRelayLease())
+        assertStaleOpen(graph, duringRefresh = {
+            assertIs<GraphMutationResult.Applied>(graph.updateRelayAccess(lease.snapshot.pairing, relay, "renewed", null))
+            emptyAddresses
+        })
+        assertEquals("renewed", graph.acquireRelayLease()?.deviceToken)
+    }
+
+    private val replacement = DirectEndpoint("192.0.2.3", 7657)
+    private val advertised = """{"v":2,"endpoints":[{"ip":"192.0.2.2","port":7657,"scope":"lan"}]}"""
+
+    private fun assertStaleOpen(
+        graph: FilePairingGraph,
+        duringOpen: () -> Unit = {},
+        duringRefresh: (() -> String)? = null,
+    ) {
+        val upstream = FakeJournalBrowserUpstream {
+            assertNotNull(duringRefresh, "stale connection reached address refresh").invoke()
+        }
+        val adapter = JournalBrowserUpstreamAdapter(
+            publisher = graph,
+            directClientOpener = { _, _, _ -> upstream.also { duringOpen() } },
+            relayClientOpener = { _, _, _, _, _ -> upstream.also { duringOpen() } },
+            onLegOpened = { error("stale connection reported as open") },
+        )
+        val failure = assertFailsWith<IOException> { adapter.open() }
+        assertFalse(failure is JournalBrowserIdentityException)
+        assertTrue(upstream.closed)
+    }
+
+    private class FakeJournalBrowserUpstream(
+        private val refresh: () -> String = { emptyAddresses },
+    ) : JournalBrowserUpstream {
+        var closed = false
         override val isPoisoned: Boolean = false
         override fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray?): BrowserHttpResponse {
-            return BrowserHttpResponse(200, emptyList(), ByteArray(0))
+            assertEquals("GET", method)
+            assertEquals("/app/network/local-endpoints", path)
+            return BrowserHttpResponse(200, emptyList(), refresh().toByteArray())
         }
-        override fun close() {}
+        override fun close() { closed = true }
     }
+}
 
-    private fun credential(): ClientCredential =
-        ClientCredential(TEST_PRIVATE_KEY_PEM, TEST_CLIENT_CERT_PEM, listOf(TEST_ROOT_CERT_PEM))
+private const val emptyAddresses = """{"v":2,"endpoints":[]}"""
 
-    private fun identity(
-        state: IdentityState,
-        relayOrigin: String? = null,
-        deviceToken: String? = null,
-    ): PairedHome {
-        val fingerprint = "sha256:" + app.solstone.core.crypto.sha256Hex(app.solstone.core.crypto.certificateFromPem(TEST_CLIENT_CERT_PEM).encoded)
-        return PairedHome(
+internal fun TemporaryFolder.browserGraph(): FilePairingGraph {
+    val dir = newFolder()
+    return FilePairingGraph(
+        identityFile = dir.resolve("identity.tsv"),
+        credentialFile = dir.resolve("credential.pem"),
+        endpointFile = dir.resolve("endpoint.txt"),
+        commitMarkerFile = dir.resolve("pairing.commit"),
+        protector = object : SecretProtector {
+            override fun protect(plaintext: ByteArray) = plaintext
+            override fun unprotect(wrapped: ByteArray) = wrapped
+        },
+    )
+}
+
+internal fun TemporaryFolder.pairedBrowser(endpoint: DirectEndpoint?, relayOrigin: String? = null) =
+    browserGraph().apply {
+        val credential = ClientCredential(TEST_PRIVATE_KEY_PEM, TEST_CLIENT_CERT_PEM, listOf(TEST_ROOT_CERT_PEM))
+        val fingerprint = "sha256:" + sha256Hex(certificateFromPem(credential.clientCertPem).encoded)
+        val home = PairedHome(
             instanceId = "home",
             homeLabel = "Home",
             relayOrigin = relayOrigin,
             caChainFingerprint = "sha256:ca",
             clientCertFingerprint = fingerprint,
             observerHandle = "handle",
-            deviceToken = deviceToken,
+            deviceToken = relayOrigin?.let { "tok123" },
             expiresAt = null,
-            state = state,
+            state = IdentityState.PAIRED,
         )
+        assertIs<GraphMutationResult.Applied>(installOrReplace(home, credential, endpoint, endpoint != null))
     }
-
-    private class FakeEndpointStore(private var endpoint: DirectEndpoint?) : EndpointStore {
-        override fun save(endpoint: DirectEndpoint) { this.endpoint = endpoint }
-        override fun load(): DirectEndpoint? = endpoint
-        override fun clear() { endpoint = null }
-    }
-
-    private class FakeCredentialStore(private var credential: ClientCredential?) : ClientCredentialStore {
-        override fun save(credential: ClientCredential) { this.credential = credential }
-        override fun load(): ClientCredential? = credential
-        override fun clear() { credential = null }
-    }
-
-    private class FakeIdentityStore(private var identity: PairedHome?) : IdentityStore {
-        override fun save(home: PairedHome) { identity = home }
-        override fun load(): PairedHome? = identity
-        override fun clear() { identity = null }
-    }
-}
 
 private const val TEST_PRIVATE_KEY_PEM = """-----BEGIN PRIVATE KEY-----
 MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg+qMFOOvzSEoSsmnF

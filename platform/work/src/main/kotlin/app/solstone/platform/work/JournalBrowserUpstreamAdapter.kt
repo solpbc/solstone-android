@@ -4,11 +4,7 @@
 package app.solstone.platform.work
 
 import app.solstone.core.identity.ClientCredential
-import app.solstone.core.identity.ClientCredentialStore
-import app.solstone.core.identity.IdentityMutator
-import app.solstone.core.identity.IdentityStore
 import app.solstone.core.pl.DirectEndpoint
-import app.solstone.core.pl.EndpointStore
 import app.solstone.core.pl.browser.BrowserHttpResponse
 import app.solstone.core.pl.browser.JournalBrowserIdentityException
 import app.solstone.core.pl.browser.JournalBrowserUpstream
@@ -46,80 +42,6 @@ class JournalBrowserUpstreamAdapter(
     private val dialEvents: app.solstone.core.pl.DialEventLog? = DialDiagnostics.events,
     private val onLegOpened: ((isRelay: Boolean) -> Unit)? = null,
 ) : JournalBrowserUpstreamFactory {
-
-    constructor(
-        endpointStore: EndpointStore,
-        credentialStore: ClientCredentialStore,
-        identityStore: IdentityStore,
-        mutator: IdentityMutator,
-        guard: HandshakeGuard? = null,
-        directClientOpener: (DirectEndpoint, ClientCredential, JournalVerdictListener) -> JournalBrowserUpstream = { ep, cred, listener ->
-            ConscryptJournalBrowserUpstream(openAuthenticatedClient(ep, cred, verdictListener = listener))
-        },
-        relayClientOpener: (String, String, String, ClientCredential, JournalVerdictListener) -> JournalBrowserUpstream = { origin, instId, tok, cred, listener ->
-            ConscryptJournalBrowserUpstream(openRelaySyncClient(origin, instId, tok, cred, verdictListener = listener))
-        },
-    ) : this(
-        publisher = object : PairingPublisher {
-            override fun currentSnapshot(): app.solstone.core.identity.PairingGraphSnapshot {
-                val ident = mutator.current() ?: return app.solstone.core.identity.PairingGraphSnapshot.Absent(0)
-                val hasEp = endpointStore.load() != null
-                return app.solstone.core.identity.PairingGraphSnapshot.Committed(
-                    sequenceNumber = 1,
-                    revisions = app.solstone.core.identity.GraphRevisions(1, 1, 1),
-                    home = ident,
-                    hasDirectEndpoint = hasEp,
-                    directAssociated = hasEp,
-                    directEndpoints = endpointStore.loadAll(),
-                    relayLiveEligible = mutator.isRelayLiveEligible(),
-                )
-            }
-            override fun subscribe(observer: (app.solstone.core.identity.PairingGraphSnapshot) -> Unit) = app.solstone.core.identity.SubscriptionHandle {}
-            override fun <T> withMutationBoundary(block: () -> T) = block()
-
-            override fun acquireDirectLease(): PairingLease.Direct? {
-                val cred = credentialStore.load() ?: return null
-                val ident = mutator.current() ?: return null
-                val ep = endpointStore.load() ?: return null
-                val snap = app.solstone.core.identity.PairingGraphSnapshot.Committed(
-                    sequenceNumber = 1,
-                    revisions = app.solstone.core.identity.GraphRevisions(1, 1, 1),
-                    home = ident,
-                    hasDirectEndpoint = true,
-                    directAssociated = true,
-                    directEndpoints = endpointStore.loadAll(),
-                    relayLiveEligible = mutator.isRelayLiveEligible(),
-                )
-                return PairingLease.Direct(snap, cred, ep)
-            }
-            override fun acquireRelayLease(): PairingLease.Relay? {
-                val cred = credentialStore.load() ?: return null
-                val ident = mutator.current() ?: return null
-                val origin = ident.relayOrigin ?: return null
-                val token = ident.deviceToken ?: return null
-                if (!mutator.isRelayLiveEligible()) return null
-                val snap = app.solstone.core.identity.PairingGraphSnapshot.Committed(
-                    sequenceNumber = 1,
-                    revisions = app.solstone.core.identity.GraphRevisions(1, 1, 1),
-                    home = ident,
-                    hasDirectEndpoint = false,
-                    directAssociated = false,
-                    relayLiveEligible = true,
-                )
-                return PairingLease.Relay(snap, cred, origin, ident.instanceId, token)
-            }
-            override fun validateLease(lease: PairingLease): Boolean = true
-            override fun installOrReplace(home: app.solstone.core.model.PairedHome, credential: ClientCredential, directEndpoint: app.solstone.core.model.DirectEndpoint?, isDirectAssociated: Boolean, provenance: app.solstone.core.identity.PairingProvenance, directEndpoints: List<app.solstone.core.model.DirectEndpoint>) = app.solstone.core.identity.GraphMutationResult.Conflict("compat")
-            override fun replaceDirectEndpoints(expected: app.solstone.core.identity.PairingGraphSnapshot.Committed, endpoints: List<app.solstone.core.model.DirectEndpoint>) = app.solstone.core.identity.GraphMutationResult.Conflict("unsupported")
-            override fun updateRelayAccess(expectedPairing: app.solstone.core.identity.PairingGeneration, relayOrigin: String, deviceToken: String, expiresAt: String?) = app.solstone.core.identity.GraphMutationResult.Conflict("compat")
-            override fun revokeRelayAccess(expectedPairing: app.solstone.core.identity.PairingGeneration) = app.solstone.core.identity.GraphMutationResult.Conflict("compat")
-            override fun forget() = app.solstone.core.identity.GraphMutationResult.Conflict("compat")
-            override fun associateDirectIfProven(expectedPairing: app.solstone.core.identity.PairingGeneration, endpoint: app.solstone.core.model.DirectEndpoint, proof: () -> Boolean) = false
-        },
-        guard = guard,
-        directClientOpener = directClientOpener,
-        relayClientOpener = relayClientOpener,
-    )
 
     /**
      * The leg this session's last carrier opened on. A page opens several carriers, and each one
