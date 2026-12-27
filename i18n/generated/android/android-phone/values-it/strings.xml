@@ -897,7 +897,7 @@
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e">"metti in pausa Obsidian"</string>
   <string name="m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e">"riprendi Obsidian"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"some changes couldn't go into your journal. they stay on this device."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"non è stato possibile far arrivare alcune modifiche nel tuo diario. restano su questo dispositivo."</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74">"non è stato possibile leggere alcune note. saranno controllate di nuovo."</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e746f6f6c61726765">
     <item quantity="one">"⁨%1$s⁩ nota è troppo grande per essere importata."</item>
@@ -1099,7 +1099,7 @@
   <string name="m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e">"gli screenshot già nel tuo diario non vengono importati di nuovo."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365">"gli screenshot che fai restano in attesa su questo dispositivo finché non connetti un diario."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65">"screenshot troppo grande per l'importazione. resta nella cartella."</string>
-  <string name="m616e64726f69642e73637265656e73686f74732e73657474696e67732e756e72656164">"couldn't read your saved screenshots settings right now."</string>
+  <string name="m616e64726f69642e73637265656e73686f74732e73657474696e67732e756e72656164">"non è stato possibile leggere le impostazioni salvate degli screenshot in questo momento."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577">"l'app di solstone cerca nuovi screenshot quando la apri, quindi uno può metterci un po' ad arrivare nel tuo diario."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e657732">"l'app di solstone cerca nuovi screenshot quando la apri e di tanto in tanto in secondo piano, quindi uno può metterci un po' ad arrivare nel tuo diario."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e736f6c73746f6e6561707072656164736f6e6c79">"l'app di solstone legge solo la cartella che scegli."</string>
@@ -1238,7 +1238,7 @@
   <string name="m616e64726f69642e736f757263652e617564696f2e6f66662e73657474696e672e6d61792e6e6f74">"l'impostazione per tenere l'audio disattivato potrebbe non essere stata salvata"</string>
   <string name="m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564">"la fotocamera non ha potuto scattare una foto."</string>
   <string name="m616e64726f69642e736f757263652e636865636b6564">"ultimo contatto ⁨%1$s⁩"</string>
-  <string name="m616e64726f69642e736f757263652e63686f6963652e756e73617665642e7265747279696e67">"your choice isn't saved yet. the solstone app keeps trying."</string>
+  <string name="m616e64726f69642e736f757263652e63686f6963652e756e73617665642e7265747279696e67">"la tua scelta non è ancora salvata. l'app di solstone continua a provare."</string>
   <string name="m616e64726f69642e736f757263652e636f6e6e6563746564">"connesso"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173">"non è stato possibile confermare che lo stop dell'ingresso sia stato salvato"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373">"non è stato possibile salvare l'accesso al diario su questo dispositivo"</string>
@@ -1400,7 +1400,7 @@
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"questo elimina la copia su questo dispositivo, quindi non arriverà nel tuo diario."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"non è stato possibile eliminare questa copia in questo momento."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"eliminare da questo dispositivo?"</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held on this device. items with a delete button can be deleted."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copie ancora trattenute su questo dispositivo. gli elementi con il pulsante elimina possono essere eliminati."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"non serve più inviarla al tuo diario; non è stato possibile verificare questa copia per l'eliminazione."</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"audio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>

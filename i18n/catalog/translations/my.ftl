@@ -828,7 +828,7 @@ android.obsidian.pauseobsidian = Obsidian ခဏရပ်
 
 android.obsidian.resumeobsidian = Obsidian ပြန်စ
 
-android.obsidian.somechangescouldnt = အချို့ ပြောင်းလဲမှုများ ဂျာနယ်ထဲ မရောက်နိုင်ခဲ့ပါ။ ဤစက်တွင် ဆက်ရှိနေသည်။
+android.obsidian.somechangescouldnt = အချို့ ပြောင်းလဲမှုများ သင့်ဂျာနယ်ထဲ မရောက်နိုင်ခဲ့ပါ။ ဤစက်တွင် ဆက်ရှိနေသည်။
 
 android.obsidian.somenotescouldnt = မှတ်စုအချို့ကို ဖတ်မရခဲ့ပါ။ ပြန်စစ်ဆေးမည်။
 

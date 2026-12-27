@@ -3253,6 +3253,6 @@ android.addmore.section.this.tablet = di tablet ini
 
 android.addmore.import.from.tablet.sub = pilih dari tablet ini
 
-android.screenshots.settings.unread = tidak dapat membaca pengaturan tangkapan layar Anda yang tersimpan saat ini.
+android.screenshots.settings.unread = saat ini tidak dapat membaca pengaturan tangkapan layar Anda yang tersimpan.
 
 android.source.choice.unsaved.retrying = pilihan Anda belum disimpan. aplikasi solstone terus mencoba.

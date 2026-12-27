@@ -2769,4 +2769,4 @@ android.addmore.import.from.tablet.sub = इस टैबलेट से चु
 
 android.screenshots.settings.unread = सहेजी गई स्क्रीनशॉट सेटिंग्स अभी पढ़ी नहीं जा सकीं।
 
-android.source.choice.unsaved.retrying = आपका चुनाव अभी सहेजा नहीं गया है। solstone ऐप कोशिश करता रहता है।
+android.source.choice.unsaved.retrying = आपका विकल्प अभी सहेजा नहीं गया है। solstone ऐप कोशिश करता रहता है।
