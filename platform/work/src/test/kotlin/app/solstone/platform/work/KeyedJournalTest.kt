@@ -1198,6 +1198,13 @@ class KeyedJournalTest {
             // Non-revocation origin invalidation clears origin/listener lazily without touching push or version.
             journal.noteOriginInvalidated()
             assertFalse(originFile.exists())
+            // The listener's thread can still sit in accept() when close() returns, and the port lets
+            // one more connection in until it wakes. That one is closed unanswered.
+            val refusedBy = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (
+                runCatching { Socket("127.0.0.1", kept.record.port).use { } }.isSuccess &&
+                System.nanoTime() < refusedBy
+            ) Thread.sleep(10)
             assertFailsWith<IOException> { Socket("127.0.0.1", kept.record.port).use { } }
             val reacquired = keeper.acquire(pairing)
             assertEquals("minted", reacquired.outcome)
