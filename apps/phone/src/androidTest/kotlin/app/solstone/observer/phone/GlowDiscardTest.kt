@@ -48,6 +48,7 @@ class GlowDiscardTest {
         ui.onNodeWithText(phoneText("android.migration.technical.details")).performClick()
         ui.onNodeWithText("disk full").assertIsDisplayed()
         ui.runOnIdle { refused.value = setOf("second", "later") }
+        ui.onNodeWithText(error).assertIsDisplayed()
         ui.onNodeWithText(delete).performClick()
         ui.onNode(confirm).performClick()
         ui.runOnIdle {
