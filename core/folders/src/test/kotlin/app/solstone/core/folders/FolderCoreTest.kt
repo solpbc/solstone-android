@@ -1725,6 +1725,43 @@ private class NoteFolder(text: String, private val keepIds: Boolean = true) {
 
 class FolderNoteChangesTest {
     @Test
+    fun bringingInOlderFilesLeavesAPausedFolderPausedAndAnOffOneOff() {
+        val tree = "content://tree/primary:Notes"
+        val clock = TestClock(1_795_689_610_000L)
+        val ledger = tempLedger()
+        val fs = FakeFolderFs()
+        fs.put(tree, "old.md", "old\n".toByteArray(), clock.nowMs() - 7 * 86_400_000L)
+        var engine = FolderEngine(ledger, fs, clock)
+        val id = (engine.beginSetup(tree, "Notes", "Notes", "primary:Notes") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+        fun takeAll(): List<String> {
+            engine.scanAll()
+            clock.advanceMs(310_000L)
+            return generateSequence { engine.nextDelivery(false) }.flatMap { segment ->
+                engine.recordOutcome(segment, DeliveryOutcome.Delivered)
+                segment.events.map { it.relPath }
+            }.toList()
+        }
+        assertEquals(emptyList<String>(), takeAll())
+
+        assertTrue(engine.pauseFolder(id))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        repeat(2) {
+            assertEquals(FolderMode.PAUSED, engine.folderById(id)!!.mode)
+            assertEquals(emptyList<String>(), takeAll())
+            engine = FolderEngine(ledger, fs, clock)
+        }
+        assertTrue(engine.resumeFolder(id))
+        assertEquals(listOf("old.md"), takeAll())
+
+        assertTrue(engine.turnOffFolder(id))
+        fs.put(tree, "new.md", "new\n".toByteArray(), clock.nowMs())
+        engine.confirmFolder(id, FolderSpan.ALL)
+        assertEquals(FolderMode.OFF, engine.folderById(id)!!.mode)
+        assertEquals(emptyList<String>(), takeAll())
+    }
+
+    @Test
     fun aNoteRenamedAndEditedBeforeTheNextLookSendsItsNewText() = with(NoteFolder("one\n")) {
         save("plain.md", "same\n")
         take()

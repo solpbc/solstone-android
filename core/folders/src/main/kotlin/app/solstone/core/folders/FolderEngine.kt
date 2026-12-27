@@ -1169,7 +1169,8 @@ class FolderEngine(
 
     /**
      * Confirms setup or `bring in older files` for one folder. Transitions to [FolderMode.ON]
-     * and queues eligible activity within [span] without duplicating delivered items.
+     * and queues eligible activity within [span] without duplicating delivered items. A paused folder
+     * stays paused, with what was queued waiting. One that has been turned off since stays off.
      *
      * Choosing an activity [span] alone NEVER unlocks historical photo selection or clears
      * `preOptInExcluded`: historical photo selection requires explicit [unlockPhotoHistory].
@@ -1179,6 +1180,7 @@ class FolderEngine(
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return ConfirmResult.NotFound
         val folder = folders[idx]
+        if (folder.mode == FolderMode.OFF) return ConfirmResult.NotFound
         if (!folder.kinds.anySelected()) return ConfirmResult.NoKindsSelected
 
         val nowStamp = clock.now()
@@ -1197,7 +1199,7 @@ class FolderEngine(
         }
 
         val updated = folder.copy(
-            mode = if (folder.pauseDuringSetup) FolderMode.PAUSED else FolderMode.ON,
+            mode = if (folder.pauseDuringSetup || folder.mode == FolderMode.PAUSED) FolderMode.PAUSED else FolderMode.ON,
             pauseDuringSetup = false,
             returning = true,
             attention = null,
