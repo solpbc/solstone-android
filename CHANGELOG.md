@@ -6,28 +6,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- on a phone or a closed foldable, once your journal is updated, the back gesture or button undoes the links you followed in your journal, one at a time, and then goes home. if a dialog or a photo is open over the page, back closes only that. once you switch views from the bottom bar, back goes straight home. on a tablet or an open foldable, back undoes links and closes dialogs the same way.
+- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. beside home, your journal's bottom menu stays above the gesture bar. status, settings and your sources open over your journal, and on android 15 and newer, so do tiles you've pinned on home. closing any of them brings you back to where you were.
+
+### Fixed
+
+- when you change the text size on your device, the same view of your journal stays open with your edits intact.
+
+## [2.1.83] - 2026-12-27
+
 ### Added
 
-- the solstone app on android now comes in Japanese and Korean.
-- the solstone app on android now comes in Indonesian.
+- the solstone app on android now comes in Japanese, Korean and Indonesian.
 
 ### Changed
 
-- on a phone or a closed foldable, your journal now opens full screen. tap its button at the bottom of home, or swipe up from the button. to go back home, tap the X, or pull down on the top bar, or on the page when it's scrolled to the top.
-- on a phone or a closed foldable, once your journal is updated, the back gesture or button undoes the links you followed in your journal, one at a time, and then goes home. if a dialog or a photo is open over the page, back closes only that. once you switch views from the bottom bar, back goes straight home. on a tablet or an open foldable, back undoes links and closes dialogs the same way.
-- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. beside home, your journal's bottom menu stays above the gesture bar. status, settings and your sources open over your journal, and on android 15 and newer, so do tiles you've pinned on home. closing any of them brings you back to where you were.
-- while you're in your journal, folding or turning your device, or resizing the window, keeps your place.
-- a phone on its side now gives home the whole screen, with status one tap away.
+- on a phone or a closed foldable, your journal now opens full screen. tap your journal's mark at the bottom of home, or swipe up from it. to go back home, tap the X, or pull down on the top bar, or on the page when it's scrolled to the top.
+- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. status, settings and your sources open over your journal, and on android 15 and newer, so do tiles you've pinned on home. closing any of them brings you back to where you were.
+- your journal keeps your place when you fold or turn your device, or resize the window.
+- turn your phone on its side and home now takes the whole screen, with status one tap away.
 
 ### Fixed
 
 - if you turned screenshots off or paused them while some were going into your journal, the ones still waiting could go in too. now those wait on your device until you turn screenshots back on or resume.
-- if the app couldn't save your choice when you turned off a folder, your screenshots or Obsidian, it could come back on the next time the app started. now the app tells you it couldn't save, and keeps trying while it's open.
-- if you turned off a folder or your screenshots while the app was still checking them, and the app closed before it finished, they could be on again the next time it started. now they stay off.
+- if the app couldn't save your choice when you turned off a folder, your screenshots or Obsidian, what you turned off could come back on the next time the app started. now the app tells you it couldn't save, and keeps trying while it's open.
+- if you turned off a folder or your screenshots while the app was still checking them, and the app closed before it finished, they could be on again the next time it started. now the app saves your choice without waiting for the whole check to finish.
 - if the app couldn't read its list of your folders when it started, it could start with an empty list, and you'd have to add your folders again. now your folders come back once the app can read the list. if the list is damaged, you still have to add them again.
 - with "choose photos with your journal" on for a folder, a photo could still go into your journal whole if it was already being prepared when you turned that on. now only its details go, unless your journal asks for the photo.
-- if part of a folder couldn't be read when you turned on "choose photos with your journal", older photos there could later come into your journal as if they were new. if you turn it on now, your journal doesn't choose from them until you scan older photos.
-- when you set up a folder and the button said "start from today", files from before today could still come in. now only files from today on do.
+- if part of a folder couldn't be read when you turned on "choose photos with your journal", older photos there could later come into your journal as if they were new. from now on, when you turn it on, your journal doesn't choose from them until you tap "scan older photos".
+- when you set up a folder with the "start from today" button, files from before today could still come in. now only files from today on come in.
 - if the solstone app could no longer read a folder and you chose a different one in its place, your journal could mix up the files in the two. now the one you choose is added as its own folder, with its own setup.
 - losing your connection while your journal is open no longer closes the journal or loses what you were typing. the app reconnects automatically when your journal is reachable again.
 - when you undid an edit to a note in a folder you've added, put back an older copy, put back a note you had deleted, or edited a note around the time you renamed it, your journal could miss the change. it now gets the text that's in the file. if any of these already happened to a note, your next edit to it brings your journal up to date.
@@ -35,7 +44,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - if you also added your Obsidian vault under folders, switching vaults no longer cuts off access to that folder.
 - tapping a journal notification while another journal page is still loading no longer loses the option to try again if the notification page fails to load.
 - if you lose the connection after choosing to keep both devices or replace one, the app now keeps your choice while it checks what happened.
-- when you change the text size on your device, the same view of your journal stays open with your edits intact.
 
 ## [2.1.82] - 2026-12-26
 
