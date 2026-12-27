@@ -757,6 +757,53 @@ class ExpressedWishStoreTest {
         assertTrue(store.writes.isEmpty())
     }
 
+    /** A registry made while its saved file is there and can't be read. By the time [act] runs it can. */
+    private fun onceReadable(saved: String, act: (SourceRegistry, FakeSourceEngine) -> Unit): String {
+        val file = java.nio.file.Files.createTempDirectory("harness-read-again").toFile().resolve("source-wishes")
+        assertTrue(file.mkdir())
+        val audio = FakeSourceEngine(conditionValue = running())
+        val registry = SourceRegistry(
+            fixture(permissionStatus = allDenied(), snapshot = snapshot()).controller,
+            listOf(
+                SourceRegistration("audio", audio, captureForegroundType = CaptureForegroundType.MICROPHONE),
+                reg("location", CaptureForegroundType.LOCATION),
+                calendarRegistration(),
+                screenshotsRegistration(),
+            ),
+            MainPoster { it() },
+            FileSourceWishStore(file),
+        )
+        registry.engines.forEach { it.start(EmissionSink { }) }
+        assertEquals(1, audio.startCalls)
+        assertFalse(registry.clearExpressedWish("calendar"))
+        assertTrue(file.delete())
+        file.writeText(saved)
+        act(registry, audio)
+        return file.readText()
+    }
+
+    @Test
+    fun changingOneSourceKeepsWhatTheStoreSaysOnceItReadsAgain() {
+        val written = onceReadable("audio\tOff\nscreenshots\tOn\n") { registry, audio ->
+            registry.setWish("location", SourceWish.Off)
+
+            val wishes = registry.snapshot().sources.associate { it.sourceId to it.wish }
+            assertEquals(SourceWish.On, wishes["screenshots"])
+            assertEquals(SourceWish.Off, wishes["audio"])
+            assertEquals(1, audio.stopCalls, "a saved Off stops what ran while the store wouldn't read")
+            assertFalse(registry.isWishExpressed("calendar"))
+        }
+        assertEquals("audio\tOff\nscreenshots\tOn\nlocation\tOff\n", written)
+    }
+
+    @Test
+    fun aWishIsClearedOnceTheStoreReadsAgain() {
+        val written = onceReadable("calendar\tOn\nscreenshots\tOn\n") { registry, _ ->
+            assertTrue(registry.clearExpressedWish("calendar"))
+        }
+        assertEquals("screenshots\tOn\n", written)
+    }
+
     @Test
     fun stopEnginesOutsideStopsEngineAndLeavesWish() {
         val fakes = mapOf(

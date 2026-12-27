@@ -107,7 +107,7 @@ class SourceRegistry(
     private val expressed = LinkedHashSet<String>()
 
     /** A store that exists and would not read. ⛔ Not the same as one that is absent. */
-    private var storeUnreadable = false
+    @Volatile private var storeUnreadable = false
 
     /** The one source whose permission dialog is on screen, if any. */
     @Volatile private var permissionRequestFor: String? = null
@@ -122,9 +122,8 @@ class SourceRegistry(
         require(ids.size == ids.toSet().size) { "sourceId values must be unique" }
         when (val state = wishStore.read()) {
             is WishStoreState.Loaded -> {
-                val loaded = state.wishes.mapValues { (id, wish) -> if (id == "screen") SourceWish.Off else wish }
-                persisted.putAll(loaded)
-                expressed.addAll(loaded.keys)
+                persisted.putAll(state.withoutScreenOn())
+                expressed.addAll(persisted.keys)
             }
             WishStoreState.Absent -> Unit
             WishStoreState.Unreadable -> {
@@ -185,6 +184,7 @@ class SourceRegistry(
     }
 
     override fun setWish(sourceId: String, wish: SourceWish): SourceToggleResult {
+        readStoreAgain()
         val wrapper = synchronized(lock) {
             if (sourceId !in wishes) return SourceToggleResult.UnknownSource
             // ⛔ One source's act writes one source's entry. Persisting the default-filled map here
@@ -199,6 +199,30 @@ class SourceRegistry(
         notifyListeners()
         return result
     }
+
+    /**
+     * Read a store that wouldn't read once more, before it is written or relied on. Every entry in it
+     * counts from then on, so a write for one source keeps the others' saved wishes.
+     */
+    private fun readStoreAgain() {
+        val changed = synchronized(lock) {
+            if (!storeUnreadable) return
+            val loaded = (wishStore.read() as? WishStoreState.Loaded)?.withoutScreenOn() ?: return
+            storeUnreadable = false
+            persisted.clear()
+            persisted.putAll(loaded)
+            // A live screen session is never in the store.
+            expressed.retainAll(setOf("screen"))
+            expressed.addAll(loaded.keys)
+            bound.filter { it.sourceId != "screen" && wishes[it.sourceId] != (loaded[it.sourceId] ?: SourceWish.Off) }
+                .onEach { wishes[it.sourceId] = loaded[it.sourceId] ?: SourceWish.Off }
+        }
+        changed.forEach { it.actuate() }
+        notifyListeners()
+    }
+
+    private fun WishStoreState.Loaded.withoutScreenOn(): Map<String, SourceWish> =
+        this.wishes.mapValues { (id, wish) -> if (id == "screen") SourceWish.Off else wish }
 
     /** ⚠ Call under [lock]. */
     private fun persistWish(sourceId: String, wish: SourceWish): WishSaveOutcome {
@@ -358,6 +382,7 @@ class SourceRegistry(
     }
 
     fun clearExpressedWish(sourceId: String): Boolean {
+        readStoreAgain()
         if (storeUnreadable) return false
         val changed = synchronized(lock) {
             if (sourceId !in expressed) return true
@@ -398,6 +423,12 @@ class SourceRegistry(
 
     /** Whether the owner has expressed a wish for this source. */
     fun isWishExpressed(sourceId: String): Boolean = synchronized(lock) { sourceId in expressed }
+
+    /** Whether the store was read and doesn't say `On`. ⛔ A store that would not read says nothing either way. */
+    fun isReadAndNotOn(sourceId: String): Boolean {
+        readStoreAgain()
+        return synchronized(lock) { !storeUnreadable && persisted[sourceId] != SourceWish.On }
+    }
 
     override fun requiredPermissions(sourceId: String): List<String> {
         val registration = bound.firstOrNull { it.sourceId == sourceId }?.registration ?: return emptyList()
