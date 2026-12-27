@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
+    "android.shelf.get.ntfy" to PhoneMessage("m616e64726f69642e7368656c662e6765742e6e746679", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get ntfy"))),
     "android.shelf.haptics" to PhoneMessage("m616e64726f69642e7368656c662e68617074696373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "haptics"))),
     "android.shelf.journal.holds.what.share.with" to PhoneMessage("m616e64726f69642e7368656c662e6a6f75726e616c2e686f6c64732e776861742e73686172652e77697468", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal holds what you share with the solstone app on this device."))),
     "android.shelf.manufacturer.model" to PhoneMessage("m616e64726f69642e7368656c662e6d616e7566616374757265722e6d6f64656c", listOf(PhoneArgument("manufacturer", "string", ""), PhoneArgument("model", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s %2\$s"))),
@@ -58,8 +59,7 @@ internal fun phoneMessages15(): Map<String, PhoneMessage> = mapOf(
     "android.source.audio.off.setting.may.not" to PhoneMessage("m616e64726f69642e736f757263652e617564696f2e6f66662e73657474696e672e6d61792e6e6f74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "audio off setting may not have saved"))),
     "android.source.camera.capture.failed" to PhoneMessage("m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "camera couldn't take a photo."))),
     "android.source.checked" to PhoneMessage("m616e64726f69642e736f757263652e636865636b6564", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "checked in %1\$s"))),
+    "android.source.choice.unsaved.retrying" to PhoneMessage("m616e64726f69642e736f757263652e63686f6963652e756e73617665642e7265747279696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your choice isn't saved yet. the solstone app keeps trying."))),
     "android.source.connected" to PhoneMessage("m616e64726f69642e736f757263652e636f6e6e6563746564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connected"))),
     "android.source.couldn.t.confirm.stop.was" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't confirm the stop was saved"))),
-    "android.source.couldn.t.save.journal.access" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save journal access on this device"))),
-    "android.source.details" to PhoneMessage("m616e64726f69642e736f757263652e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "details"))),
 )

@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
+    "android.source.shared.also" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e616c736f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "also on"))),
+    "android.source.shared.devices" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e64657669636573", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "from another device", "other" to "from %1\$s other devices"))),
     "android.source.shared.pair" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e70616972", listOf(PhoneArgument("first", "string", ""), PhoneArgument("second", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),
     "android.source.shared.triple" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e747269706c65", listOf(PhoneArgument("first", "string", ""), PhoneArgument("state", "string", ""), PhoneArgument("relative", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s · %3\$s"))),
     "android.source.source.needs.intake.restart" to PhoneMessage("m616e64726f69642e736f757263652e736f757263652e6e656564732e696e74616b652e72657374617274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this source needs intake to restart"))),
@@ -58,8 +60,6 @@ internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
     "android.technical.held.delete" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e64656c657465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete"))),
     "android.technical.held.remove.failed" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't delete this copy right now."))),
     "android.technical.held.remove.title" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete from this device?"))),
-    "android.technical.held.section.note" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "copies still held on this device. items with a delete button can be cleared."))),
+    "android.technical.held.section.note" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "copies still held on this device. items with a delete button can be deleted."))),
     "android.technical.held.unproven.note" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no longer needs to go to your journal; this copy couldn't be verified for deletion."))),
-    "android.tile.audio.label" to PhoneMessage("m616e64726f69642e74696c652e617564696f2e6c6162656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "audio"))),
-    "android.tile.glow.label" to PhoneMessage("m616e64726f69642e74696c652e676c6f772e6c6162656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow"))),
 )

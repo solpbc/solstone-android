@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages18(): Map<String, PhoneMessage> = mapOf(
+    "android.tile.audio.label" to PhoneMessage("m616e64726f69642e74696c652e617564696f2e6c6162656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "audio"))),
+    "android.tile.glow.label" to PhoneMessage("m616e64726f69642e74696c652e676c6f772e6c6162656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "glow"))),
     "android.unknownjournal.body.direct" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f64792e646972656374", listOf(PhoneArgument("address", "string", ""), PhoneArgument("heading", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "something answered this device at %1\$s, and it isn't the journal this device is paired with. this could be another device now using that address, or your journal, if its identity was reset. if the mark under \"%2\$s\" matches the one your journal shows now, pair this device again."))),
     "android.unknownjournal.bodyrelay" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e626f647972656c6179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "something answered this device through the relay, and it isn't the journal this device is paired with. this is less certain than a direct connection."))),
     "android.unknownjournal.claimednotverified" to PhoneMessage("m616e64726f69642e756e6b6e6f776e6a6f75726e616c2e636c61696d65646e6f747665726966696564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "claimed, not verified"))),

@@ -476,6 +476,7 @@ class PhoneShellActivity : ComponentActivity() {
         pendingCount = pendingCount,
         newlyAddedFolderId = newlyAddedFolderId,
         isChoiceUnsaved = isChoiceUnsaved,
+        isAddRefused = isAddRefused,
     )
     private val screenshotsFolderLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
@@ -532,6 +533,7 @@ class PhoneShellActivity : ComponentActivity() {
         refusedSize = refusedSize,
         refusedUnread = refusedUnread,
         isChoiceUnsaved = isChoiceUnsaved,
+        isChoiceNotSaved = isChoiceNotSaved,
         isUnread = isUnread,
     )
     /** Open the journal at [path]; refuses unpaired, mark-unconfirmed, or refused pairings without sticking [journalOpen]. */

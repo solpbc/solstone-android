@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
+    "android.setup.good.late.afternoon" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e6c6174652e61667465726e6f6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good afternoon"))),
     "android.setup.good.morning" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e6d6f726e696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good morning"))),
     "android.setup.i.already.have.one" to PhoneMessage("m616e64726f69642e73657475702e692e616c72656164792e686176652e6f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "i already have one"))),
     "android.setup.import" to PhoneMessage("m616e64726f69642e73657475702e696d706f7274", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "import"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages14(): Map<String, PhoneMessage> = mapOf(
     "android.shelf.free.open.source.from.f" to PhoneMessage("m616e64726f69642e7368656c662e667265652e6f70656e2e736f757263652e66726f6d2e66", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "free and open source, from F-Droid"))),
     "android.shelf.gap.record" to PhoneMessage("m616e64726f69642e7368656c662e6761702e7265636f7264", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "gap record"))),
     "android.shelf.get.help" to PhoneMessage("m616e64726f69642e7368656c662e6765742e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get help"))),
-    "android.shelf.get.ntfy" to PhoneMessage("m616e64726f69642e7368656c662e6765742e6e746679", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "get ntfy"))),
 )

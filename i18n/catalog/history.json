@@ -13621,6 +13621,18 @@
       "selector": null
     },
     {
+      "id": "android.screenshots.settings.unread",
+      "resource": "m616e64726f69642e73637265656e73686f74732e73657474696e67732e756e72656164",
+      "namespace": "android.screenshots.settings",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.screenshots.solstoneapplooksnew",
       "resource": "m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577",
       "namespace": "android.screenshots",
@@ -15427,6 +15439,18 @@
           "max": null
         }
       ],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
+      "id": "android.source.choice.unsaved.retrying",
+      "resource": "m616e64726f69642e736f757263652e63686f6963652e756e73617665642e7265747279696e67",
+      "namespace": "android.source.choice.unsaved",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
       "protected_slots": [],
       "selector": null
     },

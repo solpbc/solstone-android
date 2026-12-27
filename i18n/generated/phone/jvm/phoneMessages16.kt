@@ -2,6 +2,8 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
+    "android.source.couldn.t.save.journal.access" to PhoneMessage("m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't save journal access on this device"))),
+    "android.source.details" to PhoneMessage("m616e64726f69642e736f757263652e64657461696c73", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "details"))),
     "android.source.device" to PhoneMessage("m616e64726f69642e736f757263652e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device"))),
     "android.source.device.low.storage.free.up" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6c6f772e73746f726167652e667265652e7570", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device is low on storage. free up space before turning this on again."))),
     "android.source.device.not.processed.until.connect" to PhoneMessage("m616e64726f69642e736f757263652e6465766963652e6e6f742e70726f6365737365642e756e74696c2e636f6e6e656374", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on this device and not processed until you connect a journal."))),
@@ -60,6 +62,4 @@ internal fun phoneMessages16(): Map<String, PhoneMessage> = mapOf(
     "android.source.session.ended.turn.again.choose" to PhoneMessage("m616e64726f69642e736f757263652e73657373696f6e2e656e6465642e7475726e2e616761696e2e63686f6f7365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this session ended. turn this on again to choose what to share."))),
     "android.source.sessioncontrolswatchphone" to PhoneMessage("m616e64726f69642e736f757263652e73657373696f6e636f6e74726f6c73776174636870686f6e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "session controls are on your watch. this phone cannot tell whether your watch's microphone is receiving audio."))),
     "android.source.setting" to PhoneMessage("m616e64726f69642e736f757263652e73657474696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your setting"))),
-    "android.source.shared.also" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e616c736f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "also on"))),
-    "android.source.shared.devices" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e64657669636573", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "from another device", "other" to "from %1\$s other devices"))),
 )

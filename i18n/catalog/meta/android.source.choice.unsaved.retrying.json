@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Shown when a choice in folders, Obsidian, or screenshots is not saved yet and the app keeps retrying on its own without a retry button.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "b960132b34226e29683bb4416878ea010c4fbedfbb8e9a2906489fbc8447914a",
+  "risk": "routine",
+  "auto_merge": true
+}

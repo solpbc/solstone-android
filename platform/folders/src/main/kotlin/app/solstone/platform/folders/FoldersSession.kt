@@ -150,8 +150,10 @@ data class FoldersUi(
     val pendingCount: Int = 0,
     val newlyAddedFolderId: String? = null,
     val lastBackgroundCheckMs: Long? = null,
-    /** The owner made a choice that couldn't be saved yet. */
+    /** The owner made a choice that isn't saved yet; the app keeps retrying. */
     val isChoiceUnsaved: Boolean = false,
+    /** Adding a folder failed while the saved folder list could not be used; the owner must add it again. */
+    val isAddRefused: Boolean = false,
 )
 
 /**
@@ -2664,7 +2666,8 @@ class FoldersSession(
             pendingCount = pending,
             newlyAddedFolderId = newlyAddedFolderId,
             lastBackgroundCheckMs = lastBackgroundCheckMs,
-            isChoiceUnsaved = engine.hasUnsavedChoice || (isAddRefused && !engine.isListUsable),
+            isChoiceUnsaved = engine.hasUnsavedChoice,
+            isAddRefused = isAddRefused && !engine.isListUsable,
         )
         listener?.invoke()
         onChanged()

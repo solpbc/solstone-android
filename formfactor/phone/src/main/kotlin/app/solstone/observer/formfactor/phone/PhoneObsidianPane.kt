@@ -50,7 +50,7 @@ fun obsidianFaultCopy(fault: String?): String? = when (fault) {
 }
 
 fun obsidianSourceSubLine(state: PhoneObsidianState): String? = when {
-    state.isChoiceUnsaved -> obsidianFaultCopy("wish_not_saved")
+    state.isChoiceUnsaved -> phoneText(CHOICE_UNSAVED_RETRYING_KEY)
     state.enabled && state.fault != null && state.fault != "turn_off_first" -> obsidianFaultCopy(state.fault)
     state.enabled && state.persistedReadFailure -> obsidianFaultCopy("read_failed")
     state.paused && state.enabled -> phoneText("android.obsidian.checkscontinuechangeswait")

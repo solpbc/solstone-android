@@ -493,7 +493,8 @@ class ScreenshotFolderListingTest {
         session.setHistory(HistoryChoice.ALL)
         assertTrue(session.runCheckBlocking())
         assertTrue(enabled)
-        assertTrue(session.ui.isChoiceUnsaved)
+        assertTrue(session.ui.isChoiceNotSaved)
+        assertFalse(session.ui.isChoiceUnsaved)
         assertTrue(opened.isEmpty())
 
         giveBack()
@@ -501,6 +502,7 @@ class ScreenshotFolderListingTest {
         assertTrue(enabled && session.ui.enabled && session.ui.confirmed)
         assertEquals(prior.history, session.ui.history)
         assertFalse(session.ui.isChoiceUnsaved)
+        assertTrue(session.ui.isChoiceNotSaved)
     }
 
     @Test fun offHoldsWhenTheRecordCantBeRead() {

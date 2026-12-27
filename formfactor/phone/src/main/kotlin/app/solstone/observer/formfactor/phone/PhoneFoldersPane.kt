@@ -229,6 +229,7 @@ internal fun PhoneFoldersListPane(
         }
 
         if (state.isChoiceUnsaved) PaneChoiceUnsavedNote()
+        if (state.isAddRefused) PaneNote(phoneText("android.obsidian.choicecouldntsaved"), Modifier.testTag("addFolderRefused"))
 
         if (state.folders.isEmpty()) {
             PaneNote(phoneText("android.folders.intro"))

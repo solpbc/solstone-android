@@ -781,7 +781,7 @@
   </plurals>
   <string name="m616e64726f69642e6f6273696469616e2e70617573656f6273696469616e">"jeda Obsidian"</string>
   <string name="m616e64726f69642e6f6273696469616e2e726573756d656f6273696469616e">"lanjutkan Obsidian"</string>
-  <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"sebagian perubahan tidak dapat masuk ke jurnal Anda. perubahan itu tetap di ponsel ini."</string>
+  <string name="m616e64726f69642e6f6273696469616e2e736f6d656368616e676573636f756c646e74">"some changes couldn't go into your journal. they stay on this device."</string>
   <string name="m616e64726f69642e6f6273696469616e2e736f6d656e6f746573636f756c646e74">"sebagian catatan tidak dapat dibaca. catatan itu akan diperiksa lagi."</string>
   <plurals name="m616e64726f69642e6f6273696469616e2e746f6f6c61726765">
     <item quantity="other">"⁨%1$s⁩ catatan terlalu besar untuk dimasukkan."</item>
@@ -973,6 +973,7 @@
   <string name="m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e">"tangkapan layar yang sudah ada di jurnal Anda tidak dimasukkan lagi."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365">"tangkapan layar yang Anda ambil menunggu di perangkat ini sampai Anda menghubungkan jurnal."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65">"tangkapan layar ini terlalu besar untuk masuk, jadi tetap berada di folder."</string>
+  <string name="m616e64726f69642e73637265656e73686f74732e73657474696e67732e756e72656164">"couldn't read your saved screenshots settings right now."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577">"aplikasi solstone mencari tangkapan layar baru saat Anda membukanya, jadi tangkapan layar dapat memerlukan waktu sebelum sampai ke jurnal Anda."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e657732">"aplikasi solstone mencari tangkapan layar baru saat Anda membukanya dan sesekali di latar belakang, jadi tangkapan layar dapat memerlukan waktu sebelum sampai ke jurnal Anda."</string>
   <string name="m616e64726f69642e73637265656e73686f74732e736f6c73746f6e6561707072656164736f6e6c79">"aplikasi solstone hanya membaca folder yang Anda pilih."</string>
@@ -1109,6 +1110,7 @@
   <string name="m616e64726f69642e736f757263652e617564696f2e6f66662e73657474696e672e6d61792e6e6f74">"penonaktifan audio mungkin belum tersimpan"</string>
   <string name="m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564">"kamera tidak dapat mengambil foto."</string>
   <string name="m616e64726f69642e736f757263652e636865636b6564">"kontak ⁨%1$s⁩"</string>
+  <string name="m616e64726f69642e736f757263652e63686f6963652e756e73617665642e7265747279696e67">"your choice isn't saved yet. the solstone app keeps trying."</string>
   <string name="m616e64726f69642e736f757263652e636f6e6e6563746564">"terhubung"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173">"tidak dapat memastikan penghentian tersimpan"</string>
   <string name="m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373">"tidak dapat menyimpan akses jurnal di perangkat ini"</string>
@@ -1250,7 +1252,7 @@
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e64656c6574652e626f6479">"tindakan ini menghapus salinan di perangkat ini, sehingga tidak akan sampai ke jurnal Anda."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564">"tidak dapat menghapus salinan ini saat ini."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65">"hapus dari perangkat ini?"</string>
-  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"salinan masih disimpan di perangkat ini. item dengan tombol hapus dapat dibersihkan."</string>
+  <string name="m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465">"copies still held on this device. items with a delete button can be deleted."</string>
   <string name="m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465">"tidak lagi perlu dikirim ke jurnal Anda; salinan ini tidak dapat diverifikasi untuk dihapus."</string>
   <string name="m616e64726f69642e74696c652e617564696f2e6c6162656c">"audio"</string>
   <string name="m616e64726f69642e74696c652e676c6f772e6c6162656c">"glow"</string>

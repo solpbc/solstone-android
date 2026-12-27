@@ -871,6 +871,7 @@ public final class Select {
             case "android.screenshots.screenshotsalreadyjournalaren": return "m616e64726f69642e73637265656e73686f74732e73637265656e73686f7473616c72656164796a6f75726e616c6172656e";
             case "android.screenshots.screenshotstakewaitdevice": return "m616e64726f69642e73637265656e73686f74732e73637265656e73686f747374616b6577616974646576696365";
             case "android.screenshots.screenshottoobigcome": return "m616e64726f69642e73637265656e73686f74732e73637265656e73686f74746f6f626967636f6d65";
+            case "android.screenshots.settings.unread": return "m616e64726f69642e73637265656e73686f74732e73657474696e67732e756e72656164";
             case "android.screenshots.solstoneapplooksnew": return "m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e6577";
             case "android.screenshots.solstoneapplooksnew2": return "m616e64726f69642e73637265656e73686f74732e736f6c73746f6e656170706c6f6f6b736e657732";
             case "android.screenshots.solstoneappreadsonly": return "m616e64726f69642e73637265656e73686f74732e736f6c73746f6e6561707072656164736f6e6c79";
@@ -1005,6 +1006,7 @@ public final class Select {
             case "android.source.audio.off.setting.may.not": return "m616e64726f69642e736f757263652e617564696f2e6f66662e73657474696e672e6d61792e6e6f74";
             case "android.source.camera.capture.failed": return "m616e64726f69642e736f757263652e63616d6572612e636170747572652e6661696c6564";
             case "android.source.checked": return "m616e64726f69642e736f757263652e636865636b6564";
+            case "android.source.choice.unsaved.retrying": return "m616e64726f69642e736f757263652e63686f6963652e756e73617665642e7265747279696e67";
             case "android.source.connected": return "m616e64726f69642e736f757263652e636f6e6e6563746564";
             case "android.source.couldn.t.confirm.stop.was": return "m616e64726f69642e736f757263652e636f756c646e2e742e636f6e6669726d2e73746f702e776173";
             case "android.source.couldn.t.save.journal.access": return "m616e64726f69642e736f757263652e636f756c646e2e742e736176652e6a6f75726e616c2e616363657373";

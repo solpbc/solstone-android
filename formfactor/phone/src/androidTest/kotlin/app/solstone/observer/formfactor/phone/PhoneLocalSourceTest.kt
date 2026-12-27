@@ -75,7 +75,7 @@ class PhoneLocalSourceTest {
             ) { PhoneScreenshotsPane() }
         }
         compose.onNodeWithText(phoneText("android.screenshots.choosefolder")).assertDoesNotExist()
-        compose.onNodeWithText(phoneText("android.screenshots.check.failed")).assertExists()
+        compose.onNodeWithText(phoneText("android.screenshots.settings.unread")).assertExists()
         compose.onNodeWithText(phoneText("android.migration.try.again")).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("retry"), calls) }
     }

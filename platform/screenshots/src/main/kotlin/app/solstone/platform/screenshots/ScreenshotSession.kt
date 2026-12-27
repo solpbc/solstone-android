@@ -117,8 +117,10 @@ data class ScreenshotUi(
     val capability: Boolean? = null,
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
-    /** The owner made a choice that couldn't be saved yet. */
+    /** Something the owner chose isn't saved yet; the app keeps retrying. */
     val isChoiceUnsaved: Boolean = false,
+    /** Something the owner chose couldn't be saved or applied and is not retried. */
+    val isChoiceNotSaved: Boolean = false,
     /** The book or the switch is there and can't be read for now, so all the page can offer is to try again. */
     val isUnread: Boolean = false,
 )
@@ -184,8 +186,11 @@ class ScreenshotSession internal constructor(
     /** The book couldn't be saved yet. What is in it counts either way. */
     private var bookUnsaved = false
 
-    /** Something the owner chose isn't saved yet. */
+    /** Something the owner chose isn't saved yet; the app keeps retrying. */
     private var choiceUnsaved = false
+
+    /** Something the owner chose couldn't be saved or applied and is not retried. */
+    private var choiceNotSaved = false
     private var owedLook = false
 
     /** Off and pauses still waiting for their turn. They hold what is sent from the tap. */
@@ -350,11 +355,13 @@ class ScreenshotSession internal constructor(
         if (!save() || !setEnabled(true)) {
             book = before
             save()
-            choiceUnsaved = true
+            if (!owesSave()) choiceUnsaved = false
+            choiceNotSaved = true
             refresh()
             return@submitChoice
         }
         choiceUnsaved = false
+        choiceNotSaved = false
         checks.scheduleBackground(backgroundCheckWanted(book, wishOn = true))
         checks.checkNow()
     }
@@ -364,6 +371,7 @@ class ScreenshotSession internal constructor(
             // The switch alone saves it until the book can be read.
             book = book.turnedOff()
             choiceUnsaved = !setEnabled(false)
+            if (!choiceUnsaved) choiceNotSaved = false
             refresh()
             return@submitHold
         }
@@ -837,6 +845,7 @@ class ScreenshotSession internal constructor(
             refusedSize = refusedSize,
             refusedUnread = refusedUnread,
             isChoiceUnsaved = choiceUnsaved,
+            isChoiceNotSaved = choiceNotSaved,
             // Off is saved in the book too, so a book that is on without its switch means an unread switch.
             isUnread = isBookUnread || (book.confirmed && !wishOn()),
         )
@@ -892,7 +901,7 @@ class ScreenshotSession internal constructor(
     private fun canChangeBook(): Boolean {
         if (!isBookUnread) return true
         readBookAgain()
-        choiceUnsaved = true
+        choiceNotSaved = true
         refresh()
         return false
     }
@@ -906,6 +915,7 @@ class ScreenshotSession internal constructor(
 
     /** Save something the owner chose. It counts either way, and the page says so while it isn't saved. */
     private fun saveChoice() {
+        choiceNotSaved = false
         choiceUnsaved = true
         bookUnsaved = true
         settleWhatIsOwed()

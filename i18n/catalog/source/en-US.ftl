@@ -567,7 +567,7 @@ android.obsidian.firstsynccount =
         [one] { $done } of { $total } note
        *[other] { $done } of { $total } notes
     }
-android.obsidian.somechangescouldnt = some changes couldn't go into your journal. they stay on this phone.
+android.obsidian.somechangescouldnt = some changes couldn't go into your journal. they stay on this device.
 android.obsidian.somenotescouldnt = some notes couldn't be read. they will be checked again.
 android.obsidian.toolarge =
     { $count ->
@@ -961,7 +961,7 @@ android.status.model.pendingcount.waiting =
     }
 android.status.pill.syncing = syncing
 android.technical.held.remove.title = delete from this device?
-android.technical.held.section.note = copies still held on this device. items with a delete button can be cleared.
+android.technical.held.section.note = copies still held on this device. items with a delete button can be deleted.
 android.technical.held.unproven.note = no longer needs to go to your journal; this copy couldn't be verified for deletion.
 android.technical.held.remove.failed = couldn't delete this copy right now.
 android.status.n0.syncing =
@@ -2792,3 +2792,7 @@ android.status.how.tablet.connects = how your tablet connects
 android.addmore.section.this.tablet = on this tablet
 
 android.addmore.import.from.tablet.sub = pick from this tablet
+
+android.source.choice.unsaved.retrying = your choice isn't saved yet. the solstone app keeps trying.
+
+android.screenshots.settings.unread = couldn't read your saved screenshots settings right now.

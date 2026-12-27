@@ -132,6 +132,7 @@ data class PhoneFoldersState(
     val pendingCount: Int = 0,
     val newlyAddedFolderId: String? = null,
     val isChoiceUnsaved: Boolean = false,
+    val isAddRefused: Boolean = false,
     val paired: Boolean = false,
     val offline: Boolean = false,
     val backgroundCheckProven: Boolean = false,

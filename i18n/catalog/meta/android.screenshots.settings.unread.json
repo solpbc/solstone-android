@@ -1,0 +1,16 @@
+{
+  "description": "the solstone app, to the owner",
+  "context": "Screenshots detail notice when saved screenshots settings cannot be read for now. Shown above a try again button, instead of blaming the screenshots folder.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 120,
+  "source_revision": "dc33df0a9d0bda7538908670cf188aeefd2f03a9f8bb4d454730b7e847d6903e",
+  "risk": "routine",
+  "auto_merge": true
+}

@@ -317,10 +317,12 @@ internal fun PaneNote(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Shown while a choice the owner made couldn't be saved. The app tries again on its own. */
+internal const val CHOICE_UNSAVED_RETRYING_KEY = "android.source.choice.unsaved.retrying"
+
+/** Shown while a choice the owner made isn't saved yet. The app tries again on its own. */
 @Composable
 internal fun PaneChoiceUnsavedNote() {
-    PaneNote(phoneText("android.obsidian.choicecouldntsaved"), Modifier.testTag("choiceUnsaved"))
+    PaneNote(phoneText(CHOICE_UNSAVED_RETRYING_KEY), Modifier.testTag("choiceUnsaved"))
 }
 
 const val SUPPORT_SITE_URL = "https://support.solstone.app"

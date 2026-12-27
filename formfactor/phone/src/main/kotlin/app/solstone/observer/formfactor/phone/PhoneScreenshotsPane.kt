@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +81,7 @@ data class PhoneScreenshotsState(
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
     val isChoiceUnsaved: Boolean = false,
+    val isChoiceNotSaved: Boolean = false,
     /** What was saved can't be read for now: the page asks to try again, and not for a folder. */
     val isUnread: Boolean = false,
 )
@@ -154,6 +156,7 @@ internal fun PhoneScreenshotsPane(
         // The verdict leads, as on every source page (mobile-shell § 3).
         verdict?.let { SourceVerdict(it, Modifier.padding(top = ShellMetrics.sectionGap)) }
         if (s.isChoiceUnsaved) PaneChoiceUnsavedNote()
+        if (s.isChoiceNotSaved) PaneNote(phoneText("android.obsidian.choicecouldntsaved"), Modifier.testTag("choiceNotSaved"))
         PaneNote(A1)
         if (unpairedNeverEnabled) {
             PhoneJournalPrerequisite(
@@ -229,7 +232,7 @@ internal fun PhoneScreenshotsPane(
             if (s.enabled && s.capability == false) PaneNote(S21)
         }
         if (s.isUnread || (s.accessGranted && s.countFailed && (canSetUp || s.confirmed))) {
-            PaneNote(phoneText(screenshotsCountFailedKey(s.isUnread || s.confirmed)))
+            PaneNote(phoneText(if (s.isUnread) "android.screenshots.settings.unread" else screenshotsCountFailedKey(s.confirmed)))
             TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
         }
         if (s.refusedSize > 0) PaneNote(A9)
