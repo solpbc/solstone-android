@@ -163,7 +163,7 @@ class JournalConfirmationGrandfatherTest {
         graph.installOrReplace(testHome(cert = "sha256:cert-1"), testCred(), DirectEndpoint("10.0.0.1", 7657), true)
         val store = FileJournalConfirmationStore(File(temp.root, "journal_confirmation.json"))
         val confirmedAtRestart = mutableListOf<String?>()
-        val restart = { confirmedAtRestart += (store.inspect() as? StoreInspectResult.Ready)?.value?.confirmed }
+        val restart = { confirmedAtRestart.add((store.inspect() as? StoreInspectResult.Ready)?.value?.confirmed) }
 
         assertTrue(confirmCurrentJournal(graph, store, "sha256:cert-1", restart))
         assertEquals(listOf<String?>(null), confirmedAtRestart, "the restart ran before the yes was saved")
@@ -185,30 +185,34 @@ class JournalConfirmationGrandfatherTest {
         graph.installOrReplace(testHome(cert = "sha256:cert-1"), testCred(), DirectEndpoint("10.0.0.1", 7657), true)
         val store = FileJournalConfirmationStore(File(temp.root, "journal_confirmation.json"))
         var restarts = 0
+        val restart = { ++restarts > 0 }
 
         // A pairing from before the mark existed is confirmed on relaunch, not by a yes.
         JournalConfirmationGrandfather.grandfather(graph, store)
-        assertTrue(confirmCurrentJournal(graph, store, "sha256:cert-1") { restarts++ })
+        assertTrue(confirmCurrentJournal(graph, store, "sha256:cert-1", restart))
 
         store.holdToAskAgain("sha256:cert-1")
-        assertTrue(confirmCurrentJournal(graph, store, "sha256:cert-1") { restarts++ })
+        assertTrue(confirmCurrentJournal(graph, store, "sha256:cert-1", restart))
 
-        assertFalse(confirmCurrentJournal(graph, store, "sha256:other") { restarts++ })
+        assertFalse(confirmCurrentJournal(graph, store, "sha256:other", restart))
         assertEquals(0, restarts)
     }
 
     @Test
-    fun aSourceThatCannotStartAgainDoesNotLoseTheYes() {
+    fun aYesIsSavedOnlyOnceEverySourceCanStartAgain() {
         val graph = createGraph()
         graph.installOrReplace(testHome(cert = "sha256:cert-1"), testCred(), DirectEndpoint("10.0.0.1", 7657), true)
         val store = FileJournalConfirmationStore(File(temp.root, "journal_confirmation.json"))
         val oldLogger = workerLog
         workerLog = { _, _, _ -> }
         try {
-            assertTrue(confirmCurrentJournal(graph, store, "sha256:cert-1") { error("source unavailable") })
+            assertFalse(confirmCurrentJournal(graph, store, "sha256:cert-1") { error("source unavailable") })
+            assertFalse(confirmCurrentJournal(graph, store, "sha256:cert-1") { false })
         } finally {
             workerLog = oldLogger
         }
+        assertIs<StoreInspectResult.Missing>(store.inspect())
+        assertTrue(confirmCurrentJournal(graph, store, "sha256:cert-1") { true })
         val inspected = assertIs<StoreInspectResult.Ready<JournalConfirmation>>(store.inspect())
         assertEquals("sha256:cert-1", inspected.value.confirmed)
     }

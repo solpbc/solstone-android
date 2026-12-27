@@ -77,7 +77,7 @@ internal fun performPhoneConfirm(
     stores: SyncStores,
     clientCertFingerprint: String,
 ): Boolean {
-    val restart: () -> Unit = { (context.applicationContext as? PhoneApplication)?.restartSourcesForNewJournal() }
+    val restart = { (context.applicationContext as? PhoneApplication)?.restartSourcesForNewJournal() ?: true }
     if (confirmCurrentJournal(stores.publisher, stores.journalConfirmationStore, clientCertFingerprint, restart)) {
         SyncScheduler.enqueueAfterConfirm(context.applicationContext, PHONE_STREAM)
         return true
