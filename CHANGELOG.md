@@ -9,11 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - on a phone or a closed foldable, once your journal is updated, the back gesture or button undoes the links you followed in your journal, one at a time, and then goes home. if a dialog or a photo is open over the page, back closes only that. once you switch views from the bottom bar, back goes straight home. on a tablet or an open foldable, back undoes links and closes dialogs the same way.
-- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. beside home, your journal's bottom menu stays above the gesture bar. status, settings and your sources open over your journal, and on android 15 and newer, so do tiles you've pinned on home. closing any of them brings you back to where you were.
 
 ### Fixed
 
 - when you change the text size on your device, the same view of your journal stays open with your edits intact.
+- on some tablets and open foldables, your journal's bottom bar could sit under the gesture bar. now it stays above it.
 
 ## [2.1.83] - 2026-12-27
 
