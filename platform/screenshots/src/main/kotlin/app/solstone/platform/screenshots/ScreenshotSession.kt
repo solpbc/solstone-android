@@ -432,8 +432,8 @@ class ScreenshotSession internal constructor(
     private fun checkNow(signal: CancellationSignal) {
         settleWhatIsOwed()
         notePause(pausedNow())
-        if (owesSave() && !book.confirmed) {
-            // Nothing can be set up until this is saved, so there is nothing to count for.
+        if (owesSave() && !isOn()) {
+            // Nothing can be set up until this is saved, and nothing comes in while the switch can't be read.
             refresh()
             return
         }

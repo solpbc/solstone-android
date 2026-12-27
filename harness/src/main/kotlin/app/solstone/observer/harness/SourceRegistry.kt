@@ -109,6 +109,9 @@ class SourceRegistry(
     /** A store that exists and would not read. ⛔ Not the same as one that is absent. */
     @Volatile private var storeUnreadable = false
 
+    /** Runs after a store that would not read was read again and that changed what is on. */
+    @Volatile var onStoreReadAgain: (() -> Unit)? = null
+
     /** The one source whose permission dialog is on screen, if any. */
     @Volatile private var permissionRequestFor: String? = null
     private val bound: List<BoundSource>
@@ -208,17 +211,23 @@ class SourceRegistry(
         val changed = synchronized(lock) {
             if (!storeUnreadable) return
             val loaded = (wishStore.read() as? WishStoreState.Loaded)?.withoutScreenOn() ?: return
+            val before = wishes.toMap()
             storeUnreadable = false
             persisted.clear()
             persisted.putAll(loaded)
             // A live screen session is never in the store.
             expressed.retainAll(setOf("screen"))
             expressed.addAll(loaded.keys)
-            bound.filter { it.sourceId != "screen" && wishes[it.sourceId] != (loaded[it.sourceId] ?: SourceWish.Off) }
-                .onEach { wishes[it.sourceId] = loaded[it.sourceId] ?: SourceWish.Off }
+            bound.filter { it.sourceId != "screen" }
+                .forEach { wishes[it.sourceId] = loaded[it.sourceId] ?: SourceWish.Off }
+            // As at a normal start, so a source without an entry goes on where it would have started.
+            backfill(controller.permissionStatus)
+            bound.filter { wishes[it.sourceId] != before[it.sourceId] }
         }
         changed.forEach { it.actuate() }
         notifyListeners()
+        // Posted, so a choice that is being saved now is in place first.
+        if (changed.isNotEmpty()) main.post { onStoreReadAgain?.invoke() }
     }
 
     private fun WishStoreState.Loaded.withoutScreenOn(): Map<String, SourceWish> =

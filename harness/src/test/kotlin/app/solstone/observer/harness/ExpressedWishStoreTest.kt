@@ -758,12 +758,16 @@ class ExpressedWishStoreTest {
     }
 
     /** A registry made while its saved file is there and can't be read. By the time [act] runs it can. */
-    private fun onceReadable(saved: String, act: (SourceRegistry, FakeSourceEngine) -> Unit): String {
+    private fun onceReadable(
+        saved: String,
+        status: app.solstone.platform.fgs.PermissionStatus = allDenied(),
+        act: (SourceRegistry, FakeSourceEngine) -> Unit,
+    ): String {
         val file = java.nio.file.Files.createTempDirectory("harness-read-again").toFile().resolve("source-wishes")
         assertTrue(file.mkdir())
         val audio = FakeSourceEngine(conditionValue = running())
         val registry = SourceRegistry(
-            fixture(permissionStatus = allDenied(), snapshot = snapshot()).controller,
+            fixture(permissionStatus = status, snapshot = snapshot()).controller,
             listOf(
                 SourceRegistration("audio", audio, captureForegroundType = CaptureForegroundType.MICROPHONE),
                 reg("location", CaptureForegroundType.LOCATION),
@@ -785,7 +789,11 @@ class ExpressedWishStoreTest {
     @Test
     fun changingOneSourceKeepsWhatTheStoreSaysOnceItReadsAgain() {
         val written = onceReadable("audio\tOff\nscreenshots\tOn\n") { registry, audio ->
+            var changes = 0
+            registry.onStoreReadAgain = { changes++ }
             registry.setWish("location", SourceWish.Off)
+            registry.setWish("location", SourceWish.Off)
+            assertEquals(1, changes, "the app hears once that something else is on now")
 
             val wishes = registry.snapshot().sources.associate { it.sourceId to it.wish }
             assertEquals(SourceWish.On, wishes["screenshots"])
@@ -794,6 +802,19 @@ class ExpressedWishStoreTest {
             assertFalse(registry.isWishExpressed("calendar"))
         }
         assertEquals("audio\tOff\nscreenshots\tOn\nlocation\tOff\n", written)
+    }
+
+    /** A normal start turns it on too: a granted permission with no entry. */
+    @Test
+    fun aRunningSourceWithoutAnEntryGoesOnOnceTheStoreReadsAgain() {
+        val granted = allDenied().copy(microphoneGranted = true)
+        val written = onceReadable("screenshots\tOn\n", granted) { registry, audio ->
+            assertTrue(registry.clearExpressedWish("calendar"))
+            assertEquals(SourceWish.On, registry.snapshot().sources.single { it.sourceId == "audio" }.wish)
+            assertEquals(1, audio.startCalls)
+            assertEquals(0, audio.stopCalls)
+        }
+        assertEquals("screenshots\tOn\naudio\tOn\n", written)
     }
 
     @Test

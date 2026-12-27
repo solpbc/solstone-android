@@ -79,6 +79,7 @@ class ScreenshotFolderListingTest {
     private val knownFile get() = files.resolve("screenshots/known.txt")
     @Volatile private var enabled = true
     @Volatile private var canSaveWish = true
+    @Volatile private var canReadWish = true
     @Volatile private var stopped = false
 
     /** While this is there, the record of what came in can be read and not saved. */
@@ -121,6 +122,7 @@ class ScreenshotFolderListingTest {
             wishOn = { enabled }, setEnabled = { if (canSaveWish) enabled = it; canSaveWish },
             ownerStopped = { stopped }, onSealed = { error("unexpected delivery") }, onChanged = {},
             folder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
+            isTurnedOff = { canReadWish && !enabled },
         )
     }
 
@@ -570,6 +572,23 @@ class ScreenshotFolderListingTest {
         assertTrue(session.runCheckBlocking())
         assertTrue(enabled && session.ui.enabled && session.ui.confirmed)
         assertFalse(session.ui.isUnread)
+    }
+
+    @Test fun nothingIsReadFromTheFolderWhileTheSwitchCantBeRead() {
+        canReadWish = false
+        enabled = false
+        startWith(prior.copy(staged = emptyList()))
+        val opened = manyFiles {}
+        session.check()
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.ui.confirmed)
+        assertTrue(opened.isEmpty())
+
+        canReadWish = true
+        enabled = true
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.ui.enabled)
+        assertFalse(opened.isEmpty())
     }
 
     @Test fun aReceiptThatCantBeSavedIsSavedAtALaterCheckWithoutANotice() {

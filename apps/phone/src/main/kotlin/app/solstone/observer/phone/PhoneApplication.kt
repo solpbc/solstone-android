@@ -959,6 +959,7 @@ class PhoneApplication : ObserverApplication(
             app.ownerStoppedProvider = { stopped.ownerStopped() }
             app.onScreenOwnerStart = { stopped.clear() }
             app.phoneResumeHandler = { handlePhoneResume(app) }
+            app.sources.onStoreReadAgain = { applyEffectiveCapture(ownerTurnedSourceOff = false) }
             startCalendarSession(app)
             startObsidianSession(app)
             startScreenshotsSession(app)
