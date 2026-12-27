@@ -504,7 +504,7 @@ class JournalFullScreenPullRuntimeTest {
                         return super.onApplyWindowInsets(insets)
                     }
                 }
-                val holder = JournalHolder(activity, forwardGestureBar = false)
+                var holder = JournalHolder(activity, journalWebInsetPolicy("143"))
                 holder.addView(child)
 
                 fun dispatch(navBottom: Int, tappableBottom: Int, imeBottom: Int): Int {
@@ -529,10 +529,14 @@ class JournalFullScreenPullRuntimeTest {
                 assertEquals(0, dispatch(navBottom = 72, tappableBottom = 0, imeBottom = 600))
 
                 // forwardGestureBar = true (M144+): forwarded ONLY for gesture nav with IME hidden.
-                holder.forwardGestureBar = true
+                holder.removeView(child)
+                holder = JournalHolder(activity, journalWebInsetPolicy("144"))
+                holder.addView(child)
                 assertEquals(72, dispatch(navBottom = 72, tappableBottom = 0, imeBottom = 0))
                 assertEquals(0, dispatch(navBottom = 144, tappableBottom = 144, imeBottom = 0))
                 assertEquals(0, dispatch(navBottom = 72, tappableBottom = 0, imeBottom = 600))
+
+                assertEquals(72, dispatch(navBottom = 72, tappableBottom = 0, imeBottom = 0))
 
                 holder.removeAllViews()
                 child.destroy()

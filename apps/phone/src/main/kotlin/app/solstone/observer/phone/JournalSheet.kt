@@ -436,7 +436,9 @@ private fun JournalFrame(
         }
     }
     if (resting != null) {
-        RestingJournal(presentation) { CoverableJournal(deviceLock, covered, resting = resting, onClose = onClose, body = body) }
+        RestingJournal(presentation, rememberJournalInsetPolicy()) {
+            CoverableJournal(deviceLock, covered, resting = resting, onClose = onClose, body = body)
+        }
     } else {
         JournalFullScreen(presentation, closeLabel, onClose) {
             CoverableJournal(deviceLock, covered, resting = null, onClose = onClose, body = body)
@@ -487,12 +489,26 @@ private fun JournalPeekSurface(
     }
 }
 
-/** Beside Home. The layout around it already keeps it clear of the system bars and the keyboard. */
 @Composable
-private fun RestingJournal(presentation: JournalMarkPresentation, content: @Composable () -> Unit) {
+private fun rememberJournalInsetPolicy() = remember {
+    journalWebInsetPolicy(WebView.getCurrentWebViewPackage()?.versionName)
+}
+
+@Composable
+internal fun RestingJournal(
+    presentation: JournalMarkPresentation,
+    insetPolicy: JournalWebInsetPolicy,
+    content: @Composable () -> Unit,
+) {
+    // PhoneRightSide already consumes the keyboard and navigation buttons. Only the
+    // gesture bar can remain, and older embedded WebViews cannot see it themselves.
+    val bottom = if (insetPolicy.applyNativeSystemInsets) {
+        Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+    } else Modifier
     Box(
         Modifier
             .fillMaxSize()
+            .then(bottom)
             .semantics { paneTitle = spokenPaneTitle(PhonePane.JOURNAL, presentation) }
             .testTag("journalResting"),
     ) { content() }
@@ -537,7 +553,7 @@ private fun JournalFullScreen(
 ) {
     val closeFocus = remember { FocusRequester() }
     val overlay = LocalPhoneJournalOverlay.current
-    val insetPolicy = remember { journalWebInsetPolicy(WebView.getCurrentWebViewPackage()?.versionName) }
+    val insetPolicy = rememberJournalInsetPolicy()
     val bodyInsets = if (insetPolicy.applyNativeSystemInsets) {
         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
             .union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
@@ -580,16 +596,10 @@ private fun JournalFullScreen(
  * the gesture-bar bottom inset when [forwardGestureBar] is true (WebView M144+). On one side,
  * intercepts eligible downward pulls at page top via [PagePullStateMachine] + [JournalPullPort].
  */
-internal class JournalHolder(context: android.content.Context, forwardGestureBar: Boolean) :
+internal class JournalHolder(context: android.content.Context, insetPolicy: JournalWebInsetPolicy) :
     android.widget.FrameLayout(context) {
     var onRead: (() -> Unit)? = null
-    var forwardGestureBar: Boolean = forwardGestureBar
-        set(value) {
-            if (field != value) {
-                field = value
-                requestApplyInsets()
-            }
-        }
+    private val forwardGestureBar = !insetPolicy.applyNativeSystemInsets
     var pullEnabled: Boolean = false
         set(value) {
             if (field && !value && pullMachine.intercepting) {
@@ -928,7 +938,7 @@ private fun JournalBrowserPane(
     val pullPorts = remember { IdentityHashMap<WebView, JournalPullPort>() }
     val importHosts = remember { IdentityHashMap<WebView, JournalImportHost<Uri>>() }
     val overlay = LocalPhoneJournalOverlay.current
-    val insetPolicy = remember { journalWebInsetPolicy(WebView.getCurrentWebViewPackage()?.versionName) }
+    val insetPolicy = rememberJournalInsetPolicy()
     var observedCanGoBack by remember { mutableStateOf(false) }
     // Where the page stood when a tile's record link took it over, beside Home.
     var beforeTileRecord by remember { mutableStateOf<Int?>(null) }
@@ -1878,7 +1888,6 @@ private fun JournalBrowserPane(
                 },
             )
             is BrowserPaneState.Showing -> Box(Modifier.fillMaxSize()) {
-                val shouldForwardGestureBar = resting != null || !insetPolicy.applyNativeSystemInsets
                 val pullAllowed = resting == null && foreground && !behind && !fenced && !outOfReach &&
                     committed && deviceLock?.covered != true
                 liveWebView?.let { web ->
@@ -1887,9 +1896,8 @@ private fun JournalBrowserPane(
                             modifier = Modifier.fillMaxSize().then(
                                 if (fenced || outOfReach || !foreground) Modifier.clearAndSetSemantics {} else Modifier,
                             ),
-                            factory = { JournalHolder(it, shouldForwardGestureBar) },
+                            factory = { JournalHolder(it, insetPolicy) },
                             update = { parent ->
-                                parent.forwardGestureBar = shouldForwardGestureBar
                                 parent.onRead = resting?.onTouched
                                 parent.pullEnabled = pullAllowed
                                 parent.pullPort = pullPorts[web]

@@ -15,7 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - on a phone or a closed foldable, your journal now opens full screen. tap its button at the bottom of home, or swipe up from the button. to go back home, tap the X, or pull down on the top bar, or on the page when it's scrolled to the top.
 - on a phone or a closed foldable, once your journal is updated, the back gesture or button undoes the links you followed in your journal, one at a time, and then goes home. if a dialog or a photo is open over the page, back closes only that. once you switch views from the bottom bar, back goes straight home. on a tablet or an open foldable, back undoes links and closes dialogs the same way.
-- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. status, settings and your sources open over your journal, and on android 15 and newer, so do tiles you've pinned on home. closing any of them brings you back to where you were.
+- on a tablet or an open foldable, your journal now stays open beside home where there's room, and you can hide home to give it the whole window. beside home, your journal's bottom menu stays above the gesture bar. status, settings and your sources open over your journal, and on android 15 and newer, so do tiles you've pinned on home. closing any of them brings you back to where you were.
 - while you're in your journal, folding or turning your device, or resizing the window, keeps your place.
 - a phone on its side now gives home the whole screen, with status one tap away.
 
