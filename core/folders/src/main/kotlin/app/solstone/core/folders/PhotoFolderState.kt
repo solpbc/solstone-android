@@ -838,6 +838,20 @@ class PhotoFolderState(
 
     fun hasHeldOutPhotoHistory(): Boolean = inventoryOwed || preOptInExcluded.any { !it.isGone }
 
+    /** A previous partial scan may have saved only the path. Keep the identity now available
+     * before admitting new photos, even when another older photo used this same name. */
+    fun settleUnreadInventory(photos: List<PreOptInEntry>) {
+        val tracked = items.values.mapTo(HashSet()) { it.relPath }
+        val listed = photos.filterNot { it.relPath in tracked }.associateBy { it.relPath }
+        preOptInExcluded.removeAll { old ->
+            val current = listed[old.relPath]
+            current != null && !old.isGone && old.lastingId == null && old.sizeBytes == 0L
+        }
+        val known = preOptInExcluded.filterNot { it.isGone }.toHashSet()
+        preOptInExcluded.addAll(listed.values.filterNot { it in known })
+        inventoryOwed = false
+    }
+
     /** Holds out photos that are there and couldn't be read. Returns `true` if persisted state changed. */
     fun holdOutUnread(photos: List<PreOptInEntry>): Boolean {
         val known = knownPaths()

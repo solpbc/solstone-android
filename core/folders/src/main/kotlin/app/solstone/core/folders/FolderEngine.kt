@@ -2595,8 +2595,7 @@ class FolderEngine(
         if (state?.inventoryOwed == true && !walk.complete && walk.knowsPhotoInventory()) {
             // The first full inventory still belongs to the older photos.
             state.followHeldOut(allWalked, completeListing = false)
-            state.holdOutUnread(walk.listedUnreadPhotos.orEmpty())
-            state.inventoryOwed = false
+            state.settleUnreadInventory(walk.listedUnreadPhotos.orEmpty())
             savePhotoState(folder.id)
         }
         if (!folder.sharedPhotoPathActive()) {
