@@ -77,6 +77,7 @@ class ScreenshotFolderListingTest {
     private val cached = encodeKnown(listOf(KnownFile("other-photo", 10, 123, KnownVerdict.NotScreenshot)))
     private val bookFile get() = files.resolve("screenshots/book.txt")
     private val knownFile get() = files.resolve("screenshots/known.txt")
+    @Volatile private var allowSealing = false
     @Volatile private var enabled = true
     @Volatile private var canSaveWish = true
     @Volatile private var canReadWish = true
@@ -120,7 +121,7 @@ class ScreenshotFolderListingTest {
         session = ScreenshotSession(
             context, database, files.resolve("spool").toPath(),
             wishOn = { enabled }, setEnabled = { if (canSaveWish) enabled = it; canSaveWish },
-            ownerStopped = { stopped }, onSealed = { error("unexpected delivery") }, onChanged = {},
+            ownerStopped = { stopped }, onSealed = { check(allowSealing) { "unexpected delivery" } }, onChanged = {},
             folder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
             isTurnedOff = { canReadWish && !enabled },
         )
@@ -236,6 +237,7 @@ class ScreenshotFolderListingTest {
         assertTrue(session.runCheckBlocking())
         val after = decodeBook(bookFile.readText())
         assertEquals(listOf(otherFolderShot), after.staged)
+        assertFalse(session.allowsDelivery(otherFolderId))
         assertEquals(1, session.ui.waiting)
         assertEquals(listOf("hash-uploaded"), after.received.filter { it.end == ReceivedEnd.DELIVERED }.map { it.sha256 })
         assertEquals(listOf(ReceivedEnd.DELIVERED), after.marks.map { it.end })
@@ -327,25 +329,91 @@ class ScreenshotFolderListingTest {
         assertEquals(encodeBook(unconfirmed), bookFile.readText())
     }
 
+    private fun pngWithSoftware(software: String): ByteArray {
+        val sig = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        fun chunk(type: String, data: ByteArray): ByteArray {
+            val crc = java.util.zip.CRC32()
+            val typeBytes = type.toByteArray(Charsets.US_ASCII)
+            crc.update(typeBytes)
+            crc.update(data)
+            return java.nio.ByteBuffer.allocate(8).putInt(data.size).put(typeBytes).array() +
+                data +
+                java.nio.ByteBuffer.allocate(4).putInt(crc.value.toInt()).array()
+        }
+        val ihdr = java.nio.ByteBuffer.allocate(13).putInt(2).putInt(2).put(8).put(2).put(0).put(0).put(0).array()
+        val text = "Software".toByteArray(Charsets.US_ASCII) + 0 + software.toByteArray(Charsets.UTF_8)
+        return sig + chunk("IHDR", ihdr) + chunk("tEXt", text) + chunk("IEND", byteArrayOf())
+    }
+
+    private fun waitingScreenshot(newPairing: Boolean = false): Pair<File, String> {
+        val original = pngWithSoftware("Android 15")
+        val file = files.resolve("shot.png").apply { writeBytes(original) }
+        provider.files["unsent"] = file
+        provider.answersFiles = true
+        val delivery = FolderDelivery(files.resolve("spool").toPath(), database)
+        val id = sealFixture(delivery, "2026-11-03T15:00:00Z", original)
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(original)
+            .joinToString("") { "%02x".format(it) }
+        val waiting = prior.copy(history = HistoryChoice.ALL, frozen = setOf("unsent"), staged = listOf(
+            prior.staged.single().copy(sha256 = hash, segmentId = id, treeUri = tree.toString()),
+        ))
+        enabled = !newPairing
+        startWith(if (newPairing) app.solstone.core.screenshots.firstSetupAgain(waiting) else waiting)
+        if (!newPairing) waitUntil("session enabled") { session.ui.enabled }
+        return file to id
+    }
+
+    @Test fun aWaitingShotStillCountsInThePreviewAfterPairingAgain() {
+        val (_, id) = waitingScreenshot(newPairing = true)
+        provider.onOpen = { throw SecurityException("folder access lost") }
+        session.check()
+        waitUntil("access lost") { session.ui.accessLost }
+        assertFalse(session.ui.confirmed)
+        assertEquals(QueueState.SEALED, database.segmentDao().segmentById(id)?.state)
+        provider.onOpen = {}
+        session.check()
+        waitUntil("preview") { !session.ui.accessLost && session.ui.previewCount == 1 }
+        assertEquals(1, session.ui.previewCount)
+    }
+
+    @Test fun deliveryChecksCurrentBytesEvenWhenSizeAndDateStayTheSame() {
+        val (file, id) = waitingScreenshot()
+        assertTrue(session.allowsDelivery(id))
+        assertFalse(session.allowsDelivery("unbound"))
+        provider.answersFiles = false
+        assertFalse(session.allowsDelivery(id))
+        assertEquals(QueueState.SEALED, database.segmentDao().segmentById(id)?.state)
+        provider.answersFiles = true
+        assertTrue(session.allowsDelivery(id))
+        file.writeBytes(pngWithSoftware("Android 16"))
+        assertFalse(session.allowsDelivery(id))
+        assertTrue(database.segmentDao().segmentsForDrain(SCREENSHOTS_STREAM).isEmpty())
+        assertTrue(decodeBook(bookFile.readText()).staged.isEmpty())
+    }
+
+    @Test fun editReplacesTheStagedCopyDuringTheOrdinaryCheck() {
+        val (file, id) = waitingScreenshot()
+        allowSealing = true
+        file.writeBytes(pngWithSoftware("Android 16"))
+        assertTrue(session.runCheckBlocking())
+        assertEquals(DISCARDED_LOCALLY, database.segmentDao().segmentById(id)?.lastError)
+        val replacement = database.segmentDao().segmentsForDrain(SCREENSHOTS_STREAM).single()
+        assertTrue(session.allowsDelivery(replacement.id))
+        assertEquals(replacement.id, decodeBook(bookFile.readText()).staged.single().segmentId)
+    }
+
+    @Test fun anEditWithoutScreenshotProofSettlesTheBackfillAndDropsTheWaitingCopy() {
+        val (file, id) = waitingScreenshot()
+        file.writeBytes(pngWithSoftware("Other"))
+        assertTrue(session.runCheckBlocking())
+        assertEquals(DISCARDED_LOCALLY, database.segmentDao().segmentById(id)?.lastError)
+        assertTrue(database.segmentDao().segmentsForDrain(SCREENSHOTS_STREAM).isEmpty())
+        assertEquals(1, session.ui.backfillDone)
+    }
+
     @Test fun unfixableFailedAndRetiredScreenshotsDoNotCountAsWaitingOrResealAcrossScans() {
         val spool = files.resolve("spool").toPath()
         val delivery = FolderDelivery(spool, database)
-
-        fun pngWithSoftware(software: String): ByteArray {
-            val sig = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-            fun chunk(type: String, data: ByteArray): ByteArray {
-                val crc = java.util.zip.CRC32()
-                val typeBytes = type.toByteArray(Charsets.US_ASCII)
-                crc.update(typeBytes)
-                crc.update(data)
-                return java.nio.ByteBuffer.allocate(8).putInt(data.size).put(typeBytes).array() +
-                    data +
-                    java.nio.ByteBuffer.allocate(4).putInt(crc.value.toInt()).array()
-            }
-            val ihdr = java.nio.ByteBuffer.allocate(13).putInt(2).putInt(2).put(8).put(2).put(0).put(0).put(0).array()
-            val text = "Software".toByteArray(Charsets.US_ASCII) + 0 + software.toByteArray(Charsets.UTF_8)
-            return sig + chunk("IHDR", ihdr) + chunk("tEXt", text) + chunk("IEND", byteArrayOf())
-        }
 
         val failedBytes = pngWithSoftware("Android 15")
         val unprovenBytes = pngWithSoftware("Android 16")

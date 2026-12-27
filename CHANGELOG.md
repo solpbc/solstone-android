@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- if you edited a screenshot in your currently selected folder while it was waiting to go to your journal, the original could still turn up there. the app now checks the file again first.
 - glow settings now tells you when your phone can't confirm a deletion.
 - when you change the text size on your device, the same view of your journal stays open with your edits intact.
 - on some tablets and open foldables, your journal's bottom bar could sit under the gesture bar. now it stays above it.

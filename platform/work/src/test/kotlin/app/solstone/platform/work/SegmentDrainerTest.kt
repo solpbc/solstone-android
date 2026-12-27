@@ -124,6 +124,42 @@ class SegmentDrainerTest {
     }
 
     @Test
+    fun heldScreenshotsDoNotSpendTheEntireDrainLimit() {
+        val f = TestFixture()
+        repeat(DRAIN_SEGMENT_CAP) { i ->
+            f.createSegment("held$i", stream = "screenshots", sealedAt = i + 1L)
+        }
+        val (current, _) = f.createSegment("current", stream = "screenshots", sealedAt = DRAIN_SEGMENT_CAP + 1L)
+        f.createSegment("main", sealedAt = DRAIN_SEGMENT_CAP + 2L)
+        val sent = mutableListOf<String>()
+        val result = drainSegments(f.store, uploadAll, { manifest, bytes ->
+            sent += manifest.key.segment
+            acceptedIngest("srv")(manifest, bytes)
+        }, openBytes, { NOW }, f.store::log, f.finisher, screenshotsCurrent = { it == null || it == current.id })
+        assertEquals(listOf("current", "main"), sent)
+        assertEquals(SyncOutcome.SUCCESS, result.workOutcome)
+    }
+
+    @Test
+    fun anEditDuringReconciliationAlsoStopsAnInterruptedScreenshotRetry() {
+        val f = TestFixture()
+        val (old, _) = f.createSegment("090000_300", stream = "screenshots", state = QueueState.UPLOADING)
+        val (other, _) = f.createSegment("090500_300", stream = "screenshots", sealedAt = 2)
+        val sent = mutableListOf<String>()
+        var edited = false
+        drainSegments(f.store, { manifests, day ->
+            edited = true
+            uploadAll(manifests, day)
+        }, { manifest, bytes ->
+            sent += manifest.key.segment
+            acceptedIngest("srv")(manifest, bytes)
+        }, openBytes, { NOW }, f.store::log, f.finisher, screenshotsCurrent = { id -> !edited || id != old.id })
+        assertEquals(listOf("090500_300"), sent)
+        assertEquals(QueueState.FAILED, f.store.row(old.id).state)
+        assertEquals(QueueState.EVICTED, f.store.row(other.id).state)
+    }
+
+    @Test
     fun screenshotsTurnedOffDuringAnUploadHoldTheRestWhileOtherSourcesDrain() {
         val f = TestFixture()
         val shots = listOf("090000_300", "090500_300", "091000_300").mapIndexed { at, leaf ->

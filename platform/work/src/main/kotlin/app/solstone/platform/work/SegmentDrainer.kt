@@ -87,7 +87,7 @@ internal fun drainSegments(
     postScreenshots: Boolean = true,
     receiptCurrent: () -> Boolean = { true },
     obsidianCurrent: () -> Boolean = { true },
-    screenshotsCurrent: () -> Boolean = { true },
+    screenshotsCurrent: (String?) -> Boolean = { true },
 ): DrainReport {
     val syncState = store.syncState()
     val priorLastSuccessAt = syncState?.lastSuccessAt
@@ -104,16 +104,17 @@ internal fun drainSegments(
     // due, skipping what this run already took, until nothing new is due, a pass fails, or the cap
     // is spent. Sealing also asks for a sync, but that request is dropped while this one runs.
     val taken = mutableSetOf<String>()
+    val held = mutableSetOf<String>()
     var dueRemaining = false
     while (!halted && !failedThisRun && !pairingLeft) {
         val due = selectDrainSegments(store.segmentsForDrain(), now(), homeInstanceId)
-            .filter { it.id !in taken }
+            .filter { it.id !in taken && it.id !in held }
             .filter { postCalendar || it.stream != CALENDAR_STREAM }
             .filter { it.stream != OBSIDIAN_STREAM || (postObsidian && obsidianCurrent()) }
-            .filter { it.stream != SCREENSHOTS_STREAM || (postScreenshots && screenshotsCurrent()) }
+            .filter { it.stream != SCREENSHOTS_STREAM || (postScreenshots && screenshotsCurrent(null)) }
         if (due.isEmpty()) break
         val selected = due.take(DRAIN_SEGMENT_CAP - taken.size)
-        if (due.size > selected.size) dueRemaining = true
+        dueRemaining = due.size > selected.size
         if (selected.isEmpty()) break
         taken += selected.map { it.id }
 
@@ -152,7 +153,25 @@ internal fun drainSegments(
                 }
                 val manifest = manifests.getValue(segment)
                 if (segment.stream == OBSIDIAN_STREAM && !obsidianCurrent()) continue
-                if (segment.stream == SCREENSHOTS_STREAM && !screenshotsCurrent()) continue
+                if (segment.stream == SCREENSHOTS_STREAM) {
+                    // Reconciliation can take long enough for the owner to edit the file.
+                    val upload = actions.getValue(segment.id) is DrainAction.Upload
+                    if (!screenshotsCurrent(if (upload) segment.id else null)) {
+                        // A full batch of held copies must leave room for other sources.
+                        taken.remove(segment.id)
+                        held.add(segment.id)
+                        // The interrupted attempt isn't live. Let the next scan discard it
+                        // if superseded, while keeping transient read failures retryable.
+                        if (segment.state == QueueState.UPLOADING) {
+                            store.advanceState(segment.id, QueueEvent.MARK_FAILED)
+                        }
+                        continue
+                    }
+                    if (!pairingCurrent()) {
+                        pairingLeft = true
+                        break
+                    }
+                }
                 if (!claimForUpload(store, segment, log)) {
                     failedThisRun = true
                     continue
@@ -250,7 +269,7 @@ internal fun drainSegments(
             if (halted || pairingLeft) break
         }
 
-        if (dueRemaining) break
+        if (dueRemaining && taken.size == DRAIN_SEGMENT_CAP) break
     }
 
     var watchFailed = false

@@ -49,7 +49,7 @@ internal fun <T, C> syncWithTransport(
     prepareObsidian: ((PlHttpClient, () -> Boolean) -> Boolean)? = null,
     obsidianCurrent: () -> Boolean = { true },
     prepareScreenshots: ((PlHttpClient, () -> Boolean) -> Boolean)? = null,
-    screenshotsCurrent: () -> Boolean = { true },
+    screenshotsCurrent: (String?) -> Boolean = { true },
     foldersStage: ((PlHttpClient, () -> Boolean) -> FolderStageResult)? = null,
     onImportOnlyRetry: () -> Unit = {},
     receiptCurrent: () -> Boolean = { true },

@@ -661,8 +661,8 @@ private fun sync(
                         ?: (context?.applicationContext as? app.solstone.platform.screenshots.ScreenshotsWorkerHost)?.screenshotsSessionForWork()
                     source?.prepareDelivery(connected, pairingNow, statusKey) == true
                 },
-                screenshotsCurrent = {
-                    app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.allowsDelivery() == true
+                screenshotsCurrent = { segmentId ->
+                    app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.allowsDelivery(segmentId) == true
                 },
                 glowStage = { connected, pairingNow ->
                     glowHost?.deliverGlow(

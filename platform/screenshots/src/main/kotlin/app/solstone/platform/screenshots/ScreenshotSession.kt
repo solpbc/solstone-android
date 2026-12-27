@@ -75,7 +75,7 @@ object ScreenshotsRuntimes : FolderRuntime<ScreenshotSession>()
 
 private fun screenshotBookFile(context: Context) = context.filesDir.resolve("screenshots/book.txt")
 
-// Only the selected tree is reopened. Older staged shots already have sealed copies.
+// Only the selected tree is reopened. Other copies wait until their folder is chosen again.
 fun usesScreenshotTree(context: Context, treeUri: String): Boolean {
     val file = screenshotBookFile(context)
     if (java.nio.file.Files.notExists(file.toPath())) return false
@@ -228,6 +228,53 @@ class ScreenshotSession internal constructor(
     /** Asked before each screenshot goes. Doesn't wait for the look that runs now. */
     fun allowsDelivery(): Boolean =
         waitingHolds.get() == 0 && !ownerStopped() && ui.let { it.enabled && !it.paused }
+
+    /** Only the drainer asks about a specific segment, immediately before claiming it. */
+    fun allowsDelivery(segmentId: String?): Boolean {
+        if (segmentId == null) return allowsDelivery()
+        if (!allowsDelivery()) return false
+        return checks.blocking(30) {
+            val staged = book.staged.firstOrNull { it.segmentId == segmentId } ?: return@blocking false
+            val tree = book.treeUri ?: return@blocking false
+            // Keep a previous folder’s copy until its file can be checked again.
+            if (staged.treeUri != null && staged.treeUri != tree) return@blocking false
+            val uri = Uri.parse(tree)
+            if (!hasAccess()) return@blocking false
+            val signal = CancellationSignal()
+            val file = folder.documentMetadata(uri, staged.documentId, signal)?.file ?: return@blocking false
+            val current = currentHash(uri, file, signal) ?: return@blocking false
+            if (current == staged.sha256) return@blocking true
+            discardReplaced(staged)
+            save()
+            refresh()
+            false
+        } == true && allowsDelivery()
+    }
+
+    /** A failed read proves nothing. An oversized file cannot be the one we sealed. */
+    private fun currentHash(uri: Uri, file: FolderFile, signal: CancellationSignal): String? = try {
+        when (val read = folder.read(uri, file, signal, SCREENSHOT_MAX_BYTES.toInt())) {
+            is FolderRead.Stable -> sha256(read.bytes)
+            is FolderRead.TooLarge -> ""
+            FolderRead.Unavailable -> null
+        }
+    } catch (cancelled: OperationCanceledException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun discardReplaced(staged: StagedShot) {
+        when (delivery.discardUnsent(staged.segmentId)) {
+            DiscardResult.IN_FLIGHT -> return
+            DiscardResult.ALREADY_DELIVERED -> {
+                receive(staged.sha256, ReceivedEnd.DELIVERED)
+                mark(staged.documentId, ReceivedEnd.DELIVERED)
+            }
+            DiscardResult.DISCARDED, DiscardResult.NOT_FOUND -> Unit
+        }
+        book = book.copy(staged = book.staged - staged)
+    }
 
     private fun submitHold(action: () -> Unit) {
         waitingHolds.incrementAndGet()
@@ -480,14 +527,28 @@ class ScreenshotSession internal constructor(
         var unread = 0
         var stagedNow = false
         observeStaged()
+        val waiting = book.staged.filter { it.treeUri == null || it.treeUri == uri.toString() }
+            .groupBy { it.documentId }
         try {
             for (file in files) {
                 signal.throwIfCanceled()
                 // A waiting choice, such as Off, goes before the files that are left. The next look finds them.
                 if (checks.hasWaitingChoice) throw OperationCanceledException()
                 seen += file.documentId
+                val copies = waiting[file.documentId].orEmpty()
+                // Setup only counts. Use the ordinary preview read (including access
+                // loss handling) until the owner confirms which history to include.
+                if (book.confirmed && copies.isNotEmpty()) {
+                    val current = currentHash(uri, file, signal) ?: continue
+                    for (copy in copies) if (copy.sha256 != current) discardReplaced(copy)
+                    if (copies.any { it.sha256 == current }) continue
+                    known.remove(file.documentId)
+                }
                 when (knownVerdict(known[file.documentId], file.size, file.modifiedMs)) {
-                    KnownVerdict.NotScreenshot -> continue
+                    KnownVerdict.NotScreenshot -> {
+                        mark(file.documentId, ReceivedEnd.GONE)
+                        continue
+                    }
                     KnownVerdict.InJournal -> {
                         mark(file.documentId, ReceivedEnd.DELIVERED)
                         continue
@@ -497,6 +558,7 @@ class ScreenshotSession internal constructor(
                 val read = when (val probe = readShot(uri, file, signal)) {
                     null -> continue
                     NOT_A_SCREENSHOT -> {
+                        mark(file.documentId, ReceivedEnd.GONE)
                         remember(file, KnownVerdict.NotScreenshot)
                         continue
                     }
@@ -548,8 +610,6 @@ class ScreenshotSession internal constructor(
                             unread++
                             mark(file.documentId, ReceivedEnd.UNREADABLE)
                         } else if (marked?.end == ReceivedEnd.UNREADABLE && !retrying) {
-                            Unit
-                        } else if (book.staged.any { it.sha256 == sha && it.documentId == file.documentId }) {
                             Unit
                         } else {
                             val segmentId = seal(full, read.classified as ShotRead.Shot, whenShot.capturedAt, whenShot.takenFrom)
