@@ -5213,6 +5213,7 @@ class PhotoFolderAndroidTest {
 
                 session.close()
                 session = folder.openSession()
+                session.onProcessStart()
                 waitUntil("the saved folder") { session.ui.folders.size == 1 }
                 assertEquals(FolderMode.OFF, session.modeOf(id))
             } finally {
