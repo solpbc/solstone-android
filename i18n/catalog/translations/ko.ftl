@@ -2229,7 +2229,7 @@ android.source.other.sources.stopped.unexpectedly = 다른 소스가 예기치 �
 
 android.source.paused = 일시 중지됨
 
-android.source.paused.resume.start.intake.again = 직접 일시 중지했습니다. 수신을 다시 시작하려면 재개하세요.
+android.source.paused.resume.start.intake.again = 일시 중지했습니다. 재개하면 다시 받습니다.
 
 android.source.permissions.needed = 권한 필요
 
@@ -2280,7 +2280,7 @@ android.source.subline.location = 다니는 곳
 
 android.source.subline.screen = 화면에 있는 것
 
-android.source.taking = 받는 중
+android.source.taking = 받기
 
 android.source.taking.tile.off.home.does = 홈에서 타일을 빼도 소스는 꺼지지 않습니다. 실제로 보는 타일만 홈에 남길 뿐입니다.
 

@@ -2162,7 +2162,7 @@ android.source.other.sources.stopped.unexpectedly = ほかのソースが予期�
 
 android.source.paused = 一時停止中
 
-android.source.paused.resume.start.intake.again = これを一時停止しました。受け取りをもう一度始めるには、再開してください。
+android.source.paused.resume.start.intake.again = 一時停止中です。再開すると受け取りが始まります。
 
 android.source.permissions.needed = 権限が必要です
 
@@ -2212,7 +2212,7 @@ android.source.subline.location = 行った場所
 
 android.source.subline.screen = 画面の内容
 
-android.source.taking = 受け取っています
+android.source.taking = 受け取り
 
 android.source.taking.tile.off.home.does = ホームからタイルを外しても、ソースはオフになりません。実際に見るものだけをホームに残せます。
 
