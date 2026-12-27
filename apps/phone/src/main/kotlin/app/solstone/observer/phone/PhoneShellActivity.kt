@@ -475,6 +475,7 @@ class PhoneShellActivity : ComponentActivity() {
         checking = checking,
         pendingCount = pendingCount,
         newlyAddedFolderId = newlyAddedFolderId,
+        isChoiceUnsaved = isChoiceUnsaved,
     )
     private val screenshotsFolderLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),

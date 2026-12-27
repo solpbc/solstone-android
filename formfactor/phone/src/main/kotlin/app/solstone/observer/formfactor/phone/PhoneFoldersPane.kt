@@ -228,6 +228,8 @@ internal fun PhoneFoldersListPane(
             }
         }
 
+        if (state.isChoiceUnsaved) PaneChoiceUnsavedNote()
+
         if (state.folders.isEmpty()) {
             PaneNote(phoneText("android.folders.intro"))
         }
@@ -643,6 +645,7 @@ internal fun PhoneFolderDetailPane(
             .testTag("folderDetailPane-${folder.id}"),
     ) {
         SourceVerdict(verdict, Modifier.padding(top = ShellMetrics.sectionGap))
+        if (folder.isChoiceUnsaved) PaneChoiceUnsavedNote()
         PaneNote(phoneText("android.folders.detail.intro", "folder" to folder.name))
 
         // Lost grant / missing / unreadable attention recovery (AN5)

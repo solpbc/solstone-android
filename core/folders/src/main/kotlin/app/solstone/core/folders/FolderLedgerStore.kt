@@ -7,13 +7,74 @@ import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
 import java.io.File
 import java.io.FileOutputStream
-
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.StandardCopyOption
 import java.util.TreeSet
 
 data class LoadedLedger(
     val folders: MutableList<FolderRecord>,
     val pendingPhotoTurnOffs: MutableSet<String> = TreeSet(),
+    /** Folders this version can't make out. They go back into the list as they were. */
+    val unreadFolders: List<Any?> = emptyList(),
 )
+
+/** What opening the saved list gave. */
+sealed interface LedgerRead {
+    /** Nothing has been saved yet. */
+    data object FirstRun : LedgerRead
+
+    data class Loaded(val ledger: LoadedLedger) : LedgerRead
+
+    /** There is a list, and it can't be read just now. */
+    data object Unreadable : LedgerRead
+
+    /** The list is damaged or from a newer version. */
+    data object Unusable : LedgerRead
+}
+
+/** Replaces [file] in one step, so stopping part-way leaves the one before it. */
+internal fun replaceFile(file: File, text: () -> String): Boolean {
+    val parent = file.parentFile ?: file.absoluteFile.parentFile ?: return false
+    var tmp: File? = null
+    return runCatching {
+        if (!parent.exists() && !parent.mkdirs()) {
+            error("failed to create ${parent.path}")
+        }
+        val tmpFile = File(parent, "${file.name}.tmp")
+        val bytes = text().toByteArray(Charsets.UTF_8)
+        FileOutputStream(tmpFile).use { out ->
+            tmp = tmpFile
+            out.write(bytes)
+            out.fd.sync()
+        }
+        tmpFile.setReadable(false, false)
+        tmpFile.setReadable(true, true)
+        tmpFile.setWritable(false, false)
+        tmpFile.setWritable(true, true)
+        try {
+            Files.move(
+                tmpFile.toPath(),
+                file.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(
+                tmpFile.toPath(),
+                file.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        }
+        tmp = null
+        true
+    }.getOrElse {
+        tmp?.let { leftover -> if (leftover.isFile) runCatching { leftover.delete() } }
+        false
+    }
+}
 
 /**
  * Durable atomic JSON persistence for watched folders.
@@ -33,50 +94,36 @@ object FolderLedgerStore {
         }
     }
 
-    fun load(file: File): MutableList<FolderRecord> = loadLedger(file).folders
+    fun load(file: File): MutableList<FolderRecord> =
+        (read(file) as? LedgerRead.Loaded)?.ledger?.folders ?: ArrayList()
 
-    fun loadLedger(file: File): LoadedLedger {
-        if (!file.isFile) return LoadedLedger(ArrayList())
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return LoadedLedger(ArrayList())
-        return parseLedgerWithMeta(text)
+    fun read(file: File): LedgerRead {
+        val bytes = try {
+            Files.readAllBytes(file.toPath())
+        } catch (_: NoSuchFileException) {
+            return LedgerRead.FirstRun
+        } catch (_: IOException) {
+            return LedgerRead.Unreadable
+        }
+        return parseLedger(bytes.toString(Charsets.UTF_8))?.let(LedgerRead::Loaded) ?: LedgerRead.Unusable
     }
 
+    /** Saves the list. Returns `false`, with the one before it as it was, when it can't. */
     fun save(
         file: File,
         folders: List<FolderRecord>,
         pendingPhotoTurnOffs: Set<String> = emptySet(),
-    ): Boolean = runCatching {
-        val parent = file.parentFile
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs()
-        }
-        val tmp = File(parent, "${file.name}.tmp")
-        val bytes = serializeLedger(folders, pendingPhotoTurnOffs).toByteArray(Charsets.UTF_8)
-        FileOutputStream(tmp).use { out ->
-            out.write(bytes)
-            out.fd.sync()
-        }
-        tmp.setReadable(false, false)
-        tmp.setReadable(true, true)
-        tmp.setWritable(false, false)
-        tmp.setWritable(true, true)
-        if (!tmp.renameTo(file)) {
-            if (file.exists()) file.delete()
-            if (!tmp.renameTo(file)) {
-                tmp.delete()
-                error("failed to atomically replace ${file.name}")
-            }
-        }
-        true
-    }.getOrDefault(false)
+        unreadFolders: List<Any?> = emptyList(),
+    ): Boolean = replaceFile(file) { serializeLedger(folders, pendingPhotoTurnOffs, unreadFolders) }
 
     internal fun serializeLedger(
         folders: List<FolderRecord>,
         pendingPhotoTurnOffs: Set<String> = emptySet(),
+        unreadFolders: List<Any?> = emptyList(),
     ): String {
         val root = linkedMapOf<String, Any?>(
             "v" to LEDGER_VERSION,
-            "folders" to folders.map(::serializeFolder),
+            "folders" to folders.map(::serializeFolder) + unreadFolders,
         )
         if (pendingPhotoTurnOffs.isNotEmpty()) {
             root["pending_photo_turn_offs"] = pendingPhotoTurnOffs.sorted()
@@ -84,22 +131,22 @@ object FolderLedgerStore {
         return toJson(root)
     }
 
-    internal fun parseLedger(text: String): MutableList<FolderRecord> =
-        parseLedgerWithMeta(text).folders
-
-    internal fun parseLedgerWithMeta(text: String): LoadedLedger {
-        val root = runCatching { parseJson(text) as? Map<*, *> }.getOrNull() ?: return LoadedLedger(ArrayList())
-        val rawFolders = root["folders"] as? List<*> ?: return LoadedLedger(ArrayList())
+    /** `null` for a list that is damaged or from a newer version. */
+    internal fun parseLedger(text: String): LoadedLedger? {
+        val root = runCatching { parseJson(text) as? Map<*, *> }.getOrNull() ?: return null
+        if ((root["v"] as? Number)?.toDouble() != LEDGER_VERSION.toDouble()) return null
+        val rawFolders = root["folders"] as? List<*> ?: return null
         val out = ArrayList<FolderRecord>(rawFolders.size)
+        val unread = ArrayList<Any?>()
         for (entry in rawFolders) {
-            val map = entry as? Map<*, *> ?: continue
-            parseFolder(map)?.let { out.add(it) }
+            val folder = (entry as? Map<*, *>)?.let(::parseFolder)
+            if (folder != null) out.add(folder) else unread.add(entry)
         }
         val turnOffs = TreeSet<String>()
         (root["pending_photo_turn_offs"] as? List<*>)?.forEach { entry ->
             (entry as? String)?.takeIf(String::isNotBlank)?.let { turnOffs.add(it) }
         }
-        return LoadedLedger(out, turnOffs)
+        return LoadedLedger(out, turnOffs, unread)
     }
 
     private fun serializeFolder(f: FolderRecord): Map<String, Any?> = linkedMapOf(
@@ -133,8 +180,8 @@ object FolderLedgerStore {
         "backfill_total" to f.backfillTotal,
         "cant_read" to f.cantRead,
         "fallback_to_details" to f.fallbackToDetails,
-        "files" to f.files.values.map(::serializeTrackedFile),
-        "pending" to f.pending.map(::serializePendingEvent),
+        "files" to f.files.values.map(::serializeTrackedFile) + f.unreadFiles,
+        "pending" to f.pending.map(::serializePendingEvent) + f.unreadPending,
     ).apply {
         f.photoPathOptedIn?.let { put("photo_path_opted_in", it) }
         f.photoInterpretation?.let { put("photo_interpretation", it.wire) }
@@ -235,14 +282,16 @@ object FolderLedgerStore {
             }
         }
         val filesMap = LinkedHashMap<String, TrackedFile>()
+        val unreadFiles = ArrayList<Any?>()
         (map["files"] as? List<*>)?.forEach { entry ->
-            val tf = parseTrackedFile(entry as? Map<*, *> ?: return@forEach) ?: return@forEach
-            filesMap[tf.relPath] = tf
+            val tf = (entry as? Map<*, *>)?.let(::parseTrackedFile)
+            if (tf != null) filesMap[tf.relPath] = tf else unreadFiles.add(entry)
         }
         val pendingList = ArrayList<PendingEvent>()
+        val unreadPending = ArrayList<Any?>()
         (map["pending"] as? List<*>)?.forEach { entry ->
-            val ev = parsePendingEvent(entry as? Map<*, *> ?: return@forEach) ?: return@forEach
-            pendingList.add(ev)
+            val ev = (entry as? Map<*, *>)?.let(::parsePendingEvent)
+            if (ev != null) pendingList.add(ev) else unreadPending.add(entry)
         }
         val leftNames = LinkedHashMap<String, Long>()
         (map["left_names"] as? Map<*, *>)?.forEach { (path, ms) ->
@@ -281,6 +330,8 @@ object FolderLedgerStore {
             keepOriginals = map["keep_originals"] as? Boolean,
             photoHistoryOptedIn = map["photo_history_opted_in"] as? Boolean,
             readRemoteContents = map["read_remote_contents"] as? Boolean,
+            unreadFiles = unreadFiles,
+            unreadPending = unreadPending,
         )
     }
 

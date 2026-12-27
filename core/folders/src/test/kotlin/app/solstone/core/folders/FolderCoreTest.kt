@@ -9,6 +9,7 @@ import app.solstone.core.pl.parseJson
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,6 +49,7 @@ private class FakeFolderFs(
 
     /** Files that are listed without a size or time. */
     var unread = emptySet<String>()
+
     var screenshotProbeCount: Int = 0
     val screenshotProbedPaths = ArrayList<String>()
     val failScreenshotPaths = HashSet<String>()
@@ -1616,10 +1618,8 @@ private val RETRY_STEPS_MS = listOf(30_000L, 120_000L, 300_000L, 900_000L, 1_800
  */
 private class NoteFolder(text: String, private val keepIds: Boolean = true) {
     private val tree = "content://tree/primary:Notes"
-    private val ledger = File.createTempFile("folder-notes-", ".json").apply {
-        delete()
-        deleteOnExit()
-    }
+    private val dir = Files.createTempDirectory("folder-notes-").toFile().apply { deleteOnExit() }
+    val ledger = File(dir, "ledger.json")
     private var nextId = 0
     val clock = TestClock(1_795_689_610_000L)
     val fs = FakeFolderFs().apply { goneIsUnknown = !keepIds }
@@ -3164,4 +3164,180 @@ class FolderNoteChangesTest {
         val detailsOnly = picked.events.map { it.copy(delivery = DeliveryMode.METADATA_ONLY) }
         assertFalse(engine.isStillWaiting(picked.copy(events = detailsOnly)))
     }
+}
+
+/** While this is there, [file] can still be read and nothing can be saved over it. */
+internal fun blockSaves(file: File): File = File(file.path + ".tmp").also { assertTrue(File(it, "in the way").mkdirs()) }
+
+class FolderSavedListTest {
+    private val NoteFolder.record get() = engine.folderById(id)!!
+    private val NoteFolder.isChoiceUnsaved get() = engine.summaries(false).single().isChoiceUnsaved
+
+    private fun FolderEngine.add(name: String): BeginSetupResult =
+        beginSetup("content://tree/primary:$name", name, name, "primary:$name")
+
+    @Test
+    fun aListThatCantBeReadIsLeftAloneUntilItCan() = with(NoteFolder("one\n")) {
+        save("a.md", "one\ntwo\n")
+        // A folder where the file should be can't be read as one.
+        val aside = File(ledger.path + ".aside")
+        assertTrue(ledger.renameTo(aside) && ledger.mkdir())
+        reopen()
+        look()
+        assertEquals(emptyList<Sent>(), take())
+        assertFalse(engine.add("Other") is BeginSetupResult.Started)
+        assertTrue(ledger.isDirectory && ledger.list()!!.isEmpty())
+        assertTrue(engine.owesLook, "it is read again even with no folder on")
+
+        assertTrue(ledger.delete() && aside.renameTo(ledger))
+        look()
+        assertFalse(engine.owesLook)
+        assertEquals(listOf(Sent("edited", "a.md", "one\ntwo\n")), take())
+        assertTrue(engine.add("Other") is BeginSetupResult.Started)
+        reopen()
+        assertEquals(listOf("Notes", "Other"), engine.folderRecords().map { it.name })
+    }
+
+    @Test
+    fun aListThatCantBeUsedIsKeptBesideTheNewOne() = with(NoteFolder("one\n")) {
+        val unusable = listOf("", """{"v":1,"folders":[""", """{"v":2,"folders":[]}""", """{"folders":[]}""", "[]")
+        for ((i, text) in unusable.withIndex()) {
+            ledger.writeText(text)
+            reopen()
+            look()
+            engine.save()
+            assertEquals(text, saved(), "it stays until the owner adds a folder")
+            assertFalse(engine.owesLook)
+
+            assertTrue(engine.add("Other") is BeginSetupResult.Started)
+            val aside = File(ledger.path + ".unread" + if (i == 0) "" else "-${i + 1}")
+            assertEquals(text, aside.readText())
+            reopen()
+            assertEquals(listOf("Other"), engine.folderRecords().map { it.name })
+        }
+    }
+
+    @Test
+    fun rowsThatCantBeReadStayInTheListAsTheyWere() = with(NoteFolder("one\n")) {
+        save("a.md", "two\n")
+        val folderRow = """{"id":"later","shape":"new"}"""
+        val fileRow = """{"path":"b.md"}"""
+        val waitingRow = """{"id":"later-change"}"""
+        ledger.writeText(
+            saved()
+                .replaceFirst("\"folders\":[", "\"folders\":[$folderRow,")
+                .replaceFirst("\"files\":[", "\"files\":[$fileRow,")
+                .replaceFirst("\"pending\":[", "\"pending\":[$waitingRow,"),
+        )
+        val photos = File(ledger.parentFile, "photos/later.json").apply {
+            parentFile.mkdirs()
+            writeText("{}")
+        }
+        repeat(2) {
+            reopen()
+            save("c.md", "$it\n")
+        }
+        for (row in listOf(folderRow, fileRow, waitingRow)) assertTrue(row in saved(), row)
+        assertTrue(photos.isFile, "the folder that couldn't be read still has its photos")
+        assertEquals(listOf("a.md", "c.md"), take().map { it.second }.sorted())
+
+        // Nothing waits once the folder is off.
+        engine.turnOffFolder(id)
+        assertFalse(waitingRow in saved())
+    }
+
+    @Test
+    fun aChoiceThatCantBeSavedCountsAndIsSavedAtALaterLook() {
+        savedLater({ it.engine.turnOffFolder(it.id) }) { it.mode == FolderMode.OFF }
+        savedLater({ it.engine.pauseFolder(it.id) }) { it.mode == FolderMode.PAUSED }
+        savedLater({ it.engine.setKinds(it.id, FolderKinds(notes = false)) }) { !it.kinds.notes }
+    }
+
+    private fun savedLater(choose: (NoteFolder) -> Unit, isChosen: (FolderRecord) -> Boolean) {
+        val folder = NoteFolder("one\n")
+        folder.save("a.md", "two\n")
+        val blocker = blockSaves(folder.ledger)
+        choose(folder)
+        repeat(2) {
+            assertTrue(isChosen(folder.record) && folder.isChoiceUnsaved && folder.engine.owesLook)
+            assertTrue(folder.take().none { it.third != null }, "it counts at once")
+            folder.look()
+        }
+
+        assertTrue(blocker.deleteRecursively())
+        folder.look()
+        assertFalse(folder.isChoiceUnsaved || folder.engine.owesLook)
+        folder.reopen()
+        assertTrue(isChosen(folder.record))
+    }
+
+    @Test
+    fun aRemovalThatCantBeSavedIsSavedAtALaterLook() = with(NoteFolder("one\n")) {
+        val blocker = blockSaves(ledger)
+        assertNotNull(engine.removeFolder(id))
+        assertTrue(engine.hasUnsavedChoice && engine.owesLook)
+        assertTrue(blocker.deleteRecursively())
+        look()
+        assertFalse(engine.hasUnsavedChoice || engine.owesLook)
+        reopen()
+        assertTrue(engine.folderRecords().isEmpty())
+    }
+
+    @Test
+    fun aReceiptThatCantBeSavedIsSavedAtALaterLookWithoutANotice() = with(NoteFolder("one\n")) {
+        save("a.md", "two\n")
+        val blocker = blockSaves(ledger)
+        assertEquals(1, take().size)
+        assertFalse(isChoiceUnsaved)
+        assertTrue(engine.owesLook)
+        engine.turnOffFolder(id)
+        assertTrue(blocker.deleteRecursively())
+        // Off by now, so nothing but this is left to do.
+        look()
+        reopen()
+        assertTrue(record.mode == FolderMode.OFF && record.pending.isEmpty())
+        assertTrue(record.files.getValue("a.md").deliveredToJournal)
+        assertEquals(sha256Hex("two\n".toByteArray()), record.files.getValue("a.md").lastSentHash)
+    }
+
+    @Test
+    fun aNewJournalStartsSetupAgainEvenWhenThatCantBeSavedAtOnce() = with(NoteFolder("one\n")) {
+        save("a.md", "two\n")
+        val blocker = blockSaves(ledger)
+        assertFalse(engine.restartSetup())
+        assertEquals(FolderMode.SETTING_UP, record.mode)
+
+        // After a restart the saved list still says that the folder is on.
+        assertTrue("\"mode\":\"on\"" in saved())
+        reopen()
+        assertEquals(FolderMode.SETTING_UP, record.mode)
+        save("b.md", "found before setup\n")
+        assertTrue(record.pending.none { it.relPath == "b.md" })
+
+        assertTrue(blocker.deleteRecursively())
+        look()
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+        reopen()
+        assertEquals(FolderMode.ON, record.mode, "it isn't done twice")
+    }
+
+    @Test
+    fun aNewJournalWaitsForAListThatCantBeReadAndReplacesOneThatCantBeUsed() = with(NoteFolder("one\n")) {
+        val aside = File(ledger.path + ".aside")
+        assertTrue(ledger.renameTo(aside) && ledger.mkdir())
+        reopen()
+        assertFalse(engine.restartSetup())
+        assertTrue(ledger.delete() && aside.renameTo(ledger))
+        reopen()
+        assertEquals(FolderMode.SETTING_UP, record.mode)
+
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+        ledger.writeText("{")
+        reopen()
+        assertTrue(engine.restartSetup())
+        assertEquals("{", File(ledger.path + ".unread").readText())
+        reopen()
+        assertTrue(engine.isListUsable && engine.folderRecords().isEmpty())
+    }
+
 }

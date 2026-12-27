@@ -430,6 +430,9 @@ data class FolderRecord(
     val photoHistoryOptedIn: Boolean? = null,
     val readRemoteContents: Boolean? = null,
     val lastWalkComplete: Boolean = false,
+    /** Saved rows this version can't make out. They go back into the list as they were. */
+    val unreadFiles: List<Any?> = emptyList(),
+    val unreadPending: List<Any?> = emptyList(),
 ) {
     /**
      * Whether photos go by the shared path, or may once the journal is asked: `null` is an answer it
@@ -517,6 +520,8 @@ data class FolderSummary(
     val photoRecognizedExport: RecognizedExportHint? = null,
     val collectionDeviceCid: String? = null,
     val hasHeldOutPhotoHistory: Boolean = false,
+    /** The owner made a choice about this folder that couldn't be saved yet. */
+    val isChoiceUnsaved: Boolean = false,
 ) {
     /**
      * True when the shared photo collection is actively visible on this folder's detail page and

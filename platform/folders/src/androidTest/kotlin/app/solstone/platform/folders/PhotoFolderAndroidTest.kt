@@ -5115,7 +5115,7 @@ class PhotoFolderAndroidTest {
         val tree: Uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADCIM%2FTrip")
         val otherTree: Uri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AWork")
         @Volatile var canRead = true
-        private val ledgerFile = File(temp.newFolder(), "ledger.json")
+        val ledgerFile = File(temp.newFolder(), "ledger.json")
         private val startMs = 1_795_837_800_000L
         val clock = TestAndroidClock(startMs)
         val provider = FakeSafPhotoProvider(
@@ -5171,6 +5171,36 @@ class PhotoFolderAndroidTest {
             for ((name, bytes) in photos) {
                 assertTrue(name in sent)
                 assertFalse("$name was sent whole", sha256Hex(bytes) in sent)
+            }
+        }
+    }
+
+    private fun FoldersSession.modeOf(id: String): FolderMode? = ui.folders.firstOrNull { it.id == id }?.mode
+
+    @Test
+    fun turningTheOnlyFolderOffIsSavedOnceItCanBe() {
+        val laterLooks = listOf<(FoldersSession) -> Unit>({ it.onForeground(false) }, { it.runCheckBlocking { false } })
+        for (lookAgain in laterLooks) {
+            val folder = TripFolder()
+            var session = folder.openSession()
+            try {
+                val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+                val blocker = File(folder.ledgerFile.path + ".tmp")
+                assertTrue(File(blocker, "in the way").mkdirs())
+                session.turnOff(id)
+                waitUntil("off and not saved") {
+                    session.ui.folders.single().let { it.mode == FolderMode.OFF && it.isChoiceUnsaved }
+                }
+                assertTrue(blocker.deleteRecursively())
+                lookAgain(session)
+                waitUntil("saved") { !session.ui.folders.single().isChoiceUnsaved }
+
+                session.close()
+                session = folder.openSession()
+                waitUntil("the saved folder") { session.ui.folders.size == 1 }
+                assertEquals(FolderMode.OFF, session.modeOf(id))
+            } finally {
+                session.close()
             }
         }
     }

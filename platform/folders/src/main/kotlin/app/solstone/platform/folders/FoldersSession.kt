@@ -147,6 +147,8 @@ data class FoldersUi(
     val pendingCount: Int = 0,
     val newlyAddedFolderId: String? = null,
     val lastBackgroundCheckMs: Long? = null,
+    /** The owner made a choice that couldn't be saved yet. */
+    val isChoiceUnsaved: Boolean = false,
 )
 
 /**
@@ -239,6 +241,13 @@ class FoldersSession(
     @Volatile private var supportedRefreshAtMs = 0L
     @Volatile private var supportedLoadedForPairing: String? = null
 
+    /** Trees whose access goes once the removal of their folder is saved. Until then a restart needs it. */
+    private val removedTrees = LinkedHashSet<String>()
+
+    /** The last folder chosen couldn't be added to the saved list. */
+    private var isAddRefused = false
+    private var owedLook = false
+
     private val checks = FolderChecks(
         context = context,
         workName = FOLDERS_WORK_NAME,
@@ -246,9 +255,9 @@ class FoldersSession(
         threadName = "solstone-folders",
         check = { signal -> runCheck(signal, fromBackground = false) },
         onFailure = { error -> Log.w(TAG, "folder check failed", error) },
-        backgroundWanted = { hasTrackedFolders() },
+        backgroundWanted = ::wantsLooks,
         foregroundDelayMs = {
-            if (hasTrackedFolders()) {
+            if (wantsLooks()) {
                 val settle = engine.nextPhotoSettleDelayMs()
                 if (settle != null) {
                     minOf(FOREGROUND_CHECK_INTERVAL_MS, settle).coerceAtLeast(MIN_FOREGROUND_CHECK_DELAY_MS)
@@ -280,6 +289,13 @@ class FoldersSession(
         checks.onForeground(inForeground)
         if (inForeground) {
             refreshFacetsAsync()
+        } else {
+            checks.submit {
+                if (engine.owesLook) {
+                    engine.settleWhatIsOwed()
+                    publishLocked()
+                }
+            }
         }
     }
 
@@ -395,6 +411,7 @@ class FoldersSession(
     fun addFolder(treeUri: Uri) {
         checks.submit(choice = treeUri) {
             pickerNotice = FolderPickerNotice.None
+            isAddRefused = false
             val persisted = runCatching { saf.persist(treeUri); true }.getOrDefault(false)
             if (!persisted && !saf.hasReadGrant(treeUri)) {
                 pickerNotice = FolderPickerNotice.ProviderRefused(null)
@@ -437,6 +454,10 @@ class FoldersSession(
                 pickerNotice = FolderPickerNotice.AlreadyAdded(res.existingId, res.existingName)
                 publishLocked()
             }
+            BeginSetupResult.NotSaved -> {
+                isAddRefused = true
+                publishLocked()
+            }
             is BeginSetupResult.Started -> {
                 newlyAddedFolderId = res.folderId
                 val pair = engine.previewFolderWithItems(res.folderId, FolderSpan.LAST_30_DAYS)
@@ -453,6 +474,7 @@ class FoldersSession(
     fun regrantFolder(folderId: String, treeUri: Uri) {
         checks.submit(choice = treeUri) {
             pickerNotice = FolderPickerNotice.None
+            isAddRefused = false
             val persisted = runCatching { saf.persist(treeUri); true }.getOrDefault(false)
             if (!persisted && !saf.hasReadGrant(treeUri)) {
                 pickerNotice = FolderPickerNotice.ProviderRefused(null)
@@ -698,11 +720,7 @@ class FoldersSession(
 
     fun remove(folderId: String) {
         checks.submit {
-            val removedUri = engine.removeFolder(folderId) ?: return@submit
-            if (engine.folderRecords().none { it.treeUri == removedUri }) {
-                checks.releaseIfUnused(Uri.parse(removedUri), saf, mayReleaseTree)
-                fs.forgetTree(removedUri)
-            }
+            removedTrees.add(engine.removeFolder(folderId) ?: return@submit)
             syncRegistryWishLocked()
             checks.scheduleBackground()
             if (hasPendingWorkToQueueLocked()) {
@@ -712,7 +730,10 @@ class FoldersSession(
         }
     }
 
-    /** Pairing Principle 9: new pairing returns folders to setup without losing grants/kinds/facet. */
+    /**
+     * Pairing Principle 9: new pairing returns folders to setup without losing grants/kinds/facet.
+     * Returns `false` until that is saved.
+     */
     fun restartFirstSetup(): Boolean {
         capability = null
         folderPhotosCapability = null
@@ -722,10 +743,11 @@ class FoldersSession(
         facetsState = FacetsAvailability.LOADING
         return checks.restartFirstSetup {
             engine.setJournalSupportsFolderPhotos(null)
-            engine.restartSetup()
+            val isSaved = engine.restartSetup()
             clearWish()
             publishLocked()
             checks.scheduleBackground()
+            isSaved
         }
     }
 
@@ -2531,7 +2553,7 @@ class FoldersSession(
     private fun runCheck(signal: CancellationSignal, fromBackground: Boolean) {
         activeSignal.set(signal)
         try {
-            if (hasTrackedFolders()) {
+            if (wantsLooks()) {
                 engine.scanAll()
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
@@ -2558,6 +2580,20 @@ class FoldersSession(
                 (it.mode == FolderMode.SETTING_UP && (it.pending.isNotEmpty() || it.files.values.any { file -> file.pendingRevisionSaveMs != null }))
         }
 
+    /** What couldn't be saved is tried again at a look, also when the only folder is off by now. */
+    private fun wantsLooks(): Boolean = hasTrackedFolders() || engine.owesLook
+
+    private fun releaseRemovedLocked() {
+        if (engine.isListUnsaved) return
+        for (tree in removedTrees) {
+            if (engine.folderRecords().none { it.treeUri == tree }) {
+                checks.releaseIfUnused(Uri.parse(tree), saf, mayReleaseTree)
+                fs.forgetTree(tree)
+            }
+        }
+        removedTrees.clear()
+    }
+
     private fun syncRegistryWishLocked() {
         val records = engine.folderRecords()
         when {
@@ -2576,6 +2612,12 @@ class FoldersSession(
         Build.MODEL?.trim()?.takeIf { it.isNotEmpty() }?.take(64) ?: "Android"
 
     private fun publishLocked() {
+        releaseRemovedLocked()
+        val owesLook = engine.owesLook
+        if (owesLook != owedLook) {
+            owedLook = owesLook
+            checks.reschedule()
+        }
         val appPaused = ownerStopped()
         val summaries = engine.summaries(appPaused)
         val pending = engine.pendingCount() + engine.pendingPhotoWantedCount()
@@ -2591,6 +2633,7 @@ class FoldersSession(
             pendingCount = pending,
             newlyAddedFolderId = newlyAddedFolderId,
             lastBackgroundCheckMs = lastBackgroundCheckMs,
+            isChoiceUnsaved = engine.hasUnsavedChoice || (isAddRefused && !engine.isListUsable),
         )
         listener?.invoke()
         onChanged()

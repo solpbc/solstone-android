@@ -3530,7 +3530,7 @@ class PhotoFolderEngineTest {
     /** A confirmed folder, opened again before the journal has been asked anything. */
     private inner class ChoicesFolder(photoChoicesOn: Boolean = true, olderPhoto: String? = null) {
         private val dir = tempDir()
-        private val ledgerFile = File(dir, "ledger.json")
+        val ledgerFile = File(dir, "ledger.json")
         val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
         val fs = TestPhotoFs()
         val edge = TestPhotoEdge(fs)
@@ -3541,6 +3541,7 @@ class PhotoFolderEngineTest {
         val record get() = engine.folderById(id)!!
         val state get() = engine.photoState(id)!!
         val offersOlderPhotos get() = engine.summaries(false).single().hasHeldOutPhotoHistory
+        val isChoiceUnsaved get() = engine.summaries(false).single().isChoiceUnsaved
 
         init {
             olderPhoto?.let { fs.put(PRIMARY_MIXED_TREE, it, "jpeg".toByteArray(), clock.nowMs() - 40L * DAY_MS) }
@@ -3896,20 +3897,67 @@ class PhotoFolderEngineTest {
     }
 
     @Test
-    fun photoChoicesThatCantBeSavedStayOff() {
-        val folder = ChoicesFolder(photoChoicesOn = false)
+    fun photoChoicesThatCantBeSavedCountAndAreSavedAtALaterLook() {
+        for (blocksPhotos in listOf(true, false)) {
+            val folder = ChoicesFolder(photoChoicesOn = false)
+            folder.open(true)
+            folder.save("a.jpg", "jpeg")
+            folder.engine.scanAll()
+            val blocker = blockSaves(if (blocksPhotos) folder.stateFile else folder.ledgerFile)
+            assertTrue(folder.engine.optInFolderPhotos(folder.id))
+            assertTrue(folder.isChoiceUnsaved && folder.engine.owesLook)
+            assertTrue(folder.state.isPreOptInExcluded("a.jpg"))
+            assertEquals(listOf("a.jpg" to false), folder.sendAll())
+
+            assertTrue(blocker.deleteRecursively())
+            folder.engine.scanAll()
+            assertFalse(folder.isChoiceUnsaved || folder.engine.owesLook)
+            folder.open(true)
+            assertEquals(true, folder.record.photoPathOptedIn)
+            assertTrue(folder.state.isPreOptInExcluded("a.jpg"))
+        }
+    }
+
+    @Test
+    fun aPhotoSettingThatCantBeSavedIsSavedAtALaterLook() {
+        val folder = ChoicesFolder()
         folder.open(true)
-        folder.save("a.jpg", "jpeg")
+        val blocker = blockSaves(folder.stateFile)
+        assertTrue(folder.engine.setPhotoKeepOriginals(folder.id, true))
+        assertTrue(folder.isChoiceUnsaved)
+        assertTrue(blocker.deleteRecursively())
         folder.engine.scanAll()
-        val blocker = File(folder.stateFile.parentFile, "${folder.stateFile.name}.tmp")
-        assertTrue(blocker.mkdirs())
-        assertFalse(folder.engine.optInFolderPhotos(folder.id))
-        assertNull(folder.record.photoPathOptedIn)
-        assertNull(folder.engine.photoState(folder.id))
-        assertEquals(listOf("a.jpg" to true), folder.sendAll())
-        assertTrue(blocker.delete())
-        assertTrue(folder.engine.optInFolderPhotos(folder.id))
-        assertTrue(folder.state.isPreOptInExcluded("a.jpg"))
+        assertFalse(folder.isChoiceUnsaved)
+        folder.open(true)
+        assertTrue(folder.state.keepOriginalsDirty, "the journal still has to hear of it")
+    }
+
+    @Test
+    fun whatIsSavedAboutPhotosStaysUntilLettingItGoIsSaved() {
+        val choices = listOf<(ChoicesFolder) -> Unit>(
+            { it.engine.setPhotoPathOptedIn(it.id, false) },
+            { it.engine.removeFolder(it.id) },
+        )
+        for (choose in choices) {
+            val folder = ChoicesFolder()
+            folder.open(true)
+            val blocker = blockSaves(folder.ledgerFile)
+            choose(folder)
+            folder.engine.scanAll()
+            assertTrue(folder.stateFile.isFile)
+
+            // A restart goes back to the choice that was saved, which still needs it.
+            folder.open(true)
+            assertEquals(true, folder.record.photoPathOptedIn)
+            assertFalse(folder.offersOlderPhotos)
+
+            choose(folder)
+            assertTrue(blocker.deleteRecursively())
+            folder.engine.scanAll()
+            assertFalse(folder.stateFile.exists())
+            folder.open(true)
+            assertTrue(folder.engine.folderRecords().none { it.photoPathOptedIn == true })
+        }
     }
 
     @Test

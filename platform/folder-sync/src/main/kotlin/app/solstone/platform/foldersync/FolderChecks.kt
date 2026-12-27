@@ -116,6 +116,12 @@ class FolderChecks(
         }
     }
 
+    /** Sets both timers again, after what [backgroundWanted] or [foregroundDelayMs] says has changed. */
+    fun reschedule() {
+        scheduleForegroundTimer()
+        scheduleBackground()
+    }
+
     fun stopScheduling() {
         cancelForegroundTimer()
         scheduleBackground(on = false)
@@ -199,11 +205,9 @@ class FolderChecks(
         }
     }
 
-    fun restartFirstSetup(reset: () -> Unit): Boolean {
-        val done = blocking(30) {
-            reset()
-            true
-        } == true
+    /** Returns whether [reset] ran and says it is saved. */
+    fun restartFirstSetup(reset: () -> Boolean): Boolean {
+        val done = blocking(30, action = reset) == true
         submit { checkNow() }
         return done
     }

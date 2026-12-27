@@ -27,9 +27,24 @@ private const val MAX_SEND_MS = 600_000L
 
 private const val LEFT_NAMES_KEPT = 10_000
 
+/** Why the saved list of folders isn't in use. While it isn't, nothing is taken in, sent, deleted or saved. */
+private enum class ListFault {
+    /** It can't be read just now, and is read again at the next look. */
+    UNREADABLE,
+
+    /**
+     * It is damaged or from a newer version. Only a folder the owner adds or a new journal starts a new
+     * list, and this one is kept beside it.
+     */
+    UNUSABLE,
+}
+
 sealed class BeginSetupResult {
     data class Started(val folderId: String, val overlap: OverlapTarget?) : BeginSetupResult()
     data class AlreadyAdded(val existingId: String, val existingName: String) : BeginSetupResult()
+
+    /** The saved list can't be added to just now. */
+    data object NotSaved : BeginSetupResult()
 }
 
 sealed class ConfirmResult {
@@ -258,15 +273,34 @@ class FolderEngine(
     private val photoChangesChunkLimit: Int = DEFAULT_CHANGES_CHUNK_ITEMS,
 ) {
     private val photosStateDir: File = File(ledgerFile.parentFile ?: File("."), "photos")
-    private val loadedLedger: LoadedLedger = FolderLedgerStore.loadLedger(ledgerFile)
-    private val folders: MutableList<FolderRecord> = loadedLedger.folders.mapTo(ArrayList()) {
-        it.copy(name = boundedFolderName(it.name)).also { record ->
-            record.applyKindChoices(sharedPhotoPath = false)
-            dateAfterRemovals(record)
-        }.withoutStaleContent()
-    }
-    private val pendingPhotoTurnOffs: MutableSet<String> = loadedLedger.pendingPhotoTurnOffs
+    private val folders: MutableList<FolderRecord> = ArrayList()
+    private val pendingPhotoTurnOffs: MutableSet<String> = TreeSet()
+    private var unreadFolders: List<Any?> = emptyList()
+    private var listFault: ListFault? = null
     private val photoStates: MutableMap<String, PhotoFolderState> = LinkedHashMap()
+
+    /** The list has changes that couldn't be saved yet. */
+    var isListUnsaved: Boolean = false
+        private set
+
+    /** Folders whose photo state couldn't be saved yet. */
+    private val unsavedPhotos: MutableSet<String> = HashSet()
+
+    /** Folders with a choice the owner made that isn't saved yet. */
+    private val unsavedChoices: MutableSet<String> = HashSet()
+
+    /** Folders whose photo state goes once the choice that lets go of it is saved. */
+    private val letGo: MutableSet<String> = HashSet()
+
+    /** A journal was paired, and the folders haven't gone back to setup for it yet. */
+    private var isSetupOwed: Boolean = false
+
+    /**
+     * Says after a restart that a journal was paired and what is saved doesn't have it, so nothing found
+     * in between goes to that journal. It goes once the folders are saved.
+     */
+    private val setupOwedFile: File = File(ledgerFile.path + ".setup-owed")
+    private var hasSetupMark: Boolean = setupOwedFile.exists()
 
     /** Folders whose photo state can't be read just now. Their photos wait until it can. */
     private val unreadPhotos: MutableSet<String> = HashSet()
@@ -332,8 +366,69 @@ class FolderEngine(
         private set
 
     init {
+        openList()
+    }
+
+    /** `true` while there is something to read or save at the next look, even with no folder on. */
+    val owesLook: Boolean
+        get() = listFault == ListFault.UNREADABLE || isListUnsaved || unsavedPhotos.isNotEmpty()
+
+    /** `false` while the saved list can't be read, or is damaged or from a newer version. */
+    val isListUsable: Boolean get() = listFault == null
+
+    val hasUnsavedChoice: Boolean get() = unsavedChoices.isNotEmpty()
+
+    private fun openList() {
+        val ledger = when (val read = FolderLedgerStore.read(ledgerFile)) {
+            LedgerRead.FirstRun -> LoadedLedger(ArrayList())
+            is LedgerRead.Loaded -> read.ledger
+            LedgerRead.Unreadable -> {
+                listFault = ListFault.UNREADABLE
+                return
+            }
+            LedgerRead.Unusable -> {
+                listFault = ListFault.UNUSABLE
+                return
+            }
+        }
+        listFault = null
+        ledger.folders.mapTo(folders) {
+            it.copy(name = boundedFolderName(it.name)).also { record ->
+                record.applyKindChoices(sharedPhotoPath = false)
+                dateAfterRemovals(record)
+            }.withoutStaleContent()
+        }
+        pendingPhotoTurnOffs.addAll(ledger.pendingPhotoTurnOffs)
+        unreadFolders = ledger.unreadFolders
         loadPhotoStates()
-        sweepOrphanPhotoStates()
+        // Folders that couldn't be read still own what is here.
+        if (unreadFolders.isEmpty() && !setAsideListFile(1).exists()) sweepOrphanPhotoStates()
+        if (isSetupOwed || hasSetupMark) returnToSetup()
+    }
+
+    /** Read a list again that couldn't be read before, with what the journal has said meanwhile. */
+    private fun readListAgain() {
+        if (listFault != ListFault.UNREADABLE) return
+        openList()
+        if (listFault != null) return
+        val photosSupported = journalSupportsFolderPhotos
+        journalSupportsFolderPhotos = null
+        setJournalSupportsFolderPhotos(photosSupported)
+        val list = supported
+        supported = SupportedList()
+        updateSupported(list)
+    }
+
+    /** Where a list this version can't use is kept, the [n]th time. */
+    private fun setAsideListFile(n: Int): File =
+        File(ledgerFile.path + ".unread" + if (n == 1) "" else "-$n")
+
+    /** Make way for a new list. The one it replaces is kept. Returns `false` when it can't be. */
+    private fun startNewList(): Boolean {
+        val aside = generateSequence(1) { it + 1 }.map(::setAsideListFile).first { !it.exists() }
+        val isMoved = runCatching { Files.move(ledgerFile.toPath(), aside.toPath()) }.isSuccess
+        if (isMoved) listFault = null
+        return isMoved
     }
 
     private fun photoStateFile(folderId: String): File? {
@@ -424,7 +519,10 @@ class FolderEngine(
     private fun savePhotoState(folderId: String): Boolean {
         val state = photoStates[folderId] ?: return false
         val file = photoStateFile(folderId) ?: return false
-        return state.saveToFile(file)
+        val isSaved = state.saveToFile(file)
+        if (isSaved) unsavedPhotos.remove(folderId) else unsavedPhotos.add(folderId)
+        noteSaved()
+        return isSaved
     }
 
     private fun deletePhotoStateFile(folderId: String) {
@@ -629,7 +727,49 @@ class FolderEngine(
 
     fun photoState(folderId: String): PhotoFolderState? = photoStates[folderId]
 
-    fun save(): Boolean = FolderLedgerStore.save(ledgerFile, folders, pendingPhotoTurnOffs)
+    /** Save the list. What couldn't be saved is tried again at every look. */
+    fun save(): Boolean {
+        if (listFault != null) return false
+        isListUnsaved = !FolderLedgerStore.save(ledgerFile, folders, pendingPhotoTurnOffs, unreadFolders)
+        if (!isListUnsaved) deleteWhatWasLetGo()
+        noteSaved()
+        return !isListUnsaved
+    }
+
+    /**
+     * Save a choice the owner made about a folder. It counts from now on either way, and the owner is
+     * told while it isn't saved.
+     */
+    private fun saveChoice(folderId: String) {
+        if (!save() || folderId in unsavedPhotos) unsavedChoices.add(folderId)
+    }
+
+    private fun noteSaved() {
+        if (isListUnsaved || listFault != null) return
+        unsavedChoices.retainAll(unsavedPhotos)
+        if (hasSetupMark && !isSetupOwed && unsavedPhotos.isEmpty()) {
+            setupOwedFile.delete()
+            hasSetupMark = setupOwedFile.exists()
+        }
+    }
+
+    /** Until a choice is saved, a restart goes back to the one before it, which needs these files. */
+    private fun deleteWhatWasLetGo() {
+        for (id in letGo) {
+            if (id !in photoStates) deletePhotoStateFile(id)
+        }
+        letGo.clear()
+    }
+
+    /** Try again to read or save what couldn't be before. */
+    fun settleWhatIsOwed() {
+        readListAgain()
+        for (id in unsavedPhotos.toList()) {
+            if (id in photoStates) savePhotoState(id) else unsavedPhotos.remove(id)
+        }
+        if (isListUnsaved) save()
+        noteSaved()
+    }
 
     fun beginSetup(
         treeUri: String,
@@ -639,6 +779,8 @@ class FolderEngine(
         obsidian: FolderIdentity? = null,
         screenshots: FolderIdentity? = null,
     ): BeginSetupResult {
+        readListAgain()
+        if (listFault == ListFault.UNREADABLE) return BeginSetupResult.NotSaved
         val existingIds = folders.map {
             FolderIdentity(it.id, it.treeUri, it.canonicalPath, it.name)
         }
@@ -675,9 +817,10 @@ class FolderEngine(
             photoPathOptedIn = if (journalSupportsFolderPhotos == true) true else null,
             photoInterpretation = suggestedInterpretation,
         )
+        if (listFault != null && !startNewList()) return BeginSetupResult.NotSaved
         folders.add(record)
         bumpPhotoAuthEpoch(record.id)
-        save()
+        saveChoice(record.id)
         return BeginSetupResult.Started(record.id, overlap)
     }
 
@@ -736,22 +879,20 @@ class FolderEngine(
                 savePhotoState(folderId)
             }
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
     /**
      * Prospective/future-only opt-in to the shared folder-photo path.
      * For an existing configured folder (`mode != SETTING_UP`), holds out every photo that is already
-     * there until explicit [scanOlderPhotos] or [unlockPhotoHistory]. Returns `false`, with nothing
-     * changed, when the choice can't be saved.
+     * there until explicit [scanOlderPhotos] or [unlockPhotoHistory].
      */
     fun optInFolderPhotos(folderId: String): Boolean {
         readPhotosAgain(folderId, isChoice = true)
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         val current = folders[idx]
-        val previous = photoStates[folderId]?.deepCopy()
         if (current.mode != FolderMode.SETTING_UP) {
             val listing = runCatching { fs.walk(current.treeUri) }.getOrNull() as? WalkOutcome.Ok
             val photos = listing?.let { it.files + it.photoPlaceholders }.orEmpty().filter {
@@ -763,12 +904,9 @@ class FolderEngine(
                 complete = listing?.complete == true,
                 paused = current.mode == FolderMode.PAUSED,
             )
-            if (!savePhotoState(folderId)) {
-                restorePhotoState(folderId, previous)
-                return false
-            }
+            savePhotoState(folderId)
         }
-        val wasTurningOff = pendingPhotoTurnOffs.remove(folderId)
+        pendingPhotoTurnOffs.remove(folderId)
         bumpPhotoAuthEpoch(folderId)
         val updated = current.copy(
             photoPathOptedIn = true,
@@ -776,28 +914,10 @@ class FolderEngine(
                 ?: suggestFolderInterpretation(current.treeUri, current.canonicalPath),
             preview = null,
         )
+        if (updated.sharedPhotoPathActive()) updated.applyKindChoices(sharedPhotoPath = true)
         folders[idx] = updated
-        if (!save()) {
-            folders[idx] = current
-            restorePhotoState(folderId, previous)
-            if (wasTurningOff) pendingPhotoTurnOffs.add(folderId)
-            return false
-        }
-        if (updated.sharedPhotoPathActive()) {
-            updated.applyKindChoices(sharedPhotoPath = true)
-            save()
-        }
+        saveChoice(folderId)
         return true
-    }
-
-    private fun restorePhotoState(folderId: String, previous: PhotoFolderState?) {
-        if (previous != null) {
-            photoStates[folderId] = previous
-            savePhotoState(folderId)
-        } else {
-            photoStates.remove(folderId)
-            photoStateFile(folderId)?.delete()
-        }
     }
 
     /** The journal may know ids from an earlier state for this folder, so these start from the clock. */
@@ -814,7 +934,8 @@ class FolderEngine(
         val current = folders[idx]
         val hadPhotoState = photoStates.remove(folderId) != null
         unreadPhotos.remove(folderId)
-        deletePhotoStateFile(folderId)
+        unsavedPhotos.remove(folderId)
+        letGo.add(folderId)
         if (hadPhotoState || (current.photoPathOptedIn == true && current.mode != FolderMode.SETTING_UP)) {
             pendingPhotoTurnOffs.add(folderId)
         }
@@ -826,7 +947,7 @@ class FolderEngine(
             photoHistoryOptedIn = null,
             preview = null,
         )
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -842,7 +963,7 @@ class FolderEngine(
                 savePhotoState(folderId)
             }
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -858,7 +979,7 @@ class FolderEngine(
                 savePhotoState(folderId)
             }
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -877,6 +998,7 @@ class FolderEngine(
         pendingPhotoWalks.remove(folderId)
         ps.scanOlderPhotos()
         savePhotoState(folderId)
+        saveChoice(folderId)
         return true
     }
 
@@ -892,7 +1014,7 @@ class FolderEngine(
         pendingPhotoWalks.remove(folderId)
         ps.unlockHistory(range)
         savePhotoState(folderId)
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -905,7 +1027,7 @@ class FolderEngine(
         if (changed) {
             bumpPhotoAuthEpoch(folderId)
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -922,7 +1044,7 @@ class FolderEngine(
                 savePhotoState(folderId)
             }
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -930,7 +1052,7 @@ class FolderEngine(
         val idx = folders.indexOfFirst { it.id == folderId }
         if (idx < 0) return false
         folders[idx] = folders[idx].copy(selectedSpan = span)
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -968,7 +1090,7 @@ class FolderEngine(
         photoStates[folderId]?.let { ps ->
             ps.retryAfterMs = null
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -1373,7 +1495,7 @@ class FolderEngine(
             savePhotoState(finalRecord.id)
             recordPhotoWalk(finalRecord, walk, screenshotVerdicts, settlingPaths, nowMs)
         }
-        save()
+        saveChoice(folderId)
         return ConfirmResult.Ok
     }
 
@@ -1402,7 +1524,7 @@ class FolderEngine(
             ps.pauseVersion += 1L
             savePhotoState(folderId)
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -1416,7 +1538,7 @@ class FolderEngine(
             ps.pauseVersion += 1L
             savePhotoState(folderId)
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -1437,6 +1559,7 @@ class FolderEngine(
             attention = null,
             unreadableStreak = 0,
             lastWalkComplete = false,
+            unreadPending = emptyList(),
         )
         pendingPhotoWalks.remove(folderId)
         photoSettlingDeadlinesMs.remove(folderId)
@@ -1459,7 +1582,7 @@ class FolderEngine(
                 savePhotoState(folderId)
             }
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -1481,7 +1604,7 @@ class FolderEngine(
             ps.scanVersion += 1L
             savePhotoState(folderId)
         }
-        save()
+        saveChoice(folderId)
         return true
     }
 
@@ -1496,19 +1619,35 @@ class FolderEngine(
         bumpPhotoAuthEpoch(folderId)
         photoStates.remove(folderId)
         unreadPhotos.remove(folderId)
-        deletePhotoStateFile(folderId)
+        unsavedPhotos.remove(folderId)
+        letGo.add(folderId)
         if (hadPhotoPath) {
             pendingPhotoTurnOffs.add(folderId)
         }
-        save()
+        saveChoice(folderId)
         return removed.treeUri
     }
 
     /**
      * Pairing Principle 9: a new journal pairing returns active/paused folders to setup while
-     * preserving granted folders, switches, opt-in boundaries, and already queued changes.
+     * preserving granted folders, switches, opt-in boundaries, and already queued changes. Pairing is
+     * the owner's act, so a list that can't be used makes way for a new one. Returns `false` until this
+     * is saved, and has to run again then.
      */
     fun restartSetup(): Boolean {
+        isSetupOwed = true
+        hasSetupMark = true
+        if (!setupOwedFile.exists()) replaceFile(setupOwedFile) { "" }
+        readListAgain()
+        if (listFault == ListFault.UNUSABLE) startNewList()
+        if (listFault != null) return false
+        // Reading the list again has done this already.
+        if (isSetupOwed) returnToSetup()
+        return !isListUnsaved && unsavedPhotos.isEmpty()
+    }
+
+    private fun returnToSetup() {
+        isSetupOwed = true
         unreadPhotos.toList().forEach { readPhotosAgain(it, isChoice = true) }
         val affected = LinkedHashSet<String>()
         folders.forEach { affected.add(it.id) }
@@ -1558,7 +1697,8 @@ class FolderEngine(
             ps.restartSetup()
             savePhotoState(id)
         }
-        return save()
+        isSetupOwed = false
+        save()
     }
 
     /**
@@ -1569,6 +1709,7 @@ class FolderEngine(
      * opted-in folder's walk snapshot in [pendingPhotoWalks] for out-of-lock chunked probing.
      */
     fun scanAll(onlyFolderId: String? = null, manual: Boolean = false): Boolean {
+        settleWhatIsOwed()
         val nowMs = clock.nowMs()
         var dirty = false
         for (idx in folders.indices) {
@@ -3691,6 +3832,7 @@ class FolderEngine(
             photoRecognizedExport = ps?.recognizedExport ?: ps?.lastStatus?.recognizedExport,
             collectionDeviceCid = deviceCid,
             hasHeldOutPhotoHistory = activePhotoLocal && ps?.hasHeldOutPhotoHistory() == true,
+            isChoiceUnsaved = f.id in unsavedChoices,
         )
     }
 

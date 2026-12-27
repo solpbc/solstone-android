@@ -332,6 +332,7 @@ class ScreenshotSession internal constructor(
             refusedSize = 0
             refusedUnread = 0
             refresh()
+            true
         }
     }
 

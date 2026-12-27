@@ -3,6 +3,7 @@
 
 package app.solstone.observer.formfactor.phone
 
+import app.solstone.core.i18n.phoneText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -314,6 +315,12 @@ internal fun PaneNote(text: String, modifier: Modifier = Modifier) {
         color = shellSecondaryInk,
         modifier = modifier.padding(top = ShellMetrics.sectionSpacing),
     )
+}
+
+/** Shown while a choice the owner made couldn't be saved. The app tries again on its own. */
+@Composable
+internal fun PaneChoiceUnsavedNote() {
+    PaneNote(phoneText("android.obsidian.choicecouldntsaved"), Modifier.testTag("choiceUnsaved"))
 }
 
 const val SUPPORT_SITE_URL = "https://support.solstone.app"

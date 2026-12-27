@@ -9,11 +9,7 @@ import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.InputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.TreeMap
 import java.util.TreeSet
 import java.util.concurrent.atomic.AtomicLong
@@ -628,45 +624,7 @@ class PhotoFolderState(
         return toJson(root)
     }
 
-    fun saveToFile(file: File): Boolean {
-        val parent = file.parentFile ?: file.absoluteFile.parentFile ?: return false
-        var tmp: File? = null
-        return runCatching {
-            if (!parent.exists() && !parent.mkdirs()) {
-                error("failed to create ${parent.path}")
-            }
-            val tmpFile = File(parent, "${file.name}.tmp")
-            val bytes = toJsonText().toByteArray(Charsets.UTF_8)
-            FileOutputStream(tmpFile).use { out ->
-                tmp = tmpFile
-                out.write(bytes)
-                out.fd.sync()
-            }
-            tmpFile.setReadable(false, false)
-            tmpFile.setReadable(true, true)
-            tmpFile.setWritable(false, false)
-            tmpFile.setWritable(true, true)
-            try {
-                Files.move(
-                    tmpFile.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(
-                    tmpFile.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            }
-            tmp = null
-            true
-        }.getOrElse {
-            tmp?.let { leftover -> if (leftover.isFile) runCatching { leftover.delete() } }
-            false
-        }
-    }
+    fun saveToFile(file: File): Boolean = replaceFile(file) { toJsonText() }
 
     private fun allocCandidateId(): String {
         val id = "fp-$nextSeq"

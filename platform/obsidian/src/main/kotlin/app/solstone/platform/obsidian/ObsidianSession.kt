@@ -316,6 +316,7 @@ class ObsidianSession(
             clearObsidianReadFailureStreak(ledger, global)
             fault = null; turnOffFirst = false; warning = null; capability = null
             refresh()
+            true
         }
     }
 
