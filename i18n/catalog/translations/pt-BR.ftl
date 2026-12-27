@@ -1487,7 +1487,7 @@ android.obsidian.pauseobsidian = pausar o Obsidian
 
 android.obsidian.resumeobsidian = retomar o Obsidian
 
-android.obsidian.somechangescouldnt = não foi possível incluir algumas alterações no seu diário. elas ficam neste celular.
+android.obsidian.somechangescouldnt = não foi possível incluir algumas alterações no seu diário. elas ficam neste dispositivo.
 
 android.obsidian.somenotescouldnt = não foi possível ler algumas notas. elas serão verificadas de novo.
 
@@ -2398,7 +2398,7 @@ android.technical.held.remove.failed = não foi possível excluir esta cópia ag
 
 android.technical.held.remove.title = excluir deste dispositivo?
 
-android.technical.held.section.note = cópias ainda retidas neste dispositivo. itens com um botão excluir podem ser limpos.
+android.technical.held.section.note = cópias ainda retidas neste dispositivo. itens com um botão excluir podem ser excluídos.
 
 android.technical.held.unproven.note = já não precisa ir para o seu diário; não foi possível verificar esta cópia para exclusão.
 
@@ -3327,3 +3327,7 @@ android.status.how.tablet.connects = como o seu tablet se conecta
 android.addmore.section.this.tablet = neste tablet
 
 android.addmore.import.from.tablet.sub = escolher neste tablet
+
+android.screenshots.settings.unread = não foi possível ler suas configurações salvas de capturas de tela agora.
+
+android.source.choice.unsaved.retrying = sua escolha ainda não foi salva. o app solstone continua tentando.

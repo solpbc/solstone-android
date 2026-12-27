@@ -825,7 +825,7 @@ android.obsidian.pauseobsidian = Obsidian रोकें
 
 android.obsidian.resumeobsidian = Obsidian फिर शुरू करें
 
-android.obsidian.somechangescouldnt = कुछ बदलाव आपके जर्नल में नहीं जा सके। वे इसी फ़ोन पर रहते हैं।
+android.obsidian.somechangescouldnt = कुछ बदलाव आपके जर्नल में नहीं जा सके। वे इसी डिवाइस पर रहते हैं।
 
 android.obsidian.somenotescouldnt = कुछ नोट पढ़े नहीं जा सके। उनकी फिर जाँच होगी।
 
@@ -2337,7 +2337,7 @@ android.status.offline.pair.again.detail = जाँचें कि आपक�
 android.status.pill.syncing = सिंक हो रहा है
 android.technical.held.remove.failed = अभी यह कॉपी मिटाई नहीं जा सकी।
 android.technical.held.remove.title = इस डिवाइस से मिटाएँ?
-android.technical.held.section.note = इस डिवाइस पर अब भी रखी हुई कॉपियाँ। मिटाने के बटन वाले आइटम साफ़ किए जा सकते हैं।
+android.technical.held.section.note = इस डिवाइस पर अब भी रखी हुई कॉपियाँ। मिटाने के बटन वाले आइटम मिटाए जा सकते हैं।
 android.technical.held.unproven.note = अब आपके जर्नल में भेजना ज़रूरी नहीं है; मिटाने के लिए इस कॉपी की पुष्टि नहीं हो सकी।
 
 android.addmore.needsjournal = जर्नल चाहिए
@@ -2766,3 +2766,7 @@ android.status.how.tablet.connects = आपका टैबलेट कैस�
 android.addmore.section.this.tablet = इस टैबलेट पर
 
 android.addmore.import.from.tablet.sub = इस टैबलेट से चुनें
+
+android.screenshots.settings.unread = सहेजी गई स्क्रीनशॉट सेटिंग्स अभी पढ़ी नहीं जा सकीं।
+
+android.source.choice.unsaved.retrying = आपका चुनाव अभी सहेजा नहीं गया है। solstone ऐप कोशिश करता रहता है।

@@ -1024,7 +1024,7 @@ android.obsidian.pauseobsidian = พัก Obsidian
 
 android.obsidian.resumeobsidian = ซิงก์ Obsidian ต่อ
 
-android.obsidian.somechangescouldnt = การเปลี่ยนแปลงบางรายการส่งเข้า journal ของคุณไม่ได้ และยังอยู่ในโทรศัพท์นี้
+android.obsidian.somechangescouldnt = การเปลี่ยนแปลงบางรายการส่งเข้า journal ของคุณไม่ได้ และยังอยู่บนอุปกรณ์นี้
 
 android.obsidian.somenotescouldnt = อ่านโน้ตบางรายการไม่ได้ ระบบจะตรวจอีกครั้ง
 
@@ -2267,7 +2267,7 @@ android.status.offline.pair.again.detail = ตรวจว่า journal ขอ�
 android.status.pill.syncing = กำลังซิงก์
 android.technical.held.remove.failed = ตอนนี้ลบสำเนานี้ไม่ได้
 android.technical.held.remove.title = ลบออกจากอุปกรณ์นี้ไหม?
-android.technical.held.section.note = สำเนาที่ยังพักไว้บนอุปกรณ์นี้ ล้างรายการที่มีปุ่มลบได้
+android.technical.held.section.note = สำเนาที่ยังพักไว้บนอุปกรณ์นี้ ลบรายการที่มีปุ่มลบได้
 android.technical.held.unproven.note = ไม่จำเป็นต้องไปที่ journal ของคุณอีกแล้ว ยืนยันสำเนานี้เพื่อลบไม่ได้
 
 android.addmore.needsjournal = ต้องมี journal
@@ -2685,3 +2685,7 @@ android.status.how.tablet.connects = วิธีที่แท็บเล็�
 android.addmore.section.this.tablet = บนแท็บเล็ตเครื่องนี้
 
 android.addmore.import.from.tablet.sub = เลือกจากแท็บเล็ตเครื่องนี้
+
+android.screenshots.settings.unread = อ่านการตั้งค่าภาพหน้าจอที่บันทึกไว้ไม่ได้ในตอนนี้
+
+android.source.choice.unsaved.retrying = ยังไม่ได้บันทึกตัวเลือกของคุณ แอป solstone กำลังลองอีกครั้งเรื่อย ๆ

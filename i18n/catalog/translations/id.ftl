@@ -1472,7 +1472,7 @@ android.obsidian.pauseobsidian = jeda Obsidian
 
 android.obsidian.resumeobsidian = lanjutkan Obsidian
 
-android.obsidian.somechangescouldnt = sebagian perubahan tidak dapat masuk ke jurnal Anda. perubahan itu tetap di ponsel ini.
+android.obsidian.somechangescouldnt = sebagian perubahan tidak dapat masuk ke jurnal Anda. perubahan itu tetap di perangkat ini.
 
 android.obsidian.somenotescouldnt = sebagian catatan tidak dapat dibaca. catatan itu akan diperiksa lagi.
 
@@ -2387,7 +2387,7 @@ android.technical.held.remove.failed = tidak dapat menghapus salinan ini saat in
 
 android.technical.held.remove.title = hapus dari perangkat ini?
 
-android.technical.held.section.note = salinan masih disimpan di perangkat ini. item dengan tombol hapus dapat dibersihkan.
+android.technical.held.section.note = salinan masih disimpan di perangkat ini. item dengan tombol hapus dapat dihapus.
 
 android.technical.held.unproven.note = tidak lagi perlu dikirim ke jurnal Anda; salinan ini tidak dapat diverifikasi untuk dihapus.
 
@@ -3252,3 +3252,7 @@ android.status.how.tablet.connects = cara tablet Anda terhubung
 android.addmore.section.this.tablet = di tablet ini
 
 android.addmore.import.from.tablet.sub = pilih dari tablet ini
+
+android.screenshots.settings.unread = tidak dapat membaca pengaturan tangkapan layar Anda yang tersimpan saat ini.
+
+android.source.choice.unsaved.retrying = pilihan Anda belum disimpan. aplikasi solstone terus mencoba.

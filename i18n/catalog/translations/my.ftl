@@ -828,7 +828,7 @@ android.obsidian.pauseobsidian = Obsidian ခဏရပ်
 
 android.obsidian.resumeobsidian = Obsidian ပြန်စ
 
-android.obsidian.somechangescouldnt = အချို့ ပြောင်းလဲမှုများ ဂျာနယ်ထဲ မရောက်နိုင်ခဲ့ပါ။ ဤဖုန်းတွင် ဆက်ရှိနေသည်။
+android.obsidian.somechangescouldnt = အချို့ ပြောင်းလဲမှုများ ဂျာနယ်ထဲ မရောက်နိုင်ခဲ့ပါ။ ဤစက်တွင် ဆက်ရှိနေသည်။
 
 android.obsidian.somenotescouldnt = မှတ်စုအချို့ကို ဖတ်မရခဲ့ပါ။ ပြန်စစ်ဆေးမည်။
 
@@ -2323,7 +2323,7 @@ android.status.offline.pair.again.detail = သင့်ဂျာနယ် လည
 android.status.pill.syncing = ထပ်တူညှိနေသည်
 android.technical.held.remove.failed = ဤမိတ္တူကို ယခု ဖျက်မရပါ။
 android.technical.held.remove.title = ဤစက်မှ ဖျက်မည်လား။
-android.technical.held.section.note = ဤစက်ပေါ်တွင် ဆိုင်းထားဆဲ ဖြစ်သည့် မိတ္တူများ။ ဖျက်ခလုတ် ပါသည့် အရာများကို ရှင်းလင်းနိုင်သည်။
+android.technical.held.section.note = ဤစက်ပေါ်တွင် ဆိုင်းထားဆဲ ဖြစ်သည့် မိတ္တူများ။ ဖျက်ခလုတ် ပါသည့် အရာများကို ဖျက်နိုင်သည်။
 android.technical.held.unproven.note = သင့်ဂျာနယ်သို့ ပို့ရန် မလိုတော့ပါ။ ဤမိတ္တူကို ဖျက်ရန် အတည်ပြုမရပါ။
 
 android.addmore.needsjournal = ဂျာနယ် လိုအပ်သည်
@@ -2741,3 +2741,7 @@ android.status.how.tablet.connects = တက်ဘလက် ချိတ်ဆက
 android.addmore.section.this.tablet = ဤတက်ဘလက်ပေါ်တွင်
 
 android.addmore.import.from.tablet.sub = ဤတက်ဘလက်မှ ရွေးချယ်
+
+android.screenshots.settings.unread = သိမ်းထားသည့် မျက်နှာပြင်ပုံ ဆက်တင်များကို ယခု ဖတ်၍မရပါ။
+
+android.source.choice.unsaved.retrying = သင်၏ ရွေးချယ်မှုကို မသိမ်းရသေးပါ။ solstone အက်ပ်က ဆက်လက် ကြိုးစားနေသည်။

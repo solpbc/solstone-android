@@ -821,7 +821,7 @@ android.obsidian.pauseobsidian = Obsidian‌ను పాజ్ చేయండ�
 
 android.obsidian.resumeobsidian = Obsidian‌ను కొనసాగించండి
 
-android.obsidian.somechangescouldnt = కొన్ని మార్పులు మీ జర్నల్‌లోకి వెళ్లలేకపోయాయి. అవి ఈ ఫోన్‌లోనే ఉంటాయి.
+android.obsidian.somechangescouldnt = కొన్ని మార్పులు మీ జర్నల్‌లోకి వెళ్లలేకపోయాయి. అవి ఈ పరికరంలోనే ఉంటాయి.
 
 android.obsidian.somenotescouldnt = కొన్ని నోట్‌లను చదవలేకపోయింది. అవి మళ్ళీ తనిఖీ చేయబడతాయి.
 
@@ -2394,7 +2394,7 @@ android.status.offline.pair.again.detail = మీ జర్నల్ నడు�
 android.status.pill.syncing = సింక్ అవుతోంది
 android.technical.held.remove.failed = ప్రస్తుతం ఈ కాపీని తొలగించడం సాధ్యం కాలేదు.
 android.technical.held.remove.title = ఈ పరికరం నుండి తొలగించాలా?
-android.technical.held.section.note = ఈ పరికరంలో ఇంకా నిలిచి ఉన్న కాపీలు. తొలగించండి బటన్ ఉన్న అంశాలను క్లియర్ చేయవచ్చు.
+android.technical.held.section.note = ఈ పరికరంలో ఇంకా నిలిచి ఉన్న కాపీలు. తొలగించండి బటన్ ఉన్న అంశాలను తొలగించవచ్చు.
 android.technical.held.unproven.note = ఇకపై మీ జర్నల్‌కు వెళ్ళాల్సిన అవసరం లేదు; తొలగించడానికి ఈ కాపీని ధృవీకరించడం సాధ్యం కాలేదు.
 
 android.addmore.needsjournal = జర్నల్ అవసరం
@@ -2823,3 +2823,7 @@ android.status.how.tablet.connects = మీ టాబ్లెట్ ఎలా �
 android.addmore.section.this.tablet = ఈ టాబ్లెట్‌లో
 
 android.addmore.import.from.tablet.sub = ఈ టాబ్లెట్ నుండి ఎంచుకోండి
+
+android.screenshots.settings.unread = సేవ్ చేసిన మీ స్క్రీన్‌షాట్ సెట్టింగ్‌లను ప్రస్తుతం చదవడం సాధ్యం కాలేదు.
+
+android.source.choice.unsaved.retrying = మీ ఎంపిక ఇంకా సేవ్ కాలేదు. solstone యాప్ ప్రయత్నిస్తూనే ఉంది.

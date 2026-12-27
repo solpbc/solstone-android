@@ -1069,7 +1069,7 @@ android.obsidian.pauseobsidian = Obsidian pausieren
 
 android.obsidian.resumeobsidian = Obsidian fortsetzen
 
-android.obsidian.somechangescouldnt = einige Änderungen haben es nicht in dein Journal geschafft. sie bleiben auf diesem Telefon.
+android.obsidian.somechangescouldnt = einige Änderungen kamen nicht in dein Journal. sie bleiben auf diesem Gerät.
 
 android.obsidian.somenotescouldnt = einige Notizen konnten nicht gelesen werden. sie werden erneut geprüft.
 
@@ -2781,3 +2781,7 @@ android.status.how.tablet.connects = wie sich dein Tablet verbindet
 android.addmore.section.this.tablet = auf diesem Tablet
 
 android.addmore.import.from.tablet.sub = von diesem Tablet auswählen
+
+android.screenshots.settings.unread = deine gespeicherten Bildschirmfoto-Einstellungen konnten gerade nicht gelesen werden.
+
+android.source.choice.unsaved.retrying = deine Auswahl ist noch nicht gespeichert. die solstone-App versucht es weiter.

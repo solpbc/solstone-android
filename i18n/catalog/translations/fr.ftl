@@ -851,7 +851,7 @@ android.obsidian.pauseobsidian = mettre Obsidian en pause
 
 android.obsidian.resumeobsidian = reprendre Obsidian
 
-android.obsidian.somechangescouldnt = certaines modifications n’ont pas pu entrer dans ton journal. elles restent sur ce téléphone.
+android.obsidian.somechangescouldnt = certaines modifications n’ont pas pu entrer dans ton journal. elles restent sur cet appareil.
 
 android.obsidian.somenotescouldnt = certaines notes n’ont pas pu être lues. elles seront vérifiées à nouveau.
 
@@ -2410,7 +2410,7 @@ android.status.offline.pair.again.detail = vérifie que ton journal est en cours
 android.status.pill.syncing = synchronisation en cours
 android.technical.held.remove.failed = impossible de supprimer cette copie pour le moment.
 android.technical.held.remove.title = supprimer de cet appareil ?
-android.technical.held.section.note = copies encore conservées sur cet appareil. les éléments avec un bouton supprimer peuvent être effacés.
+android.technical.held.section.note = copies encore conservées sur cet appareil. les éléments avec un bouton supprimer peuvent être supprimés.
 android.technical.held.unproven.note = n’a plus besoin d’aller dans ton journal ; impossible de vérifier cette copie pour la supprimer.
 
 android.addmore.needsjournal = nécessite un journal
@@ -2850,3 +2850,7 @@ android.status.how.tablet.connects = comment ta tablette se connecte
 android.addmore.section.this.tablet = sur cette tablette
 
 android.addmore.import.from.tablet.sub = choisir depuis cette tablette
+
+android.screenshots.settings.unread = impossible de lire tes paramètres de captures d’écran enregistrés pour l’instant.
+
+android.source.choice.unsaved.retrying = ton choix n’est pas encore enregistré. l’app solstone continue d’essayer.

@@ -824,7 +824,7 @@ android.obsidian.pauseobsidian = 暂停 Obsidian
 
 android.obsidian.resumeobsidian = 恢复 Obsidian 同步
 
-android.obsidian.somechangescouldnt = 有些更改未能进入你的 journal。它们留在这台手机上。
+android.obsidian.somechangescouldnt = 有些更改未能进入你的 journal。它们留在这台设备上。
 
 android.obsidian.somenotescouldnt = 有些笔记未能读取。会再次检查。
 
@@ -2319,7 +2319,7 @@ android.status.offline.pair.again.detail = 检查你的 journal 是否正在运�
 android.status.pill.syncing = 正在同步
 android.technical.held.remove.failed = 目前无法删除这份副本。
 android.technical.held.remove.title = 从这台设备删除？
-android.technical.held.section.note = 仍留在这台设备上的副本。带有删除按钮的项可以清除。
+android.technical.held.section.note = 仍留在这台设备上的副本。带有删除按钮的项可以删除。
 android.technical.held.unproven.note = 不再需要送到你的 journal；未能验证这份副本可以删除。
 
 android.addmore.needsjournal = 需要 journal
@@ -2737,3 +2737,7 @@ android.status.how.tablet.connects = 你的平板电脑如何连接
 android.addmore.section.this.tablet = 在这台平板电脑上
 
 android.addmore.import.from.tablet.sub = 从这台平板电脑选择
+
+android.screenshots.settings.unread = 目前无法读取已保存的截图设置。
+
+android.source.choice.unsaved.retrying = 你的选择尚未保存。solstone 应用会继续尝试。
