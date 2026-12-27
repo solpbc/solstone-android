@@ -1139,7 +1139,8 @@ class FolderEngine(
 
     /**
      * Whether more than half of the files a folder last had are in another one, unchanged and at the
-     * same paths. The same name alone says nothing, because many folders have a `todo.md`.
+     * same paths. The same name alone says nothing, because many folders have a `todo.md`. They also have
+     * to be more than half of what it would take in there, because one may be a template many folders have.
      */
     private fun hasMovedTo(folder: FolderRecord, treeUri: String): Boolean {
         val walk = fs.walk(treeUri) as? WalkOutcome.Ok ?: return false
@@ -1149,6 +1150,7 @@ class FolderEngine(
             there[file.relPath]?.takeIf { it.sizeBytes == file.sizeBytes }?.let { file to it }
         }
         val (sameTime, otherTime) = sameSize.partition { (file, found) -> file.modifiedMs == found.modifiedMs }
+        val alike = sameSize.mapTo(HashSet()) { (file, _) -> file.relPath }
         var unchanged = sameTime.size
         for ((file, found) in otherTime) {
             if (unchanged * 2 > known.size) break
@@ -1159,9 +1161,12 @@ class FolderEngine(
             } else {
                 isStillPhotoExt(found.metadata.extension)
             }
-            if (isSame) unchanged++
+            if (isSame) unchanged++ else if (hash != null) alike.remove(file.relPath)
         }
-        return unchanged * 2 > known.size
+        if (unchanged * 2 <= known.size) return false
+        // Older files left out at setup are known too, so they count on both sides.
+        val takenIn = walk.files.filter { it.sizeBytes > 0L && couldTakeIn(it.metadata.extension, folder.kinds, supported) }
+        return takenIn.isEmpty() || takenIn.count { it.relPath in alike } * 2 > takenIn.size
     }
 
     /**

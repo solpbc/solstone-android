@@ -3106,6 +3106,50 @@ class FolderNoteChangesTest {
         }
     }
 
+    /** Whether a folder set up with [files] counts as the one with the files [there]. An `old-` file is from before its range. */
+    private fun countsAsTheSame(files: Set<String>, there: Set<String>, kinds: FolderKinds = FolderKinds()): Boolean {
+        val now = 1_795_689_600_000L
+        val fs = FakeFolderFs()
+        val engine = FolderEngine(tempLedger(), fs, TestClock(now))
+        val lost = "content://tree/primary:Notes"
+        val chosen = "content://tree/primary:Documents/Notes"
+        for ((tree, names) in listOf(lost to files, chosen to there)) {
+            for (name in names) {
+                val age = if (name.startsWith("old-")) 90L * 86_400_000L else 400_000L
+                fs.put(tree, name, "$name\n".toByteArray(), now - age)
+            }
+        }
+        val id = (engine.beginSetup(lost, "Notes", "Notes", "primary:Notes") as BeginSetupResult.Started).folderId
+        assertTrue(engine.setKinds(id, kinds))
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+        val readBefore = fs.hashes + fs.reads.size
+        return engine.regrantAccess(id, chosen).also { assertEquals(readBefore, fs.hashes + fs.reads.size) }
+    }
+
+    private val threeNotes = setOf("a.md", "b.md", "c.md")
+
+    @Test
+    fun oneSharedTemplateDoesntMakeAnotherFolderTheSame() {
+        assertFalse(countsAsTheSame(setOf("template.md"), there = setOf("template.md", "a.md", "b.md")))
+    }
+
+    @Test
+    fun aMovedFolderWithANewFileIsTheSame() {
+        assertTrue(countsAsTheSame(threeNotes, there = threeNotes + "new.md"))
+    }
+
+    @Test
+    fun filesOfAKindThatIsOffDontKeepAMovedFolderFromBeingTheSame() {
+        val files = threeNotes + (1..9).map { "scan-$it.pdf" }
+        assertTrue(countsAsTheSame(files, there = files, kinds = FolderKinds(documents = false, other = false)))
+    }
+
+    @Test
+    fun filesFromBeforeTheRangeDontKeepAMovedFolderFromBeingTheSame() {
+        val files = threeNotes + (1..9).map { "old-$it.md" }
+        assertTrue(countsAsTheSame(files, there = files))
+    }
+
     @Test
     fun aFolderWithNothingKnownIsntTakenForAnother() {
         val fs = FakeFolderFs()

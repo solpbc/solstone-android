@@ -153,6 +153,18 @@ fun needsScreenshotCheck(
         (kinds.transcripts && ext in supported.transcriptExtensions)
 }
 
+/**
+ * Whether [classifyFile] could take in a file with [extension] under [kinds]. Where the extension
+ * doesn't settle the kind, one that is on is enough.
+ */
+internal fun couldTakeIn(extension: String?, kinds: FolderKinds, supported: SupportedList): Boolean {
+    val ext = extension?.lowercase(Locale.ROOT).orEmpty()
+    return kinds.other || needsScreenshotCheck(ext, kinds, supported) ||
+        (kinds.transcripts && ext in supported.transcriptExtensions) ||
+        (kinds.documents && ext in supported.documentExtensions) ||
+        ((kinds.notes || kinds.documents) && ext in supported.noteExtensions)
+}
+
 /** Deterministic sorting table matching protocol v3 / triage v8. */
 internal fun classifyFile(
     extension: String?,
