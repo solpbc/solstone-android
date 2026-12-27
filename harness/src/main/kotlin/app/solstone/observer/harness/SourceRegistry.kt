@@ -364,25 +364,28 @@ class SourceRegistry(
      * actuated, because an unexpressed source resolves `Off` and was never started.
      *
      * Returns whether it wrote. Always false for an unknown source, an expressed one, and a store
-     * that still would not read. There the `Off` is saved once it reads, if it has no entry for the
-     * source, or with the next choice that replaces it.
+     * that still would not read. There the `Off` counts at once and is saved when the store reads, if
+     * it has no entry for the source, or with the next choice that replaces it.
      */
     fun expressOffIfUnexpressed(sourceId: String): Boolean {
         readStoreAgain()
+        // With an unreadable store it was assumed on, so it may have been started and be waiting for
+        // the permission.
+        var assumedOn: BoundSource? = null
         val wrote = synchronized(lock) {
             if (sourceId !in wishes) return false
+            if (!storeUnreadable && sourceId in expressed) return false
+            wishes[sourceId] = SourceWish.Off
             if (storeUnreadable) {
                 persisted[sourceId] = SourceWish.Off
-                return false
+                assumedOn = bound.first { it.sourceId == sourceId }
+                false
+            } else {
+                persistWish(sourceId, SourceWish.Off) is WishSaveOutcome.Committed
             }
-            if (sourceId in expressed) return false
-            wishes[sourceId] = SourceWish.Off
-            val outcome = persistWish(sourceId, SourceWish.Off)
-            outcome is WishSaveOutcome.Committed
         }
-        if (wrote) {
-            notifyListeners()
-        }
+        assumedOn?.actuate()
+        notifyListeners()
         return wrote
     }
 

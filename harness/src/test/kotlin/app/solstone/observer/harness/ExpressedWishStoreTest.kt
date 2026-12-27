@@ -766,7 +766,8 @@ class ExpressedWishStoreTest {
         assertTrue(file.mkdir())
         val f = fixture(permissionStatus = allDenied(), snapshot = snapshot())
         f.desiredStore.setDesiredOn(true)
-        val registry = registryOver(f, threeRunningFakes(), FileSourceWishStore(file))
+        val fakes = threeRunningFakes()
+        val registry = registryOver(f, fakes, FileSourceWishStore(file))
         registry.engines.forEach { it.start(EmissionSink { }) }
         fun letItRead() {
             assertTrue(file.delete())
@@ -777,6 +778,8 @@ class ExpressedWishStoreTest {
         registry.expressOffIfUnexpressed("camera")
         f.permissions.status = onlyCameraGranted()
         registry.onPermissionStatus(f.controller.refreshPermissions())
+        assertEquals(SourceWish.Off, registry.snapshot().sources.single { it.sourceId == "camera" }.wish)
+        assertFalse(fakes.getValue("camera").conditionValue.running)
         if (!readsBeforeTheScan) letItRead()
         registry.setWish("location", SourceWish.Off)
 
