@@ -938,8 +938,15 @@ class JournalFoldRuntimeTest {
     /** The window a key goes to. Another can already be drawn over it. */
     private fun withTheKeys() = instrumentation.uiAutomation.windows.firstOrNull { it.isFocused }?.root
 
-    private fun anywhere(label: String): AccessibilityNodeInfo? =
-        instrumentation.uiAutomation.windows.firstNotNullOfOrNull { within(it.root, label) }
+    /**
+     * WebView reports changes only to services Android lists as enabled, and the test's own automation isn't one.
+     * Once WebView's tree is on for the process, a page read early would stay as it was then, so this reads afresh.
+     */
+    private fun anywhere(label: String): AccessibilityNodeInfo? {
+        val automation = instrumentation.uiAutomation
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
+        return automation.windows.firstNotNullOfOrNull { within(it.root, label) }
+    }
 
     /** The made-up page's only field, found by what it is: a web view may say a placeholder in more than one place. */
     private fun tileField(): AccessibilityNodeInfo? =
