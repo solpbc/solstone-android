@@ -75,7 +75,11 @@ class AndroidFolderFileSystem(
     private val currentSignal: () -> CancellationSignal? = { null },
 ) : FolderFileSystem {
 
-    override fun walk(treeUri: String): WalkOutcome {
+    private class ListingStopped : Exception()
+
+    override fun walk(treeUri: String): WalkOutcome = walk(treeUri) { false }
+
+    override fun walk(treeUri: String, shouldStop: () -> Boolean): WalkOutcome {
         val uri = runCatching { Uri.parse(treeUri) }.getOrNull() ?: return WalkOutcome.Missing
         if (!saf.hasReadGrant(uri)) return WalkOutcome.PermissionLost
         val signal = currentSignal() ?: CancellationSignal()
@@ -148,6 +152,7 @@ class AndroidFolderFileSystem(
                         size <= SCREENSHOT_MAX_BYTES
                     ) {
                         val cached = screenshotCache.lookup(treeUri, doc.file.documentId, size, modified)
+                        if (cached != false && shouldStop()) throw ListingStopped()
                         val verdict = cached ?: detectScreenshot(uri, doc.file, relPath, signal)
                         when (verdict) {
                             null -> { unreadTimes[relPath] = modified; return@walk null }
@@ -183,6 +188,8 @@ class AndroidFolderFileSystem(
             )
         } catch (e: OperationCanceledException) {
             throw e
+        } catch (_: ListingStopped) {
+            return WalkOutcome.Stopped
         } catch (_: SecurityException) {
             return WalkOutcome.PermissionLost
         } catch (_: IncompleteFolderListing) {

@@ -76,6 +76,7 @@ import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
+import app.solstone.core.screenshots.PrivateScreens
 import app.solstone.platform.foldersync.SafFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,6 +95,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.ZoneOffset
 import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -5267,6 +5269,32 @@ class PhotoFolderAndroidTest {
             assertTrue("\"mode\":\"off\"" in folder.ledgerFile.readText())
         } finally {
             session.close()
+        }
+    }
+
+    @Test
+    fun offDoesntWaitForAListingThatReadsEveryFile() {
+        val before = PrivateScreens.current
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+            // Once a screen has been private, a listing reads each file, to leave out screenshots of it.
+            PrivateScreens.current = PrivateScreens(temp.newFolder()).apply {
+                begin("one", 1_000L, 1, ZoneOffset.UTC)
+                close("one", 2_000L)
+            }
+            val read = folder.manyNotes("primary:DCIM/Trip") {
+                session.turnOff(id)
+                session.onForeground(false)
+            }
+            session.checkNow(id)
+            waitUntil("off") { session.modeOf(id) == FolderMode.OFF }
+            assertEquals(1, read.size)
+            assertNull(session.ui.folders.single().attention)
+        } finally {
+            session.close()
+            PrivateScreens.current = before
         }
     }
 

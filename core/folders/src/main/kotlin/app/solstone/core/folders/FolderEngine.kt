@@ -1184,7 +1184,8 @@ class FolderEngine(
 
         val nowStamp = clock.now()
         val fromMs = spanStartMs(span, nowStamp.epochMs, clock.zoneAt(nowStamp.epochMs))
-        val walk = fs.walk(folder.treeUri)
+        val walk = fs.walk(folder.treeUri, ::stopsBeforeTheEnd)
+        if (walk == WalkOutcome.Stopped) return null
         if (walk !is WalkOutcome.Ok) {
             val failed = PreviewSummary(span = span, failed = true)
             folders[idx] = folder.copy(selectedSpan = span, preview = failed)
@@ -1355,7 +1356,8 @@ class FolderEngine(
         val nowStamp = clock.now()
         val nowMs = nowStamp.epochMs
         val fromMs = spanStartMs(span, nowMs, clock.zoneAt(nowMs))
-        val walk = fs.walk(folder.treeUri)
+        val walk = fs.walk(folder.treeUri, ::stopsBeforeTheEnd)
+        if (walk == WalkOutcome.Stopped) return ConfirmResult.Stopped
         if (walk !is WalkOutcome.Ok) {
             val att = when (walk) {
                 WalkOutcome.PermissionLost -> FolderAttention.PERMISSION_LOST
@@ -1795,7 +1797,8 @@ class FolderEngine(
     private fun scanOne(idx: Int, nowMs: Long, manual: Boolean = false): Boolean {
         readPhotosAgain(folders[idx].id, isChoice = false)
         val folder = folders[idx]
-        val walk = when (val result = fs.walk(folder.treeUri)) {
+        val walk = when (val result = fs.walk(folder.treeUri, ::stopsForAChoice)) {
+            WalkOutcome.Stopped -> return false
             is WalkOutcome.Ok -> {
                 folders[idx] = folder.copy(
                     attention = null,

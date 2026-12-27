@@ -3402,6 +3402,22 @@ class FolderSavedListTest {
     }
 
     @Test
+    fun aListingThatStopsPartWayChangesNothing() = with(NoteFolder("one\n")) {
+        save("report.pdf", "pdf")
+        take()
+        val before = record.copy(files = LinkedHashMap(record.files), pending = ArrayList(record.pending))
+        fs.walkOverrides[record.treeUri] = WalkOutcome.Stopped
+        look()
+        assertEquals(null, engine.previewFolderWithItems(id, FolderSpan.ALL))
+        assertEquals(ConfirmResult.Stopped, engine.confirmFolder(id, FolderSpan.ALL))
+        assertEquals(before, record)
+
+        fs.walkOverrides.clear()
+        save("b.md", "new\n")
+        assertEquals(listOf("b.md"), take().map { it.second })
+    }
+
+    @Test
     fun aFileInUseIsLeftForTheNextLook() {
         for (name in listOf("a.md", "b.md", "report.pdf")) with(NoteFolder("one\n")) {
             fs.inUse = setOf(name)

@@ -560,6 +560,9 @@ sealed class WalkOutcome {
     data object PermissionLost : WalkOutcome()
     data object Missing : WalkOutcome()
     data object Unreadable : WalkOutcome()
+
+    /** It ended part-way because it was asked to, so it says nothing about the folder. */
+    data object Stopped : WalkOutcome()
 }
 
 sealed class FileExistence {
@@ -587,6 +590,13 @@ data class FolderWaitingSnapshot(
 /** Platform filesystem abstraction: SAF on Android, local files in JVM tests. */
 interface FolderFileSystem {
     fun walk(treeUri: String): WalkOutcome
+
+    /**
+     * Lists the folder too. When files have to be read for that, it asks [shouldStop] before each one, and
+     * ends as [WalkOutcome.Stopped].
+     */
+    fun walk(treeUri: String, shouldStop: () -> Boolean): WalkOutcome = walk(treeUri)
+
     /**
      * Returns whether the image at `(treeUri, documentId)` is a screenshot, or `null` when the
      * probe could not complete (for example a transient read error). `null` means unknown and
