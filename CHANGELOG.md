@@ -20,6 +20,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- with "choose photos with your journal" on for a folder, a photo could still go into your journal whole if it was already being prepared when you turned that on. now only its details go, unless your journal asks for the photo.
+- if part of a folder couldn't be read when you turned on "choose photos with your journal", older photos there could later come into your journal as if they were new. if you turn it on now, they stay as they are until you scan older photos.
+- when you set up a folder and the button said "start from today", files from before today could still come in. now only files from today on do.
+- if the solstone app could no longer read a folder and you chose a different one in its place, your journal could mix up the files in the two. now the one you choose is added as its own folder, with its own setup.
 - losing your connection while your journal is open no longer closes the journal or loses what you were typing. the app reconnects automatically when your journal is reachable again.
 - when you undid an edit to a note in a folder you've added, put back an older copy, put back a note you had deleted, or edited a note around the time you renamed it, your journal could miss the change. it now gets the text that's in the file. if any of these already happened to a note, your next edit to it brings your journal up to date.
 - in a folder you've added, if you edited a picture before it had gone into your journal, or cut a long note short, that file could get stuck waiting and hold up other changes from your folders. now they go into your journal as usual.
