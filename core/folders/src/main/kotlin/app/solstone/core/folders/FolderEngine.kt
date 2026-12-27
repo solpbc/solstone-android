@@ -53,7 +53,7 @@ sealed class ConfirmResult {
     data object NoKindsSelected : ConfirmResult()
     data object Unreadable : ConfirmResult()
 
-    /** A later choice was waiting while the app may be ended. The folder is as it was before. */
+    /** It made way for a later choice. The folder is as it was before. */
     data object Stopped : ConfirmResult()
 }
 
@@ -61,7 +61,7 @@ sealed class ConfirmResult {
 data class CalledAway(
     /** Another choice the owner has made is waiting. */
     val choice: Boolean = false,
-    /** The app may be ended soon. */
+    /** That choice can't wait for a setup: the app may be ended soon, or it is a new pairing. */
     val stopping: Boolean = false,
 )
 
@@ -401,7 +401,7 @@ class FolderEngine(
     /** A waiting choice, such as Off, goes before the files a look still has to read. */
     private fun stopsForAChoice(): Boolean = calledAway().choice.also { if (it) isLookCutShort = true }
 
-    /** Work the owner asked for goes on past a later choice, unless the app may be ended before that one. */
+    /** Work the owner asked for goes on past a later choice, unless that one can't wait for it. */
     private fun stopsBeforeTheEnd(): Boolean = calledAway().let { it.choice && it.stopping }
 
     private fun openList() {

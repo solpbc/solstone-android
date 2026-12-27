@@ -5297,6 +5297,34 @@ class PhotoFolderAndroidTest {
     }
 
     @Test
+    fun aSetupThatMadeWayForANewPairingDoesntGoOnAfterIt() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            session.addFolder(folder.otherTree)
+            waitUntil("folder added") { session.ui.folders.size == 1 }
+            val id = session.ui.folders.single().id
+            val wasOn = AtomicBoolean(false)
+            session.setListener { if (session.modeOf(id) == FolderMode.ON) wasOn.set(true) }
+            val isReset = AtomicReference<Boolean>()
+            val reset = Thread { isReset.set(session.restartFirstSetup()) }
+            folder.manyNotes("primary:Work") {
+                reset.start()
+                waitUntil("the new pairing waits") { reset.state == Thread.State.TIMED_WAITING }
+            }
+            session.confirm(id, FolderSpan.ALL)
+            waitUntil("the new pairing") { isReset.get() != null }
+            assertEquals(true, isReset.get())
+            // By the end of this look, the setup that stopped has had its turn too.
+            session.runCheckBlocking { false }
+            assertEquals(FolderMode.SETTING_UP, session.modeOf(id))
+            assertFalse(wasOn.get())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
     fun offDoesntWaitForAnUpload() {
         val folder = TripFolder()
         val session = folder.openSession()

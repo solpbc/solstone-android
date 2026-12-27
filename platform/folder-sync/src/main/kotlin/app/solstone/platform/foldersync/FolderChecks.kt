@@ -58,12 +58,18 @@ class FolderChecks(
     private var foreground = false
 
     /** Set as soon as the app is told, because the work that has to know can still be running. */
-    @Volatile var isPutAway = false
-        private set
+    @Volatile private var isPutAway = false
     private val waitingChoices = AtomicInteger()
+    private val waitingResets = AtomicInteger()
 
     /** Whether something the owner asked for waits for the work that runs now. */
     val hasWaitingChoice: Boolean get() = waitingChoices.get() > 0
+
+    /**
+     * Whether even a setup makes way for what waits. The app may be ended before a choice gets its turn,
+     * and a new pairing waits for its own and starts every setup again.
+     */
+    val mustMakeWay: Boolean get() = hasWaitingChoice && (isPutAway || waitingResets.get() > 0)
     private var timer: ScheduledFuture<*>? = null
     @Volatile private var operation: CancellationSignal? = null
 
@@ -231,9 +237,12 @@ class FolderChecks(
     fun restartFirstSetup(reset: () -> Boolean): Boolean {
         val isWaiting = AtomicBoolean(true)
         fun stopWaiting() {
-            if (isWaiting.compareAndSet(true, false)) waitingChoices.decrementAndGet()
+            if (!isWaiting.compareAndSet(true, false)) return
+            waitingResets.decrementAndGet()
+            waitingChoices.decrementAndGet()
         }
         waitingChoices.incrementAndGet()
+        waitingResets.incrementAndGet()
         val done = blocking(30) {
             stopWaiting()
             reset()

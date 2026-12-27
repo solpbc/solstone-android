@@ -615,8 +615,7 @@ class ScreenshotSession internal constructor(
         val zone = ZoneId.systemDefault()
         val signal = CancellationSignal()
         return folder.walk(uri, signal) { document, _ -> document.file }.mapNotNull { file ->
-            // The app may be ended before a later choice gets its turn, so this makes way for it.
-            if (checks.hasWaitingChoice && checks.isPutAway) throw OperationCanceledException()
+            if (checks.mustMakeWay) throw OperationCanceledException()
             if (knownVerdict(known[file.documentId], file.size, file.modifiedMs) == KnownVerdict.NotScreenshot) return@mapNotNull null
             val shot = readShot(uri, file, signal)?.takeIf { it !== NOT_A_SCREENSHOT } ?: return@mapNotNull null
             if (PrivateScreens.current?.excludes(shot.localDateTime, shot.offset, file.modifiedMs) == true) return@mapNotNull null

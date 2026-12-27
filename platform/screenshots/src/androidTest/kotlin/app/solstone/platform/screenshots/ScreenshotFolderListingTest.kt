@@ -499,6 +499,24 @@ class ScreenshotFolderListingTest {
         assertEquals(HistoryChoice.ALL, saved.history)
     }
 
+    @Test fun aSetupMakesWayForANewPairing() {
+        enabled = false
+        val isReset = AtomicReference<Boolean>()
+        val reset = Thread { isReset.set(session.restartFirstSetup()) }
+        manyFiles {
+            reset.start()
+            waitUntil("the new pairing waits") { reset.state == Thread.State.TIMED_WAITING }
+        }
+        startWith(prior.copy(confirmed = false, frozen = emptySet(), staged = emptyList()))
+        val wasOn = AtomicReference(false)
+        session.setListener { if (session.ui.enabled) wasOn.set(true) }
+        session.confirm()
+        waitUntil("the new pairing") { isReset.get() != null }
+        assertEquals(true, isReset.get())
+        assertTrue(session.runCheckBlocking())
+        assertFalse(wasOn.get() || session.ui.confirmed)
+    }
+
     @Test fun offDoesntWaitForAJournalThatDoesntAnswer() {
         startWith(prior.copy(staged = emptyList()))
         val asked = CountDownLatch(1)

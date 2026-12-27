@@ -275,7 +275,7 @@ class FoldersSession(
     )
 
     init {
-        engine.calledAway = { CalledAway(choice = checks.hasWaitingChoice, stopping = checks.isPutAway) }
+        engine.calledAway = { CalledAway(choice = checks.hasWaitingChoice, stopping = checks.mustMakeWay) }
     }
 
     fun photoIoSnapshot(): PhotoIoSnapshot = photoCounters.snapshot()
@@ -673,7 +673,7 @@ class FoldersSession(
                 }
             }
             // It made way for a later choice. If the app isn't ended after all, it goes on after that one,
-            // unless that one changed what this folder was set up with.
+            // unless that one changed what this folder was set up with or was a new pairing.
             ConfirmResult.Stopped -> checks.submit {
                 if (engine.folderById(folderId)?.setupChoices() == before) confirmLocked(folderId, span)
             }
@@ -683,7 +683,8 @@ class FoldersSession(
         schedulePendingPhotoProbesAsync()
     }
 
-    private fun FolderRecord.setupChoices() = Triple(mode == FolderMode.SETTING_UP, kinds, selectedSpan)
+    private fun FolderRecord.setupChoices(): List<Any?> =
+        listOf(mode == FolderMode.SETTING_UP, kinds, selectedSpan, engine.photoAuthEpoch(id))
 
     /** A preview that made way for a waiting choice is made after it. */
     private fun previewLocked(folderId: String, span: FolderSpan): Pair<PreviewSummary, List<EstimateItem>>? {
