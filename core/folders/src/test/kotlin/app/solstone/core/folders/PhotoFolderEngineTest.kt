@@ -563,6 +563,35 @@ class PhotoFolderEngineTest {
         assertTrue(seg3.events.any { it.relPath == "photo2.jpg" && it.delivery == DeliveryMode.METADATA_ONLY })
     }
 
+    /** A folder with a template note and three cloud-only photos, and a place where [there] is with the same note. */
+    private fun countsAsTheSameWithCloudOnlyPhotos(there: List<String>): Boolean {
+        val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+        val fs = TestPhotoFs()
+        val engine = FolderEngine(File(tempDir(), "ledger.json"), fs, clock)
+        engine.setJournalSupportsFolderPhotos(true)
+        val chosen = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FWork"
+        for ((tree, photos) in listOf(PRIMARY_MIXED_TREE to listOf("a.jpg", "b.jpg", "c.jpg"), chosen to there)) {
+            fs.put(tree, "template.md", "# Day\n".toByteArray(), modifiedMs = clock.nowMs() - 600_000L)
+            for (name in photos) {
+                fs.put(tree, name, ByteArray(4096), modifiedMs = clock.nowMs() - 600_000L, resident = false, isPlaceholder = true)
+            }
+        }
+        val id = (engine.beginSetup(PRIMARY_MIXED_TREE, "Work", "Work", "primary:Work") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+        runPendingPhotoProbes(engine, TestPhotoEdge(fs))
+        return engine.regrantAccess(id, chosen)
+    }
+
+    @Test
+    fun oneSharedTemplateBesideCloudOnlyPhotosDoesntMakeAnotherFolderTheSame() {
+        assertFalse(countsAsTheSameWithCloudOnlyPhotos(there = listOf("x.jpg", "y.jpg", "z.jpg")))
+    }
+
+    @Test
+    fun itsOwnCloudOnlyPhotosDontKeepAMovedFolderFromBeingTheSame() {
+        assertTrue(countsAsTheSameWithCloudOnlyPhotos(there = listOf("a.jpg", "b.jpg", "c.jpg")))
+    }
+
     @Test
     fun optInFolderPhotosDowngradesPreQueuedLegacyPhotoContentEvents() {
         val dir = tempDir()

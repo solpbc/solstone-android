@@ -3107,7 +3107,12 @@ class FolderNoteChangesTest {
     }
 
     /** Whether a folder set up with [files] counts as the one with the files [there]. An `old-` file is from before its range. */
-    private fun countsAsTheSame(files: Set<String>, there: Set<String>, kinds: FolderKinds = FolderKinds()): Boolean {
+    private fun countsAsTheSame(
+        files: Set<String>,
+        there: Set<String>,
+        kinds: FolderKinds = FolderKinds(),
+        unreadThere: Set<String> = emptySet(),
+    ): Boolean {
         val now = 1_795_689_600_000L
         val fs = FakeFolderFs()
         val engine = FolderEngine(tempLedger(), fs, TestClock(now))
@@ -3123,6 +3128,7 @@ class FolderNoteChangesTest {
         assertTrue(engine.setKinds(id, kinds))
         assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
         val readBefore = fs.hashes + fs.reads.size
+        fs.unread = unreadThere
         return engine.regrantAccess(id, chosen).also { assertEquals(readBefore, fs.hashes + fs.reads.size) }
     }
 
@@ -3131,6 +3137,11 @@ class FolderNoteChangesTest {
     @Test
     fun oneSharedTemplateDoesntMakeAnotherFolderTheSame() {
         assertFalse(countsAsTheSame(setOf("template.md"), there = setOf("template.md", "a.md", "b.md")))
+    }
+
+    @Test
+    fun oneSharedTemplateBesideFilesThatCantBeListedDoesntMakeAnotherFolderTheSame() {
+        assertFalse(countsAsTheSame(setOf("template.md"), there = setOf("template.md"), unreadThere = threeNotes))
     }
 
     @Test

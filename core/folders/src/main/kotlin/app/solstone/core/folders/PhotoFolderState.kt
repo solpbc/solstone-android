@@ -833,11 +833,14 @@ class PhotoFolderState(
     private fun heldOutPaths(): Set<String> =
         preOptInExcluded.filterNot { it.isGone }.mapTo(HashSet()) { it.relPath }
 
+    /** The paths of the photos in the collection or held out of it. */
+    fun knownPaths(): Set<String> = heldOutPaths() + items.values.map { it.relPath }
+
     fun hasHeldOutPhotoHistory(): Boolean = inventoryOwed || preOptInExcluded.any { !it.isGone }
 
     /** Holds out photos that are there and couldn't be read. Returns `true` if persisted state changed. */
     fun holdOutUnread(photos: List<PreOptInEntry>): Boolean {
-        val known = heldOutPaths() + items.values.map { it.relPath }
+        val known = knownPaths()
         return preOptInExcluded.addAll(photos.filter { it.relPath !in known })
     }
 

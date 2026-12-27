@@ -1141,6 +1141,8 @@ class FolderEngine(
      * Whether more than half of the files a folder last had are in another one, unchanged and at the
      * same paths. The same name alone says nothing, because many folders have a `todo.md`. They also have
      * to be more than half of what it would take in there, because one may be a template many folders have.
+     * One there that can't be compared yet, such as a photo that is only in the cloud, counts as another
+     * file unless the folder knows its path.
      */
     private fun hasMovedTo(folder: FolderRecord, treeUri: String): Boolean {
         val walk = fs.walk(treeUri) as? WalkOutcome.Ok ?: return false
@@ -1166,7 +1168,11 @@ class FolderEngine(
         if (unchanged * 2 <= known.size) return false
         // Older files left out at setup are known too, so they count on both sides.
         val takenIn = walk.files.filter { it.sizeBytes > 0L && couldTakeIn(it.metadata.extension, folder.kinds, supported) }
-        return takenIn.isEmpty() || takenIn.count { it.relPath in alike } * 2 > takenIn.size
+        val knownPaths = folder.files.keys + photoStates[folder.id]?.knownPaths().orEmpty()
+        val notCompared = (walk.unreadTimes.keys + walk.photoPlaceholders.map { it.relPath })
+            .count { it !in knownPaths && couldTakeIn(extensionLower(it), folder.kinds, supported) }
+        val total = takenIn.size + notCompared
+        return total == 0 || takenIn.count { it.relPath in alike } * 2 > total
     }
 
     /**
