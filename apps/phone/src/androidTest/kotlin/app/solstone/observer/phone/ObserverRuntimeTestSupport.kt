@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.KeyEvent
 import android.view.inspector.WindowInspector
+import android.webkit.WebView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,6 +36,7 @@ import app.solstone.platform.persistence.room.openSolstonePersistenceDatabase
 import app.solstone.platform.work.SyncDrainGate
 import app.solstone.platform.work.syncStores
 import app.solstone.testing.JournalLoopbackStandIn
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -59,6 +61,23 @@ internal fun pressSystemBackWhenFocused(activity: Activity, dialog: Boolean = fa
     }
     instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
     instrumentation.waitForIdleSync()
+}
+
+/**
+ * A finished load can still be waiting for its first draw. This answers once the page as it is now is ready for
+ * the next draw. Hand it to `composeRule.waitUntil`: showing the page can depend on Compose moving on.
+ */
+internal fun webViewReadyToDraw(webView: WebView): () -> Boolean {
+    val ready = CountDownLatch(1)
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        webView.postVisualStateCallback(
+            0,
+            object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = ready.countDown()
+            },
+        )
+    }
+    return { ready.count == 0L }
 }
 
 internal fun resetObserverRuntime() {

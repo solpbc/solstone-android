@@ -268,6 +268,7 @@ class JournalOutsideLinkRuntimeTest {
             ready
         }
         val webView = findDialogWebView() ?: error("WebView not found in dialog")
+        composeRule.waitUntil(10_000, webViewReadyToDraw(webView))
         instrumentation.runOnMainSync {
             webView.requestFocus()
             val x = webView.width / 2f
