@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
+    "android.pairing.approval.abandon" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e6162616e646f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start pairing over?"))),
     "android.pairing.approval.abandonbody" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e6162616e646f6e626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "starting over clears this unfinished pairing here. you'll need a new link from your journal."))),
     "android.pairing.approval.again" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair again"))),
     "android.pairing.approval.checking" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e636865636b696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking the connection…"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages11(): Map<String, PhoneMessage> = mapOf(
     "android.phone.already.home" to PhoneMessage("m616e64726f69642e70686f6e652e616c72656164792e686f6d65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "already on home"))),
     "android.phone.audio" to PhoneMessage("m616e64726f69642e70686f6e652e617564696f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "audio"))),
     "android.phone.calendar" to PhoneMessage("m616e64726f69642e70686f6e652e63616c656e646172", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "calendar"))),
-    "android.phone.cancel" to PhoneMessage("m616e64726f69642e70686f6e652e63616e63656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "cancel"))),
 )

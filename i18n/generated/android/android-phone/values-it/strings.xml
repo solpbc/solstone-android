@@ -475,6 +475,7 @@
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"passa alla voce"</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"lo elimina da questo dispositivo, quindi non arriverà nel tuo diario. non puoi annullare questa azione."</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"li elimina da questo dispositivo, quindi non arriveranno nel tuo diario. non puoi annullare questa azione."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e6661696c6564">"couldn't confirm that everything you chose was deleted."</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"eliminare questo glow?"</string>
   <plurals name="m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74">
     <item quantity="one">"eliminare ⁨%1$s⁩ glow?"</item>

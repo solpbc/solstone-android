@@ -2768,6 +2768,7 @@ android.glow.state.send.conflict.count =
         [one] { $count } glow couldn't be added to your journal and stayed on this device.
        *[other] { $count } glows couldn't be added to your journal and stayed on this device.
     }
+android.glow.remove.failed = couldn't confirm that everything you chose was deleted.
 android.glow.remove.title = delete this glow?
 android.glow.remove.title.count = { $count ->
     [one] delete { $count } glow?

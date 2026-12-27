@@ -1,0 +1,16 @@
+{
+  "description": "Inline error after deleting one or more refused glows.",
+  "context": "Glow settings on the phone. Deletion may have partly succeeded. Technical details and a help link follow.",
+  "surfaces": [
+    "phone"
+  ],
+  "bundles": [
+    "android-phone"
+  ],
+  "arguments": [],
+  "format_intent": "text",
+  "max_length": 200,
+  "source_revision": "ed2f7d7a55eb69e2d65540ada7704ab33f79e8efcab50acdc1eb2d0122acc6bb",
+  "risk": "routine",
+  "auto_merge": true
+}

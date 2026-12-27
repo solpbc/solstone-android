@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
+    "android.glow.settings.scene.heading" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scene"))),
     "android.glow.settings.scene.stars" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e7374617273", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "stars"))),
     "android.glow.settings.sensitivity.heading" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "voice sensitivity"))),
     "android.glow.settings.sensitivity.help" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e73656e73697469766974792e68656c70", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "how strongly the scene responds to a quiet voice."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages6(): Map<String, PhoneMessage> = mapOf(
     "android.import.line.label.refusaltext.line.reason" to PhoneMessage("m616e64726f69642e696d706f72742e6c696e652e6c6162656c2e7265667573616c746578742e6c696e652e726561736f6e", listOf(PhoneArgument("label", "string", ""), PhoneArgument("reason", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s: %2\$s"))),
     "android.import.moreimports" to PhoneMessage("m616e64726f69642e696d706f72742e6d6f7265696d706f727473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "more imports"))),
     "android.import.moreimports.subline" to PhoneMessage("m616e64726f69642e696d706f72742e6d6f7265696d706f7274732e7375626c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "guides, options, and import history in your journal"))),
-    "android.import.note.incomplete" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f74652e696e636f6d706c657465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this note has missing or unreadable attachments. include all the attachments and try again."))),
 )

@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
+    "android.journalmark.connecting" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e6e656374696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connecting…"))),
     "android.journalmark.continue.anyway" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e616e79776179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue anyway"))),
     "android.journalmark.continue.pairing.without.verifying.journal" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e74696e75652e70616972696e672e776974686f75742e766572696679696e672e6a6f75726e616c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "continue pairing without verifying the journal mark"))),
     "android.journalmark.couldn.t.disconnect.phone.try" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f756c646e2e742e646973636f6e6e6563742e70686f6e652e747279", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't disconnect this device. try again."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages9(): Map<String, PhoneMessage> = mapOf(
     "android.migration.journal.doesn.t.support.move" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6a6f75726e616c2e646f65736e2e742e737570706f72742e6d6f7665", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal doesn't support this move yet. anything waiting to send stays on this device. update your journal, then try again."))),
     "android.migration.journal.hasn.t.confirmed.result" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6a6f75726e616c2e6861736e2e742e636f6e6669726d65642e726573756c74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your journal hasn't confirmed the result yet."))),
     "android.migration.journal.update.needed" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6a6f75726e616c2e7570646174652e6e6565646564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "journal update needed"))),
-    "android.migration.no.other.paired.devices" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6e6f2e6f746865722e7061697265642e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no other paired devices"))),
 )

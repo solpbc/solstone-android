@@ -409,6 +409,7 @@
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"음성으로 전환"</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"이 glow를 이 기기에서 삭제하므로 내 저널에 도착하지 않습니다. 되돌릴 수 없습니다."</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"이 glow들을 이 기기에서 삭제하므로 내 저널에 도착하지 않습니다. 되돌릴 수 없습니다."</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e6661696c6564">"couldn't confirm that everything you chose was deleted."</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"이 glow를 삭제하시겠습니까?"</string>
   <plurals name="m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74">
     <item quantity="other">"glow ⁨%1$s⁩개를 삭제하시겠습니까?"</item>

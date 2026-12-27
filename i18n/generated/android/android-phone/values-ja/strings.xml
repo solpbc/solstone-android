@@ -409,6 +409,7 @@
   <string name="m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179">"音声に切り替える"</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e626f6479">"このデバイスから削除するため、ジャーナルには届きません。この操作は取り消せません。"</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79">"このデバイスから削除するため、ジャーナルには届きません。この操作は取り消せません。"</string>
+  <string name="m616e64726f69642e676c6f772e72656d6f76652e6661696c6564">"couldn't confirm that everything you chose was deleted."</string>
   <string name="m616e64726f69642e676c6f772e72656d6f76652e7469746c65">"このglowを削除しますか？"</string>
   <plurals name="m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74">
     <item quantity="other">"⁨%1$s⁩件のglowを削除しますか？"</item>

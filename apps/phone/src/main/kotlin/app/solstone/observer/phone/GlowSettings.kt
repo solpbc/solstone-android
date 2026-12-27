@@ -28,6 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import app.solstone.observer.formfactor.phone.SUPPORT_SITE_URL
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -207,7 +209,7 @@ internal fun glowBinding(
                 title = { Text(glowText("settings.title")) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        if (conflicts.isNotEmpty()) GlowConflicts(conflicts, glow::discardConflicts)
+                        key(peer) { GlowConflicts(conflicts, glow::discardConflicts) }
                         when {
                             Build.VERSION.SDK_INT < 30 -> {
                                 Text(glowText("state.android.os.floor"))
@@ -296,11 +298,22 @@ internal fun glowDeleteConfirmBody(count: Int): String =
 
 /** No retry: the journal has already answered, and sending the same glow again gets the same answer. */
 @Composable
-private fun GlowConflicts(refused: Set<String>, discard: (Set<String>) -> Unit) {
+internal fun GlowConflicts(refused: Set<String>, discard: (Set<String>, (String?) -> Unit) -> Unit) {
+    var failure by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf(false) }
+    failure?.let { detail ->
+        val links = LocalUriHandler.current
+        var expanded by remember(detail) { mutableStateOf(false) }
+        Text(glowText("remove.failed"), color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = { expanded = !expanded }) { Text(phoneText("android.migration.technical.details")) }
+        if (expanded) Text(detail)
+        TextButton(onClick = { links.openUri(SUPPORT_SITE_URL) }) { Text(phoneText("android.shelf.get.help")) }
+    }
+    if (refused.isEmpty()) return
     // The glows the question was asked about. One refused while it is open is not part of the answer.
     var confirming by remember { mutableStateOf<Set<String>?>(null) }
     Text(glowRefusedText(refused.size))
-    TextButton(onClick = { confirming = refused }) { Text(glowDeleteActionText()) }
+    TextButton(enabled = !removing, onClick = { confirming = refused }) { Text(glowDeleteActionText()) }
     confirming?.let { asked -> AlertDialog(
         onDismissRequest = { confirming = null },
         title = { Text(glowDeleteConfirmTitle(asked.size)) },
@@ -308,7 +321,12 @@ private fun GlowConflicts(refused: Set<String>, discard: (Set<String>) -> Unit) 
         confirmButton = {
             TextButton(onClick = {
                 confirming = null
-                discard(asked)
+                removing = true
+                failure = null
+                discard(asked) { detail ->
+                    removing = false
+                    failure = detail
+                }
             }) { Text(glowDeleteActionText(), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = {

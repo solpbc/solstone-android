@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
+    "android.import.there.isn.t.enough.room" to PhoneMessage("m616e64726f69642e696d706f72742e74686572652e69736e2e742e656e6f7567682e726f6f6d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "there isn't enough room on this device"))),
     "android.import.tile.attention.count" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e617474656e74696f6e2e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "%1\$s item", "other" to "%1\$s items"))),
     "android.import.tile.checking" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e636865636b696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "checking file"))),
     "android.import.tile.paused" to PhoneMessage("m616e64726f69642e696d706f72742e74696c652e706175736564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "paused"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages8(): Map<String, PhoneMessage> = mapOf(
     "android.journalmark.cancel.pairing.discard.attempt" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e63616e63656c2e70616972696e672e646973636172642e617474656d7074", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "cancel pairing and discard this attempt"))),
     "android.journalmark.cancel.pairing" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e63616e63656c2e70616972696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "cancel pairing"))),
     "android.journalmark.check.journal.s.mark.didn" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636865636b2e6a6f75726e616c2e732e6d61726b2e6469646e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the check of your journal's mark didn't finish. that doesn't mean the marks disagree."))),
-    "android.journalmark.connecting" to PhoneMessage("m616e64726f69642e6a6f75726e616c6d61726b2e636f6e6e656374696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "connecting…"))),
 )

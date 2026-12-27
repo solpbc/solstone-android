@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
+    "android.push.intake" to PhoneMessage("m616e64726f69642e707573682e696e74616b65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "intake"))),
     "android.push.needs.attention" to PhoneMessage("m616e64726f69642e707573682e6e656564732e617474656e74696f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "needs attention"))),
     "android.push.off" to PhoneMessage("m616e64726f69642e707573682e6f6666", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "off"))),
     "android.push.on" to PhoneMessage("m616e64726f69642e707573682e6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "on"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages13(): Map<String, PhoneMessage> = mapOf(
     "android.setup.computer.sharefailed" to PhoneMessage("m616e64726f69642e73657475702e636f6d70757465722e73686172656661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this device couldn't open the share menu. you can copy the link below."))),
     "android.setup.computer.windows" to PhoneMessage("m616e64726f69642e73657475702e636f6d70757465722e77696e646f7773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "windows"))),
     "android.setup.good.afternoon" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e61667465726e6f6f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good afternoon"))),
-    "android.setup.good.evening" to PhoneMessage("m616e64726f69642e73657475702e676f6f642e6576656e696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "good evening"))),
 )

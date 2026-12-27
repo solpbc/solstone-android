@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
+    "android.source.setting" to PhoneMessage("m616e64726f69642e736f757263652e73657474696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "your setting"))),
     "android.source.shared.also" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e616c736f", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "also on"))),
     "android.source.shared.devices" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e64657669636573", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "from another device", "other" to "from %1\$s other devices"))),
     "android.source.shared.pair" to PhoneMessage("m616e64726f69642e736f757263652e7368617265642e70616972", listOf(PhoneArgument("first", "string", ""), PhoneArgument("second", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "%1\$s · %2\$s"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages17(): Map<String, PhoneMessage> = mapOf(
     "android.technical.held.remove.failed" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't delete this copy right now."))),
     "android.technical.held.remove.title" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e72656d6f76652e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete from this device?"))),
     "android.technical.held.section.note" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e73656374696f6e2e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "copies still held on this device. items with a delete button can be deleted."))),
-    "android.technical.held.unproven.note" to PhoneMessage("m616e64726f69642e746563686e6963616c2e68656c642e756e70726f76656e2e6e6f7465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no longer needs to go to your journal; this copy couldn't be verified for deletion."))),
 )

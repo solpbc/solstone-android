@@ -5944,6 +5944,18 @@
       "selector": null
     },
     {
+      "id": "android.glow.remove.failed",
+      "resource": "m616e64726f69642e676c6f772e72656d6f76652e6661696c6564",
+      "namespace": "android.glow.remove",
+      "owner": "solstone-android",
+      "tombstone": false,
+      "replacement": null,
+      "format_intent": "text",
+      "arguments": [],
+      "protected_slots": [],
+      "selector": null
+    },
+    {
       "id": "android.glow.remove.title",
       "resource": "m616e64726f69642e676c6f772e72656d6f76652e7469746c65",
       "namespace": "android.glow.remove",

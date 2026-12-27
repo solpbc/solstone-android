@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
+    "android.migration.no.other.paired.devices" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e6e6f2e6f746865722e7061697265642e64657669636573", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "no other paired devices"))),
     "android.migration.pair.again" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e706169722e616761696e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "pair again"))),
     "android.migration.replace" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7265706c616365", listOf(PhoneArgument("it", "string", "")), "", "", "", setOf(), mapOf("" to mapOf("other" to "replace \"%1\$s\"?"))),
     "android.migration.replace.selected.device" to PhoneMessage("m616e64726f69642e6d6967726174696f6e2e7265706c6163652e73656c65637465642e646576696365", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "replace the selected device?"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages10(): Map<String, PhoneMessage> = mapOf(
     "android.ownerfacts.line" to PhoneMessage("m616e64726f69642e6f776e657266616374732e6c696e65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "—"))),
     "android.pairing.already.pairing.give.moment" to PhoneMessage("m616e64726f69642e70616972696e672e616c72656164792e70616972696e672e676976652e6d6f6d656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "already pairing. give it a moment."))),
     "android.pairing.app.busy.give.moment" to PhoneMessage("m616e64726f69642e70616972696e672e6170702e627573792e676976652e6d6f6d656e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "the app is busy. give it a moment."))),
-    "android.pairing.approval.abandon" to PhoneMessage("m616e64726f69642e70616972696e672e617070726f76616c2e6162616e646f6e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "start pairing over?"))),
 )

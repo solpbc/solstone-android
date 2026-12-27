@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- if your phone can't confirm that it deleted a glow your journal couldn't take, you'll see what went wrong in glow settings.
 - when you change the text size on your device, the same view of your journal stays open with your edits intact.
 - on some tablets and open foldables, your journal's bottom bar could sit under the gesture bar. now it stays above it.
 

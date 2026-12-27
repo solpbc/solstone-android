@@ -2,6 +2,7 @@
 package app.solstone.core.i18n
 
 internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
+    "android.import.note.incomplete" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f74652e696e636f6d706c657465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this note has missing or unreadable attachments. include all the attachments and try again."))),
     "android.import.note.update" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f74652e757064617465", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this note is saved on this device. update your journal to import it with its attachments."))),
     "android.import.notgoingjournalright" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f74676f696e676a6f75726e616c7269676874", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "not going to your journal right now. each one says why."))),
     "android.import.nothing.changed.may.have.moved" to PhoneMessage("m616e64726f69642e696d706f72742e6e6f7468696e672e6368616e6765642e6d61792e686176652e6d6f766564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "nothing changed. it may have moved on; check the list."))),
@@ -61,5 +62,4 @@ internal fun phoneMessages7(): Map<String, PhoneMessage> = mapOf(
     "android.import.setupscreenshots" to PhoneMessage("m616e64726f69642e696d706f72742e736574757073637265656e73686f7473", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "set up screenshots"))),
     "android.import.something.were.adding.didn.t" to PhoneMessage("m616e64726f69642e696d706f72742e736f6d657468696e672e776572652e616464696e672e6469646e2e74", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "something you were adding didn't finish saving. add it again."))),
     "android.import.state.items.size.share.sheet" to PhoneMessage("m616e64726f69642e696d706f72742e73746174652e6974656d732e73697a652e73686172652e7368656574", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "and %1\$s more", "other" to "and %1\$s more"))),
-    "android.import.there.isn.t.enough.room" to PhoneMessage("m616e64726f69642e696d706f72742e74686572652e69736e2e742e656e6f7567682e726f6f6d", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "there isn't enough room on this device"))),
 )

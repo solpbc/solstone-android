@@ -11,6 +11,13 @@ import kotlin.test.assertTrue
 
 class GlowConflictsCopyTest {
     @Test
+    fun discardFailureUsesTheDiskResultEvenWhenTheListEmpties() {
+        val failure = java.nio.file.FileSystemException("/private/glow", null, "disk full")
+        assertEquals("FileSystemException: disk full", glowDiscardFailure(listOf(failure, failure)))
+        assertEquals(null, glowDiscardFailure(emptyList()))
+    }
+
+    @Test
     fun glowConflictActionsUseDedicatedDeleteCopyDistinctFromImportRemove() {
         assertEquals("android.glow.delete", GLOW_DELETE_ACTION_KEY)
         assertEquals(phoneText("android.glow.delete"), glowDeleteActionText())

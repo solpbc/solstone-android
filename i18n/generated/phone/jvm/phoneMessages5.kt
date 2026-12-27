@@ -45,6 +45,7 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.mode.voice.a11y" to PhoneMessage("m616e64726f69642e676c6f772e6d6f64652e766f6963652e61313179", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "switch to voice"))),
     "android.glow.remove.body" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e626f6479", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this deletes it from this device, so it won't reach your journal. you can't undo this."))),
     "android.glow.remove.body.many" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e626f64792e6d616e79", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "this deletes them from this device, so they won't reach your journal. you can't undo this."))),
+    "android.glow.remove.failed" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e6661696c6564", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "couldn't confirm that everything you chose was deleted."))),
     "android.glow.remove.title.count" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e7469746c652e636f756e74", listOf(PhoneArgument("count", "cardinal", "ungrouped")), "count", "cardinal", "", setOf(), mapOf("" to mapOf("one" to "delete %1\$s glow?", "other" to "delete %1\$s glows?"))),
     "android.glow.remove.title" to PhoneMessage("m616e64726f69642e676c6f772e72656d6f76652e7469746c65", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "delete this glow?"))),
     "android.glow.settings.allow.access" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e616c6c6f772e616363657373", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "allow access"))),
@@ -61,5 +62,4 @@ internal fun phoneMessages5(): Map<String, PhoneMessage> = mapOf(
     "android.glow.settings.mic.label" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e6d69632e6c6162656c", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "microphone"))),
     "android.glow.settings.open.os.settings" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e6f70656e2e6f732e73657474696e6773", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "open settings"))),
     "android.glow.settings.scene.garden" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e67617264656e", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "garden"))),
-    "android.glow.settings.scene.heading" to PhoneMessage("m616e64726f69642e676c6f772e73657474696e67732e7363656e652e68656164696e67", listOf(), "", "", "", setOf(), mapOf("" to mapOf("other" to "scene"))),
 )

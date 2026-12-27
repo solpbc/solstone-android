@@ -47,6 +47,13 @@ internal fun shouldInvalidateKeyedGlowOnStart(
     hadLegacyPairing: Boolean,
 ): Boolean = readOk && !wasInitialized && isEmpty && !peekedPairingPresent && !hadLegacyPairing
 
+// A directory sync can fail after the last conflict has left the list.
+internal fun glowDiscardFailure(failures: List<Throwable>): String? =
+    failures.takeIf { it.isNotEmpty() }?.map { error ->
+        val reason = (error as? java.nio.file.FileSystemException)?.reason ?: error.message
+        listOfNotNull(error.javaClass.simpleName, reason).joinToString(": ")
+    }?.distinct()?.joinToString("\n")
+
 internal class PhoneGlow(private val app: PhoneApplication) {
     val root = app.noBackupFilesDir.resolve("glow")
     val screens = PrivateScreens(root.resolve("visibility"))
@@ -131,11 +138,14 @@ internal class PhoneGlow(private val app: PhoneApplication) {
         }
     }
 
-    fun discardConflicts(confirmed: Set<String>) {
+    fun discardConflicts(confirmed: Set<String>, completed: (String?) -> Unit) {
         io.execute {
-            delivery.discardConflicts(confirmed).forEach {
+            val failures = delivery.discardConflicts(confirmed)
+            failures.forEach {
                 PhoneDiagLog.appendRaw("kind=glow action=discard_failed error=${it.javaClass.simpleName}")
             }
+            val detail = glowDiscardFailure(failures)
+            main.post { completed(detail) }
         }
     }
 
