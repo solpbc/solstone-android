@@ -19,6 +19,7 @@ import app.solstone.core.folders.FolderFileSystem
 import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.MAX_HEADER_READ_BYTES
 import app.solstone.core.folders.PlatformMetadata
+import app.solstone.core.folders.PreOptInEntry
 import app.solstone.core.folders.SUPPORTED_STILL_EXTENSIONS
 import app.solstone.core.folders.WalkOutcome
 import app.solstone.core.folders.WalkedFile
@@ -96,6 +97,7 @@ class AndroidFolderFileSystem(
         }
         var deferredPartials = 0L
         val unreadTimes = LinkedHashMap<String, Long?>()
+        val unreadPhotos = ArrayList<PreOptInEntry>()
         val isLocalExternal = isExternalStorageTreeUri(treeUri)
         val photoPlaceholders = ArrayList<WalkedFile>()
 
@@ -124,6 +126,12 @@ class AndroidFolderFileSystem(
                     val size = doc.file.size
                     val modified = doc.file.modifiedMs
                     val ext = extensionLower(doc.name)
+                    fun noteUnread() {
+                        unreadTimes[relPath] = modified
+                        if (isStillPhotoExt(ext)) {
+                            unreadPhotos.add(PreOptInEntry(relPath, doc.file.documentId, size?.coerceAtLeast(0L) ?: 0L, modified ?: 0L))
+                        }
+                    }
                     if (isVirtualOrPartial) {
                         photoPlaceholders.add(
                             WalkedFile(
@@ -143,7 +151,7 @@ class AndroidFolderFileSystem(
                         return@walk null
                     }
                     if (size == null || size < 0L || modified == null) {
-                        unreadTimes[relPath] = modified
+                        noteUnread()
                         return@walk null
                     }
                     // Filter before rename matching, cached classification and photo planning.
@@ -155,10 +163,10 @@ class AndroidFolderFileSystem(
                         if (cached != false && shouldStop()) throw ListingStopped()
                         val verdict = cached ?: detectScreenshot(uri, doc.file, relPath, signal)
                         when (verdict) {
-                            null -> { unreadTimes[relPath] = modified; return@walk null }
+                            null -> { noteUnread(); return@walk null }
                             true -> {
                                 val bytes = readBytes(treeUri, doc.file.documentId, relPath, SCREENSHOT_MAX_BYTES)
-                                if (bytes == null) { unreadTimes[relPath] = modified; return@walk null }
+                                if (bytes == null) { noteUnread(); return@walk null }
                                 if (privateScreens.excludes(bytes, modified)) return@walk null
                                 if (cached == null) {
                                     screenshotCache.put(treeUri, doc.file.documentId, size, modified, true)
@@ -215,6 +223,7 @@ class AndroidFolderFileSystem(
             complete = complete,
             photoPlaceholders = photoPlaceholders,
             unreadTimes = unreadTimes,
+            listedUnreadPhotos = unreadPhotos,
         )
     }
 

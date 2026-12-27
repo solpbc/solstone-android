@@ -555,7 +555,13 @@ sealed class WalkOutcome {
         val photoPlaceholders: List<WalkedFile> = emptyList(),
         /** The files counted in [unreadable], each with its time when that is known. */
         val unreadTimes: Map<String, Long?> = emptyMap(),
-    ) : WalkOutcome()
+        /** Non-null only after a full enumeration. Never use this to infer removals. */
+        val listedUnreadPhotos: List<PreOptInEntry>? = null,
+    ) : WalkOutcome() {
+        // A path alone cannot follow an older photo across a rename.
+        fun knowsPhotoInventory(): Boolean = complete ||
+            listedUnreadPhotos?.all { it.lastingId != null || it.sizeBytes > 0L } == true
+    }
 
     data object PermissionLost : WalkOutcome()
     data object Missing : WalkOutcome()

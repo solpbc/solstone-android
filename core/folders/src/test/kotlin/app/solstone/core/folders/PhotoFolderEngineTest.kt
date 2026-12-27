@@ -105,6 +105,9 @@ private class TestPhotoFs : FolderFileSystem {
             complete = walkComplete && unread.isEmpty(),
             photoPlaceholders = placeholders,
             unreadTimes = unread.associateWith { null },
+            listedUnreadPhotos = if (!walkComplete) null else entries.filter { it.relPath in unread }.map {
+                PreOptInEntry(it.relPath, it.documentId, it.bytes.size.toLong(), it.modifiedMs)
+            },
         )
     }
 
@@ -3718,6 +3721,56 @@ class PhotoFolderEngineTest {
             folder.open(true)
             folder.save("d.jpg", "jpeg dddd", docId = "4")
             assertEquals(listOf("d.jpg"), folder.newPhotos())
+        }
+    }
+
+    @Test
+    fun persistedPathOnlyExclusionGainsIdentityBeforeInventorySettles() {
+        for (stable in listOf(true, false)) {
+            val folder = ChoicesFolder(photoChoicesOn = false)
+            folder.open(true)
+            val id = if (stable) "old" else "primary:Work/old.jpg"
+            folder.save("old.jpg", "older", docId = id)
+            folder.fs.unread = setOf("old.jpg")
+            folder.fs.walkComplete = false
+            assertTrue(folder.engine.optInFolderPhotos(folder.id))
+            val prior = folder.state
+            assertTrue(prior.inventoryOwed)
+            prior.preOptInExcluded.clear()
+            prior.preOptInExcluded.add(PreOptInEntry("old.jpg"))
+            assertTrue(prior.saveToFile(folder.stateFile))
+
+            folder.open(true)
+            folder.fs.walkComplete = true
+            assertEquals(emptyList<String>(), folder.newPhotos())
+            folder.open(true)
+            assertFalse(folder.state.inventoryOwed)
+            folder.rename("old.jpg", "renamed.jpg")
+            folder.fs.unread = emptySet()
+            folder.save("new.jpg", "new", docId = "new")
+            assertEquals(listOf("new.jpg"), folder.newPhotos())
+        }
+    }
+
+    @Test
+    fun listedUnreadOlderPhotoDoesNotHoldBackLaterPhotos() {
+        for (partial in listOf(false, true)) {
+            val folder = ChoicesFolder(photoChoicesOn = false)
+            folder.open(true)
+            folder.save("old.jpg", "older", docId = "old")
+            folder.fs.unread = setOf("old.jpg")
+            folder.fs.walkComplete = !partial
+            assertTrue(folder.engine.optInFolderPhotos(folder.id))
+            if (partial) {
+                folder.fs.walkComplete = true
+                assertEquals(emptyList<String>(), folder.newPhotos())
+            }
+            folder.open(true)
+            folder.save("new.jpg", "new", docId = "new")
+            assertEquals(listOf("new.jpg"), folder.newPhotos())
+            folder.rename("old.jpg", "renamed.jpg")
+            folder.fs.unread = emptySet()
+            assertEquals(listOf("new.jpg"), folder.newPhotos())
         }
     }
 
