@@ -45,6 +45,9 @@ private class FakeFolderFs(
     var unreadableCount: Long = 0L
     var deferredPartials: Long = 0L
     var walkComplete: Boolean = true
+
+    /** Files that are listed without a size or time. */
+    var unread = emptySet<String>()
     var screenshotProbeCount: Int = 0
     val screenshotProbedPaths = ArrayList<String>()
     val failScreenshotPaths = HashSet<String>()
@@ -93,7 +96,7 @@ private class FakeFolderFs(
         val entries = trees[treeUri]?.values.orEmpty()
         val files = entries.mapNotNull { e ->
             val name = e.relPath.substringAfterLast('/')
-            if (isJunkEntry(name) || isPartialDownload(name)) return@mapNotNull null
+            if (isJunkEntry(name) || isPartialDownload(name) || e.relPath in unread) return@mapNotNull null
             WalkedFile(
                 relPath = e.relPath,
                 documentId = e.documentId,
@@ -117,7 +120,8 @@ private class FakeFolderFs(
             files = files,
             unreadable = unreadableCount,
             deferredPartials = deferredPartials,
-            complete = walkComplete,
+            complete = walkComplete && unread.isEmpty(),
+            unreadTimes = unread.associateWith { null },
         )
     }
 
@@ -190,12 +194,12 @@ private class FakeFolderFs(
     }
 }
 
-class FolderCoreTest {
-    private fun tempLedger(): File = File.createTempFile("folder-ledger-", ".json").apply {
-        delete()
-        deleteOnExit()
-    }
+private fun tempLedger(): File = File.createTempFile("folder-ledger-", ".json").apply {
+    delete()
+    deleteOnExit()
+}
 
+class FolderCoreTest {
     @Test
     fun partialsAndJunkAreFilteredDeterministically() {
         assertTrue(isPartialDownload("archive.tar.xz.part"))
@@ -3086,5 +3090,41 @@ class FolderNoteChangesTest {
         assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
         engine.scanAll()
         assertEquals(listOf("copied.md"), engine.folderById(id)!!.pending.map { it.relPath })
+    }
+
+    @Test
+    fun aFileThatCouldntBeReadAtSetupGoesByTheDaysChosenThen() {
+        for (choosesMoreLater in listOf(false, true)) {
+            val now = 1_795_689_600_000L
+            val fs = FakeFolderFs()
+            val tree = "content://tree/primary:Drop"
+            val engine = FolderEngine(tempLedger(), fs, TestClock(now))
+            val id = (engine.beginSetup(tree, "Drop", "Drop", "primary:Drop") as BeginSetupResult.Started).folderId
+            // Everything was chosen before it was turned off, and only today when it was turned on again.
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+            assertTrue(engine.turnOffFolder(id) && engine.turnOnFolder(id))
+            fs.put(tree, "older.md", "older\n".toByteArray(), now - 172_800_000L)
+            fs.unread = setOf("older.md")
+            assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+            engine.scanAll()
+            if (choosesMoreLater) assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+
+            fs.unread = emptySet()
+            engine.scanAll()
+            assertEquals(
+                if (choosesMoreLater) listOf("older.md") else emptyList<String>(),
+                engine.folderById(id)!!.pending.map { it.relPath },
+            )
+        }
+    }
+
+    @Test
+    fun anUploadIsOutOfDateOnceAFileInItGoesAsDetailsOnly() = with(NoteFolder("one\n")) {
+        save("b.md", "two\n")
+        nextWindow()
+        val picked = next()
+        assertTrue(engine.isStillWaiting(picked))
+        val detailsOnly = picked.events.map { it.copy(delivery = DeliveryMode.METADATA_ONLY) }
+        assertFalse(engine.isStillWaiting(picked.copy(events = detailsOnly)))
     }
 }

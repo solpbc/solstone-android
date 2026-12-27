@@ -275,11 +275,16 @@ private val WalkedPhotoFile.lastingId: String? get() = lastingIdOf(documentId, r
 data class PreOptInEntry(
     val relPath: String,
     val documentId: String? = null,
-    /** Rules out files that can't be this one. It never says that one is. */
+    /** 0 for one that couldn't be read yet. */
     val sizeBytes: Long = 0L,
     val modifiedMs: Long = 0L,
+    /** It isn't in the folder now. Its name is free, but it stays out if it comes back as it was. */
+    val isGone: Boolean = false,
 ) {
     val lastingId: String? get() = lastingIdOf(documentId, relPath)
+
+    fun isAsWas(file: WalkedPhotoFile): Boolean =
+        sizeBytes <= 0L || (sizeBytes == file.sizeBytes && modifiedMs == file.mtimeMs)
 
     fun toJsonMap(): Map<String, Any?> = linkedMapOf<String, Any?>(
         "rel_path" to relPath,
@@ -287,6 +292,7 @@ data class PreOptInEntry(
         "modified_ms" to modifiedMs,
     ).apply {
         documentId?.let { put("document_id", it) }
+        if (isGone) put("gone", true)
     }
 
     companion object {
@@ -301,6 +307,7 @@ data class PreOptInEntry(
                 documentId = asJsonString(map["document_id"]),
                 sizeBytes = asJsonLong(map["size_bytes"]) ?: 0L,
                 modifiedMs = asJsonLong(map["modified_ms"]) ?: 0L,
+                isGone = asJsonBoolean(map["gone"]) ?: false,
             )
         }
     }
@@ -863,9 +870,20 @@ class PhotoFolderState(
     }
 
     fun isPreOptInExcluded(relPath: String): Boolean =
-        preOptInExcluded.any { it.relPath == relPath }
+        preOptInExcluded.any { it.relPath == relPath && !it.isGone }
 
-    fun hasHeldOutPhotoHistory(): Boolean = inventoryOwed || preOptInExcluded.isNotEmpty()
+    private fun heldOutPaths(): Set<String> =
+        preOptInExcluded.filterNot { it.isGone }.mapTo(HashSet()) { it.relPath }
+
+    fun hasHeldOutPhotoHistory(): Boolean = inventoryOwed || preOptInExcluded.any { !it.isGone }
+
+    /** Holds out photos that are there and couldn't be read. Returns `true` if persisted state changed. */
+    fun holdOutUnread(relPaths: List<String>): Boolean {
+        val known = heldOutPaths() + items.values.map { it.relPath }
+        val unread = relPaths.filterTo(LinkedHashSet()) { it !in known }
+        preOptInExcluded.removeAll { it.relPath in unread }
+        return preOptInExcluded.addAll(unread.map { PreOptInEntry(it) })
+    }
 
     fun hasItemsProbedWithoutMediaLocation(): Boolean =
         items.values.any { it.probedWithoutMediaLocation }
@@ -899,7 +917,7 @@ class PhotoFolderState(
             item.documentId?.let { byDocId[it] = item }
         }
         val renameBySig = buildUniqueTrackedRenameMap(photoFiles, completeListing)
-        val preOptInPaths = preOptInExcluded.mapTo(HashSet(preOptInExcluded.size)) { it.relPath }
+        val preOptInPaths = heldOutPaths()
 
         val probes = ArrayList<PhotoMetadataProbeRequest>()
         for (file in photoFiles) {
@@ -992,7 +1010,7 @@ class PhotoFolderState(
         }
 
         val renameBySig = buildUniqueTrackedRenameMap(photoFiles, completeListing)
-        val preOptInPaths = preOptInExcluded.mapTo(HashSet(preOptInExcluded.size)) { it.relPath }
+        val preOptInPaths = heldOutPaths()
         val byPath = HashMap<String, String>(items.size)
         val byDocId = HashMap<String, String>(items.size)
         for (item in items.values) {
@@ -1321,10 +1339,10 @@ class PhotoFolderState(
      *
      * One keeps its place through renames, and a new file under its old name is free only when the
      * listing shows the old one as another photo. A [completeListing] missed nothing, so one that is
-     * gone from it frees its name.
+     * gone from it frees its name for any file but itself.
      */
     fun followHeldOut(walked: List<WalkedPhotoFile>, completeListing: Boolean): Boolean {
-        if (!hasHeldOutPhotoHistory()) return false
+        if (!inventoryOwed && preOptInExcluded.isEmpty()) return false
         val tracked = items.values.mapTo(HashSet()) { it.relPath }
         val at = walked.associateBy { it.relPath }
         val byId = HashMap<String, MutableList<WalkedPhotoFile>>()
@@ -1336,27 +1354,45 @@ class PhotoFolderState(
         }
         // The sizes of those that went missing, and whether one could be back with another id.
         val lost = HashMap<Long, Boolean>()
+        // Their sizes and times. Not every provider keeps an id through a rename.
+        val lostAsWas = HashSet<Pair<Long, Long>>()
+        val gone = ArrayList<PreOptInEntry>()
         for (entry in preOptInExcluded) {
             val id = entry.lastingId
             val here = at[entry.relPath]
             // More than one name can be the same file. Any of them may be the old one.
             val found = id?.let { byId[it] }.orEmpty()
             found.forEach(::hold)
+            if (entry.isGone) {
+                when {
+                    found.isNotEmpty() -> Unit
+                    here != null && entry.isAsWas(here) -> hold(here)
+                    else -> {
+                        gone.add(entry)
+                        if (entry.sizeBytes > 0L) lostAsWas.add(entry.sizeBytes to entry.modifiedMs)
+                    }
+                }
+                continue
+            }
             // An original kept beside an edited photo, under a name that isn't a photo's, leaves the
             // name to the edit of the same photo.
             val isElsewhere = found.none { it.relPath == entry.relPath } &&
                 found.any { isStillPhotoExt(it.extension) }
             // Its name may be there with another file under it.
             if (found.isEmpty() && entry.sizeBytes > 0L &&
-                (here == null || here.lastingId != null || here.sizeBytes != entry.sizeBytes)
+                (here == null || here.lastingId != null || !entry.isAsWas(here))
             ) {
                 lost[entry.sizeBytes] = lost[entry.sizeBytes] == true || id == null
+                lostAsWas.add(entry.sizeBytes to entry.modifiedMs)
             }
             when {
                 isElsewhere && (here == null || here.lastingId != null) -> Unit
                 // Saved in place as a new file: follow that one from here.
-                here != null && (completeListing || id == null || here.lastingId == id) -> hold(here)
-                here == null && found.isEmpty() && completeListing -> Unit
+                here != null && (completeListing || id == null || here.lastingId == id) -> {
+                    hold(here)
+                    if (found.isEmpty() && !entry.isAsWas(here)) gone.add(entry.copy(isGone = true))
+                }
+                here == null && found.isEmpty() && completeListing -> gone.add(entry.copy(isGone = true))
                 // The old one may be somewhere this listing missed. Follow both.
                 else -> {
                     here?.let(::hold)
@@ -1364,10 +1400,18 @@ class PhotoFolderState(
                 }
             }
         }
+        val back = HashSet<Pair<Long, Long>>()
         for (file in walked) {
             if (file.relPath in tracked || file.isScreenshot || !isStillPhotoExt(file.extension)) continue
+            val asWas = file.sizeBytes to file.mtimeMs
             val hadNoId = lost[file.sizeBytes]
-            if (inventoryOwed || (hadNoId != null && (hadNoId || file.lastingId == null))) hold(file)
+            val isBack = asWas in lostAsWas
+            if (isBack && (file.relPath to file.lastingId) !in held) back.add(asWas)
+            if (inventoryOwed || isBack || (hadNoId != null && (hadNoId || file.lastingId == null))) hold(file)
+        }
+        for (entry in gone) {
+            if ((entry.sizeBytes to entry.modifiedMs) in back) continue
+            held.putIfAbsent(entry.relPath to entry.lastingId, entry)
         }
 
         val settled = inventoryOwed && completeListing
@@ -1401,7 +1445,7 @@ class PhotoFolderState(
         }
         if (missingTracked.isEmpty()) return emptyMap()
 
-        val preOptInPaths = preOptInExcluded.mapTo(HashSet(preOptInExcluded.size)) { it.relPath }
+        val preOptInPaths = heldOutPaths()
         val unmatchedNew = photoFiles.filter { file ->
             !file.isScreenshot &&
                 !isPhotoLibraryPackagePath(file.relPath) &&

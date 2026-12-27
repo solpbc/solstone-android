@@ -423,13 +423,19 @@ class PhoneShellActivity : ComponentActivity() {
     private var screenshotsPaneState by mutableStateOf(PhoneScreenshotsState())
     private var foldersPaneState by mutableStateOf(PhoneFoldersState())
     private var pendingRegrantFolderId: String? = null
+    /** Picked while the launch was held, for the one after it. */
+    private var heldFolderPick: Uri? = null
     private val foldersPickerLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
     ) { result ->
+        val picked = result.data?.data?.takeIf { result.resultCode == RESULT_OK }
+        if (ageHeld && picked != null) heldFolderPick = picked else handOnFolderPick(picked)
+    }
+    private fun handOnFolderPick(picked: Uri?) {
         val regrantId = pendingRegrantFolderId
         pendingRegrantFolderId = null
         onFolderPicked(
-            picked = result.data?.data?.takeIf { result.resultCode == RESULT_OK },
+            picked = picked,
             regrantFolderId = regrantId,
             add = { uri -> FoldersRuntimes.current?.addFolder(uri) },
             regrant = { id, uri -> FoldersRuntimes.current?.regrantFolder(id, uri) },
@@ -1575,6 +1581,8 @@ class PhoneShellActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString(STATE_PENDING_REGRANT_FOLDER, pendingRegrantFolderId)
+        outState.putString(STATE_HELD_FOLDER_PICK, heldFolderPick?.toString())
         if (ageHeld) {
             outState.putBoolean(STATE_AGE_HELD, true)
             return
@@ -1585,7 +1593,6 @@ class PhoneShellActivity : ComponentActivity() {
             requestInFlight = photoLocationRequestInFlight,
             pendingAction = pendingPhotoLocationAction,
         )
-        outState.putString(STATE_PENDING_REGRANT_FOLDER, pendingRegrantFolderId)
         outState.putBoolean(STATE_TILE_BESIDE, dashboardLock.tileBeside)
         // Turning, unfolding or resizing the screen keeps this activity (the manifest's
         // configChanges), and so does a change of appearance, so an open journal and its
@@ -1648,6 +1655,9 @@ class PhoneShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The app can be stopped while the folder picker is in front, and its next launch can be held.
+        pendingRegrantFolderId = savedInstanceState?.getString(STATE_PENDING_REGRANT_FOLDER)
+        heldFolderPick = savedInstanceState?.getString(STATE_HELD_FOLDER_PICK)?.let(Uri::parse)
         // ⚠ Before anything below can start capture, pairing or a send. A held instance does nothing
         // else in its whole life, and every lifecycle callback below returns early for it.
         if (AgeSignalGate.holdsLaunch(this) {
@@ -1668,8 +1678,6 @@ class PhoneShellActivity : ComponentActivity() {
         val restoredPhotoLoc = restorePendingPhotoLocationState(savedInstanceState)
         photoLocationRequestInFlight = restoredPhotoLoc.requestInFlight
         pendingPhotoLocationAction = restoredPhotoLoc.pendingAction
-        // The app can be stopped while the folder picker is in front.
-        pendingRegrantFolderId = savedInstanceState?.getString(STATE_PENDING_REGRANT_FOLDER)
         refreshPhotoLocationState(notifyFoldersOnGrant = false)
         // The held instance's state is not this one's: after the check clears, start cold.
         val restored = savedInstanceState?.takeUnless { it.getBoolean(STATE_AGE_HELD) }
@@ -1691,6 +1699,10 @@ class PhoneShellActivity : ComponentActivity() {
         ObsidianRuntimes.current?.onForeground(true)
         ScreenshotsRuntimes.current?.onForeground(true)
         FoldersRuntimes.current?.onForeground(true)
+        heldFolderPick?.let { picked ->
+            heldFolderPick = null
+            handOnFolderPick(picked)
+        }
         stores = syncStores(applicationContext)
         pairingViewModel = ViewModelProvider(this)[PhonePairingViewModel::class.java]
         hasCameraPermission = hasCamera()
@@ -4487,6 +4499,7 @@ class PhoneShellActivity : ComponentActivity() {
         private const val ACTION_TILE_LEFT = "app.solstone.observer.phone.action.TILE_LEFT"
         private const val STATE_TILE_BESIDE = "tile_beside"
         private const val STATE_PENDING_REGRANT_FOLDER = "pending_regrant_folder"
+        private const val STATE_HELD_FOLDER_PICK = "held_folder_pick"
 
         private fun isTileLink(raw: String?): Boolean =
             raw != null && android.net.Uri.parse(raw).let { it.scheme == "solstone" && it.host == "tile" }

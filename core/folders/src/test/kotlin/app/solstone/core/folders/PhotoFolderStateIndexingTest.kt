@@ -136,11 +136,22 @@ class PhotoFolderStateIndexingTest {
         assertFalse(state.applyWalkAndProbes("tree://scale", null, files, files, emptyList(), completeListing = true, allowRemote = false))
     }
 
-    /** Files by name and lasting id. With 0 the provider has none and uses the path. */
+    /**
+     * Files by name and lasting id. With 0 the provider has none and uses the path. All have one size and
+     * time, except a big one and a later one.
+     */
     private fun look(vararg files: Pair<String, Int>): List<WalkedPhotoFile> = files.map { (name, id) ->
-        walked(name, if (id == 0) "primary:Trip/$name" else "doc$id", size = if (name == "big.jpg") 60L else 20L)
-            .copy(extension = extensionLower(name))
+        walked(
+            name,
+            if (id == 0) "primary:Trip/$name" else "doc$id",
+            size = if (name == "big.jpg") 60L else 20L,
+            mtime = if (name == "later.jpg") 20_000L else 10_000L,
+        ).copy(extension = extensionLower(name))
     }
+
+    /** The same files, with another one saved at [name]. */
+    private fun List<WalkedPhotoFile>.replaced(name: String): List<WalkedPhotoFile> =
+        map { if (it.relPath == name) it.copy(mtimeMs = 20_000L) else it }
 
     private fun heldOut(vararg files: Pair<String, Int>) = PhotoFolderState().apply {
         optInExistingFolder(look(*files).map { PreOptInEntry(it.relPath, it.documentId, it.sizeBytes, it.mtimeMs) })
@@ -150,18 +161,19 @@ class PhotoFolderStateIndexingTest {
     private fun PhotoFolderState.follow(walked: List<WalkedPhotoFile>, complete: Boolean): List<String> =
         planMetadataProbes(walked, walked, allowRemote = false, completeListing = complete).map { it.relPath }
 
-    private fun PhotoFolderState.held() = preOptInExcluded.map { it.relPath }.distinct().sorted()
+    private fun PhotoFolderState.held() =
+        preOptInExcluded.map { it.relPath }.distinct().filter { isPreOptInExcluded(it) }.sorted()
 
     @Test
     fun aHeldOutPhotoIsFollowedAndItsNameFreedOnlyWhenThatIsCertain() {
         // What a look finds after a.jpg with id 1 was held out, whether it saw everything, and what is
-        // held out after it. Every file here has the same size.
+        // held out after it.
         val cases = listOf(
             Triple(look("a.jpg" to 1), true, listOf("a.jpg")),
             Triple(look("b.jpg" to 1), true, listOf("b.jpg")),
             Triple(look("b.jpg" to 1, "a.jpg" to 2), true, listOf("b.jpg")),
             // Edited, and saved as a new file beside a really new one.
-            Triple(look("a.jpg" to 2, "b.jpg" to 3), true, listOf("a.jpg")),
+            Triple(look("a.jpg" to 2, "later.jpg" to 3), true, listOf("a.jpg")),
             // The original kept beside its edit, under a name that isn't a photo's.
             Triple(look("a.jpg_original" to 1, "a.jpg" to 2), true, listOf("a.jpg", "a.jpg_original")),
             Triple(look("a.jpg" to 1, "b.jpg" to 1), true, listOf("a.jpg", "b.jpg")),
@@ -172,7 +184,9 @@ class PhotoFolderStateIndexingTest {
             Triple(look("b.jpg" to 0), false, listOf("a.jpg", "b.jpg")),
             Triple(look(), false, listOf("a.jpg")),
             Triple(look(), true, emptyList<String>()),
-            Triple(look("b.jpg" to 2), true, emptyList<String>()),
+            // An id doesn't always last through a rename.
+            Triple(look("b.jpg" to 2), true, listOf("b.jpg")),
+            Triple(look("later.jpg" to 2), true, emptyList<String>()),
         )
         for ((walked, complete, expected) in cases) {
             val state = heldOut("a.jpg" to 1)
@@ -184,10 +198,10 @@ class PhotoFolderStateIndexingTest {
 
     @Test
     fun whereRenamingChangesTheIdBothFilesStayHeldOut() {
-        // A new file at its old name.
+        // A new file of the same size at its old name.
         var state = heldOut("a.jpg" to 0)
-        state.follow(look("a.jpg" to 0, "b.jpg" to 0), complete = true)
-        assertEquals(listOf("a.jpg"), state.held())
+        state.follow(look("a.jpg" to 0, "b.jpg" to 0).replaced("a.jpg"), complete = true)
+        assertEquals(listOf("a.jpg", "b.jpg"), state.held())
         // Gone from its name, so it may be any new photo of its size. One saved after that is new.
         state.follow(look("c.jpg" to 0, "b.jpg" to 0), complete = false)
         assertTrue(state.isPreOptInExcluded("c.jpg"))
@@ -205,6 +219,27 @@ class PhotoFolderStateIndexingTest {
         state = heldOut("a.jpg" to 0)
         state.follow(look("b.jpg" to 1, "a.jpg" to 2), complete = true)
         assertEquals(listOf("a.jpg", "b.jpg"), state.held())
+    }
+
+    @Test
+    fun aHeldOutPhotoThatWasDeletedStaysOutWhenItIsRestored() {
+        for (id in listOf(0, 1)) {
+            fun afterDelete() = heldOut("a.jpg" to id).let {
+                it.follow(look(), complete = true)
+                assertFalse(it.hasHeldOutPhotoHistory())
+                PhotoFolderState.fromJsonText(it.toJsonText())
+            }
+            var state = afterDelete()
+            assertEquals(emptyList<String>(), state.follow(look("a.jpg" to id), complete = true))
+            assertEquals(listOf("a.jpg"), state.held())
+
+            // Its name is free for another photo, also when it is restored beside that one.
+            state = afterDelete()
+            assertEquals(listOf("a.jpg"), state.follow(look("a.jpg" to 2).replaced("a.jpg"), complete = true))
+            val both = look("a.jpg" to 2, "a (1).jpg" to id).replaced("a.jpg")
+            assertEquals(listOf("a.jpg"), state.follow(both, complete = true))
+            assertEquals(listOf("a (1).jpg"), state.held())
+        }
     }
 
     @Test

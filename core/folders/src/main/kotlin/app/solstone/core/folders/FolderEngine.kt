@@ -13,7 +13,10 @@ import java.util.TreeSet
 
 private const val SETTLE_MS = 2_000L
 
-/** The size kept for a file that is held out as older than the choice before it could be read. */
+/**
+ * The size kept for a file that is held out before it could be read. The time kept with it is where the
+ * chosen days start, which says whether it is older once it can be.
+ */
 private const val UNREAD_SIZE = -1L
 private const val PHOTO_RETRY_BACKOFF_MS = 15_000L
 private val RETRY_MS = longArrayOf(30_000L, 120_000L, 300_000L, 900_000L, 1_800_000L)
@@ -47,6 +50,8 @@ data class PendingPhotoWalk(
     val completeListing: Boolean,
     val allowRemote: Boolean,
     val authEpoch: Long = 0L,
+    /** Photos that are there and couldn't be read. */
+    val unreadPhotos: List<String> = emptyList(),
 )
 
 /** Snapshot handed to out-of-lock photo wanted preparation. */
@@ -1201,6 +1206,13 @@ class FolderEngine(
         )
 
         val wasSettingUp = folder.mode == FolderMode.SETTING_UP
+        for (unread in updated.files.values.filter { it.sizeBytes == UNREAD_SIZE }) {
+            if (wasSettingUp) {
+                updated.files.remove(unread.relPath)
+            } else if (fromMs < unread.modifiedMs) {
+                updated.files[unread.relPath] = unread.copy(modifiedMs = fromMs)
+            }
+        }
         photoSettlingDeadlinesMs.remove(updated.id)
         // A plain rename doesn't bring the file itself.
         val waitingPaths = updated.pending
@@ -1307,7 +1319,7 @@ class FolderEngine(
             val unread = walk.unreadTimes + walk.photoPlaceholders.associate { it.relPath to it.modifiedMs }
             for ((relPath, modifiedMs) in unread) {
                 if (relPath !in updated.files && (modifiedMs ?: Long.MIN_VALUE) < fromMs) {
-                    updated.holdOutOlder(relPath, documentId = null, sizeBytes = UNREAD_SIZE, modifiedMs = 0L)
+                    updated.holdOutOlder(relPath, documentId = null, sizeBytes = UNREAD_SIZE, modifiedMs = fromMs)
                 }
             }
         }
@@ -1639,7 +1651,7 @@ class FolderEngine(
             var tracked = current.files[file.relPath]
             // One that couldn't be read at setup has its time now.
             if (tracked != null && tracked.sizeBytes == UNREAD_SIZE) {
-                if (file.metadata.modifiedMs < (current.spanFromMs ?: Long.MIN_VALUE)) {
+                if (file.metadata.modifiedMs < tracked.modifiedMs) {
                     current.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.modifiedMs)
                     continue
                 }
@@ -2335,6 +2347,9 @@ class FolderEngine(
             completeListing = walk.complete,
             allowRemote = folder.readsRemoteContents(),
             authEpoch = photoAuthEpoch(folder.id),
+            unreadPhotos = walk.unreadTimes.keys.filter {
+                isStillPhotoExt(extensionLower(it)) && !isAndroidScreenshotSubtree(folder.canonicalPath, it)
+            },
         )
     }
 
@@ -2589,7 +2604,7 @@ class FolderEngine(
             return false
         }
         val leavesPhotos = folder.sharedPhotoPathActive() || folder.holdsPhotos()
-        fun PendingEvent.asPicked(): List<Any?> = listOf(id, kind, delivery, contentHash)
+        fun PendingEvent.asPicked(): List<Any?> = listOf(id, kind, this.delivery, contentHash)
         val waiting = folder.pending.mapTo(HashSet()) { it.asPicked() }
         return delivery.events.all { it.asPicked() in waiting && !(leavesPhotos && it.isPhotoContent()) }
     }
@@ -2813,6 +2828,8 @@ class FolderEngine(
         var stateChanged = changed
         if (finalChunk) {
             pendingPhotoWalks.remove(folderId)
+            // The journal is about to be told what is there. What couldn't be read isn't new afterwards.
+            if ((ps.walkPending || !ps.scanCompleted) && ps.holdOutUnread(walk.unreadPhotos)) stateChanged = true
             // It waits for a look, not a complete one: part of a folder may never be readable.
             if (ps.walkPending) {
                 ps.walkPending = false

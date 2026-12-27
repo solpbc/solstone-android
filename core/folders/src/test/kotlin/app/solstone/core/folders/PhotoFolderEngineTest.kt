@@ -48,6 +48,9 @@ private class TestPhotoFs : FolderFileSystem {
     val trees = LinkedHashMap<String, MutableMap<String, FsFile>>()
     val walkOverrides = LinkedHashMap<String, WalkOutcome>()
     var walkComplete = true
+
+    /** Files that are listed without a size or time. */
+    var unread = emptySet<String>()
     var readBytesCalls = 0
     var sha256Calls = 0
     val sha256Paths = ArrayList<String>()
@@ -76,6 +79,7 @@ private class TestPhotoFs : FolderFileSystem {
         val files = ArrayList<WalkedFile>()
         val placeholders = ArrayList<WalkedFile>()
         for (e in entries) {
+            if (e.relPath in unread) continue
             val wf = WalkedFile(
                 relPath = e.relPath,
                 documentId = e.documentId,
@@ -98,8 +102,9 @@ private class TestPhotoFs : FolderFileSystem {
             files = files,
             unreadable = 0L,
             deferredPartials = 0L,
-            complete = walkComplete,
+            complete = walkComplete && unread.isEmpty(),
             photoPlaceholders = placeholders,
+            unreadTimes = unread.associateWith { null },
         )
     }
 
@@ -3683,7 +3688,8 @@ class PhotoFolderEngineTest {
         val folder = ChoicesFolder(photoChoicesOn = false)
         folder.open(true)
         folder.fs.put(PRIMARY_MIXED_TREE, "a.jpg", buildSyntheticJpeg(), folder.clock.nowMs() - DAY_MS)
-        folder.fs.walkComplete = false
+        folder.fs.put(PRIMARY_MIXED_TREE, "b.jpg", buildSyntheticJpeg(), folder.clock.nowMs() - 2L * DAY_MS)
+        folder.fs.unread = setOf("b.jpg")
         assertTrue(folder.engine.optInFolderPhotos(folder.id))
         assertNotNull(folder.engine.nextPhotoFullScan(folder.id, "Pixel"))
         folder.engine.markPhotoFullScanCompleted(folder.id, fakeStatus(folder.id))
@@ -3697,6 +3703,54 @@ class PhotoFolderEngineTest {
         folder.engine.scanAll()
         runPendingPhotoProbes(folder.engine, folder.edge)
         assertEquals(1L, folder.engine.nextPhotoFullScan(folder.id, "Pixel")?.first?.totalItems)
+
+        // The one that couldn't be read is still an older one when it can.
+        assertTrue(folder.offersOlderPhotos)
+        folder.fs.unread = emptySet()
+        assertEquals(emptyList<String>(), folder.newPhotos())
+        assertTrue(folder.state.isPreOptInExcluded("b.jpg"))
+    }
+
+    @Test
+    fun aPhotoThatCouldntBeReadAtSetupIsntNewOnceItCan() {
+        for (isTurnedOnAgain in listOf(false, true)) {
+            val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
+            val fs = TestPhotoFs()
+            val edge = TestPhotoEdge(fs)
+            val engine = FolderEngine(File(tempDir(), "ledger.json"), fs, clock)
+            engine.setJournalSupportsFolderPhotos(true)
+            val id = (engine.beginSetup(PRIMARY_MIXED_TREE, "Trip", "Trip", "primary:Work") as BeginSetupResult.Started).folderId
+            fun put(name: String, days: Long) =
+                fs.put(PRIMARY_MIXED_TREE, name, buildSyntheticJpeg(), clock.nowMs() - days * DAY_MS)
+            fun setUp(photos: Long) {
+                assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+                runPendingPhotoProbes(engine, edge)
+                assertEquals(photos, engine.nextPhotoFullScan(id, "Pixel")!!.first.totalItems)
+                engine.markPhotoFullScanCompleted(id, fakeStatus(id))
+                engine.markPhotoConfigureApplied(id, fakeStatus(id))
+            }
+            fun photosAfterALook(): List<String> {
+                engine.scanAll()
+                runPendingPhotoProbes(engine, edge)
+                return engine.nextPhotoChanges(id).flatMap { it.addedOrUpdated }.map { it.relativePath }
+            }
+
+            put("first.jpg", days = 3L)
+            if (isTurnedOnAgain) {
+                setUp(photos = 1L)
+                engine.turnOffFolder(id)
+                assertTrue(engine.markPhotoTurnOffCompleted(id) && engine.turnOnFolder(id))
+            }
+            put("older.jpg", days = 2L)
+            fs.unread = setOf("older.jpg")
+            setUp(photos = 1L)
+
+            fs.unread = emptySet()
+            assertEquals(emptyList<String>(), photosAfterALook())
+            assertTrue(engine.summaries(false).single().hasHeldOutPhotoHistory)
+            put("new.jpg", days = 1L)
+            assertEquals(listOf("new.jpg"), photosAfterALook())
+        }
     }
 
     @Test
