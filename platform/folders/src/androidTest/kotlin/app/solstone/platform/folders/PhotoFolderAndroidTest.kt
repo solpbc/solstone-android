@@ -5220,6 +5220,38 @@ class PhotoFolderAndroidTest {
     }
 
     @Test
+    fun aFileInUseWaitsForTheNextLookAndOneTheAppMayNotReadGoesByName() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val server = FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false)
+            val id = folder.setUp(session, server)
+            val inUse = AtomicBoolean(true)
+            folder.provider.openHook = { doc ->
+                if (doc.endsWith("open.pdf") && inUse.get()) throw FileNotFoundException("in use")
+                if (doc.endsWith("private.pdf")) throw SecurityException("not allowed")
+            }
+            for (name in listOf("open.pdf", "private.pdf")) {
+                folder.provider.put("primary:DCIM/Trip/$name", name, "application/pdf", name.toByteArray(), folder.clock.now, flags = 0)
+            }
+            folder.clock.now += 5_000L
+            session.checkNow(id)
+            waitUntil("the one that can't be read") { session.ui.pendingCount == 1 }
+            inUse.set(false)
+            session.checkNow(id)
+            waitUntil("both") { session.ui.pendingCount == 2 }
+            folder.clock.now += 400_000L
+            assertEquals(FolderStageResult.CLEAN, session.deliverStage(server, { true }, "fp-trip"))
+            val sent = server.legacyFolderIngestBodies.joinToString("\n")
+            assertTrue("private.pdf" in sent)
+            assertFalse(sha256Hex("private.pdf".toByteArray()) in sent)
+            assertTrue(sha256Hex("open.pdf".toByteArray()) in sent)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
     fun offDoesntWaitForTheRestOfALongLook() {
         val folder = TripFolder()
         val session = folder.openSession()

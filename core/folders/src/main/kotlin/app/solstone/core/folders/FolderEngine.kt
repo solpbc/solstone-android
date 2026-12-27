@@ -193,10 +193,11 @@ private fun FolderRecord.withoutStaleContent(): FolderRecord {
         if (!ev.needsItsFile() || ev.contentHash == null || file == null) return@removeAll false
         // Some were marked as notes, but a note's change carries its text.
         if (file.kind == FileKind.NOTE) return@removeAll file.contentHash != ev.contentHash
-        if (file.contentHash != ev.contentHash || file.sizeBytes != ev.metadata.sizeBytes ||
+        if (ev.isRevision || file.contentHash != ev.contentHash || file.sizeBytes != ev.metadata.sizeBytes ||
             file.modifiedMs != ev.metadata.modifiedMs
         ) {
-            // The file may have other bytes now, so the next look reads it.
+            // The file may have other bytes now, so the next look reads it. An earlier version could give
+            // a new version's change the old one's hash, so those are always read.
             files[ev.relPath] = file.copy(contentHash = ev.contentHash, modifiedMs = 0L)
         }
         false
@@ -580,17 +581,30 @@ class FolderEngine(
             rawDelivery
         }
 
-    /** The hash of the bytes a change would send. A photo that waits for the journal isn't read. */
-    private fun contentHashOf(
+    /**
+     * How a change goes, with the hash of the bytes it would send. A photo that waits for the journal
+     * isn't read. `null` for a file that can't be read just now, so the next look tries again. One the app
+     * isn't allowed to read goes as details only.
+     */
+    private fun readForSending(
         folder: FolderRecord,
         file: WalkedFile,
         kind: FileKind,
         delivery: DeliveryMode,
         noteBytes: ByteArray?,
-    ): String? = when {
-        delivery != DeliveryMode.CONTENT || (kind == FileKind.PHOTO && folder.holdsPhotos()) -> null
-        noteBytes != null -> sha256Hex(noteBytes)
-        else -> fs.sha256Hex(folder.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
+    ): Pair<DeliveryMode, String?>? {
+        if (delivery != DeliveryMode.CONTENT || (kind == FileKind.PHOTO && folder.holdsPhotos())) return delivery to null
+        val hash = when {
+            noteBytes != null -> sha256Hex(noteBytes)
+            // A note goes as its text.
+            kind == FileKind.NOTE -> null
+            else -> fs.sha256Hex(folder.treeUri, file.documentId, file.relPath, supported.maxContentBytes)
+        }
+        return when {
+            hash != null -> delivery to hash
+            fs.isReadRefused(folder.treeUri, file.documentId, file.relPath) -> DeliveryMode.METADATA_ONLY to null
+            else -> null
+        }
     }
 
     private fun FolderRecord.usesDelayedPhotoSettle(): Boolean =
@@ -1385,6 +1399,11 @@ class FolderEngine(
         val settlingPaths = HashSet<String>()
         var unreadable = walk.unreadable
         var queuedNow = 0L
+        // The next look takes it in as a new one.
+        fun leaveUnread(file: WalkedFile) {
+            unreadable++
+            updated.files.remove(file.relPath)
+        }
         try {
             for (file in walk.files) {
                 if (stopsBeforeTheEnd()) {
@@ -1411,7 +1430,7 @@ class FolderEngine(
                 }
 
                 val isShot = resolveScreenshot(updated.treeUri, file, updated.kinds) ?: run {
-                    unreadable++
+                    leaveUnread(file)
                     continue
                 }
                 screenshotVerdicts[file.relPath] = isShot
@@ -1425,13 +1444,16 @@ class FolderEngine(
                     supported = supported,
                     recognize = recognizeTranscript,
                 ) ?: run {
-                    unreadable++
+                    leaveUnread(file)
                     continue
                 }
-                val delivery = updated.effectiveDelivery(kind, rawDelivery)
-                if (delivery == DeliveryMode.IGNORE) continue
+                val wanted = updated.effectiveDelivery(kind, rawDelivery)
+                if (wanted == DeliveryMode.IGNORE) continue
 
-                val contentHash = contentHashOf(updated, file, kind, delivery, noteBytes)
+                val (delivery, contentHash) = readForSending(updated, file, kind, wanted, noteBytes) ?: run {
+                    leaveUnread(file)
+                    continue
+                }
                 val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
                     noteBytes?.let(::decodeStrictUtf8)
                 } else {
@@ -1890,6 +1912,7 @@ class FolderEngine(
         // A file that is gone and a new one of its size wait for the next look while nothing says whether
         // they are the same.
         val undecidedSizes = HashSet<Long>()
+        var extraUnreadable = 0L
         var isCutShort = false
         val remainingNew = ArrayList<WalkedFile>()
         val disappearedSizes = disappearedPaths.mapNotNull { current.files[it]?.sizeBytes }.toHashSet()
@@ -1929,11 +1952,18 @@ class FolderEngine(
                     }
                 } else {
                     isCutShort = isCutShort || stopsForAChoice()
-                    if (isCutShort) {
+                    val candHash = if (isCutShort) {
+                        null
+                    } else {
+                        fs.sha256Hex(current.treeUri, cand.documentId, cand.relPath, supported.maxContentBytes)
+                    }
+                    if (candHash == null && cand.sizeBytes <= supported.maxContentBytes &&
+                        (isCutShort || !fs.isReadRefused(current.treeUri, cand.documentId, cand.relPath))
+                    ) {
+                        if (!isCutShort) extraUnreadable++
                         undecidedSizes.add(cand.sizeBytes)
                         continue
                     }
-                    val candHash = fs.sha256Hex(current.treeUri, cand.documentId, cand.relPath, supported.maxContentBytes)
                     if (candHash != null) {
                         for (oldRel in disappearedPaths) {
                             if (oldRel in matchedDisappeared) continue
@@ -2085,7 +2115,6 @@ class FolderEngine(
             for (path in paths) lastNoteMs[path] = maxOf(ev.eventMs, lastNoteMs[path] ?: ev.eventMs)
         }
 
-        var extraUnreadable = 0L
         var importItemDropped = false
         try {
             // Newly appeared files
@@ -2112,10 +2141,13 @@ class FolderEngine(
                     extraUnreadable++
                     continue
                 }
-                val delivery = current.effectiveDelivery(kind, rawDelivery)
-                if (delivery == DeliveryMode.IGNORE) continue
+                val wanted = current.effectiveDelivery(kind, rawDelivery)
+                if (wanted == DeliveryMode.IGNORE) continue
 
-                val contentHash = contentHashOf(current, file, kind, delivery, noteBytes)
+                val (delivery, contentHash) = readForSending(current, file, kind, wanted, noteBytes) ?: run {
+                    extraUnreadable++
+                    continue
+                }
                 val noteText = if (kind == FileKind.NOTE && delivery == DeliveryMode.CONTENT) {
                     noteBytes?.let(::decodeStrictUtf8)
                 } else {
@@ -2185,12 +2217,16 @@ class FolderEngine(
                 }
                 val sent = current.files[file.relPath]?.takeIf { it.deliveredToJournal }
                 // Only a new photo waits. One that went as details only is edited as details only.
-                val delivery = if (kind == FileKind.PHOTO && current.holdsPhotos() &&
+                val wanted = if (kind == FileKind.PHOTO && current.holdsPhotos() &&
                     sent?.delivery == DeliveryMode.METADATA_ONLY
                 ) {
                     DeliveryMode.METADATA_ONLY
                 } else {
                     current.effectiveDelivery(kind, rawDelivery)
+                }
+                val (delivery, newHash) = readForSending(current, file, kind, wanted, noteBytes) ?: run {
+                    extraUnreadable++
+                    continue
                 }
                 // Without content, nothing that waits to read the file can go any more.
                 val stranded = current.pending.filter {
@@ -2214,7 +2250,6 @@ class FolderEngine(
                     continue
                 }
 
-                val newHash = contentHashOf(current, file, kind, delivery, noteBytes)
                 val oldTracked = current.files[file.relPath] ?: continue
                 var updatedTracked = oldTracked.copy(
                     documentId = file.documentId,

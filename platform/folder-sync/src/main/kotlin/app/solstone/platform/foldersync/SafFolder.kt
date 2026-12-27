@@ -137,6 +137,20 @@ class SafFolder(
         }
     }
 
+    /** Whether the app isn't allowed to open a document in a folder that it may read. */
+    fun isReadRefused(tree: Uri, documentId: String, signal: CancellationSignal?): Boolean =
+        try {
+            resolver.openFileDescriptor(DocumentsContract.buildDocumentUriUsingTree(tree, documentId), "r", signal)?.close()
+            false
+        } catch (_: SecurityException) {
+            hasReadGrant(tree)
+        } catch (error: FileNotFoundException) {
+            // How a refusal by the file system itself is passed on.
+            error.message?.contains("EACCES") == true
+        } catch (_: IOException) {
+            false
+        }
+
     /**
      * Streams a document's bytes to [sink] while preserving `S_ISREG`, inode identity, and exact
      * failure causes (`PermissionLost`, `Missing`, `Placeholder`, `ExceedsMaxBytes`,

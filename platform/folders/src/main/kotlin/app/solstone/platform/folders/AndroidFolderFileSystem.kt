@@ -396,6 +396,11 @@ class AndroidFolderFileSystem(
         return digest.digest().toHex()
     }
 
+    override fun isReadRefused(treeUri: String, documentId: String?, relPath: String): Boolean {
+        val uri = runCatching { Uri.parse(treeUri) }.getOrNull() ?: return false
+        return saf.isReadRefused(uri, documentId ?: return false, currentSignal())
+    }
+
     /** Copies one SAF document into [targetFile] with fstat stability verification and returns its SHA-256. */
     fun copyToFileAndHash(
         treeUri: String,

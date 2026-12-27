@@ -50,6 +50,11 @@ private class FakeFolderFs(
     /** Files that are listed without a size or time. */
     var unread = emptySet<String>()
 
+    /** Files another app has open just now. */
+    var inUse = emptySet<String>()
+
+    /** Files the app isn't allowed to read. */
+    var refused = emptySet<String>()
     var screenshotProbeCount: Int = 0
     val screenshotProbedPaths = ArrayList<String>()
     val failScreenshotPaths = HashSet<String>()
@@ -158,15 +163,17 @@ private class FakeFolderFs(
             return null
         }
         val entry = find(treeUri, documentId, relPath) ?: return null
-        if (entry.bytes.size.toLong() > maxBytes) return null
+        if (relPath in inUse + refused || entry.bytes.size.toLong() > maxBytes) return null
         return entry.bytes
     }
 
     override fun sha256Hex(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): String? =
-        find(treeUri, documentId, relPath)?.bytes?.takeIf { it.size <= maxBytes }?.let {
+        find(treeUri, documentId, relPath)?.bytes?.takeIf { it.size <= maxBytes && relPath !in inUse + refused }?.let {
             hashes++
             sha256Hex(it)
         }
+
+    override fun isReadRefused(treeUri: String, documentId: String?, relPath: String): Boolean = relPath in refused
 
     override fun stat(treeUri: String, documentId: String?, relPath: String): PlatformMetadata? {
         if (statFailures > 0) {
@@ -2468,8 +2475,8 @@ class FolderNoteChangesTest {
 
     @Test
     fun aNoteWithoutStoredTextGivesWayToANewerOne() = with(NoteFolder("A\n")) {
-        fs.readFailures = 1
         save("a.md", "couldn't be read\n")
+        reopenEarlierList(engine.folderById(id)!!.pending.map { it.copy(notePayload = null) })
         assertNull(engine.folderById(id)!!.pending.single().notePayload)
         nextWindow()
         save("a.md", "B\n")
@@ -3394,4 +3401,72 @@ class FolderSavedListTest {
         }
     }
 
+    @Test
+    fun aFileInUseIsLeftForTheNextLook() {
+        for (name in listOf("a.md", "b.md", "report.pdf")) with(NoteFolder("one\n")) {
+            fs.inUse = setOf(name)
+            save(name, "two\n")
+            assertEquals(emptyList<Sent>(), take())
+            assertEquals(1L, engine.summaries(false).single().cantRead)
+            fs.inUse = emptySet()
+            look()
+            assertEquals(listOf(name), take().map { it.second })
+        }
+    }
+
+    @Test
+    fun aRenamedFileInUseIsStillFollowed() = with(NoteFolder("one\n", keepIds = false)) {
+        save("report.pdf", "pdf")
+        take()
+        rename("report.pdf", "moved.pdf")
+        fs.inUse = setOf("moved.pdf")
+        look()
+        assertEquals(emptyList<Sent>(), take())
+        fs.inUse = emptySet()
+        look()
+        assertEquals(listOf("renamed" to "report.pdf -> moved.pdf"), take().map { it.first to it.second })
+    }
+
+    @Test
+    fun aFileInUseWhileOlderOnesAreBroughtInComesWithTheNextLook() {
+        val now = 1_795_689_600_000L
+        val clock = TestClock(now)
+        val fs = FakeFolderFs()
+        val tree = "content://tree/primary:Drop"
+        val engine = FolderEngine(tempLedger(), fs, clock)
+        fs.put(tree, "older.pdf", "older".toByteArray(), now - 172_800_000L)
+        val id = (engine.add("Drop") as BeginSetupResult.Started).folderId
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.TODAY))
+        fs.inUse = setOf("older.pdf")
+        assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.ALL))
+        assertTrue(engine.folderById(id)!!.pending.isEmpty())
+        fs.inUse = emptySet()
+        engine.scanAll()
+        assertEquals("older.pdf", engine.nextDelivery(false)!!.contentFiles.single().relPath)
+    }
+
+    @Test
+    fun aFileTheAppMayNotReadGoesByItsNameAndDate() = with(NoteFolder("one\n")) {
+        fs.refused = setOf("a.md", "b.md", "report.pdf")
+        for (name in fs.refused) save(name, "two\n")
+        nextWindow()
+        val sent = generateSequence { nextOrNull()?.also { delivered(it) } }.toList()
+        assertTrue(sent.all { it.contentFiles.isEmpty() })
+        assertEquals(fs.refused, sent.flatMap { segment -> segment.events.map { it.relPath } }.toSet())
+    }
+
+    @Test
+    fun aNewVersionThatWasWaitingIsReadAgainAfterAnUpdate() = with(NoteFolder("one\n")) {
+        save("report.pdf", "first")
+        take()
+        save("report.pdf", "second")
+        clock.advanceMs(3_600_000L)
+        look()
+        // An earlier version could give the change the hash of the version before it.
+        val oldHash = sha256Hex("first".toByteArray())
+        record.files.replaceAll { path, file -> if (path == "report.pdf") file.copy(contentHash = oldHash) else file }
+        reopenEarlierList(record.pending.map { it.copy(contentHash = oldHash) })
+        look()
+        assertEquals(listOf("report.pdf"), take().map { it.second })
+    }
 }

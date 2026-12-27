@@ -603,6 +603,13 @@ interface FolderFileSystem {
     fun flushScreenshotCache() {}
     fun readBytes(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): ByteArray?
     fun sha256Hex(treeUri: String, documentId: String?, relPath: String, maxBytes: Long): String?
+
+    /**
+     * Whether the app isn't allowed to read a file that is there. Any other failed read may work at the
+     * next look, for example once another app has finished writing.
+     */
+    fun isReadRefused(treeUri: String, documentId: String?, relPath: String): Boolean = false
+
     fun stat(treeUri: String, documentId: String?, relPath: String): PlatformMetadata?
     fun checkExists(treeUri: String, documentId: String?, relPath: String): FileExistence
 }
