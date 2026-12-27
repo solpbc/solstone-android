@@ -445,6 +445,29 @@ class ScreenshotFolderListingTest {
         }
     }
 
+    @Test fun offHoldsAfterARestartWhenOnlyTheBookOrTheSwitchCouldBeSaved() {
+        for (blocksWish in listOf(true, false)) {
+            enabled = true
+            startWith(prior.copy(staged = emptyList()))
+            if (blocksWish) canSaveWish = false else assertTrue(blocker.resolve("in the way").mkdirs())
+            session.turnOff()
+            assertTrue(session.runCheckBlocking())
+            session.close()
+
+            val opened = manyFiles {}
+            openSession()
+            assertTrue(session.runCheckBlocking())
+            assertFalse(session.ui.enabled || session.ui.confirmed)
+            // The page asks how far back again, as after any Off.
+            assertTrue(session.ui.reconfirm)
+            assertTrue(opened.isEmpty())
+            session.close()
+
+            canSaveWish = true
+            blocker.deleteRecursively()
+        }
+    }
+
     @Test fun aReceiptThatCantBeSavedIsSavedAtALaterCheckWithoutANotice() {
         val delivery = FolderDelivery(files.resolve("spool").toPath(), database)
         val sentId = sealFixture(delivery, "2026-11-03T14:35:00Z", byteArrayOf(1, 2, 3))

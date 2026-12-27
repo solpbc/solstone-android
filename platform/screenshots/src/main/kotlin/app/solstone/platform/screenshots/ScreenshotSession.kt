@@ -137,7 +137,9 @@ class ScreenshotSession internal constructor(
     private val onChanged: () -> Unit,
     private val folder: SafFolder,
     private val currentJournalId: () -> String? = { null },
+    private val isTurnedOff: () -> Boolean = { !wishOn() },
 ) {
+    /** [isTurnedOff] is true only for an Off that is saved, and not for a switch that couldn't be read. */
     constructor(
         context: Context,
         database: SolstonePersistenceDatabase,
@@ -148,9 +150,10 @@ class ScreenshotSession internal constructor(
         onSealed: () -> Unit,
         onChanged: () -> Unit,
         currentJournalId: () -> String? = { null },
+        isTurnedOff: () -> Boolean = { !wishOn() },
     ) : this(
         context, database, spoolDir, wishOn, setEnabled, ownerStopped, onSealed, onChanged,
-        SafFolder(context.applicationContext.contentResolver), currentJournalId,
+        SafFolder(context.applicationContext.contentResolver), currentJournalId, isTurnedOff,
     )
 
     private val appContext = context.applicationContext
@@ -193,7 +196,10 @@ class ScreenshotSession internal constructor(
 
     init {
         ScreenshotsRuntimes.register(this)
-        checks.submit { refresh() }
+        checks.submit {
+            keepOff()
+            refresh()
+        }
     }
 
     fun setListener(next: () -> Unit) { listener = next }
@@ -343,15 +349,7 @@ class ScreenshotSession internal constructor(
     }
 
     fun turnOff() = submitHold {
-        book = book.copy(
-            confirmed = false,
-            reconfirm = true,
-            period = book.period + 1,
-            pauses = emptyList(),
-            frozen = emptySet(),
-            marks = emptyList(),
-            sourcePaused = false,
-        )
+        book = book.turnedOff()
         saveChoice()
         if (!owesSave()) checks.stopScheduling()
         refresh()
@@ -869,13 +867,29 @@ class ScreenshotSession internal constructor(
         settleWhatIsOwed()
     }
 
-    /** Off goes into the book before the wish, so a restart in between takes nothing in. */
+    /** Each is saved on its own: after a restart, either the book or the switch alone keeps an Off. */
     private fun settleWhatIsOwed() {
-        if (bookUnsaved && !save()) return
+        if (bookUnsaved) save()
         if (wishOn() && !book.confirmed) setEnabled(false)
         if (!owesSave()) choiceUnsaved = false
     }
+
+    /** The switch was turned off, and the book couldn't be saved with it. */
+    private fun keepOff() {
+        if (book.confirmed && isTurnedOff()) book = book.turnedOff()
+    }
 }
+
+/** After Off the page asks how far back again. */
+private fun ScreenshotBook.turnedOff() = copy(
+    confirmed = false,
+    reconfirm = true,
+    period = period + 1,
+    pauses = emptyList(),
+    frozen = emptySet(),
+    marks = emptyList(),
+    sourcePaused = false,
+)
 
 private fun sha256(bytes: ByteArray): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
