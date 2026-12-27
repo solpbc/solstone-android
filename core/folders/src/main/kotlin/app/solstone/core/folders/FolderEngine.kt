@@ -52,7 +52,18 @@ sealed class ConfirmResult {
     data object NotFound : ConfirmResult()
     data object NoKindsSelected : ConfirmResult()
     data object Unreadable : ConfirmResult()
+
+    /** A later choice was waiting while the app may be ended. The folder is as it was before. */
+    data object Stopped : ConfirmResult()
 }
+
+/** What has come up while the engine reads files. */
+data class CalledAway(
+    /** Another choice the owner has made is waiting. */
+    val choice: Boolean = false,
+    /** The app may be ended soon. */
+    val stopping: Boolean = false,
+)
 
 /** Walk snapshot retained outside the engine lock so bounded photo probes run without starving checks. */
 data class PendingPhotoWalk(
@@ -378,6 +389,20 @@ class FolderEngine(
 
     val hasUnsavedChoice: Boolean get() = unsavedChoices.isNotEmpty()
 
+    /** Asked before each file is read. */
+    var calledAway: () -> CalledAway = { CalledAway() }
+
+    private var isLookCutShort = false
+
+    /** Whether a look has stopped part-way since this was last asked, so another one is due. */
+    fun takeCutShortLook(): Boolean = isLookCutShort.also { isLookCutShort = false }
+
+    /** A waiting choice, such as Off, goes before the files a look still has to read. */
+    private fun stopsForAChoice(): Boolean = calledAway().choice.also { if (it) isLookCutShort = true }
+
+    /** Work the owner asked for goes on past a later choice, unless the app may be ended before that one. */
+    private fun stopsBeforeTheEnd(): Boolean = calledAway().let { it.choice && it.stopping }
+
     private fun openList() {
         val ledger = when (val read = FolderLedgerStore.read(ledgerFile)) {
             LedgerRead.FirstRun -> LoadedLedger(ArrayList())
@@ -673,6 +698,10 @@ class FolderEngine(
                 if (event.kind != FileKind.OTHER && event.kind != FileKind.NOTE && !document &&
                     !(retry && event.kind == FileKind.TRANSCRIPT && overlap)) continue
                 if (ext !in list.documentExtensions && ext !in list.transcriptExtensions) continue
+                if (stopsForAChoice()) {
+                    awaitingClassification.add(event.id)
+                    continue
+                }
                 // An existence check later in the pass cannot replace a failed classification.
                 if (overlap || retry) awaitingClassification.add(event.id)
                 val snapshot = event.notePayload?.toByteArray()
@@ -1123,7 +1152,8 @@ class FolderEngine(
 
     /**
      * Scans a folder to compute a preview summary + capped `EstimateItem` list without
-     * queueing any uploads or performing full reads on unselected photos.
+     * queueing any uploads or performing full reads on unselected photos. `null` for a folder that is
+     * gone, and when it made way for a waiting choice.
      */
     fun previewFolderWithItems(
         folderId: String,
@@ -1167,6 +1197,7 @@ class FolderEngine(
 
         try {
             for (file in walk.files) {
+                if (stopsBeforeTheEnd()) return null
                 if (file.metadata.modifiedMs < fromMs) continue
                 if (file.relPath in alreadyDelivered) continue
 
@@ -1296,6 +1327,8 @@ class FolderEngine(
      *
      * Choosing an activity [span] alone NEVER unlocks historical photo selection or clears
      * `preOptInExcluded`: historical photo selection requires explicit [unlockPhotoHistory].
+     *
+     * Reading everything can take longer than the app has left. A later choice doesn't wait for it then.
      */
     fun confirmFolder(folderId: String, span: FolderSpan): ConfirmResult {
         readPhotosAgain(folderId, isChoice = true)
@@ -1330,6 +1363,9 @@ class FolderEngine(
             cantRead = walk.unreadable,
             spanFromMs = folder.spanFromMs?.let { minOf(it, fromMs) } ?: fromMs,
             lastWalkComplete = walk.complete,
+            // Its own copies, so the folder is as it was if this stops part-way.
+            files = LinkedHashMap(folder.files),
+            pending = ArrayList(folder.pending),
         )
 
         val wasSettingUp = folder.mode == FolderMode.SETTING_UP
@@ -1340,7 +1376,7 @@ class FolderEngine(
                 updated.files[unread.relPath] = unread.copy(modifiedMs = fromMs)
             }
         }
-        photoSettlingDeadlinesMs.remove(updated.id)
+        val settlingBefore = photoSettlingDeadlinesMs.remove(updated.id)
         // A plain rename doesn't bring the file itself.
         val waitingPaths = updated.pending
             .filter { it.verb != ActivityVerb.RENAMED || it.delivery == DeliveryMode.CONTENT }
@@ -1351,6 +1387,11 @@ class FolderEngine(
         var queuedNow = 0L
         try {
             for (file in walk.files) {
+                if (stopsBeforeTheEnd()) {
+                    photoSettlingDeadlinesMs.remove(updated.id)
+                    settlingBefore?.let { photoSettlingDeadlinesMs[updated.id] = it }
+                    return ConfirmResult.Stopped
+                }
                 val existing = updated.files[file.relPath]
                 val knownShot = existing?.kind == FileKind.SCREENSHOT
                 if (isDelayedPhotoWrite(updated, file, nowMs, knownShot)) {
@@ -1720,6 +1761,7 @@ class FolderEngine(
                 continue
             }
             if (f.mode != FolderMode.ON && f.mode != FolderMode.PAUSED) continue
+            if (stopsForAChoice()) break
             if (scanOne(idx, nowMs, manual)) dirty = true
         }
         // Also covers a renamed pending item or a revision released during this walk.
@@ -1845,6 +1887,10 @@ class FolderEngine(
         }
 
         val matchedDisappeared = HashSet<String>()
+        // A file that is gone and a new one of its size wait for the next look while nothing says whether
+        // they are the same.
+        val undecidedSizes = HashSet<Long>()
+        var isCutShort = false
         val remainingNew = ArrayList<WalkedFile>()
         val disappearedSizes = disappearedPaths.mapNotNull { current.files[it]?.sizeBytes }.toHashSet()
 
@@ -1882,6 +1928,11 @@ class FolderEngine(
                         }
                     }
                 } else {
+                    isCutShort = isCutShort || stopsForAChoice()
+                    if (isCutShort) {
+                        undecidedSizes.add(cand.sizeBytes)
+                        continue
+                    }
                     val candHash = fs.sha256Hex(current.treeUri, cand.documentId, cand.relPath, supported.maxContentBytes)
                     if (candHash != null) {
                         for (oldRel in disappearedPaths) {
@@ -1981,7 +2032,8 @@ class FolderEngine(
         if (walk.complete) {
             for (oldRel in disappearedPaths) {
                 if (oldRel in matchedDisappeared) continue
-                val old = current.files.remove(oldRel) ?: continue
+                val old = current.files[oldRel]?.takeIf { it.sizeBytes !in undecidedSizes } ?: continue
+                current.files.remove(oldRel)
                 // Before a waiting rename has gone, the journal knows the file by its earlier name.
                 val dropped = current.pending.filter { it.relPath == oldRel && it.verb != ActivityVerb.REMOVED }
                 val rename = dropped.firstOrNull { it.previousPath != null }
@@ -2038,6 +2090,10 @@ class FolderEngine(
         try {
             // Newly appeared files
             for (file in remainingNew) {
+                if (stopsForAChoice()) {
+                    isCutShort = true
+                    break
+                }
                 val isShot = resolveScreenshot(current.treeUri, file, current.kinds) ?: run {
                     extraUnreadable++
                     continue
@@ -2102,6 +2158,10 @@ class FolderEngine(
 
             // Modified files
             for (file in modifiedCandidates) {
+                if (stopsForAChoice()) {
+                    isCutShort = true
+                    break
+                }
                 val isShot = resolveScreenshot(current.treeUri, file, current.kinds) ?: run {
                     extraUnreadable++
                     continue
@@ -2262,7 +2322,8 @@ class FolderEngine(
         if (extraUnreadable > 0L) latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
         if (importItemDropped) latest = latest.endImportIfDone()
         folders[idx] = latest
-        if (latest.photoPathOptedIn == true && latest.kinds.photos) {
+        // Until every file has been seen, a screenshot could be taken for a photo.
+        if (latest.photoPathOptedIn == true && latest.kinds.photos && !isCutShort) {
             recordPhotoWalk(latest, walk, screenshotVerdicts, settlingPaths, nowMs)
         }
         return releaseDueRevisions(latest, nowMs) || changed

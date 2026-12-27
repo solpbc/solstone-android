@@ -3340,4 +3340,58 @@ class FolderSavedListTest {
         assertTrue(engine.isListUsable && engine.folderRecords().isEmpty())
     }
 
+    @Test
+    fun aLookLeavesTheRestForLaterWhenAChoiceIsWaiting() = with(NoteFolder("one\n")) {
+        save("report.pdf", "pdf")
+        take()
+        write("a.md", "two\n")
+        write("b.md", "new\n")
+        write("c.md", "also new\n")
+        rename("report.pdf", "moved.pdf")
+        var asked = 0
+        // By the time one file has been taken in, a choice is waiting.
+        engine.calledAway = { CalledAway(choice = asked++ > 1) }
+        look()
+        assertTrue(engine.takeCutShortLook())
+        assertEquals(1, record.pending.count { it.delivery == DeliveryMode.CONTENT })
+
+        engine.calledAway = { CalledAway() }
+        look()
+        assertFalse(engine.takeCutShortLook())
+        assertEquals(
+            listOf("added b.md", "added c.md", "edited a.md", "renamed report.pdf -> moved.pdf"),
+            take().map { "${it.first} ${it.second}" }.sorted(),
+        )
+    }
+
+    @Test
+    fun aSetupMakesWayForALaterChoiceOnlyBeforeTheAppEnds() {
+        for (isOn in listOf(false, true)) for (isStopping in listOf(false, true)) with(NoteFolder("one\n")) {
+            val tree = "content://tree/primary:Other"
+            val other = (engine.add("Other") as BeginSetupResult.Started).folderId
+            for (name in listOf("a.md", "b.md")) {
+                fs.put(tree, name, "$name\n".toByteArray(), clock.nowMs() - 172_800_000L)
+            }
+            if (isOn) assertEquals(ConfirmResult.Ok, engine.confirmFolder(other, FolderSpan.TODAY))
+            val before = engine.folderById(other)!!.let { it.copy(files = LinkedHashMap(it.files), pending = ArrayList(it.pending)) }
+            val savedBefore = saved()
+
+            var asked = 0
+            engine.calledAway = { CalledAway(choice = asked++ > 0, stopping = isStopping) }
+            val result = engine.confirmFolder(other, FolderSpan.ALL)
+            if (isStopping) {
+                assertEquals(ConfirmResult.Stopped, result)
+                assertEquals(before, engine.folderById(other))
+                assertEquals(savedBefore, saved())
+                assertTrue(engine.turnOffFolder(id), "the choice that was waiting")
+                reopen()
+                assertEquals(FolderMode.OFF, record.mode)
+                assertEquals(before.mode, engine.folderById(other)!!.mode)
+            } else {
+                assertEquals(ConfirmResult.Ok, result)
+                assertEquals(2, engine.folderById(other)!!.pending.size)
+            }
+        }
+    }
+
 }

@@ -20,6 +20,8 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A worker can find its live runtime or restore it through the application's source host. */
 open class FolderRuntime<T : Any> {
@@ -54,6 +56,14 @@ class FolderChecks(
     private val actor = ScheduledThreadPoolExecutor(1) { r -> Thread(r, threadName) }
         .apply { removeOnCancelPolicy = true }
     private var foreground = false
+
+    /** Set as soon as the app is told, because the work that has to know can still be running. */
+    @Volatile var isPutAway = false
+        private set
+    private val waitingChoices = AtomicInteger()
+
+    /** Whether something the owner asked for waits for the work that runs now. */
+    val hasWaitingChoice: Boolean get() = waitingChoices.get() > 0
     private var timer: ScheduledFuture<*>? = null
     @Volatile private var operation: CancellationSignal? = null
 
@@ -76,6 +86,15 @@ class FolderChecks(
         }
     }
 
+    /** For everything the owner chooses. The work that runs now can make way for it. */
+    fun submitChoice(tree: Uri? = null, action: () -> Unit) {
+        waitingChoices.incrementAndGet()
+        submit(tree) {
+            waitingChoices.decrementAndGet()
+            action()
+        }
+    }
+
     fun releaseIfUnused(uri: Uri, saf: SafFolder, mayRelease: (String) -> Boolean) {
         try {
             synchronized(choosing) {
@@ -87,10 +106,13 @@ class FolderChecks(
         }
     }
 
-    fun onForeground(value: Boolean) = submit {
-        foreground = value
-        cancelForegroundTimer()
-        if (value) checkNow()
+    fun onForeground(value: Boolean) {
+        isPutAway = !value
+        submit {
+            foreground = value
+            cancelForegroundTimer()
+            if (value) checkNow()
+        }
     }
 
     fun checkNow() {
@@ -207,7 +229,16 @@ class FolderChecks(
 
     /** Returns whether [reset] ran and says it is saved. */
     fun restartFirstSetup(reset: () -> Boolean): Boolean {
-        val done = blocking(30, action = reset) == true
+        val isWaiting = AtomicBoolean(true)
+        fun stopWaiting() {
+            if (isWaiting.compareAndSet(true, false)) waitingChoices.decrementAndGet()
+        }
+        waitingChoices.incrementAndGet()
+        val done = blocking(30) {
+            stopWaiting()
+            reset()
+        } == true
+        stopWaiting()
         submit { checkNow() }
         return done
     }

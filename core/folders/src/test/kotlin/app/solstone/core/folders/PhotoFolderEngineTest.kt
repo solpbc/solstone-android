@@ -3961,6 +3961,19 @@ class PhotoFolderEngineTest {
     }
 
     @Test
+    fun aLookThatStopsForAChoiceDoesntSayWhichPhotosAreNew() {
+        val folder = ChoicesFolder()
+        folder.open(true)
+        folder.save("a.md", "note\n")
+        folder.save("b.jpg", "jpeg")
+        var asked = 0
+        folder.engine.calledAway = { CalledAway(choice = asked++ > 0) }
+        assertEquals(emptyList<String>(), folder.newPhotos())
+        folder.engine.calledAway = { CalledAway() }
+        assertEquals(listOf("b.jpg"), folder.newPhotos())
+    }
+
+    @Test
     fun aFolderFoundAtItsNewPlaceKeepsItsOlderPhotosHeldOut() {
         val folder = ChoicesFolder(photoChoicesOn = false)
         folder.open(true)

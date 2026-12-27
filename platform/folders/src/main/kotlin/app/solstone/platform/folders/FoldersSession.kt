@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.work.WorkerParameters
 import app.solstone.core.folders.ActivityVerb
 import app.solstone.core.folders.BeginSetupResult
+import app.solstone.core.folders.CalledAway
 import app.solstone.core.folders.CollectionWantedItem
 import app.solstone.core.folders.ConfirmResult
 import app.solstone.core.folders.DEFAULT_CHANGES_CHUNK_ITEMS
@@ -32,6 +33,7 @@ import app.solstone.core.folders.FolderInterpretation
 import app.solstone.core.folders.FolderKinds
 import app.solstone.core.folders.FolderMode
 import app.solstone.core.folders.FolderPhotoConfigureRequest
+import app.solstone.core.folders.FolderRecord
 import app.solstone.core.folders.FolderScreenshotCache
 import app.solstone.core.folders.FolderSpan
 import app.solstone.core.folders.FolderSummary
@@ -48,6 +50,7 @@ import app.solstone.core.folders.PhotoIoSnapshot
 import app.solstone.core.folders.PhotoMetadataProbeResult
 import app.solstone.core.folders.PhotoRouteOutcome
 import app.solstone.core.folders.PhotoUploadOutcome
+import app.solstone.core.folders.PreviewSummary
 import app.solstone.core.folders.RangeSpec
 import app.solstone.core.folders.SegmentDelivery
 import app.solstone.core.folders.StagedPartPayload
@@ -271,6 +274,10 @@ class FoldersSession(
         workerTimeoutMs = 90_000L,
     )
 
+    init {
+        engine.calledAway = { CalledAway(choice = checks.hasWaitingChoice, stopping = checks.isPutAway) }
+    }
+
     fun photoIoSnapshot(): PhotoIoSnapshot = photoCounters.snapshot()
 
     fun setListener(next: () -> Unit) {
@@ -409,20 +416,20 @@ class FoldersSession(
     }
 
     fun addFolder(treeUri: Uri) {
-        checks.submit(choice = treeUri) {
+        checks.submitChoice(treeUri) {
             pickerNotice = FolderPickerNotice.None
             isAddRefused = false
             val persisted = runCatching { saf.persist(treeUri); true }.getOrDefault(false)
             if (!persisted && !saf.hasReadGrant(treeUri)) {
                 pickerNotice = FolderPickerNotice.ProviderRefused(null)
                 publishLocked()
-                return@submit
+                return@submitChoice
             }
             val descriptor = fs.describeTree(treeUri)
             if (descriptor == null) {
                 pickerNotice = FolderPickerNotice.ProviderRefused(null)
                 publishLocked()
-                return@submit
+                return@submitChoice
             }
             beginSetupLocked(treeUri, descriptor)
         }
@@ -460,7 +467,7 @@ class FoldersSession(
             }
             is BeginSetupResult.Started -> {
                 newlyAddedFolderId = res.folderId
-                val pair = engine.previewFolderWithItems(res.folderId, FolderSpan.LAST_30_DAYS)
+                val pair = previewLocked(res.folderId, FolderSpan.LAST_30_DAYS)
                 publishLocked()
                 checks.scheduleBackground()
                 refreshFacetsAsync()
@@ -472,22 +479,22 @@ class FoldersSession(
     }
 
     fun regrantFolder(folderId: String, treeUri: Uri) {
-        checks.submit(choice = treeUri) {
+        checks.submitChoice(treeUri) {
             pickerNotice = FolderPickerNotice.None
             isAddRefused = false
             val persisted = runCatching { saf.persist(treeUri); true }.getOrDefault(false)
             if (!persisted && !saf.hasReadGrant(treeUri)) {
                 pickerNotice = FolderPickerNotice.ProviderRefused(null)
                 publishLocked()
-                return@submit
+                return@submitChoice
             }
             val descriptor = fs.describeTree(treeUri)
             if (descriptor == null) {
                 pickerNotice = FolderPickerNotice.ProviderRefused(null)
                 publishLocked()
-                return@submit
+                return@submitChoice
             }
-            val previousUri = engine.folderById(folderId)?.treeUri ?: return@submit
+            val previousUri = engine.folderById(folderId)?.treeUri ?: return@submitChoice
             val isSameFolder = engine.regrantAccess(
                 folderId,
                 descriptor.treeUri,
@@ -512,10 +519,10 @@ class FoldersSession(
     }
 
     fun selectSpan(folderId: String, span: FolderSpan) {
-        checks.submit {
+        checks.submitChoice {
             engine.setSelectedSpan(folderId, span)
             val mode = engine.folderById(folderId)?.mode
-            val pair = engine.previewFolderWithItems(folderId, span)
+            val pair = previewLocked(folderId, span)
             publishLocked()
             if (pair != null && mode != null) {
                 requestJournalEstimateAsync(folderId, span, mode)
@@ -527,7 +534,7 @@ class FoldersSession(
         checks.submit {
             val rec = engine.folderById(folderId)
             val targetSpan = span ?: rec?.selectedSpan ?: FolderSpan.LAST_30_DAYS
-            val pair = engine.previewFolderWithItems(folderId, targetSpan)
+            val pair = previewLocked(folderId, targetSpan)
             publishLocked()
             refreshFacetsAsync()
             if (pair != null && rec != null) {
@@ -537,11 +544,11 @@ class FoldersSession(
     }
 
     fun setKinds(folderId: String, kinds: FolderKinds) {
-        checks.submit {
-            if (!engine.setKinds(folderId, kinds)) return@submit
+        checks.submitChoice {
+            if (!engine.setKinds(folderId, kinds)) return@submitChoice
             val rec = engine.folderById(folderId)
             val pair = if (rec != null && rec.mode == FolderMode.SETTING_UP) {
-                engine.previewFolderWithItems(folderId, rec.selectedSpan)
+                previewLocked(folderId, rec.selectedSpan)
             } else {
                 null
             }
@@ -561,7 +568,7 @@ class FoldersSession(
     }
 
     fun setFacet(folderId: String, facet: FacetOption?) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.setFacet(folderId, facet)) {
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
@@ -573,7 +580,7 @@ class FoldersSession(
 
     /** Prospective/future-only opt-in to the shared folder-photo path for an existing folder. */
     fun optInFolderPhotos(folderId: String) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.optInFolderPhotos(folderId)) {
                 checks.scheduleBackground()
                 if (hasPendingWorkToQueueLocked()) {
@@ -586,11 +593,11 @@ class FoldersSession(
 
     /** Enables or disables the shared folder-photo path in both setup and steady states. */
     fun setPhotoPathOptedIn(folderId: String, optedIn: Boolean) {
-        checks.submit {
-            if (!engine.setPhotoPathOptedIn(folderId, optedIn)) return@submit
+        checks.submitChoice {
+            if (!engine.setPhotoPathOptedIn(folderId, optedIn)) return@submitChoice
             val updated = engine.folderById(folderId)
             val pair = if (updated != null && updated.mode == FolderMode.SETTING_UP) {
-                engine.previewFolderWithItems(folderId, updated.selectedSpan)
+                previewLocked(folderId, updated.selectedSpan)
             } else {
                 null
             }
@@ -606,7 +613,7 @@ class FoldersSession(
     }
 
     fun setPhotoInterpretation(folderId: String, interpretation: FolderInterpretation) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.setPhotoInterpretation(folderId, interpretation)) {
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
@@ -617,7 +624,7 @@ class FoldersSession(
     }
 
     fun setPhotoKeepOriginals(folderId: String, enabled: Boolean) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.setPhotoKeepOriginals(folderId, enabled)) {
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
@@ -629,8 +636,8 @@ class FoldersSession(
 
     /** Releases held-out pre-opt-in photos for a metadata-only scan keeping `range = none`. */
     fun scanOlderPhotos(folderId: String) {
-        checks.submit {
-            if (!engine.scanOlderPhotos(folderId)) return@submit
+        checks.submitChoice {
+            if (!engine.scanOlderPhotos(folderId)) return@submitChoice
             engine.scanAll(onlyFolderId = folderId)
             checks.scheduleBackground()
             publishLocked()
@@ -640,8 +647,8 @@ class FoldersSession(
 
     /** Explicitly unlocks historical photo selection for [range] and probes unlocked photos out-of-lock. */
     fun unlockPhotoHistory(folderId: String, range: RangeSpec) {
-        checks.submit {
-            if (!engine.unlockPhotoHistory(folderId, range)) return@submit
+        checks.submitChoice {
+            if (!engine.unlockPhotoHistory(folderId, range)) return@submitChoice
             engine.scanAll(onlyFolderId = folderId)
             checks.scheduleBackground()
             publishLocked()
@@ -650,22 +657,43 @@ class FoldersSession(
     }
 
     fun confirm(folderId: String, span: FolderSpan? = null) {
-        checks.submit {
-            val chosenSpan = span ?: engine.folderById(folderId)?.selectedSpan ?: FolderSpan.LAST_30_DAYS
-            if (engine.confirmFolder(folderId, chosenSpan) == ConfirmResult.Ok) {
+        checks.submitChoice {
+            confirmLocked(folderId, span ?: engine.folderById(folderId)?.selectedSpan ?: FolderSpan.LAST_30_DAYS)
+        }
+    }
+
+    private fun confirmLocked(folderId: String, span: FolderSpan) {
+        val before = engine.folderById(folderId)?.setupChoices()
+        when (engine.confirmFolder(folderId, span)) {
+            ConfirmResult.Ok -> {
                 syncRegistryWishLocked()
                 checks.scheduleBackground()
                 if (hasPendingWorkToQueueLocked()) {
                     onQueued()
                 }
             }
-            publishLocked()
-            schedulePendingPhotoProbesAsync()
+            // It made way for a later choice. If the app isn't ended after all, it goes on after that one,
+            // unless that one changed what this folder was set up with.
+            ConfirmResult.Stopped -> checks.submit {
+                if (engine.folderById(folderId)?.setupChoices() == before) confirmLocked(folderId, span)
+            }
+            else -> Unit
         }
+        publishLocked()
+        schedulePendingPhotoProbesAsync()
+    }
+
+    private fun FolderRecord.setupChoices() = Triple(mode == FolderMode.SETTING_UP, kinds, selectedSpan)
+
+    /** A preview that made way for a waiting choice is made after it. */
+    private fun previewLocked(folderId: String, span: FolderSpan): Pair<PreviewSummary, List<EstimateItem>>? {
+        val preview = engine.previewFolderWithItems(folderId, span)
+        if (preview == null && engine.folderById(folderId) != null) refreshPreview(folderId, span)
+        return preview
     }
 
     fun pause(folderId: String) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.pauseFolder(folderId)) {
                 syncRegistryWishLocked()
                 if (hasPendingWorkToQueueLocked()) {
@@ -677,7 +705,7 @@ class FoldersSession(
     }
 
     fun resume(folderId: String) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.resumeFolder(folderId)) {
                 syncRegistryWishLocked()
                 engine.scanAll(onlyFolderId = folderId, manual = true)
@@ -691,7 +719,7 @@ class FoldersSession(
     }
 
     fun turnOff(folderId: String) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.turnOffFolder(folderId)) {
                 syncRegistryWishLocked()
                 checks.scheduleBackground()
@@ -704,10 +732,10 @@ class FoldersSession(
     }
 
     fun turnOn(folderId: String) {
-        checks.submit {
+        checks.submitChoice {
             if (engine.turnOnFolder(folderId)) {
                 val span = engine.folderById(folderId)?.selectedSpan ?: FolderSpan.LAST_30_DAYS
-                val pair = engine.previewFolderWithItems(folderId, span)
+                val pair = previewLocked(folderId, span)
                 syncRegistryWishLocked()
                 publishLocked()
                 refreshFacetsAsync()
@@ -719,8 +747,8 @@ class FoldersSession(
     }
 
     fun remove(folderId: String) {
-        checks.submit {
-            removedTrees.add(engine.removeFolder(folderId) ?: return@submit)
+        checks.submitChoice {
+            removedTrees.add(engine.removeFolder(folderId) ?: return@submitChoice)
             syncRegistryWishLocked()
             checks.scheduleBackground()
             if (hasPendingWorkToQueueLocked()) {
@@ -2528,7 +2556,7 @@ class FoldersSession(
                             publishLocked()
                             return@blocking null
                         }
-                        val refreshed = engine.previewFolderWithItems(folderId, span)
+                        val refreshed = previewLocked(folderId, span)
                         publishLocked()
                         refreshed?.second
                     } ?: return@execute
@@ -2613,6 +2641,8 @@ class FoldersSession(
 
     private fun publishLocked() {
         releaseRemovedLocked()
+        // What a look left for a waiting choice comes after that one.
+        if (engine.takeCutShortLook()) checks.submit { checks.checkNow() }
         val owesLook = engine.owesLook
         if (owesLook != owedLook) {
             owedLook = owesLook

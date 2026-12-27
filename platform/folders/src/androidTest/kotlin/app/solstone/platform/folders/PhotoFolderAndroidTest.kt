@@ -73,6 +73,7 @@ import app.solstone.core.folders.jpegHasMetadataSegments
 import app.solstone.core.folders.sha256Hex
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.pl.StreamingBody
 import app.solstone.core.pl.parseJson
 import app.solstone.core.pl.toJson
 import app.solstone.platform.foldersync.SafFolder
@@ -93,6 +94,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -5165,6 +5167,18 @@ class PhotoFolderAndroidTest {
             clock.now = savedMs + 400_000L
         }
 
+        /** Twenty notes in [parent]. [onFirst] runs while the first one is read. Returns the ones read so far. */
+        fun manyNotes(parent: String, onFirst: () -> Unit): Set<String> {
+            val ids = List(20) { "$parent/note-$it.md" }
+            val read = Collections.synchronizedSet(LinkedHashSet<String>())
+            provider.openHook = { id -> if (id in ids && read.add(id) && read.size == 1) onFirst() }
+            for (id in ids) {
+                provider.put(id, id.substringAfterLast('/'), "text/markdown", id.toByteArray(), clock.now, 0, parent)
+            }
+            clock.now += 5_000L
+            return read
+        }
+
         fun assertOnlyDetailsOfPhotosSent(server: FakePhotoJournalServer) {
             val sent = server.legacyFolderIngestBodies.joinToString("\n")
             assertTrue("a.md" in sent)
@@ -5202,6 +5216,81 @@ class PhotoFolderAndroidTest {
             } finally {
                 session.close()
             }
+        }
+    }
+
+    @Test
+    fun offDoesntWaitForTheRestOfALongLook() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+            val read = folder.manyNotes("primary:DCIM/Trip") {
+                session.turnOff(id)
+                session.onForeground(false)
+            }
+            session.checkNow(id)
+            waitUntil("off") { session.modeOf(id) == FolderMode.OFF }
+            assertEquals(1, read.size)
+            assertTrue("\"mode\":\"off\"" in folder.ledgerFile.readText())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun offDoesntWaitForAnotherFoldersSetupOnceTheAppIsPutAway() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+            session.addFolder(folder.otherTree)
+            waitUntil("second folder") { session.ui.folders.size == 2 }
+            val other = session.ui.folders.single { it.id != id }.id
+            val readBefore = AtomicInteger(-1)
+            val read = folder.manyNotes("primary:Work") {
+                session.turnOff(id)
+                session.onForeground(false)
+            }
+            session.setListener { if (session.modeOf(id) == FolderMode.OFF) readBefore.compareAndSet(-1, read.size) }
+            session.confirm(other, FolderSpan.ALL)
+            waitUntil("off") { readBefore.get() >= 0 }
+            assertEquals(1, readBefore.get())
+            // The app wasn't ended after all, so the setup goes on.
+            waitUntil("second folder on") { session.modeOf(other) == FolderMode.ON }
+            assertEquals(FolderMode.OFF, session.modeOf(id))
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun offDoesntWaitForAnUpload() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val server = FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false)
+            val id = folder.setUp(session, server)
+            folder.saveNoteAndPhotos(session, id)
+            val slow = object : PlHttpClient by server {
+                override fun requestStreaming(
+                    method: String,
+                    path: String,
+                    headers: Map<String, String>,
+                    body: StreamingBody,
+                    maxResponseBytes: Int,
+                ): HttpResponse {
+                    session.turnOff(id)
+                    waitUntil("off while the upload goes") { session.modeOf(id) == FolderMode.OFF }
+                    return server.requestStreaming(method, path, headers, body, maxResponseBytes)
+                }
+            }
+            session.deliverStage(slow, { true }, "fp-trip")
+            assertEquals(1, server.legacyFolderIngestBodies.size)
+            assertEquals(FolderMode.OFF, session.modeOf(id))
+            assertTrue("\"mode\":\"off\"" in folder.ledgerFile.readText())
+        } finally {
+            session.close()
         }
     }
 
@@ -6167,6 +6256,7 @@ class PhotoFolderAndroidTest {
         private val perDocOpens = HashMap<String, AtomicInteger>()
         val openCount = AtomicInteger(0)
         @Volatile var queryHook: ((Uri) -> Unit)? = null
+        @Volatile var openHook: ((String) -> Unit)? = null
         /** The document listed without its time, as some providers do. */
         @Volatile var withoutTime: String? = null
 
@@ -6235,6 +6325,7 @@ class PhotoFolderAndroidTest {
         override fun openFile(uri: Uri, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
             val id = uri.lastPathSegment ?: throw FileNotFoundException("missing id")
             val d = docs[id] ?: throw FileNotFoundException("missing $id")
+            openHook?.invoke(id)
             openCount.incrementAndGet()
             perDocOpens.getOrPut(id) { AtomicInteger(0) }.incrementAndGet()
             return ParcelFileDescriptor.open(d.file, ParcelFileDescriptor.MODE_READ_ONLY)
