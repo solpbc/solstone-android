@@ -914,6 +914,12 @@ private fun JournalBrowserPane(
     var armedNoticeIntent by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var liveWebView by remember { mutableStateOf<WebView?>(null) }
+    val textZoom = (density.fontScale * 100).roundToInt().coerceIn(50, 300)
+    androidx.compose.runtime.SideEffect {
+        liveWebView?.settings?.let { settings ->
+            if (settings.textZoom != textZoom) settings.textZoom = textZoom
+        }
+    }
     var liveNoticePort by remember { mutableStateOf<NoticeDocumentPort?>(null) }
     val noticePorts = remember { IdentityHashMap<WebView, NoticeDocumentPort>() }
     val pullPorts = remember { IdentityHashMap<WebView, JournalPullPort>() }
@@ -1459,7 +1465,7 @@ private fun JournalBrowserPane(
                 context = context,
                 origin = current.origin,
                 loadTarget = current.loadTarget,
-                textZoom = (density.fontScale * 100).roundToInt().coerceIn(50, 300),
+                textZoom = textZoom,
                 onLiveView = { view -> liveWebView = view },
                 onNoticePortForView = { view, port ->
                     detachNoticePort(view)

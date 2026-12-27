@@ -143,6 +143,58 @@ class JournalFoldRuntimeTest {
         assertEquals("the page was asked for again", 1, loadedUrls.size)
     }
 
+    @Test
+    fun changingTextSizeKeepsTheEditBesideHome() {
+        assumeTrue(Build.HARDWARE == "ranchu")
+        val previous = start("settings get system font_scale").bufferedReader().use { it.readText().trim() }
+        fun scale(percent: Int) {
+            run("settings put system font_scale " + percent / 100f)
+            waitUntil("font scale $percent", 15_000) {
+                context.resources.configuration.fontScale == percent / 100f
+            }
+        }
+        try {
+            scale(100)
+            unfolded {
+                awaitLivePage()
+                val web = checkNotNull(page())
+                tap(web)
+                evaluate(
+                    web,
+                    """
+                    history.pushState(null, '', '#edit');
+                    document.body.innerHTML = '<input>';
+                    const field = document.querySelector('input');
+                    field.value = 'garden plan';
+                    field.focus();
+                    field.setSelectionRange(7, 11);
+                    """.trimIndent(),
+                )
+                for (percent in listOf(115, 100)) {
+                    scale(percent)
+                    awaitPage("beside Home at $percent%") { atRest(it) && it.settings.textZoom == percent }
+                    assertSame(web, page())
+                    assertEquals(1, loadedUrls.size)
+                    assertEquals(
+                        "\"#edit:garden plan:7:11\"",
+                        evaluate(
+                            web,
+                            """
+                            (f => [location.hash, f.value, f.selectionStart, f.selectionEnd].join(':'))(document.activeElement)
+                            """.trimIndent(),
+                        ),
+                    )
+                }
+            }
+        } finally {
+            if (previous == "null") {
+                run("settings delete system font_scale")
+            } else {
+                run("settings put system font_scale " + previous.toFloat())
+            }
+        }
+    }
+
     /** A wider page is shorter, so going there and back would otherwise end above where the owner was. */
     @Test
     fun aWidthThatReturnsBringsItsPlaceBackUnlessSomethingScrolled() = withALongPage { web, fold, unfold ->
