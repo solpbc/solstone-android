@@ -146,18 +146,33 @@ class PhoneFolderSetupPreviewTest {
 
     @Test
     fun anotherFolderChosenHereLeavesForTheListWhichOpensIt() {
-        var added by mutableStateOf<String?>("f1")
+        // One added earlier that the list hasn't opened yet.
+        var added by mutableStateOf<String?>("f3")
+        var notice by mutableStateOf<PhoneFoldersPickerNotice>(PhoneFoldersPickerNotice.None)
         var backs = 0
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalPhoneFolders provides PhoneFoldersBinding(
-                    state = PhoneFoldersState(folders = listOf(folder(FolderMode.ON, preview = null)), newlyAddedFolderId = added),
+                    state = PhoneFoldersState(
+                        folders = listOf(folder(FolderMode.ON, preview = null)),
+                        pickerNotice = notice,
+                        newlyAddedFolderId = added,
+                    ),
                 ),
                 LocalPhoneStatusNow provides PhoneStatusNow { 1_800_000_000_000L },
             ) {
                 PhoneFolderDetailPane(folderId = "f1", onBack = { backs++ })
             }
         }
+        // Nothing added: the choice was cancelled, failed, or was a folder already in the list.
+        for (next in listOf(PhoneFoldersPickerNotice.ProviderRefused("Work"), PhoneFoldersPickerNotice.AlreadyAdded("f4", "Work"))) {
+            composeRule.runOnIdle { assertEquals(0, backs) }
+            composeRule.runOnIdle {
+                added = null
+                notice = next
+            }
+        }
+        composeRule.runOnIdle { added = "f1" }
         composeRule.runOnIdle { assertEquals(0, backs) }
         composeRule.runOnIdle { added = "f2" }
         composeRule.runOnIdle { assertEquals(1, backs) }

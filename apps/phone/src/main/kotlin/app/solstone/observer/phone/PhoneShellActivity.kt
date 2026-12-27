@@ -428,15 +428,12 @@ class PhoneShellActivity : ComponentActivity() {
     ) { result ->
         val regrantId = pendingRegrantFolderId
         pendingRegrantFolderId = null
-        if (result.resultCode == RESULT_OK) {
-            result.data?.data?.let { uri ->
-                if (regrantId != null) {
-                    FoldersRuntimes.current?.regrantFolder(regrantId, uri)
-                } else {
-                    FoldersRuntimes.current?.addFolder(uri)
-                }
-            }
-        }
+        onFolderPicked(
+            picked = result.data?.data?.takeIf { result.resultCode == RESULT_OK },
+            regrantFolderId = regrantId,
+            add = { uri -> FoldersRuntimes.current?.addFolder(uri) },
+            regrant = { id, uri -> FoldersRuntimes.current?.regrantFolder(id, uri) },
+        )
     }
     private fun launchFoldersPicker(regrantFolderId: String? = null) {
         pendingRegrantFolderId = regrantFolderId
@@ -1588,6 +1585,7 @@ class PhoneShellActivity : ComponentActivity() {
             requestInFlight = photoLocationRequestInFlight,
             pendingAction = pendingPhotoLocationAction,
         )
+        outState.putString(STATE_PENDING_REGRANT_FOLDER, pendingRegrantFolderId)
         outState.putBoolean(STATE_TILE_BESIDE, dashboardLock.tileBeside)
         // Turning, unfolding or resizing the screen keeps this activity (the manifest's
         // configChanges), and so does a change of appearance, so an open journal and its
@@ -1670,6 +1668,8 @@ class PhoneShellActivity : ComponentActivity() {
         val restoredPhotoLoc = restorePendingPhotoLocationState(savedInstanceState)
         photoLocationRequestInFlight = restoredPhotoLoc.requestInFlight
         pendingPhotoLocationAction = restoredPhotoLoc.pendingAction
+        // The app can be stopped while the folder picker is in front.
+        pendingRegrantFolderId = savedInstanceState?.getString(STATE_PENDING_REGRANT_FOLDER)
         refreshPhotoLocationState(notifyFoldersOnGrant = false)
         // The held instance's state is not this one's: after the check clears, start cold.
         val restored = savedInstanceState?.takeUnless { it.getBoolean(STATE_AGE_HELD) }
@@ -4486,6 +4486,7 @@ class PhoneShellActivity : ComponentActivity() {
         const val ACTION_TILE_HANDOFF = "app.solstone.observer.phone.action.TILE_HANDOFF"
         private const val ACTION_TILE_LEFT = "app.solstone.observer.phone.action.TILE_LEFT"
         private const val STATE_TILE_BESIDE = "tile_beside"
+        private const val STATE_PENDING_REGRANT_FOLDER = "pending_regrant_folder"
 
         private fun isTileLink(raw: String?): Boolean =
             raw != null && android.net.Uri.parse(raw).let { it.scheme == "solstone" && it.host == "tile" }

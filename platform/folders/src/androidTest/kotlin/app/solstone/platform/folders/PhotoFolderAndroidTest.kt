@@ -5264,11 +5264,49 @@ class PhotoFolderAndroidTest {
             assertEquals(FolderMode.SETTING_UP, other.mode)
             assertEquals(other.id, session.ui.newlyAddedFolderId)
 
+            session.consumeNewlyAddedFolderId()
             folder.canRead = true
             session.regrantFolder(id, folder.tree)
             waitUntil("access back") { session.ui.folders.first { it.id == id }.attention == null }
             assertEquals(2, session.ui.folders.size)
             assertEquals(3, session.ui.folders.first { it.id == id }.waiting)
+            assertNull(session.ui.newlyAddedFolderId)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun aFailedChoiceForALostFolderAddsNothing() {
+        val folder = TripFolder()
+        val session = folder.openSession()
+        try {
+            val id = folder.setUp(session, FakePhotoJournalServer("dev-trip", advertiseFolderPhotos = false))
+            folder.saveNoteAndPhotos(session, id)
+            session.consumeNewlyAddedFolderId()
+            folder.canRead = false
+            session.checkNow(id)
+            waitUntil("access lost") { session.ui.folders.single().attention == FolderAttention.PERMISSION_LOST }
+
+            // No access to the one chosen, then one that can't be listed, then the lost one itself.
+            folder.provider.queryHook = { uri ->
+                if (uri.lastPathSegment == "children" && "primary:Work" in uri.pathSegments) throw IllegalStateException("not now")
+            }
+            val refused = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AElsewhere")
+            for ((tree, notice) in listOf(
+                refused to FolderPickerNotice.ProviderRefused(null),
+                folder.otherTree to FolderPickerNotice.ProviderRefused("Work"),
+                folder.tree to FolderPickerNotice.ProviderRefused(null),
+            )) {
+                session.clearPickerNotice()
+                session.regrantFolder(id, tree)
+                waitUntil("$tree refused") { session.ui.pickerNotice == notice }
+                val lost = session.ui.folders.single()
+                assertEquals(id, lost.id)
+                assertEquals(FolderAttention.PERMISSION_LOST, lost.attention)
+                assertEquals(3, lost.waiting)
+                assertNull(session.ui.newlyAddedFolderId)
+            }
         } finally {
             session.close()
         }

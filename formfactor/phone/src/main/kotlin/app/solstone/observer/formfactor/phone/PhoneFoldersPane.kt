@@ -612,9 +612,11 @@ internal fun PhoneFolderDetailPane(
         if (folder == null) onBack()
     }
     if (folder == null) return
-    // Another folder chosen here is set up on its own. The list opens it.
+    // Another folder added from here is set up on its own. The list opens it.
+    val addedBefore = remember(folderId) { state.newlyAddedFolderId }
     LaunchedEffect(state.newlyAddedFolderId) {
-        if (state.newlyAddedFolderId != null && state.newlyAddedFolderId != folderId) onBack()
+        val added = state.newlyAddedFolderId
+        if (added != null && added != addedBefore && added != folderId) onBack()
     }
     val canSetUp = LocalJournalConfirmed.current
 
