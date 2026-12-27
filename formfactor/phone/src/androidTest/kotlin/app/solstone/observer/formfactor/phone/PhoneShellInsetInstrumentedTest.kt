@@ -3,10 +3,14 @@
 
 package app.solstone.observer.formfactor.phone
 
+import android.os.SystemClock
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets as LayoutWindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeGestures
@@ -15,10 +19,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
@@ -31,8 +37,10 @@ import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,6 +51,55 @@ import org.junit.runner.RunWith
 class PhoneShellInsetInstrumentedTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    private lateinit var view: View
+    @Volatile private var composedStatusBarPx = -1
+
+    /** Notes the window, and the status bar inset this composition was last given. */
+    @Composable
+    private fun NoteInsets() {
+        view = LocalView.current
+        composedStatusBarPx = LayoutWindowInsets.statusBars.getTop(LocalDensity.current)
+    }
+
+    /** The bar and the insets around it, all read at once. */
+    private data class BarReading(
+        val heightPx: Int,
+        val windowStatusBarPx: Int?,
+        val composedStatusBarPx: Int,
+        val isLayoutRequested: Boolean,
+        val density: Float,
+    ) {
+        /** Says nothing about the height, so a bar that is too tall settles like any other. */
+        val isSettled get() = !isLayoutRequested && windowStatusBarPx == composedStatusBarPx
+        val maxPx get() = 64 * density + (windowStatusBarPx ?: 0) + 2f
+        val isTooTall get() = heightPx > maxPx
+    }
+
+    /** Waits until two readings in a row are settled and the same. */
+    private fun settledBar(): BarReading {
+        val deadline = SystemClock.uptimeMillis() + SETTLE_TIMEOUT_MS
+        var previous: BarReading? = null
+        while (true) {
+            val bar = composeRule.onNodeWithTag("phoneAppBar").fetchSemanticsNode()
+            val reading = composeRule.runOnUiThread {
+                BarReading(
+                    heightPx = bar.size.height,
+                    windowStatusBarPx = ViewCompat.getRootWindowInsets(view)
+                        ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top,
+                    composedStatusBarPx = composedStatusBarPx,
+                    isLayoutRequested = view.isLayoutRequested || view.rootView.isLayoutRequested,
+                    density = composeRule.density.density,
+                )
+            }
+            if (reading.isSettled && reading == previous) return reading
+            if (SystemClock.uptimeMillis() >= deadline) {
+                throw AssertionError("not settled after $SETTLE_TIMEOUT_MS ms: $previous, then $reading")
+            }
+            previous = reading
+            Thread.sleep(50)
+        }
+    }
 
     @Test
     fun gridReachesUnderAppBarAfterScroll() {
@@ -93,17 +150,25 @@ class PhoneShellInsetInstrumentedTest {
 
     @Test
     fun appBarDoesNotExceedDefaultHeight() {
-        var statusBarPx = 0
         composeRule.setContent {
             PhoneShell { _ ->
-                statusBarPx = LayoutWindowInsets.statusBars.getTop(LocalDensity.current)
+                NoteInsets()
                 Box(Modifier.fillMaxSize())
             }
         }
-        composeRule.waitForIdle()
-        val bar = composeRule.onNodeWithTag("phoneAppBar").fetchSemanticsNode()
-        val maxPx = with(composeRule.density) { 64.dp.toPx() } + statusBarPx
-        assertTrue("app bar height ${bar.size.height} > $maxPx", bar.size.height <= maxPx + 2f)
+        val bar = settledBar()
+        assertFalse("app bar taller than ${bar.maxPx} px: $bar", bar.isTooTall)
+    }
+
+    @Test
+    fun aSteadyBarThatIsTooTallIsFound() {
+        composeRule.setContent {
+            NoteInsets()
+            val statusBar = LayoutWindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            Box(Modifier.fillMaxWidth().height(statusBar + 72.dp).testTag("phoneAppBar"))
+        }
+        val bar = settledBar()
+        assertTrue("app bar not taller than ${bar.maxPx} px: $bar", bar.isTooTall)
     }
 
     /**
@@ -175,5 +240,6 @@ class PhoneShellInsetInstrumentedTest {
     private companion object {
         /** `Settings.Secure.navigation_mode`: 0 three-button, 1 two-button, 2 gesture. */
         const val GESTURE_NAVIGATION_MODE = 2
+        const val SETTLE_TIMEOUT_MS = 5_000L
     }
 }
