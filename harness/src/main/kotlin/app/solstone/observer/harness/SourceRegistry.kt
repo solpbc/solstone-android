@@ -212,14 +212,18 @@ class SourceRegistry(
             if (!storeUnreadable) return
             val loaded = (wishStore.read() as? WishStoreState.Loaded)?.withoutScreenOn() ?: return
             val before = wishes.toMap()
+            // What [expressOffIfUnexpressed] couldn't save. An entry in the store goes before it.
+            val owedOff = persisted.filter { (id, wish) -> wish == SourceWish.Off && id !in loaded }
             storeUnreadable = false
             persisted.clear()
-            persisted.putAll(loaded)
+            persisted.putAll(loaded + owedOff)
             // A live screen session is never in the store.
             expressed.retainAll(setOf("screen"))
-            expressed.addAll(loaded.keys)
+            expressed.addAll(persisted.keys)
             bound.filter { it.sourceId != "screen" }
-                .forEach { wishes[it.sourceId] = loaded[it.sourceId] ?: SourceWish.Off }
+                .forEach { wishes[it.sourceId] = persisted[it.sourceId] ?: SourceWish.Off }
+            // If this isn't saved, it still counts now and goes with the next save.
+            if (owedOff.isNotEmpty()) wishStore.saveAll(persisted.toMap())
             // As at a normal start, so a source without an entry goes on where it would have started.
             backfill(controller.permissionStatus)
             bound.filter { wishes[it.sourceId] != before[it.sourceId] }
@@ -360,11 +364,18 @@ class SourceRegistry(
      * actuated, because an unexpressed source resolves `Off` and was never started.
      *
      * Returns whether it wrote. Always false for an unknown source, an expressed one, and a store
-     * that would not read (where every source already counts as expressed).
+     * that still would not read. There the `Off` is saved once it reads, if it has no entry for the
+     * source, or with the next choice that replaces it.
      */
     fun expressOffIfUnexpressed(sourceId: String): Boolean {
+        readStoreAgain()
         val wrote = synchronized(lock) {
-            if (sourceId !in wishes || sourceId in expressed) return false
+            if (sourceId !in wishes) return false
+            if (storeUnreadable) {
+                persisted[sourceId] = SourceWish.Off
+                return false
+            }
+            if (sourceId in expressed) return false
             wishes[sourceId] = SourceWish.Off
             val outcome = persistWish(sourceId, SourceWish.Off)
             outcome is WishSaveOutcome.Committed

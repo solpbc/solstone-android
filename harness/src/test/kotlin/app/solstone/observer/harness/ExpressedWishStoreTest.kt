@@ -757,6 +757,51 @@ class ExpressedWishStoreTest {
         assertTrue(store.writes.isEmpty())
     }
 
+    /**
+     * The scanner asks for the camera and gets it, with a saved file that can't be read at first and
+     * has no entry for the camera. Asserts the camera is off and saved that way once it can be read.
+     */
+    private fun scanWithAFileThatReadsLate(readsBeforeTheScan: Boolean) {
+        val file = java.nio.file.Files.createTempDirectory("harness-scan").toFile().resolve("source-wishes")
+        assertTrue(file.mkdir())
+        val f = fixture(permissionStatus = allDenied(), snapshot = snapshot())
+        f.desiredStore.setDesiredOn(true)
+        val registry = registryOver(f, threeRunningFakes(), FileSourceWishStore(file))
+        registry.engines.forEach { it.start(EmissionSink { }) }
+        fun letItRead() {
+            assertTrue(file.delete())
+            file.writeText("audio\tOff\n")
+        }
+
+        if (readsBeforeTheScan) letItRead()
+        registry.expressOffIfUnexpressed("camera")
+        f.permissions.status = onlyCameraGranted()
+        registry.onPermissionStatus(f.controller.refreshPermissions())
+        if (!readsBeforeTheScan) letItRead()
+        registry.setWish("location", SourceWish.Off)
+
+        assertEquals(SourceWish.Off, registry.snapshot().sources.single { it.sourceId == "camera" }.wish)
+        assertEquals("audio\tOff\ncamera\tOff\nlocation\tOff\n", file.readText())
+    }
+
+    @Test
+    fun aScanAfterTheStoreReadsAgainDoesNotTurnTheCameraSourceOn() = scanWithAFileThatReadsLate(readsBeforeTheScan = true)
+
+    @Test
+    fun aScanBeforeTheStoreReadsAgainDoesNotTurnTheCameraSourceOn() = scanWithAFileThatReadsLate(readsBeforeTheScan = false)
+
+    @Test
+    fun aChoiceThatReplacesAnUnreadableStoreSavesTheCameraOffAfterAScan() {
+        val store = UnreadableWishStore()
+        val registry = registryOn(fixture(permissionStatus = allDenied(), snapshot = snapshot()), store)
+        registry.expressOffIfUnexpressed("camera")
+        registry.setWish("location", SourceWish.Off)
+        assertEquals(
+            mapOf("audio" to SourceWish.On, "location" to SourceWish.Off, "camera" to SourceWish.Off),
+            store.writes.single(),
+        )
+    }
+
     /** A registry made while its saved file is there and can't be read. By the time [act] runs it can. */
     private fun onceReadable(
         saved: String,
