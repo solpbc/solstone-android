@@ -265,7 +265,7 @@ private fun changeMs(fileMs: Long, last: Long?, nowMs: Long): Long {
  * Pure JVM, zero Android imports. Handles:
  * - setup preview (zero uploads before explicit confirm)
  * - 5-minute window grouping (`HHMMSS_300`), newest-first delivery, with one note's changes oldest first
- * - note edit coalescing in-window with revert cancellation via net line diff
+ * - note edit coalescing with exact-text undo in the same window
  * - 1-hour document/transcript revision cool-down
  * - rename detection (document ID or size+SHA-256, skipping full photo hashes on shared photo path)
  * - delete-before-send (drops unsent items cleanly; emits `removed` only after delivery)
@@ -2470,7 +2470,7 @@ class FolderEngine(
         // Once a window has closed, what waits in it may be on its way.
         val closed = stamp.windowEndMs() <= nowMs
         val baseline = tracked?.lastNoteText
-        val undone = baseline != null && text != null && netLineDiff(baseline, text) == null
+        val undone = text != null && text == baseline
         val carriesText = !undone || tried || folder.pending.any {
             it.relPath == path && it.delivery == DeliveryMode.CONTENT &&
                 (it.window != window || it.maybeSent(nowMs))

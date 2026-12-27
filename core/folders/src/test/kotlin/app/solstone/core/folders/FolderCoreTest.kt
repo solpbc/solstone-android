@@ -2346,6 +2346,37 @@ class FolderNoteChangesTest {
     }
 
     @Test
+    fun noteUndoRequiresExactTextAndKeepsTheChangedBytes() {
+        val cases = listOf(
+            "" to "",
+            "" to "\n",
+            "a" to "",
+            "a" to "a\n",
+            "a\n" to "a\n\n",
+            "a\nb\n" to "a\r\nb\r\n",
+            "a\n" to "a\r",
+            "café\n" to "cafe\u0301\n",
+            "x\n".repeat(501) to "y\n".repeat(501),
+        )
+        for ((before, after) in cases) {
+            with(NoteFolder(before)) {
+                save("a.md", "temporary")
+                save("a.md", after)
+                nextWindow()
+                if (before == after) {
+                    assertNull(nextOrNull())
+                } else {
+                    val edit = next()
+                    val part = prepare(edit).companionParts.single()
+                    assertTrue(part.openStream().use { it.readBytes() }.contentEquals(after.toByteArray()))
+                    assertEquals(listOf(Sent("edited", "a.md", after)), delivered(edit))
+                    assertNull(nextOrNull())
+                }
+            }
+        }
+    }
+
+    @Test
     fun anEditUndoneInALaterWindowEndsOnTheRestoredText() = with(NoteFolder("A\n")) {
         // Undone in the same window: nothing to say.
         save("a.md", "B\n")
