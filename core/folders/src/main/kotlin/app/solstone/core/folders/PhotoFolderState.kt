@@ -878,11 +878,9 @@ class PhotoFolderState(
     fun hasHeldOutPhotoHistory(): Boolean = inventoryOwed || preOptInExcluded.any { !it.isGone }
 
     /** Holds out photos that are there and couldn't be read. Returns `true` if persisted state changed. */
-    fun holdOutUnread(relPaths: List<String>): Boolean {
+    fun holdOutUnread(photos: List<PreOptInEntry>): Boolean {
         val known = heldOutPaths() + items.values.map { it.relPath }
-        val unread = relPaths.filterTo(LinkedHashSet()) { it !in known }
-        preOptInExcluded.removeAll { it.relPath in unread }
-        return preOptInExcluded.addAll(unread.map { PreOptInEntry(it) })
+        return preOptInExcluded.addAll(photos.filter { it.relPath !in known })
     }
 
     fun hasItemsProbedWithoutMediaLocation(): Boolean =
@@ -1409,13 +1407,11 @@ class PhotoFolderState(
             if (isBack && (file.relPath to file.lastingId) !in held) back.add(asWas)
             if (inventoryOwed || isBack || (hadNoId != null && (hadNoId || file.lastingId == null))) hold(file)
         }
-        for (entry in gone) {
-            if ((entry.sizeBytes to entry.modifiedMs) in back) continue
-            held.putIfAbsent(entry.relPath to entry.lastingId, entry)
-        }
+        gone.removeAll { (it.sizeBytes to it.modifiedMs) in back }
 
         val settled = inventoryOwed && completeListing
-        val next = held.values.toList()
+        // Another photo can have the name of one that is gone, so both are kept.
+        val next = held.values + gone
         if (!settled && next == preOptInExcluded) return false
         preOptInExcluded.clear()
         preOptInExcluded.addAll(next)

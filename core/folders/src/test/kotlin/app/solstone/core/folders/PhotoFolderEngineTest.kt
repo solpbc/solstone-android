@@ -153,6 +153,9 @@ private class TestPhotoEdge(
     var mediaLocationGranted = true
     var failHashUnavailable = false
 
+    /** Photos that are listed and can't be opened. */
+    var unopened = emptySet<String>()
+
     override fun safOriginalProvenNow(treeUri: String): Boolean =
         isExternalStorageTreeUri(treeUri) && mediaLocationGranted && !forceNonRegularOnUpload
 
@@ -173,6 +176,7 @@ private class TestPhotoEdge(
         allowRemote: Boolean,
     ): PhotoEdgeMetadataResult {
         val entry = fs.trees[treeUri]?.get(relPath) ?: return PhotoEdgeMetadataResult.Unavailable
+        if (relPath in unopened) return PhotoEdgeMetadataResult.Unavailable
         if ((!entry.resident || entry.isPlaceholder) && !allowRemote) {
             return PhotoEdgeMetadataResult.CloudOnly
         }
@@ -302,6 +306,7 @@ private fun runPendingPhotoProbes(
     engine: FolderEngine,
     edge: PhotoEdge,
     mediaLocationAccessNow: Boolean = false,
+    chunkSize: Int = Int.MAX_VALUE,
 ): Int {
     var total = 0
     for (folderId in engine.pendingPhotoWalkFolderIds()) {
@@ -322,7 +327,10 @@ private fun runPendingPhotoProbes(
                 ),
             )
         }
-        engine.applyPendingPhotoProbesChunk(folderId, results, finalChunk = true, walkId = walk.walkId)
+        val chunks = results.chunked(chunkSize).ifEmpty { listOf(emptyList()) }
+        for ((i, chunk) in chunks.withIndex()) {
+            engine.applyPendingPhotoProbesChunk(folderId, chunk, finalChunk = i == chunks.lastIndex, walkId = walk.walkId)
+        }
     }
     return total
 }
@@ -3713,7 +3721,7 @@ class PhotoFolderEngineTest {
 
     @Test
     fun aPhotoThatCouldntBeReadAtSetupIsntNewOnceItCan() {
-        for (isTurnedOnAgain in listOf(false, true)) {
+        for ((isTurnedOnAgain, hasTime) in listOf(false to false, true to false, false to true, true to true)) {
             val clock = PhotoTestClock(nowMs = 1_780_000_000_000L)
             val fs = TestPhotoFs()
             val edge = TestPhotoEdge(fs)
@@ -3724,7 +3732,7 @@ class PhotoFolderEngineTest {
                 fs.put(PRIMARY_MIXED_TREE, name, buildSyntheticJpeg(), clock.nowMs() - days * DAY_MS)
             fun setUp(photos: Long) {
                 assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
-                runPendingPhotoProbes(engine, edge)
+                runPendingPhotoProbes(engine, edge, chunkSize = 1)
                 assertEquals(photos, engine.nextPhotoFullScan(id, "Pixel")!!.first.totalItems)
                 engine.markPhotoFullScanCompleted(id, fakeStatus(id))
                 engine.markPhotoConfigureApplied(id, fakeStatus(id))
@@ -3742,15 +3750,33 @@ class PhotoFolderEngineTest {
                 assertTrue(engine.markPhotoTurnOffCompleted(id) && engine.turnOnFolder(id))
             }
             put("older.jpg", days = 2L)
-            fs.unread = setOf("older.jpg")
-            setUp(photos = 1L)
+            put("last.jpg", days = 1L)
+            if (hasTime) edge.unopened = setOf("older.jpg") else fs.unread = setOf("older.jpg")
+            setUp(photos = 2L)
 
+            edge.unopened = emptySet()
             fs.unread = emptySet()
             assertEquals(emptyList<String>(), photosAfterALook())
             assertTrue(engine.summaries(false).single().hasHeldOutPhotoHistory)
             put("new.jpg", days = 1L)
             assertEquals(listOf("new.jpg"), photosAfterALook())
         }
+    }
+
+    @Test
+    fun theJournalHearsNothingUntilALookHasGoneThroughThePhotos() {
+        // The app stopped right after setup.
+        val folder = ChoicesFolder()
+        folder.open(true)
+        folder.fs.put(PRIMARY_MIXED_TREE, "a.jpg", buildSyntheticJpeg(), folder.clock.nowMs() - DAY_MS)
+        folder.fs.walkOverrides[PRIMARY_MIXED_TREE] = WalkOutcome.Unreadable
+        folder.engine.scanAll()
+        assertNull(folder.engine.nextPhotoFullScan(folder.id, "Pixel"))
+
+        folder.fs.walkOverrides.clear()
+        folder.engine.scanAll()
+        runPendingPhotoProbes(folder.engine, folder.edge)
+        assertEquals(1L, folder.engine.nextPhotoFullScan(folder.id, "Pixel")!!.first.totalItems)
     }
 
     @Test

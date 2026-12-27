@@ -1341,6 +1341,8 @@ class FolderEngine(
                 )
             }
             if (wasSettingUp && !ps.scanCompleted) {
+                // Nothing goes to the journal before a look has gone through the photos.
+                ps.walkPending = true
                 if (ps.pendingInitialRange == null &&
                     ps.pendingRange == null &&
                     ps.pendingWidenRange == null
@@ -2826,10 +2828,19 @@ class FolderEngine(
             allowRemote = walk.allowRemote,
         )
         var stateChanged = changed
+        // The journal is about to be told what is there. What couldn't be read isn't new afterwards.
+        if (ps.walkPending || !ps.scanCompleted) {
+            val unopened = probes.filter { it.outcome == PhotoEdgeMetadataResult.Unavailable }.map { it.request }
+            if (ps.holdOutUnread(
+                    unopened.map { PreOptInEntry(it.relPath, it.documentId, it.sizeBytes, it.mtimeMs) },
+                )
+            ) {
+                stateChanged = true
+            }
+            if (finalChunk && ps.holdOutUnread(walk.unreadPhotos.map { PreOptInEntry(it) })) stateChanged = true
+        }
         if (finalChunk) {
             pendingPhotoWalks.remove(folderId)
-            // The journal is about to be told what is there. What couldn't be read isn't new afterwards.
-            if ((ps.walkPending || !ps.scanCompleted) && ps.holdOutUnread(walk.unreadPhotos)) stateChanged = true
             // It waits for a look, not a complete one: part of a folder may never be readable.
             if (ps.walkPending) {
                 ps.walkPending = false

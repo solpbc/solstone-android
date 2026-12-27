@@ -2096,8 +2096,8 @@ class PhotoFolderAndroidTest {
                     return realEdge.inspectMetadata(treeUri, documentId, relPath, sidecarDocId, sidecarRelPath, sidecarState, allowRemote)
                 }
                 val nB = probesB.incrementAndGet()
-                // First 64 items (entire chunk 1) of folderB return Unavailable -> applyPendingPhotoProbesChunk returns false
-                // (zero state changes) while the walk is STILL active; chunk 2 (6 items) must still run and extract all 6!
+                // First 64 items (entire chunk 1) of folderB return Unavailable, so chunk 1 finds no photo while the walk
+                // is STILL active; chunk 2 (6 items) must still run and extract all 6!
                 return if (nB <= 64) {
                     PhotoEdgeMetadataResult.Unavailable
                 } else {
@@ -2168,7 +2168,7 @@ class PhotoFolderAndroidTest {
 
         assertEquals("opted-out folderA must stop after chunk 1 (0 chunk-2 probes)", 64, probesA.get())
         assertFalse("opted-out folderA photo state must not be recreated", stateFileA.exists())
-        assertEquals("sibling folderB must complete BOTH chunks despite zero-change chunk 1", 70, probesB.get())
+        assertEquals("sibling folderB must complete BOTH chunks although chunk 1 found no photo", 70, probesB.get())
         waitUntil("folderB scanned count updated to 6 chunk-2 items") {
             session.ui.folders.single { it.id == folderB }.photoScannedCount == 6L
         }

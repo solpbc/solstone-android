@@ -239,6 +239,14 @@ class PhotoFolderStateIndexingTest {
             val both = look("a.jpg" to 2, "a (1).jpg" to id).replaced("a.jpg")
             assertEquals(listOf("a.jpg"), state.follow(both, complete = true))
             assertEquals(listOf("a (1).jpg"), state.held())
+
+            // Another photo took its name before any look, which may as well be an edit.
+            state = heldOut("a.jpg" to id)
+            val otherId = if (id == 0) 0 else 2
+            state.follow(look("a.jpg" to otherId).replaced("a.jpg"), complete = true)
+            val restored = look("a.jpg" to otherId, "a (1).jpg" to id).replaced("a.jpg")
+            assertEquals(emptyList<String>(), state.follow(restored, complete = true))
+            assertEquals(listOf("a (1).jpg", "a.jpg"), state.held())
         }
     }
 
