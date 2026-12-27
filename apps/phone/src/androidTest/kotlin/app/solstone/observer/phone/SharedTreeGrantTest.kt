@@ -137,6 +137,25 @@ class SharedTreeGrantTest {
         assertEquals(setOf(b), grants)
     }
 
+    @Test fun aFoldersAccessGoesOnceItsRemovalIsSaved() {
+        saveFolder()
+        val blocker = File(ledger.path + ".tmp")
+        assertTrue(File(blocker, "in the way").mkdirs())
+        val session = FoldersSession(context, wishOn = { false }, setEnabled = { true },
+            ownerStopped = { false }, onQueued = {}, onChanged = {}, safFolder = saf(), mayReleaseTree = context::mayReleaseTree)
+        try {
+            session.remove("notes")
+            assertTrue(session.runCheckBlocking { false })
+            assertEquals(1, FolderLedgerStore.load(ledger).size)
+            assertTrue(a in grants)
+
+            assertTrue(blocker.deleteRecursively())
+            assertTrue(session.runCheckBlocking { false })
+            assertTrue(FolderLedgerStore.load(ledger).isEmpty())
+            assertFalse(a in grants)
+        } finally { session.close() }
+    }
+
     @Test fun onlyTheCurrentScreenshotTreeNeedsProviderAccess() {
         val shot = StagedShot("doc", "hash", "2026-11-03T14:35:05Z", "platform", "waiting", 2, a.toString())
         book.parentFile!!.mkdirs()

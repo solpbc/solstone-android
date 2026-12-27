@@ -3402,6 +3402,19 @@ class FolderSavedListTest {
     }
 
     @Test
+    fun aRowThatNamesNoFolderKeepsNoAccess() {
+        val ledger = tempLedger()
+        val notes = "content://tree/primary:Notes"
+        val other = "content://tree/primary:Other"
+        ledger.writeText("""{"v":1,"folders":[{"id":"later"},{"id":"notes","tree_uri":"$notes"}]}""")
+        assertTrue(FolderLedgerStore.usesTree(ledger, notes))
+        assertFalse(FolderLedgerStore.usesTree(ledger, other))
+
+        ledger.writeText("{")
+        assertTrue(runCatching { FolderLedgerStore.usesTree(ledger, other) }.isFailure)
+    }
+
+    @Test
     fun aListingThatStopsPartWayChangesNothing() = with(NoteFolder("one\n")) {
         save("report.pdf", "pdf")
         take()

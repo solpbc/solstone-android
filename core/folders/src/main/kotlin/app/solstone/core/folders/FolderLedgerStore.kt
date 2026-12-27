@@ -89,7 +89,8 @@ object FolderLedgerStore {
         val root = parseJson(file.readText()) as Map<*, *>
         val folders = root["folders"] as List<*>
         return folders.any {
-            val saved = (it as Map<*, *>)["tree_uri"] as String
+            // A row that names no folder can't need one.
+            val saved = (it as? Map<*, *>)?.get("tree_uri") as? String ?: return@any false
             saved.isBlank() || saved == treeUri
         }
     }
