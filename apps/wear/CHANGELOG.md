@@ -2,10 +2,15 @@
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-27
+
 ### Added
 
-- the solstone app on your watch now comes in Japanese and Korean.
-- the solstone app on your watch now comes in Indonesian.
+- the solstone app on your watch now comes in Japanese, Korean and Indonesian.
+
+### Fixed
+
+- when a label such as "phone checked in" and the time beside it are both long, the time now goes underneath. before, they could be squeezed side by side.
 
 ## [1.0.8] - 2026-12-26
 
