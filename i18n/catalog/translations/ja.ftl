@@ -1418,7 +1418,7 @@ android.obsidian.pauseobsidian = Obsidianを一時停止
 
 android.obsidian.resumeobsidian = Obsidianを再開
 
-android.obsidian.somechangescouldnt = 一部の変更をジャーナルに入れられませんでした。このスマートフォンに残ります。
+android.obsidian.somechangescouldnt = 一部の変更をジャーナルに入れられませんでした。このデバイスに残ります。
 
 android.obsidian.somenotescouldnt = 一部のメモを読み取れませんでした。あとでもう一度確認します。
 
@@ -1789,6 +1789,7 @@ android.screenshots.screenshotsalreadyjournalaren = すでにジャーナルに�
 android.screenshots.screenshotstakewaitdevice = ジャーナルを接続するまで、撮影したスクリーンショットはこのデバイスで待機します。
 
 android.screenshots.screenshottoobigcome = このスクリーンショットは大きすぎて入れられないため、フォルダに残ります。
+android.screenshots.settings.unread = 現在、スクリーンショットの保存済みの設定を読み取れません。
 
 android.screenshots.solstoneapplooksnew = solstoneアプリは開いたときに新しいスクリーンショットを探すため、ジャーナルに届くまでしばらくかかることがあります。
 
@@ -2057,6 +2058,7 @@ android.source.audio.off.setting.may.not = 音声をオフにする設定が保�
 android.source.camera.capture.failed = カメラで写真を撮れませんでした。
 
 android.source.checked = 最後の連絡: { $it }
+android.source.choice.unsaved.retrying = 選択はまだ保存されていません。solstoneアプリが保存を引き続き試みます。
 
 android.source.connected = 接続済み
 
@@ -2315,7 +2317,7 @@ android.technical.held.remove.failed = 現在、このコピーを削除でき�
 
 android.technical.held.remove.title = このデバイスから削除しますか？
 
-android.technical.held.section.note = このデバイスにまだ残っているコピーです。「削除」ボタンのある項目は消去できます。
+android.technical.held.section.note = このデバイスにまだ残っているコピーです。「削除」ボタンのある項目は削除できます。
 
 android.technical.held.unproven.note = もうジャーナルに送る必要はありません。このコピーは、削除してよいことを確認できませんでした。
 
