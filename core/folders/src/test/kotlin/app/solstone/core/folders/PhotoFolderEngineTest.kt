@@ -3730,12 +3730,19 @@ class PhotoFolderEngineTest {
             val id = (engine.beginSetup(PRIMARY_MIXED_TREE, "Trip", "Trip", "primary:Work") as BeginSetupResult.Started).folderId
             fun put(name: String, days: Long) =
                 fs.put(PRIMARY_MIXED_TREE, name, buildSyntheticJpeg(), clock.nowMs() - days * DAY_MS)
-            fun setUp(photos: Long) {
-                assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+            fun cantRead(name: String?) {
+                val names = setOfNotNull(name)
+                if (hasTime) edge.unopened = names else fs.unread = names
+            }
+            fun tellJournal(photos: Long) {
                 runPendingPhotoProbes(engine, edge, chunkSize = 1)
                 assertEquals(photos, engine.nextPhotoFullScan(id, "Pixel")!!.first.totalItems)
                 engine.markPhotoFullScanCompleted(id, fakeStatus(id))
                 engine.markPhotoConfigureApplied(id, fakeStatus(id))
+            }
+            fun setUp(photos: Long) {
+                assertEquals(ConfirmResult.Ok, engine.confirmFolder(id, FolderSpan.LAST_30_DAYS))
+                tellJournal(photos)
             }
             fun photosAfterALook(): List<String> {
                 engine.scanAll()
@@ -3751,14 +3758,32 @@ class PhotoFolderEngineTest {
             }
             put("older.jpg", days = 2L)
             put("last.jpg", days = 1L)
-            if (hasTime) edge.unopened = setOf("older.jpg") else fs.unread = setOf("older.jpg")
+            cantRead("older.jpg")
             setUp(photos = 2L)
 
-            edge.unopened = emptySet()
-            fs.unread = emptySet()
+            cantRead(null)
             assertEquals(emptyList<String>(), photosAfterALook())
             assertTrue(engine.summaries(false).single().hasHeldOutPhotoHistory)
+
+            // Older photos are asked for. A look already under way left it out, so that one doesn't count.
+            engine.scanAll()
+            val underWay = engine.planPendingPhotoProbes(id)!!.first
+            assertTrue(engine.scanOlderPhotos(id))
+            engine.applyPendingPhotoProbesChunk(id, emptyList(), finalChunk = true, walkId = underWay.walkId)
+            assertNull(engine.nextPhotoFullScan(id, "Pixel"))
+
+            // It can't be read in the next one either.
+            cantRead("older.jpg")
+            engine.scanAll()
+            tellJournal(photos = 2L)
+            cantRead(null)
+            assertEquals(emptyList<String>(), photosAfterALook())
+
+            // One added after that is new, even if it can't be read at first.
             put("new.jpg", days = 1L)
+            cantRead("new.jpg")
+            assertEquals(emptyList<String>(), photosAfterALook())
+            cantRead(null)
             assertEquals(listOf("new.jpg"), photosAfterALook())
         }
     }

@@ -873,6 +873,8 @@ class FolderEngine(
         val current = folders[idx]
         if (current.photoPathOptedIn != true) return false
         val ps = photoStates.getOrPut(folderId) { newPhotoState() }
+        // A look already under way left out what was held out until now.
+        pendingPhotoWalks.remove(folderId)
         ps.scanOlderPhotos()
         savePhotoState(folderId)
         return true
@@ -887,6 +889,7 @@ class FolderEngine(
         if (current.photoPathOptedIn != true) return false
         folders[idx] = current.copy(photoHistoryOptedIn = true)
         val ps = photoStates.getOrPut(folderId) { newPhotoState() }
+        pendingPhotoWalks.remove(folderId)
         ps.unlockHistory(range)
         savePhotoState(folderId)
         save()
