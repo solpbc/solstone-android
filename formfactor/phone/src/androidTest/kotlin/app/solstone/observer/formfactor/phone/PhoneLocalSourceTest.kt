@@ -63,6 +63,24 @@ class PhoneLocalSourceTest {
     }
 
     @Test
+    fun screenshotsThatCantBeReadOfferToTryAgainAndNoFolder() {
+        val calls = mutableListOf<String>()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalJournalConfirmed provides true,
+                LocalPhoneScreenshots provides PhoneScreenshotsBinding(
+                    state = PhoneScreenshotsState(isUnread = true),
+                    onRetry = { calls += "retry" },
+                ),
+            ) { PhoneScreenshotsPane() }
+        }
+        compose.onNodeWithText(phoneText("android.screenshots.choosefolder")).assertDoesNotExist()
+        compose.onNodeWithText(phoneText("android.screenshots.check.failed")).assertExists()
+        compose.onNodeWithText(phoneText("android.migration.try.again")).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("retry"), calls) }
+    }
+
+    @Test
     fun returningScreenshotsNeedConfirmationForANewRangeButKeepRepairAndPause() {
         var confirmed by mutableStateOf(false)
         val returning = PhoneScreenshotsState(accessGranted = true, firstSetUp = false, reconfirm = true, previewCount = 3)

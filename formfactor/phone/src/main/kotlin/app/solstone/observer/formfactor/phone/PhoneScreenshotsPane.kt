@@ -80,6 +80,8 @@ data class PhoneScreenshotsState(
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
     val isChoiceUnsaved: Boolean = false,
+    /** What was saved can't be read for now: the page asks to try again, and not for a folder. */
+    val isUnread: Boolean = false,
 )
 
 data class PhoneScreenshotsBinding(
@@ -169,12 +171,12 @@ internal fun PhoneScreenshotsPane(
                 onConnectJournal = onConnectJournal,
             )
         }
-        if (canSetUp && !s.accessGranted && !s.accessLost) {
+        if (canSetUp && !s.accessGranted && !s.accessLost && !s.isUnread) {
             PaneNote(A2)
             TextButton(onClick = binding.onChoose) { Text(A3) }
             PaneNote(A4)
         }
-        if (s.accessLost) {
+        if (s.accessLost && !s.isUnread) {
             PaneNote(phoneText("android.screenshots.cantreadanymore" , "foldername" to (s.folderName)))
             TextButton(onClick = binding.onChoose) { Text(A8_ACTION) }
         }
@@ -226,8 +228,8 @@ internal fun PhoneScreenshotsPane(
             }
             if (s.enabled && s.capability == false) PaneNote(S21)
         }
-        if (s.accessGranted && s.countFailed && (canSetUp || s.confirmed)) {
-            PaneNote(phoneText(screenshotsCountFailedKey(s.confirmed)))
+        if (s.isUnread || (s.accessGranted && s.countFailed && (canSetUp || s.confirmed))) {
+            PaneNote(phoneText(screenshotsCountFailedKey(s.isUnread || s.confirmed)))
             TextButton(onClick = binding.onRetry) { Text(phoneText("android.migration.try.again")) }
         }
         if (s.refusedSize > 0) PaneNote(A9)

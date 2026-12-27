@@ -119,6 +119,8 @@ data class ScreenshotUi(
     val refusedUnread: Int = 0,
     /** The owner made a choice that couldn't be saved yet. */
     val isChoiceUnsaved: Boolean = false,
+    /** The book or the switch is there and can't be read for now, so all the page can offer is to try again. */
+    val isUnread: Boolean = false,
 )
 
 /**
@@ -139,7 +141,7 @@ class ScreenshotSession internal constructor(
     private val currentJournalId: () -> String? = { null },
     private val isTurnedOff: () -> Boolean = { !wishOn() },
 ) {
-    /** [isTurnedOff] is true only for an Off that is saved, and not for a switch that couldn't be read. */
+    /** [isTurnedOff] is true once the switch was read and isn't on, and not while it can't be read. */
     constructor(
         context: Context,
         database: SolstonePersistenceDatabase,
@@ -175,7 +177,7 @@ class ScreenshotSession internal constructor(
 
     /**
      * The book is there and can't be read for now. Until it can, nothing is known about this source, so
-     * nothing is saved and the switch stays as it is.
+     * nothing is saved and the switch stays as it is. [book] keeps an Off and pauses from that time.
      */
     private val isBookUnread: Boolean get() = bookFile.isUnread
 
@@ -188,7 +190,7 @@ class ScreenshotSession internal constructor(
 
     /** Off and pauses still waiting for their turn. They hold what is sent from the tap. */
     private val waitingHolds = AtomicInteger()
-    @Volatile var ui = ScreenshotUi()
+    @Volatile var ui = ScreenshotUi(isUnread = isBookUnread)
         private set
     @Volatile private var listener: () -> Unit = {}
 
@@ -216,7 +218,7 @@ class ScreenshotSession internal constructor(
 
     /** Off counts from the moment it is chosen, also while the wish can't be saved. */
     private fun isOn(): Boolean = book.confirmed && wishOn()
-    private fun owesSave(): Boolean = isBookUnread || bookUnsaved || (wishOn() && !book.confirmed)
+    private fun owesSave(): Boolean = isBookUnread || bookUnsaved || wishOn() != book.confirmed
 
     /** Asked before each screenshot goes. Doesn't wait for the look that runs now. */
     fun allowsDelivery(): Boolean =
@@ -359,9 +361,9 @@ class ScreenshotSession internal constructor(
 
     fun turnOff() = submitHold {
         if (isBookUnread && !readBookAgain()) {
-            // The switch alone keeps it until the book can be read.
-            setEnabled(false)
-            choiceUnsaved = wishOn()
+            // The switch alone saves it until the book can be read.
+            book = book.turnedOff()
+            choiceUnsaved = !setEnabled(false)
             refresh()
             return@submitHold
         }
@@ -835,6 +837,8 @@ class ScreenshotSession internal constructor(
             refusedSize = refusedSize,
             refusedUnread = refusedUnread,
             isChoiceUnsaved = choiceUnsaved,
+            // Off is saved in the book too, so a book that is on without its switch means an unread switch.
+            isUnread = isBookUnread || (book.confirmed && !wishOn()),
         )
         onChanged()
         listener()
@@ -872,16 +876,22 @@ class ScreenshotSession internal constructor(
     }
 
     private fun readBookAgain(): Boolean {
+        val meanwhile = book
         val read = load()
         if (isBookUnread) return false
-        book = read
+        book = (if (meanwhile.reconfirm) read.turnedOff() else read).withLaterPauses(meanwhile.pauses)
+        bookUnsaved = true
         keepOff()
         return true
     }
 
-    /** While the book can't be read there is nothing to change, and the page asks to try again. */
+    /**
+     * While the book can't be read there is nothing to change, and the page asks to try again. A choice
+     * made then was made without seeing the book, so it isn't applied to one that has just been read.
+     */
     private fun canChangeBook(): Boolean {
-        if (!isBookUnread || readBookAgain()) return true
+        if (!isBookUnread) return true
+        readBookAgain()
         choiceUnsaved = true
         refresh()
         return false
@@ -903,16 +913,29 @@ class ScreenshotSession internal constructor(
 
     /** Each is saved on its own: after a restart, either the book or the switch alone keeps an Off. */
     private fun settleWhatIsOwed() {
-        if (isBookUnread && !readBookAgain()) return
+        if (isBookUnread && !readBookAgain()) {
+            if (book.reconfirm && wishOn()) choiceUnsaved = !setEnabled(false)
+            return
+        }
+        keepOff()
         if (bookUnsaved) save()
         if (wishOn() && !book.confirmed) setEnabled(false)
         if (!owesSave()) choiceUnsaved = false
     }
 
-    /** The switch was turned off, and the book couldn't be saved with it. */
+    /** The switch isn't on, and the book couldn't be saved with it. */
     private fun keepOff() {
-        if (book.confirmed && isTurnedOff()) book = book.turnedOff()
+        if (!book.confirmed || !isTurnedOff()) return
+        book = book.turnedOff()
+        bookUnsaved = true
     }
+}
+
+/** Adds the pauses from while the book couldn't be read. The first of them goes on from one still open in it. */
+private fun ScreenshotBook.withLaterPauses(later: List<PauseSpan>): ScreenshotBook {
+    val open = pauses.firstOrNull { it.endExclusiveMs == null } ?: return copy(pauses = pauses + later)
+    if (sourcePaused || later.isEmpty()) return this
+    return copy(pauses = pauses - open + later.first().copy(startInclusiveMs = open.startInclusiveMs) + later.drop(1))
 }
 
 /** After Off the page asks how far back again. */

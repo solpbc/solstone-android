@@ -26,6 +26,7 @@ import app.solstone.core.pl.PlHttpClient
 import app.solstone.core.screenshots.HistoryChoice
 import app.solstone.core.screenshots.KnownFile
 import app.solstone.core.screenshots.KnownVerdict
+import app.solstone.core.screenshots.PauseSpan
 import app.solstone.core.screenshots.ReceivedEnd
 import app.solstone.core.screenshots.ScreenshotBook
 import app.solstone.core.screenshots.StagedShot
@@ -78,6 +79,7 @@ class ScreenshotFolderListingTest {
     private val knownFile get() = files.resolve("screenshots/known.txt")
     @Volatile private var enabled = true
     @Volatile private var canSaveWish = true
+    @Volatile private var stopped = false
 
     /** While this is there, the record of what came in can be read and not saved. */
     private val blocker get() = files.resolve("screenshots/book.txt.tmp")
@@ -117,7 +119,7 @@ class ScreenshotFolderListingTest {
         session = ScreenshotSession(
             context, database, files.resolve("spool").toPath(),
             wishOn = { enabled }, setEnabled = { if (canSaveWish) enabled = it; canSaveWish },
-            ownerStopped = { false }, onSealed = { error("unexpected delivery") }, onChanged = {},
+            ownerStopped = { stopped }, onSealed = { error("unexpected delivery") }, onChanged = {},
             folder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
         )
     }
@@ -469,8 +471,8 @@ class ScreenshotFolderListingTest {
     }
 
     /** The app starts again while its record is there and can't be read. Run what this returns to give it back. */
-    private fun restartWithoutTheRecord(): () -> Unit {
-        startWith(prior.copy(staged = emptyList()))
+    private fun restartWithoutTheRecord(pauses: List<PauseSpan> = emptyList()): () -> Unit {
+        startWith(prior.copy(staged = emptyList(), pauses = pauses))
         session.close()
         val aside = files.resolve("screenshots/aside")
         assertTrue(bookFile.renameTo(aside))
@@ -509,6 +511,65 @@ class ScreenshotFolderListingTest {
         assertTrue(session.runCheckBlocking())
         assertFalse(enabled || session.ui.enabled || session.ui.confirmed)
         assertFalse(decodeBook(bookFile.readText()).confirmed)
+    }
+
+    @Test fun offHoldsWhenNeitherTheRecordNorTheSwitchWorks() {
+        for (switchWorksFirst in listOf(true, false)) {
+            enabled = true
+            canSaveWish = false
+            val giveBack = restartWithoutTheRecord()
+            session.turnOff()
+            assertTrue(session.runCheckBlocking())
+            assertTrue(enabled && session.ui.isChoiceUnsaved)
+
+            canSaveWish = true
+            if (switchWorksFirst) {
+                assertTrue(session.runCheckBlocking())
+                assertFalse(enabled || session.ui.isChoiceUnsaved)
+            }
+            giveBack()
+            assertTrue(session.runCheckBlocking())
+            assertFalse(enabled || session.ui.enabled || session.ui.confirmed)
+            assertTrue(session.ui.reconfirm)
+            assertFalse(decodeBook(bookFile.readText()).confirmed)
+            session.close()
+        }
+    }
+
+    @Test fun aStopWhileTheRecordCantBeReadKeepsItsTimes() {
+        for (before in listOf(emptyList<PauseSpan>(), listOf(PauseSpan(10L, null)))) {
+            val giveBack = restartWithoutTheRecord(before)
+            val from = System.currentTimeMillis()
+            stopped = true
+            session.onOwnerStopRequested()
+            assertTrue(session.runCheckBlocking())
+            stopped = false
+            session.onPauseChanged()
+            assertTrue(session.runCheckBlocking())
+            val times = from..System.currentTimeMillis()
+
+            Thread.sleep(20)
+            giveBack()
+            assertTrue(session.runCheckBlocking())
+            assertTrue(session.ui.enabled && !session.ui.paused)
+            val pause = decodeBook(bookFile.readText()).pauses.single()
+            // One that was already open goes on until the stop ends.
+            assertTrue(if (before.isEmpty()) pause.startInclusiveMs in times else pause.startInclusiveMs == 10L)
+            assertTrue(pause.endExclusiveMs!! in times)
+            session.close()
+        }
+    }
+
+    @Test fun aFolderPickedWhileTheRecordCantBeReadIsNotApplied() {
+        val giveBack = restartWithoutTheRecord()
+        assertTrue(session.runCheckBlocking())
+        assertTrue(session.ui.isUnread)
+
+        giveBack()
+        session.choose(tree)
+        assertTrue(session.runCheckBlocking())
+        assertTrue(enabled && session.ui.enabled && session.ui.confirmed)
+        assertFalse(session.ui.isUnread)
     }
 
     @Test fun aReceiptThatCantBeSavedIsSavedAtALaterCheckWithoutANotice() {

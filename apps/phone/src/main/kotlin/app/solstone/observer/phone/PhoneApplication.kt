@@ -796,12 +796,7 @@ class PhoneApplication : ObserverApplication(
             ownerStopped = { OwnerStoppedStore(this).ownerStopped() },
             onSealed = { SyncScheduler.enqueueFollowUp(this, phoneSpec.stream) },
             onChanged = { container.sources.refreshSubscribers() },
-            isTurnedOff = {
-                container.sources.isWishExpressed(app.solstone.core.sources.SCREENSHOTS_STREAM) &&
-                    container.sources.snapshot().sources.any {
-                        it.sourceId == app.solstone.core.sources.SCREENSHOTS_STREAM && it.wish == SourceWish.Off
-                    }
-            },
+            isTurnedOff = { container.sources.isReadAndNotOn(app.solstone.core.sources.SCREENSHOTS_STREAM) },
         ).onProcessStart()
         screenshotsStopObservation?.close()
         screenshotsStopObservation = OwnerStoppedStore(this).observeStop {
