@@ -75,6 +75,7 @@ internal class PhoneTilePins(
 ) {
     val state = MutableStateFlow(PhoneTilesUiState())
     val continuityPairing = MutableStateFlow<PairingGeneration?>(null)
+    val backPairing = MutableStateFlow<PairingGeneration?>(null)
     val fresh = MutableStateFlow<TilesFresh?>(null)
     /** Called on every change to [fresh], in order and unconflated: `null` is a pairing change. */
     @Volatile var freshListener: ((TilesFresh?) -> Unit)? = null
@@ -112,6 +113,7 @@ internal class PhoneTilePins(
             revision = null
             iconMisses.clear()
             continuityPairing.value = null
+            backPairing.value = null
             fresh.value = null
             freshListener?.invoke(null)
             if (current == null) {
@@ -349,6 +351,12 @@ internal class PhoneTilePins(
                     online && app.solstone.core.pl.parseJournalCapability(
                         reply.status, reply.bodyText(), "dashboard_continuity",
                     ) == true
+                }
+                val hasBack = app.solstone.core.pl.parseJournalCapability(
+                    reply.status, reply.bodyText(), "dashboard_back",
+                )
+                if (hasBack != null) {
+                    backPairing.value = work.pairing.takeIf { hasBack }
                 }
                 val next = TilesFresh(++freshSeq, status)
                 fresh.value = next

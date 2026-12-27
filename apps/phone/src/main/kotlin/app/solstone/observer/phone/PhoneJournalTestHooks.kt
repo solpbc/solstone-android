@@ -55,6 +55,8 @@ internal object PhoneJournalTestHooks {
     @Volatile var pairedNoticeTestOverride: (() -> Boolean)? = null
     @Volatile var localNoticeTestOverride: (() -> Boolean)? = null
     @Volatile var journalPushStateOverride: (() -> PushDeliveryState)? = null
+    @Volatile var dashboardBackCapableOverride: Boolean? = null
+    @Volatile var dashboardBackTimeoutMs: Long? = null
 
     fun reset() {
         pairingSnapshotOverride = null
@@ -75,5 +77,7 @@ internal object PhoneJournalTestHooks {
         pairedNoticeTestOverride = null
         localNoticeTestOverride = null
         journalPushStateOverride = null
+        dashboardBackCapableOverride = null
+        dashboardBackTimeoutMs = null
     }
 }

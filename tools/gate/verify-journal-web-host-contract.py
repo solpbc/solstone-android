@@ -13,6 +13,7 @@ PINS = (
     ("apps/phone/import-host-contract.provenance.json", "apps/phone/src/main/assets/journal-web-host/import-host-contract.json"),
     ("apps/phone/export-host-contract.provenance.json", "apps/phone/src/main/assets/journal-web-host/export-host-contract.json"),
     ("apps/phone/tile-host-contract.provenance.json", "apps/phone/src/main/assets/journal-web-host/tile-host-contract.json"),
+    ("apps/phone/back-host-contract.provenance.json", "apps/phone/src/main/assets/journal-web-host/back-host-contract.json"),
 )
 
 

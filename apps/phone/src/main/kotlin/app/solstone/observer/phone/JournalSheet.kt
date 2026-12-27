@@ -193,6 +193,7 @@ internal val JoinHeldButtonRoleKey = SemanticsPropertyKey<JoinHeldButtonRole>(
 internal fun JournalSheet(
     shown: Boolean = true,
     mayPrepare: Boolean = false,
+    backCapable: Boolean = false,
     online: Boolean = true,
     wake: () -> Unit = {},
     deviceLock: DashboardDeviceLock? = null,
@@ -328,6 +329,7 @@ internal fun JournalSheet(
             onTileRecordLeft = onTileRecordLeft,
             shown = shown,
             preparing = !shown && hold.start != null,
+            backCapable = backCapable,
             online = online,
             wake = wake,
             onRetain = { hold.retained = it },
@@ -874,6 +876,7 @@ private fun JournalBrowserPane(
     onTileRecordLeft: () -> Unit = {},
     shown: Boolean,
     preparing: Boolean,
+    backCapable: Boolean = false,
     online: Boolean,
     wake: () -> Unit,
     onRetain: (Boolean) -> Unit,
@@ -929,6 +932,7 @@ private fun JournalBrowserPane(
     var observedCanGoBack by remember { mutableStateOf(false) }
     // Where the page stood when a tile's record link took it over, beside Home.
     var beforeTileRecord by remember { mutableStateOf<Int?>(null) }
+    var onTileRecord by remember { mutableStateOf(false) }
     androidx.compose.runtime.SideEffect { onFailed(state is BrowserPaneState.Failed) }
     var probeGeneration by remember { mutableIntStateOf(0) }
     var webViewRecoveryKey by remember { mutableIntStateOf(0) }
@@ -959,9 +963,14 @@ private fun JournalBrowserPane(
         }
     }
     val continuity = deviceLock?.activePort?.continuity
+    val dashboardBack = deviceLock?.activePort?.back
+    val backProtocolActive = dashboardBack != null && (backCapable || dashboardBack.documentSpoke)
     val foreground = shown && isForegroundStarted && deviceLock?.resumed != false
     // Behind an open page the journal stays shown and unlocked. It just can't be read.
     val behind = resting?.behind == true
+    val restingNow = rememberUpdatedState(resting)
+    val onCloseNow = rememberUpdatedState(onClose)
+    val onTileRecordLeftNow = rememberUpdatedState(onTileRecordLeft)
     val coveredForNotice = !foreground || behind || continuity?.fenced == true || deviceLock?.covered == true || deviceLock?.pageCovered != false
     val showingForNotice = state as? BrowserPaneState.Showing
     val activeNoticeUrl = visitedUrl ?: showingForNotice?.loadTarget
@@ -1045,6 +1054,15 @@ private fun JournalBrowserPane(
                 val covered = deviceLock?.covered == true || outOfReach
                 continuity?.present(online, covered) ?: liveWebView?.let { shieldDashboard(it, covered) }
             } else continuity?.hide()
+        }
+    }
+    val backInteractive = liveWebView != null && foreground && !behind && continuity?.fenced != true &&
+        !outOfReach && deviceLock?.covered != true
+    LaunchedEffect(dashboardBack, backInteractive) {
+        if (backInteractive) {
+            dashboardBack?.refreshState()
+        } else {
+            dashboardBack?.cancelInFlight()
         }
     }
 
@@ -1176,6 +1194,8 @@ private fun JournalBrowserPane(
     fun stopActiveSession() {
         liveWebView = null
         observedCanGoBack = false
+        beforeTileRecord = null
+        onTileRecord = false
         committed = false
         visitedUrl = null
         reachedNoticeIntent = null
@@ -1222,6 +1242,7 @@ private fun JournalBrowserPane(
                 webView?.let(::detachNoticePort)
                 liveWebView = null
                 beforeTileRecord = null
+                onTileRecord = false
                 committed = false
                 observedCanGoBack = false
                 webViewRecoveryKey += 1
@@ -1352,6 +1373,7 @@ private fun JournalBrowserPane(
                 probeGeneration += 1
                 val validated = app.solstone.core.pl.WebTileRecordPath.valid(currentTarget.path)
                 beforeTileRecord = liveWebView?.takeIf { resting != null }?.copyBackForwardList()?.currentIndex
+                onTileRecord = false
                 if (validated == null || !openSessionAndShow(validated)) {
                     state = BrowserPaneState.Failed(INITIAL_FAILURE)
                 }
@@ -1498,7 +1520,9 @@ private fun JournalBrowserPane(
                     if (view === liveWebView) {
                         observedCanGoBack = currentCanGoBack
                         // Left by the page's own way back, the record is over.
-                        beforeTileRecord = beforeTileRecord?.takeIf { view.copyBackForwardList().currentIndex > it }
+                        val historyIndex = view.copyBackForwardList().currentIndex
+                        beforeTileRecord = beforeTileRecord?.takeIf { historyIndex > it }
+                        onTileRecord = beforeTileRecord?.let { historyIndex == it + 1 } == true
                         renderRecovery.onVisitedUrl(current.origin, url)
                         val showing = state as? BrowserPaneState.Showing
                         if (showing != null && JournalWebPolicy(showing.origin).allows(url)) {
@@ -1619,6 +1643,8 @@ private fun JournalBrowserPane(
                             is RenderEvictionDecision.RecoverNow -> {
                                 liveWebView = null
                                 observedCanGoBack = false
+                                beforeTileRecord = null
+                                onTileRecord = false
                                 committed = false
                                 visitedUrl = null
                                 reachedNoticeIntent = null
@@ -1630,6 +1656,8 @@ private fun JournalBrowserPane(
                             is RenderEvictionDecision.DeferUntilForegroundUnlocked -> {
                                 liveWebView = null
                                 observedCanGoBack = false
+                                beforeTileRecord = null
+                                onTileRecord = false
                                 committed = false
                                 visitedUrl = null
                                 reachedNoticeIntent = null
@@ -1675,6 +1703,8 @@ private fun JournalBrowserPane(
                 if (liveWebView === webView) {
                     liveWebView = null
                     observedCanGoBack = false
+                    beforeTileRecord = null
+                    onTileRecord = false
                 }
                 detachImportHost(webView)
                 (webView.parent as? ViewGroup)?.removeView(webView)
@@ -1688,16 +1718,59 @@ private fun JournalBrowserPane(
     }
     frame {
         val fenced = continuity?.fenced == true
+        val canStepBack = if (backProtocolActive) {
+            (dashboardBack != null && dashboardBack.state != JournalBackState.NONE) || onTileRecord
+        } else {
+            observedCanGoBack
+        }
         val journalCanGoBack = foreground && !behind && !fenced && !outOfReach && deviceLock?.covered != true &&
-            liveWebView != null && observedCanGoBack
+            liveWebView != null && canStepBack
         BackHandler(enabled = journalCanGoBack) {
-            val web = liveWebView
+            val web = liveWebView ?: return@BackHandler
             // Back from a tile's record is back to the tile.
-            val fromRecord = beforeTileRecord?.let { web?.copyBackForwardList()?.currentIndex == it + 1 } == true
-            web?.goBack()
-            if (fromRecord) {
-                beforeTileRecord = null
-                onTileRecordLeft()
+            val fromRecord = beforeTileRecord?.let { web.copyBackForwardList().currentIndex == it + 1 } == true
+            val runHostBackFallback = {
+                val currentResting = restingNow.value
+                if (currentResting != null) {
+                    currentResting.onBackFallback()
+                } else if (overlay != null) {
+                    overlay.commitClose(onCloseNow.value)
+                } else {
+                    onCloseNow.value()
+                }
+            }
+            if (backProtocolActive) {
+                val back = dashboardBack
+                if (back != null && back.state != JournalBackState.NONE) {
+                    back.requestBack {
+                        val currentWeb = liveWebView
+                        val stillFromRecord = beforeTileRecord?.let {
+                            currentWeb === web && web.copyBackForwardList().currentIndex == it + 1
+                        } == true
+                        if (stillFromRecord) {
+                            web.goBack()
+                            beforeTileRecord = null
+                            onTileRecord = false
+                            onTileRecordLeftNow.value()
+                        } else {
+                            runHostBackFallback()
+                        }
+                    }
+                } else if (fromRecord) {
+                    web.goBack()
+                    beforeTileRecord = null
+                    onTileRecord = false
+                    onTileRecordLeft()
+                } else {
+                    runHostBackFallback()
+                }
+            } else {
+                web.goBack()
+                if (fromRecord) {
+                    beforeTileRecord = null
+                    onTileRecord = false
+                    onTileRecordLeft()
+                }
             }
         }
         val report = resting?.onCanGoBack
@@ -2425,8 +2498,11 @@ internal fun createJournalWebView(
                 onUnsupportedTransfer()
             }
         }
+        val backContract = runCatching {
+            context.assets.open("journal-web-host/back-host-contract.json").use { parseBackHostContract(it.readBytes()) }
+        }.getOrNull()
         deviceLock?.activeView = this
-        dashboardPort = deviceLock?.let { installDashboardPort(this, origin, it) }
+        dashboardPort = deviceLock?.let { installDashboardPort(this, origin, it, backContract) }
         keepPagePlace(this, origin)
         dashboardPort?.continuity = DashboardContinuity(this, preparing, wake)
         if (preparing) settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
@@ -2437,6 +2513,7 @@ internal fun createJournalWebView(
                 view = this,
                 url = origin,
                 continuity = dashboardPort?.continuity,
+                backContract = backContract,
                 openPicker = it,
                 pickExportDestination = pickExportDestination,
                 openAuthBrowser = openAuthBrowser,
@@ -2576,6 +2653,7 @@ internal fun installJournalImportHost(
     view: WebView,
     url: String,
     continuity: DashboardContinuity? = null,
+    backContract: BackHostContract? = null,
     openPicker: (Boolean, (List<Uri>?) -> Unit) -> Unit,
     pickExportDestination: ((String, (ExportDestination?) -> Unit) -> Unit)? = null,
     openAuthBrowser: ((authorizeUrl: String, callbackScheme: String) -> Boolean)? = null,
@@ -2633,6 +2711,9 @@ internal fun installJournalImportHost(
     val documentJournal = identityStore.load()?.instanceId
     val tilePins = tilePinsOverride ?: (app as? PhoneApplication)?.tilePins
     val tilesAvailable = { tilePins?.tilesAvailable() == true }
+    val resolvedBackContract = (backContract ?: runCatching {
+        context.assets.open("journal-web-host/back-host-contract.json").use { parseBackHostContract(it.readBytes()) }
+    }.getOrNull())?.takeIf { it.capability == contract.capability }
     val tileContract = runCatching {
         context.assets.open("journal-web-host/tile-host-contract.json").use { parseTileHostContract(it.readBytes()) }
     }.getOrNull()?.takeIf { it.capability == contract.capability }
@@ -2689,6 +2770,7 @@ internal fun installJournalImportHost(
                 exportContract = exportContract,
                 tileContract = tileContract,
                 tilesOn = tilesAvailable(),
+                backContract = resolvedBackContract,
             ),
             rules,
         )

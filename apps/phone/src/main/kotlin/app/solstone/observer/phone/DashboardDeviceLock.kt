@@ -144,6 +144,7 @@ internal class DashboardDeviceLock(private val activity: ComponentActivity) {
         if (activeView === webView) activeView = null
         if (activePort?.webView === webView) {
             activePort?.continuity?.retire()
+            activePort?.back?.retire()
             activePort = null
             newDocument()
         }

@@ -3028,6 +3028,9 @@ class PhoneShellActivity : ComponentActivity() {
                     val tilesClient = (application as PhoneApplication).tilePins
                     val activeOnline = admittedInfo != null || snapshot?.status?.online == true
                     val capable by tilesClient.continuityPairing.collectAsState()
+                    val backCapablePairing by tilesClient.backPairing.collectAsState()
+                    val backCapable = PhoneJournalTestHooks.dashboardBackCapableOverride
+                        ?: (backCapablePairing == dashboardPairing)
                     // 🔴 The theme is applied INSIDE `PhoneShell`, and the journal is a sibling of it
                     // rather than a child — so it had been drawing on Material's stock scheme: a
                     // lavender header, a purple `close`, a purple `try again`. The journal is the
@@ -3052,6 +3055,7 @@ class PhoneShellActivity : ComponentActivity() {
                                 },
                                 mayPrepare = capable == dashboardPairing && activeOnline && !pairingOpen &&
                                     !dashboardLock.settingsOpen && !journalOpen && pendingNotice == null,
+                                backCapable = backCapable,
                                 online = PhoneJournalTestHooks.journalOnline ?: activeOnline,
                                 wake = {
                                     PhoneJournalTestHooks.onJournalLookedFor?.invoke()
@@ -3512,6 +3516,7 @@ class PhoneShellActivity : ComponentActivity() {
                 version = appVersion,
                 captureWidthDp = capture.windowWidthDp,
                 technicalDetailsRequest = technicalDetailsRequest,
+                onExitApp = { moveTaskToBack(true) },
             )
             }
             if (pairingOpen) {

@@ -146,6 +146,7 @@ fun PhoneObserverScreen(
     onJournalLeave: () -> Unit = {},
     onBackAtHome: () -> Unit = {},
     onCloseJournal: () -> Unit = {},
+    onExitApp: () -> Unit = {},
     canSwipeUpToJournal: Boolean = true,
     journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
@@ -228,6 +229,7 @@ fun PhoneObserverScreen(
         onJournalLeave = onJournalLeave,
         onBackAtHome = onBackAtHome,
         onCloseJournal = onCloseJournal,
+        onExitApp = onExitApp,
         canSwipeUpToJournal = canSwipeUpToJournal,
         journal = journal,
     )
@@ -311,6 +313,7 @@ internal fun PhoneObserverScreen(
     onJournalLeave: () -> Unit = {},
     onBackAtHome: () -> Unit = {},
     onCloseJournal: () -> Unit = {},
+    onExitApp: () -> Unit = {},
     canSwipeUpToJournal: Boolean = true,
     journal: @Composable (PhoneJournalPlace) -> Unit = {},
 ) {
@@ -406,6 +409,7 @@ internal fun PhoneObserverScreen(
                 onJournalLeave = onJournalLeave,
                 onBackAtHome = onBackAtHome,
                 onCloseJournal = onCloseJournal,
+                onExitApp = onExitApp,
                 canSwipeUpToJournal = canSwipeUpToJournal,
                 journal = journal,
             )
@@ -489,6 +493,7 @@ private fun PhoneObserverSides(
     onJournalLeave: () -> Unit,
     onBackAtHome: () -> Unit,
     onCloseJournal: () -> Unit,
+    onExitApp: () -> Unit,
     canSwipeUpToJournal: Boolean,
     journal: @Composable (PhoneJournalPlace) -> Unit,
 ) {
@@ -908,6 +913,7 @@ private fun PhoneObserverSides(
     val showsDeck = top == null || two
     val showJournalPill = journalPaired && showsDeck && !marksOwnPane
     var journalGoesBack by remember { mutableStateOf(false) }
+    val onExitAppNow = rememberUpdatedState(onExitApp)
     val journalPlace = when {
         pendingFoldClose != null -> PhoneJournalPlace.Away
         two -> remember(onTop, rightCovered) {
@@ -915,6 +921,13 @@ private fun PhoneObserverSides(
                 behind = onTop || rightCovered,
                 onCanGoBack = { journalGoesBack = it },
                 onTouched = { memory = memory.copy(touchedRight = true) },
+                onBackFallback = {
+                    if (memory.homeHidden) {
+                        memory = memory.copy(homeHidden = false)
+                    } else {
+                        onExitAppNow.value()
+                    }
+                },
             )
         }
         leavingJournal -> PhoneJournalPlace.Away

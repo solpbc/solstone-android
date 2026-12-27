@@ -102,12 +102,14 @@ sealed interface PhoneJournalPlace {
 
     /**
      * On the right. [behind]: a page is open on top of it. [onCanGoBack] tells the screen whether
-     * the page itself takes the next Back, and [onTouched] that a screen reader is reading it.
+     * the page itself takes the next Back, [onTouched] that a screen reader is reading it, and
+     * [onBackFallback] handles Back when the page declines or fails to answer in time.
      */
     data class Resting(
         val behind: Boolean,
         val onCanGoBack: (Boolean) -> Unit = {},
         val onTouched: () -> Unit = {},
+        val onBackFallback: () -> Unit = {},
     ) : PhoneJournalPlace
 
     /** Going to one side with something else in front. */

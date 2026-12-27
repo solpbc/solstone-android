@@ -51,10 +51,12 @@ internal fun journalImportHostScript(
     tilesOn: Boolean = tileContract != null,
     continuityContract: String? = null,
     initialState: String? = null,
+    backContract: BackHostContract? = null,
 ): String =
     template.replace("__CONTRACT__", contract.json)
         .replace("__CONTINUITY_CONTRACT__", continuityContract ?: "null")
         .replace("__CONTINUITY_STATE__", initialState ?: "null")
+        .replace("__BACK_CONTRACT__", backContract?.json ?: "null")
         .replace("__AUTH_CONTRACT__", authContract?.json ?: "null")
         .replace("__EXPORT_CONTRACT__", exportContract?.json ?: "null")
         .replace("__TILE_CONTRACT__", tileContract?.json ?: "null")

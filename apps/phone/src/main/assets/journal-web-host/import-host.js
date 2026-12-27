@@ -59,6 +59,10 @@
   }
   const continuityTypes = dashboard && continuity ? [words.ready, words.settled, words.wake] : [];
   const dashboardTypes = dashboard ? ['dashboardLock.policy', 'dashboardLock.lock', 'dashboardLock.openSettings'] : [];
+  const backContract = __BACK_CONTRACT__;
+  const backTypes = dashboard && backContract && backContract.version === contract.version && backContract.capability === contract.capability
+    ? [backContract.state]
+    : [];
   if (dashboard) dashboard.onmessage = event => {
     const lock = window.solDashboardLock;
     if (event.data === 'screenLocked') {
@@ -118,6 +122,13 @@
     if (continuity) window.addEventListener(words.event, () => {
       if (continuity.visibility === 'visible') restate();
     });
+    if (backTypes.length) {
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) {
+          dashboard.postMessage(JSON.stringify({type:'back.persisted', id:String(++sequence), version:1}));
+        }
+      });
+    }
   }
   const items = new Map();
   let timer;
@@ -147,7 +158,7 @@
     }
     timer = items.size ? setTimeout(update, hasFast ? 400 : 2000) : undefined;
   }
-  const baseTypes = Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes, ...continuityTypes]);
+  const baseTypes = Object.freeze([contract.pick, ...authTypes, ...exportTypes, ...dashboardTypes, ...continuityTypes, ...backTypes]);
   const withTileTypes = Object.freeze([...baseTypes, ...tileTypes]);
   const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
   Object.defineProperty(window, contract.capability, {value:Object.freeze({
@@ -160,6 +171,10 @@
         dashboard.postMessage(JSON.stringify(message));
         if (message.type === words.ready) return continuity;
         if (message.type === words.wake) return {accepted:continuity.visibility === 'visible', restored:false};
+        return {};
+      }
+      if (backTypes.includes(message.type)) {
+        dashboard.postMessage(JSON.stringify(message));
         return {};
       }
       if (dashboardTypes.includes(message.type)) {
