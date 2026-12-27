@@ -1477,7 +1477,7 @@ android.obsidian.pauseobsidian = Obsidian 일시 중지
 
 android.obsidian.resumeobsidian = Obsidian 재개
 
-android.obsidian.somechangescouldnt = 일부 변경 사항이 내 저널에 들어가지 못했습니다. 이 휴대전화에 남습니다.
+android.obsidian.somechangescouldnt = 일부 변경 사항이 내 저널에 들어가지 못했습니다. 이 기기에 남습니다.
 
 android.obsidian.somenotescouldnt = 일부 메모를 읽지 못했습니다. 나중에 다시 확인합니다.
 
@@ -1855,6 +1855,8 @@ android.screenshots.screenshotstakewaitdevice = 직접 찍는 스크린샷은 �
 
 android.screenshots.screenshottoobigcome = 이 스크린샷은 너무 커서 들어올 수 없으므로 폴더에 남아 있습니다.
 
+android.screenshots.settings.unread = 지금은 스크린샷 소스의 저장된 설정을 읽지 못했습니다.
+
 android.screenshots.solstoneapplooksnew = solstone 앱은 앱을 열 때 새 스크린샷을 찾으므로, 스크린샷이 내 저널에 도착하기까지 시간이 걸릴 수 있습니다.
 
 android.screenshots.solstoneapplooksnew2 = solstone 앱은 앱을 열 때와 이따금 백그라운드에서 새 스크린샷을 찾으므로, 스크린샷이 내 저널에 도착하기까지 시간이 걸릴 수 있습니다.
@@ -2124,6 +2126,8 @@ android.source.camera.capture.failed = 카메라가 사진을 찍지 못했습�
 
 android.source.checked = 마지막 연락: { $it }
 
+android.source.choice.unsaved.retrying = 선택한 내용이 아직 저장되지 않았습니다. solstone 앱이 계속 시도합니다.
+
 android.source.connected = 연결됨
 
 android.source.couldn.t.confirm.stop.was = 중지 상태가 저장되었는지 확인하지 못했습니다
@@ -2392,7 +2396,7 @@ android.technical.held.remove.failed = 지금은 이 사본을 삭제하지 못�
 
 android.technical.held.remove.title = 이 기기에서 삭제하시겠습니까?
 
-android.technical.held.section.note = 아직 이 기기에 보관 중인 사본입니다. 삭제 버튼이 있는 항목은 지울 수 있습니다.
+android.technical.held.section.note = 아직 이 기기에 보관 중인 사본입니다. 삭제 버튼이 있는 항목은 삭제할 수 있습니다.
 
 android.technical.held.unproven.note = 더 이상 내 저널로 보낼 필요가 없지만, 이 사본을 삭제해도 되는지 확인하지 못했습니다.
 

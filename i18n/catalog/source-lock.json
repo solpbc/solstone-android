@@ -55198,7 +55198,7 @@
         },
         {
           "locale": "ko",
-          "source": "95907984b7a98eb4398ad17fcc564be28640c0c9a4185cf135f9f0910e9d1907",
+          "source": "f8b9c521e68245345cc84757f9fbd12009dc67a2acb6afebd22677c0161dc0b6",
           "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         },
@@ -70467,6 +70467,12 @@
           "source": "dc33df0a9d0bda7538908670cf188aeefd2f03a9f8bb4d454730b7e847d6903e",
           "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        },
+        {
+          "locale": "ko",
+          "source": "dc33df0a9d0bda7538908670cf188aeefd2f03a9f8bb4d454730b7e847d6903e",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
     },
@@ -82005,6 +82011,12 @@
           "source": "b960132b34226e29683bb4416878ea010c4fbedfbb8e9a2906489fbc8447914a",
           "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+        },
+        {
+          "locale": "ko",
+          "source": "b960132b34226e29683bb4416878ea010c4fbedfbb8e9a2906489fbc8447914a",
+          "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
+          "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         }
       ]
     },
@@ -92378,7 +92390,7 @@
         },
         {
           "locale": "ko",
-          "source": "b074c6c235fb694c4d55ed326b47dd9f28dbafdf32725525f61ee5de89523e4b",
+          "source": "21cb6614827c89f87d52879330a42bf28d27ddff37cdb58e585fe16f75c97fff",
           "contract": "8a5ccf516e1ddd1e6845a51578bf3090e7732eef71f84117434e952b20202586",
           "protected": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
         },
