@@ -23,6 +23,7 @@ import app.solstone.core.model.QueueState
 import app.solstone.core.model.SegmentKey
 import app.solstone.core.pl.HttpResponse
 import app.solstone.core.pl.PlHttpClient
+import app.solstone.core.screenshots.HistoryChoice
 import app.solstone.core.screenshots.KnownFile
 import app.solstone.core.screenshots.KnownVerdict
 import app.solstone.core.screenshots.ReceivedEnd
@@ -43,6 +44,11 @@ import app.solstone.platform.foldersync.journalHasSegment
 import app.solstone.platform.persistence.room.SolstonePersistenceDatabase
 import java.io.File
 import java.nio.file.Files
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,7 +76,11 @@ class ScreenshotFolderListingTest {
     private val cached = encodeKnown(listOf(KnownFile("other-photo", 10, 123, KnownVerdict.NotScreenshot)))
     private val bookFile get() = files.resolve("screenshots/book.txt")
     private val knownFile get() = files.resolve("screenshots/known.txt")
-    private var enabled = true
+    @Volatile private var enabled = true
+    @Volatile private var canSaveWish = true
+
+    /** While this is there, the record of what came in can be read and not saved. */
+    private val blocker get() = files.resolve("screenshots/book.txt.tmp")
 
     @Before fun setUp() {
         val app = ApplicationProvider.getApplicationContext<Context>()
@@ -100,9 +110,13 @@ class ScreenshotFolderListingTest {
         bookFile.writeText(encodeBook(book))
         knownFile.writeText(cached)
         book.lastCheckedMs?.let { files.resolve("screenshots/checked.txt").writeText(it.toString()) }
+        openSession()
+    }
+
+    private fun openSession() {
         session = ScreenshotSession(
             context, database, files.resolve("spool").toPath(),
-            wishOn = { enabled }, setEnabled = { enabled = it; true },
+            wishOn = { enabled }, setEnabled = { if (canSaveWish) enabled = it; canSaveWish },
             ownerStopped = { false }, onSealed = { error("unexpected delivery") }, onChanged = {},
             folder = SafFolder(ContentResolver.wrap(provider)) { it == tree },
         )
@@ -390,11 +404,142 @@ class ScreenshotFolderListingTest {
         assertEquals(0, database.segmentDao().segmentsByState(QueueState.SEALED).size)
     }
 
+    private fun waitUntil(label: String, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (!predicate()) {
+            assertTrue("timed out waiting for: $label", System.currentTimeMillis() < deadline)
+            Thread.sleep(25)
+        }
+    }
+
+    /** Twenty files to read. [onFirst] runs while the first one is read. Returns the ones read so far. */
+    private fun manyFiles(onFirst: () -> Unit): Set<String> {
+        repeat(20) { provider.files["photo-$it"] = files.resolve("photo-$it.png").apply { writeText("not a picture") } }
+        provider.answersFiles = true
+        val opened = Collections.synchronizedSet(LinkedHashSet<String>())
+        provider.onOpen = { id -> if (opened.add(id) && opened.size == 1) onFirst() }
+        return opened
+    }
+
+    @Test fun offThatCantBeSavedCountsAndIsSavedAtALaterCheck() {
+        for (blocksWish in listOf(true, false)) {
+            enabled = true
+            startWith(prior)
+            if (blocksWish) canSaveWish = false else assertTrue(blocker.resolve("in the way").mkdirs())
+            session.turnOff()
+            // The background check still comes, although nothing is on.
+            assertTrue(session.runCheckBlocking())
+            assertFalse(session.ui.enabled)
+            assertTrue(session.ui.isChoiceUnsaved)
+
+            canSaveWish = true
+            blocker.deleteRecursively()
+            assertTrue(session.runCheckBlocking())
+            assertFalse(session.ui.isChoiceUnsaved)
+            session.close()
+            openSession()
+            assertTrue(session.runCheckBlocking())
+            assertFalse(enabled || session.ui.enabled)
+            assertFalse(decodeBook(bookFile.readText()).confirmed)
+            session.close()
+        }
+    }
+
+    @Test fun aReceiptThatCantBeSavedIsSavedAtALaterCheckWithoutANotice() {
+        val delivery = FolderDelivery(files.resolve("spool").toPath(), database)
+        val sentId = sealFixture(delivery, "2026-11-03T14:35:00Z", byteArrayOf(1, 2, 3))
+        database.segmentDao().updateState(sentId, QueueState.UPLOADED)
+        database.segmentDao().recordUploaded(sentId)
+        val staged = StagedShot("sent-doc", "hash-sent", "2026-11-03T14:35:00Z", "platform", sentId, 1, tree.toString())
+        startWith(ScreenshotBook(treeUri = tree.toString(), confirmed = true, staged = listOf(staged)))
+
+        assertTrue(blocker.resolve("in the way").mkdirs())
+        assertTrue(session.runCheckBlocking())
+        assertFalse(session.ui.isChoiceUnsaved)
+        assertEquals(listOf(staged), decodeBook(bookFile.readText()).staged)
+
+        blocker.deleteRecursively()
+        assertTrue(session.runCheckBlocking())
+        val saved = decodeBook(bookFile.readText())
+        assertTrue(saved.staged.isEmpty())
+        assertEquals(listOf(ReceivedEnd.DELIVERED), saved.received.map { it.end })
+    }
+
+    @Test fun offDoesntWaitForTheRestOfALongLook() {
+        val opened = manyFiles {
+            session.turnOff()
+            session.onForeground(false)
+        }
+        startWith(prior.copy(staged = emptyList()))
+        session.check()
+        waitUntil("off") { !enabled }
+        assertTrue(session.runCheckBlocking())
+        assertEquals(1, opened.size)
+        assertFalse(decodeBook(bookFile.readText()).confirmed)
+    }
+
+    @Test fun aSetupMakesWayForALaterChoiceOnceTheAppIsPutAway() {
+        enabled = false
+        val readBefore = AtomicReference<Int>()
+        val opened = manyFiles {
+            session.setHistory(HistoryChoice.ALL)
+            session.onForeground(false)
+        }
+        startWith(prior.copy(confirmed = false, frozen = emptySet(), staged = emptyList()))
+        session.setListener {
+            if (session.ui.history == HistoryChoice.ALL) readBefore.compareAndSet(null, opened.size)
+        }
+        session.confirm()
+        waitUntil("the later choice") { session.ui.history == HistoryChoice.ALL }
+        assertEquals(1, readBefore.get())
+        assertTrue(session.runCheckBlocking())
+        assertFalse(enabled || session.ui.confirmed)
+        val saved = decodeBook(bookFile.readText())
+        assertFalse(saved.confirmed)
+        assertEquals(HistoryChoice.ALL, saved.history)
+    }
+
+    @Test fun offDoesntWaitForAJournalThatDoesntAnswer() {
+        startWith(prior.copy(staged = emptyList()))
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val client = object : PlHttpClient {
+            override fun request(
+                method: String,
+                path: String,
+                headers: Map<String, String>,
+                body: ByteArray?,
+                maxResponseBytes: Int,
+            ): HttpResponse {
+                asked.countDown()
+                answer.await(30, TimeUnit.SECONDS)
+                return HttpResponse(200, emptyMap(), """{"capabilities":["screenshots"]}""".toByteArray())
+            }
+        }
+        val maySend = AtomicReference<Boolean>()
+        val sender = thread { maySend.set(session.prepareDelivery(client, pairingCurrent = { true })) }
+        try {
+            assertTrue(asked.await(5, TimeUnit.SECONDS))
+            session.turnOff()
+            waitUntil("off") { !enabled }
+        } finally {
+            answer.countDown()
+            sender.join()
+        }
+        assertEquals(false, maySend.get())
+    }
+
     private enum class Listing { NULL, LOADING, ERROR, REPEATED_DIRECTORY, NESTED_FAILURE, EMPTY }
 
     private class FolderProvider : ContentProvider() {
         @Volatile var listing = Listing.EMPTY
         val files = linkedMapOf<String, File>()
+
+        /** Whether [files] can be read one by one, and not only listed. */
+        @Volatile var answersFiles = false
+        @Volatile var onOpen: (String) -> Unit = {}
+
+        private fun File.row(id: String) = arrayOf<Any?>(id, name, "image/png", 1_793_718_000_000L, length(), 0)
 
         override fun onCreate() = true
 
@@ -408,6 +553,9 @@ class ScreenshotFolderListingTest {
             val directoryMime = DocumentsContract.Document.MIME_TYPE_DIR
             if (uri.lastPathSegment == "root") {
                 return MatrixCursor(projection).apply { addRow(arrayOf<Any?>("root", "Screenshots", directoryMime, null, null, 0)) }
+            }
+            files[uri.lastPathSegment]?.takeIf { answersFiles }?.let { file ->
+                return MatrixCursor(projection).apply { addRow(file.row(uri.lastPathSegment!!)) }
             }
             check(uri.lastPathSegment == "children")
             if (uri.pathSegments[uri.pathSegments.lastIndex - 1] == "nested") return null
@@ -428,9 +576,7 @@ class ScreenshotFolderListingTest {
                     addRow(arrayOf<Any?>("nested", "Nested", directoryMime, null, null, 0))
                 }
                 Listing.EMPTY -> MatrixCursor(projection).apply {
-                    for ((docId, file) in files) {
-                        addRow(arrayOf<Any?>(docId, file.name, "image/png", 1_793_718_000_000L, file.length(), 0))
-                    }
+                    for ((docId, file) in files) addRow(file.row(docId))
                 }
             }
         }
@@ -438,6 +584,7 @@ class ScreenshotFolderListingTest {
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
             val docId = uri.lastPathSegment ?: return null
             val file = files[docId] ?: return null
+            onOpen(docId)
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
 

@@ -79,6 +79,7 @@ data class PhoneScreenshotsState(
     val capability: Boolean? = null,
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
+    val isChoiceUnsaved: Boolean = false,
 )
 
 data class PhoneScreenshotsBinding(
@@ -150,6 +151,7 @@ internal fun PhoneScreenshotsPane(
     PhonePaneScaffold(modifier.semantics { paneTitle = spokenPaneTitle(PhoneRoute.SourceDetail("screenshots")) }) {
         // The verdict leads, as on every source page (mobile-shell § 3).
         verdict?.let { SourceVerdict(it, Modifier.padding(top = ShellMetrics.sectionGap)) }
+        if (s.isChoiceUnsaved) PaneChoiceUnsavedNote()
         PaneNote(A1)
         if (unpairedNeverEnabled) {
             PhoneJournalPrerequisite(

@@ -531,6 +531,7 @@ class PhoneShellActivity : ComponentActivity() {
         capability = capability,
         refusedSize = refusedSize,
         refusedUnread = refusedUnread,
+        isChoiceUnsaved = isChoiceUnsaved,
     )
     /** Open the journal at [path]; refuses unpaired, mark-unconfirmed, or refused pairings without sticking [journalOpen]. */
     internal fun openJournalAt(path: String): Boolean {

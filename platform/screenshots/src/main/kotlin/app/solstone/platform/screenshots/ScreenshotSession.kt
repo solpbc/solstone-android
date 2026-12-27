@@ -68,6 +68,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 const val SCREENSHOTS_WORK_NAME = "solstone-screenshots-check"
+private const val SAVE_RETRY_MS = 60_000L
 
 object ScreenshotsRuntimes : FolderRuntime<ScreenshotSession>()
 
@@ -115,6 +116,8 @@ data class ScreenshotUi(
     val capability: Boolean? = null,
     val refusedSize: Int = 0,
     val refusedUnread: Int = 0,
+    /** The owner made a choice that couldn't be saved yet. */
+    val isChoiceUnsaved: Boolean = false,
 )
 
 /**
@@ -165,13 +168,22 @@ class ScreenshotSession internal constructor(
     private var refusedSize = 0
     private var refusedUnread = 0
     private var retryUnread = false
+
+    /** The book couldn't be saved yet. What is in it counts either way. */
+    private var bookUnsaved = false
+
+    /** Something the owner chose isn't saved yet. */
+    private var choiceUnsaved = false
+    private var owedLook = false
     @Volatile var ui = ScreenshotUi()
         private set
     @Volatile private var listener: () -> Unit = {}
 
     private val checks = FolderChecks(
         appContext, SCREENSHOTS_WORK_NAME, ScreenshotsCheckWorker::class.java, "screenshots-read",
-        check = ::checkNow, onFailure = ::recordFailure, backgroundWanted = { backgroundCheckWanted(book, wishOn()) },
+        check = ::checkNow, onFailure = ::recordFailure,
+        backgroundWanted = { backgroundCheckWanted(book, wishOn()) || owesSave() },
+        foregroundDelayMs = { if (owesSave()) SAVE_RETRY_MS else null },
         workerTimeoutMs = 120_000,
     )
 
@@ -186,25 +198,39 @@ class ScreenshotSession internal constructor(
     fun isPaused(): Boolean = pausedNow() || book.pauses.any { it.endExclusiveMs == null }
     private fun pausedNow(): Boolean = ownerStopped() || book.sourcePaused
 
+    /** Off counts from the moment it is chosen, also while the wish can't be saved. */
+    private fun isOn(): Boolean = book.confirmed && wishOn()
+    private fun owesSave(): Boolean = bookUnsaved || (wishOn() && !book.confirmed)
+
     fun onProcessStart() = checks.submit { checks.scheduleBackground(); refresh() }
-    fun onForeground(value: Boolean) = checks.onForeground(value)
+    fun onForeground(value: Boolean) {
+        checks.onForeground(value)
+        if (!value) {
+            checks.submit {
+                if (owesSave()) {
+                    settleWhatIsOwed()
+                    refresh()
+                }
+            }
+        }
+    }
     fun onOwnerStopRequested() = checks.submit { notePause(stopped = true); refresh() }
     fun onPauseChanged() = checks.submit { notePause(pausedNow()); refresh() }
 
     /** The owner's own pause of this source. A screenshot taken while it holds never comes in. */
-    fun pause() = checks.submit {
-        if (!book.confirmed) return@submit
+    fun pause() = checks.submitChoice {
+        if (!book.confirmed) return@submitChoice
         book = book.copy(sourcePaused = true)
         notePause(true)
-        save()
+        saveChoice()
         refresh()
     }
 
     /** Resume starts from now: the paused window stays closed to every later folder read. */
-    fun resume() = checks.submit {
+    fun resume() = checks.submitChoice {
         book = book.copy(sourcePaused = false)
         notePause(pausedNow())
-        save()
+        saveChoice()
         checks.checkNow()
     }
     fun check() = checks.submit { checks.checkNow() }
@@ -217,7 +243,7 @@ class ScreenshotSession internal constructor(
         refresh()
     }
 
-    fun choose(uri: Uri) = checks.submit(choice = uri) {
+    fun choose(uri: Uri) = checks.submitChoice(uri) {
         try {
             folder.persist(uri)
             val name = folder.root(uri)?.name?.takeIf { it.isNotBlank() } ?: "Screenshots"
@@ -241,13 +267,12 @@ class ScreenshotSession internal constructor(
             if (wasConfirmed) {
                 // A new folder asks how far back again, so the source is `ready to set up` until the
                 // confirm, as after turning it off: never `on` over a chooser nobody has answered.
-                setEnabled(false)
-                checks.stopScheduling()
                 book = book.copy(period = book.period + 1, pauses = emptyList(), sourcePaused = false)
             }
             accessLost = false
             countFailed = false
-            save()
+            saveChoice()
+            if (wasConfirmed && !owesSave()) checks.stopScheduling()
             checks.checkNow()
         } catch (_: SecurityException) {
             accessLost = true
@@ -255,28 +280,29 @@ class ScreenshotSession internal constructor(
         }
     }
 
-    fun setHistory(choice: HistoryChoice) = checks.submit {
-        if (book.confirmed) return@submit
+    fun setHistory(choice: HistoryChoice) = checks.submitChoice {
+        if (book.confirmed) return@submitChoice
         book = book.copy(history = choice)
-        save()
+        saveChoice()
         checks.checkNow()
     }
 
-    fun confirm() = checks.submit {
-        val uri = book.treeUri?.let(Uri::parse) ?: return@submit
-        if (accessLost || countFailed || book.confirmed) return@submit
+    fun confirm() = checks.submitChoice {
+        val uri = book.treeUri?.let(Uri::parse) ?: return@submitChoice
+        if (accessLost || countFailed || book.confirmed) return@submitChoice
         val zone = ZoneId.systemDefault()
         val lower = historyLowerBound(book.history, LocalDate.now(zone), zone)
         if (!folder.hasReadGrant(uri) || folder.root(uri)?.directory != true) {
             accessLost = true
             refresh()
-            return@submit
+            return@submitChoice
         }
         val ids = eligibleIds(uri, lower)
         if (accessLost) {
             refresh()
-            return@submit
+            return@submitChoice
         }
+        val before = book
         book = book.copy(
             confirmed = true,
             reconfirm = false,
@@ -284,19 +310,20 @@ class ScreenshotSession internal constructor(
             frozen = ids,
             marks = emptyList(),
         )
-        save()
-        if (!setEnabled(true)) {
-            book = book.copy(confirmed = false)
+        // On counts only once it is saved.
+        if (!save() || !setEnabled(true)) {
+            book = before
             save()
+            choiceUnsaved = true
             refresh()
-            return@submit
+            return@submitChoice
         }
+        choiceUnsaved = false
         checks.scheduleBackground(backgroundCheckWanted(book, wishOn = true))
         checks.checkNow()
     }
 
-    fun turnOff() = checks.submit {
-        setEnabled(false)
+    fun turnOff() = checks.submitChoice {
         book = book.copy(
             confirmed = false,
             reconfirm = true,
@@ -306,8 +333,8 @@ class ScreenshotSession internal constructor(
             marks = emptyList(),
             sourcePaused = false,
         )
-        save()
-        checks.stopScheduling()
+        saveChoice()
+        if (!owesSave()) checks.stopScheduling()
         refresh()
     }
 
@@ -321,35 +348,43 @@ class ScreenshotSession internal constructor(
             // Anything that reached a journal so far reached the last one: settle it before the
             // record is cleared, so it is not taken for something the new journal has.
             observeStaged()
-            setEnabled(false)
-            checks.stopScheduling()
             book = firstSetupAgain(book)
             known.values.removeAll { it.verdict == KnownVerdict.InJournal }
-            saveKnown()
-            save()
+            val isKnownSaved = saveKnown()
+            bookUnsaved = true
+            settleWhatIsOwed()
+            if (!owesSave()) checks.stopScheduling()
             capability = null
             previewCount = null
             refusedSize = 0
             refusedUnread = 0
             refresh()
-            true
+            isKnownSaved && !owesSave()
         }
     }
 
-    fun retryUnread() = checks.submit {
+    fun retryUnread() = checks.submitChoice {
         retryUnread = true
         checks.checkNow()
     }
 
-    fun prepareDelivery(client: PlHttpClient, pairingCurrent: () -> Boolean, fingerprint: String = ""): Boolean = checks.blocking(30) {
-        if (!pairingCurrent() || !wishOn() || isPaused() || !hasAccess()) return@blocking false
-        capability = fetchJournalCapability(client, SCREENSHOTS_STREAM, fingerprint)
-        if (capability == true && pairingCurrent()) {
-            reconcileStagedBeforeDelivery()
+    fun prepareDelivery(client: PlHttpClient, pairingCurrent: () -> Boolean, fingerprint: String = ""): Boolean {
+        fun isAllowed() = pairingCurrent() && isOn() && !isPaused() && hasAccess()
+        if (checks.blocking(30) { isAllowed() } != true) return false
+        // Asked from here, so a choice the owner makes meanwhile doesn't wait for the journal's answer.
+        val answer = try {
+            fetchJournalCapability(client, SCREENSHOTS_STREAM, fingerprint)
+        } catch (_: Exception) {
+            return false
         }
-        refresh()
-        capability == true && pairingCurrent()
-    } ?: false
+        return checks.blocking(30) {
+            if (!isAllowed()) return@blocking false
+            capability = answer
+            if (answer == true) reconcileStagedBeforeDelivery()
+            refresh()
+            answer == true && pairingCurrent()
+        } ?: false
+    }
 
     fun runCheckBlocking(stopped: () -> Boolean = { false }): Boolean = checks.runFromWorker(stopped)
 
@@ -359,7 +394,13 @@ class ScreenshotSession internal constructor(
     }
 
     private fun checkNow(signal: CancellationSignal) {
+        settleWhatIsOwed()
         notePause(pausedNow())
+        if (owesSave() && !book.confirmed) {
+            // Nothing can be set up until this is saved, so there is nothing to count for.
+            refresh()
+            return
+        }
         val uri = book.treeUri?.let { runCatching { Uri.parse(it) }.getOrNull() } ?: run {
             refresh()
             return
@@ -398,6 +439,8 @@ class ScreenshotSession internal constructor(
         try {
             for (file in files) {
                 signal.throwIfCanceled()
+                // A waiting choice, such as Off, goes before the files that are left. The next look finds them.
+                if (checks.hasWaitingChoice) throw OperationCanceledException()
                 seen += file.documentId
                 when (knownVerdict(known[file.documentId], file.size, file.modifiedMs)) {
                     KnownVerdict.NotScreenshot -> continue
@@ -503,7 +546,7 @@ class ScreenshotSession internal constructor(
         counting = false
         val checkedAt = System.currentTimeMillis()
         book = book.copy(lastCheckedMs = checkedAt)
-        checkedFile.replace(checkedAt.toString())
+        runCatching { checkedFile.replace(checkedAt.toString()) }
         save()
         if (stagedNow) onSealed()
         refresh()
@@ -572,6 +615,8 @@ class ScreenshotSession internal constructor(
         val zone = ZoneId.systemDefault()
         val signal = CancellationSignal()
         return folder.walk(uri, signal) { document, _ -> document.file }.mapNotNull { file ->
+            // The app may be ended before a later choice gets its turn, so this makes way for it.
+            if (checks.hasWaitingChoice && checks.isPutAway) throw OperationCanceledException()
             if (knownVerdict(known[file.documentId], file.size, file.modifiedMs) == KnownVerdict.NotScreenshot) return@mapNotNull null
             val shot = readShot(uri, file, signal)?.takeIf { it !== NOT_A_SCREENSHOT } ?: return@mapNotNull null
             if (PrivateScreens.current?.excludes(shot.localDateTime, shot.offset, file.modifiedMs) == true) return@mapNotNull null
@@ -712,6 +757,11 @@ class ScreenshotSession internal constructor(
     }
 
     private fun refresh() {
+        val owesSave = owesSave()
+        if (owesSave != owedLook) {
+            owedLook = owesSave
+            checks.reschedule()
+        }
         val progress = backfillProgress(book)
         val instance = currentJournalId()
         val waiting = book.staged.count { staged ->
@@ -734,7 +784,7 @@ class ScreenshotSession internal constructor(
                     ?.let { runCatching { android.provider.DocumentsContract.getTreeDocumentId(it) }.getOrNull() },
                 book.folderName,
             ),
-            enabled = wishOn(),
+            enabled = isOn(),
             paused = isPaused(),
             sourcePaused = book.sourcePaused,
             confirmed = book.confirmed,
@@ -751,6 +801,7 @@ class ScreenshotSession internal constructor(
             capability = capability,
             refusedSize = refusedSize,
             refusedUnread = refusedUnread,
+            isChoiceUnsaved = choiceUnsaved,
         )
         onChanged()
         listener()
@@ -778,9 +829,7 @@ class ScreenshotSession internal constructor(
     private fun loadKnown(): MutableMap<String, KnownFile> =
         knownFile.read()?.let { text -> runCatching { decodeKnown(text).toMutableMap() }.getOrNull() } ?: linkedMapOf()
 
-    private fun saveKnown() {
-        knownFile.replace(encodeKnown(known.values))
-    }
+    private fun saveKnown(): Boolean = runCatching { knownFile.replace(encodeKnown(known.values)) }.isSuccess
 
     private fun load(): ScreenshotBook {
         // A book saved before the check time had its own record carries it inline.
@@ -789,8 +838,24 @@ class ScreenshotSession internal constructor(
         return saved.copy(lastCheckedMs = listOfNotNull(saved.lastCheckedMs, checked).maxOrNull())
     }
 
-    private fun save() {
-        bookFile.replace(encodeBook(book))
+    /** What can't be saved now is tried again at the next look. */
+    private fun save(): Boolean {
+        bookUnsaved = runCatching { bookFile.replace(encodeBook(book)) }.isFailure
+        return !bookUnsaved
+    }
+
+    /** Save something the owner chose. It counts either way, and the page says so while it isn't saved. */
+    private fun saveChoice() {
+        choiceUnsaved = true
+        bookUnsaved = true
+        settleWhatIsOwed()
+    }
+
+    /** Off goes into the book before the wish, so a restart in between takes nothing in. */
+    private fun settleWhatIsOwed() {
+        if (bookUnsaved && !save()) return
+        if (wishOn() && !book.confirmed) setEnabled(false)
+        if (!owesSave()) choiceUnsaved = false
     }
 }
 
