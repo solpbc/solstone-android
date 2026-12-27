@@ -3725,8 +3725,8 @@ class PhotoFolderEngineTest {
     }
 
     @Test
-    fun persistedPathOnlyExclusionGainsIdentityBeforeInventorySettles() {
-        for (stable in listOf(true, false)) {
+    fun persistedExclusionGainsCurrentIdentityBeforeInventorySettles() {
+        for ((stable, priorSize) in listOf(true to 0L, false to 0L, false to 12L)) {
             val folder = ChoicesFolder(photoChoicesOn = false)
             folder.open(true)
             val id = if (stable) "old" else "primary:Work/old.jpg"
@@ -3737,7 +3737,7 @@ class PhotoFolderEngineTest {
             val prior = folder.state
             assertTrue(prior.inventoryOwed)
             prior.preOptInExcluded.clear()
-            prior.preOptInExcluded.add(PreOptInEntry("old.jpg"))
+            prior.preOptInExcluded.add(PreOptInEntry("old.jpg", sizeBytes = priorSize, modifiedMs = 42L))
             assertTrue(prior.saveToFile(folder.stateFile))
 
             folder.open(true)
@@ -3745,6 +3745,9 @@ class PhotoFolderEngineTest {
             assertEquals(emptyList<String>(), folder.newPhotos())
             folder.open(true)
             assertFalse(folder.state.inventoryOwed)
+            if (priorSize > 0L) {
+                assertTrue(folder.state.preOptInExcluded.any { it.isGone && it.sizeBytes == priorSize })
+            }
             folder.rename("old.jpg", "renamed.jpg")
             folder.fs.unread = emptySet()
             folder.save("new.jpg", "new", docId = "new")

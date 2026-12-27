@@ -843,12 +843,17 @@ class PhotoFolderState(
     fun settleUnreadInventory(photos: List<PreOptInEntry>) {
         val tracked = items.values.mapTo(HashSet()) { it.relPath }
         val listed = photos.filterNot { it.relPath in tracked }.associateBy { it.relPath }
-        preOptInExcluded.removeAll { old ->
+        val history = preOptInExcluded.mapNotNull { old ->
             val current = listed[old.relPath]
-            current != null && !old.isGone && old.lastingId == null && old.sizeBytes == 0L
+            when {
+                current == null || old.isGone -> old
+                current == old || (old.lastingId == null && old.sizeBytes == 0L) -> null
+                else -> old.copy(isGone = true)
+            }
         }
-        val known = preOptInExcluded.filterNot { it.isGone }.toHashSet()
-        preOptInExcluded.addAll(listed.values.filterNot { it in known })
+        preOptInExcluded.clear()
+        preOptInExcluded.addAll(listed.values)
+        preOptInExcluded.addAll(history)
         inventoryOwed = false
     }
 
