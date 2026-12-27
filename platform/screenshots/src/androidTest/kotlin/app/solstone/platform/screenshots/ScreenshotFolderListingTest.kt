@@ -468,6 +468,49 @@ class ScreenshotFolderListingTest {
         }
     }
 
+    /** The app starts again while its record is there and can't be read. Run what this returns to give it back. */
+    private fun restartWithoutTheRecord(): () -> Unit {
+        startWith(prior.copy(staged = emptyList()))
+        session.close()
+        val aside = files.resolve("screenshots/aside")
+        assertTrue(bookFile.renameTo(aside))
+        assertTrue(bookFile.mkdir())
+        openSession()
+        return {
+            assertTrue(bookFile.delete())
+            assertTrue(aside.renameTo(bookFile))
+        }
+    }
+
+    @Test fun aRecordThatCantBeReadIsLeftAloneAndReadAtALaterLook() {
+        val giveBack = restartWithoutTheRecord()
+        val opened = manyFiles {}
+        assertTrue(session.runCheckBlocking())
+        session.setHistory(HistoryChoice.ALL)
+        assertTrue(session.runCheckBlocking())
+        assertTrue(enabled)
+        assertTrue(session.ui.isChoiceUnsaved)
+        assertTrue(opened.isEmpty())
+
+        giveBack()
+        assertTrue(session.runCheckBlocking())
+        assertTrue(enabled && session.ui.enabled && session.ui.confirmed)
+        assertEquals(prior.history, session.ui.history)
+        assertFalse(session.ui.isChoiceUnsaved)
+    }
+
+    @Test fun offHoldsWhenTheRecordCantBeRead() {
+        val giveBack = restartWithoutTheRecord()
+        session.turnOff()
+        assertTrue(session.runCheckBlocking())
+        assertFalse(enabled)
+
+        giveBack()
+        assertTrue(session.runCheckBlocking())
+        assertFalse(enabled || session.ui.enabled || session.ui.confirmed)
+        assertFalse(decodeBook(bookFile.readText()).confirmed)
+    }
+
     @Test fun aReceiptThatCantBeSavedIsSavedAtALaterCheckWithoutANotice() {
         val delivery = FolderDelivery(files.resolve("spool").toPath(), database)
         val sentId = sealFixture(delivery, "2026-11-03T14:35:00Z", byteArrayOf(1, 2, 3))

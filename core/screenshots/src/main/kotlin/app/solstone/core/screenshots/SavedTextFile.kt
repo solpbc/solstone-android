@@ -15,9 +15,15 @@ import java.nio.file.StandardCopyOption
 class SavedTextFile(private val file: File) {
     private var onDisk: String? = null
 
+    /** Whether the last [read] found something it couldn't read, and not that there is no file. */
+    var isUnread = false
+        private set
+
     fun read(): String? {
-        if (!file.isFile) return null
-        return runCatching { file.readText() }.getOrNull().also { onDisk = it }
+        val text = runCatching { file.readText() }.getOrNull()
+        isUnread = text == null && !Files.notExists(file.toPath())
+        onDisk = text
+        return text
     }
 
     /** True when the file was replaced, false when it already held [text]. */

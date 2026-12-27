@@ -173,6 +173,12 @@ class ScreenshotSession internal constructor(
     private var refusedUnread = 0
     private var retryUnread = false
 
+    /**
+     * The book is there and can't be read for now. Until it can, nothing is known about this source, so
+     * nothing is saved and the switch stays as it is.
+     */
+    private val isBookUnread: Boolean get() = bookFile.isUnread
+
     /** The book couldn't be saved yet. What is in it counts either way. */
     private var bookUnsaved = false
 
@@ -210,7 +216,7 @@ class ScreenshotSession internal constructor(
 
     /** Off counts from the moment it is chosen, also while the wish can't be saved. */
     private fun isOn(): Boolean = book.confirmed && wishOn()
-    private fun owesSave(): Boolean = bookUnsaved || (wishOn() && !book.confirmed)
+    private fun owesSave(): Boolean = isBookUnread || bookUnsaved || (wishOn() && !book.confirmed)
 
     /** Asked before each screenshot goes. Doesn't wait for the look that runs now. */
     fun allowsDelivery(): Boolean =
@@ -244,7 +250,7 @@ class ScreenshotSession internal constructor(
 
     /** The owner's own pause of this source. A screenshot taken while it holds never comes in. */
     fun pause() = submitHold {
-        if (!book.confirmed) return@submitHold
+        if (!canChangeBook() || !book.confirmed) return@submitHold
         book = book.copy(sourcePaused = true)
         notePause(true)
         saveChoice()
@@ -253,6 +259,7 @@ class ScreenshotSession internal constructor(
 
     /** Resume starts from now: the paused window stays closed to every later folder read. */
     fun resume() = checks.submitChoice {
+        if (!canChangeBook()) return@submitChoice
         book = book.copy(sourcePaused = false)
         notePause(pausedNow())
         saveChoice()
@@ -269,6 +276,7 @@ class ScreenshotSession internal constructor(
     }
 
     fun choose(uri: Uri) = checks.submitChoice(uri) {
+        if (!canChangeBook()) return@submitChoice
         try {
             folder.persist(uri)
             val name = folder.root(uri)?.name?.takeIf { it.isNotBlank() } ?: "Screenshots"
@@ -306,13 +314,14 @@ class ScreenshotSession internal constructor(
     }
 
     fun setHistory(choice: HistoryChoice) = checks.submitChoice {
-        if (book.confirmed) return@submitChoice
+        if (!canChangeBook() || book.confirmed) return@submitChoice
         book = book.copy(history = choice)
         saveChoice()
         checks.checkNow()
     }
 
     fun confirm() = checks.submitChoice {
+        if (!canChangeBook()) return@submitChoice
         val uri = book.treeUri?.let(Uri::parse) ?: return@submitChoice
         if (accessLost || countFailed || book.confirmed) return@submitChoice
         val zone = ZoneId.systemDefault()
@@ -349,6 +358,13 @@ class ScreenshotSession internal constructor(
     }
 
     fun turnOff() = submitHold {
+        if (isBookUnread && !readBookAgain()) {
+            // The switch alone keeps it until the book can be read.
+            setEnabled(false)
+            choiceUnsaved = wishOn()
+            refresh()
+            return@submitHold
+        }
         book = book.turnedOff()
         saveChoice()
         if (!owesSave()) checks.stopScheduling()
@@ -361,7 +377,8 @@ class ScreenshotSession internal constructor(
      * to the new journal. Returns once saved, or false if that did not happen in time.
      */
     fun restartFirstSetup(): Boolean {
-        return checks.restartFirstSetup {
+        return checks.restartFirstSetup reset@{
+            if (isBookUnread && !readBookAgain()) return@reset false
             // Anything that reached a journal so far reached the last one: settle it before the
             // record is cleared, so it is not taken for something the new journal has.
             observeStaged()
@@ -854,8 +871,25 @@ class ScreenshotSession internal constructor(
         return saved.copy(lastCheckedMs = listOfNotNull(saved.lastCheckedMs, checked).maxOrNull())
     }
 
+    private fun readBookAgain(): Boolean {
+        val read = load()
+        if (isBookUnread) return false
+        book = read
+        keepOff()
+        return true
+    }
+
+    /** While the book can't be read there is nothing to change, and the page asks to try again. */
+    private fun canChangeBook(): Boolean {
+        if (!isBookUnread || readBookAgain()) return true
+        choiceUnsaved = true
+        refresh()
+        return false
+    }
+
     /** What can't be saved now is tried again at the next look. */
     private fun save(): Boolean {
+        if (isBookUnread) return false
         bookUnsaved = runCatching { bookFile.replace(encodeBook(book)) }.isFailure
         return !bookUnsaved
     }
@@ -869,6 +903,7 @@ class ScreenshotSession internal constructor(
 
     /** Each is saved on its own: after a restart, either the book or the switch alone keeps an Off. */
     private fun settleWhatIsOwed() {
+        if (isBookUnread && !readBookAgain()) return
         if (bookUnsaved) save()
         if (wishOn() && !book.confirmed) setEnabled(false)
         if (!owesSave()) choiceUnsaved = false

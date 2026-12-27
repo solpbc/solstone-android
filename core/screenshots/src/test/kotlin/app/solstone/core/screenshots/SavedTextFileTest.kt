@@ -34,4 +34,22 @@ class SavedTextFileTest {
         assertFalse(reopened.replace("two\n"))
         assertFalse(File(dir, "screenshots/book.txt.tmp").exists())
     }
+
+    @Test
+    fun aFileThatCantBeReadIsNotTakenForAMissingOne() {
+        val target = File(Files.createTempDirectory("saved-text-file").toFile(), "book.txt")
+        val saved = SavedTextFile(target)
+        assertEquals(null, saved.read())
+        assertFalse(saved.isUnread)
+
+        // A folder where the file should be: something is there, and it can't be read.
+        assertTrue(target.mkdir())
+        assertEquals(null, saved.read())
+        assertTrue(saved.isUnread)
+
+        assertTrue(target.delete())
+        target.writeText("one\n")
+        assertEquals("one\n", saved.read())
+        assertFalse(saved.isUnread)
+    }
 }
