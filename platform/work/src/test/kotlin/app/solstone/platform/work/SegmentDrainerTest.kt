@@ -124,6 +124,29 @@ class SegmentDrainerTest {
     }
 
     @Test
+    fun screenshotsTurnedOffDuringAnUploadHoldTheRestWhileOtherSourcesDrain() {
+        val f = TestFixture()
+        val shots = listOf("090000_300", "090500_300", "091000_300").mapIndexed { at, leaf ->
+            f.createSegment(leaf, stream = "screenshots", sealedAt = at + 1L).first
+        }
+        val (main, _) = f.createSegment("main", sealedAt = 4)
+        var allowed = true
+        val sent = mutableListOf<String>()
+        drainSegments(f.store, uploadAll, { m, bytes ->
+            allowed = false
+            sent += m.key.segment
+            acceptedIngest("srv")(m, bytes)
+        }, openBytes, { NOW }, f.store::log, f.finisher, screenshotsCurrent = { allowed })
+        assertEquals(listOf("090000_300", "main"), sent)
+        assertEquals(QueueState.EVICTED, f.store.row(shots.first().id).state)
+        for (held in shots.drop(1)) {
+            assertEquals(QueueState.SEALED, f.store.row(held.id).state)
+            assertEquals(0, f.store.row(held.id).attemptCount)
+        }
+        assertEquals(QueueState.EVICTED, f.store.row(main.id).state)
+    }
+
+    @Test
     fun obsidianPauseAfterListingHoldsThePayloadAndOtherSourcesContinue() {
         val f = TestFixture()
         val (notes, _) = f.createSegment("090000_300", stream = "obsidian")

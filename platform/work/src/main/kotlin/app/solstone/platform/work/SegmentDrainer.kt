@@ -87,6 +87,7 @@ internal fun drainSegments(
     postScreenshots: Boolean = true,
     receiptCurrent: () -> Boolean = { true },
     obsidianCurrent: () -> Boolean = { true },
+    screenshotsCurrent: () -> Boolean = { true },
 ): DrainReport {
     val syncState = store.syncState()
     val priorLastSuccessAt = syncState?.lastSuccessAt
@@ -109,7 +110,7 @@ internal fun drainSegments(
             .filter { it.id !in taken }
             .filter { postCalendar || it.stream != CALENDAR_STREAM }
             .filter { it.stream != OBSIDIAN_STREAM || (postObsidian && obsidianCurrent()) }
-            .filter { postScreenshots || it.stream != SCREENSHOTS_STREAM }
+            .filter { it.stream != SCREENSHOTS_STREAM || (postScreenshots && screenshotsCurrent()) }
         if (due.isEmpty()) break
         val selected = due.take(DRAIN_SEGMENT_CAP - taken.size)
         if (due.size > selected.size) dueRemaining = true
@@ -151,6 +152,7 @@ internal fun drainSegments(
                 }
                 val manifest = manifests.getValue(segment)
                 if (segment.stream == OBSIDIAN_STREAM && !obsidianCurrent()) continue
+                if (segment.stream == SCREENSHOTS_STREAM && !screenshotsCurrent()) continue
                 if (!claimForUpload(store, segment, log)) {
                     failedThisRun = true
                     continue

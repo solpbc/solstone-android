@@ -517,6 +517,25 @@ class ScreenshotFolderListingTest {
         assertFalse(wasOn.get() || session.ui.confirmed)
     }
 
+    @Test fun nothingMoreIsSentFromTheTapOnOffOrPause() {
+        for (hold in listOf<(ScreenshotSession) -> Unit>({ it.turnOff() }, { it.pause() })) {
+            enabled = true
+            val couldSend = AtomicReference<Pair<Boolean, Boolean>>()
+            manyFiles {
+                val before = session.allowsDelivery()
+                hold(session)
+                couldSend.set(before to session.allowsDelivery())
+            }
+            startWith(prior.copy(staged = emptyList()))
+            session.check()
+            waitUntil("the tap") { couldSend.get() != null }
+            assertEquals(true to false, couldSend.get())
+            assertTrue(session.runCheckBlocking())
+            assertFalse(session.allowsDelivery())
+            session.close()
+        }
+    }
+
     @Test fun offDoesntWaitForAJournalThatDoesntAnswer() {
         startWith(prior.copy(staged = emptyList()))
         val asked = CountDownLatch(1)

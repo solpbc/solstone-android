@@ -66,6 +66,7 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 
 const val SCREENSHOTS_WORK_NAME = "solstone-screenshots-check"
 private const val SAVE_RETRY_MS = 60_000L
@@ -175,6 +176,9 @@ class ScreenshotSession internal constructor(
     /** Something the owner chose isn't saved yet. */
     private var choiceUnsaved = false
     private var owedLook = false
+
+    /** Off and pauses still waiting for their turn. They hold what is sent from the tap. */
+    private val waitingHolds = AtomicInteger()
     @Volatile var ui = ScreenshotUi()
         private set
     @Volatile private var listener: () -> Unit = {}
@@ -202,6 +206,21 @@ class ScreenshotSession internal constructor(
     private fun isOn(): Boolean = book.confirmed && wishOn()
     private fun owesSave(): Boolean = bookUnsaved || (wishOn() && !book.confirmed)
 
+    /** Asked before each screenshot goes. Doesn't wait for the look that runs now. */
+    fun allowsDelivery(): Boolean =
+        waitingHolds.get() == 0 && !ownerStopped() && ui.let { it.enabled && !it.paused }
+
+    private fun submitHold(action: () -> Unit) {
+        waitingHolds.incrementAndGet()
+        checks.submitChoice {
+            try {
+                action()
+            } finally {
+                waitingHolds.decrementAndGet()
+            }
+        }
+    }
+
     fun onProcessStart() = checks.submit { checks.scheduleBackground(); refresh() }
     fun onForeground(value: Boolean) {
         checks.onForeground(value)
@@ -218,8 +237,8 @@ class ScreenshotSession internal constructor(
     fun onPauseChanged() = checks.submit { notePause(pausedNow()); refresh() }
 
     /** The owner's own pause of this source. A screenshot taken while it holds never comes in. */
-    fun pause() = checks.submitChoice {
-        if (!book.confirmed) return@submitChoice
+    fun pause() = submitHold {
+        if (!book.confirmed) return@submitHold
         book = book.copy(sourcePaused = true)
         notePause(true)
         saveChoice()
@@ -323,7 +342,7 @@ class ScreenshotSession internal constructor(
         checks.checkNow()
     }
 
-    fun turnOff() = checks.submitChoice {
+    fun turnOff() = submitHold {
         book = book.copy(
             confirmed = false,
             reconfirm = true,

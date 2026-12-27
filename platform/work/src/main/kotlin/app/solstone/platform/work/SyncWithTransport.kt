@@ -49,6 +49,7 @@ internal fun <T, C> syncWithTransport(
     prepareObsidian: ((PlHttpClient, () -> Boolean) -> Boolean)? = null,
     obsidianCurrent: () -> Boolean = { true },
     prepareScreenshots: ((PlHttpClient, () -> Boolean) -> Boolean)? = null,
+    screenshotsCurrent: () -> Boolean = { true },
     foldersStage: ((PlHttpClient, () -> Boolean) -> FolderStageResult)? = null,
     onImportOnlyRetry: () -> Unit = {},
     receiptCurrent: () -> Boolean = { true },
@@ -151,6 +152,7 @@ internal fun <T, C> syncWithTransport(
                     postObsidian = postObsidian,
                     postScreenshots = postScreenshots,
                     obsidianCurrent = obsidianCurrent,
+                    screenshotsCurrent = screenshotsCurrent,
                 )
                 val foldersResult = foldersStage?.invoke(c, pairingCurrent)
                 when (foldersResult) {
