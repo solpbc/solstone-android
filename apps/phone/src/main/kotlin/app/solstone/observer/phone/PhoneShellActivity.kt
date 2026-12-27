@@ -681,6 +681,7 @@ class PhoneShellActivity : ComponentActivity() {
                 persistedReadFailure = value.persistedReadFailure, turnOffFirst = value.turnOffFirst,
                 capability = value.capability, warningVault = value.warning?.vault,
                 warningDevice = value.warning?.device, warningDate = value.warning?.lastSynced,
+                isChoiceUnsaved = value.isChoiceUnsaved,
             )
         }
         publish()

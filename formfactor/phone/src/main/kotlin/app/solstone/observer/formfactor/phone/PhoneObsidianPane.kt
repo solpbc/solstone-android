@@ -26,6 +26,7 @@ data class PhoneObsidianState(
     val persistedReadFailure: Boolean = false, val turnOffFirst: Boolean = false,
     val capability: Boolean? = null, val warningVault: String? = null,
     val warningDevice: String? = null, val warningDate: String? = null,
+    val isChoiceUnsaved: Boolean = false,
 )
 data class PhoneObsidianBinding(
     val state: PhoneObsidianState = PhoneObsidianState(),
@@ -49,6 +50,7 @@ fun obsidianFaultCopy(fault: String?): String? = when (fault) {
 }
 
 fun obsidianSourceSubLine(state: PhoneObsidianState): String? = when {
+    state.isChoiceUnsaved -> obsidianFaultCopy("wish_not_saved")
     state.enabled && state.fault != null && state.fault != "turn_off_first" -> obsidianFaultCopy(state.fault)
     state.enabled && state.persistedReadFailure -> obsidianFaultCopy("read_failed")
     state.paused && state.enabled -> phoneText("android.obsidian.checkscontinuechangeswait")
@@ -68,6 +70,7 @@ internal fun PhoneObsidianPane(modifier: Modifier = Modifier, verdict: SourceSta
         SharedSourceCard("obsidian", verdict)
         // The verdict leads, as on every source page (mobile-shell § 3).
         verdict?.let { SourceVerdict(it, Modifier.padding(top = ShellMetrics.sectionGap)) }
+        if (s.isChoiceUnsaved) PaneChoiceUnsavedNote()
         PaneNote(phoneText("android.obsidian.markdownnotesvaultchoose"))
         if (!s.configured && s.fault == null) {
             PaneNote(phoneText("android.obsidian.choosevaultdevicestorage"))

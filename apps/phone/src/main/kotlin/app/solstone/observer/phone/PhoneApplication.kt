@@ -742,7 +742,8 @@ class PhoneApplication : ObserverApplication(
         container.obsidianNeedsAttention = {
             val ui = app.solstone.platform.obsidian.ObsidianRuntimes.current?.ui
             ui != null && (
-                app.solstone.platform.obsidian.isObsidianAttentionFault(ui.fault, enabled = ui.enabled) ||
+                ui.isChoiceUnsaved ||
+                    app.solstone.platform.obsidian.isObsidianAttentionFault(ui.fault, enabled = ui.enabled) ||
                     (ui.enabled && ui.persistedReadFailure)
                 )
         }

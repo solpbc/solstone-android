@@ -129,6 +129,8 @@ data class ObsidianUi(
     val persistedReadFailure: Boolean = false, val turnOffFirst: Boolean = false,
     val capability: Boolean? = null, val warning: ObsidianWarning? = null,
     val treeUri: String? = null,
+    /** The owner turned this off or paused it, and that couldn't be saved yet. */
+    val isChoiceUnsaved: Boolean = false,
 )
 
 /** One actor owns the private ledger, provider scans and the handoff to the normal spool. */
@@ -159,19 +161,42 @@ class ObsidianSession(
     private var lastDuration = 0L
     private var globalPause = false
     private val global = SqliteObsidianLedger.GLOBAL_ROOT
+
+    /** Off or a pause that isn't saved yet. Both count from the moment they are chosen. */
+    private var offOwed = false
+    private var pauseOwed = false
+    private var owedLook = false
     private val checks = FolderChecks(
         appContext, OBSIDIAN_WORK_NAME, ObsidianCheckWorker::class.java, "obsidian-read",
         check = ::checkNow, onFailure = { recordFailure(it, interactive = false) }, backgroundWanted = ::backgroundWanted,
-        foregroundDelayMs = { if (wishOn()) (lastDuration * 100).coerceIn(60_000L, 900_000L) else null },
+        foregroundDelayMs = {
+            when {
+                owesSave() -> 60_000L
+                isOn() -> (lastDuration * 100).coerceIn(60_000L, 900_000L)
+                else -> null
+            }
+        },
     )
     init { ObsidianRuntimes.register(this); checks.submit { refresh() } }
     fun setListener(next: () -> Unit) { listener = next }
+    private fun isOn(): Boolean = wishOn() && !offOwed
+    private fun owesSave(): Boolean = offOwed || pauseOwed
     fun hasAccess(): Boolean = ui.configured && ui.fault != "access_lost"
     fun isPaused(): Boolean = ui.paused || ownerStopHolds() || stopRequested
     private fun ownerStopHolds() = obsidianOwnerStopHolds(ownerStopWitness(), acknowledgedStop)
     fun allowsDelivery(): Boolean = !pauseRequested && !offRequested && !stopRequested && !ui.paused && !ownerStopHolds() && wishOn()
     fun onProcessStart() = checks.submit { applyCounters(); schedule(); refresh() }
-    fun onForeground(value: Boolean) = checks.onForeground(value)
+    fun onForeground(value: Boolean) {
+        checks.onForeground(value)
+        if (!value) {
+            checks.submit {
+                if (owesSave()) {
+                    settleWhatIsOwed()
+                    refresh()
+                }
+            }
+        }
+    }
     fun onPauseChanged() = checks.submit {
         val wasAllowed = allowsDelivery()
         if (ownerStopWitness() == null) stopRequested = false
@@ -212,7 +237,7 @@ class ObsidianSession(
     fun choose(uri: Uri) {
         val acceptedStop = ownerStopWitness()
         checks.cancelCheck()
-        checks.submit(choice = uri) {
+        checks.submitChoice(uri) {
             turnOffFirst = false
             ui = ui.copy(settingUp = true, turnOffFirst = false); changed()
             var releaseOnFailure = false
@@ -223,8 +248,8 @@ class ObsidianSession(
                     releaseOnFailure = !held
                 }
                 val current = ledger.get(global, "settings", "root")
-                if (wishOn() && current != null && current != chosen.root) throw VaultAccessException("turn_off_first")
-                ledger.transaction {
+                if (isOn() && current != null && current != chosen.root) throw VaultAccessException("turn_off_first")
+                saveChoice {
                     ledger.put(chosen.root, "meta", "uri", uri.toString())
                     ledger.put(chosen.root, "meta", "vault", chosen.name)
                     ledger.put(global, "settings", "root", chosen.root)
@@ -233,13 +258,13 @@ class ObsidianSession(
                     acknowledgeOwnerStop(acceptedStop)
                 }
                 releaseOnFailure = false
-                if (!setEnabled(true)) throw VaultAccessException("wish_not_saved")
+                saveOn()
                 if (current != null && current != chosen.root) {
                     ledger.get(current, "meta", "uri")?.let { old ->
                         checks.releaseIfUnused(Uri.parse(old), safFolder, mayReleaseTree)
                     }
                 }
-                offRequested = false; pauseRequested = false; stopRequested = false
+                offRequested = false; pauseRequested = false; pauseOwed = false; stopRequested = false
                 fault = null; turnOffFirst = false; warning = null; refresh(); schedule(); checks.checkNow()
             } catch (e: Exception) {
                 if (releaseOnFailure) checks.releaseIfUnused(uri, safFolder, mayReleaseTree)
@@ -249,18 +274,18 @@ class ObsidianSession(
     }
     fun turnOn() {
         val acceptedStop = ownerStopWitness()
-        checks.submit {
+        checks.submitChoice {
             try {
-                val root = ledger.get(global, "settings", "root") ?: return@submit
-                val uri = ledger.get(root, "meta", "uri") ?: return@submit
+                val root = ledger.get(global, "settings", "root") ?: return@submitChoice
+                val uri = ledger.get(root, "meta", "uri") ?: return@submitChoice
                 reader.validate(Uri.parse(uri))
-                if (!setEnabled(true)) throw VaultAccessException("wish_not_saved")
-                ledger.transaction {
+                saveOn()
+                saveChoice {
                     ledger.remove(global, "settings", "paused")
                     ledger.remove(global, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)
                     acknowledgeOwnerStop(acceptedStop)
                 }
-                offRequested = false; pauseRequested = false; stopRequested = false
+                offRequested = false; pauseRequested = false; pauseOwed = false; stopRequested = false
                 fault = null; turnOffFirst = false; warning = null; refresh(); schedule(); checks.checkNow()
             } catch (e: Exception) {
                 recordFailure(e, interactive = true)
@@ -270,32 +295,59 @@ class ObsidianSession(
     fun turnOff() {
         offRequested = true
         checks.cancelCheck()
-        checks.submit {
-            if (!setEnabled(false)) { fault = "wish_not_saved"; refresh(); return@submit }
-            clearObsidianReadFailureStreak(ledger, global)
-            warning = null; fault = null; turnOffFirst = false
-            checks.stopScheduling()
+        checks.submitChoice {
+            offOwed = true
+            settleWhatIsOwed()
             refresh()
         }
     }
     fun pause() {
         pauseRequested = true
-        checks.submit { ledger.put(global, "settings", "paused", "1"); refresh() }
+        checks.submitChoice {
+            pauseOwed = true
+            settleWhatIsOwed()
+            refresh()
+        }
+    }
+
+    /** Save what the owner chose. What can't be saved now is tried again at the next look. */
+    private fun settleWhatIsOwed() {
+        if (offOwed && setEnabled(false)) {
+            offOwed = false
+            runCatching { clearObsidianReadFailureStreak(ledger, global) }
+            warning = null; fault = null; turnOffFirst = false
+            checks.stopScheduling()
+        }
+        if (pauseOwed) pauseOwed = runCatching { ledger.put(global, "settings", "paused", "1") }.isFailure
+    }
+
+    /** What is saved still says on while Off is owed. */
+    private fun saveOn() {
+        if (!offOwed && !setEnabled(true)) throw VaultAccessException("wish_not_saved")
+        offOwed = false
+    }
+
+    private fun saveChoice(changes: () -> Unit) {
+        try {
+            ledger.transaction(changes)
+        } catch (_: Exception) {
+            throw VaultAccessException("wish_not_saved")
+        }
     }
     fun resume() {
         val acceptedStop = ownerStopWitness()
-        checks.submit {
+        checks.submitChoice {
             try {
-                ledger.transaction { ledger.remove(global, "settings", "paused"); acknowledgeOwnerStop(acceptedStop) }
-                pauseRequested = false; stopRequested = false; refresh()
+                saveChoice { ledger.remove(global, "settings", "paused"); acknowledgeOwnerStop(acceptedStop) }
+                pauseRequested = false; pauseOwed = false; stopRequested = false; refresh()
                 checks.checkNow(); onSealed()
             } catch (e: Exception) {
                 recordFailure(e, interactive = true)
             }
         }
     }
-    fun continueWarning() = checks.submit {
-        warning?.let { ledger.put(global, OBSIDIAN_APPROVALS, it.token, "1") }
+    fun continueWarning() = checks.submitChoice {
+        warning?.let { saveChoice { ledger.put(global, OBSIDIAN_APPROVALS, it.token, "1") } }
         warning = null; refresh(); onSealed()
     }
     fun cancelWarning() = turnOff()
@@ -321,19 +373,34 @@ class ObsidianSession(
     }
 
     /** Invoked by the normal authenticated sender, only after mark confirmation. */
-    fun prepareDelivery(client: PlHttpClient, pairingCurrent: () -> Boolean, fingerprint: String = ""): Boolean = checks.blocking(
-        60, onFailure = { android.util.Log.w("ObsidianSource", "delivery check failed: ${it.javaClass.simpleName}") },
-    ) {
-        capability = null
-        refresh()
-        if (!allowsDelivery() || !pairingCurrent()) return@blocking false
-        capability = fetchJournalCapability(client, OBSIDIAN_CAPABILITY, fingerprint)
-        if (capability != true || !pairingCurrent()) { refresh(); return@blocking false }
-        val names = ledger.batches().map { it.vault }.distinct()
-        val pending = names.filter { name -> ledger.get(global, OBSIDIAN_APPROVALS, obsidianApprovalKey(name)) == null }
-        if (pending.isNotEmpty()) {
-            val listed = fetchOtherObsidianVaults(client) ?: return@blocking false
-            if (!pairingCurrent()) return@blocking false
+    fun prepareDelivery(client: PlHttpClient, pairingCurrent: () -> Boolean, fingerprint: String = ""): Boolean =
+        try {
+            askBeforeDelivery(client, pairingCurrent, fingerprint)
+        } catch (error: Exception) {
+            logDeliveryFailure(error)
+            false
+        }
+
+    /** The journal is asked from here, so a choice the owner makes meanwhile doesn't wait for its answer. */
+    private fun askBeforeDelivery(client: PlHttpClient, pairingCurrent: () -> Boolean, fingerprint: String): Boolean {
+        fun isAllowed() = allowsDelivery() && pairingCurrent()
+        val isAsked = checks.blocking(60, ::logDeliveryFailure) {
+            capability = null
+            refresh()
+            isAllowed()
+        }
+        if (isAsked != true) return false
+        val answer = fetchJournalCapability(client, OBSIDIAN_CAPABILITY, fingerprint)
+        val pending = checks.blocking(60, ::logDeliveryFailure) {
+            capability = answer
+            refresh()
+            if (answer != true || !isAllowed()) return@blocking null
+            val names = ledger.batches().map { it.vault }.distinct()
+            names.filter { name -> ledger.get(global, OBSIDIAN_APPROVALS, obsidianApprovalKey(name)) == null }
+        } ?: return false
+        val listed = if (pending.isEmpty()) emptyList() else fetchOtherObsidianVaults(client) ?: return false
+        return checks.blocking(60, ::logDeliveryFailure) {
+            if (!isAllowed()) return@blocking false
             for (name in pending) {
                 val token = obsidianApprovalKey(name)
                 val match = listed.firstOrNull { it.vault == name }
@@ -343,20 +410,26 @@ class ObsidianSession(
                 }
                 ledger.put(global, OBSIDIAN_APPROVALS, token, "1")
             }
-        }
-        warning = null; refresh(); pairingCurrent() && allowsDelivery()
-    } ?: false
+            warning = null; refresh(); isAllowed()
+        } ?: false
+    }
+
+    private fun logDeliveryFailure(error: Throwable) {
+        android.util.Log.w("ObsidianSource", "delivery check failed: ${error.javaClass.simpleName}")
+    }
 
     fun runCheckBlocking(stopped: () -> Boolean): Boolean = checks.runFromWorker(stopped)
 
     private fun checkNow(signal: CancellationSignal) {
-        if (!wishOn()) { refresh(); return }
+        settleWhatIsOwed()
+        if (!isOn()) { refresh(); return }
         val root = ledger.get(global, "settings", "root") ?: return
         val uri = ledger.get(root, "meta", "uri") ?: return
         val began = SystemClock.elapsedRealtime()
         try {
             fun cancelled(): Boolean {
-                if (Thread.currentThread().isInterrupted) signal.cancel()
+                // A waiting choice, such as Off, goes before the notes that are left. The next look finds them.
+                if (Thread.currentThread().isInterrupted || checks.hasWaitingChoice) signal.cancel()
                 return signal.isCanceled
             }
             applyCounters(::cancelled)
@@ -432,19 +505,24 @@ class ObsidianSession(
         }
         if (staged) onSealed()
     }
-    private fun backgroundWanted() = wishOn() && ledger.get(global, "settings", "root") != null
+    private fun backgroundWanted() = owesSave() || (isOn() && ledger.get(global, "settings", "root") != null)
 
     private fun schedule() {
         if (backgroundWanted()) checks.scheduleBackground()
     }
 
     private fun refresh() {
+        val owesSave = owesSave()
+        if (owesSave != owedLook) {
+            owedLook = owesSave
+            checks.reschedule()
+        }
         val root = ledger.get(global, "settings", "root")
         val roots = ledger.roots(); val batches = ledger.batches()
         fun meta(key: String): String? = root?.let { ledger.get(it, "meta", key) }
         acknowledgedStop = ledger.get(global, "settings", "owner_stop_ack")
         globalPause = ownerStopHolds() || stopRequested
-        val enabled = wishOn()
+        val enabled = isOn()
         val persistedStreak = runCatching {
             ledger.get(global, "settings", OBSIDIAN_READ_FAILURE_STREAK_KEY)?.toIntOrNull() ?: 0
         }.getOrDefault(0)
@@ -456,14 +534,14 @@ class ObsidianSession(
             val row = delivery.receipt(batch.keys.day, "obsidian", batch.name)
             row == null || !isUnfixableFailedSegment(row, instance)
         }
-        ui = ObsidianUi(configured = root != null, enabled = enabled, paused = globalPause || ledger.get(global, "settings", "paused") == "1",
+        ui = ObsidianUi(configured = root != null, enabled = enabled, paused = globalPause || pauseOwed || ledger.get(global, "settings", "paused") == "1",
             vault = meta("vault"), lastChecked = meta("last_scan")?.toLong(),
             pending = roots.sumOf { ledger.keys(it, "pending").size } + activeBatches.sumOf { it.lines },
             initialDone = meta("initial_sent")?.toInt() ?: 0, initialTotal = meta("initial_total")?.toInt() ?: 0,
             tooLarge = meta("too_large")?.toInt() ?: 0, unavailable = meta("unavailable")?.toInt() ?: 0,
             fault = effectiveFault, persistedReadFailure = persistedReadFailure, turnOffFirst = turnOffFirst,
             capability = capability, warning = warning,
-            treeUri = meta("uri"),
+            treeUri = meta("uri"), isChoiceUnsaved = owesSave,
 )
         changed()
     }
