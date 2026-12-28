@@ -15,7 +15,9 @@ import java.net.URLEncoder
 import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
@@ -94,11 +96,11 @@ class FileSpoolWriter(
         val finalDir = baseDir.resolve(segment.key.day).resolve(segment.stream).resolve(leaf)
         requireSingleLeaf(draftDir, baseDir.resolve(".draft").resolve(segment.key.day).resolve(segment.stream), leaf)
         requireSingleLeaf(finalDir, baseDir.resolve(segment.key.day).resolve(segment.stream), leaf)
-        Files.createDirectories(draftDir.parent)
+        createDraftDirectories(draftDir.parent)
         if (Files.exists(draftDir) && !retireExistingDraft(draftDir, segment, leaf)) {
             throw java.io.IOException("existing draft kept")
         }
-        Files.createDirectories(draftDir)
+        createDraftDirectories(draftDir)
 
         val files = segment.payloads.map { payload ->
             val target = draftDir.resolve(payload.ref.name)
@@ -289,14 +291,22 @@ class FileSpoolWriter(
         return DirSelection.Leaf("${s}__$nextIndex")
     }
 
-    private fun cleanupEmptyDraftParents(draftDir: Path) {
-        generateSequence(draftDir.parent) { it.parent }
-            .takeWhile { it != baseDir.resolve(".draft").parent }
-            .forEach { dir ->
-                if (Files.exists(dir) && Files.isDirectory(dir) && Files.list(dir).use { !it.findAny().isPresent }) {
-                    Files.delete(dir)
-                }
+    /** Another recording's cleanup can take an empty folder away while this one is being made inside it. */
+    private fun createDraftDirectories(dir: Path) {
+        repeat(DRAFT_DIRECTORY_TRIES) {
+            try {
+                Files.createDirectories(dir)
+                return
+            } catch (_: NoSuchFileException) {
+            } catch (_: FileAlreadyExistsException) {
+                // It was there, and was taken away before it could be seen to be a folder.
             }
+        }
+        Files.createDirectories(dir)
+    }
+
+    private companion object {
+        const val DRAFT_DIRECTORY_TRIES = 20
     }
 
     private sealed interface DirSelection {

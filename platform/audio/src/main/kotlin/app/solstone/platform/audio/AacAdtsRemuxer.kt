@@ -110,8 +110,9 @@ class AndroidAacAdtsRemuxer : AacAdtsRemuxer {
                         0L
                     }
                     durationUs = maxOf(samplesDurationUs, presentationDeltaUs)
+                    // A muxer that was given nothing throws here instead of finishing.
+                    muxer.stop()
                 }
-                muxer.stop()
             } finally {
                 runCatching { muxer.release() }
             }

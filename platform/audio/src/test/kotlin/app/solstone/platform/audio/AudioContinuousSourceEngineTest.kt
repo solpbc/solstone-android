@@ -1012,6 +1012,7 @@ class AudioContinuousSourceEngineTest {
         recorderFactory: AudioRecorderFactory = FakeAudioRecorderFactory(bytesToWrite = AUDIO_BYTES),
         zoneProvider: () -> ZoneId = { ZoneId.systemDefault() },
         diag: (String) -> Unit = {},
+        readRaw: (File) -> ByteArray = File::readBytes,
     ): AudioContinuousSourceEngine = AudioContinuousSourceEngine(
         exclusion = exclusion,
         outputDirectory = outputDirectory,
@@ -1023,6 +1024,7 @@ class AudioContinuousSourceEngineTest {
         recorderFactory = recorderFactory,
         zoneProvider = zoneProvider,
         diag = diag,
+        readRaw = readRaw,
     )
 
     private class FakeAacRemuxer(
@@ -1304,5 +1306,73 @@ class AudioContinuousSourceEngineTest {
         const val FEED_BARRIER_STREAM = "feed-barrier"
         const val OFF_BOUNDARY_EPOCH_MS = BASE_CAPTURE_EPOCH_MS + 137_000L
         val AUDIO_BYTES = "fake-adts-bytes".encodeToByteArray()
+    }
+
+    @Test
+    fun anEmptyRemuxDeletesOnlyARecordingWithNoCompleteFrame() {
+        fun attemptsLeft(bytes: ByteArray, readRaw: (File) -> ByteArray = File::readBytes): List<File> {
+            val outputDirectory = tempDirectory()
+            val sink = CapturingSink()
+            val engine = createEngine(
+                outputDirectory = outputDirectory,
+                remuxer = FakeAacRemuxer(remuxDurationMs = 0L),
+                sleeper = { throw InterruptedException() },
+                recorderFactory = FakeAudioRecorderFactory(bytesToWrite = bytes),
+                readRaw = readRaw,
+            )
+            engine.start(sink)
+            waitForCondition { !engine.condition().running }
+            engine.stop()
+            assertTrue(sink.emissions.none { it.payloadRefs.isNotEmpty() })
+            return outputDirectory.listFiles { file -> file.isDirectory && file.name.startsWith("rec-") }.orEmpty().toList()
+        }
+        assertEquals(1, attemptsLeft(adtsFrame(40)).size)
+        assertEquals(1, attemptsLeft(ByteArray(40)) { throw java.io.IOException("read") }.size)
+        assertTrue(attemptsLeft(ByteArray(40)).isEmpty())
+    }
+
+    @Test
+    fun aWorkerThatOutlivedItsStopDoesNotRecordIntoTheNextRun() {
+        val firstStartEntered = CountDownLatch(1)
+        val allowFirstStart = CountDownLatch(1)
+        val holdWindow = CountDownLatch(1)
+        val stopFinished = CountDownLatch(1)
+        val oldWorker = ThreadLocal<Boolean>()
+        val oldWorkerSlept = AtomicInteger()
+        val outputDirectory = tempDirectory()
+        val oldSink = CapturingSink()
+        val newSink = CapturingSink()
+        val engine = createEngine(
+            outputDirectory = outputDirectory,
+            sleeper = {
+                if (oldWorker.get() == true) oldWorkerSlept.incrementAndGet()
+                awaitIgnoringInterrupts(holdWindow)
+                throw InterruptedException()
+            },
+            recorderFactory = StopStartOverlapRecorderFactory(firstStartEntered, allowFirstStart, oldWorker),
+        )
+        engine.start(oldSink)
+        assertTrue(firstStartEntered.await(1, TimeUnit.SECONDS))
+        val stopper = Thread {
+            engine.stop()
+            stopFinished.countDown()
+        }
+        stopper.start()
+        try {
+            waitForCondition { !engine.condition().running }
+            engine.start(newSink)
+            waitForCondition { engine.condition().silenced == SilencedFact.SILENCED }
+            allowFirstStart.countDown()
+            // The stop returns once the old worker has, while the new run is still in its window.
+            assertTrue(stopFinished.await(5, TimeUnit.SECONDS))
+            assertEquals(0, oldWorkerSlept.get())
+            assertTrue(oldSink.emissions.isEmpty())
+            assertTrue(engine.condition().running)
+        } finally {
+            allowFirstStart.countDown()
+            holdWindow.countDown()
+            stopper.join(1_000L)
+            engine.stop()
+        }
     }
 }

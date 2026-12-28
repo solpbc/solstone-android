@@ -18,12 +18,14 @@ import app.solstone.core.spool.GapNoticeStore
 import app.solstone.core.spool.PayloadBytesProvider
 import app.solstone.core.spool.SealedSegmentSink
 import app.solstone.core.spool.adtsFileExisted
+import app.solstone.core.spool.adtsFrameLength
 import app.solstone.core.spool.gapLossFactExists
 import app.solstone.core.spool.legacyFactFolder
 import app.solstone.core.spool.legacyMaterial
 import app.solstone.core.spool.payloadBytesExisted
 import app.solstone.core.spool.writeGapLossFact
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -128,6 +130,7 @@ class AudioRecoveryManager(
     private val hashFile: (File) -> String = { file ->
         runCatching { sha256(file.toPath()) }.getOrNull().orEmpty()
     },
+    private val readRaw: (File) -> ByteArray = File::readBytes,
 ) {
     fun recover(inFlightIds: Set<String> = emptySet()) {
         recoverAttemptDirectories(inFlightIds)
@@ -175,11 +178,18 @@ class AudioRecoveryManager(
                     val remux = try {
                         remuxer.remux(adtsFile, m4aFile)
                     } catch (_: Throwable) {
-                        gaps.recordDiagnostic("audio", "remux failed", attemptId, captured)
-                        continue
+                        null
                     }
-                    if (remux.sampleDurationMs <= 0L || remux.outputBytes <= 0L) {
-                        deleteUndeliverableOrEmpty(dir, attemptId, captured)
+                    if (remux == null || remux.sampleDurationMs <= 0L || remux.outputBytes <= 0L) {
+                        when (rawAudio(adtsFile, readRaw)) {
+                            RawAudio.NONE -> deleteUndeliverableOrEmpty(dir, attemptId, captured)
+                            RawAudio.UNREAD -> gaps.recordDiagnostic("audio", "remux failed", attemptId, captured)
+                            // Every start tries it again, but the owner hears now that it may be gone.
+                            RawAudio.FRAMES -> {
+                                gaps.recordDiagnostic("audio", "remux failed", attemptId, captured)
+                                keepLoss(dir, attemptId, captured)
+                            }
+                        }
                         continue
                     }
                     val updatedInfo = info.copy(sampleDurationMs = remux.sampleDurationMs)
@@ -385,6 +395,30 @@ class AudioRecoveryManager(
         }
     }
 }
+
+internal enum class RawAudio { NONE, FRAMES, UNREAD }
+
+/**
+ * Whether a raw recording holds a complete audio frame. Only this shows there is nothing to keep:
+ * a remux can fail, or come back empty, over audio that would have been fine another time.
+ */
+internal fun rawAudio(adts: File, read: (File) -> ByteArray): RawAudio {
+    val bytes = try {
+        read(adts)
+    } catch (_: IOException) {
+        return RawAudio.UNREAD
+    }
+    fun at(index: Int) = bytes[index].toInt() and 0xFF
+    val complete = (0..bytes.size - ADTS_HEADER_BYTES).any { start ->
+        at(start) == 0xFF && (at(start + 1) and 0xF6) == 0xF0 && ((at(start + 2) shr 2) and 0xF) < ADTS_SAMPLE_RATES &&
+            adtsFrameLength(bytes.copyOfRange(start, minOf(start + 9, bytes.size)))
+                ?.let { it > ADTS_HEADER_BYTES && start + it <= bytes.size } == true
+    }
+    return if (complete) RawAudio.FRAMES else RawAudio.NONE
+}
+
+private const val ADTS_HEADER_BYTES = 7
+private const val ADTS_SAMPLE_RATES = 13
 
 internal fun audioAttemptExisted(dir: File): Boolean {
     val m4a = File(dir, AudioContinuousSourceEngine.PAYLOAD_NAME)

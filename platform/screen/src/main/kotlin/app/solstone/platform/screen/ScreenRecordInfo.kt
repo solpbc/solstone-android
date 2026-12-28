@@ -20,9 +20,24 @@ data class ScreenRecordInfo(
     val sampleDurationMs: Long? = null,
     val firstFrameEpochMs: Long? = null,
 ) {
+    private val cutoffEpochMs get() = minOf(openEndEpochMs ?: windowEndEpochMs, windowEndEpochMs)
+
+    /** Never before the recording began, whatever the frame's own time says. */
+    private val firstEpochMs get() = maxOf(firstFrameEpochMs ?: captureStartEpochMs, captureStartEpochMs)
+
+    /**
+     * How much to keep from the first frame on, or null for all of it. A cut-off that reads as no later than the first
+     * frame can't say where to cut: that frame came just after it, or the clock was set back while recording. Keeping
+     * them all is safe: each frame is checked against the screen lock before it is written, and a stop sets the
+     * cut-off and lets go of the display in one step.
+     */
+    fun keptSpanMs(): Long? = (cutoffEpochMs - firstEpochMs).takeIf { it > 0L }
+
+    /** Where the recording sits in time. The first frame is always inside it, and its end is always after its start. */
     fun captureBounds(durationMs: Long): Pair<Long, Long> {
-        val first = firstFrameEpochMs ?: captureStartEpochMs
-        return first to minOf(first + durationMs, openEndEpochMs ?: windowEndEpochMs, windowEndEpochMs)
+        val end = if (keptSpanMs() == null) windowEndEpochMs else cutoffEpochMs
+        val first = minOf(firstEpochMs, end - 1L)
+        return first to minOf(first + durationMs, end).coerceAtLeast(first + 1L)
     }
 
     fun serialize(): String = buildString {

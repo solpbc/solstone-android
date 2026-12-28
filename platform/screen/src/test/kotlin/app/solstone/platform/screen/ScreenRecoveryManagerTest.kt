@@ -402,4 +402,81 @@ class ScreenRecoveryManagerTest {
             baseDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun aRecordingWhoseFirstFrameReadsAsAfterItsEndIsDeliveredNotLost() {
+        val root = Files.createTempDirectory("screen-late-first").toFile()
+        try {
+            val source = File(root, "screen-source").apply { mkdirs() }
+            val grid = 1_800_000_000_000L
+            val dir = createAttemptDir(source, "rec-late", grid, grid + 1_000L, grid + 11_000L)
+            val record = File(dir, "record.txt")
+            record.writeText(ScreenRecordInfo.parse(record.readText())!!.copy(firstFrameEpochMs = grid + 12_000L).serialize())
+            val gaps = gapsOf(root)
+            val sink = RecordingSealedSink()
+            ScreenRecoveryManager(
+                source, File(root, "spool").toPath(), { _, _ -> emptySet() },
+                AudioSpoolLookup { _, _, _, _, _, _, _, _ -> AudioCommitStatus.NotFound },
+                sink, gaps, FakeRemuxer(),
+            ).recover()
+            assertFalse(dir.exists())
+            assertTrue(rows(gaps).none { it.kind == "loss" })
+            val sent = sink.persisted.single().first.payloads.single()
+            assertEquals(grid + 12_000L to grid + 22_000L, sent.captureStartEpochMs to sent.captureEndEpochMs)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aRecordingAnEarlierVersionCutToOneFrameIsMadeAgainFromAllOfIt() {
+        val root = Files.createTempDirectory("screen-one-frame").toFile()
+        try {
+            val source = File(root, "screen-source").apply { mkdirs() }
+            val grid = 1_800_000_000_000L
+            // The clock was set back while it recorded, so it reads as ending before its first frame.
+            val dir = createAttemptDir(source, "rec-cut", grid, grid + 1_000L, grid + 1_500L, mp4Content = "one frame")
+            val record = File(dir, "record.txt")
+            record.writeText(ScreenRecordInfo.parse(record.readText())!!
+                .copy(firstFrameEpochMs = grid + 2_000L, sampleDurationMs = 1L).serialize())
+            val sink = RecordingSealedSink()
+            ScreenRecoveryManager(
+                source, File(root, "spool").toPath(), { _, _ -> emptySet() },
+                AudioSpoolLookup { _, _, _, _, _, _, _, _ -> AudioCommitStatus.NotFound },
+                sink, gapsOf(root), FakeRemuxer(sampleDurationMs = 90_000L, content = "all of it"),
+            ).recover()
+            assertFalse(dir.exists())
+            val sent = sink.persisted.single().first.payloads.single()
+            assertEquals(grid + 2_000L to grid + 92_000L, sent.captureStartEpochMs to sent.captureEndEpochMs)
+            assertEquals("all of it".length.toLong(), sent.ref.byteSize)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /** Making it again gives different bytes, so one already saved would no longer be recognised, at every start. */
+    @Test
+    fun aFinishedRecordingIsNotMadeAgainWhenItsCutOffCannotSayWhereToCut() {
+        val root = Files.createTempDirectory("screen-finished").toFile()
+        try {
+            val source = File(root, "screen-source").apply { mkdirs() }
+            val grid = 1_800_000_000_000L
+            val dir = createAttemptDir(source, "rec-whole", grid, grid + 1_000L, grid + 1_500L, mp4Content = "all of it")
+            val record = File(dir, "record.txt")
+            record.writeText(ScreenRecordInfo.parse(record.readText())!!
+                .copy(firstFrameEpochMs = grid + 2_000L, sampleDurationMs = 90_000L).serialize())
+            val sink = RecordingSealedSink()
+            ScreenRecoveryManager(
+                source, File(root, "spool").toPath(), { _, _ -> emptySet() },
+                AudioSpoolLookup { _, _, _, _, _, _, _, _ -> AudioCommitStatus.NotFound },
+                sink, gapsOf(root), FakeRemuxer(content = "made again"),
+            ).recover()
+            assertFalse(dir.exists())
+            val sent = sink.persisted.single().first.payloads.single()
+            assertEquals(grid + 2_000L to grid + 92_000L, sent.captureStartEpochMs to sent.captureEndEpochMs)
+            assertEquals("all of it".length.toLong(), sent.ref.byteSize)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

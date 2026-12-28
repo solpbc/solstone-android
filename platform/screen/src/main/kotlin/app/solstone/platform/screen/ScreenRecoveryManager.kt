@@ -68,13 +68,16 @@ class ScreenRecoveryManager(
                 val mp4NonEmpty = mp4File.isFile && mp4File.length() > 0L
                 val captured = info.captureStartEpochMs
 
-                val captureEndEpochMs: Long
+                val durationMs: Long
                 if (!h264NonEmpty && !mp4NonEmpty) {
                     gaps.recordDiagnostic("screen", "no bytes", attemptId, captured)
                     dir.deleteRecursively()
                     continue
-                } else if (info.sampleDurationMs != null && info.sampleDurationMs > 0L && mp4NonEmpty) {
-                    captureEndEpochMs = info.captureBounds(info.sampleDurationMs!!).second
+                } else if (info.sampleDurationMs != null && info.sampleDurationMs > 0L && mp4NonEmpty &&
+                    // Earlier versions cut such a recording to one frame, lasting 1 ms. Make that one again.
+                    !(info.keptSpanMs() == null && info.sampleDurationMs == 1L && h264NonEmpty)
+                ) {
+                    durationMs = info.sampleDurationMs!!
                 } else if (h264NonEmpty && indexFile.isFile && indexFile.length() > 0L) {
                     val remuxResult = try {
                         remuxer.remux(dir, h264File, indexFile, recordFile, mp4File)
@@ -95,17 +98,13 @@ class ScreenRecoveryManager(
                         gaps.recordDiagnostic("screen", "record not written", attemptId, captured)
                         continue
                     }
-                    captureEndEpochMs = info.captureBounds(remuxResult.sampleDurationMs).second
+                    durationMs = remuxResult.sampleDurationMs
                 } else {
                     keepFrameOrNoFrame(dir, attemptId, captured)
                     continue
                 }
 
-                val captureStart = info.firstFrameEpochMs ?: info.captureStartEpochMs
-                if (captureEndEpochMs <= captureStart) {
-                    keepFrameOrNoFrame(dir, attemptId, captured)
-                    continue
-                }
+                val (captureStart, captureEndEpochMs) = info.captureBounds(durationMs)
 
                 val mp4Sha256 = sha256(mp4File.toPath())
                 val mp4Size = mp4File.length()

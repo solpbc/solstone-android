@@ -684,4 +684,66 @@ class GlowCaptureTest {
             assertEquals("voice", (items.single() as Map<*, *>)["kind"])
         }
     }
+
+    private fun Journal.ids() = sent.map { (parseJson(it.second.decodeToString()) as Map<*, *>)["id"] }.toSet()
+
+    @Test fun aGlowThatIsDamagedWaitsWhileTheOthersAreSent() {
+        val damaged = listOf<(File) -> Unit>(
+            { check(it.resolve("finish").delete()) },
+            { it.resolve("finish").writeText("not a receipt") },
+            { it.resolve("finish").writeText("{}") },
+            { check(it.resolve("0").delete()) },
+            { it.resolve("0").writeBytes(ByteArray(0)) },
+        ).map { harm -> thought().id.also { harm(sealed(it)) } }
+        val good = List(4) { thought().id }
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertEquals(good.toSet(), journal.ids())
+        assertEquals(damaged.size, queue.pending())
+        assertTrue(damaged.all { root.resolve("sealed/$it").isDirectory })
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertEquals(good.size * 2, journal.sent.size)
+    }
+
+    @Test fun aGlowThatCannotBeReadNowIsTriedAgainAndHoldsNothingBack() {
+        val stuck = thought().id
+        val good = List(3) { thought().id }
+        val session = sealed(stuck).resolve("session")
+        check(session.mkdir())
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        assertEquals(1, queue.pending())
+        assertTrue(journal.ids().containsAll(good))
+        check(session.delete())
+        assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true })
+        assertEquals(0, queue.pending())
+    }
+
+    @Test fun aLostConnectionOrAChangedPairingEndsTheRunAtOnce() {
+        repeat(3) { thought() }
+        val journal = Journal()
+        val queue = GlowDelivery(root).apply { pair("a") }
+        journal.reply = { _, _ -> error("lost") }
+        assertEquals(GlowResult.RETRY, queue.sync(journal, "a") { true })
+        assertEquals(1, journal.sent.size)
+        var active = true
+        journal.reply = { _, _ -> active = false; 201 }
+        assertEquals(GlowResult.CHANGED, queue.sync(journal, "a") { active })
+        assertEquals(2, journal.sent.size)
+        assertEquals(3, queue.pending())
+    }
+
+    @Test fun progressThatCannotBeRightStartsTheGlowOver() {
+        for (saved in listOf("not json", "{}", """{"index":"1","after":0}""", """{"index":2,"after":0}""", """{"index":-1,"after":0}""")) {
+            val glow = thought().id
+            val journal = Journal()
+            val queue = GlowDelivery(root).apply { pair("a") }
+            root.resolve("cache/progress/$glow").apply { parentFile!!.mkdirs(); writeText(saved) }
+            assertEquals(GlowResult.CLEAN, queue.sync(journal, "a") { true }, saved)
+            assertEquals(listOf("part", "finish"), journal.sent.map { it.first }, saved)
+            assertEquals(0, queue.pending(), saved)
+        }
+    }
 }

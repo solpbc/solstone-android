@@ -106,6 +106,17 @@ object AnnexBParser {
     }
 }
 
+/** The frames that go into the finished recording, and how long they run in microseconds. [samples] has at least one. */
+internal fun keptFrames(samples: List<ScreenSample>, info: ScreenRecordInfo): Pair<List<ScreenSample>, Long> {
+    val firstPts = samples.first().ptsUs
+    val spanUs = info.keptSpanMs()?.let { it * 1_000L } ?: Long.MAX_VALUE
+    val frames = samples.takeWhile { it.ptsUs - firstPts < spanUs }
+    val lastPts = frames.last().ptsUs - firstPts
+    val frameUs = if (frames.size > 1) (frames.last().ptsUs - frames[frames.lastIndex - 1].ptsUs)
+        .coerceIn(1L, 1_000_000L) else 1_000_000L / info.frameRate
+    return frames to (lastPts + frameUs).coerceAtMost(spanUs).coerceAtLeast(lastPts + 1L)
+}
+
 class AndroidScreenRemuxer(private val diag: (String) -> Unit = {}) : ScreenRemuxer {
     override fun remux(attemptDir: File, h264File: File, indexFile: File, recordFile: File, mp4File: File): ScreenRemuxResult {
         val temp = File(attemptDir, "remux.tmp.mp4")
@@ -119,13 +130,7 @@ class AndroidScreenRemuxer(private val diag: (String) -> Unit = {}) : ScreenRemu
             }
             val info = ScreenRecordInfo.parse(recordFile.readText()) ?: return ScreenRemuxResult.Failure("invalid_record")
             val firstPts = validated.first().ptsUs
-            val allowedUs = ((minOf(info.openEndEpochMs ?: info.windowEndEpochMs, info.windowEndEpochMs) -
-                (info.firstFrameEpochMs ?: info.captureStartEpochMs)) * 1_000L).coerceAtLeast(1L)
-            val frames = validated.takeWhile { it.ptsUs - firstPts < allowedUs }
-            val lastPts = frames.last().ptsUs - firstPts
-            val frameUs = if (frames.size > 1) (frames.last().ptsUs - frames[frames.lastIndex - 1].ptsUs)
-                .coerceIn(1L, 1_000_000L) else 1_000_000L / info.frameRate
-            val durationUs = (lastPts + frameUs).coerceAtMost(allowedUs).coerceAtLeast(lastPts + 1L)
+            val (frames, durationUs) = keptFrames(validated, info)
             val muxer = MediaMuxer(temp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             var writeEnded = 0L
             try {

@@ -67,6 +67,7 @@ class ObserverForegroundService : Service() {
         val isConsentHandoff = consentGen != null && heldToken != null && consentGen == heldToken.generation
 
         var screenPromotedThisStart = false
+        var screenRunning = false
         if (isConsentHandoff) {
             val storageOk = screenStorageOkCheck?.invoke() ?: true
             if (!storageOk) {
@@ -128,29 +129,13 @@ class ObserverForegroundService : Service() {
                     if (effectivePlan.types != liveHeldTypes) {
                         val narrow = narrowRunningMask(effectivePlan.types)
                         if (narrow !is MaskNarrowResult.Applied) {
-                            removeForegroundNotification()
-                            stopSelf()
-                            return START_STICKY
+                            return leaveForegroundAndStop()
                         }
                     }
                     if (screenPromotedThisStart && heldToken != null) {
-                        var started = false
-                        try {
-                            started = screenSessionStarter?.startSession(this, heldToken) ?: false
-                        } catch (_: Throwable) {
-                            started = false
-                        }
-                        if (!started) {
-                            screenSessionStopper?.invoke()
-                            sessionPromotable.set(false)
-                            if (effectivePlan.types.none { it != CaptureForegroundType.MEDIA_PROJECTION }) {
-                                removeForegroundNotification()
-                                stopSelf()
-                                return START_STICKY
-                            } else {
-                                val remaining = effectivePlan.types.filter { it != CaptureForegroundType.MEDIA_PROJECTION }.toSet()
-                                narrowRunningMask(remaining)
-                            }
+                        screenRunning = startScreenSession(heldToken)
+                        if (!screenRunning) {
+                            if (!carriesOnWithoutScreen(effectivePlan.types, ::narrowRunningMask)) return leaveForegroundAndStop()
                         } else {
                             onScreenSessionStarted?.invoke()
                         }
@@ -173,7 +158,7 @@ class ObserverForegroundService : Service() {
                         removeForegroundNotification()
                         stopSelf()
                     }
-                    return START_STICKY
+                    return if (plan.restartSticky) START_STICKY else START_NOT_STICKY
                 }
 
                 val subset = effectivePlan.types
@@ -202,38 +187,24 @@ class ObserverForegroundService : Service() {
                     handleStartFailure(this, e.javaClass.simpleName)
                     dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
                     stopSelf()
-                    return START_STICKY
+                    return START_NOT_STICKY
                 } catch (e: IllegalArgumentException) {
                     handleStartFailure(this, e.javaClass.simpleName)
                     dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
                     stopSelf()
-                    return START_STICKY
+                    return START_NOT_STICKY
                 } catch (e: RuntimeException) {
                     handleStartFailure(this, e.javaClass.simpleName)
                     val reason = widgetRefusalReasonForStartException(e.javaClass.simpleName)
                     dispatchStartRefused(widgetSourceId, isIntakeStart, reason)
                     stopSelf()
-                    return START_STICKY
+                    return START_NOT_STICKY
                 }
 
                 if (screenPromotedThisStart && heldToken != null) {
-                    var started = false
-                    try {
-                        started = screenSessionStarter?.startSession(this, heldToken) ?: false
-                    } catch (_: Throwable) {
-                        started = false
-                    }
-                    if (!started) {
-                        screenSessionStopper?.invoke()
-                        sessionPromotable.set(false)
-                        if (subset.none { it != CaptureForegroundType.MEDIA_PROJECTION }) {
-                            removeForegroundNotification()
-                            stopSelf()
-                            return START_STICKY
-                        } else {
-                            val remaining = subset.filter { it != CaptureForegroundType.MEDIA_PROJECTION }.toSet()
-                            narrowRunningMask(remaining)
-                        }
+                    screenRunning = startScreenSession(heldToken)
+                    if (!screenRunning) {
+                        if (!carriesOnWithoutScreen(subset, ::narrowRunningMask)) return leaveForegroundAndStop()
                     } else {
                         onScreenSessionStarted?.invoke()
                     }
@@ -254,12 +225,14 @@ class ObserverForegroundService : Service() {
                     removeForegroundNotification()
                     stopSelf()
                 }
-                return START_STICKY
+                return if (plan.restartSticky) START_STICKY else START_NOT_STICKY
             }
         } finally {
             if (isConsentHandoff) {
                 clearScreenConsent()
             }
+            // The owner's yes was for this start. If the screen isn't running at its end, no later start may use it.
+            if (screenPromotedThisStart && !screenRunning) sessionPromotable.set(false)
         }
 
         val liveHeldTypes = heldCaptureForegroundTypes
@@ -282,7 +255,7 @@ class ObserverForegroundService : Service() {
                 removeForegroundNotification()
                 stopSelf()
             }
-            return START_STICKY
+            return if (plan.restartSticky) START_STICKY else START_NOT_STICKY
         }
 
         val subset = satisfiableCaptureForegroundTypes(
@@ -302,7 +275,7 @@ class ObserverForegroundService : Service() {
             handleStartFailure(this, "EmptyCaptureForegroundSubset")
             dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
             stopSelf()
-            return START_STICKY
+            return START_NOT_STICKY
         }
         try {
             ServiceCompat.startForeground(
@@ -323,18 +296,18 @@ class ObserverForegroundService : Service() {
             handleStartFailure(this, e.javaClass.simpleName)
             dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
             stopSelf()
-            return START_STICKY
+            return START_NOT_STICKY
         } catch (e: IllegalArgumentException) {
             handleStartFailure(this, e.javaClass.simpleName)
             dispatchStartRefused(widgetSourceId, isIntakeStart, ReasonCode.PERMISSION_REVOKED)
             stopSelf()
-            return START_STICKY
+            return START_NOT_STICKY
         } catch (e: RuntimeException) {
             handleStartFailure(this, e.javaClass.simpleName)
             val reason = widgetRefusalReasonForStartException(e.javaClass.simpleName)
             dispatchStartRefused(widgetSourceId, isIntakeStart, reason)
             stopSelf()
-            return START_STICKY
+            return START_NOT_STICKY
         }
         if (!plan.stopSelf) {
             cancelAttentionNotification(this)
@@ -352,7 +325,26 @@ class ObserverForegroundService : Service() {
             removeForegroundNotification()
             stopSelf()
         }
-        return START_STICKY
+        return if (plan.restartSticky) START_STICKY else START_NOT_STICKY
+    }
+
+    private fun startScreenSession(token: ScreenConsentToken): Boolean {
+        val running = try {
+            screenSessionStarter?.startSession(this, token) ?: false
+        } catch (_: Throwable) {
+            false
+        }
+        if (!running) {
+            screenSessionStopper?.invoke()
+            sessionPromotable.set(false)
+        }
+        return running
+    }
+
+    private fun leaveForegroundAndStop(): Int {
+        removeForegroundNotification()
+        stopSelf()
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {

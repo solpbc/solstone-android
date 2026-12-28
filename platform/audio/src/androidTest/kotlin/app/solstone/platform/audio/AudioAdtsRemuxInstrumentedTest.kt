@@ -125,6 +125,21 @@ class AudioAdtsRemuxInstrumentedTest {
     }
 
     @Test
+    fun aRecordingCutOffInsideItsFirstFrameReturnsZero() {
+        val whole = File(tempDir, "whole.adts")
+        val recording = MediaRecorderFactory().create(whole)
+        recording.start()
+        Thread.sleep(500L)
+        recording.finish()
+        val bytes = whole.readBytes()
+        val firstFrame = ((bytes[3].toInt() and 3) shl 11) or ((bytes[4].toInt() and 0xFF) shl 3) or ((bytes[5].toInt() and 0xFF) shr 5)
+        val cut = File(tempDir, "cut.adts").apply { writeBytes(bytes.copyOf(firstFrame - 1)) }
+        val out = File(tempDir, "cut.m4a")
+        assertEquals(0L, remuxer.remux(cut, out).sampleDurationMs)
+        assertFalse(out.exists())
+    }
+
+    @Test
     fun unreadableNonemptyAdtsIsNotReportedAsSuccessfulRecovery() {
         val adts = File(tempDir, "corrupt.adts").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
         val m4a = File(tempDir, "out.m4a")

@@ -30,6 +30,7 @@ class Camera2StillCamera(context: Context) : StillCamera {
         var reader: ImageReader? = null
         var device: CameraDevice? = null
         var session: CameraCaptureSession? = null
+        var asked: CameraOpenCoordinator<CameraDevice>? = null
         val failure = AtomicReference<StillCaptureResult.Failure?>()
         val imageLatch = CountDownLatch(1)
         val sessionLatch = CountDownLatch(1)
@@ -84,6 +85,7 @@ class Camera2StillCamera(context: Context) : StillCamera {
                 },
                 handler,
             )
+            asked = coordinator
             val openedDevice = coordinator.awaitOpen(CAPTURE_TIMEOUT_SECONDS * 1_000L)
                 ?: return failure.get() ?: StillCaptureResult.Failure(IllegalStateException("camera open timed out"))
             device = openedDevice
@@ -125,12 +127,16 @@ class Camera2StillCamera(context: Context) : StillCamera {
                 }
             }
         } catch (e: Exception) {
+            // Whoever asked this thread to stop still needs it to know.
+            if (e is InterruptedException) Thread.currentThread().interrupt()
             failure.get() ?: classifyException(e)
         } finally {
             session?.close()
             device?.close()
             reader?.close()
-            thread?.quitSafely()
+            // A camera that opens late is closed on this thread, so it has to outlive the open.
+            val callbacks = thread
+            asked?.whenAnswered { callbacks?.quitSafely() } ?: callbacks?.quitSafely()
         }
     }
 

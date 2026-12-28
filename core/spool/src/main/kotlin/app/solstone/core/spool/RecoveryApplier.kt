@@ -5,8 +5,10 @@ package app.solstone.core.spool
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
@@ -297,16 +299,19 @@ private fun recoveryContent(dir: Path): RecoveryContent {
     return if (empty) RecoveryContent.EMPTY else RecoveryContent.UNKNOWN
 }
 
-private fun cleanupEmptyDraftParents(draftDir: Path) {
-    var current: Path? = draftDir.parent
-    repeat(3) {
-        val dir = current ?: return
-        if (Files.exists(dir) && Files.isDirectory(dir) && Files.list(dir).use { !it.findAny().isPresent }) {
+/** Another recording can be saved at the same time, so a folder here can fill up, or go, at any moment. */
+internal fun cleanupEmptyDraftParents(draftDir: Path) {
+    generateSequence(draftDir.parent) { it.parent }.take(DRAFT_PARENTS).forEach { dir ->
+        try {
             Files.delete(dir)
+        } catch (_: DirectoryNotEmptyException) {
+        } catch (_: NoSuchFileException) {
         }
-        current = dir.parent
     }
 }
+
+/** The stream, the day and the draft folder itself. */
+private const val DRAFT_PARENTS = 3
 
 private fun Path.deleteRecursively() {
     if (!Files.exists(this)) return

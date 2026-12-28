@@ -53,6 +53,7 @@ val GAP_SOURCES: Set<String> = setOf(
     "camera",
     "location",
     "metadata",
+    "watch-audio",
     "other",
     "unknown",
     "spool",

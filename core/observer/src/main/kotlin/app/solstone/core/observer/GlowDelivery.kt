@@ -55,6 +55,21 @@ class GlowBundle private constructor(val stars: ByteArray, val garden: ByteArray
 
 enum class GlowResult { CLEAN, RETRY, REFUSED, CHANGED }
 
+/** A sealed glow whose own files are missing or aren't what was sealed. */
+private class BrokenGlow : Exception()
+
+/** A sealed glow whose files could not be read this time. */
+private class UnreadGlow(cause: IOException) : Exception(cause)
+
+private fun glowBytes(file: File): ByteArray {
+    if (!file.isFile || file.length() !in 1..GLOW_PART_LIMIT.toLong()) throw BrokenGlow()
+    return try { file.readBytes() } catch (failure: IOException) { throw UnreadGlow(failure) }
+}
+
+private fun glowPartCount(finish: ByteArray): Int = runCatching {
+    ((parseJson(finish.decodeToString(throwOnInvalidSequence = true)) as Map<*, *>)["parts"] as Number).toInt()
+}.getOrNull()?.takeIf { it >= 0 } ?: throw BrokenGlow()
+
 private const val BASE = "/app/devices/ingest/glow"
 private val headers = mapOf("X-Solstone-Protocol-Version" to "3", "Content-Type" to "application/json")
 
@@ -287,7 +302,15 @@ class GlowDelivery(
             for (dir in root.resolve("sealed").listFiles().orEmpty().filter { it.isDirectory }) {
                 if (!valid()) return GlowResult.CHANGED
                 if (!watch && dir.resolve("parts/watch").exists()) continue
-                when (val result = send(dir, client, ::valid)) {
+                val result = try {
+                    send(dir, client, ::valid)
+                } catch (_: BrokenGlow) {
+                    // It stays here, still waiting. The others can go.
+                    continue
+                } catch (_: UnreadGlow) {
+                    GlowResult.RETRY
+                }
+                when (result) {
                     GlowResult.CLEAN -> Unit
                     GlowResult.RETRY -> outcome = result
                     else -> return result
@@ -315,14 +338,15 @@ class GlowDelivery(
     private fun send(dir: File, client: PlHttpClient, current: () -> Boolean): GlowResult {
         val parts = dir.resolve("parts")
         val finish = parts.resolve("finish")
-        val count = (finish.json()["parts"] as Number).toInt()
+        val count = glowPartCount(glowBytes(finish))
         // Only immutable requests follow the device across confirmed links.
         val progress = cache.resolve("progress").resolve(dir.name)
         val conflict = cache.resolve("conflicts").resolve(dir.name)
         val saved = synchronized(monitor) {
             if (!current()) return GlowResult.CHANGED
             if (conflict.isFile) return GlowResult.CLEAN
-            if (progress.isFile) progress.json() else null
+            // Progress that can't be right starts this glow over. The journal takes the same parts again.
+            runCatching { progress.json() }.getOrNull()?.takeIf { (it["index"] as? Number)?.toInt() in 0..count }
         }
         if (((saved?.get("after") as? Number)?.toLong() ?: 0) > now()) return GlowResult.RETRY
         var index = (saved?.get("index") as? Number)?.toInt() ?: 0
@@ -335,9 +359,10 @@ class GlowDelivery(
         while (current()) {
             val final = index == count
             val file = if (final) finish else parts.resolve(index.toString())
-            require(file.length() in 1..GLOW_PART_LIMIT.toLong())
-            val data = file.readBytes()
-            val session = parts.resolve("session").takeIf { final && it.exists() }?.readText()
+            val data = glowBytes(file)
+            val session = parts.resolve("session").takeIf { final && it.exists() }?.let {
+                try { it.readText() } catch (failure: IOException) { throw UnreadGlow(failure) }
+            }
             val response = post(client, if (final) "finish" else "part", data, current, session)
             if (!current()) return GlowResult.CHANGED
             if (response.status == 401 || response.status == 403) return GlowResult.REFUSED

@@ -41,7 +41,10 @@ data class ObserverStartCommandPlan(
     val dispatchRehydrate: Boolean,
     val postAttentionOn102: Boolean,
     val stopSelf: Boolean,
-)
+) {
+    /** Android brings a sticky service back. One that has just stopped itself has to stay stopped. */
+    val restartSticky: Boolean get() = !stopSelf
+}
 
 fun onStartCommandPlan(
     hasIntent: Boolean,
@@ -170,6 +173,18 @@ fun emptyPlanStopAction(liveHeld: Set<CaptureForegroundType>?): EmptyPlanStopAct
         briefForegroundBeforeStop = liveHeld == null,
         restartSticky = false,
     )
+
+/**
+ * Whether the service can carry on when the screen session didn't start. It has to hold something else, and has to have
+ * given up the screen's foreground type.
+ */
+fun carriesOnWithoutScreen(
+    types: Set<CaptureForegroundType>,
+    narrow: (Set<CaptureForegroundType>) -> MaskNarrowResult,
+): Boolean {
+    val remaining = types - CaptureForegroundType.MEDIA_PROJECTION
+    return remaining.isNotEmpty() && narrow(remaining) is MaskNarrowResult.Applied
+}
 
 fun captureForegroundTypeForSourceId(sourceId: String): CaptureForegroundType? =
     when (sourceId.trim().lowercase()) {

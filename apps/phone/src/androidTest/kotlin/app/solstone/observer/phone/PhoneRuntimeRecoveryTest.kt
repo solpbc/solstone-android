@@ -243,4 +243,35 @@ class PhoneRuntimeRecoveryTest {
             }
         }
     }
+
+    @Test
+    fun aScreenRecordingThatCannotStartDoesNotLeaveItsPermissionForLater() {
+        val diag = ObserverForegroundService.lifecycleDiag
+        val leftAtTheEnd = java.util.concurrent.atomic.AtomicReference<Boolean?>()
+        ActivityScenario.launch(PhoneShellActivity::class.java).use {
+            val container = obtainObserverContainer()
+            assertTrue(waitForRecovery(container))
+            container.sources.setWish("audio", SourceWish.On)
+            container.sources.setWish("location", SourceWish.Off)
+            container.controller.start()
+            waitUntil("microphone foreground entry") {
+                ObserverForegroundService.heldCaptureForegroundTypes == setOf(CaptureForegroundType.MICROPHONE)
+            }
+            try {
+                ObserverForegroundService.lifecycleDiag = { line ->
+                    if (line == "fgs phase=destroy") leftAtTheEnd.compareAndSet(null, ObserverForegroundService.isSessionPromotable())
+                    diag?.invoke(line)
+                }
+                // Consent the system never gave, so it refuses to let the service hold the screen.
+                ObserverForegroundService.offerScreenConsent(
+                    app.solstone.platform.fgs.ScreenConsentToken(-1, android.content.Intent(), 77L))
+                context.startService(android.content.Intent(context, ObserverForegroundService::class.java)
+                    .putExtra(ObserverForegroundService.EXTRA_SCREEN_CONSENT, 77L))
+                waitUntil("the refused service to end") { leftAtTheEnd.get() != null }
+                assertEquals(false, leftAtTheEnd.get())
+            } finally {
+                ObserverForegroundService.lifecycleDiag = diag
+            }
+        }
+    }
 }

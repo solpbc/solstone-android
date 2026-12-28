@@ -16,6 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - one recording from your watch or one set of changes from Obsidian that your journal wouldn't take, or one damaged glow, could hold back the later ones of the same kind. now the later ones go to your journal.
 - a big import could hold up everything else until it finished, and sometimes an import waited without ever starting. now both go ahead.
 - if you still had to confirm your journal's mark, or pairing stopped partway, the app could say your journal was offline. now status says what's left to do, with a button to do it.
+- if your phone ran out of space just as an audio recording was being saved, the app could delete it. now it keeps the recording and tries again the next time the app starts.
+- on android 11 and older, a calendar with a lot of events could stop coming into your journal. now it keeps coming in.
 
 ## [2.1.84] - 2026-12-28
 

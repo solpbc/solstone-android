@@ -520,4 +520,39 @@ class FileSpoolWriterTest {
         const val FIRST_START = 1_793_515_500_000L
         const val SECOND_START = FIRST_START + 3_600_000L
     }
+
+    @Test
+    fun recordingsSealedAtOnceNeverFailOverEachOthersDraftFolders() {
+        withTempDir { baseDir ->
+            val workers = 4
+            val each = 150
+            val go = java.util.concurrent.CountDownLatch(1)
+            val failures = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+            val threads = List(workers) { worker ->
+                Thread {
+                    val writer = FileSpoolWriter(baseDir, fsync = {})
+                    go.await()
+                    repeat(each) { index ->
+                        val key = SegmentKey(DAY, "%02d%02d%02d_1".format(worker, index / 60, index % 60))
+                        val from = FIRST_START + (worker * 3_600L + index) * 1_000L
+                        val sealed = SealedSegment(
+                            stream = STREAM,
+                            key = key,
+                            wireKeys = WireKeys(DAY, key.segment, from, from + 1_000L, "Asia/Tokyo", 32400),
+                            payloads = listOf(SegmentPayload("source",
+                                PayloadRef("one.bin", "application/octet-stream", 3L, null), from, from + 1_000L)),
+                            gaps = emptyList(),
+                        )
+                        runCatching { writer.seal(sealed, provider("one.bin" to "one".toByteArray())) }
+                            .onFailure { failures += it }
+                    }
+                }.apply { start() }
+            }
+            go.countDown()
+            threads.forEach { it.join() }
+            assertEquals(emptyList(), failures.toList())
+            val sealed = Files.list(baseDir.resolve(DAY).resolve(STREAM)).use { it.count() }
+            assertEquals((workers * each).toLong(), sealed)
+        }
+    }
 }

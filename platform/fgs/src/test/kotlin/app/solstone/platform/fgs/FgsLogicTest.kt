@@ -604,5 +604,40 @@ class FgsLogicTest {
             locationGranted = true,
             notificationsGranted = true,
         )
-}
 
+    @Test
+    fun whenTheScreenDoesNotStartTheServiceStaysOnlyWithSomethingElseToHold() {
+        val microphone = setOf(CaptureForegroundType.MICROPHONE)
+        val both = microphone + CaptureForegroundType.MEDIA_PROJECTION
+        val asked = mutableListOf<Set<CaptureForegroundType>>()
+        assertTrue(carriesOnWithoutScreen(both) { asked += it; MaskNarrowResult.Applied })
+        assertEquals(listOf(microphone), asked)
+        assertFalse(carriesOnWithoutScreen(both) { MaskNarrowResult.ApplyFailed })
+        assertFalse(carriesOnWithoutScreen(both) { MaskNarrowResult.RequestFailed })
+        assertFalse(carriesOnWithoutScreen(setOf(CaptureForegroundType.MEDIA_PROJECTION)) { MaskNarrowResult.Applied })
+    }
+
+    @Test
+    fun aServiceThatStopsItselfIsNotBroughtBack() {
+        assertTrue(onStartCommandPlan(hasIntent = true, hasRehydrator = true).restartSticky)
+        assertFalse(onStartCommandPlan(hasIntent = false, hasRehydrator = false).restartSticky)
+        assertFalse(onStartCommandPlan(hasIntent = true, hasRehydrator = true, subsetEmpty = true).restartSticky)
+    }
+
+    @Test
+    fun aLiveScreenSessionStaysWhenAnotherSourceIsTurnedOnOrOff() {
+        val screen = CaptureForegroundType.MEDIA_PROJECTION
+        val microphone = CaptureForegroundType.MICROPHONE
+        fun planned(wished: Set<CaptureForegroundType>, held: Set<CaptureForegroundType>) = effectiveCapturePlan(
+            microphoneGranted = true,
+            cameraGranted = true,
+            locationGranted = true,
+            declared = CaptureForegroundType.entries.toSet(),
+            wishedOn = wished,
+            liveHeld = held,
+            mediaProjectionPromotable = true,
+        ).types
+        assertEquals(setOf(microphone, screen), planned(setOf(microphone, screen), held = setOf(screen)))
+        assertEquals(setOf(screen), planned(setOf(screen), held = setOf(microphone, screen)))
+    }
+}

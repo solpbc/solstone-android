@@ -663,4 +663,14 @@ class GapNoticeStoreTest {
     private fun assertNullSnapshot(store: GapNoticeStore) {
         assertEquals(null, store.snapshot(zone))
     }
+
+    @Test
+    fun aWatchRecordingThatWasLostIsListedWithItsSource() {
+        val store = store(temp())
+        assertTrue(store.recordLoss("watch-audio", "undeliverable", "bundle-1", 5L))
+        val row = ready(store).single()
+        assertEquals("watch-audio", row.source)
+        assertEquals("loss", row.kind)
+        assertTrue("watch-audio" in formatGapTechnicalRow(row, zone))
+    }
 }

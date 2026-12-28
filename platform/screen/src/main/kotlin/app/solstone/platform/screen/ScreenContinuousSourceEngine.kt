@@ -375,7 +375,6 @@ class ScreenContinuousSourceEngine(
                     check(writeAndForceRecordTxt(record, info))
                 }
                 val bounds = info.captureBounds(result.sampleDurationMs)
-                check(bounds.second > bounds.first)
                 check(registered.putIfAbsent(Key(bounds.first, bounds.second), attempt) == null) { "screen identity collision" }
                 sink.emit(SourceEmission(ScreenConstants.SOURCE_ID, MAIN_STREAM, SourceKind.OBSERVER,
                     bounds.first, bounds.second,

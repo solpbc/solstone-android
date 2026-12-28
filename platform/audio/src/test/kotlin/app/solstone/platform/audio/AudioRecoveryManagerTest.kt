@@ -217,7 +217,7 @@ class AudioRecoveryManagerTest {
     }
 
     @Test
-    fun thrownRemuxKeepsDirWithoutMarkOrSeal() {
+    fun thrownRemuxKeepsRealAudioAndSaysOnceThatItMayBeLost() {
         val root = tempDirectory()
         val spoolDir = tempDirectory().toPath()
         val audioDir = File(root, "audio-source")
@@ -237,7 +237,7 @@ class AudioRecoveryManagerTest {
             windowEndEpochMs = windowEnd,
         )
         File(attemptDir, "record.txt").writeText(info.serialize())
-        File(attemptDir, "capture.adts").writeBytes("adts-data".encodeToByteArray())
+        File(attemptDir, "capture.adts").writeBytes(adtsFrame(40))
 
         val sink = FakeSealedSegmentSink()
         val gaps = gapsOf(root)
@@ -261,10 +261,12 @@ class AudioRecoveryManagerTest {
         )
 
         manager.recover()
+        manager.recover()
 
         assertTrue(attemptDir.exists(), "directory should be kept on thrown remux")
-        assertEquals(listOf("remux failed"), rows(gaps).map { it.reason })
-        assertTrue(rows(gaps).none { it.kind == "loss" })
+        assertTrue(rows(gaps).any { it.kind == "diagnostic" && it.reason == "remux failed" })
+        assertEquals(1, rows(gaps).count { it.kind == "loss" && it.material == attemptId })
+        assertTrue(gapLossFactExists(attemptDir.toPath()))
         assertTrue(sink.persisted.isEmpty(), "segment should not be sealed on thrown remux")
     }
 
@@ -939,5 +941,79 @@ class AudioRecoveryManagerTest {
     private companion object {
         const val WINDOW_START = 1_700_000_000_000L
         const val WINDOW_END = WINDOW_START + 300_000L
+    }
+
+    private fun recovering(
+        root: File,
+        audioDir: File,
+        gaps: GapNoticeStore,
+        sink: SealedSegmentSink = FakeSealedSegmentSink(),
+        readRaw: (File) -> ByteArray = File::readBytes,
+        remux: (File, File) -> AacRemux,
+    ) = AudioRecoveryManager(
+        audioDir, File(root, "cache"), tempDirectory().toPath(), { _, _ -> emptySet() },
+        AudioSpoolLookup { _, _, _, _, _, _, _, _ -> AudioCommitStatus.NotFound },
+        sink, gaps, object : AacAdtsRemuxer {
+            override fun remux(adts: File, m4a: File) = remux(adts, m4a)
+        },
+        isReadableM4aProbe = { true },
+        readRaw = readRaw,
+    )
+
+    @Test
+    fun audioThatCameBackEmptyOnceIsDeliveredAtTheNextStart() {
+        val root = tempDirectory()
+        val audioDir = File(root, "audio-source").apply { mkdirs() }
+        val dir = attempt(audioDir, "rec-later", adtsFrame(40))
+        val gaps = gapsOf(root)
+        val sink = FakeSealedSegmentSink()
+        var ready = false
+        val manager = recovering(root, audioDir, gaps, sink) { adts, m4a ->
+            if (!ready) AacRemux(0L, 0L) else {
+                m4a.writeBytes(adts.readBytes())
+                AacRemux(sampleDurationMs = 5_000L, outputBytes = m4a.length())
+            }
+        }
+        manager.recover()
+        assertTrue(File(dir, "capture.adts").exists())
+        assertTrue(sink.persisted.isEmpty())
+        ready = true
+        manager.recover()
+        assertEquals(1, sink.persisted.size)
+        assertFalse(dir.exists())
+    }
+
+    @Test
+    fun aRecordingThatCannotBeReadIsKeptWithoutCallingItLost() {
+        val root = tempDirectory()
+        val audioDir = File(root, "audio-source").apply { mkdirs() }
+        val dir = attempt(audioDir, "rec-unread", ByteArray(8192))
+        val gaps = gapsOf(root)
+        recovering(root, audioDir, gaps, readRaw = { throw java.io.IOException("read") }) { _, _ -> AacRemux(0L, 0L) }.recover()
+        assertTrue(File(dir, "capture.adts").exists())
+        assertTrue(rows(gaps).none { it.kind == "loss" })
+    }
+
+    @Test
+    fun aThrownRemuxOverBytesWithNoFrameRetiresTheRecording() {
+        val root = tempDirectory()
+        val audioDir = File(root, "audio-source").apply { mkdirs() }
+        val dir = attempt(audioDir, "rec-noise", ByteArray(8192))
+        val gaps = gapsOf(root)
+        recovering(root, audioDir, gaps) { _, _ -> throw IllegalStateException("no track") }.recover()
+        assertFalse(dir.exists())
+        assertEquals(1, rows(gaps).count { it.kind == "loss" && it.material == "rec-noise" })
+    }
+
+    @Test
+    fun onlyACompleteFrameCountsAsAudio() {
+        fun of(bytes: ByteArray) = rawAudio(File("unused")) { bytes }
+        assertEquals(RawAudio.FRAMES, of(adtsFrame(40)))
+        assertEquals(RawAudio.FRAMES, of(ByteArray(13) { 7 } + adtsFrame(40)))
+        assertEquals(RawAudio.NONE, of(adtsFrame(40).copyOf(39)))
+        assertEquals(RawAudio.NONE, of(adtsFrame(7)))
+        assertEquals(RawAudio.NONE, of(ByteArray(4096)))
+        assertEquals(RawAudio.NONE, of(ByteArray(0)))
+        assertEquals(RawAudio.UNREAD, rawAudio(File("unused")) { throw java.io.IOException("read") })
     }
 }

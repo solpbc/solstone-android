@@ -225,7 +225,7 @@ class ScreenContinuousSourceEngineTest {
         val draining = java.util.concurrent.CountDownLatch(1)
         val finishDrain = java.util.concurrent.CountDownLatch(1)
         val emitted = java.util.concurrent.CountDownLatch(1)
-        val time = java.util.concurrent.atomic.AtomicLong(1_700_000_000_100L)
+        val time = java.util.concurrent.atomic.AtomicLong(1_700_000_000_000L)
         lateinit var firstFrame: (Long) -> Unit
         val holder = ScreenSessionHolder(SimpleProjectionManager(), {
             DisplayMetrics().apply { widthPixels = 720; heightPixels = 1280; densityDpi = 320 }
@@ -369,6 +369,7 @@ class ScreenContinuousSourceEngineTest {
         val enteredSleep = java.util.concurrent.CountDownLatch(1)
         val emitted = java.util.concurrent.CopyOnWriteArrayList<SourceEmission>()
         val encoder = FakeEncoder()
+        val time = java.util.concurrent.atomic.AtomicLong(1_700_000_000_000L)
         val holder = ScreenSessionHolder(SimpleProjectionManager(), {
             DisplayMetrics().apply { widthPixels = 720; heightPixels = 1280; densityDpi = 320 }
         }, {})
@@ -376,11 +377,12 @@ class ScreenContinuousSourceEngineTest {
         val engine = ScreenContinuousSourceEngine(root, StorageStatus({ 100_000L }, 1L),
             FakeRemuxer(), gapsOf(root), holder,
             encoderFactory = { _, _, _, _ -> encoder },
-            nowProvider = { 1_700_000_000_500L },
+            nowProvider = time::get,
             sleeper = { enteredSleep.countDown(); Thread.sleep(60_000L) })
         try {
             engine.start(EmissionSink { emitted += it })
             assertTrue(enteredSleep.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            time.set(1_700_000_000_500L)
             engine.stop()
             assertTrue(encoder.stopped)
             assertTrue(encoder.released)
@@ -654,5 +656,31 @@ class ScreenContinuousSourceEngineTest {
             holder.stopSession()
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun aFirstFrameThatReadsAsAfterTheStopIsStillSentAndIsNotAFailure() {
+        val root = Files.createTempDirectory("screen-late-frame").toFile()
+        val time = java.util.concurrent.atomic.AtomicLong(1_700_000_000_000L)
+        val enteredSleep = java.util.concurrent.CountDownLatch(1)
+        val emitted = java.util.concurrent.CopyOnWriteArrayList<SourceEmission>()
+        val holder = ScreenSessionHolder(SimpleProjectionManager(), {
+            DisplayMetrics().apply { widthPixels = 720; heightPixels = 1280; densityDpi = 320 }
+        }, {})
+        assertTrue(holder.startSession(token = ScreenConsentToken(-1, Intent(), 1L)))
+        val engine = ScreenContinuousSourceEngine(root, StorageStatus({ 100_000L }, 1L),
+            FakeRemuxer(), gapsOf(root), holder,
+            encoderFactory = { _, _, _, _ -> FakeEncoder(1_700_000_000_900L) },
+            nowProvider = time::get,
+            sleeper = { enteredSleep.countDown(); Thread.sleep(60_000L) })
+        try {
+            engine.start(EmissionSink { emitted += it })
+            assertTrue(enteredSleep.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            time.set(1_700_000_000_500L)
+            engine.stop()
+            assertEquals(1_700_000_000_900L, emitted.single().captureStartEpochMs)
+            assertTrue(emitted.single().captureEndEpochMs > emitted.single().captureStartEpochMs)
+            assertEquals(null, engine.reasonWhenOff())
+        } finally { engine.stop(); holder.stopSession(); root.deleteRecursively() }
     }
 }

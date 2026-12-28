@@ -239,4 +239,14 @@ class SourceIntakeTest {
         assertTrue(millimetres != null, "missing distance")
         assertTrue(abs(millimetres - metres * 1_000.0) <= 1_000.0, "expected $metres m, was $millimetres mm")
     }
+
+    @Test
+    fun manyKeysAreLookedUpAFewHundredAtATime() {
+        val keys = List(1_200) { "key-$it" }
+        val asked = mutableListOf<Int>()
+        val found = inKeyBatches(keys) { batch -> asked += batch.size; batch }
+        assertEquals(keys, found)
+        assertTrue(asked.all { it <= 500 }, "$asked")
+        assertEquals(emptyList(), inKeyBatches(emptyList()) { error("nothing to ask") })
+    }
 }

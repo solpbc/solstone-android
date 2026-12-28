@@ -6,11 +6,13 @@ package app.solstone.platform.screen
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import android.os.SystemClock
 import android.view.Surface
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
 interface ScreenEncoder {
     fun setFrameAdmission(allowed: () -> Boolean) {}
@@ -25,6 +27,14 @@ interface ScreenEncoder {
 fun interface ScreenEncoderFactory {
     fun create(width: Int, height: Int, bitRate: Int, frameRate: Int): ScreenEncoder
 }
+
+/**
+ * How long ago a frame was stamped, in microseconds. Phones stamp frames on one of two clocks: one stops while the
+ * phone sleeps and one doesn't. Read on the wrong one, a frame is off by all the sleep since the phone started, so the
+ * age nearest zero is the right one.
+ */
+internal fun screenFrameAgeUs(stampUs: Long, awakeUs: Long, sinceBootUs: Long): Long =
+    listOf(awakeUs - stampUs, sinceBootUs - stampUs).minBy { abs(it) }.coerceIn(0L, 10_000_000L)
 
 class AndroidScreenEncoder(
     width: Int,
@@ -99,9 +109,10 @@ class AndroidScreenEncoder(
                                         if (written && !configuration) {
                                             if (firstFrame) {
                                                 firstFrame = false
-                                                // Surface timestamps use the monotonic clock. Convert once;
-                                                // never treat codec configuration as a captured frame.
-                                                val ageUs = (System.nanoTime() / 1_000L - info.presentationTimeUs).coerceIn(0L, 10_000_000L)
+                                                // Convert once; never treat codec configuration as a captured frame.
+                                                val ageUs = screenFrameAgeUs(info.presentationTimeUs,
+                                                    awakeUs = System.nanoTime() / 1_000L,
+                                                    sinceBootUs = SystemClock.elapsedRealtimeNanos() / 1_000L)
                                                 onFirstFrame(System.currentTimeMillis() - ageUs / 1_000L)
                                             }
                                             sampleCount++

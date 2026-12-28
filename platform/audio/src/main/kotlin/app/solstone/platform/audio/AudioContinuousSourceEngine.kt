@@ -138,6 +138,7 @@ class AudioContinuousSourceEngine(
     private val zoneProvider: () -> ZoneId = { ZoneId.systemDefault() },
     private val diag: (String) -> Unit = {},
     private val exclusion: CaptureExclusion = CaptureExclusion.phone,
+    private val readRaw: (File) -> ByteArray = File::readBytes,
 ) : ContinuousSourceEngine, PayloadBytesProvider, SealWindowHoldClient {
     private val running = AtomicBoolean(false)
     private val currentToken = AtomicReference<Any?>(null)
@@ -353,7 +354,7 @@ class AudioContinuousSourceEngine(
             recording?.discard()
             gaps.recordDiagnostic("audio", "recording did not start", attemptId, actualRecordingStart)
             attemptDir.deleteRecursively()
-            val completed = sleepUntilWindowEnd(windowEnd, currentToken.get())
+            val completed = sleepUntilWindowEnd(windowEnd, token)
             return RecordingOutcome(
                 emission = gapEmission(actualRecordingStart, nowProvider(), error.javaClass.simpleName),
                 interrupted = !completed,
@@ -361,7 +362,7 @@ class AudioContinuousSourceEngine(
         }
 
         held.take(windowStart(actualRecordingStart))
-        val completed = sleepUntilWindowEnd(windowEnd, currentToken.get())
+        val completed = sleepUntilWindowEnd(windowEnd, token)
         val openEndEpochMs = if (completed) windowEnd else nowProvider()
         val startedRecording = checkNotNull(recording)
         clearActiveRecording(active)
@@ -427,6 +428,14 @@ class AudioContinuousSourceEngine(
         }
 
         if (remux.sampleDurationMs <= 0L || remux.outputBytes <= 0L) {
+            if (rawAudio(adtsFile, readRaw) != RawAudio.NONE) {
+                // Kept as it is: the next start tries it again.
+                gaps.recordDiagnostic("audio", "remux failed", attemptId, actualRecordingStart)
+                return RecordingOutcome(
+                    emission = emptyEmission(actualRecordingStart),
+                    interrupted = !completed,
+                )
+            }
             deleteUndeliverableOrEmpty(attemptDir, attemptId, actualRecordingStart)
             return RecordingOutcome(
                 emission = gapEmission(actualRecordingStart, openEndEpochMs, "no_complete_frame"),
@@ -462,7 +471,7 @@ class AudioContinuousSourceEngine(
         )
     }
 
-    private fun sleepUntilWindowEnd(windowEnd: Long, token: Any?): Boolean {
+    private fun sleepUntilWindowEnd(windowEnd: Long, token: Any): Boolean {
         while (running.get() && currentToken.get() === token) {
             if (exclusion.held) return false
             val remaining = windowEnd - nowProvider()

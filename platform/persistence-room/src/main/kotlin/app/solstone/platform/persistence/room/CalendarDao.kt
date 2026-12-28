@@ -9,6 +9,12 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 
+// Before Android 12 the database takes at most 999 values in one query.
+private const val KEY_BATCH = 500
+
+internal fun inKeyBatches(keys: List<String>, query: (List<String>) -> List<String>): List<String> =
+    keys.chunked(KEY_BATCH).flatMap(query)
+
 @Dao
 interface CalendarDao {
     @Query("SELECT * FROM calendar_settings WHERE id = 0")
@@ -158,7 +164,7 @@ interface CalendarDao {
     private fun recordCalendarIntake(addedKeys: List<String>, nowEpochMs: Long) {
         val distinct = addedKeys.distinct()
         if (distinct.isEmpty()) return
-        val already = intakeSeenKeys(INTAKE_CALENDAR, distinct).toSet()
+        val already = inKeyBatches(distinct) { intakeSeenKeys(INTAKE_CALENDAR, it) }.toSet()
         val fresh = distinct.filter { it !in already }
         if (fresh.isEmpty()) return
         insertIntakeSeen(fresh.map { SourceIntakeSeenRow(INTAKE_CALENDAR, it) })
