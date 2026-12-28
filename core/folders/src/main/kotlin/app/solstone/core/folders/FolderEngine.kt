@@ -1437,7 +1437,7 @@ class FolderEngine(
                 if (existing?.deliveredToJournal == true || (existing?.pendingRevisionSaveMs != null && existing.sizeBytes == file.sizeBytes && existing.modifiedMs == file.modifiedMs)) continue
 
                 val sight = folder.inventory.sight(file, nowMs, wasSettingUp || existing != null)
-                if (file.metadata.modifiedMs < fromMs && sight.alreadyThere != false) {
+                if (file.metadata.modifiedMs < fromMs) {
                     // In a folder that is already on, one not seen before is new, whatever its time.
                     if (existing == null && wasSettingUp) {
                         updated.holdOutOlder(file.relPath, file.documentId, file.sizeBytes, file.modifiedMs)
