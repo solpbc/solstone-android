@@ -376,6 +376,9 @@ internal class ImportIntake(
                     ).also { instance = it }
                 }
             }
+
+        /** For a test that has deleted the database: the next [get] opens the new one. */
+        internal fun forgetForTest() = synchronized(this) { instance = null }
     }
 }
 

@@ -42,13 +42,9 @@ open class ObserverApplication(
         }
     }
 
-    internal fun closeSharedPersistenceDatabaseForTest() {
-        val db = synchronized(persistenceDbLock) {
-            val current = sharedPersistenceDb
-            sharedPersistenceDb = null
-            current
-        }
-        db?.close()
+    private fun releaseSharedPersistenceDatabaseForTest(): () -> Unit {
+        val db = synchronized(persistenceDbLock) { sharedPersistenceDb.also { sharedPersistenceDb = null } }
+        return { db?.close() }
     }
 
     override fun onCreate() {
@@ -76,7 +72,7 @@ open class ObserverApplication(
                     ownsDatabase = false,
                 )
             },
-            onAfterCloseForTest = ::closeSharedPersistenceDatabaseForTest,
+            releaseDatabaseForTest = ::releaseSharedPersistenceDatabaseForTest,
         )
         ObserverHarnessRuntime.runtime = runtime
         ObserverForegroundService.rehydrator = ObserverServiceRehydrator {

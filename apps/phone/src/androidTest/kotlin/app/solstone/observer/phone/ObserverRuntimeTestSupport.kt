@@ -53,15 +53,16 @@ internal fun pressSystemBackWhenFocused(activity: Activity, dialog: Boolean = fa
 internal fun resetObserverRuntime() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     try {
-        app.solstone.platform.calendar.CalendarRuntimes.current?.close()
-        app.solstone.platform.obsidian.ObsidianRuntimes.current?.close()
-        app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.close()
-        app.solstone.platform.folders.FoldersRuntimes.current?.close()
-        val runtime = ObserverHarnessRuntime.runtime
-        runtime?.closeForTest()
-        val appRuntime = (context as ObserverApplication).runtime
-        if (appRuntime !== runtime) appRuntime.closeForTest()
+        closeSessionsAndContainers(context)
         quiesceWorkAndSyncDrainGate(context)
+        // A job that was still finishing finds no session, and builds a container to get one. That container can queue
+        // another job, so this goes on until nothing is left open.
+        var rounds = 0
+        while (isAnySessionOrContainerOpen(context)) {
+            check(rounds++ < 5) { "The app keeps opening its database while a test resets it" }
+            closeSessionsAndContainers(context)
+            quiesceWorkAndSyncDrainGate(context)
+        }
     } finally {
         ObserverHarnessRuntime.runtime = null
         ObserverHarnessRuntime.hooks = null
@@ -70,10 +71,36 @@ internal fun resetObserverRuntime() {
     }
 }
 
+private fun closeSessionsAndContainers(context: Context) {
+    app.solstone.platform.calendar.CalendarRuntimes.current?.close()
+    app.solstone.platform.obsidian.ObsidianRuntimes.current?.close()
+    app.solstone.platform.screenshots.ScreenshotsRuntimes.current?.close()
+    app.solstone.platform.folders.FoldersRuntimes.current?.close()
+    val runtime = ObserverHarnessRuntime.runtime
+    runtime?.closeForTest()
+    val appRuntime = (context as ObserverApplication).runtime
+    if (appRuntime !== runtime) appRuntime.closeForTest()
+}
+
+private fun isAnySessionOrContainerOpen(context: Context): Boolean =
+    app.solstone.platform.calendar.CalendarRuntimes.current != null ||
+        app.solstone.platform.obsidian.ObsidianRuntimes.current != null ||
+        app.solstone.platform.screenshots.ScreenshotsRuntimes.current != null ||
+        app.solstone.platform.folders.FoldersRuntimes.current != null ||
+        ObserverHarnessRuntime.container != null ||
+        (context as ObserverApplication).runtime.containerIfInitialized != null
+
+/** The threads still inside a job of ours. WorkManager calls a cancelled job finished before its thread has left it. */
+private fun threadsInsideAJob(): List<String> =
+    Thread.getAllStackTraces().filterValues { stack ->
+        // The sync job runs in a coroutine, so there `doWork` is in the name of the class.
+        stack.any { it.className.startsWith("app.solstone.") && "doWork" in it.className + it.methodName }
+    }.keys.map { it.name }
+
 /**
  * Cancels all pending/running WorkManager jobs (without calling `pruneWork()`, so unique-work
  * registration tests that inspect historical `CANCELLED` rows stay intact) and blocks until no
- * worker is `RUNNING` and [SyncDrainGate] is free.
+ * worker is `RUNNING`, no thread is still inside one, and [SyncDrainGate] is free.
  */
 internal fun quiesceWorkAndSyncDrainGate(context: Context, timeoutMs: Long = 25_000L) {
     val wm = WorkManager.getInstance(context)
@@ -86,7 +113,7 @@ internal fun quiesceWorkAndSyncDrainGate(context: Context, timeoutMs: Long = 25_
     var settledOnce = false
     while (System.currentTimeMillis() < deadline) {
         val running = runningWork()
-        if (running.isEmpty() && !SyncDrainGate.inUse()) {
+        if (running.isEmpty() && threadsInsideAJob().isEmpty() && !SyncDrainGate.inUse()) {
             if (settledOnce) return
             // Re-cancel once after the gate clears in case a finishing worker enqueued follow-up work.
             wm.cancelAllWork().result.get(5, TimeUnit.SECONDS)
@@ -99,7 +126,8 @@ internal fun quiesceWorkAndSyncDrainGate(context: Context, timeoutMs: Long = 25_
     val remaining = runningWork().map { "${it.id}(${it.tags.joinToString(",")})" }
     throw IllegalStateException(
         "Timed out after ${timeoutMs}ms waiting for WorkManager/SyncDrainGate quiescence: " +
-            "runningWork=$remaining, syncDrainGateInUse=${SyncDrainGate.inUse()}",
+            "runningWork=$remaining, threadsInsideAJob=${threadsInsideAJob()}, " +
+            "syncDrainGateInUse=${SyncDrainGate.inUse()}",
     )
 }
 
@@ -119,6 +147,9 @@ internal fun waitForForegroundServiceStopped(timeoutMs: Long = 10_000L) {
 
 internal fun resetPersistence(context: Context) {
     context.deleteDatabase(TEST_DATABASE_NAME)
+    // The import intake lasts as long as the process. Kept, it would go on writing to the deleted file, and a
+    // reading connection it opened later would get the new one: an item is saved, and then isn't listed.
+    ImportIntake.forgetForTest()
     context.filesDir.resolve("spool").deleteRecursively()
     context.filesDir.resolve("screenshots").deleteRecursively()
     context.filesDir.resolve("mock-export").deleteRecursively()

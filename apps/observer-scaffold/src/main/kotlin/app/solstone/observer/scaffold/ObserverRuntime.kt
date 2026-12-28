@@ -9,7 +9,8 @@ class ObserverRuntime(
     private val appContext: Context?,
     private val spec: FormFactorSpec,
     private val containerFactory: (Context, FormFactorSpec) -> ObserverAppContainer = ::ObserverAppContainer,
-    private val onAfterCloseForTest: () -> Unit = {},
+    /** Lets go of the database containers share, and returns what closes it. */
+    private val releaseDatabaseForTest: () -> () -> Unit = { {} },
 ) {
     private val lock = Any()
     private var container: ObserverAppContainer? = null
@@ -45,16 +46,19 @@ class ObserverRuntime(
     }
 
     fun closeForTest() {
+        val closeDatabase: () -> Unit
         val containers = synchronized(lock) {
             val current = container
             val test = testContainer
             container = null
             testContainer = null
+            // With the container, so that one built while this one finishes opens a database of its own.
+            closeDatabase = releaseDatabaseForTest()
             current to test
         }
         containers.first?.close()
         containers.second?.close()
-        onAfterCloseForTest()
+        closeDatabase()
     }
 
     fun rehydrateFromForegroundServiceStart() {
