@@ -89,6 +89,13 @@ class SourceRegistry(
      * models only the sources keeps its meaning.
      */
     private val ownerStopped: () -> Boolean = { false },
+    /**
+     * Whether something other than this source asked the owner for its permission. Then a grant with no
+     * entry isn't proof that the source ran, so [backfill] records `Off` for it instead of `On`.
+     *
+     * ⛔ Called at construction and under [lock], so it must not reach back into this registry.
+     */
+    private val permissionAskedElsewhere: (sourceId: String) -> Boolean = { false },
 ) : SourcesReader {
     private val lock = Any()
     private val wishes = LinkedHashMap<String, SourceWish>()
@@ -307,13 +314,16 @@ class SourceRegistry(
     }
 
     /**
-     * Mark every source with a live capture permission and no store entry as expressed-on.
+     * Give every source with a live capture permission and no store entry one: `On`, or `Off` when
+     * the permission was [asked for by something else][permissionAskedElsewhere]. That grant says
+     * nothing about the source, and builds that asked without recording an `Off` first can still hand
+     * one over.
      *
-     * ⚠ **Idempotent and one-directional by construction:** it only ever ADDS an `On` for a source
-     * that has no entry at all, so an explicit `Off` the owner chose survives every run, and a
-     * second run over the same state writes nothing.
+     * ⚠ **Idempotent by construction:** it only ever ADDS an entry where there is none at all, so an
+     * explicit `Off` the owner chose survives every run, and a second run over the same state writes
+     * nothing.
      *
-     * Returns the ids it newly expressed, because a caller after construction has to actuate them —
+     * Returns the sources it newly turned on, because a caller after construction has to actuate them —
      * ⛔ marking a source on without starting it is the halves-apart failure this whole rule exists
      * to prevent.
      */
@@ -329,9 +339,10 @@ class SourceRegistry(
                 }
             if (missing.isEmpty()) return@synchronized emptyList()
             missing.forEach {
-                persisted[it.sourceId] = SourceWish.On
+                val wish = if (permissionAskedElsewhere(it.sourceId)) SourceWish.Off else SourceWish.On
+                persisted[it.sourceId] = wish
                 expressed.add(it.sourceId)
-                wishes[it.sourceId] = SourceWish.On
+                wishes[it.sourceId] = wish
             }
             val outcome = wishStore.saveAll(persisted.toMap())
             if (outcome !is WishSaveOutcome.Committed) {
@@ -342,7 +353,7 @@ class SourceRegistry(
                 }
                 return@synchronized emptyList()
             }
-            missing
+            missing.filter { wishes[it.sourceId] == SourceWish.On }
         }
     }
 
@@ -357,7 +368,7 @@ class SourceRegistry(
      *
      * ✅ [backfill] never writes over an entry, so an explicit `Off` written *before* the grant is
      * sufficient by construction; ⛔ nothing here weakens the backfill, which still owes `On` to an
-     * owner who granted the permission with no entry.
+     * owner who granted the permission with no entry, unless something else asked for it.
      *
      * ⚠ One atomic step rather than [isWishExpressed] then [setWish]: `setWish` overwrites, and a
      * check made outside the lock could replace an `On` the owner chose in between. Nothing is
@@ -387,6 +398,27 @@ class SourceRegistry(
         assumedOn?.actuate()
         notifyListeners()
         return wrote
+    }
+
+    /**
+     * Record `Off` for each source that captures with one of [permissions] and that the owner has
+     * expressed nothing for, before something else asks for them. Returns whether every one of those
+     * sources now has a saved entry; ⛔ on false the caller must not ask, because the grant could turn
+     * a source on.
+     *
+     * ⚠ Unlike [expressOffIfUnexpressed], a store that would not read changes nothing here: a source
+     * assumed on may be the owner's own, and not asking is enough to keep the two apart.
+     */
+    fun expressOffBeforeAsking(permissions: Collection<String>): Boolean {
+        readStoreAgain()
+        val sourceIds = bound.map { it.sourceId }.filter { id -> requiredPermissions(id).any { it in permissions } }
+        val settled = synchronized(lock) {
+            !storeUnreadable && sourceIds.filter { it !in expressed }.all {
+                persistWish(it, SourceWish.Off) is WishSaveOutcome.Committed
+            }
+        }
+        notifyListeners()
+        return settled
     }
 
     override fun setPermissionRequestInFlight(sourceId: String?) {

@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- privacy fix, please update. if you let glow use your microphone or camera, the app could later start adding audio, or a photo from your rear camera every minute, to your journal in the background, even though you'd never turned audio or camera on. now what you allow for glow doesn't turn on anything else. if this already happened to you, updating won't turn them off: check audio and camera on home, and turn off any you don't want.
 - if you edited a screenshot in your currently selected folder while it was waiting to go to your journal, the original could still turn up there. the app now checks the file again first.
 - glow settings now tells you when your phone can't confirm a deletion.
 - with "choose photos with your journal" on for a folder, one photo your phone couldn't read could keep new photos from showing up.

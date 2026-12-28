@@ -45,6 +45,7 @@ val phoneSpec = FormFactorSpec(
     registerObsidianSource = true,
     registerScreenshotsSource = true,
     registerFoldersSource = true,
+    permissionAskedElsewhere = ::glowAskedForSource,
     permissions = { sdkInt ->
         if (sdkInt >= 33) {
             arrayOf(

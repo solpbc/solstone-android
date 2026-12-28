@@ -17,7 +17,9 @@ import app.solstone.core.model.SourceState
 import app.solstone.observer.formfactor.phone.STATUS_UNAVAILABLE
 import app.solstone.observer.formfactor.phone.resolveSourceDetailReason
 import app.solstone.observer.formfactor.phone.sourceDetailRule
+import app.solstone.observer.harness.FileSourceWishStore
 import app.solstone.observer.harness.SourceWish
+import app.solstone.observer.harness.WishStoreState
 import app.solstone.platform.fgs.CaptureForegroundType
 import app.solstone.platform.fgs.ObserverForegroundService
 import app.solstone.platform.fgs.ObserverNotification
@@ -84,6 +86,26 @@ class PhoneRuntimeRecoveryTest {
             val rows = container.sources.snapshot().sources
             assertEquals(SourceWish.On, rows.single { it.sourceId == "location" }.wish)
             assertEquals(SourceWish.On, rows.single { it.sourceId == "audio" }.wish)
+        }
+    }
+
+    /** The first start after updating from a build where glow asked, with no choice saved for audio. */
+    @Test
+    fun aMicrophoneGrantGlowAskedForLeavesAudioOff() {
+        val choices = FileSourceWishStore(context.filesDir.resolve("source-wishes"))
+        fun savedAudio() = (choices.read() as? WishStoreState.Loaded)?.wishes?.get("audio")
+        val glow = context.getSharedPreferences(GLOW_PREFERENCES, Context.MODE_PRIVATE)
+        obtainObserverContainer()
+        assertEquals("without glow asking, the grant means audio was on", SourceWish.On, savedAudio())
+
+        resetObserverRuntime()
+        resetPersistence(context)
+        glow.edit().putBoolean(GLOW_PREF_REQUESTED_MIC, true).commit()
+        try {
+            obtainObserverContainer()
+            assertEquals(SourceWish.Off, savedAudio())
+        } finally {
+            glow.edit().remove(GLOW_PREF_REQUESTED_MIC).commit()
         }
     }
 

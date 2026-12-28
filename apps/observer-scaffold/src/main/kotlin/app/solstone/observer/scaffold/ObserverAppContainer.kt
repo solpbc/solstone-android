@@ -247,6 +247,7 @@ class ObserverAppContainer(
         // is shared with surfaces that have no stop control, and the phone's own store is the only
         // thing that knows the difference between *never asked* and *asked to stop*.
         ownerStopped = { ownerStoppedProvider() },
+        permissionAskedElsewhere = { sourceId -> spec.permissionAskedElsewhere(context, sourceId) },
     )
     @Volatile override var recoveryCompleted: Boolean = false
         private set

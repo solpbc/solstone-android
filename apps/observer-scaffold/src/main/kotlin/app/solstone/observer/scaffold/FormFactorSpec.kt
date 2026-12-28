@@ -29,4 +29,6 @@ data class FormFactorSpec(
     val registerScreenshotsSource: Boolean = false,
     val registerFoldersSource: Boolean = false,
     val currentDeviceLabel: () -> String = { deviceLabel },
+    /** Whether something other than the source itself asked for this source's capture permission. */
+    val permissionAskedElsewhere: (context: Context, sourceId: String) -> Boolean = { _, _ -> false },
 )

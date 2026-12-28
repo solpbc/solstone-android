@@ -140,6 +140,13 @@ internal fun resetPersistence(context: Context) {
     listOf("phone_owner_stopped", "phone_notification_prompt", "phone_photo_location_prompt").forEach { name ->
         context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
     }
+    // A leftover request flag says glow asked for the microphone, so a granted one no longer turns
+    // audio on for the tests that rely on it.
+    context.getSharedPreferences(GLOW_PREFERENCES, Context.MODE_PRIVATE).edit()
+        .remove(GLOW_PREF_LEGACY_REQUESTED)
+        .remove(GLOW_PREF_REQUESTED_MIC)
+        .remove(GLOW_PREF_REQUESTED_CAMERA)
+        .commit()
 }
 
 internal fun obtainObserverContainer(): ObserverAppContainer {

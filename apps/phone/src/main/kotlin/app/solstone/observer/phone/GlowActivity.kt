@@ -89,6 +89,7 @@ class GlowActivity : Activity(), ServiceConnection {
     private var mic: GlowMicrophone? = null
     private var capture: GlowCapture? = null
     internal val activeForTest: Boolean get() = live()
+    internal val permissionStepDoneForTest: Boolean get() = permitted
     private var generation = -1L
     private var started = 0L
     private var lease: Closeable? = null
@@ -175,13 +176,15 @@ class GlowActivity : Activity(), ServiceConnection {
         })
         val prefs = runtime.preferences
         val legacyRequested = prefs.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false)
-        val permissions = decideInitialGlowPermissions(
+        val wanted = decideInitialGlowPermissions(
             initialTyping = initialTyping,
             micGranted = granted(Manifest.permission.RECORD_AUDIO),
             micRequested = legacyRequested || prefs.getBoolean(GLOW_PREF_REQUESTED_MIC, false),
             cameraGranted = granted(Manifest.permission.CAMERA),
             cameraRequested = legacyRequested || prefs.getBoolean(GLOW_PREF_REQUESTED_CAMERA, false),
         )
+        // Not asking leaves glow as a denial does, and it can ask the next time it opens.
+        val permissions = if (wanted.isNotEmpty() && mayAskFor(wanted)) wanted else emptyList()
         if (permissions.isNotEmpty()) {
             requesting = true
             pausedWhileRequesting = false
@@ -193,6 +196,8 @@ class GlowActivity : Activity(), ServiceConnection {
             requestPermissions(permissions.toTypedArray(), REQ_INITIAL_PERMISSIONS)
         } else permitted = true
     }
+
+    private fun mayAskFor(permissions: List<String>) = (application as PhoneApplication).glowMayAskFor(permissions)
 
     private fun permissionDialogInFlight(): Boolean =
         requesting || isPermissionFocusWaitActive(awaitingFocusUntilElapsedMs, SystemClock.elapsedRealtime())
@@ -390,7 +395,7 @@ class GlowActivity : Activity(), ServiceConnection {
             setBackgroundColor(0xdd262629.toInt())
             setPadding(dp(18), dp(12), dp(18), dp(12))
             if (key.contains("denied")) {
-                setOnClickListener { end(); appPermissions() }
+                setOnClickListener { openGlowPermissionSettings(leave = ::end) }
             }
         }
         notices.addView(view)
@@ -548,7 +553,7 @@ class GlowActivity : Activity(), ServiceConnection {
             val prefs = runtime.preferences
             val micRequested = prefs.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false) ||
                 prefs.getBoolean(GLOW_PREF_REQUESTED_MIC, false)
-            if (!micRequested) {
+            if (!micRequested && mayAskFor(listOf(Manifest.permission.RECORD_AUDIO))) {
                 requesting = true
                 pausedWhileRequesting = false
                 pendingVoiceAfterPermission = true

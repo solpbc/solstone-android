@@ -239,6 +239,21 @@ class PhoneApplication : ObserverApplication(
     internal fun hasAudioOffNotice(): Boolean =
         ::audioOffNotices.isInitialized && audioOffNotices.read() != ReasonCode.NONE
 
+    /**
+     * Whether glow may ask for [permissions], or send the owner to system settings for them.
+     *
+     * 🔴 Call it BEFORE the ask, and don't ask on false. Audio and timed photos capture with the same
+     * permissions, and a grant with no saved choice reads as a source that was already on. So a source
+     * the owner has not chosen either way is saved `Off` first.
+     */
+    internal fun glowMayAskFor(permissions: Collection<String>): Boolean {
+        val settled = runCatching { runtime.container().sources.expressOffBeforeAsking(permissions) }
+        if (settled.getOrDefault(false)) return true
+        val reason = settled.exceptionOrNull()?.let { "error=${it.javaClass.simpleName}" } ?: "reason=choice_not_saved"
+        PhoneDiagLog.appendRaw("kind=glow action=permission_not_asked $reason")
+        return false
+    }
+
     internal fun canLaunchGlowDirectly(): Boolean {
         if (!BuildConfig.GLOW || !platformAdmitsGlow(this)) return false
         val peer = glow.peer.value ?: return false

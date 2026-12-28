@@ -444,6 +444,16 @@ class PhoneShortcutsTest {
     }
 
     @Test
+    fun glowRequestFlagsNameTheSourcesTheirPermissionsCaptureFor() {
+        fun asked(both: Boolean = false, mic: Boolean = false, camera: Boolean = false) =
+            listOf("audio", "camera", "location", "screen").filter { glowAskedForSource(it, both, mic, camera) }
+        assertEquals(emptyList(), asked())
+        assertEquals(listOf("audio"), asked(mic = true))
+        assertEquals(listOf("camera"), asked(camera = true))
+        assertEquals(listOf("audio", "camera"), asked(both = true))
+    }
+
+    @Test
     fun tickKeepsGlowAliveOnlyForPermissionDialogWhenNotTop() {
         assertTrue(
             shouldTickKeepGlowAlive(

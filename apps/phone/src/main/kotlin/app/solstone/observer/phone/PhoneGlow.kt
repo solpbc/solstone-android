@@ -62,7 +62,7 @@ internal class PhoneGlow(private val app: PhoneApplication) {
     val ready = MutableStateFlow(false)
     val supported = MutableStateFlow(false)
     val settled = MutableStateFlow(false)
-    val preferences = app.getSharedPreferences("glow", 0)
+    val preferences = app.getSharedPreferences(GLOW_PREFERENCES, 0)
     val peer = MutableStateFlow<String?>(null)
 
     fun guided(pair: String?): Boolean = guidedFor(pair, preferences.getString("guidedPeer", null))

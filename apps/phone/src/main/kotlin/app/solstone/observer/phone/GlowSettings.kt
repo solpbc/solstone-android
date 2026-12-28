@@ -18,6 +18,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,7 +45,13 @@ import java.text.NumberFormat
 
 internal fun glowText(key: String) = phoneText("android.glow.$key")
 internal fun Context.granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-internal fun Context.appPermissions() {
+/** Every way from glow to the app's system settings goes through here. [leave] runs just before it opens. */
+internal fun Activity.openGlowPermissionSettings(leave: () -> Unit = {}) {
+    if (!(application as PhoneApplication).glowMayAskFor(GLOW_PERMISSIONS)) {
+        Toast.makeText(this, phoneText("android.journal.couldn.t.save.that.try"), Toast.LENGTH_SHORT).show()
+        return
+    }
+    leave()
     runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
 }
 
@@ -357,7 +364,7 @@ private fun GlowChoices(activity: Activity, glow: PhoneGlow, guide: () -> Unit) 
     }
     @Composable fun permission(key: String) {
         Text(glowText("settings.$key.denied"))
-        TextButton(onClick = { activity.appPermissions() }) { Text(glowText("settings.open.os.settings")) }
+        TextButton(onClick = { activity.openGlowPermissionSettings() }) { Text(glowText("settings.open.os.settings")) }
     }
     heading("scene.heading")
     choices("scene", prefs.getString("scene", "stars"), listOf("stars", "garden").map { it to glowText("settings.scene.$it") })

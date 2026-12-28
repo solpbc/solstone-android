@@ -13,6 +13,8 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import androidx.webkit.WebViewCompat
 import app.solstone.core.i18n.phoneText
+import app.solstone.platform.fgs.captureForegroundTypeForSourceId
+import app.solstone.platform.fgs.capturePermission
 import app.solstone.platform.tilehost.SolstoneTileHost
 
 internal const val ACTION_SHORTCUT_TOGGLE_AUDIO = "app.solstone.observer.phone.action.SHORTCUT_TOGGLE_AUDIO"
@@ -36,6 +38,7 @@ internal const val EXTERNAL_AUDIO_SOURCE_TTL_MS = 5_000L
 internal const val AWAITING_PERMISSION_FOCUS_TIMEOUT_MS = 1_500L
 
 internal const val GLOW_EXTRA_START_TYPING = "startTyping"
+internal const val GLOW_PREFERENCES = "glow"
 internal const val GLOW_PREF_LEGACY_REQUESTED = "requested"
 internal const val GLOW_PREF_REQUESTED_MIC = "requestedMic"
 internal const val GLOW_PREF_REQUESTED_CAMERA = "requestedCamera"
@@ -192,6 +195,31 @@ internal fun decideInitialGlowPermissions(
 ): List<String> = buildList {
     if (!initialTyping && !micGranted && !micRequested) add(Manifest.permission.RECORD_AUDIO)
     if (!cameraGranted && !cameraRequested) add(Manifest.permission.CAMERA)
+}
+
+/** The capture permissions glow uses. */
+internal val GLOW_PERMISSIONS = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+
+/** Whether glow has asked for the permission [sourceId] captures with. The oldest flag covered both. */
+internal fun glowAskedForSource(
+    sourceId: String,
+    bothRequested: Boolean,
+    micRequested: Boolean,
+    cameraRequested: Boolean,
+): Boolean = when (captureForegroundTypeForSourceId(sourceId)?.let(::capturePermission)) {
+    Manifest.permission.RECORD_AUDIO -> bothRequested || micRequested
+    Manifest.permission.CAMERA -> bothRequested || cameraRequested
+    else -> false
+}
+
+internal fun glowAskedForSource(context: Context, sourceId: String): Boolean {
+    val prefs = context.getSharedPreferences(GLOW_PREFERENCES, Context.MODE_PRIVATE)
+    return glowAskedForSource(
+        sourceId = sourceId,
+        bothRequested = prefs.getBoolean(GLOW_PREF_LEGACY_REQUESTED, false),
+        micRequested = prefs.getBoolean(GLOW_PREF_REQUESTED_MIC, false),
+        cameraRequested = prefs.getBoolean(GLOW_PREF_REQUESTED_CAMERA, false),
+    )
 }
 
 internal data class GlowPermissionFlagUpdates(
