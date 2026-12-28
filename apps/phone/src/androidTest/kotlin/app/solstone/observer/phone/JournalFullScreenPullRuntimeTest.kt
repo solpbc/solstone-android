@@ -158,17 +158,28 @@ class JournalFullScreenPullRuntimeTest {
                 val height = rootHeight(scenario).toFloat()
 
                 // Scroll the document down first so it is not at its top.
-                val before = scrollUntil(web, 600) { page, view -> page > 10 && view > 10 }
+                scrollUntil(web, 600) { page, view -> page > 10 && view > 10 }
 
                 // Hard downward drag from mid-page reaches top but MUST NOT close the journal.
-                dragOnScreen(loc.first, loc.second - 150f, loc.first, loc.second + height * 0.45f, steps = 10, holdBeforeUpMs = 0L)
+                val holder = requireNotNull(findJournalHolder(web))
+                val seen = ArrayList<String>(10)
+                dragOnScreen(
+                    startX = loc.first,
+                    startY = loc.second - 150f,
+                    endX = loc.first,
+                    endY = loc.second + height * 0.45f,
+                    steps = 10,
+                    holdBeforeUpMs = 0L,
+                    onAfterStep = {
+                        instrumentation.runOnMainSync { seen.add("${web.scrollY}/${holder.pullOverlay?.offsetPx}") }
+                    },
+                )
                 SystemClock.sleep(300)
-                assertTrue("scroll reaching top on same touch must never close (before the drag: $before)", isJournalOpen())
+                assertTrue("scroll reaching top on same touch must never close (scroll/pull at each step: $seen)", isJournalOpen())
 
                 // Ensure at top now, then lift and perform a fresh downward pull while sampling
                 // overlay translationY at every step to prove monotonic travel (no rawY/y oscillation).
                 scrollUntil(web, 0) { page, view -> page == 0 && view == 0 }
-                val holder = requireNotNull(findJournalHolder(web))
                 val sampledOffsets = ArrayList<Float>(16)
                 dragOnScreen(
                     startX = loc.first,
@@ -811,7 +822,7 @@ class JournalFullScreenPullRuntimeTest {
      * Scrolls until the page and the view that holds it both read as [settled], since the app asks both.
      * It asks again each time, because a view that doesn't know the page's length yet may put it back.
      */
-    private fun scrollUntil(web: WebView, y: Int, settled: (page: Int, view: Int) -> Boolean): String {
+    private fun scrollUntil(web: WebView, y: Int, settled: (page: Int, view: Int) -> Boolean) {
         var page = -1
         var view = -1
         runCatching {
@@ -821,7 +832,6 @@ class JournalFullScreenPullRuntimeTest {
                 settled(page, view)
             }
         }.getOrElse { throw AssertionError("scrolling to $y left page=$page view=$view", it) }
-        return "page=$page view=$view"
     }
 
     private fun evalJs(web: WebView, script: String): String {
