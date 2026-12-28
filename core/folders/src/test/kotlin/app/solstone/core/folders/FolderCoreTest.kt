@@ -210,6 +210,26 @@ private fun tempLedger(): File = File.createTempFile("folder-ledger-", ".json").
 
 class FolderCoreTest {
     @Test
+    fun aWaitingArrivalFollowsTheFileAndTheReceiptFollowsTheBytes() {
+        val f = NoteFolder("one")
+        val old = f.clock.nowMs() - 864_000_000L
+        f.write("copy.md", "a note", old)
+        f.write("copy.pdf", "%PDF-1.4 first", old)
+        f.look()
+        val first = f.clock.nowMs()
+        val before = f.engine.folderById(f.id)!!.pending.single { it.relPath == "copy.pdf" }
+        f.rename("copy.md", "moved.md")
+        f.save("copy.pdf", "%PDF-1.4 second", old + 5000L)
+        val pending = f.engine.folderById(f.id)!!.pending
+        for (name in listOf("moved.md", "copy.pdf")) {
+            val event = pending.single { it.relPath == name }
+            assertEquals(false, event.alreadyThere)
+            assertEquals(first, event.eventMs)
+            if (name == "copy.pdf") assertTrue(event.id != before.id)
+        }
+    }
+
+    @Test
     fun onlyFilesAbsentAtAnEarlierLookArrived() {
         val f = NoteFolder("one")
         val old = f.clock.nowMs() - 864_000_000L

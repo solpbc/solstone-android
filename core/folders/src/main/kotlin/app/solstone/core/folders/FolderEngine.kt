@@ -1877,7 +1877,7 @@ class FolderEngine(
         val modifiedCandidates = ArrayList<WalkedFile>()
         val settlingPaths = HashSet<String>()
         val unsettledNewIds = HashSet<String>()
-        val waiting = HashMap<String, FolderSight>()
+        val firstSights = HashMap<String, FolderSight>()
         val screenshotVerdicts = HashMap<String, Boolean>()
 
         for (file in walk.files) {
@@ -1899,7 +1899,7 @@ class FolderEngine(
                 continue
             }
             if (nowMs - file.metadata.modifiedMs < SETTLE_MS) {
-                if (tracked == null) waiting[file.relPath] = current.inventory.sight(file, nowMs)
+                if (tracked == null) firstSights[file.relPath] = current.inventory.sight(file, nowMs)
                 if (tracked == null && file.documentId != null) unsettledNewIds.add(file.documentId)
                 continue
             }
@@ -2071,7 +2071,7 @@ class FolderEngine(
                         )
                     }
                     text?.let {
-                        queueNoteChange(current, cand, it.notePayload, it.contentHash, nowMs, backfill, tried)
+                        queueNoteChange(current, cand, it.notePayload, it.contentHash, nowMs, backfill, tried, it)
                     }
                     if (edited) modifiedCandidates.add(cand)
                     changed = true
@@ -2330,7 +2330,8 @@ class FolderEngine(
                         current.pending.removeAll(replaced)
                         current.pending.add(
                             PendingEvent(
-                                id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs),
+                                // The arrival time stays put. A receipt for the old bytes must not retire the new ones.
+                                id = eventIdFor(current.id, file.relPath, ActivityVerb.ADDED, evMs, newHash),
                                 relPath = file.relPath,
                                 documentId = file.documentId,
                                 verb = ActivityVerb.ADDED,
@@ -2382,7 +2383,7 @@ class FolderEngine(
             fs.flushScreenshotCache()
         }
 
-        var latest = current.copy(inventory = current.inventory.recording(walk, current, nowMs, waiting, isCutShort))
+        var latest = current.copy(inventory = current.inventory.recording(walk, current, nowMs, firstSights, isCutShort))
         if (extraUnreadable > 0L) latest = latest.copy(cantRead = latest.cantRead + extraUnreadable)
         if (importItemDropped) latest = latest.endImportIfDone()
         folders[idx] = latest
@@ -2475,13 +2476,14 @@ class FolderEngine(
         nowMs: Long,
         backfill: Boolean = false,
         tried: Boolean = false,
+        moved: PendingEvent? = null,
     ) {
         val path = file.relPath
         val tracked = folder.files[path]
-        val original = folder.pending.lastOrNull { it.relPath == path && it.verb == ActivityVerb.ADDED }
+        val original = moved ?: folder.pending.lastOrNull { it.relPath == path && it.verb == ActivityVerb.ADDED }
         val waitingMs = folder.pending.filter { path in it.paths() }.maxOfOrNull { it.eventMs }
         val last = listOfNotNull(waitingMs, tracked?.lastNoteMs, folder.leftNames[path]).maxOrNull()
-        val stamp = clock.stampAt(changeMs(file.metadata.modifiedMs, last, nowMs))
+        val stamp = clock.stampAt(changeMs(moved?.eventMs ?: file.metadata.modifiedMs, last, nowMs))
         val window = stamp.window()
         // Once a window has closed, what waits in it may be on its way.
         val closed = stamp.windowEndMs() <= nowMs
@@ -3975,5 +3977,9 @@ class FolderEngine(
         relPath: String,
         verb: ActivityVerb,
         eventMs: Long,
-    ): String = sha256Hex("$folderId:$relPath:${verb.wire}:$eventMs".toByteArray(Charsets.UTF_8))
+        replacementHash: String? = null,
+    ): String {
+        val key = "$folderId:$relPath:${verb.wire}:$eventMs"
+        return sha256Hex((replacementHash?.let { "$key:$it" } ?: key).toByteArray(Charsets.UTF_8))
+    }
 }
