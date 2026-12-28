@@ -99,4 +99,17 @@ class WatchTransferPlannerTest {
         )
         assertEquals("nodeReal", plan.destinationNodeId)
     }
+
+    @Test
+    fun thePeerIsTheNearestConnectedPhoneThatTakesRecordings() {
+        val near = DiscoveredCourierPeer("b-near", isNearby = true)
+        val far = DiscoveredCourierPeer("a-far", isNearby = false)
+        val otherNear = DiscoveredCourierPeer("a-near", isNearby = true)
+
+        assertEquals(null, WatchTransferPlanner.peer(listOf(near, far), emptySet()))
+        assertEquals(null, WatchTransferPlanner.peer(emptyList(), setOf("gone")))
+        assertEquals("a-far", WatchTransferPlanner.peer(listOf(near, far), setOf("a-far")))
+        assertEquals("b-near", WatchTransferPlanner.peer(listOf(far, near), setOf("a-far", "b-near")))
+        assertEquals("a-near", WatchTransferPlanner.peer(listOf(near, otherNear), setOf("a-near", "b-near")))
+    }
 }

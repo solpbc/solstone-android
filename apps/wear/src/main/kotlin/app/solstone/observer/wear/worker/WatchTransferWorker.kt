@@ -13,7 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.solstone.core.watch.courier.CodecResult
-import app.solstone.core.watch.courier.TransferPlanReason
+import app.solstone.core.watch.courier.DiscoveredCourierPeer
 import app.solstone.core.watch.courier.WatchBundleReceiptRule
 import app.solstone.core.watch.courier.WatchCourierHello
 import app.solstone.core.watch.courier.WatchCourierCodec
@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,6 +53,7 @@ class WatchTransferWorker(
     companion object {
         private const val WORK_NAME = "WatchTransferWorker"
         internal const val GLOW_RECOVERY_WORK_NAME = "WatchGlowRecovery"
+        private const val CAPABILITY_REREAD_MS = 1_000L
 
         private val transferMutex = Mutex()
 
@@ -60,6 +62,10 @@ class WatchTransferWorker(
 
         internal fun heldItemCount(spoolStore: WatchSpoolStore, glowRoot: File): Int =
             spoolStore.heldSummary().bundles + WatchGlow.windows(glowRoot).size
+
+        /** A bundle kept for another version of the app stays on the watch without asking for another run. */
+        internal fun needsAnotherRun(pendingGlow: Boolean, held: WatchSpoolStore.Outgoing): Boolean =
+            pendingGlow || held.retry || held.ready.isNotEmpty()
 
         /**
          * Asks the phone to check in now, without starting or replacing a transfer. The transfer
@@ -122,37 +128,36 @@ class WatchTransferWorker(
         try {
         val store = WatchSpoolStore(applicationContext)
         store.recoverAbandonedSessions()
-        val stagedList = store.listStagedBundles()
-        val reachableCapabilityNodes = try {
-            val cap = WearTaskPolicy.await(5) {
-                Wearable.getCapabilityClient(applicationContext).getCapability(
-                    WatchCourierProtocol.CAPABILITY_COURIER,
-                    CapabilityClient.FILTER_REACHABLE,
-                )
-            }
-            cap.nodes.map { it.id }.toSet()
-        } catch (_: Exception) {
-            emptySet()
-        }
+        val outgoing = store.outgoing()
+        val root = WatchGlow.root(applicationContext.noBackupFilesDir)
 
-        val currentNodes = try {
+        val connected = try {
             WearTaskPolicy.await(5) { Wearable.getNodeClient(applicationContext).connectedNodes }
+                .map { DiscoveredCourierPeer(it.id, it.isNearby) }
         } catch (_: Exception) {
             emptyList()
         }
-        val connectedNodes = currentNodes.map { it.id }.toSet()
-        val nearbyNodes = currentNodes.filter { it.isNearby }.map { it.id }.toSet()
+        val connectedNodes = connected.map { it.nodeId }.toSet()
 
+        // The check-in goes first: it can wake a phone that hasn't yet said it takes watch recordings.
         runCatching { WatchPeerStatusStore(applicationContext).attempted() }
-        currentNodes.sortedWith(compareByDescending<com.google.android.gms.wearable.Node> { it.isNearby }.thenBy { it.id }).firstOrNull()?.id?.let { node ->
-            runCatching {
-                val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT,
-                    WatchCourierProtocol.PROTOCOL_VERSION, stagedList.size + heldGlows(applicationContext)).encode()
-                WearTaskPolicy.await(5) { Wearable.getMessageClient(applicationContext).sendMessage(node, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
+        val checkedIn = WatchTransferPlanner.peer(connected, connectedNodes)
+        if (checkedIn != null) sendCheckIn(checkedIn, heldItemCount(store, root))
+
+        val capableNodes = WatchTransferPlanner.capableNodes(connected, pause = { delay(CAPABILITY_REREAD_MS) }) {
+            try {
+                WearTaskPolicy.await(5) {
+                    Wearable.getCapabilityClient(applicationContext).getCapability(
+                        WatchCourierProtocol.CAPABILITY_COURIER,
+                        CapabilityClient.FILTER_REACHABLE,
+                    )
+                }.nodes.map { it.id }.toSet()
+            } catch (_: Exception) {
+                emptySet()
             }
         }
-        val peer = reachableCapabilityNodes.intersect(connectedNodes).singleOrNull()
-        val root = WatchGlow.root(applicationContext.noBackupFilesDir)
+        val peer = WatchTransferPlanner.peer(connected, capableNodes)
+        if (peer != null && peer != checkedIn) sendCheckIn(peer, heldItemCount(store, root))
         val recovered = app.solstone.observer.wear.WatchSessions.recover(root)
         if (peer != null) {
             runCatching { GlowCourier.request(applicationContext, peer) }
@@ -162,35 +167,22 @@ class WatchTransferWorker(
                 if (!runCatching { GlowCourier.send(applicationContext, window, peer, activeChannel) }.getOrDefault(false)) break
             }
             // The first check-in counted these; say what is left so the phone doesn't show them as still here.
-            if (heldGlows(applicationContext) != before) runCatching {
-                val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION,
-                    heldItemCount(store, root)).encode()
-                WearTaskPolicy.await(5) { Wearable.getMessageClient(applicationContext).sendMessage(peer, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
-            }
+            if (heldGlows(applicationContext) != before) sendCheckIn(peer, heldItemCount(store, root))
         }
         val pendingGlow = !recovered || WatchGlow.windows(root).isNotEmpty()
-        if (stagedList.isEmpty()) return@withContext if (pendingGlow) Result.retry() else Result.success()
-
-        val stagedBundles = stagedList.map { it.second }
         val plan = WatchTransferPlanner.plan(
-            stagedBundles = stagedBundles,
-            reachableCapabilityNodes = reachableCapabilityNodes,
-            connectedNodes = connectedNodes,
+            stagedBundles = outgoing.ready.map { it.second },
+            reachableCapabilityNodes = if (peer != null) setOf(peer) else capableNodes,
+            connectedNodes = if (peer != null) emptySet() else connectedNodes,
             cachedNodeId = null,
             batchCap = WatchCourierProtocol.DEFAULT_BUNDLE_BATCH_CAP,
-            nearbyNodeIds = nearbyNodes,
+            nearbyNodeIds = connected.filter { it.isNearby }.map { it.nodeId }.toSet(),
         )
 
         val destinationNode = plan.destinationNodeId
-        if (destinationNode == null) {
-            return@withContext if (pendingGlow || plan.reason == TransferPlanReason.UNREACHABLE) {
-                Result.retry()
-            } else {
-                Result.success()
-            }
-        }
+            ?: return@withContext if (needsAnotherRun(pendingGlow, outgoing)) Result.retry() else Result.success()
 
-        val fileMap = stagedList.associate { it.second.bundleId to it.first }
+        val fileMap = outgoing.ready.associate { it.second.bundleId to it.first }
 
         for (staged in plan.bundlesToSend) {
             ensureActive()
@@ -280,16 +272,19 @@ class WatchTransferWorker(
             }
         }
 
-        if (pendingGlow || plan.reschedule || store.listPendingFiles().isNotEmpty()) {
-            Result.retry()
-        } else {
-            Result.success()
-        }
+        if (needsAnotherRun(pendingGlow, store.outgoing())) Result.retry() else Result.success()
         } catch (_: IOException) {
             Result.retry()
         } finally {
             activeChannel.getAndSet(null)?.close()
             cancellationCloser.cancelAndJoin()
+        }
+    }
+
+    private fun sendCheckIn(node: String, held: Int) {
+        runCatching {
+            val hello = WatchCourierHello(WatchCourierProtocol.KIND_HEARTBEAT, WatchCourierProtocol.PROTOCOL_VERSION, held).encode()
+            WearTaskPolicy.await(5) { Wearable.getMessageClient(applicationContext).sendMessage(node, WatchCourierProtocol.MESSAGE_PATH_HEARTBEAT, hello) }
         }
     }
 }

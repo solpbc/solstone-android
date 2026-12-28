@@ -699,4 +699,66 @@ class WatchSpoolStoreTest {
         }
         return packet
     }
+
+    @Test
+    fun aBundleThatCannotBeSentHoldsBackNothingElseAndLosesNothing() {
+        val dir = Files.createTempDirectory("watch-outgoing").toFile()
+        val store = WatchSpoolStore(dir)
+        val good = encodedBundle("good")
+        val otherVersion = good.copyOf().also { it[7] = 2 }
+        val damaged = good.copyOf(good.size - 1)
+        store.storeBundle("good", good)
+        store.storeBundle("later", otherVersion)
+        store.storeBundle("hurt", damaged)
+        // Too big to read into memory, which says nothing about whether it is damaged.
+        val unread = File(dir, "bundle_unread.bin")
+        java.io.RandomAccessFile(unread, "rw").use { it.setLength(3L shl 30) }
+
+        val outgoing = store.outgoing()
+
+        assertEquals(listOf("good"), outgoing.ready.map { it.second.bundleId })
+        assertTrue(outgoing.retry, "A bundle that couldn't be read must be tried again")
+        assertEquals(listOf("loss_hurt.marker"), store.listLostMarkers().map { it.name })
+        assertTrue(File(dir, "damaged_hurt.bin").readBytes().contentEquals(damaged))
+        assertFalse(File(dir, "bundle_hurt.bin").exists())
+        assertTrue(File(dir, "bundle_later.bin").readBytes().contentEquals(otherVersion))
+        assertEquals(3L shl 30, unread.length())
+        assertEquals(3, store.heldSummary().bundles)
+
+        assertTrue(unread.delete())
+        assertTrue(File(dir, "bundle_good.bin").delete())
+        assertEquals(WatchSpoolStore.Outgoing(emptyList(), retry = false), store.outgoing(), "Another version's bundle must not keep the watch retrying")
+    }
+
+    @Test
+    fun aDamagedBundleStaysPutUntilItsLossIsOnRecord() {
+        val dir = Files.createTempDirectory("watch-outgoing-marker").toFile()
+        val store = WatchSpoolStore(dir)
+        store.storeBundle("good", encodedBundle("good"))
+        val damaged = store.storeBundle("hurt", byteArrayOf(1, 2, 3, 4))
+        val blocker = File(dir, "loss_hurt.marker")
+        assertTrue(File(blocker, "in-the-way").mkdirs())
+
+        val blocked = store.outgoing()
+        assertEquals(listOf("good"), blocked.ready.map { it.second.bundleId })
+        assertTrue(blocked.retry)
+        assertTrue(damaged.exists())
+
+        assertTrue(blocker.deleteRecursively())
+        assertFalse(store.outgoing().retry)
+        assertFalse(damaged.exists())
+        assertTrue(store.hasLostMarker())
+    }
+
+    private fun encodedBundle(id: String): ByteArray {
+        val start = Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+        val audio = byteArrayOf(1, 2, 3, 4)
+        return ByteArrayOutputStream().also {
+            WatchCourierCodec.encodeBundle(
+                CourierBundleHeader(1, id, "20261109", "100000_300", start, start + 300_000L, "UTC", 0, 1L),
+                listOf(CourierFilePayload("audio.m4a", "audio/mp4", WatchCourierCodec.sha256Hex(audio), 4, audio)),
+                it,
+            )
+        }.toByteArray()
+    }
 }

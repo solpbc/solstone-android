@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- if your watch's clock was set back during an audio session, the recording could be saved in a form your phone couldn't read, and nothing after it reached your phone. now what came before and after the change is saved as two recordings, and one bad recording no longer holds back the rest.
+- if your watch ran into a storage problem just as one recording ended and the next began, the finished one could reach your journal twice.
+- glow on your watch now reaches your phone when your watch is connected to more than one device, or has only just reconnected. before, it could wait.
+
 ## [1.0.9] - 2026-12-27
 
 ### Added

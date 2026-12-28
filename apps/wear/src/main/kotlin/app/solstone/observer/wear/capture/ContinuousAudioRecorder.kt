@@ -28,6 +28,7 @@ import app.solstone.core.watch.courier.WatchWindowPump
 import app.solstone.core.watch.courier.WindowPumpStopReason
 import app.solstone.observer.wear.spool.WatchSpoolStore
 import app.solstone.observer.wear.worker.WatchTransferWorker
+import app.solstone.platform.audio.AacAdtsRemuxer
 import app.solstone.platform.audio.AndroidAacAdtsRemuxer
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -43,6 +44,9 @@ class ContinuousAudioRecorder(
     private val onSessionStatusChanged: () -> Unit = {},
     private val captureDeviceFactory: (Context) -> AudioCaptureDevice = { RealAudioCaptureDevice(it) },
     private val elapsedClock: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+    private val wallClock: () -> Long = { System.currentTimeMillis() },
+    private val remuxer: AacAdtsRemuxer = AndroidAacAdtsRemuxer(),
+    private val startSending: () -> Unit = { WatchTransferWorker.enqueue(context) },
 ) {
     @Volatile private var isRecording = false
     @Volatile private var startSucceeded = false
@@ -112,7 +116,7 @@ class ContinuousAudioRecorder(
             }
 
             val audioStream = device.start()
-            startedAtEpochMs = System.currentTimeMillis()
+            startedAtEpochMs = wallClock()
             startedAtElapsedMs = elapsedClock()
             firstInputTimestampEpochMs = null
             lastInputElapsedMs = null
@@ -122,7 +126,7 @@ class ContinuousAudioRecorder(
             lastInputTimestampEpochMs = null
 
             spoolStore.startOpenSession(ZoneId.systemDefault())
-            windowPump.start(System.currentTimeMillis())
+            windowPump.start(wallClock())
             startLocationSession()
             onSessionStatusChanged()
 
@@ -197,7 +201,7 @@ class ContinuousAudioRecorder(
     }
 
     private fun recordLocationFix(loc: Location) {
-        val fixAge = (System.currentTimeMillis() - loc.time).coerceAtLeast(0L)
+        val fixAge = (wallClock() - loc.time).coerceAtLeast(0L)
         val fix = WatchLocationFix(
             provider = loc.provider ?: "fused",
             timestampEpochMs = loc.time,
@@ -302,7 +306,7 @@ class ContinuousAudioRecorder(
                     break
                 }
 
-                val nowMs = System.currentTimeMillis()
+                val nowMs = wallClock()
                 val inputElapsedMs = elapsedClock()
                 val frame = TimestampedAudioFrame(
                     timestampEpochMs = nowMs,
@@ -314,8 +318,9 @@ class ContinuousAudioRecorder(
                 synchronized(sessionLock) {
                     if (!isRecording || !windowPump.receiving) return@synchronized
                     if (windowPump.opensNewWindow(nowMs)) {
-                        val prevId = spoolStore.rotateOpenSession()
-                        pendingCompletedSessionId = prevId
+                        // Named first: a write that fails partway through can leave the next session live already.
+                        pendingCompletedSessionId = spoolStore.readLiveSessionId()
+                        spoolStore.rotateOpenSession()
                     }
 
                     // Fsync frame into durable open session
@@ -355,7 +360,7 @@ class ContinuousAudioRecorder(
 
                 var remuxSuccess = false
                 try {
-                    AndroidAacAdtsRemuxer().remux(tempAdts, tempM4a)
+                    remuxer.remux(tempAdts, tempM4a)
                     if (tempM4a.exists() && tempM4a.length() > 0) {
                         remuxSuccess = true
                     }
@@ -412,18 +417,23 @@ class ContinuousAudioRecorder(
 
                     val baos = ByteArrayOutputStream()
                     WatchCourierCodec.encodeBundle(header, files, baos)
-                    spoolStore.sealSessionBundle(bundleId, baos.toByteArray())
+                    try {
+                        spoolStore.sealSessionBundle(bundleId, baos.toByteArray())
+                    } catch (_: WatchSpoolStore.UnreadableSealException) {
+                        // The raw audio is kept, so the next transfer run builds this window again.
+                        spoolStore.recordFailure(sessionId, "seal_unreadable")
+                    }
 
-                    WatchTransferWorker.enqueue(context)
+                    startSending()
                 } else {
                     spoolStore.recordFailure(sessionId, "remux_failed")
                     stop(saveFailureReason())
-                    WatchTransferWorker.enqueue(context)
+                    startSending()
                 }
             } catch (_: Exception) {
                 runCatching { spoolStore.recordFailure(sessionId, "seal_failure") }
                 stop(saveFailureReason())
-                runCatching { WatchTransferWorker.enqueue(context) }
+                runCatching { startSending() }
             } finally {
                 tempAdts.delete()
                 tempM4a.delete()
@@ -462,16 +472,20 @@ class ContinuousAudioRecorder(
         captureDevice = null
 
         synchronized(sessionLock) {
-            val stoppingSessionId = spoolStore.readLiveSessionId()
+            val liveSessionId = spoolStore.readLiveSessionId()
             spoolStore.closeLiveSession()
-            pendingCompletedSessionId = stoppingSessionId
+            // Set already when a write failed between the session rolling over and the window doing so.
+            // The window then belongs to the earlier session, and the live one took no frame.
+            val windowSessionId = pendingCompletedSessionId ?: liveSessionId
+            pendingCompletedSessionId = windowSessionId
 
             windowPump.stop(terminalReason ?: reason)
 
-            if (pendingCompletedSessionId != null && stoppingSessionId != null) {
-                spoolStore.retireSession(stoppingSessionId)
+            if (pendingCompletedSessionId != null && windowSessionId != null) {
+                spoolStore.retireSession(windowSessionId)
                 pendingCompletedSessionId = null
             }
+            if (liveSessionId != null && liveSessionId != windowSessionId) spoolStore.retireSession(liveSessionId)
         }
         remuxExecutor.shutdown() // Finish already queued seals without retaining a thread after this session.
         onSessionStatusChanged()

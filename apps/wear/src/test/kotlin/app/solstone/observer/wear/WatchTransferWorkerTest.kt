@@ -3,9 +3,12 @@
 
 package app.solstone.observer.wear
 
+import app.solstone.core.watch.courier.DiscoveredCourierPeer
 import app.solstone.core.watch.courier.StagedWatchBundle
 import app.solstone.core.watch.courier.TransferPlanReason
 import app.solstone.core.watch.courier.WatchTransferPlanner
+import app.solstone.observer.wear.spool.WatchSpoolStore
+import app.solstone.observer.wear.worker.WatchTransferWorker
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -79,5 +82,34 @@ class WatchTransferWorkerTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun aPhoneThatSaysItTakesRecordingsLateIsStillFound() = kotlinx.coroutines.runBlocking {
+        val connected = listOf(DiscoveredCourierPeer("phone"))
+        var reads = 0
+        var pauses = 0
+        val late = WatchTransferPlanner.capableNodes(connected, pause = { pauses++ }) {
+            if (++reads == 1) emptySet() else setOf("phone")
+        }
+        assertEquals("phone", WatchTransferPlanner.peer(connected, late))
+        assertEquals(2, reads)
+        assertEquals(1, pauses)
+
+        reads = 0
+        assertEquals(emptySet(), WatchTransferPlanner.capableNodes(connected, pause = {}) { reads++; emptySet() })
+        assertEquals(1 + WatchTransferPlanner.CAPABILITY_REREADS, reads, "A phone without the app must not hold the run up for long")
+    }
+
+    @Test
+    fun onlySomethingThatCouldStillBeSentAsksForAnotherRun() {
+        val file = java.io.File("bundle_a.bin")
+        val nothing = WatchSpoolStore.Outgoing(emptyList(), retry = false)
+        assertFalse(WatchTransferWorker.needsAnotherRun(pendingGlow = false, nothing))
+        assertTrue(WatchTransferWorker.needsAnotherRun(pendingGlow = true, nothing))
+        assertTrue(WatchTransferWorker.needsAnotherRun(pendingGlow = false, nothing.copy(retry = true)))
+        assertTrue(
+            WatchTransferWorker.needsAnotherRun(pendingGlow = false, nothing.copy(ready = listOf(file to StagedWatchBundle("a", "sha", 1L)))),
+        )
     }
 }

@@ -95,24 +95,41 @@ class WatchSpoolStore internal constructor(
 
         internal fun decodeStagedBundleFromDisk(bundleFile: File): StagedWatchBundle? {
             if (!bundleFile.exists()) return null
-            return try {
-                val bytes = bundleFile.readBytes()
-                when (val decoded = WatchCourierCodec.decodeBundle(bytes.inputStream())) {
-                    is CodecResult.Success -> {
-                        val header = decoded.value.header
+            return (readSavedBundle(bundleFile) as? SavedBundle.Ready)?.staged
+        }
+
+        private fun readSavedBundle(bundleFile: File): SavedBundle = try {
+            when (val decoded = WatchCourierCodec.decodeBundle(bundleFile.readBytes().inputStream())) {
+                is CodecResult.Success -> {
+                    val header = decoded.value.header
+                    SavedBundle.Ready(
                         StagedWatchBundle(
                             bundleId = header.bundleId,
                             sha256 = decoded.value.bundleSha256,
                             sealGeneration = header.sealGeneration,
-                        )
-                    }
-                    else -> null
+                        ),
+                    )
                 }
-            } catch (_: Exception) {
-                null
+                is CodecResult.VersionMismatch -> SavedBundle.OtherVersion
+                // Running out of memory says nothing about the file.
+                is CodecResult.Malformed -> if (decoded.cause is Error) SavedBundle.Unread else SavedBundle.Damaged
             }
+        } catch (_: Exception) {
+            SavedBundle.Unread
+        } catch (_: OutOfMemoryError) {
+            SavedBundle.Unread
         }
     }
+
+    private sealed interface SavedBundle {
+        data class Ready(val staged: StagedWatchBundle) : SavedBundle
+        data object Damaged : SavedBundle
+        data object OtherVersion : SavedBundle
+        data object Unread : SavedBundle
+    }
+
+    /** A sealed bundle that did not read back. The session's raw audio is still on the watch. */
+    class UnreadableSealException : IOException("Sealed watch bundle does not read back")
 
     constructor(context: Context) : this(
         File(context.filesDir, "wear_spool"),
@@ -522,8 +539,14 @@ class WatchSpoolStore internal constructor(
         target
     }
 
+    /** Reads the bundle back before letting go of the raw audio it was made from. */
     fun sealSessionBundle(sessionId: String, bundleBytes: ByteArray): File = synchronized(shared.lock) {
         val target = storeBundle(sessionId, bundleBytes)
+        if (getStagedBundle(target)?.bundleId != sessionId) {
+            target.delete()
+            syncDirectory(spoolDir)
+            throw UnreadableSealException()
+        }
         if (!retireSession(sessionId)) throw IOException("Captured session is still active")
         target
     }
@@ -604,6 +627,39 @@ class WatchSpoolStore internal constructor(
             val staged = getStagedBundle(file) ?: throw IOException("Saved watch bundle is unreadable")
             file to staged
         }
+
+    /** [retry] says something here could be ready on a later run; a bundle from another version can't. */
+    data class Outgoing(val ready: List<Pair<File, StagedWatchBundle>>, val retry: Boolean)
+
+    /** What can be sent now. Each bundle is read on its own, so one that can't be sent holds back nothing else. */
+    fun outgoing(): Outgoing {
+        var retry = false
+        val ready = listPendingFiles().mapNotNull { file ->
+            getStagedBundle(file)?.let { return@mapNotNull file to it }
+            when (readSavedBundle(file)) {
+                SavedBundle.OtherVersion -> Unit
+                SavedBundle.Damaged -> if (!setAside(file)) retry = true
+                SavedBundle.Unread, is SavedBundle.Ready -> retry = true
+            }
+            null
+        }
+        return Outgoing(ready, retry)
+    }
+
+    /** Takes a damaged bundle out of sending. Its loss goes on record first, and its bytes stay on the watch. */
+    private fun setAside(file: File): Boolean = synchronized(shared.lock) {
+        if (readSavedBundle(file) != SavedBundle.Damaged) return false
+        val id = file.name.removePrefix("bundle_").removeSuffix(".bin")
+        try {
+            atomicWrite(File(spoolDir, "loss_$id.marker"), "damaged_bundle\n".toByteArray())
+            Files.move(file.toPath(), File(spoolDir, "damaged_$id.bin").toPath())
+            shared.stagedBundleCache.remove(canonicalCacheKey(file))
+            syncDirectory(spoolDir)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun deleteBundle(bundleFile: File, receipt: WatchBundleReceipt): Boolean {
         val cacheKey = canonicalCacheKey(bundleFile)

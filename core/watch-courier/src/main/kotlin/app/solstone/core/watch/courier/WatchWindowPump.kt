@@ -61,6 +61,7 @@ class WatchWindowPump(
     private var currentZoneId: ZoneId? = null
     private val currentFrames = mutableListOf<TimestampedAudioFrame>()
     private val currentGaps = mutableListOf<WindowGapNotice>()
+    private var lastFrameStartEpochMs: Long? = null
     private var lastFrameEndEpochMs: Long? = null
 
     @Synchronized
@@ -70,14 +71,21 @@ class WatchWindowPump(
         currentZoneId = null
         currentFrames.clear()
         currentGaps.clear()
+        lastFrameStartEpochMs = null
         lastFrameEndEpochMs = null
     }
 
     @Synchronized
     fun opensNewWindow(frameStartEpochMs: Long): Boolean {
-        if (!receiving) return false
-        val winStart = currentWindowStartEpochMs ?: return false
-        return frameStartEpochMs >= winStart + windowMs
+        return receiving && startsNewWindow(frameStartEpochMs)
+    }
+
+    /** A full window ends, and so does one whose clock was set back, so no window's clock runs backwards. */
+    private fun startsNewWindow(frameStartEpochMs: Long): Boolean {
+        val windowStart = currentWindowStartEpochMs ?: return false
+        val lastStart = lastFrameStartEpochMs
+        return frameStartEpochMs >= windowStart + windowMs ||
+            lastStart != null && frameStartEpochMs < lastStart - CLOCK_STEP_MS
     }
 
     @Synchronized
@@ -89,14 +97,12 @@ class WatchWindowPump(
             currentWindowStartEpochMs = frameStart
             currentZoneId = ZoneId.systemDefault()
         }
-        val winStart = currentWindowStartEpochMs!!
-
-        // Boundary check: does this frame start at or beyond the current windowMs window?
-        if (frameStart >= winStart + windowMs) {
+        if (startsNewWindow(frameStart)) {
             rotate(frameStart)
         }
 
         currentFrames.add(frame)
+        lastFrameStartEpochMs = frameStart
         lastFrameEndEpochMs = frameStart + frame.durationMs
         return true
     }
@@ -131,7 +137,9 @@ class WatchWindowPump(
         if (currentFrames.isEmpty() && currentGaps.isEmpty()) {
             return null
         }
-        val end = lastFrameEndEpochMs ?: (start + windowMs)
+        // A small step back can leave the last frame ending before the window began.
+        val end = lastFrameEndEpochMs?.let { if (it > start) it else start + currentFrames.sumOf { frame -> frame.durationMs } }
+            ?: (start + windowMs)
         val zone = currentZoneId ?: ZoneId.systemDefault()
         val offset = zone.rules.getOffset(Instant.ofEpochMilli(start)).totalSeconds
         val completed = CompletedWatchWindow(
@@ -144,9 +152,15 @@ class WatchWindowPump(
         )
         currentFrames.clear()
         currentGaps.clear()
+        lastFrameStartEpochMs = null
         lastFrameEndEpochMs = null
         currentWindowStartEpochMs = null
         currentZoneId = null
         return completed
+    }
+
+    private companion object {
+        /** Frames read in a burst share a clock reading; only a clock that was changed goes back this far. */
+        const val CLOCK_STEP_MS = 1_000L
     }
 }

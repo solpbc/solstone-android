@@ -99,4 +99,38 @@ class WatchWindowPumpTest {
         // Note: the trigger frame (at 300_000L) + the parallel frame (at 300_010L) were both accepted in the second window
         assertEquals(2, completedWindows[1].frames.size)
     }
+
+    @Test
+    fun aClockSetBackEndsTheWindowSoEachOneRunsForward() {
+        val windows = mutableListOf<CompletedWatchWindow>()
+        val pump = WatchWindowPump { windows += it }
+        val hour = 3_600_000L
+        val before = List(3) { TimestampedAudioFrame(10 * hour + it * 64L, byteArrayOf(it.toByte()), 64L) }
+        val after = List(3) { TimestampedAudioFrame(9 * hour + it * 64L, byteArrayOf((10 + it).toByte()), 64L) }
+
+        pump.start()
+        before.forEach(pump::feed)
+        assertTrue(pump.opensNewWindow(after.first().timestampEpochMs), "The session must roll over on the same frame as the window")
+        after.forEach(pump::feed)
+        pump.stop(WindowPumpStopReason.OWNER_STOP)
+
+        assertEquals(listOf(before, after), windows.map { it.frames })
+        assertTrue(windows.all { it.endEpochMs > it.startEpochMs })
+    }
+
+    @Test
+    fun aSmallStepBackStaysInOneWindowThatStillEndsAfterItStarts() {
+        val windows = mutableListOf<CompletedWatchWindow>()
+        val pump = WatchWindowPump { windows += it }
+
+        pump.start()
+        pump.feed(TimestampedAudioFrame(1_000_000L, byteArrayOf(1), 64L))
+        assertFalse(pump.opensNewWindow(999_800L))
+        pump.feed(TimestampedAudioFrame(999_800L, byteArrayOf(2), 64L))
+        pump.stop(WindowPumpStopReason.OWNER_STOP)
+
+        val window = windows.single()
+        assertEquals(1_000_000L, window.startEpochMs)
+        assertEquals(1_000_128L, window.endEpochMs)
+    }
 }

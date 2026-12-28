@@ -4,10 +4,16 @@
 package app.solstone.observer.wear
 
 import android.content.ContextWrapper
+import app.solstone.core.watch.courier.CodecResult
+import app.solstone.core.watch.courier.DecodedBundle
+import app.solstone.core.watch.courier.WatchCourierCodec
+import app.solstone.core.watch.courier.WatchCourierProtocol
 import app.solstone.core.watch.courier.WindowPumpStopReason
 import app.solstone.observer.wear.capture.AudioCaptureDevice
 import app.solstone.observer.wear.capture.ContinuousAudioRecorder
 import app.solstone.observer.wear.spool.WatchSpoolStore
+import app.solstone.platform.audio.AacAdtsRemuxer
+import app.solstone.platform.audio.AacRemux
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
@@ -17,6 +23,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -422,5 +429,130 @@ class ContinuousAudioRecorderTest {
             readCalls.get() <= 4,
             "BufferedInputStream must collapse 20 ADTS frames into <= 4 underlying read() calls, observed ${readCalls.get()}",
         )
+    }
+
+    private val hour = 3_600_000L
+    private val ten = java.time.Instant.parse("2026-11-09T10:00:00Z").toEpochMilli()
+    private val copyingRemuxer = AacAdtsRemuxer { input, output ->
+        output.writeBytes(input.readBytes())
+        AacRemux(64, output.length())
+    }
+
+    /** Records one frame per clock reading and returns once every one of them is in, still recording. */
+    private fun recordFrames(
+        dir: File,
+        store: WatchSpoolStore,
+        clock: List<Long>,
+        settled: (ContinuousAudioRecorder) -> Boolean,
+    ): ContinuousAudioRecorder {
+        // The recorder reads the clock twice while it starts, before the first frame.
+        val readings = java.util.concurrent.ConcurrentLinkedQueue(listOf(clock.first(), clock.first()) + clock)
+        val output = PipedOutputStream()
+        val recorder = ContinuousAudioRecorder(
+            context = createTestContext(dir),
+            spoolStore = store,
+            captureDeviceFactory = { FakeAudioCaptureDevice(customInputStream = PipedInputStream(output, 1 shl 16)) },
+            elapsedClock = { System.nanoTime() / 1_000_000L },
+            wallClock = { readings.poll() ?: clock.last() },
+            remuxer = copyingRemuxer,
+            startSending = {},
+        )
+        recorder.start()
+        clock.indices.forEach { output.write(buildAdtsFrame(byteArrayOf(it.toByte()))) }
+        output.flush()
+        waitFor("the frames to be recorded") { settled(recorder) }
+        return recorder
+    }
+
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (!done()) {
+            assertTrue(System.nanoTime() < deadline, "Timed out waiting for $what")
+            Thread.sleep(10)
+        }
+    }
+
+    private fun audioIn(bundle: File): List<Byte> {
+        val decoded = assertIs<CodecResult.Success<DecodedBundle>>(WatchCourierCodec.decodeBundle(bundle.inputStream())).value
+        assertTrue(decoded.header.endEpochMs > decoded.header.startEpochMs)
+        // Each frame carries its own index as its only payload byte.
+        return decoded.files.single { it.name == WatchCourierProtocol.FILE_NAME_AUDIO }.bytes.toList().chunked(8).map { it.last() }
+    }
+
+    @Test
+    fun aClockSetBackMidWindowKeepsEveryFrameInTwoRecordings() {
+        val dir = Files.createTempDirectory("recorder-clock-back").toFile()
+        val store = WatchSpoolStore(dir)
+        val clock = List(3) { ten + it * 64L } + List(3) { ten - hour + it * 64L }
+        val recorder = recordFrames(dir, store, clock) { it.snapshot().lastInputTimestampEpochMs == clock.last() }
+        recorder.stop()
+        waitFor("both recordings to be saved") { store.listPendingFiles().size == 2 }
+
+        // Oldest recording clock first: the frames after the step back.
+        assertEquals(listOf(listOf<Byte>(3, 4, 5), listOf<Byte>(0, 1, 2)), store.listPendingFiles().map(::audioIn))
+        assertEquals(2, store.listStagedBundles().map { it.second.bundleId }.toSet().size)
+        assertFalse(store.hasLostMarker())
+    }
+
+    @Test
+    fun aSmallStepBackOnTheSecondFrameStillSavesOneRecording() {
+        val dir = Files.createTempDirectory("recorder-small-step").toFile()
+        val store = WatchSpoolStore(dir)
+        val recorder = recordFrames(dir, store, listOf(ten, ten - 200)) { it.snapshot().lastInputTimestampEpochMs == ten - 200 }
+        recorder.stop()
+        waitFor("the recording to be saved") { store.listPendingFiles().size == 1 }
+
+        assertEquals(listOf<Byte>(0, 1), audioIn(store.listPendingFiles().single()))
+        assertFalse(store.hasLostMarker())
+    }
+
+    @Test
+    fun aRecordingThatDoesNotReadBackIsBuiltAgainAndRecordingGoesOn() {
+        val dir = Files.createTempDirectory("recorder-unreadable-seal").toFile()
+        val failures = java.util.concurrent.atomic.AtomicInteger(1)
+        val store = WatchSpoolStore(
+            spoolDir = dir,
+            remuxer = copyingRemuxer,
+            decodeStagedBundle = { if (failures.getAndDecrement() > 0) null else WatchSpoolStore.decodeStagedBundleFromDisk(it) },
+        )
+        val clock = listOf(ten, ten + 64, ten + 300_000)
+        val recorder = recordFrames(dir, store, clock) { store.hasLostMarker() }
+        try {
+            assertTrue(recorder.receiving, "One recording that couldn't be saved must not end the session")
+            assertTrue(store.listPendingFiles().isEmpty())
+
+            store.recoverAbandonedSessions()
+
+            assertEquals(listOf<Byte>(0, 1), audioIn(store.listPendingFiles().single()))
+            assertTrue(recorder.receiving)
+        } finally {
+            recorder.stop()
+        }
+        waitFor("the second recording to be saved") { store.listPendingFiles().size == 2 }
+        assertEquals(listOf(listOf<Byte>(0, 1), listOf<Byte>(2)), store.listPendingFiles().map(::audioIn))
+    }
+
+    @Test
+    fun aFailedWriteRightAfterAWindowRollsOverSavesThatWindowOnce() {
+        val dir = Files.createTempDirectory("recorder-rollover-failure").toFile()
+        val syncs = java.util.concurrent.atomic.AtomicInteger()
+        fun openStore(generation: String) = WatchSpoolStore(
+            spoolDir = dir,
+            remuxer = copyingRemuxer,
+            processGeneration = generation,
+            syncOpenFrameStream = { if (syncs.incrementAndGet() == 3) throw java.io.IOException("disk") else it.fd.sync() },
+        )
+        val store = openStore("now")
+        val recorder = recordFrames(dir, store, listOf(ten, ten + 64, ten + 300_000)) {
+            it.snapshot().terminalReason != null && store.listPendingFiles().isNotEmpty()
+        }
+        assertEquals(WindowPumpStopReason.SENSOR_FAILURE, recorder.snapshot().terminalReason)
+        waitFor("the raw audio to be let go") { File(dir, "sessions").listFiles().orEmpty().isEmpty() }
+
+        // What a restarted app would find to send.
+        openStore("restarted").recoverAbandonedSessions()
+
+        assertEquals(listOf<Byte>(0, 1), audioIn(store.listPendingFiles().single()))
+        assertFalse(store.hasLostMarker())
     }
 }

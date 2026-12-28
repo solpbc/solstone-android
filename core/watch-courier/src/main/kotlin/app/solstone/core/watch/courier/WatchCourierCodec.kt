@@ -72,7 +72,7 @@ data class WatchBundleReceipt(
 sealed interface CodecResult<out T> {
     data class Success<T>(val value: T) : CodecResult<T>
     data class VersionMismatch(val version: Int) : CodecResult<Nothing>
-    data class Malformed(val reason: String) : CodecResult<Nothing>
+    data class Malformed(val reason: String, val cause: Throwable? = null) : CodecResult<Nothing>
 }
 
 object WatchCourierCodec {
@@ -173,7 +173,7 @@ object WatchCourierCodec {
         val bundleSha = digest.digest().joinToString("") { "%02x".format(it) }
         CodecResult.Success(DecodedBundle(header, bundleSha, files))
     }.getOrElse { e ->
-        CodecResult.Malformed("Failed to parse bundle: ${e.message}")
+        CodecResult.Malformed("Failed to parse bundle: ${e.message}", e)
     }
 
     fun encodeReceipt(receipt: WatchBundleReceipt): ByteArray {

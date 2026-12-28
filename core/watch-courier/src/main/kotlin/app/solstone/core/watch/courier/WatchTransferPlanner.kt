@@ -22,6 +22,32 @@ enum class TransferPlanReason {
 }
 
 object WatchTransferPlanner {
+    /** The phone a run talks to: nearest first, then lowest id, among connected nodes that take watch recordings. */
+    fun peer(connected: List<DiscoveredCourierPeer>, capable: Set<String>): String? =
+        connected.filter { it.nodeId in capable }
+            .sortedWith(compareByDescending<DiscoveredCourierPeer> { it.isNearby }.thenBy { it.nodeId })
+            .firstOrNull()?.nodeId
+
+    /**
+     * The nodes that take watch recordings, read again briefly while no connected node is among them:
+     * a phone that has just connected can take a moment to say so.
+     */
+    suspend fun capableNodes(
+        connected: List<DiscoveredCourierPeer>,
+        pause: suspend () -> Unit,
+        read: suspend () -> Set<String>,
+    ): Set<String> {
+        var capable = read()
+        repeat(CAPABILITY_REREADS) {
+            if (connected.isEmpty() || peer(connected, capable) != null) return capable
+            pause()
+            capable = read()
+        }
+        return capable
+    }
+
+    const val CAPABILITY_REREADS = 2
+
     fun plan(
         stagedBundles: List<StagedWatchBundle>,
         reachableCapabilityNodes: Set<String>,
