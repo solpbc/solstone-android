@@ -3331,3 +3331,5 @@ android.addmore.import.from.tablet.sub = escolher neste tablet
 android.screenshots.settings.unread = não foi possível ler suas configurações salvas de capturas de tela agora.
 
 android.source.choice.unsaved.retrying = sua escolha ainda não foi salva. o app solstone continua tentando.
+
+android.glow.remove.failed = não foi possível confirmar que tudo o que você escolheu foi excluído.

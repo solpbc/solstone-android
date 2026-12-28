@@ -2854,3 +2854,5 @@ android.addmore.import.from.tablet.sub = choisir depuis cette tablette
 android.screenshots.settings.unread = impossible de lire tes paramètres de captures d’écran enregistrés pour l’instant.
 
 android.source.choice.unsaved.retrying = ton choix n’est pas encore enregistré. l’app solstone continue d’essayer.
+
+android.glow.remove.failed = impossible de confirmer que tout ce que tu as choisi a été supprimé.

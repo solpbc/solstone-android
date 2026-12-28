@@ -2827,3 +2827,5 @@ android.addmore.import.from.tablet.sub = ఈ టాబ్లెట్ నుం�
 android.screenshots.settings.unread = సేవ్ చేసిన మీ స్క్రీన్‌షాట్ సెట్టింగ్‌లను ప్రస్తుతం చదవడం సాధ్యం కాలేదు.
 
 android.source.choice.unsaved.retrying = మీ ఎంపిక ఇంకా సేవ్ కాలేదు. solstone యాప్ ప్రయత్నిస్తూనే ఉంది.
+
+android.glow.remove.failed = మీరు ఎంచుకున్నవన్నీ తొలగించబడ్డాయని నిర్ధారించలేకపోయింది.

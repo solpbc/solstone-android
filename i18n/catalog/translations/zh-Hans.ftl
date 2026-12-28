@@ -2741,3 +2741,5 @@ android.addmore.import.from.tablet.sub = 从这台平板电脑选择
 android.screenshots.settings.unread = 目前无法读取已保存的截图设置。
 
 android.source.choice.unsaved.retrying = 你的选择尚未保存。solstone 应用会继续尝试。
+
+android.glow.remove.failed = 无法确认你选择的内容已全部删除。

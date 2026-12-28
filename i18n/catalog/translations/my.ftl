@@ -2745,3 +2745,5 @@ android.addmore.import.from.tablet.sub = ဤတက်ဘလက်မှ ရွ�
 android.screenshots.settings.unread = သိမ်းထားသည့် မျက်နှာပြင်ပုံ ဆက်တင်များကို ယခု ဖတ်၍မရပါ။
 
 android.source.choice.unsaved.retrying = သင်၏ ရွေးချယ်မှုကို မသိမ်းရသေးပါ။ solstone အက်ပ်က ဆက်လက် ကြိုးစားနေသည်။
+
+android.glow.remove.failed = သင်ရွေးထားသမျှ အားလုံး ဖျက်ပြီးကြောင်း အတည်ပြုမရပါ။

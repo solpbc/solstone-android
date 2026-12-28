@@ -2689,3 +2689,5 @@ android.addmore.import.from.tablet.sub = เลือกจากแท็บเ
 android.screenshots.settings.unread = อ่านการตั้งค่าภาพหน้าจอที่บันทึกไว้ไม่ได้ในตอนนี้
 
 android.source.choice.unsaved.retrying = ยังไม่ได้บันทึกตัวเลือกของคุณ แอป solstone กำลังลองอีกครั้งเรื่อย ๆ
+
+android.glow.remove.failed = ยืนยันไม่ได้ว่าลบทุกรายการที่คุณเลือกครบแล้ว
